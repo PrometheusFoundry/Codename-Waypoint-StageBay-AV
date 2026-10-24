@@ -56,6 +56,22 @@ No real DWG/DXF samples were available for this milestone.
   plus silent omission of route geometry inside blocks. All fixed and covered by
   `synthetic-edge-cases-r2018.dxf`; 7 tests pass offline.
 
+## Independent review (NVIDIA, 2026-10-24) and GIDEON's disposition
+
+A second opinion came from a different model family: NVIDIA
+`nemotron-3.5-super-120b-a12b`, called through GIDEON's `nv.mjs` on the PC with
+the decision text only (see `docs/handoffs/nvidia-adr0001-review-2026-10-24.md`).
+Its verdict was "agree conditionally". Disposition:
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Unit confirmation must be a hard gate | **Accepted, already the design.** `UNITS_UNRESOLVED` is an error, so no metres are produced and approved export is blocked. The unit confirmation will be stored as a review change tied to the source checksum. |
+| 2 | Parser fidelity is unproven | **Accepted.** Phase 2 exit needs golden files exported from real AutoCAD with lengths verified independently, plus property-based checks. |
+| 3 | Partial routes could look complete | **Accepted, new rule.** A route's length is unresolved if *any* of its segments is unsupported, flagged, or inside an untransformed block. Each exclusion is listed by entity handle. |
+| 4 | Make the checksum mandatory | **Partly accepted.** The DXF SHA-256 is already always recorded. The DWG stays optional because users may only have the DXF, but the manifest records "DWG not supplied" explicitly. |
+| 5 | Keep PDF-calibrated lengths separate | **Accepted.** The method is `pdf-calibrated` with the calibration residual, and the cable list shows it as its own tier. |
+| 6 | DWG sidecar and performance unknowns | **Accepted, already planned.** Equivalence tests between DWG and DXF, plus size and entity benchmarks, come before any DWG adapter. |
+
 ## Consequences
 
 - Users need one extra step (DWG → DXF) until a DWG adapter is proven.

@@ -17,7 +17,7 @@ actually invoked. Availability can change; re-verify before relying on an entry.
 | (unassigned) | Anthropic | `claude-fable-5-1` | Claude Code subagent, `model: fable` | **UNVERIFIED** | Listed as a selectable subagent model; never invoked | No role assigned |
 | NVIDIA light | NVIDIA API | `nvidia/nemotron-3.5-lightning-30b-a3b` | GIDEON calls `node ~/.claude/bin/nv.mjs light <prompt-file or ->` on the Windows PC (HTTPS to integrate.api.nvidia.com, key in `NVIDIA_API_KEY`) | **VERIFIED** (PC only) | DT-005 2026-10-24: replied "pong", 158 tokens | Text only: no files or tools. Not reachable from cloud sessions. Any prompt sent leaves the PC, so never send client data |
 | NVIDIA general | NVIDIA API | `openai/gpt-oss-20b` | `nv.mjs general` | **UNVERIFIED** | Allow-listed in `nv.mjs`; not invoked | Same as above |
-| NVIDIA strong | NVIDIA API | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `nv.mjs strong` | **UNVERIFIED** | Allow-listed in `nv.mjs`; not invoked | Same as above |
+| NVIDIA strong | NVIDIA API | requested `nvidia/nemotron-3.5-super-vl-120b-a12b`; **served `nemotron-3.5-super-120b-a12b`** (non-VL) | `nv.mjs strong` | **VERIFIED** (PC only) | DT-006 2026-10-24: ADR-0001 review, 3217 tokens | The provider substituted the non-VL variant. Text-only use is unaffected; vision use is unverified |
 | Local inference (candidate) | Ollama / LM Studio | unknown | Ollama listens on 127.0.0.1:11434 on the PC | **UNVERIFIED** | Port seen open; no model invoked | Not reachable from cloud sessions |
 
 ## Routing defaults (CablePath AV)
@@ -41,3 +41,4 @@ actually invoked. Availability can change; re-verify before relying on an entry.
 | DT-003 | (deterministic) | n/a | Fresh `claude -p` session: try writing `.claude/skills/probe/SKILL.md`, `sub/.claude/skills/probe/SKILL.md`, `docs/probe-ok.md` | First two denied ("File is in a directory that is denied by your permission settings"), third succeeded | VERIFIED |
 | DT-004 | haiku + sonnet | `claude-haiku-5-5` (oracle), `claude-sonnet-5-5` (critic); harness `modelUsage` = opus-5-5, sonnet-5-5, haiku-5-5 | Fresh session loads `forge`, `oracle`, `critic`; invoke oracle and critic | Both ran; critic reported only Read, Grep, Glob, WebFetch, WebSearch | VERIFIED |
 | DT-005 | NVIDIA light | `nvidia/nemotron-3.5-lightning-30b-a3b` (served, per API) | Connectivity test via `nv.mjs` on the PC | "pong", no error | VERIFIED |
+| DT-006 | NVIDIA strong | served `private/nvidia/nemotron-3.5-super-120b-a12b` (requested the VL id) | Independent review of ADR-0001 decision text | `docs/handoffs/nvidia-adr0001-review-2026-10-24.md`; 6 findings, disposition in ADR-0001 | VERIFIED (call ran; GIDEON checked each finding) |
