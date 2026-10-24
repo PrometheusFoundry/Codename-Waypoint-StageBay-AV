@@ -78,4 +78,5 @@ This section specializes it for CablePath AV and does not repeat it.
   `node ~/.claude/bin/nv.mjs <light|general|strong> <prompt-file>`. Text only.
   Never send client drawings or data; log each call in the model registry.
 - **No GitHub** for this project (user decision 2026-10-24). The repo is a
-  local git repo on the PC under `C:\Users\m.ahmed\paddock\Waypoint`.
+  local git repo on the PC at `C:\Users\m.ahmed\CablePath-AV`, beside the
+  user's other projects.
