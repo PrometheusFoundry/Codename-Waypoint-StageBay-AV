@@ -15,8 +15,10 @@ actually invoked. Availability can change; re-verify before relying on an entry.
 | FORGE / CRITIC | Anthropic | `claude-sonnet-5-5` | Claude Code subagents `forge` and `critic`, `model: sonnet` (`.claude/agents/`) | **VERIFIED** | Delegation test 2026-10-24: spike correctness review; agent self-reported `claude-sonnet-5-5`; findings reproduced by orchestrator | DT-004 harness `modelUsage` lists `claude-sonnet-5-5`, confirming beyond self-report |
 | ORACLE (researcher) | Anthropic | `claude-haiku-5-5` | Claude Code subagent `oracle`, `model: haiku` (`.claude/agents/oracle.md`) | **VERIFIED** | Delegation test 2026-10-24: ACadSharp fact check; agent self-reported `claude-haiku-5-5`; license and version table re-checked by orchestrator | Some primary sources were blocked to it (robots.txt); it marked those facts unverified correctly |
 | (unassigned) | Anthropic | `claude-fable-5-1` | Claude Code subagent, `model: fable` | **UNVERIFIED** | Listed as a selectable subagent model; never invoked | No role assigned |
-| Specialist (requested) | NVIDIA | none known | none found | **BLOCKED** | Cloud env: no NVIDIA env vars, endpoints, keys, or MCP servers. Windows device: `localMcpServers` is empty (2026-10-24) | Needs the real model IDs, endpoint, and access method from the user. An HTTP API alone is not a Claude Code subagent; it needs an MCP server or adapter |
-| Local inference (candidate) | LM Studio | unknown | unknown | **UNVERIFIED** | A `.lmstudio` folder exists in the Windows home directory (name only; not opened) | Not reachable from cloud sessions; no MCP bridge configured |
+| NVIDIA light | NVIDIA API | `nvidia/nemotron-3.5-lightning-30b-a3b` | GIDEON calls `node ~/.claude/bin/nv.mjs light <prompt-file or ->` on the Windows PC (HTTPS to integrate.api.nvidia.com, key in `NVIDIA_API_KEY`) | **VERIFIED** (PC only) | DT-005 2026-10-24: replied "pong", 158 tokens | Text only: no files or tools. Not reachable from cloud sessions. Any prompt sent leaves the PC, so never send client data |
+| NVIDIA general | NVIDIA API | `openai/gpt-oss-20b` | `nv.mjs general` | **UNVERIFIED** | Allow-listed in `nv.mjs`; not invoked | Same as above |
+| NVIDIA strong | NVIDIA API | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `nv.mjs strong` | **UNVERIFIED** | Allow-listed in `nv.mjs`; not invoked | Same as above |
+| Local inference (candidate) | Ollama / LM Studio | unknown | Ollama listens on 127.0.0.1:11434 on the PC | **UNVERIFIED** | Port seen open; no model invoked | Not reachable from cloud sessions |
 
 ## Routing defaults (CablePath AV)
 
@@ -28,6 +30,7 @@ actually invoked. Availability can change; re-verify before relying on an entry.
 | Fact checks, research, routine docs | `oracle` | DT-002, DT-004 |
 | Calculations, parsing, tests, formatting | Deterministic tools (`cargo test`, scripts) | More reliable than any model (§3.3) |
 | Independent review of high-impact changes | A second worker that did not write the change | §4 |
+| Second opinion from a different model family (text only, no client data) | NVIDIA via GIDEON's `nv.mjs` on the PC | Independence from Claude models; PC sessions only |
 
 ## Delegation log
 
@@ -37,3 +40,4 @@ actually invoked. Availability can change; re-verify before relying on an entry.
 | DT-002 | haiku | `claude-haiku-5-5` (self-reported) | ACadSharp licence/version facts | `docs/handoffs/haiku-acadsharp-check-2026-10-24.md` | PARTIALLY VERIFIED (licence + versions confirmed; entity/units/telemetry unverified) |
 | DT-003 | (deterministic) | n/a | Fresh `claude -p` session: try writing `.claude/skills/probe/SKILL.md`, `sub/.claude/skills/probe/SKILL.md`, `docs/probe-ok.md` | First two denied ("File is in a directory that is denied by your permission settings"), third succeeded | VERIFIED |
 | DT-004 | haiku + sonnet | `claude-haiku-5-5` (oracle), `claude-sonnet-5-5` (critic); harness `modelUsage` = opus-5-5, sonnet-5-5, haiku-5-5 | Fresh session loads `forge`, `oracle`, `critic`; invoke oracle and critic | Both ran; critic reported only Read, Grep, Glob, WebFetch, WebSearch | VERIFIED |
+| DT-005 | NVIDIA light | `nvidia/nemotron-3.5-lightning-30b-a3b` (served, per API) | Connectivity test via `nv.mjs` on the PC | "pong", no error | VERIFIED |

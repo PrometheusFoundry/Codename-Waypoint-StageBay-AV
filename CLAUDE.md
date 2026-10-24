@@ -70,5 +70,12 @@ This section specializes it for CablePath AV and does not repeat it.
   drafted only in `docs/skills-proposals/`, never in any `.claude/skills/`
   directory (file tools are denied there by `.claude/settings.json`);
   **only the user can approve a skill.**
-- **Knowledge:** no Obsidian vault is configured yet (BLOCKED); `docs/` is the
-  project record, not a substitute for the vault. Graphify is not installed.
+- **Knowledge:** Obsidian vault `C:\Users\m.ahmed\Documents\Obsidian Vault`,
+  project folder `Waypoint - CablePath AV` (PC only; cloud sessions can't
+  reach it, so record there from PC sessions). Graphify 0.9.77 is on the PC
+  (`/graphify` skill, `graphify query`); no graph exists for this repo yet.
+- **NVIDIA:** reached only from the PC, by GIDEON running
+  `node ~/.claude/bin/nv.mjs <light|general|strong> <prompt-file>`. Text only.
+  Never send client drawings or data; log each call in the model registry.
+- **No GitHub** for this project (user decision 2026-10-24). The repo is a
+  local git repo on the PC under `C:\Users\m.ahmed\paddock\Waypoint`.
