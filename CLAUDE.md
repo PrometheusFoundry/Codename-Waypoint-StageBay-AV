@@ -54,6 +54,8 @@ This section specializes it for CablePath AV and does not repeat it.
   serves the session, report it and ask before accepting it.
 - **`AGENTS.md`** is the agent registry (named roles, boundaries, how each one
   is actually invoked). It is not auto-loaded; read it before delegating.
+  Defined subagents: `forge` (Sonnet), `oracle` (Haiku), `critic` (Sonnet,
+  read-only).
   Only agents with a verified invocation may be reported as having taken part.
 - **Models:** `docs/model-registry.md`. Route only to VERIFIED entries; log
   each delegation there. No model or inference endpoint is ever a runtime
@@ -66,6 +68,7 @@ This section specializes it for CablePath AV and does not repeat it.
   skills that apply (`verify` before calling work done; `code-review` for
   reviews). List the skills used in each completion report. New skills may be
   drafted only in `docs/skills-proposals/`, never in any `.claude/skills/`
-  directory; **only the user can approve a skill.**
+  directory (file tools are denied there by `.claude/settings.json`);
+  **only the user can approve a skill.**
 - **Knowledge:** no Obsidian vault is configured yet (BLOCKED); `docs/` is the
   project record, not a substitute for the vault. Graphify is not installed.

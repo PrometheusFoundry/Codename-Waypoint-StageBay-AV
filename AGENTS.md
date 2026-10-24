@@ -9,16 +9,17 @@ automatically. `CLAUDE.md` points here; read it before delegating.
 
 ## Status of each agent
 
-`Invocation` says how the agent can actually be run today. Only GIDEON, FORGE
-and ORACLE have been run. Every other agent is **PROPOSED**: it has no
-definition file and must not be reported as having participated.
+`Invocation` says how the agent can actually be run today. GIDEON, FORGE,
+ORACLE and CRITIC have definitions and have been run. Every other agent is
+**PROPOSED**: it has no definition file and must not be reported as having
+participated.
 
 | Agent | Role | Preferred model | Invocation | Status |
 |---|---|---|---|---|
 | GIDEON | Chief orchestrator | Opus 5.5 `claude-opus-5-5` | Main session; `.claude/settings.json` `model` | VERIFIED (serving 2026-10-24) |
-| FORGE | Implementer | Sonnet `claude-sonnet-5-5` | `.claude/agents/sonnet-implementer.md` | VERIFIED model; see mapping note |
-| ORACLE | Researcher | Haiku `claude-haiku-5-5` | `.claude/agents/haiku-scout.md` | VERIFIED model; see mapping note |
-| CRITIC | Independent reviewer | Sonnet (not the author's model when practical) | none yet | PROPOSED |
+| FORGE | Implementer | Sonnet `claude-sonnet-5-5` | `.claude/agents/forge.md` | VERIFIED (model run as DT-001 under the earlier `sonnet-implementer` name) |
+| ORACLE | Researcher | Haiku `claude-haiku-5-5` | `.claude/agents/oracle.md` | VERIFIED (DT-004, 2026-10-24) |
+| CRITIC | Independent reviewer | Sonnet (not the author's model when practical) | `.claude/agents/critic.md` (read-only tools) | VERIFIED (DT-004, 2026-10-24) |
 | ATLAS | Systems architect | Opus | none (GIDEON covers it today) | PROPOSED |
 | SHERLOCK | Debugger | Sonnet | none | PROPOSED |
 | SENTINEL | QA engineer | Sonnet or Haiku | none | PROPOSED |
@@ -28,14 +29,12 @@ definition file and must not be reported as having participated.
 | VECTOR | Performance specialist | Sonnet | none | PROPOSED |
 | PHOENIX | Recovery and reliability | Sonnet | none | PROPOSED |
 
-**Mapping note.** `sonnet-implementer` was written for implementation and
-technical analysis, so it maps to FORGE. `haiku-scout` was written for
-exploration and fact checks, and its only task so far was research, so it maps
-to ORACLE. On 2026-10-24 the Sonnet model ran a review task (DT-001). That was
-CRITIC work done under the FORGE definition, and it counts as independent only
-because Sonnet did not write the code it reviewed. Renaming the definition
-files to match these names is AWAITING USER APPROVAL (see
-`docs/governance/bootstrap-v2-report-2026-10-24.md`).
+**Mapping note.** The original `sonnet-implementer` definition was written
+for implementation, so it became FORGE. `haiku-scout` was written for fact
+checks, so it became ORACLE. Both were renamed with the user's approval on
+2026-10-24. The earlier Sonnet review (DT-001) was CRITIC work and now has its
+own read-only `critic` definition. CRITIC cannot write files, so GIDEON records
+its handoff.
 
 ## Rules shared by every agent
 

@@ -46,3 +46,15 @@ Checks: diffs reviewed; `CLAUDE.md` is 71 lines (docs advise under 200); tests r
 
 ## Skills used this round
 None invoked. This was governance discovery, so no domain skill applied. `verify` ran in the previous round.
+
+## Update 2026-10-24 15:00 UTC: approved changes applied
+The user approved both changes ("approuve").
+- Agents: `sonnet-implementer.md` renamed to `forge.md`, `haiku-scout.md` to
+  `oracle.md` (via `git mv`, prompts updated to the named roles), and
+  `critic.md` added (Sonnet; tools Read, Grep, Glob, WebFetch, WebSearch).
+  VERIFIED: a fresh `claude -p` session listed `critic`, `forge`, `oracle`, and
+  ran `oracle` and `critic`; harness `modelUsage` showed claude-haiku-5-5 and
+  claude-sonnet-5-5. `forge` was not run under its new name (same model and
+  prompt intent as before): NOT RUN.
+- Skill guard: deny rules added. VERIFIED (DT-003, see model registry).
+  Shell writes remain an open gap.

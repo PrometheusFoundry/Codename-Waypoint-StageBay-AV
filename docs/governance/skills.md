@@ -49,10 +49,11 @@ enabled on the claude.ai account.
 
 - Account skills: an agent cannot enable one; the skill-proposal card needs the
   user to save it. Technically enforced.
-- Project or nested `.claude/skills/`: **not enforced today.** Any agent with
-  file-write access could create one and it would load in local sessions.
-  Proposed fix (AWAITING USER APPROVAL): permission deny rules for edits under
-  `**/.claude/skills/**` in `.claude/settings.json`. Remaining gap: shell
-  commands (`Bash`) can still write there; policy and review cover that.
+- Project or nested `.claude/skills/`: **file tools blocked (VERIFIED).**
+  `.claude/settings.json` denies `Edit`/`Write` on `**/.claude/skills/**`
+  (approved by the user 2026-10-24). A fresh session was refused writes to
+  `.claude/skills/probe/SKILL.md` and `sub/.claude/skills/probe/SKILL.md`, and
+  could still write `docs/`. **Remaining gap:** shell commands (`Bash`) are not
+  blocked; policy and review cover that.
 - Personal `~/.claude/skills/` on the PC: outside this repo's control. Not
   enforced by anything here.
