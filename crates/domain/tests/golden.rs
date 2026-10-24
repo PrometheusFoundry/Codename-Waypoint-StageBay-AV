@@ -18,7 +18,9 @@ fn unresolved(id: &str) -> RouteSegment {
     RouteSegment {
         id: id.into(),
         source: SourceRef(format!("synthetic.dxf#{id}")),
-        status: SegmentStatus::Unresolved { reason: "spline not supported".into() },
+        status: SegmentStatus::Unresolved {
+            reason: "spline not supported".into(),
+        },
     }
 }
 
@@ -29,7 +31,10 @@ fn rule(id: &str, kind: RuleKind, um: i64, approved: bool) -> RoutingRule {
         kind,
         length: Length::from_um(um),
         approval: if approved {
-            Approval::Approved { by: "TD".into(), date: "2026-10-24".into() }
+            Approval::Approved {
+                by: "TD".into(),
+                date: "2026-10-24".into(),
+            }
         } else {
             Approval::Pending
         },
@@ -40,12 +45,18 @@ fn rule(id: &str, kind: RuleKind, um: i64, approved: bool) -> RoutingRule {
 fn catalog() -> StockCatalog {
     StockCatalog {
         revision: "CAT-2026-01".into(),
-        lengths: [10, 15, 20, 25, 30, 50].iter().map(|m| Length::from_um(m * M)).collect(),
+        lengths: [10, 15, 20, 25, 30, 50]
+            .iter()
+            .map(|m| Length::from_um(m * M))
+            .collect(),
     }
 }
 
 fn route(segments: Vec<RouteSegment>) -> Route {
-    Route { id: "R-001".into(), segments }
+    Route {
+        id: "R-001".into(),
+        segments,
+    }
 }
 
 fn run(route: &Route, rules: &[RoutingRule], cat: Option<&StockCatalog>) -> CalculationResult {
@@ -58,7 +69,9 @@ fn run(route: &Route, rules: &[RoutingRule], cat: Option<&StockCatalog>) -> Calc
 }
 
 fn has(r: &CalculationResult, code: &str, sev: Severity) -> bool {
-    r.findings.iter().any(|f| f.code == code && f.severity == sev)
+    r.findings
+        .iter()
+        .any(|f| f.code == code && f.severity == sev)
 }
 
 fn selected(r: &CalculationResult) -> Option<i64> {
@@ -90,9 +103,16 @@ fn plan_worked_example_selects_30m() {
     assert_eq!(r.required_length, Some(Length::from_um(25_900_000)));
     assert_eq!(
         r.stock,
-        StockSelection::Selected { length: Length::from_um(30 * M), catalog_revision: "CAT-2026-01".into() }
+        StockSelection::Selected {
+            length: Length::from_um(30 * M),
+            catalog_revision: "CAT-2026-01".into()
+        }
     );
-    assert!(r.findings.iter().all(|f| f.severity != Severity::Error), "{:?}", r.findings);
+    assert!(
+        r.findings.iter().all(|f| f.severity != Severity::Error),
+        "{:?}",
+        r.findings
+    );
     assert!(r.is_resolved());
 }
 
@@ -104,11 +124,18 @@ fn contributions_are_ordered_and_traceable() {
     assert_eq!(lens, vec![12_400_000, 6_000_000, 6 * M, 1_500_000]);
     assert_eq!(
         r.contributions[0].source,
-        ContributionSource::Segment { segment_id: "S1".into(), source: SourceRef("synthetic.dxf#S1".into()) }
+        ContributionSource::Segment {
+            segment_id: "S1".into(),
+            source: SourceRef("synthetic.dxf#S1".into())
+        }
     );
     assert_eq!(
         r.contributions[2].source,
-        ContributionSource::Rule { rule_id: "RISE".into(), kind: RuleKind::VerticalTransition, revision: 1 }
+        ContributionSource::Rule {
+            rule_id: "RISE".into(),
+            kind: RuleKind::VerticalTransition,
+            revision: 1
+        }
     );
     let sum: i64 = lens.iter().sum();
     assert_eq!(Some(Length::from_um(sum)), r.required_length);
@@ -132,7 +159,10 @@ fn one_micrometre_over_steps_up() {
 fn unsorted_catalog_still_selects_smallest_sufficient() {
     let cat = StockCatalog {
         revision: "X".into(),
-        lengths: [50, 20, 30, 10].iter().map(|m| Length::from_um(m * M)).collect(),
+        lengths: [50, 20, 30, 10]
+            .iter()
+            .map(|m| Length::from_um(m * M))
+            .collect(),
     };
     let rt = route(vec![seg("S1", 21 * M)]);
     let r = run(&rt, &[], Some(&cat));
@@ -146,9 +176,13 @@ fn unresolved_segment_blocks_the_total() {
     assert_eq!(r.measured_path, None);
     assert_eq!(r.required_length, None);
     assert_eq!(r.stock, StockSelection::Unresolved);
-    assert!(r.findings.iter().any(|f| f.code == codes::SEGMENT_UNRESOLVED
-        && f.severity == Severity::Error
-        && f.subject == "S2"));
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.code == codes::SEGMENT_UNRESOLVED
+                && f.severity == Severity::Error
+                && f.subject == "S2")
+    );
     assert!(!r.is_resolved());
 }
 
@@ -181,7 +215,10 @@ fn missing_catalog_keeps_required_but_stock_unresolved() {
 
 #[test]
 fn empty_catalog_counts_as_missing() {
-    let cat = StockCatalog { revision: "EMPTY".into(), lengths: vec![] };
+    let cat = StockCatalog {
+        revision: "EMPTY".into(),
+        lengths: vec![],
+    };
     let rt = route(vec![seg("S1", M)]);
     let r = run(&rt, &[], Some(&cat));
     assert_eq!(r.stock, StockSelection::Unresolved);
@@ -201,7 +238,11 @@ fn required_above_catalog_max_is_an_error() {
 #[test]
 fn empty_route_is_an_error() {
     let rt = route(vec![]);
-    let r = run(&rt, &[rule("SLACK", RuleKind::Slack, M, true)], Some(&catalog()));
+    let r = run(
+        &rt,
+        &[rule("SLACK", RuleKind::Slack, M, true)],
+        Some(&catalog()),
+    );
     assert!(has(&r, codes::ROUTE_EMPTY, Severity::Error));
     assert_eq!(r.required_length, None);
     assert_eq!(r.stock, StockSelection::Unresolved);
@@ -218,7 +259,10 @@ fn duplicate_segment_id_is_an_error() {
 #[test]
 fn duplicate_rule_id_is_an_error() {
     let rt = route(vec![seg("S1", M)]);
-    let rules = vec![rule("A", RuleKind::Slack, M, true), rule("A", RuleKind::Allowance, M, true)];
+    let rules = vec![
+        rule("A", RuleKind::Slack, M, true),
+        rule("A", RuleKind::Allowance, M, true),
+    ];
     let r = run(&rt, &rules, Some(&catalog()));
     assert!(has(&r, codes::RULE_DUPLICATE, Severity::Error));
     assert!(!r.is_resolved());
@@ -228,9 +272,13 @@ fn duplicate_rule_id_is_an_error() {
 fn zero_length_segment_is_a_warning_only() {
     let rt = route(vec![seg("S1", 3 * M), seg("S2", 0)]);
     let r = run(&rt, &[], Some(&catalog()));
-    assert!(r.findings.iter().any(|f| f.code == codes::SEGMENT_ZERO_LENGTH
-        && f.severity == Severity::Warning
-        && f.subject == "S2"));
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.code == codes::SEGMENT_ZERO_LENGTH
+                && f.severity == Severity::Warning
+                && f.subject == "S2")
+    );
     assert_eq!(selected(&r), Some(10 * M));
     assert!(r.is_resolved());
 }
@@ -243,8 +291,16 @@ fn negative_lengths_are_rejected() {
     assert_eq!(r.required_length, None);
 
     let rt = route(vec![seg("S1", 3 * M)]);
-    let r = run(&rt, &[rule("NEG", RuleKind::Allowance, -M, true)], Some(&catalog()));
-    assert!(r.findings.iter().any(|f| f.code == codes::NEGATIVE_LENGTH && f.subject == "NEG"));
+    let r = run(
+        &rt,
+        &[rule("NEG", RuleKind::Allowance, -M, true)],
+        Some(&catalog()),
+    );
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.code == codes::NEGATIVE_LENGTH && f.subject == "NEG")
+    );
     assert_eq!(r.required_length, None);
     assert!(!r.is_resolved());
 }
@@ -270,25 +326,137 @@ fn calculation_is_deterministic() {
 
 #[test]
 fn unit_conversion_is_exact() {
-    assert_eq!(length_from_units(1.0, LinearUnit::Foot), Ok(Length::from_um(304_800)));
-    assert_eq!(length_from_units(12.5, LinearUnit::Inch), Ok(Length::from_um(317_500)));
-    assert_eq!(length_from_units(2.0, LinearUnit::Centimetre), Ok(Length::from_um(20_000)));
-    assert_eq!(length_from_units(12.4, LinearUnit::Metre), Ok(Length::from_um(12_400_000)));
+    assert_eq!(
+        length_from_units(1.0, LinearUnit::Foot),
+        Ok(Length::from_um(304_800))
+    );
+    assert_eq!(
+        length_from_units(12.5, LinearUnit::Inch),
+        Ok(Length::from_um(317_500))
+    );
+    assert_eq!(
+        length_from_units(2.0, LinearUnit::Centimetre),
+        Ok(Length::from_um(20_000))
+    );
+    assert_eq!(
+        length_from_units(12.4, LinearUnit::Metre),
+        Ok(Length::from_um(12_400_000))
+    );
     // Arc length from the synthetic edge-case fixture (see fixtures/synthetic/dxf/EXPECTED.md).
     assert_eq!(
         length_from_units(16283.185307179586, LinearUnit::Millimetre),
         Ok(Length::from_um(16_283_185))
     );
     // 0.0006 mm = 0.6 um rounds to 1 um.
-    assert_eq!(length_from_units(0.0006, LinearUnit::Millimetre), Ok(Length::from_um(1)));
+    assert_eq!(
+        length_from_units(0.0006, LinearUnit::Millimetre),
+        Ok(Length::from_um(1))
+    );
     assert_eq!(length_from_units(0.0, LinearUnit::Metre), Ok(Length::ZERO));
     assert_eq!(length_from_units(-0.0, LinearUnit::Metre), Ok(Length::ZERO));
 }
 
 #[test]
 fn unit_conversion_rejects_bad_values() {
-    assert_eq!(length_from_units(f64::NAN, LinearUnit::Metre), Err(UnitError::NotFinite));
-    assert_eq!(length_from_units(f64::INFINITY, LinearUnit::Metre), Err(UnitError::NotFinite));
-    assert_eq!(length_from_units(-1.0, LinearUnit::Millimetre), Err(UnitError::Negative));
-    assert_eq!(length_from_units(1e300, LinearUnit::Metre), Err(UnitError::OutOfRange));
+    assert_eq!(
+        length_from_units(f64::NAN, LinearUnit::Metre),
+        Err(UnitError::NotFinite)
+    );
+    assert_eq!(
+        length_from_units(f64::INFINITY, LinearUnit::Metre),
+        Err(UnitError::NotFinite)
+    );
+    assert_eq!(
+        length_from_units(-1.0, LinearUnit::Millimetre),
+        Err(UnitError::Negative)
+    );
+    assert_eq!(
+        length_from_units(1e300, LinearUnit::Metre),
+        Err(UnitError::OutOfRange)
+    );
+}
+
+// --- Added after CRITIC review DT-008 ---
+
+#[test]
+fn all_zero_route_is_unresolved() {
+    let rt = route(vec![seg("S1", 0)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(has(&r, codes::ROUTE_NO_LENGTH, Severity::Error));
+    assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn non_positive_catalog_entries_are_flagged_and_ignored() {
+    let cat = StockCatalog {
+        revision: "BAD".into(),
+        lengths: vec![
+            Length::ZERO,
+            Length::from_um(-5 * M),
+            Length::from_um(10 * M),
+        ],
+    };
+    let rt = route(vec![seg("S1", M)]);
+    let r = run(&rt, &[], Some(&cat));
+    assert!(has(&r, codes::STOCK_CATALOG_INVALID, Severity::Error));
+    assert_eq!(selected(&r), Some(10 * M));
+    assert!(!r.is_resolved());
+
+    let cat = StockCatalog {
+        revision: "BAD2".into(),
+        lengths: vec![Length::from_um(-5 * M)],
+    };
+    let r = run(&rt, &[], Some(&cat));
+    assert!(has(&r, codes::STOCK_CATALOG_INVALID, Severity::Error));
+    assert!(!has(&r, codes::STOCK_EXCEEDS_MAX, Severity::Error));
+    assert_eq!(r.stock, StockSelection::Unresolved);
+}
+
+#[test]
+fn approval_without_approver_or_date_counts_as_pending() {
+    let rt = route(vec![seg("S1", 10 * M)]);
+    let mut r1 = rule("SLACK", RuleKind::Slack, 2 * M, true);
+    r1.approval = Approval::Approved {
+        by: " ".into(),
+        date: "2026-10-24".into(),
+    };
+    let mut r2 = rule("LOOP", RuleKind::ServiceLoop, 3 * M, true);
+    r2.approval = Approval::Approved {
+        by: "TD".into(),
+        date: "".into(),
+    };
+    let r = run(&rt, &[r1, r2], Some(&catalog()));
+    assert_eq!(r.required_length, Some(Length::from_um(10 * M)));
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.code == codes::RULE_NOT_APPROVED && f.subject == "SLACK")
+    );
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.code == codes::RULE_NOT_APPROVED && f.subject == "LOOP")
+    );
+}
+
+#[test]
+fn unit_conversion_refuses_values_beyond_exact_f64_range() {
+    // Above 2^53 um an f64 can no longer hold every micrometre exactly.
+    assert_eq!(
+        length_from_units(9_007_199_254_741.0, LinearUnit::Millimetre),
+        Err(UnitError::OutOfRange)
+    );
+    assert_eq!(
+        length_from_units(9.3e15, LinearUnit::Millimetre),
+        Err(UnitError::OutOfRange)
+    );
+    assert!(length_from_units(1_000_000.0, LinearUnit::Metre).is_ok());
+}
+
+#[test]
+fn from_mm_is_checked() {
+    assert_eq!(Length::from_mm(2), Some(Length::from_um(2_000)));
+    assert_eq!(Length::from_mm(i64::MAX), None);
 }

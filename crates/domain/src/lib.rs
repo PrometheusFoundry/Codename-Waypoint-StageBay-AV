@@ -21,8 +21,12 @@ impl Length {
         Length(um)
     }
 
-    pub const fn from_mm(mm: i64) -> Length {
-        Length(mm * 1_000)
+    /// `None` when the value does not fit in i64 micrometres.
+    pub const fn from_mm(mm: i64) -> Option<Length> {
+        match mm.checked_mul(1_000) {
+            Some(um) => Some(Length(um)),
+            None => None,
+        }
     }
 
     pub const fn um(self) -> i64 {
@@ -66,9 +70,22 @@ pub enum UnitError {
 
 /// Convert a measured drawing value to a `Length`, rounding half away from
 /// zero to the nearest micrometre (the only rounding step in the engine).
+const MAX_EXACT_UM: f64 = 9_007_199_254_740_992.0;
+
 pub fn length_from_units(value: f64, unit: LinearUnit) -> Result<Length, UnitError> {
-    let _ = (value, unit);
-    todo!("FORGE")
+    if !value.is_finite() {
+        return Err(UnitError::NotFinite);
+    }
+    if value < 0.0 {
+        return Err(UnitError::Negative);
+    }
+    let um = (value * unit.um_per_unit() as f64).round();
+    // Above 2^53 um (about 9 000 km) an f64 cannot represent every micrometre,
+    // so a result there would be silently quantised. Refuse it.
+    if um > MAX_EXACT_UM {
+        return Err(UnitError::OutOfRange);
+    }
+    Ok(Length(um as i64))
 }
 
 /// Where a value came from, e.g. "drawing.dxf#handle=4E/layer=AV-CABLE-ROUTE".
@@ -145,8 +162,15 @@ pub struct CalculationInput<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContributionSource {
-    Segment { segment_id: String, source: SourceRef },
-    Rule { rule_id: String, kind: RuleKind, revision: u32 },
+    Segment {
+        segment_id: String,
+        source: SourceRef,
+    },
+    Rule {
+        rule_id: String,
+        kind: RuleKind,
+        revision: u32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -174,7 +198,10 @@ pub struct Finding {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StockSelection {
-    Selected { length: Length, catalog_revision: String },
+    Selected {
+        length: Length,
+        catalog_revision: String,
+    },
     Unresolved,
 }
 
@@ -193,7 +220,8 @@ pub struct CalculationResult {
 impl CalculationResult {
     /// True when a required length exists and no error finding was raised.
     pub fn is_resolved(&self) -> bool {
-        self.required_length.is_some() && !self.findings.iter().any(|f| f.severity == Severity::Error)
+        self.required_length.is_some()
+            && !self.findings.iter().any(|f| f.severity == Severity::Error)
     }
 }
 
@@ -209,9 +237,298 @@ pub mod codes {
     pub const STOCK_EXCEEDS_MAX: &str = "STOCK_EXCEEDS_MAX";
     pub const NEGATIVE_LENGTH: &str = "NEGATIVE_LENGTH";
     pub const ARITHMETIC_OVERFLOW: &str = "ARITHMETIC_OVERFLOW";
+    pub const ROUTE_NO_LENGTH: &str = "ROUTE_NO_LENGTH";
+    pub const STOCK_CATALOG_INVALID: &str = "STOCK_CATALOG_INVALID";
 }
 
+/// Deterministic route calculation.
+///
+/// Finding order: route, segments (input order), rules (input order),
+/// arithmetic, stock. Duplicate ids are treated as ambiguous input: they raise
+/// an Error and null `measured_path`, `required_length` and stock, because a
+/// duplicated id may mean a double-counted or shadowed measurement.
 pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
-    let _ = input;
-    todo!("FORGE")
+    let route = input.route;
+    let mut findings: Vec<Finding> = Vec::new();
+    let mut contributions: Vec<Contribution> = Vec::new();
+    let mut blocked = false;
+    let push = |f: &mut Vec<Finding>, severity, code, subject: &str, message: String| {
+        f.push(Finding {
+            severity,
+            code,
+            subject: subject.to_string(),
+            message,
+        });
+    };
+
+    if route.segments.is_empty() {
+        blocked = true;
+        push(
+            &mut findings,
+            Severity::Error,
+            codes::ROUTE_EMPTY,
+            &route.id,
+            "route has no segments".into(),
+        );
+    }
+
+    let mut seen_segments = std::collections::BTreeSet::new();
+    for seg in &route.segments {
+        if !seen_segments.insert(seg.id.as_str()) {
+            blocked = true;
+            push(
+                &mut findings,
+                Severity::Error,
+                codes::SEGMENT_DUPLICATE,
+                &seg.id,
+                "duplicate segment id".into(),
+            );
+        }
+        match &seg.status {
+            SegmentStatus::Unresolved { reason } => {
+                blocked = true;
+                push(
+                    &mut findings,
+                    Severity::Error,
+                    codes::SEGMENT_UNRESOLVED,
+                    &seg.id,
+                    format!("segment could not be measured: {reason}"),
+                );
+            }
+            SegmentStatus::Measured(len) => {
+                if len.um() < 0 {
+                    blocked = true;
+                    push(
+                        &mut findings,
+                        Severity::Error,
+                        codes::NEGATIVE_LENGTH,
+                        &seg.id,
+                        "segment length is negative".into(),
+                    );
+                } else if len.um() == 0 {
+                    push(
+                        &mut findings,
+                        Severity::Warning,
+                        codes::SEGMENT_ZERO_LENGTH,
+                        &seg.id,
+                        "segment length is zero".into(),
+                    );
+                }
+                contributions.push(Contribution {
+                    label: format!("segment {}", seg.id),
+                    source: ContributionSource::Segment {
+                        segment_id: seg.id.clone(),
+                        source: seg.source.clone(),
+                    },
+                    length: *len,
+                });
+            }
+        }
+    }
+    let segment_terms = contributions.len();
+
+    let mut seen_rules = std::collections::BTreeSet::new();
+    for rule in input.rules {
+        if !seen_rules.insert(rule.id.as_str()) {
+            blocked = true;
+            push(
+                &mut findings,
+                Severity::Error,
+                codes::RULE_DUPLICATE,
+                &rule.id,
+                "duplicate rule id".into(),
+            );
+        }
+        let approved = matches!(&rule.approval,
+            Approval::Approved { by, date } if !by.trim().is_empty() && !date.trim().is_empty());
+        if !approved {
+            push(
+                &mut findings,
+                Severity::Warning,
+                codes::RULE_NOT_APPROVED,
+                &rule.id,
+                "rule has no complete approval (approver and date) and was excluded".into(),
+            );
+            continue;
+        }
+        if rule.length.um() < 0 {
+            blocked = true;
+            push(
+                &mut findings,
+                Severity::Error,
+                codes::NEGATIVE_LENGTH,
+                &rule.id,
+                "rule length is negative".into(),
+            );
+        }
+        contributions.push(Contribution {
+            label: rule.name.clone(),
+            source: ContributionSource::Rule {
+                rule_id: rule.id.clone(),
+                kind: rule.kind,
+                revision: rule.revision,
+            },
+            length: rule.length,
+        });
+    }
+
+    let mut measured_path = None;
+    let mut required_length = None;
+    if !blocked {
+        let sum = |terms: &[Contribution], start: i64| {
+            terms
+                .iter()
+                .try_fold(start, |acc, c| acc.checked_add(c.length.um()))
+        };
+        match sum(&contributions[..segment_terms], 0) {
+            None => overflow(&mut findings, &route.id),
+            Some(0) => {
+                measured_path = Some(Length::ZERO);
+                push(
+                    &mut findings,
+                    Severity::Error,
+                    codes::ROUTE_NO_LENGTH,
+                    &route.id,
+                    "route has segments but no measured length".into(),
+                );
+            }
+            Some(path) => {
+                measured_path = Some(Length(path));
+                match sum(&contributions[segment_terms..], path) {
+                    None => overflow(&mut findings, &route.id),
+                    Some(total) => required_length = Some(Length(total)),
+                }
+            }
+        }
+    }
+
+    let mut stock = StockSelection::Unresolved;
+    if let Some(required) = required_length {
+        let invalid = input
+            .catalog
+            .is_some_and(|c| c.lengths.iter().any(|l| l.um() <= 0));
+        if let Some(cat) = input.catalog.filter(|_| invalid) {
+            push(
+                &mut findings,
+                Severity::Error,
+                codes::STOCK_CATALOG_INVALID,
+                &cat.revision,
+                "catalog contains zero or negative stock lengths; they were ignored".into(),
+            );
+        }
+        match input.catalog.filter(|c| !c.lengths.is_empty()) {
+            None => push(
+                &mut findings,
+                Severity::Error,
+                codes::STOCK_CATALOG_MISSING,
+                &route.id,
+                "no stock catalog (or an empty one) is available".into(),
+            ),
+            Some(cat) => {
+                let SelectionPolicy::SmallestAtLeastRequired = input.policy;
+                let usable = cat.lengths.iter().copied().filter(|l| l.um() > 0);
+                match usable.filter(|l| *l >= required).min() {
+                    Some(length) => {
+                        stock = StockSelection::Selected {
+                            length,
+                            catalog_revision: cat.revision.clone(),
+                        }
+                    }
+                    // An all-invalid catalog is already reported above.
+                    None if !cat.lengths.iter().any(|l| l.um() > 0) => {}
+                    None => push(
+                        &mut findings,
+                        Severity::Error,
+                        codes::STOCK_EXCEEDS_MAX,
+                        &cat.revision,
+                        "required length exceeds the longest catalog stock length".into(),
+                    ),
+                }
+            }
+        }
+    }
+
+    CalculationResult {
+        engine_version: ENGINE_VERSION,
+        route_id: route.id.clone(),
+        contributions,
+        measured_path,
+        required_length,
+        stock,
+        findings,
+    }
+}
+
+fn overflow(findings: &mut Vec<Finding>, route_id: &str) {
+    findings.push(Finding {
+        severity: Severity::Error,
+        code: codes::ARITHMETIC_OVERFLOW,
+        subject: route_id.to_string(),
+        message: "length sum overflowed i64 micrometres".into(),
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upper_bound_is_out_of_range() {
+        assert_eq!(
+            length_from_units(9.3e18, LinearUnit::Millimetre),
+            Err(UnitError::OutOfRange)
+        );
+        assert_eq!(
+            length_from_units(1e19, LinearUnit::Millimetre),
+            Err(UnitError::OutOfRange)
+        );
+    }
+
+    #[test]
+    fn rounds_half_away_from_zero() {
+        assert_eq!(
+            length_from_units(0.0005, LinearUnit::Millimetre),
+            Ok(Length(1))
+        );
+        assert_eq!(
+            length_from_units(0.0004, LinearUnit::Millimetre),
+            Ok(Length(0))
+        );
+    }
+
+    #[test]
+    fn overflow_in_rules_keeps_measured_path() {
+        let route = Route {
+            id: "R".into(),
+            segments: vec![RouteSegment {
+                id: "S".into(),
+                source: SourceRef("x".into()),
+                status: SegmentStatus::Measured(Length(i64::MAX)),
+            }],
+        };
+        let rules = [RoutingRule {
+            id: "A".into(),
+            name: "a".into(),
+            kind: RuleKind::Slack,
+            length: Length(1),
+            approval: Approval::Approved {
+                by: "t".into(),
+                date: "d".into(),
+            },
+            revision: 1,
+        }];
+        let r = calculate(&CalculationInput {
+            route: &route,
+            rules: &rules,
+            catalog: None,
+            policy: SelectionPolicy::SmallestAtLeastRequired,
+        });
+        assert_eq!(r.measured_path, Some(Length(i64::MAX)));
+        assert_eq!(r.required_length, None);
+        assert!(
+            r.findings
+                .iter()
+                .any(|f| f.code == codes::ARITHMETIC_OVERFLOW)
+        );
+    }
 }
