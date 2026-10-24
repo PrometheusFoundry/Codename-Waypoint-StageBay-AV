@@ -30,3 +30,29 @@ Domain skills available and relevant later: `xlsx` and `pdf` (export work),
 If the missing skills are installed on the PC (for example as the
 `superpowers` plugin), they will apply only to Claude Code sessions run there.
 To use them in cloud sessions, enable them on the claude.ai account.
+
+## Skill inventory (foundation v2, §13.8)
+
+| Skill | Source | Author | Approval | Activation | Notes |
+|---|---|---|---|---|---|
+| Account skills (36, e.g. `verify`, `xlsx`, `pdf`, `deslop`) | claude.ai account, synced | User/Anthropic, not agent-generated | User-enabled before this foundation; not subject to the new-skill rule | ACTIVE in cloud sessions (VERIFIED: listed and `verify` invoked) | |
+| Bundled skills (`code-review`, `security-review`, `simplify`, ...) | Claude Code | Anthropic | Built in | ACTIVE (listed) | |
+| `session-start-hook` | Cloud environment `~/.claude/skills/` | Environment | Built in | ACTIVE (listed) | |
+| Agent-generated skills | — | — | — | — | **None exist** (VERIFIED: no `.claude/skills/` in repo, `docs/skills-proposals/` empty) |
+
+## Could an unapproved skill auto-load? (checked 2026-10-24)
+
+Per the [skills docs](https://code.claude.com/docs/en/skills), skills auto-load
+from `.claude/skills/` in the project **and in any subdirectory once it is
+accessed**, from `~/.claude/skills/`, from enabled plugins, and from skills
+enabled on the claude.ai account.
+
+- Account skills: an agent cannot enable one; the skill-proposal card needs the
+  user to save it. Technically enforced.
+- Project or nested `.claude/skills/`: **not enforced today.** Any agent with
+  file-write access could create one and it would load in local sessions.
+  Proposed fix (AWAITING USER APPROVAL): permission deny rules for edits under
+  `**/.claude/skills/**` in `.claude/settings.json`. Remaining gap: shell
+  commands (`Bash`) can still write there; policy and review cover that.
+- Personal `~/.claude/skills/` on the PC: outside this repo's control. Not
+  enforced by anything here.
