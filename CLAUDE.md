@@ -45,25 +45,31 @@ Source of truth: `docs/cablepath-av-claude-code-starter-brief.md`, then
 - Before finishing, report changes, evidence, limitations, and handoff path.
   Do not claim completion without acceptance evidence.
 
-## Orchestration (mandatory, set by the product owner 2026-10-24)
+## Orchestration and governance
+The user's operating constitution (2026-10-24) is the baseline. This section
+specializes it for CablePath AV; it does not repeat it.
+
 - Lead orchestrator: **Claude Opus 5.5** (`claude-opus-5-5`, pinned in
-  `.claude/settings.json`). It owns planning, task decomposition, model
-  selection, delegation, integration, quality control, and final acceptance.
-  Do not silently substitute another model as orchestrator. If
-  `claude-opus-5-5` is unavailable, report it and ask before changing it.
-- Subordinate workers (defined in `.claude/agents/`):
-  - `sonnet-implementer` (model `sonnet`): complex coding, architecture and
-    code reviews, debugging, independent technical assessments.
-  - `haiku-scout` (model `haiku`): exploration, routine coding and docs,
-    bounded fixes, test generation, fact checks.
-  - NVIDIA models: none are configured in this repository. Add them only with
-    their real model identifiers and endpoints, behind a documented adapter,
-    and never as a runtime dependency of the shipped app.
-- Delegate when it adds real value; do simple work directly. Run independent
-  tasks in parallel. Workers must not redefine architecture or override ADRs.
-- Every worker returns findings, deliverables, changed files, test evidence,
-  and unresolved risks, and writes its own handoff. The orchestrator verifies
-  delegated claims (re-runs tests, spot-checks sources) before accepting.
-- Use an independent model review for complex, high-impact, or
-  security-sensitive changes. Never claim a model was used unless it was
-  actually invoked.
+  `.claude/settings.json`). It owns planning, delegation, integration, review,
+  and acceptance. If it is unavailable or a fallback serves the session, report
+  it and ask before accepting another orchestrator.
+- Models and their verified status live in `docs/model-registry.md`. Route work
+  only to entries marked VERIFIED; update the registry and its delegation log
+  when a model is added, fails, or is substituted. NVIDIA models are BLOCKED
+  until real identifiers and an access method exist. No model, hosted AI, or
+  inference endpoint is ever a runtime dependency of the shipped app.
+- Workers: `.claude/agents/sonnet-implementer.md`, `.claude/agents/haiku-scout.md`.
+  Every delegated task states identity, one deliverable, acceptance criteria,
+  files it may touch, and files it must not touch. Agent output is a proposal
+  until the orchestrator checks the source and re-runs the tests.
+- Report with: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, BLOCKED, FAILED,
+  NOT RUN. Never report an intended action as done.
+- Handoffs (`docs/handoffs/<worker>-<YYYY-MM-DD>.md`) use the constitution's
+  §14 structure: Task ID, Status, Objective, Verified accomplishments, Files
+  changed, Verification, Architecture and decisions, Model and agent usage,
+  Outstanding work, Next actions. A handoff is context, not authority: check it
+  against the repo before relying on it.
+- Knowledge layer: Obsidian vault is not configured for this project
+  (UNVERIFIED location). Until it is, `docs/` is the project's documentation
+  and is not a substitute for the vault. Graphify: not installed (UNVERIFIED on
+  the Windows device); use targeted repo search.
