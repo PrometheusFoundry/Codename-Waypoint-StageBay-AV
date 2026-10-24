@@ -1,0 +1,8 @@
+target/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+# Real project data never goes in git. Keep authorized samples outside the repo.
+samples-private/
+*.dwg

@@ -1,0 +1,191 @@
+{
+  "spike_version": "0.1.0",
+  "parser": "dxf (crates.io) 0.6.2",
+  "source": {
+    "file_name": "synthetic-ballroom-mm-r2018.dxf",
+    "sha256": "f9147af51498b7c6bf2e21de9937c2891b56b9693ab60fde59504804ae963c93",
+    "bytes": 19698,
+    "dxf_version": "R2018"
+  },
+  "units": {
+    "insunits_raw": 4,
+    "insunits_name": "Millimeters",
+    "measurement_raw": 1,
+    "metres_per_drawing_unit": 0.001,
+    "status": "resolved"
+  },
+  "layers": [
+    "0",
+    "A-WALL",
+    "AV-CABLE-ROUTE",
+    "AV-EQUIP",
+    "Defpoints"
+  ],
+  "equipment": [
+    {
+      "source": {
+        "handle": "43",
+        "layer": "AV-EQUIP",
+        "space": "model"
+      },
+      "block_name": "AV_RACK",
+      "insertion_point_du": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": 0.0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "attributes": [
+        [
+          "TAG",
+          "RACK-01"
+        ],
+        [
+          "DESC",
+          "FOH rack"
+        ]
+      ]
+    },
+    {
+      "source": {
+        "handle": "47",
+        "layer": "AV-EQUIP",
+        "space": "model"
+      },
+      "block_name": "AV_SPKR",
+      "insertion_point_du": [
+        12000.0,
+        8000.0,
+        0.0
+      ],
+      "rotation_deg": 0.0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "attributes": [
+        [
+          "TAG",
+          "SPK-01"
+        ]
+      ]
+    },
+    {
+      "source": {
+        "handle": "4A",
+        "layer": "AV-EQUIP",
+        "space": "model"
+      },
+      "block_name": "AV_SPKR",
+      "insertion_point_du": [
+        10000.0,
+        4000.0,
+        0.0
+      ],
+      "rotation_deg": 0.0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "attributes": [
+        [
+          "TAG",
+          "SPK-02"
+        ]
+      ]
+    }
+  ],
+  "route_geometry": [
+    {
+      "source": {
+        "handle": "4D",
+        "layer": "AV-CABLE-ROUTE",
+        "space": "model"
+      },
+      "entity_type": "LWPOLYLINE",
+      "closed": false,
+      "vertex_count": 3,
+      "segments_du": [
+        {
+          "kind": "line",
+          "length_du": 8000.0
+        },
+        {
+          "kind": "line",
+          "length_du": 12000.0
+        }
+      ],
+      "length_du": 20000.0,
+      "length_m": 20.0
+    },
+    {
+      "source": {
+        "handle": "4E",
+        "layer": "AV-CABLE-ROUTE",
+        "space": "model"
+      },
+      "entity_type": "LWPOLYLINE",
+      "closed": false,
+      "vertex_count": 4,
+      "segments_du": [
+        {
+          "kind": "line",
+          "length_du": 4000.0
+        },
+        {
+          "kind": "arc",
+          "length_du": 6283.185307179586
+        },
+        {
+          "kind": "line",
+          "length_du": 6000.0
+        }
+      ],
+      "length_du": 16283.185307179585,
+      "length_m": 16.283185307179586
+    },
+    {
+      "source": {
+        "handle": "4F",
+        "layer": "AV-CABLE-ROUTE",
+        "space": "model"
+      },
+      "entity_type": "LINE",
+      "closed": false,
+      "vertex_count": 2,
+      "segments_du": [
+        {
+          "kind": "line",
+          "length_du": 6000.0
+        }
+      ],
+      "length_du": 6000.0,
+      "length_m": 6.0
+    }
+  ],
+  "unsupported": [
+    {
+      "source": {
+        "handle": "50",
+        "layer": "AV-CABLE-ROUTE",
+        "space": "model"
+      },
+      "entity_type": "Spline",
+      "reason": "spike measures LINE, LWPOLYLINE and 2D/3D POLYLINE only"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "warning",
+      "code": "ROUTE_ENTITY_UNSUPPORTED",
+      "message": "Spline 50 on route layer was not measured"
+    }
+  ]
+}
