@@ -1,0 +1,5 @@
+[workspace]
+resolver = "3"
+members = ["crates/domain"]
+# The Phase 0 spike stays a separate, throwaway project.
+exclude = ["spikes/cad-ingest-spike"]

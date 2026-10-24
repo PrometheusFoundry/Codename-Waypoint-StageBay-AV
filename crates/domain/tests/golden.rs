@@ -1,0 +1,294 @@
+//! Golden tests for the calculation core. Written by GIDEON before the
+//! implementation; FORGE must make them pass without editing this file.
+//! All data is synthetic.
+
+use cablepath_domain::*;
+
+const M: i64 = 1_000_000;
+
+fn seg(id: &str, um: i64) -> RouteSegment {
+    RouteSegment {
+        id: id.into(),
+        source: SourceRef(format!("synthetic.dxf#{id}")),
+        status: SegmentStatus::Measured(Length::from_um(um)),
+    }
+}
+
+fn unresolved(id: &str) -> RouteSegment {
+    RouteSegment {
+        id: id.into(),
+        source: SourceRef(format!("synthetic.dxf#{id}")),
+        status: SegmentStatus::Unresolved { reason: "spline not supported".into() },
+    }
+}
+
+fn rule(id: &str, kind: RuleKind, um: i64, approved: bool) -> RoutingRule {
+    RoutingRule {
+        id: id.into(),
+        name: format!("rule {id}"),
+        kind,
+        length: Length::from_um(um),
+        approval: if approved {
+            Approval::Approved { by: "TD".into(), date: "2026-10-24".into() }
+        } else {
+            Approval::Pending
+        },
+        revision: 1,
+    }
+}
+
+fn catalog() -> StockCatalog {
+    StockCatalog {
+        revision: "CAT-2026-01".into(),
+        lengths: [10, 15, 20, 25, 30, 50].iter().map(|m| Length::from_um(m * M)).collect(),
+    }
+}
+
+fn route(segments: Vec<RouteSegment>) -> Route {
+    Route { id: "R-001".into(), segments }
+}
+
+fn run(route: &Route, rules: &[RoutingRule], cat: Option<&StockCatalog>) -> CalculationResult {
+    calculate(&CalculationInput {
+        route,
+        rules,
+        catalog: cat,
+        policy: SelectionPolicy::SmallestAtLeastRequired,
+    })
+}
+
+fn has(r: &CalculationResult, code: &str, sev: Severity) -> bool {
+    r.findings.iter().any(|f| f.code == code && f.severity == sev)
+}
+
+fn selected(r: &CalculationResult) -> Option<i64> {
+    match &r.stock {
+        StockSelection::Selected { length, .. } => Some(length.um()),
+        StockSelection::Unresolved => None,
+    }
+}
+
+/// The implementation plan's worked example.
+fn plan_example() -> (Route, Vec<RoutingRule>) {
+    (
+        route(vec![seg("S1", 12_400_000), seg("S2", 6_000_000)]),
+        vec![
+            rule("RISE", RuleKind::VerticalTransition, 6 * M, true),
+            rule("SLACK", RuleKind::Slack, 1_500_000, true),
+        ],
+    )
+}
+
+#[test]
+fn plan_worked_example_selects_30m() {
+    let (rt, rules) = plan_example();
+    let cat = catalog();
+    let r = run(&rt, &rules, Some(&cat));
+    assert_eq!(r.engine_version, ENGINE_VERSION);
+    assert_eq!(r.route_id, "R-001");
+    assert_eq!(r.measured_path, Some(Length::from_um(18_400_000)));
+    assert_eq!(r.required_length, Some(Length::from_um(25_900_000)));
+    assert_eq!(
+        r.stock,
+        StockSelection::Selected { length: Length::from_um(30 * M), catalog_revision: "CAT-2026-01".into() }
+    );
+    assert!(r.findings.iter().all(|f| f.severity != Severity::Error), "{:?}", r.findings);
+    assert!(r.is_resolved());
+}
+
+#[test]
+fn contributions_are_ordered_and_traceable() {
+    let (rt, rules) = plan_example();
+    let r = run(&rt, &rules, Some(&catalog()));
+    let lens: Vec<i64> = r.contributions.iter().map(|c| c.length.um()).collect();
+    assert_eq!(lens, vec![12_400_000, 6_000_000, 6 * M, 1_500_000]);
+    assert_eq!(
+        r.contributions[0].source,
+        ContributionSource::Segment { segment_id: "S1".into(), source: SourceRef("synthetic.dxf#S1".into()) }
+    );
+    assert_eq!(
+        r.contributions[2].source,
+        ContributionSource::Rule { rule_id: "RISE".into(), kind: RuleKind::VerticalTransition, revision: 1 }
+    );
+    let sum: i64 = lens.iter().sum();
+    assert_eq!(Some(Length::from_um(sum)), r.required_length);
+}
+
+#[test]
+fn exact_catalog_length_is_selected() {
+    let rt = route(vec![seg("S1", 25 * M)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert_eq!(selected(&r), Some(25 * M));
+}
+
+#[test]
+fn one_micrometre_over_steps_up() {
+    let rt = route(vec![seg("S1", 25 * M + 1)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert_eq!(selected(&r), Some(30 * M));
+}
+
+#[test]
+fn unsorted_catalog_still_selects_smallest_sufficient() {
+    let cat = StockCatalog {
+        revision: "X".into(),
+        lengths: [50, 20, 30, 10].iter().map(|m| Length::from_um(m * M)).collect(),
+    };
+    let rt = route(vec![seg("S1", 21 * M)]);
+    let r = run(&rt, &[], Some(&cat));
+    assert_eq!(selected(&r), Some(30 * M));
+}
+
+#[test]
+fn unresolved_segment_blocks_the_total() {
+    let rt = route(vec![seg("S1", 5 * M), unresolved("S2")]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert_eq!(r.measured_path, None);
+    assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(r.findings.iter().any(|f| f.code == codes::SEGMENT_UNRESOLVED
+        && f.severity == Severity::Error
+        && f.subject == "S2"));
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn pending_rule_is_excluded_and_flagged() {
+    let rt = route(vec![seg("S1", 10 * M)]);
+    let rules = vec![
+        rule("SLACK", RuleKind::Slack, 2 * M, true),
+        rule("LOOP", RuleKind::ServiceLoop, 3 * M, false),
+    ];
+    let r = run(&rt, &rules, Some(&catalog()));
+    assert_eq!(r.required_length, Some(Length::from_um(12 * M)));
+    assert_eq!(r.contributions.len(), 2);
+    assert!(r.findings.iter().any(|f| f.code == codes::RULE_NOT_APPROVED
+        && f.severity == Severity::Warning
+        && f.subject == "LOOP"));
+    assert_eq!(selected(&r), Some(15 * M));
+    assert!(r.is_resolved());
+}
+
+#[test]
+fn missing_catalog_keeps_required_but_stock_unresolved() {
+    let (rt, rules) = plan_example();
+    let r = run(&rt, &rules, None);
+    assert_eq!(r.required_length, Some(Length::from_um(25_900_000)));
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(has(&r, codes::STOCK_CATALOG_MISSING, Severity::Error));
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn empty_catalog_counts_as_missing() {
+    let cat = StockCatalog { revision: "EMPTY".into(), lengths: vec![] };
+    let rt = route(vec![seg("S1", M)]);
+    let r = run(&rt, &[], Some(&cat));
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(has(&r, codes::STOCK_CATALOG_MISSING, Severity::Error));
+}
+
+#[test]
+fn required_above_catalog_max_is_an_error() {
+    let rt = route(vec![seg("S1", 50 * M + 1)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert_eq!(r.required_length, Some(Length::from_um(50 * M + 1)));
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(has(&r, codes::STOCK_EXCEEDS_MAX, Severity::Error));
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn empty_route_is_an_error() {
+    let rt = route(vec![]);
+    let r = run(&rt, &[rule("SLACK", RuleKind::Slack, M, true)], Some(&catalog()));
+    assert!(has(&r, codes::ROUTE_EMPTY, Severity::Error));
+    assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+}
+
+#[test]
+fn duplicate_segment_id_is_an_error() {
+    let rt = route(vec![seg("S1", M), seg("S1", M)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(has(&r, codes::SEGMENT_DUPLICATE, Severity::Error));
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn duplicate_rule_id_is_an_error() {
+    let rt = route(vec![seg("S1", M)]);
+    let rules = vec![rule("A", RuleKind::Slack, M, true), rule("A", RuleKind::Allowance, M, true)];
+    let r = run(&rt, &rules, Some(&catalog()));
+    assert!(has(&r, codes::RULE_DUPLICATE, Severity::Error));
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn zero_length_segment_is_a_warning_only() {
+    let rt = route(vec![seg("S1", 3 * M), seg("S2", 0)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(r.findings.iter().any(|f| f.code == codes::SEGMENT_ZERO_LENGTH
+        && f.severity == Severity::Warning
+        && f.subject == "S2"));
+    assert_eq!(selected(&r), Some(10 * M));
+    assert!(r.is_resolved());
+}
+
+#[test]
+fn negative_lengths_are_rejected() {
+    let rt = route(vec![seg("S1", 3 * M), seg("S2", -1)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(has(&r, codes::NEGATIVE_LENGTH, Severity::Error));
+    assert_eq!(r.required_length, None);
+
+    let rt = route(vec![seg("S1", 3 * M)]);
+    let r = run(&rt, &[rule("NEG", RuleKind::Allowance, -M, true)], Some(&catalog()));
+    assert!(r.findings.iter().any(|f| f.code == codes::NEGATIVE_LENGTH && f.subject == "NEG"));
+    assert_eq!(r.required_length, None);
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn overflow_is_reported_not_wrapped() {
+    let rt = route(vec![seg("S1", i64::MAX), seg("S2", 1)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+}
+
+#[test]
+fn calculation_is_deterministic() {
+    let (rt, mut rules) = plan_example();
+    rules.push(rule("P", RuleKind::Allowance, M, false));
+    let cat = catalog();
+    let a = run(&rt, &rules, Some(&cat));
+    let b = run(&rt, &rules, Some(&cat));
+    assert_eq!(a, b);
+}
+
+#[test]
+fn unit_conversion_is_exact() {
+    assert_eq!(length_from_units(1.0, LinearUnit::Foot), Ok(Length::from_um(304_800)));
+    assert_eq!(length_from_units(12.5, LinearUnit::Inch), Ok(Length::from_um(317_500)));
+    assert_eq!(length_from_units(2.0, LinearUnit::Centimetre), Ok(Length::from_um(20_000)));
+    assert_eq!(length_from_units(12.4, LinearUnit::Metre), Ok(Length::from_um(12_400_000)));
+    // Arc length from the synthetic edge-case fixture (see fixtures/synthetic/dxf/EXPECTED.md).
+    assert_eq!(
+        length_from_units(16283.185307179586, LinearUnit::Millimetre),
+        Ok(Length::from_um(16_283_185))
+    );
+    // 0.0006 mm = 0.6 um rounds to 1 um.
+    assert_eq!(length_from_units(0.0006, LinearUnit::Millimetre), Ok(Length::from_um(1)));
+    assert_eq!(length_from_units(0.0, LinearUnit::Metre), Ok(Length::ZERO));
+    assert_eq!(length_from_units(-0.0, LinearUnit::Metre), Ok(Length::ZERO));
+}
+
+#[test]
+fn unit_conversion_rejects_bad_values() {
+    assert_eq!(length_from_units(f64::NAN, LinearUnit::Metre), Err(UnitError::NotFinite));
+    assert_eq!(length_from_units(f64::INFINITY, LinearUnit::Metre), Err(UnitError::NotFinite));
+    assert_eq!(length_from_units(-1.0, LinearUnit::Millimetre), Err(UnitError::Negative));
+    assert_eq!(length_from_units(1e300, LinearUnit::Metre), Err(UnitError::OutOfRange));
+}
