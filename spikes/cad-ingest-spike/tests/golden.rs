@@ -82,3 +82,35 @@ fn missing_route_layer_is_flagged() {
     assert!(r.route_geometry.is_empty());
     assert!(r.findings.iter().any(|f| f.code == "ROUTE_LAYER_MISSING"));
 }
+
+#[test]
+fn edge_cases_never_become_lengths() {
+    let r = inspect(&fixture("synthetic-edge-cases-r2018.dxf"), "AV-CABLE-ROUTE").unwrap();
+    let measured: Vec<_> = r
+        .route_geometry
+        .iter()
+        .map(|g| (g.entity_type, g.source.space, g.length_du, g.length_m))
+        .collect();
+    // 2D POLYLINE with vertex Z = 4000 measures 3000 du (Z ignored), not 5000.
+    // Closed single-vertex LWPOLYLINE is zero and warned. Paper-space LINE has no metres.
+    assert_eq!(
+        measured,
+        [
+            ("POLYLINE", "model", 3000.0, Some(3.0)),
+            ("LWPOLYLINE", "model", 0.0, Some(0.0)),
+            ("LINE", "paper", 100.0, None),
+        ]
+    );
+    // Polyface mesh and spline-fit polyline are unsupported; block content is reported.
+    let spaces: Vec<_> = r.unsupported.iter().map(|u| (u.entity_type.as_str(), u.source.space)).collect();
+    assert_eq!(spaces, [("Polyline", "model"), ("Polyline", "model"), ("LwPolyline", "block")]);
+    for code in ["ROUTE_ZERO_LENGTH", "ROUTE_IN_PAPER_SPACE", "ROUTE_GEOMETRY_IN_BLOCK"] {
+        assert!(r.findings.iter().any(|f| f.code == code), "missing {code}");
+    }
+}
+
+#[test]
+fn non_finite_bulge_is_not_a_length() {
+    let spans = cad_ingest_spike::polyline_spans(&[([0.0; 3], f64::NAN), ([4.0, 0.0, 0.0], 0.0)], false);
+    assert!(!spans[0].length_du.is_finite(), "inspect() rejects this entity as ROUTE_GEOMETRY_INVALID");
+}

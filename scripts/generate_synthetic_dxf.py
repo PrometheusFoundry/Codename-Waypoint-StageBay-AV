@@ -79,9 +79,37 @@ def unitless_r2018():
     doc.saveas(OUT / "synthetic-unitless-r2018.dxf")
 
 
+def edge_cases_r2018():
+    """Inputs that must NOT produce a measured length (found in the Sonnet review)."""
+    doc = ezdxf.new("R2018")
+    doc.header["$INSUNITS"] = 4
+    add_layers(doc)
+    route = {"layer": "AV-CABLE-ROUTE"}
+    msp = doc.modelspace()
+    # 2D POLYLINE whose vertex Z is non-zero: Z is not geometry for 2D, length must be 3000
+    pl = msp.add_polyline2d([(0, 0), (3000, 0)], dxfattribs=route)
+    pl.vertices[1].dxf.location = (3000, 0, 4000)
+    # Polyface mesh on the route layer: not a path
+    mesh = msp.add_polyface(dxfattribs=route)
+    mesh.append_face([(0, 0, 0), (1000, 0, 0), (1000, 1000, 0), (0, 1000, 0)])
+    # Spline-fit 2D POLYLINE: vertices are a control frame, not a path
+    sf = msp.add_polyline2d([(0, 0), (1000, 0), (1000, 1000)], dxfattribs=route)
+    sf.dxf.flags = sf.dxf.flags | 4
+    # Closed single-vertex LWPOLYLINE: zero length, must warn
+    msp.add_lwpolyline([(500, 500)], close=True, dxfattribs=route)
+    # Route geometry inside a block definition, inserted once
+    blk = doc.blocks.new("ROUTE_BLOCK")
+    blk.add_lwpolyline([(0, 0), (2000, 0)], dxfattribs=route)
+    msp.add_blockref("ROUTE_BLOCK", (0, 5000), dxfattribs={"layer": "AV-EQUIP", "xscale": 2, "yscale": 2})
+    # Route line in paper space: length in paper units, metres unresolved
+    doc.layouts.get("Layout1").add_line((0, 0), (100, 0), dxfattribs=route)
+    doc.saveas(OUT / "synthetic-edge-cases-r2018.dxf")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     ballroom_mm_r2018()
     ballroom_r12_no_units()
     unitless_r2018()
+    edge_cases_r2018()
     print(f"ezdxf {ezdxf.__version__}: wrote fixtures to {OUT}")

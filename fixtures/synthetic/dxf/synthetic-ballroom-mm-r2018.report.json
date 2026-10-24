@@ -178,7 +178,7 @@
         "space": "model"
       },
       "entity_type": "Spline",
-      "reason": "spike measures LINE, LWPOLYLINE and 2D/3D POLYLINE only"
+      "reason": "spike measures LINE, LWPOLYLINE and plain 2D/3D POLYLINE only (no meshes or fitted curves)"
     }
   ],
   "findings": [

@@ -126,7 +126,7 @@ pub fn span_length(a: [f64; 3], b: [f64; 3], bulge: f64) -> (f64, &'static str) 
     (radius * theta, "arc")
 }
 
-fn polyline_spans(points: &[([f64; 3], f64)], closed: bool) -> Vec<Segment> {
+pub fn polyline_spans(points: &[([f64; 3], f64)], closed: bool) -> Vec<Segment> {
     let n = points.len();
     let count = if closed { n } else { n.saturating_sub(1) };
     (0..count)
@@ -244,18 +244,61 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                 let pts: Vec<_> = p.vertices.iter().map(|v| ([v.x, v.y, 0.0], v.bulge)).collect();
                 Some(("LWPOLYLINE", p.is_closed(), pts.len(), polyline_spans(&pts, p.is_closed())))
             }
-            EntityType::Polyline(p) if !p.is_3d_polygon_mesh() => {
+            // Meshes and curve/spline-fit polylines carry vertices that are not a cable path.
+            EntityType::Polyline(p)
+                if !(p.is_3d_polygon_mesh()
+                    || p.is_polyface_mesh()
+                    || p.curve_fit_vertices_added()
+                    || p.spline_fit_vertices_added()) =>
+            {
+                // 2D POLYLINE vertex Z is not geometry (elevation lives on the entity), so only
+                // 3D polylines contribute Z.
+                let is_3d = p.is_3d_polyline();
                 let pts: Vec<_> = p
                     .vertices()
-                    .map(|v| ([v.location.x, v.location.y, v.location.z], v.bulge))
+                    .map(|v| ([v.location.x, v.location.y, if is_3d { v.location.z } else { 0.0 }], v.bulge))
                     .collect();
                 Some(("POLYLINE", p.is_closed(), pts.len(), polyline_spans(&pts, p.is_closed())))
             }
             _ => None,
         };
+        // A non-finite bulge or coordinate must never become a length.
+        let measured = match measured {
+            Some(m) if m.3.iter().all(|s| s.length_du.is_finite()) => Some(m),
+            Some(_) => {
+                findings.push(Finding {
+                    severity: "error",
+                    code: "ROUTE_GEOMETRY_INVALID",
+                    message: format!("entity {} has non-finite geometry; not measured", source.handle),
+                });
+                unsupported.push(UnsupportedEntity {
+                    source,
+                    entity_type: "invalid geometry".into(),
+                    reason: "non-finite coordinate or bulge",
+                });
+                continue;
+            }
+            None => None,
+        };
         match measured {
             Some((entity_type, closed, vertex_count, segments_du)) => {
                 let length_du: f64 = segments_du.iter().map(|s| s.length_du).sum();
+                if length_du == 0.0 {
+                    findings.push(Finding {
+                        severity: "warning",
+                        code: "ROUTE_ZERO_LENGTH",
+                        message: format!("{entity_type} {} has zero length", source.handle),
+                    });
+                }
+                // Paper-space units depend on viewport scale, so they are never real-world metres.
+                let in_model = source.space == "model";
+                if !in_model {
+                    findings.push(Finding {
+                        severity: "warning",
+                        code: "ROUTE_IN_PAPER_SPACE",
+                        message: format!("{entity_type} {} is in paper space; metres unresolved", source.handle),
+                    });
+                }
                 route_geometry.push(MeasuredEntity {
                     source,
                     entity_type,
@@ -263,7 +306,7 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                     vertex_count,
                     segments_du,
                     length_du,
-                    length_m: mpu.map(|m| length_du * m),
+                    length_m: mpu.filter(|_| in_model).map(|m| length_du * m),
                 });
             }
             None => {
@@ -280,9 +323,27 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                 unsupported.push(UnsupportedEntity {
                     source,
                     entity_type,
-                    reason: "spike measures LINE, LWPOLYLINE and 2D/3D POLYLINE only",
+                    reason: "spike measures LINE, LWPOLYLINE and plain 2D/3D POLYLINE only (no meshes or fitted curves)",
                 });
             }
+        }
+    }
+
+    // Route geometry inside block definitions is not transformed by this spike. Report it so a
+    // cable path is never silently dropped.
+    for block in drawing.blocks() {
+        for e in block.entities.iter().filter(|e| e.common.layer == route_layer) {
+            let handle = format!("{:X}", e.common.handle.0);
+            findings.push(Finding {
+                severity: "warning",
+                code: "ROUTE_GEOMETRY_IN_BLOCK",
+                message: format!("block '{}' contains route-layer entity {handle}; not measured", block.name),
+            });
+            unsupported.push(UnsupportedEntity {
+                source: SourceRef { handle, layer: e.common.layer.clone(), space: "block" },
+                entity_type: format!("{:?}", e.specific).split('(').next().unwrap_or("?").to_string(),
+                reason: "geometry inside a block definition needs INSERT transforms (not in spike)",
+            });
         }
     }
 

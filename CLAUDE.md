@@ -44,3 +44,26 @@ Source of truth: `docs/cablepath-av-claude-code-starter-brief.md`, then
   integration. Do not overwrite another worker's file.
 - Before finishing, report changes, evidence, limitations, and handoff path.
   Do not claim completion without acceptance evidence.
+
+## Orchestration (mandatory, set by the product owner 2026-10-24)
+- Lead orchestrator: **Claude Opus 5.5** (`claude-opus-5-5`, pinned in
+  `.claude/settings.json`). It owns planning, task decomposition, model
+  selection, delegation, integration, quality control, and final acceptance.
+  Do not silently substitute another model as orchestrator. If
+  `claude-opus-5-5` is unavailable, report it and ask before changing it.
+- Subordinate workers (defined in `.claude/agents/`):
+  - `sonnet-implementer` (model `sonnet`): complex coding, architecture and
+    code reviews, debugging, independent technical assessments.
+  - `haiku-scout` (model `haiku`): exploration, routine coding and docs,
+    bounded fixes, test generation, fact checks.
+  - NVIDIA models: none are configured in this repository. Add them only with
+    their real model identifiers and endpoints, behind a documented adapter,
+    and never as a runtime dependency of the shipped app.
+- Delegate when it adds real value; do simple work directly. Run independent
+  tasks in parallel. Workers must not redefine architecture or override ADRs.
+- Every worker returns findings, deliverables, changed files, test evidence,
+  and unresolved risks, and writes its own handoff. The orchestrator verifies
+  delegated claims (re-runs tests, spot-checks sources) before accepting.
+- Use an independent model review for complex, high-impact, or
+  security-sensitive changes. Never claim a model was used unless it was
+  actually invoked.

@@ -38,3 +38,18 @@ drawing units = 70, length in metres = unresolved, finding `UNITS_UNRESOLVED`
 
 DXF R2018, `$INSUNITS = 0` (unitless). One LWPOLYLINE (0,0)→(3,4): 5 drawing
 units, metres unresolved.
+
+## synthetic-edge-cases-r2018.dxf
+
+SHA-256 `5d78e9eb5374d601467b3dc6205e43a22561fe1326820efa29d4ad64f9637924`.
+`$INSUNITS = 4`. Inputs that must **not** become a cable length (from the
+independent review in `docs/handoffs/sonnet-spike-review-2026-10-24.md`).
+
+| Entity | Expected |
+|---|---|
+| 2D POLYLINE (0,0,0)→(3000,0,4000) | 3000 du = 3.000 m. 2D vertex Z is not geometry (5000 would be wrong) |
+| Polyface mesh POLYLINE | unsupported, not measured |
+| Spline-fit 2D POLYLINE (flag 4) | unsupported, not measured |
+| Closed single-vertex LWPOLYLINE | 0 du with `ROUTE_ZERO_LENGTH` warning |
+| LWPOLYLINE inside block `ROUTE_BLOCK` (inserted at scale 2) | unsupported (`space: block`), `ROUTE_GEOMETRY_IN_BLOCK` warning |
+| LINE in paper space, 100 units | 100 du, metres unresolved, `ROUTE_IN_PAPER_SPACE` warning |
