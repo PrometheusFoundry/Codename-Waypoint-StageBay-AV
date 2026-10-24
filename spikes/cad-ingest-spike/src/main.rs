@@ -10,7 +10,10 @@ fn main() -> ExitCode {
     let route_layer = args.get(1).map(String::as_str).unwrap_or("AV-CABLE-ROUTE");
     match cad_ingest_spike::inspect(&PathBuf::from(path), route_layer) {
         Ok(report) => {
-            println!("{}", serde_json::to_string_pretty(&report).expect("serialize report"));
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).expect("serialize report")
+            );
             ExitCode::SUCCESS
         }
         Err(e) => {

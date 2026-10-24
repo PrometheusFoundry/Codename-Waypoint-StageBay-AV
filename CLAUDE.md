@@ -73,3 +73,8 @@ specializes it for CablePath AV; it does not repeat it.
   (UNVERIFIED location). Until it is, `docs/` is the project's documentation
   and is not a substitute for the vault. Graphify: not installed (UNVERIFIED on
   the Windows device); use targeted repo search.
+- Skills: before starting, scan available skills and use the ones that apply
+  (`verify` before reporting implementation complete; `code-review` for
+  reviews; `xlsx`/`pdf` for export work). Several skills the user named are not
+  installed here; see `docs/governance/skills.md` for status and substitutes.
+  List the skills used in each completion report.

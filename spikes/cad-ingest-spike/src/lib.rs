@@ -7,9 +7,9 @@
 
 use std::path::Path;
 
+use dxf::Drawing;
 use dxf::entities::EntityType;
 use dxf::enums::{AcadVersion, Units};
-use dxf::Drawing;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -118,6 +118,10 @@ pub fn metres_per_unit(u: Units) -> Option<f64> {
 /// Length of one polyline span. `bulge` = tan(theta/4); 0 is a straight segment.
 pub fn span_length(a: [f64; 3], b: [f64; 3], bulge: f64) -> (f64, &'static str) {
     let chord = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+    // An infinite bulge would otherwise yield a huge finite arc; make it non-finite so it is rejected.
+    if !bulge.is_finite() {
+        return (f64::NAN, "arc");
+    }
     if bulge == 0.0 || chord == 0.0 {
         return (chord, "line");
     }
@@ -167,7 +171,10 @@ fn supports_insunits(v: AcadVersion) -> bool {
 /// Parse `path` and report everything found on `route_layer` plus all block references.
 pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let sha256: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let sha256: String = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let drawing = Drawing::load(&mut bytes.as_slice()).map_err(|e| format!("parse: {e}"))?;
     let mut findings = Vec::new();
 
@@ -175,12 +182,18 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
     let (insunits_raw, insunits_name, mpu, status) = if supports_insunits(version) {
         let u = drawing.header.default_drawing_units;
         let mpu = metres_per_unit(u);
-        let status = if mpu.is_some() { "resolved" } else { "unresolved" };
+        let status = if mpu.is_some() {
+            "resolved"
+        } else {
+            "unresolved"
+        };
         if mpu.is_none() {
             findings.push(Finding {
                 severity: "error",
                 code: "UNITS_UNRESOLVED",
-                message: format!("$INSUNITS is {u:?}; real-world lengths need a confirmed unit or calibration"),
+                message: format!(
+                    "$INSUNITS is {u:?}; real-world lengths need a confirmed unit or calibration"
+                ),
             });
         }
         (Some(u as i32), Some(format!("{u:?}")), mpu, status)
@@ -188,7 +201,10 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
         findings.push(Finding {
             severity: "error",
             code: "UNITS_UNRESOLVED",
-            message: format!("{} predates $INSUNITS; drawing unit must be confirmed by a person", version_name(version)),
+            message: format!(
+                "{} predates $INSUNITS; drawing unit must be confirmed by a person",
+                version_name(version)
+            ),
         });
         (None, None, None, "unresolved")
     };
@@ -211,7 +227,11 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
         let source = SourceRef {
             handle: format!("{:X}", e.common.handle.0),
             layer: e.common.layer.clone(),
-            space: if e.common.is_in_paper_space { "paper" } else { "model" },
+            space: if e.common.is_in_paper_space {
+                "paper"
+            } else {
+                "model"
+            },
         };
         if let EntityType::Insert(ins) = &e.specific {
             equipment.push(BlockRef {
@@ -236,13 +256,25 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                 false,
                 2,
                 polyline_spans(
-                    &[([l.p1.x, l.p1.y, l.p1.z], 0.0), ([l.p2.x, l.p2.y, l.p2.z], 0.0)],
+                    &[
+                        ([l.p1.x, l.p1.y, l.p1.z], 0.0),
+                        ([l.p2.x, l.p2.y, l.p2.z], 0.0),
+                    ],
                     false,
                 ),
             )),
             EntityType::LwPolyline(p) => {
-                let pts: Vec<_> = p.vertices.iter().map(|v| ([v.x, v.y, 0.0], v.bulge)).collect();
-                Some(("LWPOLYLINE", p.is_closed(), pts.len(), polyline_spans(&pts, p.is_closed())))
+                let pts: Vec<_> = p
+                    .vertices
+                    .iter()
+                    .map(|v| ([v.x, v.y, 0.0], v.bulge))
+                    .collect();
+                Some((
+                    "LWPOLYLINE",
+                    p.is_closed(),
+                    pts.len(),
+                    polyline_spans(&pts, p.is_closed()),
+                ))
             }
             // Meshes and curve/spline-fit polylines carry vertices that are not a cable path.
             EntityType::Polyline(p)
@@ -256,9 +288,23 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                 let is_3d = p.is_3d_polyline();
                 let pts: Vec<_> = p
                     .vertices()
-                    .map(|v| ([v.location.x, v.location.y, if is_3d { v.location.z } else { 0.0 }], v.bulge))
+                    .map(|v| {
+                        (
+                            [
+                                v.location.x,
+                                v.location.y,
+                                if is_3d { v.location.z } else { 0.0 },
+                            ],
+                            v.bulge,
+                        )
+                    })
                     .collect();
-                Some(("POLYLINE", p.is_closed(), pts.len(), polyline_spans(&pts, p.is_closed())))
+                Some((
+                    "POLYLINE",
+                    p.is_closed(),
+                    pts.len(),
+                    polyline_spans(&pts, p.is_closed()),
+                ))
             }
             _ => None,
         };
@@ -269,7 +315,10 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                 findings.push(Finding {
                     severity: "error",
                     code: "ROUTE_GEOMETRY_INVALID",
-                    message: format!("entity {} has non-finite geometry; not measured", source.handle),
+                    message: format!(
+                        "entity {} has non-finite geometry; not measured",
+                        source.handle
+                    ),
                 });
                 unsupported.push(UnsupportedEntity {
                     source,
@@ -296,7 +345,10 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                     findings.push(Finding {
                         severity: "warning",
                         code: "ROUTE_IN_PAPER_SPACE",
-                        message: format!("{entity_type} {} is in paper space; metres unresolved", source.handle),
+                        message: format!(
+                            "{entity_type} {} is in paper space; metres unresolved",
+                            source.handle
+                        ),
                     });
                 }
                 route_geometry.push(MeasuredEntity {
@@ -318,7 +370,10 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
                 findings.push(Finding {
                     severity: "warning",
                     code: "ROUTE_ENTITY_UNSUPPORTED",
-                    message: format!("{entity_type} {} on route layer was not measured", source.handle),
+                    message: format!(
+                        "{entity_type} {} on route layer was not measured",
+                        source.handle
+                    ),
                 });
                 unsupported.push(UnsupportedEntity {
                     source,
@@ -332,16 +387,31 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
     // Route geometry inside block definitions is not transformed by this spike. Report it so a
     // cable path is never silently dropped.
     for block in drawing.blocks() {
-        for e in block.entities.iter().filter(|e| e.common.layer == route_layer) {
+        for e in block
+            .entities
+            .iter()
+            .filter(|e| e.common.layer == route_layer)
+        {
             let handle = format!("{:X}", e.common.handle.0);
             findings.push(Finding {
                 severity: "warning",
                 code: "ROUTE_GEOMETRY_IN_BLOCK",
-                message: format!("block '{}' contains route-layer entity {handle}; not measured", block.name),
+                message: format!(
+                    "block '{}' contains route-layer entity {handle}; not measured",
+                    block.name
+                ),
             });
             unsupported.push(UnsupportedEntity {
-                source: SourceRef { handle, layer: e.common.layer.clone(), space: "block" },
-                entity_type: format!("{:?}", e.specific).split('(').next().unwrap_or("?").to_string(),
+                source: SourceRef {
+                    handle,
+                    layer: e.common.layer.clone(),
+                    space: "block",
+                },
+                entity_type: format!("{:?}", e.specific)
+                    .split('(')
+                    .next()
+                    .unwrap_or("?")
+                    .to_string(),
                 reason: "geometry inside a block definition needs INSERT transforms (not in spike)",
             });
         }
@@ -351,7 +421,10 @@ pub fn inspect(path: &Path, route_layer: &str) -> Result<Report, String> {
         spike_version: SPIKE_VERSION,
         parser: PARSER,
         source: SourceInfo {
-            file_name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            file_name: path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
             sha256,
             bytes: bytes.len() as u64,
             dxf_version: version_name(version),
