@@ -1,6 +1,6 @@
 # ADR-0002: Target OS and desktop stack
 
-- Status: **Proposed** (needs user confirmation)
+- Status: **Accepted** (confirmed by Mubeen on 2026-10-24: Tauri 2 + React/TS + Rust core, Windows 10/11 first, offline)
 - Date: 2026-10-24
 - Deciders: Mubeen (product owner), Claude Code (proposal)
 
