@@ -108,7 +108,7 @@ fn to_json(dto: &CalculationResultDto) -> String {
 
 fn fixture_path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../apps/desktop/src/fixtures")
+        .join("../../apps/desktop-ui/fixtures")
         .join(name)
 }
 

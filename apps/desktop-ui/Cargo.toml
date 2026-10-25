@@ -1,0 +1,19 @@
+[package]
+name = "cablepath-desktop-ui"
+version = "0.1.0"
+edition = "2024"
+description = "Leptos (CSR, wasm) calculation screen for the CablePath AV desktop shell"
+publish = false
+
+[features]
+# TODO(Windows/Tauri wiring): enables the `api::calculate_route` stub path.
+tauri = []
+
+[dependencies]
+cablepath-app-dto = { path = "../../crates/app-dto" }
+leptos = { version = "=0.8.22", features = ["csr"] }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+# Native tests render components to HTML strings through SSR.
+leptos = { version = "=0.8.22", features = ["csr", "ssr"] }

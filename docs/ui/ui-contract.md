@@ -10,7 +10,8 @@
 5. Tauri 2 imports come from `@tauri-apps/api/core` (`invoke`). The NVIDIA draft used the Tauri 1 path.
 6. The UI sends no fabricated sample data. Example routes come only from `fixtures/synthetic/`.
 
-## TypeScript mirror of `CalculationResult`
+## Result types (Rust `cablepath-app-dto` is authoritative since 2026-10-25)
+The Leptos UI (ADR-0002 amendment) uses the Rust types in `crates/app-dto` directly. The TypeScript below is a historical description of the same JSON shape, kept for reference only; do not maintain it separately.
 ```ts
 export type Um = number; // integer micrometres
 export type Severity = "Info" | "Warning" | "Error";

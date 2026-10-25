@@ -5,16 +5,16 @@
 //! `is_resolved()`, never from the UI.
 
 use cablepath_domain as d;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SeverityDto {
     Info,
     Warning,
     Error,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RuleKindDto {
     VerticalTransition,
     Slack,
@@ -22,7 +22,7 @@ pub enum RuleKindDto {
     Allowance,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum ContributionSourceDto {
     Segment {
@@ -36,14 +36,14 @@ pub enum ContributionSourceDto {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContributionDto {
     pub label: String,
     pub source: ContributionSourceDto,
     pub length_um: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FindingDto {
     pub severity: SeverityDto,
     pub code: String,
@@ -51,7 +51,7 @@ pub struct FindingDto {
     pub message: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum StockSelectionDto {
     Selected {
@@ -61,7 +61,7 @@ pub enum StockSelectionDto {
     Unresolved,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CalculationResultDto {
     pub engine_version: String,
     pub route_id: String,
