@@ -1,6 +1,6 @@
 # ADR-0002: Target OS and desktop stack
 
-- Status: **Accepted** (confirmed by Mubeen on 2026-10-24: Tauri 2 + React/TS + Rust core, Windows 10/11 first, offline)
+- Status: **Accepted, amended 2026-10-25**. Mubeen confirmed Tauri 2 + Rust core, Windows 10/11 first, offline, on 2026-10-24. On 2026-10-25 Mubeen chose an all-Rust UI: **Leptos inside Tauri 2** replaces React/TS.
 - Date: 2026-10-24
 - Deciders: Mubeen (product owner), Claude Code (proposal)
 
@@ -48,3 +48,10 @@ confirmed.
 
 - UI work starts only after Phase 1 (domain core + golden calculation tests).
 - Electron remains a documented fallback, not a parallel track.
+
+## Amendment 2026-10-25: Leptos replaces React/TypeScript
+
+- **Decision (Mubeen):** the screen layer is Rust too, built with Leptos (client-side, compiled to WebAssembly) inside the Tauri 2 webview.
+- **Why:** the UI and the core share the same Rust types (`cablepath-app-dto`), so the TypeScript copy of the result can't drift from the core. Tauri packaging and the existing CSS look are kept.
+- **Cost:** fewer ready-made table and drawing-viewer components than React has. The React screen from DT-011 is retired; it stays in git history.
+- **Unchanged:** offline install with bundled WebView2, SQLite persistence, and the UI contract in `docs/ui/ui-contract.md` (rules 1 to 4 and 6; rule 5 now means the Tauri 2 `invoke` binding from Rust/wasm).
