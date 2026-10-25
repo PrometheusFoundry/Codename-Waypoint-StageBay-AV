@@ -1,0 +1,53 @@
+{
+  "engine_version": "0.1.0",
+  "route_id": "R-001",
+  "contributions": [
+    {
+      "label": "segment S1",
+      "source": {
+        "type": "Segment",
+        "segment_id": "S1",
+        "source": "synthetic.dxf#S1"
+      },
+      "length_um": 12400000
+    },
+    {
+      "label": "segment S2",
+      "source": {
+        "type": "Segment",
+        "segment_id": "S2",
+        "source": "synthetic.dxf#S2"
+      },
+      "length_um": 6000000
+    },
+    {
+      "label": "Vertical rise",
+      "source": {
+        "type": "Rule",
+        "rule_id": "V1",
+        "kind": "VerticalTransition",
+        "revision": 1
+      },
+      "length_um": 6000000
+    },
+    {
+      "label": "Slack",
+      "source": {
+        "type": "Rule",
+        "rule_id": "SL1",
+        "kind": "Slack",
+        "revision": 1
+      },
+      "length_um": 1500000
+    }
+  ],
+  "measured_path_um": 18400000,
+  "required_length_um": 25900000,
+  "stock": {
+    "type": "Selected",
+    "length_um": 30000000,
+    "catalog_revision": "CAT-2026-01"
+  },
+  "findings": [],
+  "resolved": true
+}

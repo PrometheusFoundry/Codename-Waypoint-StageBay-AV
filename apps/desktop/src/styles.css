@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --text: #1b1f24;
+  --muted: #5b6573;
+  --border: #d5d9e0;
+  --ok: #17692e;
+  --bad: #b3261e;
+  --warn: #8a5a00;
+  --info: #1f5fa8;
+  --accent: #1f5fa8;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --panel: #1d2127;
+    --text: #e6e9ee;
+    --muted: #9aa4b2;
+    --border: #343b45;
+    --ok: #5fd07f;
+    --bad: #ff8a80;
+    --warn: #f2b84b;
+    --info: #7ab2f0;
+    --accent: #7ab2f0;
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr) minmax(12rem, 1.4fr);
+  gap: 1rem;
+  padding: 1rem;
+}
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+}
+.muted { color: var(--muted); }
+h2 { margin-top: 0; font-size: 1.1rem; }
+ul, ol { padding-left: 0; list-style: none; margin: 0; }
+.route-list button {
+  display: flex; justify-content: space-between; width: 100%;
+  padding: 0.5rem; margin-bottom: 0.25rem; cursor: pointer;
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border); border-radius: 4px;
+}
+.route-list button[aria-current="true"] { border-color: var(--accent); outline: 1px solid var(--accent); }
+.badge.ok { color: var(--ok); }
+.badge.bad, .unresolved { color: var(--bad); font-weight: 800; letter-spacing: 0.05em; }
+.contributions li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }
+.totals { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; margin-top: 1rem; }
+.totals dt { color: var(--muted); }
+.totals dd { margin: 0; text-align: right; }
+.blockers { margin-top: 1rem; padding: 0.5rem 0.75rem; border: 2px solid var(--bad); border-radius: 4px; }
+.blockers h3 { margin: 0 0 0.25rem; color: var(--bad); font-size: 1rem; }
+.finding { padding: 0.5rem 0; border-bottom: 1px solid var(--border); border-left: 4px solid transparent; padding-left: 0.5rem; }
+.finding p { margin: 0.25rem 0 0; }
+.sev-Error { border-left-color: var(--bad); }
+.sev-Warning { border-left-color: var(--warn); }
+.sev-Info { border-left-color: var(--info); }

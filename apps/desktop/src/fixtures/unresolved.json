@@ -1,0 +1,45 @@
+{
+  "engine_version": "0.1.0",
+  "route_id": "R-002",
+  "contributions": [
+    {
+      "label": "segment S1",
+      "source": {
+        "type": "Segment",
+        "segment_id": "S1",
+        "source": "synthetic.dxf#S1"
+      },
+      "length_um": 12400000
+    },
+    {
+      "label": "Vertical rise",
+      "source": {
+        "type": "Rule",
+        "rule_id": "V1",
+        "kind": "VerticalTransition",
+        "revision": 1
+      },
+      "length_um": 6000000
+    }
+  ],
+  "measured_path_um": null,
+  "required_length_um": null,
+  "stock": {
+    "type": "Unresolved"
+  },
+  "findings": [
+    {
+      "severity": "Error",
+      "code": "SEGMENT_UNRESOLVED",
+      "subject": "S2",
+      "message": "segment could not be measured: spline not supported"
+    },
+    {
+      "severity": "Warning",
+      "code": "RULE_NOT_APPROVED",
+      "subject": "AL1",
+      "message": "rule has no complete approval (approver and date) and was excluded"
+    }
+  ],
+  "resolved": false
+}

@@ -6,3 +6,5 @@ __pycache__/
 # Real project data never goes in git. Keep authorized samples outside the repo.
 samples-private/
 *.dwg
+apps/desktop/node_modules/
+apps/desktop/dist/

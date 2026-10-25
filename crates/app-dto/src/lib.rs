@@ -1,0 +1,168 @@
+//! Serde mirror of `cablepath_domain::CalculationResult`, matching the
+//! TypeScript shapes in `docs/ui/ui-contract.md` exactly. Serde lives here so
+//! the domain crate stays dependency-free. Lengths are integer micrometres
+//! (`*_um`); unresolved values are `null`. `resolved` comes from the core's
+//! `is_resolved()`, never from the UI.
+
+use cablepath_domain as d;
+use serde::Serialize;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum SeverityDto {
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum RuleKindDto {
+    VerticalTransition,
+    Slack,
+    ServiceLoop,
+    Allowance,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "type")]
+pub enum ContributionSourceDto {
+    Segment {
+        segment_id: String,
+        source: String,
+    },
+    Rule {
+        rule_id: String,
+        kind: RuleKindDto,
+        revision: u32,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ContributionDto {
+    pub label: String,
+    pub source: ContributionSourceDto,
+    pub length_um: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FindingDto {
+    pub severity: SeverityDto,
+    pub code: String,
+    pub subject: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "type")]
+pub enum StockSelectionDto {
+    Selected {
+        length_um: i64,
+        catalog_revision: String,
+    },
+    Unresolved,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CalculationResultDto {
+    pub engine_version: String,
+    pub route_id: String,
+    pub contributions: Vec<ContributionDto>,
+    pub measured_path_um: Option<i64>,
+    pub required_length_um: Option<i64>,
+    pub stock: StockSelectionDto,
+    pub findings: Vec<FindingDto>,
+    pub resolved: bool,
+}
+
+impl From<d::Severity> for SeverityDto {
+    fn from(s: d::Severity) -> Self {
+        match s {
+            d::Severity::Info => SeverityDto::Info,
+            d::Severity::Warning => SeverityDto::Warning,
+            d::Severity::Error => SeverityDto::Error,
+        }
+    }
+}
+
+impl From<d::RuleKind> for RuleKindDto {
+    fn from(k: d::RuleKind) -> Self {
+        match k {
+            d::RuleKind::VerticalTransition => RuleKindDto::VerticalTransition,
+            d::RuleKind::Slack => RuleKindDto::Slack,
+            d::RuleKind::ServiceLoop => RuleKindDto::ServiceLoop,
+            d::RuleKind::Allowance => RuleKindDto::Allowance,
+        }
+    }
+}
+
+impl From<&d::ContributionSource> for ContributionSourceDto {
+    fn from(s: &d::ContributionSource) -> Self {
+        match s {
+            d::ContributionSource::Segment { segment_id, source } => {
+                ContributionSourceDto::Segment {
+                    segment_id: segment_id.clone(),
+                    source: source.0.clone(),
+                }
+            }
+            d::ContributionSource::Rule {
+                rule_id,
+                kind,
+                revision,
+            } => ContributionSourceDto::Rule {
+                rule_id: rule_id.clone(),
+                kind: (*kind).into(),
+                revision: *revision,
+            },
+        }
+    }
+}
+
+impl From<&d::Contribution> for ContributionDto {
+    fn from(c: &d::Contribution) -> Self {
+        ContributionDto {
+            label: c.label.clone(),
+            source: (&c.source).into(),
+            length_um: c.length.um(),
+        }
+    }
+}
+
+impl From<&d::Finding> for FindingDto {
+    fn from(f: &d::Finding) -> Self {
+        FindingDto {
+            severity: f.severity.into(),
+            code: f.code.to_string(),
+            subject: f.subject.clone(),
+            message: f.message.clone(),
+        }
+    }
+}
+
+impl From<&d::StockSelection> for StockSelectionDto {
+    fn from(s: &d::StockSelection) -> Self {
+        match s {
+            d::StockSelection::Selected {
+                length,
+                catalog_revision,
+            } => StockSelectionDto::Selected {
+                length_um: length.um(),
+                catalog_revision: catalog_revision.clone(),
+            },
+            d::StockSelection::Unresolved => StockSelectionDto::Unresolved,
+        }
+    }
+}
+
+impl From<&d::CalculationResult> for CalculationResultDto {
+    fn from(r: &d::CalculationResult) -> Self {
+        CalculationResultDto {
+            engine_version: r.engine_version.to_string(),
+            route_id: r.route_id.clone(),
+            contributions: r.contributions.iter().map(Into::into).collect(),
+            measured_path_um: r.measured_path.map(d::Length::um),
+            required_length_um: r.required_length.map(d::Length::um),
+            stock: (&r.stock).into(),
+            findings: r.findings.iter().map(Into::into).collect(),
+            resolved: r.is_resolved(),
+        }
+    }
+}

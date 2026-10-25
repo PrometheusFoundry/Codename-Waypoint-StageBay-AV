@@ -1,0 +1,11 @@
+[package]
+name = "cablepath-app-dto"
+version = "0.1.0"
+edition = "2024"
+description = "Serde DTO mirror of the domain CalculationResult for the desktop UI boundary"
+publish = false
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
