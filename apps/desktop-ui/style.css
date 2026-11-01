@@ -71,3 +71,9 @@ ul, ol { padding-left: 0; list-style: none; margin: 0; }
 .sev-Error { border-left-color: var(--bad); }
 .sev-Warning { border-left-color: var(--warn); }
 .sev-Info { border-left-color: var(--info); }
+.route-list button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.app-header { display: flex; align-items: baseline; gap: 1rem; padding: 0.75rem 1rem 0; }
+.app-header h1 { margin: 0; font-size: 1.25rem; }
+.synthetic-banner { margin: 0.5rem 1rem 0; padding: 0.4rem 0.75rem; border: 2px dashed var(--warn); color: var(--warn); font-weight: 800; letter-spacing: 0.05em; text-align: center; }
+.not-resolved { margin: 0.75rem 0 0; font-size: 1.1rem; }
+.unresolved-row { border-left: 4px solid var(--bad); padding-left: 0.5rem; }

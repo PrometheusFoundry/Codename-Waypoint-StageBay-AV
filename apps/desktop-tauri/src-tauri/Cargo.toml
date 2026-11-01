@@ -1,0 +1,18 @@
+[package]
+name = "cablepath-desktop-tauri"
+version = "0.1.0"
+edition = "2024"
+description = "Tauri 2 desktop shell for CablePath AV: thin commands over cablepath-app-core"
+publish = false
+
+[lib]
+name = "cablepath_desktop_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.3", features = [] }
+
+[dependencies]
+cablepath-app-core = { path = "../../../crates/app-core" }
+cablepath-app-dto = { path = "../../../crates/app-dto" }
+tauri = { version = "=2.12.4", features = [] }

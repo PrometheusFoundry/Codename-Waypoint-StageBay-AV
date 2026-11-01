@@ -13,3 +13,14 @@ pub fn format_metres(um: i64) -> String {
     let sign = if um < 0 && mm_total > 0 { "-" } else { "" };
     format!("{sign}{m}.{mm:03} m")
 }
+
+/// Human label for a routing-rule kind (never the Rust `Debug` name).
+pub fn rule_kind_label(kind: cablepath_app_dto::RuleKindDto) -> &'static str {
+    use cablepath_app_dto::RuleKindDto::*;
+    match kind {
+        VerticalTransition => "Vertical transition",
+        Slack => "Slack",
+        ServiceLoop => "Service loop",
+        Allowance => "Allowance",
+    }
+}

@@ -1,22 +1,41 @@
 use crate::findings::{severity_name, sort_findings};
-use crate::format::format_metres;
+use crate::format::{format_metres, rule_kind_label};
 use cablepath_app_dto::{
     CalculationResultDto, ContributionSourceDto, FindingDto, SeverityDto, StockSelectionDto,
 };
 use leptos::prelude::*;
 
+/// One selectable route with the core result shown for it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RouteEntry {
+    pub route_id: String,
+    pub label: String,
+    pub result: CalculationResultDto,
+}
+
+/// The single rule for "may this result be shown as resolved": the core's
+/// `resolved` flag AND every value it implies. Anything else (including
+/// inconsistent input such as `resolved: true` with a null length) is shown as
+/// UNRESOLVED.
+pub fn shows_resolved(r: &CalculationResultDto) -> bool {
+    r.resolved
+        && r.required_length_um.is_some()
+        && r.measured_path_um.is_some()
+        && matches!(r.stock, StockSelectionDto::Selected { .. })
+}
+
 #[component]
 pub fn RouteList(
-    results: Vec<CalculationResultDto>,
+    entries: Vec<RouteEntry>,
     selected: Signal<Option<String>>,
     on_select: Callback<String>,
 ) -> impl IntoView {
-    let items = results
+    let items = entries
         .into_iter()
-        .map(|r| {
-            let id = r.route_id.clone();
-            let id2 = r.route_id.clone();
-            let (cls, label) = if r.resolved {
+        .map(|e| {
+            let id = e.route_id.clone();
+            let id2 = e.route_id.clone();
+            let (cls, label) = if shows_resolved(&e.result) {
                 ("badge ok", "Resolved")
             } else {
                 ("badge bad", "UNRESOLVED")
@@ -28,7 +47,7 @@ pub fn RouteList(
                         aria-current=move || (selected.get().as_deref() == Some(id.as_str())).then_some("true")
                         on:click=move |_| on_select.run(id2.clone())
                     >
-                        <span>{r.route_id.clone()}</span>
+                        <span>{e.label.clone()}</span>
                         <span class=cls>{label}</span>
                     </button>
                 </li>
@@ -59,25 +78,39 @@ pub fn Breakdown(result: CalculationResultDto) -> impl IntoView {
         .into_iter()
         .filter(|f| f.severity == SeverityDto::Error)
         .collect();
-    let stock_unresolved = matches!(result.stock, StockSelectionDto::Unresolved);
-    let needs_blockers = result.required_length_um.is_none()
-        || result.measured_path_um.is_none()
-        || stock_unresolved;
+    let not_resolved = !shows_resolved(&result);
     let rows = result
         .contributions
         .iter()
         .map(|c| {
             let src = match &c.source {
-                ContributionSourceDto::Segment { source, .. } => source.clone(),
-                ContributionSourceDto::Rule { kind, revision, .. } => {
-                    format!("{kind:?} r{revision}")
+                ContributionSourceDto::Segment { segment_id, source } => {
+                    format!("{segment_id} \u{b7} {source}")
                 }
+                ContributionSourceDto::Rule {
+                    rule_id,
+                    kind,
+                    revision,
+                } => format!("{rule_id} \u{b7} {} r{revision}", rule_kind_label(*kind)),
             };
             view! {
                 <li>
                     <span>{c.label.clone()}</span>
                     <span class="muted">{src}</span>
                     <span>{format_metres(c.length_um)}</span>
+                </li>
+            }
+        })
+        .collect_view();
+    let unresolved_rows = result
+        .unresolved_segments
+        .iter()
+        .map(|u| {
+            view! {
+                <li class="unresolved-row" data-testid="unresolved-segment">
+                    <span>{format!("segment {}", u.segment_id)}<br /><span class="muted">{u.reason.clone()}</span></span>
+                    <span class="muted">{format!("{} \u{b7} {}", u.segment_id, u.source)}</span>
+                    <strong class="unresolved">"UNRESOLVED"</strong>
                 </li>
             }
         })
@@ -97,24 +130,34 @@ pub fn Breakdown(result: CalculationResultDto) -> impl IntoView {
                 .into_any()
         }
     };
-    let blockers = (needs_blockers && !blocking.is_empty()).then(|| {
-        let items = blocking
-            .iter()
-            .map(|f| {
-                view! { <li><code>{f.code.clone()}</code>" "{f.subject.clone()}": "{f.message.clone()}</li> }
-            })
-            .collect_view();
+    let blockers = not_resolved.then(|| {
+        let body = if blocking.is_empty() {
+            view! { <p>"The result is not resolved, but the core reported no Error finding. Do not use these values."</p> }
+                .into_any()
+        } else {
+            let items = blocking
+                .iter()
+                .map(|f| {
+                    view! { <li><code>{f.code.clone()}</code>" "{f.subject.clone()}": "{f.message.clone()}</li> }
+                })
+                .collect_view();
+            view! { <ul>{items}</ul> }.into_any()
+        };
         view! {
             <div role="alert" class="blockers">
                 <h3>"Blocking findings"</h3>
-                <ul>{items}</ul>
+                {body}
             </div>
         }
+    });
+    let marker = not_resolved.then(|| {
+        view! { <p class="unresolved not-resolved" data-testid="not-resolved">"NOT RESOLVED"</p> }
     });
     view! {
         <section aria-label="Calculation" class="panel">
             <h2>"Route "{result.route_id.clone()}</h2>
-            <ol class="contributions">{rows}</ol>
+            <ol class="contributions">{rows}{unresolved_rows}</ol>
+            {marker}
             <dl class="totals">
                 <dt>"Measured path"</dt>
                 <dd>{value("measured-path", result.measured_path_um)}</dd>
@@ -157,24 +200,33 @@ pub fn FindingsPanel(findings: Vec<FindingDto>) -> impl IntoView {
     }
 }
 
+/// Screen body. `synthetic` shows the SYNTHETIC SAMPLE DATA banner.
 #[component]
-pub fn App() -> impl IntoView {
-    let loaded = crate::api::fixture_results();
-    let (results, error) = match loaded {
-        Ok(r) => (r, None),
-        Err(e) => (Vec::new(), Some(e)),
-    };
-    let (selected, set_selected) = signal(results.first().map(|r| r.route_id.clone()));
-    let all = StoredValue::new(results.clone());
+pub fn AppView(entries: Vec<RouteEntry>, synthetic: bool, error: Option<String>) -> impl IntoView {
+    let (selected, set_selected) = signal(entries.first().map(|e| e.route_id.clone()));
+    let list = entries.clone();
+    let all = StoredValue::new(entries);
     let current = move || {
         let sel = selected.get()?;
-        all.with_value(|v| v.iter().find(|r| r.route_id == sel).cloned())
+        all.with_value(|v| {
+            v.iter()
+                .find(|e| e.route_id == sel)
+                .map(|e| e.result.clone())
+        })
     };
     view! {
+        <header class="app-header">
+            <h1>"CablePath AV"</h1>
+            <span class="muted" data-testid="engine-version">
+                {move || current().map(|r| format!("Engine {}", r.engine_version))}
+            </span>
+        </header>
+        {synthetic
+            .then(|| view! { <p class="synthetic-banner" role="note">"SYNTHETIC SAMPLE DATA"</p> })}
         <main class="layout">
-            {error.map(|e| view! { <p role="alert">{e}</p> })}
+            {error.map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
             <RouteList
-                results=results
+                entries=list
                 selected=selected.into()
                 on_select=Callback::new(move |id| set_selected.set(Some(id)))
             />
@@ -188,4 +240,67 @@ pub fn App() -> impl IntoView {
             }}
         </main>
     }
+}
+
+/// Browser/demo build: the committed synthetic fixtures.
+#[cfg(all(feature = "demo", not(feature = "tauri")))]
+#[component]
+pub fn App() -> impl IntoView {
+    match crate::api::fixture_results() {
+        Ok(results) => {
+            let entries = results
+                .into_iter()
+                .map(|r| RouteEntry {
+                    route_id: r.route_id.clone(),
+                    label: r.route_id.clone(),
+                    result: r,
+                })
+                .collect();
+            view! { <AppView entries=entries synthetic=true error=None /> }.into_any()
+        }
+        Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) /> }.into_any(),
+    }
+}
+
+/// Tauri build: every value comes from the backend over `invoke`.
+#[cfg(feature = "tauri")]
+#[component]
+pub fn App() -> impl IntoView {
+    let state: RwSignal<Option<Result<Vec<RouteEntry>, String>>> = RwSignal::new(None);
+    leptos::task::spawn_local(async move {
+        state.set(Some(load_entries().await));
+    });
+    move || match state.get() {
+        None => view! { <p class="muted" role="status">"Loading routes..."</p> }.into_any(),
+        Some(Ok(entries)) => {
+            // Until the project store exists the backend only serves the
+            // synthetic sample project; say so on screen, not just in labels.
+            let synthetic = entries.iter().any(|e| e.label.starts_with("SYNTHETIC"));
+            view! { <AppView entries=entries synthetic=synthetic error=None /> }.into_any()
+        }
+        Some(Err(e)) => {
+            view! { <AppView entries=Vec::new() synthetic=false error=Some(e) /> }.into_any()
+        }
+    }
+}
+
+#[cfg(feature = "tauri")]
+async fn load_entries() -> Result<Vec<RouteEntry>, String> {
+    let mut out = Vec::new();
+    for summary in crate::api::list_routes().await? {
+        let result = crate::api::calculate_route(&summary.route_id).await?;
+        out.push(RouteEntry {
+            route_id: summary.route_id,
+            label: summary.label,
+            result,
+        });
+    }
+    Ok(out)
+}
+
+/// Neither `demo` nor `tauri`: there is no data source, so say so.
+#[cfg(not(any(feature = "demo", feature = "tauri")))]
+#[component]
+pub fn App() -> impl IntoView {
+    view! { <AppView entries=Vec::new() synthetic=false error=Some("No data source compiled in (enable feature `demo` or `tauri`).".to_string()) /> }
 }

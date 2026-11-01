@@ -9,7 +9,7 @@ Replace the React screen with a Leptos CSR (wasm) screen with the same behaviour
 
 ## Verified accomplishments
 - New crate `apps/desktop-ui` (`cablepath-desktop-ui`, edition 2024, workspace member). Uses `cablepath-app-dto` for all result types; no duplicated types.
-- `format_metres(i64)`: integer division only. Rounding is **truncation toward zero to the millimetre** (1 um -> "0.000 m", 999_999 -> "0.999 m"). React used `toFixed` (round-half); differs only for sub-mm remainders >= 500 um. A negative value that truncates to 0 shows no sign.
+- `format_metres(i64)`: integer division only. Rounding is **half away from zero to the millimetre** (1 um -> "0.000 m", 999_999 -> "1.000 m"), the same convention as the core's unit conversion and the same as `toFixed` for these cases. [Corrected in DT-014; this line earlier wrongly said truncation.] A negative value that truncates to 0 shows no sign.
 - Components `RouteList`, `Breakdown`, `FindingsPanel`, `App`; `findings::sort_findings` (stable Error>Warning>Info). Null measured path / required length / unselected stock render a prominent `UNRESOLVED` (class `unresolved`) and the blocking Error findings are shown; no number appears. No length arithmetic in the UI.
 - `style.css` copied unchanged from the React app (tokens, dark mode, 3-column grid stacking under 800px).
 - Data: the two fixtures are embedded with `include_str!` from `apps/desktop-ui/fixtures/` (moved with `git mv`); the app-dto fixture writer/drift test path now points there. `api::calculate_route` is a TODO stub behind feature `tauri` that returns `Err` (never fabricates data). The app currently shows fixtures only; route listing is still undecided.

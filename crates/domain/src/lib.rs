@@ -205,12 +205,22 @@ pub enum StockSelection {
     Unresolved,
 }
 
+/// A segment that could not be measured, kept visible beside the sum.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnresolvedSegment {
+    pub segment_id: String,
+    pub source: SourceRef,
+    pub reason: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CalculationResult {
     pub engine_version: &'static str,
     pub route_id: String,
     /// Every term of the sum, in order: segments as given, then approved rules as given.
     pub contributions: Vec<Contribution>,
+    /// Every `SegmentStatus::Unresolved` segment, in route order.
+    pub unresolved_segments: Vec<UnresolvedSegment>,
     pub measured_path: Option<Length>,
     pub required_length: Option<Length>,
     pub stock: StockSelection,
@@ -251,6 +261,7 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
     let route = input.route;
     let mut findings: Vec<Finding> = Vec::new();
     let mut contributions: Vec<Contribution> = Vec::new();
+    let mut unresolved_segments: Vec<UnresolvedSegment> = Vec::new();
     let mut blocked = false;
     let push = |f: &mut Vec<Finding>, severity, code, subject: &str, message: String| {
         f.push(Finding {
@@ -287,6 +298,11 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         match &seg.status {
             SegmentStatus::Unresolved { reason } => {
                 blocked = true;
+                unresolved_segments.push(UnresolvedSegment {
+                    segment_id: seg.id.clone(),
+                    source: seg.source.clone(),
+                    reason: reason.clone(),
+                });
                 push(
                     &mut findings,
                     Severity::Error,
@@ -452,6 +468,7 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         engine_version: ENGINE_VERSION,
         route_id: route.id.clone(),
         contributions,
+        unresolved_segments,
         measured_path,
         required_length,
         stock,

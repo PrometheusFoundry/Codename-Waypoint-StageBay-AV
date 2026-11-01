@@ -460,3 +460,42 @@ fn from_mm_is_checked() {
     assert_eq!(Length::from_mm(2), Some(Length::from_um(2_000)));
     assert_eq!(Length::from_mm(i64::MAX), None);
 }
+
+#[test]
+fn unresolved_segments_are_listed_in_route_order() {
+    let rt = route(vec![
+        seg("S1", 12_400_000),
+        unresolved("S2"),
+        seg("S3", 1_000_000),
+        unresolved("S4"),
+    ]);
+    let r = run(&rt, &[], None);
+    let got: Vec<(&str, &str, &str)> = r
+        .unresolved_segments
+        .iter()
+        .map(|u| {
+            (
+                u.segment_id.as_str(),
+                u.source.0.as_str(),
+                u.reason.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("S2", "synthetic.dxf#S2", "spline not supported"),
+            ("S4", "synthetic.dxf#S4", "spline not supported"),
+        ]
+    );
+    // Unresolved segments are never contributions and never counted.
+    assert_eq!(r.contributions.len(), 2);
+    assert_eq!(r.required_length, None);
+}
+
+#[test]
+fn fully_measured_route_has_no_unresolved_segments() {
+    let (rt, rules) = plan_example();
+    let cat = catalog();
+    assert!(run(&rt, &rules, Some(&cat)).unresolved_segments.is_empty());
+}

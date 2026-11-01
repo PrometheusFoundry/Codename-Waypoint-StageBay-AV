@@ -41,6 +41,7 @@
       "length_um": 1500000
     }
   ],
+  "unresolved_segments": [],
   "measured_path_um": 18400000,
   "required_length_um": 25900000,
   "stock": {

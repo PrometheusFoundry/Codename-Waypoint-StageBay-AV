@@ -16,3 +16,4 @@ apps/desktop-ui/dist/
 *.bak
 *.dxf
 !fixtures/synthetic/dxf/*.dxf
+apps/desktop-tauri/src-tauri/gen/

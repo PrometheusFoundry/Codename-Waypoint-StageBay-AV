@@ -55,3 +55,10 @@ confirmed.
 - **Why:** the UI and the core share the same Rust types (`cablepath-app-dto`), so the TypeScript copy of the result can't drift from the core. Tauri packaging and the existing CSS look are kept.
 - **Cost:** fewer ready-made table and drawing-viewer components than React has. The React screen from DT-011 is retired; it stays in git history.
 - **Unchanged:** offline install with bundled WebView2, SQLite persistence, and the UI contract in `docs/ui/ui-contract.md` (rules 1 to 4 and 6; rule 5 now means the Tauri 2 `invoke` binding from Rust/wasm).
+
+## Implementation notes (DT-014, 2026-11-01)
+
+- The shell is `apps/desktop-tauri/src-tauri` (Tauri `=2.12.4`, tauri-build `=2.7.3`, both 2026-10-14). It exposes `list_routes` and `calculate_route` and delegates to the pure `crates/app-core` (`ProjectSource`); today it serves a synthetic in-memory project.
+- The webview loads the Leptos build from `apps/desktop-ui/dist` (build with `trunk build --release --no-default-features --features tauri` first), with `withGlobalTauri: true`, no remote URLs, and a CSP limited to `'self'` plus the IPC origin.
+- Windows bundles: `nsis` and `msi`, `webviewInstallMode` = `offlineInstaller` (embeds the WebView2 installer, larger bundle). `fixedRuntime` remains the alternative if IT forbids a runtime install; it needs the runtime folder shipped with the app. Neither has been exercised on Windows (UNVERIFIED; Phase 5 exit check still applies).
+- Linux builds need webkit2gtk-4.1, gtk3 and libsoup3 development packages. The icons in `icons/` are placeholders.

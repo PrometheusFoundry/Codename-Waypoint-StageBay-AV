@@ -5,7 +5,13 @@
 //! `is_resolved()`, never from the UI.
 
 use cablepath_domain as d;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+/// `Option<i64>` whose key must be present: `null` is an explicit unresolved
+/// value, while a missing key is a deserialize error (never silently `None`).
+fn required_option<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
+    Option::<i64>::deserialize(d)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SeverityDto {
@@ -44,6 +50,20 @@ pub struct ContributionDto {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnresolvedSegmentDto {
+    pub segment_id: String,
+    pub source: String,
+    pub reason: String,
+}
+
+/// One selectable route as returned by `list_routes`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteSummary {
+    pub route_id: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FindingDto {
     pub severity: SeverityDto,
     pub code: String,
@@ -66,7 +86,10 @@ pub struct CalculationResultDto {
     pub engine_version: String,
     pub route_id: String,
     pub contributions: Vec<ContributionDto>,
+    pub unresolved_segments: Vec<UnresolvedSegmentDto>,
+    #[serde(deserialize_with = "required_option")]
     pub measured_path_um: Option<i64>,
+    #[serde(deserialize_with = "required_option")]
     pub required_length_um: Option<i64>,
     pub stock: StockSelectionDto,
     pub findings: Vec<FindingDto>,
@@ -158,6 +181,15 @@ impl From<&d::CalculationResult> for CalculationResultDto {
             engine_version: r.engine_version.to_string(),
             route_id: r.route_id.clone(),
             contributions: r.contributions.iter().map(Into::into).collect(),
+            unresolved_segments: r
+                .unresolved_segments
+                .iter()
+                .map(|u| UnresolvedSegmentDto {
+                    segment_id: u.segment_id.clone(),
+                    source: u.source.0.clone(),
+                    reason: u.reason.clone(),
+                })
+                .collect(),
             measured_path_um: r.measured_path.map(d::Length::um),
             required_length_um: r.required_length.map(d::Length::um),
             stock: (&r.stock).into(),

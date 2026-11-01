@@ -101,3 +101,119 @@ fn findings_order() {
         .collect();
     assert!(pos.windows(2).all(|w| w[0] < w[1]), "{pos:?}");
 }
+
+// ---- DT-014 additions (append only) ----
+
+use cablepath_desktop_ui::components::{App, AppView, RouteEntry, RouteList};
+
+fn stock_invalid() -> CalculationResultDto {
+    load(include_str!("../fixtures/stock-invalid.json"))
+}
+
+fn entry(r: CalculationResultDto) -> RouteEntry {
+    RouteEntry {
+        route_id: r.route_id.clone(),
+        label: r.route_id.clone(),
+        result: r,
+    }
+}
+
+#[test]
+fn not_resolved_result_with_numbers_still_shows_marker_and_blockers() {
+    let r = stock_invalid();
+    assert!(!r.resolved && r.required_length_um.is_some());
+    let html = view! { <Breakdown result=r /> }.to_html();
+    // The numbers are the core's, but they are flagged.
+    assert_eq!(cell(&html, "required-length"), "18.400 m");
+    assert!(html.contains("data-testid=\"not-resolved\""));
+    assert!(html.contains("NOT RESOLVED"));
+    assert!(html.contains("role=\"alert\""));
+    assert!(html.contains("STOCK_CATALOG_INVALID"));
+}
+
+#[test]
+fn resolved_result_has_no_not_resolved_marker() {
+    let html = view! { <Breakdown result=resolved() /> }.to_html();
+    assert!(!html.contains("not-resolved") && !html.contains("NOT RESOLVED"));
+    assert!(!html.contains("role=\"alert\""));
+}
+
+#[test]
+fn inconsistent_resolved_flag_renders_unresolved() {
+    let mut r = resolved();
+    r.required_length_um = None;
+    assert!(r.resolved);
+    let html = view! { <Breakdown result=r.clone() /> }.to_html();
+    assert_eq!(cell(&html, "required-length"), "UNRESOLVED");
+    assert!(html.contains("NOT RESOLVED"));
+    assert!(html.contains("role=\"alert\""));
+    let list = view! {
+        <RouteList
+            entries=vec![entry(r)]
+            selected=Signal::derive(|| None)
+            on_select=Callback::new(|_| {})
+        />
+    }
+    .to_html();
+    assert!(list.contains("UNRESOLVED") && !list.contains("Resolved"));
+}
+
+#[test]
+fn route_badge_follows_resolved_rule() {
+    let list = view! {
+        <RouteList
+            entries=vec![entry(resolved()), entry(stock_invalid())]
+            selected=Signal::derive(|| None)
+            on_select=Callback::new(|_| {})
+        />
+    }
+    .to_html();
+    assert_eq!(list.matches("UNRESOLVED").count(), 1);
+    assert_eq!(list.matches(">Resolved<").count(), 1);
+}
+
+#[test]
+fn unresolved_segment_is_a_row_with_unresolved_instead_of_a_length() {
+    let html = view! { <Breakdown result=unresolved() /> }.to_html();
+    let at = html
+        .find("data-testid=\"unresolved-segment\"")
+        .expect("row");
+    let row = &html[at..at + html[at..].find("</li>").unwrap()];
+    assert!(row.contains("S2") && row.contains("synthetic.dxf#S2"));
+    assert!(row.contains("UNRESOLVED") && row.contains("spline not supported"));
+    assert!(!row.contains(" m<"));
+}
+
+#[test]
+fn source_cells_show_ids_and_human_rule_kind() {
+    let html = view! { <Breakdown result=resolved() /> }.to_html();
+    assert!(html.contains("S1") && html.contains("synthetic.dxf#S1"));
+    assert!(html.contains("V1") && html.contains("Vertical transition r1"));
+    assert!(html.contains("SL1") && html.contains("Slack r1"));
+    assert!(!html.contains("VerticalTransition"));
+}
+
+#[test]
+fn app_shows_synthetic_banner_and_engine_version() {
+    let html = view! { <App /> }.to_html();
+    assert!(html.contains("SYNTHETIC SAMPLE DATA"));
+    assert!(html.contains("Engine 0.1.0"));
+}
+
+#[test]
+fn app_view_error_path_shows_alert_and_no_data() {
+    let html =
+        view! { <AppView entries=Vec::new() synthetic=false error=Some("boom".to_string()) /> }
+            .to_html();
+    assert!(html.contains("role=\"alert\"") && html.contains("boom"));
+    assert!(!html.contains("SYNTHETIC SAMPLE DATA"));
+}
+
+#[test]
+fn api_parse_rejects_result_missing_a_length_key() {
+    use cablepath_desktop_ui::api::parse_result;
+    let ok = include_str!("../fixtures/unresolved.json");
+    assert!(parse_result(ok).is_ok());
+    let bad = ok.replace("required_length_um", "required_length_x");
+    assert!(parse_result(&bad).is_err());
+}
