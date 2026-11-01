@@ -5,8 +5,12 @@ lists from drawings, pull sheets, and explicit routing rules. Every length is a
 measured route plus named, approved rules; anything without evidence stays
 unresolved. Runs offline.
 
-**Status:** Phase 0, discovery. No application code yet. See
-[`docs/handoffs/claude-code-orchestrator-2026-10-24.md`](docs/handoffs/claude-code-orchestrator-2026-10-24.md).
+**Status:** working prototype on synthetic data only. The Rust calculation core
+(`crates/domain`), the DTO layer (`crates/app-dto`), the Leptos UI
+(`apps/desktop-ui`) and the Tauri 2 Windows shell (`apps/desktop-tauri`) build
+and pass tests. Not yet built: the project store (save/load) and real DXF
+import. Latest handoff:
+[`docs/handoffs/forge-tauri-shell-2026-11-01.md`](docs/handoffs/forge-tauri-shell-2026-11-01.md).
 
 ## Where things are
 
