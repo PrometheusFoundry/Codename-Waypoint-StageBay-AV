@@ -7,3 +7,12 @@ __pycache__/
 samples-private/
 *.dwg
 apps/desktop-ui/dist/
+# Client deliverables and CAD lock/backup files never go in git.
+*.pdf
+*.xlsx
+*.xls
+*.dwl
+*.dwl2
+*.bak
+*.dxf
+!fixtures/synthetic/dxf/*.dxf
