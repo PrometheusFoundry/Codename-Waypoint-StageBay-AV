@@ -59,6 +59,6 @@ confirmed.
 ## Implementation notes (DT-014, 2026-11-01)
 
 - The shell is `apps/desktop-tauri/src-tauri` (Tauri `=2.12.4`, tauri-build `=2.7.3`, both 2026-10-14). It exposes `list_routes` and `calculate_route` and delegates to the pure `crates/app-core` (`ProjectSource`); today it serves a synthetic in-memory project.
-- The webview loads the Leptos build from `apps/desktop-ui/dist` (build with `trunk build --release --no-default-features --features tauri` first), with `withGlobalTauri: true`, no remote URLs, and a CSP limited to `'self'` plus the IPC origin.
+- The webview loads the Leptos build from `apps/desktop-ui/dist` (`build.beforeBuildCommand` runs `trunk build --release --no-default-features --features tauri` in `apps/desktop-ui` during `cargo tauri build`; the object form `{script, cwd}` is used because the hook's default cwd is the app folder, and an explicit `cwd` resolves against `src-tauri`, like `frontendDist`), with `withGlobalTauri: true`, no remote URLs, and a CSP limited to `'self'` plus the IPC origin.
 - Windows bundles: `nsis` and `msi`, `webviewInstallMode` = `offlineInstaller` (embeds the WebView2 installer, larger bundle). `fixedRuntime` remains the alternative if IT forbids a runtime install; it needs the runtime folder shipped with the app. Neither has been exercised on Windows (UNVERIFIED; Phase 5 exit check still applies).
 - Linux builds need webkit2gtk-4.1, gtk3 and libsoup3 development packages. The icons in `icons/` are placeholders.

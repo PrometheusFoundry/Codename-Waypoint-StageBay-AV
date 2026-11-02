@@ -58,3 +58,9 @@ fn results_equal_committed_fixtures() {
         fixture("stock-invalid.json")
     );
 }
+
+#[test]
+fn every_synthetic_route_is_flagged_synthetic() {
+    let routes = SyntheticProject::new().list_routes();
+    assert!(!routes.is_empty() && routes.iter().all(|r| r.synthetic));
+}

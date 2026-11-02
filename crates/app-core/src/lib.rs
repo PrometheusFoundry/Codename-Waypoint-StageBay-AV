@@ -166,6 +166,7 @@ impl ProjectSource for SyntheticProject {
             .map(|r| RouteSummary {
                 route_id: r.route.id.clone(),
                 label: r.label.to_string(),
+                synthetic: true,
             })
             .collect()
     }

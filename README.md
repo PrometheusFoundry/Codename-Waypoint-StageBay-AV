@@ -26,6 +26,16 @@ import. Latest handoff:
 | `fixtures/synthetic/` | Fabricated, redistributable test inputs only |
 | `scripts/` | Dev-time helpers (never shipped) |
 
+## Build and test
+
+`apps/desktop-ui/dist` is gitignored and the Tauri crate embeds it at compile time, so a clean clone cannot build or test that crate until the UI is built. Run in this order:
+
+```sh
+cargo test --workspace --exclude cablepath-desktop-tauri
+cd apps/desktop-tauri
+cargo tauri build   # beforeBuildCommand runs trunk first
+```
+
 ## Run the spike
 
 ```sh

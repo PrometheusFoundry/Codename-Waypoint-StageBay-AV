@@ -1,7 +1,8 @@
 use crate::findings::{severity_name, sort_findings};
 use crate::format::{format_metres, rule_kind_label};
 use cablepath_app_dto::{
-    CalculationResultDto, ContributionSourceDto, FindingDto, SeverityDto, StockSelectionDto,
+    CalculationResultDto, ContributionSourceDto, FindingDto, RouteSummary, SeverityDto,
+    StockSelectionDto,
 };
 use leptos::prelude::*;
 
@@ -22,6 +23,14 @@ pub fn shows_resolved(r: &CalculationResultDto) -> bool {
         && r.required_length_um.is_some()
         && r.measured_path_um.is_some()
         && matches!(r.stock, StockSelectionDto::Selected { .. })
+        && r.unresolved_segments.is_empty()
+        && !r.findings.iter().any(|f| f.severity == SeverityDto::Error)
+}
+
+/// The sample-data banner shows when any route summary is flagged synthetic by
+/// the backend (never inferred from a label).
+pub fn any_synthetic(routes: &[RouteSummary]) -> bool {
+    routes.iter().any(|r| r.synthetic)
 }
 
 #[component]
@@ -266,16 +275,13 @@ pub fn App() -> impl IntoView {
 #[cfg(feature = "tauri")]
 #[component]
 pub fn App() -> impl IntoView {
-    let state: RwSignal<Option<Result<Vec<RouteEntry>, String>>> = RwSignal::new(None);
+    let state: RwSignal<Option<Result<(Vec<RouteEntry>, bool), String>>> = RwSignal::new(None);
     leptos::task::spawn_local(async move {
         state.set(Some(load_entries().await));
     });
     move || match state.get() {
         None => view! { <p class="muted" role="status">"Loading routes..."</p> }.into_any(),
-        Some(Ok(entries)) => {
-            // Until the project store exists the backend only serves the
-            // synthetic sample project; say so on screen, not just in labels.
-            let synthetic = entries.iter().any(|e| e.label.starts_with("SYNTHETIC"));
+        Some(Ok((entries, synthetic))) => {
             view! { <AppView entries=entries synthetic=synthetic error=None /> }.into_any()
         }
         Some(Err(e)) => {
@@ -285,17 +291,25 @@ pub fn App() -> impl IntoView {
 }
 
 #[cfg(feature = "tauri")]
-async fn load_entries() -> Result<Vec<RouteEntry>, String> {
+async fn load_entries() -> Result<(Vec<RouteEntry>, bool), String> {
+    let summaries = crate::api::list_routes().await?;
+    let synthetic = any_synthetic(&summaries);
     let mut out = Vec::new();
-    for summary in crate::api::list_routes().await? {
+    for summary in summaries {
         let result = crate::api::calculate_route(&summary.route_id).await?;
+        if result.route_id != summary.route_id {
+            return Err(format!(
+                "backend returned route {} for requested route {}",
+                result.route_id, summary.route_id
+            ));
+        }
         out.push(RouteEntry {
             route_id: summary.route_id,
             label: summary.label,
             result,
         });
     }
-    Ok(out)
+    Ok((out, synthetic))
 }
 
 /// Neither `demo` nor `tauri`: there is no data source, so say so.

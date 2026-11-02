@@ -61,6 +61,9 @@ pub struct UnresolvedSegmentDto {
 pub struct RouteSummary {
     pub route_id: String,
     pub label: String,
+    /// True while the source is the built-in sample project. Required key:
+    /// a missing `synthetic` is a deserialize error, never read as false.
+    pub synthetic: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

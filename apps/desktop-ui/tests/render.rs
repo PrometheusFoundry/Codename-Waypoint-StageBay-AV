@@ -35,15 +35,19 @@ fn cell(html: &str, id: &str) -> String {
 
 #[test]
 fn format_metres_cases() {
+    // Whole millimetres keep three decimals.
     assert_eq!(format_metres(0), "0.000 m");
-    assert_eq!(format_metres(1), "0.000 m");
     assert_eq!(format_metres(25_900_000), "25.900 m");
-    assert_eq!(format_metres(999_999), "1.000 m"); // rounds half away from zero
-    assert_eq!(format_metres(1_499), "0.001 m");
-    assert_eq!(format_metres(1_500), "0.002 m");
-    assert_eq!(format_metres(-1_500), "-0.002 m");
-    assert_eq!(format_metres(-1), "0.000 m");
-    assert_eq!(format_metres(i64::MIN), "-9223372036854.776 m");
+    assert_eq!(format_metres(1_000), "0.001 m");
+    assert_eq!(format_metres(-1_500_000), "-1.500 m");
+    // Anything else shows every micrometre, never rounded.
+    assert_eq!(format_metres(25_000_400), "25.000400 m");
+    assert_eq!(format_metres(400), "0.000400 m");
+    assert_eq!(format_metres(1), "0.000001 m");
+    assert_eq!(format_metres(-1), "-0.000001 m");
+    assert_eq!(format_metres(999_999), "0.999999 m");
+    assert_eq!(format_metres(1_499), "0.001499 m");
+    assert_eq!(format_metres(i64::MIN), "-9223372036854.775808 m");
 }
 
 #[test]
@@ -216,4 +220,94 @@ fn api_parse_rejects_result_missing_a_length_key() {
     assert!(parse_result(ok).is_ok());
     let bad = ok.replace("required_length_um", "required_length_x");
     assert!(parse_result(&bad).is_err());
+}
+
+// ---- PR #1 review fixes ----
+
+use cablepath_app_dto::{RouteSummary, StockSelectionDto, UnresolvedSegmentDto};
+use cablepath_desktop_ui::api::calculate_route_args;
+use cablepath_desktop_ui::components::{any_synthetic, shows_resolved};
+
+#[test]
+fn shows_resolved_accepts_the_resolved_fixture() {
+    assert!(shows_resolved(&resolved()));
+}
+
+#[test]
+fn shows_resolved_needs_the_resolved_flag() {
+    let mut r = resolved();
+    r.resolved = false;
+    assert!(!shows_resolved(&r));
+}
+
+#[test]
+fn shows_resolved_needs_required_length() {
+    let mut r = resolved();
+    r.required_length_um = None;
+    assert!(!shows_resolved(&r));
+}
+
+#[test]
+fn shows_resolved_needs_measured_path() {
+    let mut r = resolved();
+    r.measured_path_um = None;
+    assert!(!shows_resolved(&r));
+}
+
+#[test]
+fn shows_resolved_needs_selected_stock() {
+    let mut r = resolved();
+    r.stock = StockSelectionDto::Unresolved;
+    assert!(!shows_resolved(&r));
+}
+
+#[test]
+fn shows_resolved_needs_no_unresolved_segments() {
+    let mut r = resolved();
+    r.unresolved_segments.push(UnresolvedSegmentDto {
+        segment_id: "SX".into(),
+        source: "x".into(),
+        reason: "r".into(),
+    });
+    assert!(!shows_resolved(&r));
+}
+
+#[test]
+fn shows_resolved_needs_no_error_finding() {
+    let mut r = resolved();
+    r.findings.push(FindingDto {
+        severity: SeverityDto::Error,
+        code: "E".into(),
+        subject: "x".into(),
+        message: "m".into(),
+    });
+    assert!(!shows_resolved(&r));
+}
+
+#[test]
+fn banner_follows_the_synthetic_flag_not_the_label() {
+    let mk = |synthetic| RouteSummary {
+        route_id: "R".into(),
+        label: "Lobby feed".into(),
+        synthetic,
+    };
+    assert!(!any_synthetic(&[]));
+    assert!(!any_synthetic(&[mk(false)]));
+    assert!(any_synthetic(&[mk(false), mk(true)]));
+}
+
+// shortcut: routeId is pinned on the UI side only, the real IPC is covered by the manual window check; upgrade when a scripted window test exists
+#[test]
+fn calculate_route_ipc_key_is_route_id_camel_case() {
+    assert_eq!(
+        calculate_route_args("R-001").to_string(),
+        r#"{"routeId":"R-001"}"#
+    );
+}
+
+#[test]
+fn route_summary_requires_the_synthetic_key() {
+    use cablepath_desktop_ui::api::parse_route_list;
+    assert!(parse_route_list(r#"[{"route_id":"R","label":"L","synthetic":true}]"#).is_ok());
+    assert!(parse_route_list(r#"[{"route_id":"R","label":"L"}]"#).is_err());
 }

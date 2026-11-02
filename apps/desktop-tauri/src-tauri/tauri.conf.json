@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "identifier": "com.cablepath.av",
   "build": {
-    "frontendDist": "../../desktop-ui/dist"
+    "frontendDist": "../../desktop-ui/dist",
+    "beforeBuildCommand": {
+      "script": "trunk build --release --no-default-features --features tauri",
+      "cwd": "../../desktop-ui"
+    }
   },
   "app": {
     "withGlobalTauri": true,
@@ -12,7 +16,7 @@
       { "label": "main", "title": "CablePath AV", "width": 1200, "height": 800 }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
   "bundle": {
