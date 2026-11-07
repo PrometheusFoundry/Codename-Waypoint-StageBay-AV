@@ -180,3 +180,13 @@ TKNL technical directors. **Status: PROPOSED, AWAITING USER APPROVAL** before an
 
 Mubeen answers Q5 and reviews PR #1. GIDEON then re-verifies DT-017 on the PC (tests,
 fmt/clippy, live window), and after the merge starts M1.2 (project store) on a new branch.
+
+## 7. Diagrams
+
+Generated from `docs/diagrams/generate.py` (SVG + PNG, French labels to match the sheet).
+Statuses in the diagrams repeat the tables above.
+
+1. `docs/diagrams/cablepath-diagram-1-architecture.png`: target architecture, layer by layer, built vs planned.
+2. `docs/diagrams/cablepath-diagram-2-ordre-de-construction.png`: build order by phase, with the B1 sample-drawing line.
+3. `docs/diagrams/cablepath-diagram-3-flux-de-donnees.png`: the nine-step pipeline from drawing to approved takeoff.
+4. `docs/diagrams/cablepath-diagram-4-calcul-explicable.png`: how one length breaks down (synthetic R-001 fixture).
