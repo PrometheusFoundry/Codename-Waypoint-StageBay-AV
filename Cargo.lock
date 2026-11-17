@@ -285,6 +285,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-dto",
  "cablepath-domain",
+ "cablepath-project-store",
  "serde",
  "serde_json",
 ]
