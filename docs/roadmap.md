@@ -80,7 +80,7 @@ Exit: golden scenarios reproduce exact results; rule changes create revisions an
 | M1.0a | DTO crate, Leptos screen, Tauri shell on synthetic data | M1.0 | VERIFIED (Windows build) | DT-011..DT-014; 84d4ece CSP fix |
 | M1.1 | Close PR #1: re-verify DT-017, fmt/clippy, live window check, decide M2 (2^53 sum cap), merge | M1.0a | AWAITING USER APPROVAL | Decision on M2 and the merge are Mubeen's |
 | M1.2 | Project store: SQLite + migrations, project folder layout, versioned save/load with nothing lost | M1.1 | PROPOSED | Next milestone per takeover brief item 6 |
-| M1.3 | Source registration: SHA-256 of originals, copy/link policy, originals never modified | M1.2 | PROPOSED | |
+| M1.3 | Source registration: SHA-256 of originals, copy/link policy, originals never modified | M1.2 | PARTIALLY VERIFIED | Store + app layer, 12 tests (2026-11-17); Tauri command and UI panel not built; Windows run NOT RUN |
 | M1.4 | Entities beyond routes: equipment, ports/signals, connections, cable specs, versioned cable catalog | M1.2 | PROPOSED | |
 | M1.5 | Immutable takeoff revisions, audit events, ReviewChange history | M1.2 | PROPOSED | |
 | M1.6 | Stale-result invalidation when geometry, units, connections or rules change | M1.5 | PROPOSED | Phase 1 exit criterion |

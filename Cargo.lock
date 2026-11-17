@@ -332,6 +332,7 @@ dependencies = [
  "cablepath-app-core",
  "cablepath-domain",
  "rusqlite",
+ "sha2",
 ]
 
 [[package]]
