@@ -151,6 +151,31 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     CREATE INDEX rules_id ON rules(route_pk, id);
     ",
     ),
+    (
+        4,
+        "source registration: append-only source_files with SHA-256",
+        // One row per distinct original (by SHA-256). Rows are never updated
+        // or deleted: a changed original is a new source, not an edit.
+        "
+    CREATE TABLE source_files (
+        pk            INTEGER PRIMARY KEY,
+        id            TEXT NOT NULL UNIQUE,
+        sha256        TEXT NOT NULL UNIQUE CHECK (length(sha256) = 64),
+        original_name TEXT NOT NULL,
+        original_path TEXT NOT NULL,
+        policy        TEXT NOT NULL CHECK (policy IN ('copy', 'link')),
+        stored_path   TEXT,
+        media_type    TEXT NOT NULL,
+        size_bytes    INTEGER NOT NULL CHECK (size_bytes >= 0),
+        registered_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        CHECK ((policy = 'copy') = (stored_path IS NOT NULL))
+    ) STRICT;
+    CREATE TRIGGER source_files_no_update BEFORE UPDATE ON source_files
+        BEGIN SELECT RAISE(ABORT, 'source_files is append-only'); END;
+    CREATE TRIGGER source_files_no_delete BEFORE DELETE ON source_files
+        BEGIN SELECT RAISE(ABORT, 'source_files is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -188,6 +213,14 @@ pub enum StoreError {
     Corrupt(String),
     Io(std::io::Error),
     Sqlite(rusqlite::Error),
+    /// A source path must be absolute (it is recorded as evidence).
+    SourceNotAbsolute(PathBuf),
+    /// Missing, a folder, or otherwise not a regular file.
+    SourceNotAFile(PathBuf),
+    /// Files inside the project folder are not originals.
+    SourceInsideProject(PathBuf),
+    /// No registered source has this id.
+    UnknownSource(String),
 }
 
 impl std::fmt::Display for StoreError {
@@ -206,6 +239,14 @@ impl std::fmt::Display for StoreError {
             StoreError::Corrupt(m) => write!(f, "corrupt project data: {m}"),
             StoreError::Io(e) => write!(f, "file error: {e}"),
             StoreError::Sqlite(e) => write!(f, "database error: {e}"),
+            StoreError::SourceNotAbsolute(p) => {
+                write!(f, "source path must be absolute: {}", p.display())
+            }
+            StoreError::SourceNotAFile(p) => write!(f, "{} is not a file", p.display()),
+            StoreError::SourceInsideProject(p) => {
+                write!(f, "{} is inside the project folder", p.display())
+            }
+            StoreError::UnknownSource(id) => write!(f, "unknown source id: {id}"),
         }
     }
 }
@@ -227,7 +268,12 @@ impl From<std::io::Error> for StoreError {
 #[derive(Debug)]
 pub struct ProjectStore {
     conn: Connection,
+    /// The `.cablepath` project folder.
+    dir: PathBuf,
 }
+
+mod sources;
+pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 
 fn db_path(dir: &Path) -> PathBuf {
     dir.join("data").join("project.sqlite")
@@ -333,7 +379,10 @@ impl ProjectStore {
             tx.execute_batch(&format!("PRAGMA application_id = {APPLICATION_ID};"))?;
             tx.commit()?;
         }
-        Ok(ProjectStore { conn })
+        Ok(ProjectStore {
+            conn,
+            dir: dir.to_path_buf(),
+        })
     }
 
     pub fn schema_version(&self) -> Result<i64, StoreError> {
