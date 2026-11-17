@@ -22,3 +22,12 @@ pub fn severity_name(s: SeverityDto) -> &'static str {
         SeverityDto::Info => "Info",
     }
 }
+
+/// French label shown in the Command Center.
+pub fn severity_label(s: SeverityDto) -> &'static str {
+    match s {
+        SeverityDto::Error => "Erreur",
+        SeverityDto::Warning => "Avertissement",
+        SeverityDto::Info => "Info",
+    }
+}

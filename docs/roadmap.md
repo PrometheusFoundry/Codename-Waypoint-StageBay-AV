@@ -80,7 +80,7 @@ Exit: golden scenarios reproduce exact results; rule changes create revisions an
 | M1.0a | DTO crate, Leptos screen, Tauri shell on synthetic data | M1.0 | VERIFIED (Windows build) | DT-011..DT-014; 84d4ece CSP fix |
 | M1.1 | Close PR #1: re-verify DT-017, fmt/clippy, live window check, decide M2 (2^53 sum cap), merge | M1.0a | AWAITING USER APPROVAL | Decision on M2 and the merge are Mubeen's |
 | M1.2 | Project store: SQLite + migrations, project folder layout, versioned save/load with nothing lost | M1.1 | PROPOSED | Next milestone per takeover brief item 6 |
-| M1.3 | Source registration: SHA-256 of originals, copy/link policy, originals never modified | M1.2 | PROPOSED | |
+| M1.3 | Source registration: SHA-256 of originals, copy/link policy, originals never modified | M1.2 | PARTIALLY VERIFIED | Store + app layer, 12 tests (2026-11-17); Tauri command and UI panel not built; Windows run NOT RUN |
 | M1.4 | Entities beyond routes: equipment, ports/signals, connections, cable specs, versioned cable catalog | M1.2 | PROPOSED | |
 | M1.5 | Immutable takeoff revisions, audit events, ReviewChange history | M1.2 | PROPOSED | |
 | M1.6 | Stale-result invalidation when geometry, units, connections or rules change | M1.5 | PROPOSED | Phase 1 exit criterion |
@@ -95,7 +95,7 @@ Exit: representative local imports work; failures are visible; re-import creates
 |---|---|---|---|---|
 | M2.1 | CSV/XLSX pull-sheet import: staging, column-mapping preview, raw values + cell refs | M1.3 | PROPOSED | `csv`, `calamine` are candidates |
 | M2.2 | Re-import diff and transactional, repeatable import runs | M2.1, M1.5 | PROPOSED | |
-| M2.3 | DXF adapter in the app (layers, blocks, attributes, polylines, `$INSUNITS`, handles) on synthetic fixtures | M0.4, M1.3 | PROPOSED | Can start on synthetic fixtures before B1 |
+| M2.3 | DXF adapter in the app (layers, blocks, attributes, polylines, `$INSUNITS`, handles) on synthetic fixtures | M0.4, M1.3 | PARTIALLY VERIFIED | `crates/cad` + plan view and path tracing in the browser demo (2026-11-17); Tauri import command, layer mapping and bulge arcs not built |
 | M2.4 | DXF acceptance on a real authorised drawing | M2.3, B1 | BLOCKED | |
 | M2.5 | Layer/block/attribute mapping UI and exact-tag identity resolution (no fuzzy merge) | M2.3 | PROPOSED | |
 | M2.6 | PDF pull sheets: text/table extraction with review; manual entry for scans | M2.1 | PROPOSED | OCR out of scope for v1 |

@@ -68,10 +68,13 @@ pub enum UnitError {
     OutOfRange,
 }
 
+/// 2^53 um (about 9 000 km): the largest length that every consumer,
+/// including an f64 or a JS number in the UI, holds to the micrometre.
+/// Conversions and sums above it are refused, never rounded.
+pub const MAX_EXACT_UM: i64 = 1 << 53;
+
 /// Convert a measured drawing value to a `Length`, rounding half away from
 /// zero to the nearest micrometre (the only rounding step in the engine).
-const MAX_EXACT_UM: f64 = 9_007_199_254_740_992.0;
-
 pub fn length_from_units(value: f64, unit: LinearUnit) -> Result<Length, UnitError> {
     if !value.is_finite() {
         return Err(UnitError::NotFinite);
@@ -82,7 +85,7 @@ pub fn length_from_units(value: f64, unit: LinearUnit) -> Result<Length, UnitErr
     let um = (value * unit.um_per_unit() as f64).round();
     // Above 2^53 um (about 9 000 km) an f64 cannot represent every micrometre,
     // so a result there would be silently quantised. Refuse it.
-    if um > MAX_EXACT_UM {
+    if um > MAX_EXACT_UM as f64 {
         return Err(UnitError::OutOfRange);
     }
     Ok(Length(um as i64))
@@ -205,12 +208,22 @@ pub enum StockSelection {
     Unresolved,
 }
 
+/// A segment that could not be measured, kept visible beside the sum.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnresolvedSegment {
+    pub segment_id: String,
+    pub source: SourceRef,
+    pub reason: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CalculationResult {
     pub engine_version: &'static str,
     pub route_id: String,
     /// Every term of the sum, in order: segments as given, then approved rules as given.
     pub contributions: Vec<Contribution>,
+    /// Every `SegmentStatus::Unresolved` segment, in route order.
+    pub unresolved_segments: Vec<UnresolvedSegment>,
     pub measured_path: Option<Length>,
     pub required_length: Option<Length>,
     pub stock: StockSelection,
@@ -222,6 +235,89 @@ impl CalculationResult {
     pub fn is_resolved(&self) -> bool {
         self.required_length.is_some()
             && !self.findings.iter().any(|f| f.severity == Severity::Error)
+    }
+}
+
+/// One line of the stock pick list: how many reels of one catalog length.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StockLine {
+    pub catalog_revision: String,
+    pub length: Length,
+    pub count: u32,
+}
+
+/// Spare length on one resolved route: selected stock minus required length.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RouteMargin {
+    pub route_id: String,
+    pub margin: Length,
+}
+
+/// Project-level takeoff totals. Only resolved routes contribute numbers;
+/// unresolved routes are listed by id and never estimated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TakeoffSummary {
+    pub route_count: u32,
+    pub resolved_count: u32,
+    /// Route ids that are not resolved, in input order.
+    pub unresolved_route_ids: Vec<String>,
+    /// Sum of required lengths over resolved routes. `None` when the sum
+    /// exceeds `MAX_EXACT_UM` (refused, never rounded).
+    pub total_required_resolved: Option<Length>,
+    /// Selected stock grouped by (catalog revision, length), sorted.
+    pub stock: Vec<StockLine>,
+    /// Per resolved route, in input order.
+    pub margins: Vec<RouteMargin>,
+}
+
+/// Deterministic project totals over already-calculated routes.
+pub fn summarize(results: &[CalculationResult]) -> TakeoffSummary {
+    let mut resolved_count = 0u32;
+    let mut unresolved_route_ids = Vec::new();
+    let mut total: Option<i64> = Some(0);
+    let mut stock: std::collections::BTreeMap<(String, Length), u32> = Default::default();
+    let mut margins = Vec::new();
+    for r in results {
+        let selected = match (&r.stock, r.required_length) {
+            (
+                StockSelection::Selected {
+                    length,
+                    catalog_revision,
+                },
+                Some(req),
+            ) if r.is_resolved() => Some((length, catalog_revision, req)),
+            _ => None,
+        };
+        let Some((length, revision, required)) = selected else {
+            unresolved_route_ids.push(r.route_id.clone());
+            continue;
+        };
+        resolved_count += 1;
+        total = total
+            .and_then(|t| t.checked_add(required.um()))
+            .filter(|t| *t <= MAX_EXACT_UM);
+        *stock.entry((revision.clone(), *length)).or_default() += 1;
+        if let Some(m) = length.um().checked_sub(required.um()) {
+            margins.push(RouteMargin {
+                route_id: r.route_id.clone(),
+                margin: Length(m),
+            });
+        }
+    }
+    TakeoffSummary {
+        route_count: results.len() as u32,
+        resolved_count,
+        unresolved_route_ids,
+        total_required_resolved: total.map(Length),
+        stock: stock
+            .into_iter()
+            .map(|((catalog_revision, length), count)| StockLine {
+                catalog_revision,
+                length,
+                count,
+            })
+            .collect(),
+        margins,
     }
 }
 
@@ -243,6 +339,9 @@ pub mod codes {
 
 /// Deterministic route calculation.
 ///
+/// Every running sum is capped at `MAX_EXACT_UM`: past it the result raises
+/// `ARITHMETIC_OVERFLOW` and the affected length stays `None`.
+///
 /// Finding order: route, segments (input order), rules (input order),
 /// arithmetic, stock. Duplicate ids are treated as ambiguous input: they raise
 /// an Error and null `measured_path`, `required_length` and stock, because a
@@ -251,6 +350,7 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
     let route = input.route;
     let mut findings: Vec<Finding> = Vec::new();
     let mut contributions: Vec<Contribution> = Vec::new();
+    let mut unresolved_segments: Vec<UnresolvedSegment> = Vec::new();
     let mut blocked = false;
     let push = |f: &mut Vec<Finding>, severity, code, subject: &str, message: String| {
         f.push(Finding {
@@ -287,6 +387,11 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         match &seg.status {
             SegmentStatus::Unresolved { reason } => {
                 blocked = true;
+                unresolved_segments.push(UnresolvedSegment {
+                    segment_id: seg.id.clone(),
+                    source: seg.source.clone(),
+                    reason: reason.clone(),
+                });
                 push(
                     &mut findings,
                     Severity::Error,
@@ -376,9 +481,10 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
     let mut required_length = None;
     if !blocked {
         let sum = |terms: &[Contribution], start: i64| {
-            terms
-                .iter()
-                .try_fold(start, |acc, c| acc.checked_add(c.length.um()))
+            terms.iter().try_fold(start, |acc, c| {
+                acc.checked_add(c.length.um())
+                    .filter(|total| *total <= MAX_EXACT_UM)
+            })
         };
         match sum(&contributions[..segment_terms], 0) {
             None => overflow(&mut findings, &route.id),
@@ -452,6 +558,7 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         engine_version: ENGINE_VERSION,
         route_id: route.id.clone(),
         contributions,
+        unresolved_segments,
         measured_path,
         required_length,
         stock,
@@ -464,7 +571,7 @@ fn overflow(findings: &mut Vec<Finding>, route_id: &str) {
         severity: Severity::Error,
         code: codes::ARITHMETIC_OVERFLOW,
         subject: route_id.to_string(),
-        message: "length sum overflowed i64 micrometres".into(),
+        message: "length sum exceeds 2^53 micrometres (the exact limit)".into(),
     });
 }
 
@@ -497,13 +604,13 @@ mod tests {
     }
 
     #[test]
-    fn overflow_in_rules_keeps_measured_path() {
+    fn overflow_in_rules_keeps_measured_path_under_cap() {
         let route = Route {
             id: "R".into(),
             segments: vec![RouteSegment {
                 id: "S".into(),
                 source: SourceRef("x".into()),
-                status: SegmentStatus::Measured(Length(i64::MAX)),
+                status: SegmentStatus::Measured(Length(MAX_EXACT_UM)),
             }],
         };
         let rules = [RoutingRule {
@@ -523,7 +630,7 @@ mod tests {
             catalog: None,
             policy: SelectionPolicy::SmallestAtLeastRequired,
         });
-        assert_eq!(r.measured_path, Some(Length(i64::MAX)));
+        assert_eq!(r.measured_path, Some(Length(MAX_EXACT_UM)));
         assert_eq!(r.required_length, None);
         assert!(
             r.findings

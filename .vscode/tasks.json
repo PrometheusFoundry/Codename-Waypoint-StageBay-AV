@@ -1,0 +1,69 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "cargo: test workspace (no tauri)",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["test", "--workspace", "--exclude", "cablepath-desktop-tauri", "-j", "2"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "cargo: fmt check",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["fmt", "--check"],
+      "problemMatcher": []
+    },
+    {
+      "label": "cargo: clippy -D warnings (no tauri)",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["clippy", "--workspace", "--exclude", "cablepath-desktop-tauri", "--all-targets", "-j", "2", "--", "-D", "warnings"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "trunk: build (demo, browser)",
+      "type": "shell",
+      "command": "trunk",
+      "args": ["build"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-ui" },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "trunk: build (tauri feature)",
+      "type": "shell",
+      "command": "trunk",
+      "args": ["build", "--release", "--no-default-features", "--features", "tauri"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-ui" },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "tauri: dev",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["tauri", "dev"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-tauri/src-tauri" },
+      "dependsOn": "trunk: build (tauri feature)",
+      "isBackground": false,
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "tauri: build (exe, NSIS, MSI)",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["tauri", "build"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-tauri/src-tauri" },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "cargo: build tauri app (debug)",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["build", "-p", "cablepath-desktop-tauri", "-j", "2"],
+      "dependsOn": "trunk: build (tauri feature)",
+      "problemMatcher": ["$rustc"]
+    }
+  ]
+}

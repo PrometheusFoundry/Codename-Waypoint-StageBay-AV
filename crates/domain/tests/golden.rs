@@ -310,7 +310,52 @@ fn overflow_is_reported_not_wrapped() {
     let rt = route(vec![seg("S1", i64::MAX), seg("S2", 1)]);
     let r = run(&rt, &[], Some(&catalog()));
     assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.measured_path, None);
     assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+}
+
+/// 2^53 um: the largest length every consumer (including a JS number in the
+/// UI) holds exactly. Sums above it are refused, never rounded (PR #1 M2,
+/// user decision 2026-11-17).
+const MAX_EXACT: i64 = 1 << 53;
+
+#[test]
+fn measured_path_at_exact_cap_is_kept() {
+    let rt = route(vec![seg("S1", MAX_EXACT - 1), seg("S2", 1)]);
+    let r = run(&rt, &[], None);
+    assert_eq!(r.measured_path, Some(Length::from_um(MAX_EXACT)));
+    assert_eq!(r.required_length, Some(Length::from_um(MAX_EXACT)));
+    assert!(!has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+}
+
+#[test]
+fn measured_path_above_cap_is_refused() {
+    let rt = route(vec![seg("S1", MAX_EXACT), seg("S2", 1)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.measured_path, None);
+    assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn single_segment_above_cap_is_refused() {
+    let rt = route(vec![seg("S1", MAX_EXACT + 1)]);
+    let r = run(&rt, &[], None);
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.measured_path, None);
+}
+
+#[test]
+fn rules_pushing_total_above_cap_keep_measured_path_only() {
+    let rt = route(vec![seg("S1", MAX_EXACT)]);
+    let rules = [rule("A", RuleKind::Slack, 1, true)];
+    let r = run(&rt, &rules, Some(&catalog()));
+    assert_eq!(r.measured_path, Some(Length::from_um(MAX_EXACT)));
+    assert_eq!(r.required_length, None);
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
     assert_eq!(r.stock, StockSelection::Unresolved);
 }
 
@@ -459,4 +504,43 @@ fn unit_conversion_refuses_values_beyond_exact_f64_range() {
 fn from_mm_is_checked() {
     assert_eq!(Length::from_mm(2), Some(Length::from_um(2_000)));
     assert_eq!(Length::from_mm(i64::MAX), None);
+}
+
+#[test]
+fn unresolved_segments_are_listed_in_route_order() {
+    let rt = route(vec![
+        seg("S1", 12_400_000),
+        unresolved("S2"),
+        seg("S3", 1_000_000),
+        unresolved("S4"),
+    ]);
+    let r = run(&rt, &[], None);
+    let got: Vec<(&str, &str, &str)> = r
+        .unresolved_segments
+        .iter()
+        .map(|u| {
+            (
+                u.segment_id.as_str(),
+                u.source.0.as_str(),
+                u.reason.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("S2", "synthetic.dxf#S2", "spline not supported"),
+            ("S4", "synthetic.dxf#S4", "spline not supported"),
+        ]
+    );
+    // Unresolved segments are never contributions and never counted.
+    assert_eq!(r.contributions.len(), 2);
+    assert_eq!(r.required_length, None);
+}
+
+#[test]
+fn fully_measured_route_has_no_unresolved_segments() {
+    let (rt, rules) = plan_example();
+    let cat = catalog();
+    assert!(run(&rt, &rules, Some(&cat)).unresolved_segments.is_empty());
 }

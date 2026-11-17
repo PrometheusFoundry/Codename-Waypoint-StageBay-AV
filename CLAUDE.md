@@ -77,6 +77,8 @@ This section specializes it for CablePath AV and does not repeat it.
 - **NVIDIA:** reached only from the PC, by GIDEON running
   `node ~/.claude/bin/nv.mjs <light|general|strong> <prompt-file>`. Text only.
   Never send client drawings or data; log each call in the model registry.
-- **No GitHub** for this project (user decision 2026-10-24). The repo is a
-  local git repo on the PC at `C:\Users\m.ahmed\CablePath-AV`, beside the
-  user's other projects.
+- **GitHub:** allowed since 2026-10-25 (the earlier no-GitHub decision was
+  lifted by the user). Remote:
+  https://github.com/ahmedibnmubeen-ops/Codename-Waypoint---CablePath-AV.
+  Work on branches and open draft PRs; never force-push. The PC working copy
+  is `C:\Users\m.ahmed\CablePath-AV`. Real client files never go in git.

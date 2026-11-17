@@ -1,0 +1,15 @@
+[package]
+name = "cablepath-project-store"
+version = "0.1.0"
+edition = "2024"
+description = "Local project folder and versioned SQLite store (offline; bundled SQLite)"
+publish = false
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+# SHA-256 of registered originals (M1.3). Pure Rust, MIT/Apache-2.0, no I/O.
+sha2 = "0.10.9"
+
+[dev-dependencies]
+cablepath-app-core = { path = "../app-core" }

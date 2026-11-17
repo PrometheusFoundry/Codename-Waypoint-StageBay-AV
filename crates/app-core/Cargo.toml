@@ -1,0 +1,15 @@
+[package]
+name = "cablepath-app-core"
+version = "0.1.0"
+edition = "2024"
+description = "Pure-Rust application layer: ProjectSource trait and a synthetic in-memory project (no Tauri)"
+publish = false
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+cablepath-app-dto = { path = "../app-dto" }
+cablepath-project-store = { path = "../project-store" }
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.154"

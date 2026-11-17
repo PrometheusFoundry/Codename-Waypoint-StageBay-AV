@@ -1,0 +1,12 @@
+[package]
+name = "cablepath-cad"
+version = "0.1.0"
+edition = "2024"
+description = "DXF plan adapter: geometry for display and cable paths traced on it (pure, no I/O)"
+publish = false
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+cablepath-app-dto = { path = "../app-dto" }
+# DXF reader (MIT), same pinned version as the Phase 0 spike (ADR-0001).
+dxf = "=0.6.2"

@@ -6,14 +6,28 @@ description = "Leptos (CSR, wasm) calculation screen for the CablePath AV deskto
 publish = false
 
 [features]
-# TODO(Windows/Tauri wiring): enables the `api::calculate_route` stub path.
-tauri = []
+# `demo` (default, browser/trunk build): compiles the synthetic fixtures in and
+# shows a "SYNTHETIC SAMPLE DATA" banner.
+default = ["demo"]
+demo = ["dep:cablepath-cad", "dep:cablepath-domain", "dep:uuid"]
+# `tauri`: real `invoke` calls to the Rust backend; fixtures are NOT compiled in
+# (build with `--no-default-features --features tauri`).
+tauri = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
 
 [dependencies]
 cablepath-app-dto = { path = "../../crates/app-dto" }
+# Demo build only: read and trace the SYNTHETIC venue drawing in the page.
+cablepath-cad = { path = "../../crates/cad", optional = true }
+cablepath-domain = { path = "../../crates/domain", optional = true }
+# The DXF reader depends on uuid, which needs a randomness source on wasm.
+uuid = { version = "1.29.0", features = ["js"], optional = true }
 leptos = { version = "=0.8.22", features = ["csr"] }
 serde_json = "1.0.154"
+wasm-bindgen = { version = "=0.2.129", optional = true }
+wasm-bindgen-futures = { version = "=0.4.79", optional = true }
+js-sys = { version = "=0.3.106", optional = true }
 
 [dev-dependencies]
+cablepath-cad = { path = "../../crates/cad" }
 # Native tests render components to HTML strings through SSR.
 leptos = { version = "=0.8.22", features = ["csr", "ssr"] }

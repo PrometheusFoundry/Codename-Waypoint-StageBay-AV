@@ -128,14 +128,14 @@ Honest labels only. If it's not built and tested, it says so.
 
 | | Feature | Status |
 |---|---|---|
-| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, service loops, allowances | ✅ Built · 27 tests |
+| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, service loops, allowances | ✅ Built · 33 tests |
 | 📦 | Stock-length selection from a versioned catalogue | ✅ Built |
 | 🚩 | Findings (errors block, warnings explain), unresolved lengths stay unresolved | ✅ Built |
 | 🧷 | Provenance on every contribution (source ref, rule ID, catalogue revision) | ✅ Built |
-| 🖥️ | Leptos calculation screen (routes · breakdown · findings) | ✅ Built · 4 render tests |
+| 🖥️ | Leptos calculation screen (routes · breakdown · findings) + project toolbar | ✅ Built · 28 render tests |
 | 📐 | DXF reading spike: polylines, bulge arcs, 3D lines, `$INSUNITS` | ✅ Spike on synthetic DXF |
-| 🪟 | Tauri 2 Windows shell with NSIS/MSI installers | 🔍 In review (PR #1) |
-| 💾 | Project store: SQLite, migrations, save/load | 🔜 Next up |
+| 🪟 | Tauri 2 Windows shell with NSIS/MSI installers | ✅ Built · installers on synthetic data |
+| 💾 | Project store: SQLite, migrations, save/load, New/Open/Save in the app | 🟡 First increments built · hardening in progress |
 | 🕰️ | Immutable takeoff revisions + audit trail of every override | 📋 Planned |
 | 📊 | CSV/XLSX pull-sheet import with column mapping and re-import diff | 📋 Planned |
 | 🗺️ | DXF import in the app, layer/block/attribute mapping | 📋 Planned |
@@ -187,12 +187,11 @@ flowchart LR
     classDef built fill:#14532d,stroke:#22c55e,color:#fff
     classDef review fill:#1e3a8a,stroke:#60a5fa,color:#fff
     classDef planned fill:#3f3f46,stroke:#a1a1aa,color:#fff,stroke-dasharray: 5 5
-    class DOM,DTO,UI built
-    class SHELL review
-    class DXF,PDF,PULL,IMP,EXP,DB planned
+    class DOM,DTO,UI,SHELL,DB built
+    class DXF,PDF,PULL,IMP,EXP planned
 ```
 
-<sub>🟩 built · 🟦 in review · ⬜ dashed = planned</sub>
+<sub>🟩 built · ⬜ dashed = planned</sub>
 
 Why this stack? It's all in [ADR-0002](docs/decisions/ADR-0002-desktop-stack.md): a small installer,
 a Rust core that reuses the proven DXF spike, and UI types shared with the core (`app-dto`) so the screen
@@ -219,13 +218,15 @@ These are the non-negotiables. They're in [`CLAUDE.md`](CLAUDE.md) and enforced 
 
 ## 📍 Where we are right now
 
-> **TL;DR:** the brain works, the face works, the body is in review, and the memory is next.
+> **TL;DR:** the brain works, the face works, the body works, and the memory is arriving.
 
-- 🧠 **Calculation core:** done and reviewed. 24 golden scenarios + 3 unit tests.
+- 🧠 **Calculation core:** done and reviewed. 30 golden scenarios + 3 unit tests. Every length is exact: sums above 2^53 µm are refused, never rounded.
 - 🎨 **First screen in Leptos:** done. The React prototype was retired in favour of all-Rust.
 - 🪟 **Tauri 2 Windows build:** exe, NSIS and MSI built on Windows; the silent install/uninstall
-  path passed. Review fixes are in draft PR #1, waiting on a final check and a merge.
-- 💾 **Next milestone:** the project store (save/load, migrations), then revisions and the audit trail.
+  path passed.
+- 💾 **Project store:** a versioned SQLite project folder (`*.cablepath`) with New, Open and Save demo
+  in the app, checked end to end in the real window. Review hardening is in progress, then revisions
+  and the audit trail.
 - ⛔ **Blocker:** real DXF import needs one authorised, sanitised sample drawing. Everything that
   doesn't need it goes first.
 
@@ -238,7 +239,7 @@ and we don't claim support for anything we haven't demonstrated.
 
 ```text
  Phase 0  Discovery ............... 🟡 done on synthetic data
- Phase 1  Domain + project store .. 🟡 core done · store next
+ Phase 1  Domain + project store .. 🟡 core done · store in progress
  Phase 2  Import + mapping ........ ⚪ planned (real DXF blocked on a sample)
  Phase 3  Drawing + route editor .. ⚪ planned
  Phase 4  Editable takeoff ........ ⚪ planned
@@ -247,7 +248,7 @@ and we don't claim support for anything we haven't demonstrated.
 ```
 
 The full milestone-by-milestone plan, with dependencies, evidence and blockers, is in
-`docs/roadmap.md` (in review, PR #2). The original plan is
+[`docs/roadmap.md`](docs/roadmap.md). The original plan is
 [`docs/av-cable-calculator-implementation-plan.md`](docs/av-cable-calculator-implementation-plan.md).
 
 ---
@@ -258,8 +259,9 @@ The full milestone-by-milestone plan, with dependencies, evidence and blockers, 
 [`trunk`](https://trunkrs.dev/) 0.22 and the `wasm32-unknown-unknown` target.
 
 ```sh
-# 🧪 Run the whole test suite (domain, DTOs, UI render tests)
-cargo test --workspace
+# 🧪 Run the test suite (domain, DTOs, app core, project store, UI render tests).
+# The Tauri crate embeds apps/desktop-ui/dist, which a clean clone doesn't have yet.
+cargo test --workspace --exclude cablepath-desktop-tauri
 
 # 🎨 Build the Leptos UI to WASM
 rustup target add wasm32-unknown-unknown
@@ -273,7 +275,15 @@ cargo test
 cargo run -- ../../fixtures/synthetic/dxf/synthetic-ballroom-mm-r2018.dxf AV-CABLE-ROUTE
 ```
 
-The Tauri desktop shell and its `cargo tauri build` installer step arrive with PR #1.
+```sh
+# 🪟 Build the desktop app and its NSIS/MSI installers (needs tauri-cli 2;
+# beforeBuildCommand runs trunk with the tauri feature first)
+cargo install tauri-cli --locked --version "^2"
+cd apps/desktop-tauri
+cargo tauri build
+```
+
+In VS Code, `.vscode/tasks.json` has these as one-click tasks.
 
 ---
 
@@ -283,7 +293,10 @@ The Tauri desktop shell and its `cargo tauri build` installer step arrive with P
 CablePath-AV/
 ├─ 🧠 crates/domain/            pure, deterministic length calculation
 ├─ 🔗 crates/app-dto/           the contract between core and UI
+├─ ⚙️ crates/app-core/          application layer: project sources, no I/O in the maths
+├─ 💾 crates/project-store/     versioned SQLite project folder (*.cablepath)
 ├─ 🖥️ apps/desktop-ui/          Leptos screen (CSR → WASM) + render tests
+├─ 🪟 apps/desktop-tauri/       Tauri 2 shell, commands, installers
 ├─ 📐 spikes/cad-ingest-spike/  throwaway offline DXF reader (Phase 0)
 ├─ 🧪 fixtures/synthetic/       fabricated drawings with hand-checked answers
 ├─ 📚 docs/
