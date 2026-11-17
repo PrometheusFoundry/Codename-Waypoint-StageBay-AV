@@ -310,7 +310,52 @@ fn overflow_is_reported_not_wrapped() {
     let rt = route(vec![seg("S1", i64::MAX), seg("S2", 1)]);
     let r = run(&rt, &[], Some(&catalog()));
     assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.measured_path, None);
     assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+}
+
+/// 2^53 um: the largest length every consumer (including a JS number in the
+/// UI) holds exactly. Sums above it are refused, never rounded (PR #1 M2,
+/// user decision 2026-11-17).
+const MAX_EXACT: i64 = 1 << 53;
+
+#[test]
+fn measured_path_at_exact_cap_is_kept() {
+    let rt = route(vec![seg("S1", MAX_EXACT - 1), seg("S2", 1)]);
+    let r = run(&rt, &[], None);
+    assert_eq!(r.measured_path, Some(Length::from_um(MAX_EXACT)));
+    assert_eq!(r.required_length, Some(Length::from_um(MAX_EXACT)));
+    assert!(!has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+}
+
+#[test]
+fn measured_path_above_cap_is_refused() {
+    let rt = route(vec![seg("S1", MAX_EXACT), seg("S2", 1)]);
+    let r = run(&rt, &[], Some(&catalog()));
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.measured_path, None);
+    assert_eq!(r.required_length, None);
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn single_segment_above_cap_is_refused() {
+    let rt = route(vec![seg("S1", MAX_EXACT + 1)]);
+    let r = run(&rt, &[], None);
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
+    assert_eq!(r.measured_path, None);
+}
+
+#[test]
+fn rules_pushing_total_above_cap_keep_measured_path_only() {
+    let rt = route(vec![seg("S1", MAX_EXACT)]);
+    let rules = [rule("A", RuleKind::Slack, 1, true)];
+    let r = run(&rt, &rules, Some(&catalog()));
+    assert_eq!(r.measured_path, Some(Length::from_um(MAX_EXACT)));
+    assert_eq!(r.required_length, None);
+    assert!(has(&r, codes::ARITHMETIC_OVERFLOW, Severity::Error));
     assert_eq!(r.stock, StockSelection::Unresolved);
 }
 
