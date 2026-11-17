@@ -2,7 +2,9 @@
 
 use cablepath_app_core::SyntheticProject;
 use cablepath_domain::*;
-use cablepath_project_store::{LATEST_SCHEMA_VERSION, ProjectStore, StoreError, StoredRoute};
+use cablepath_project_store::{
+    LATEST_SCHEMA_VERSION, ProjectStore, StoreError, StoredRoute, migration_sql,
+};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -41,6 +43,7 @@ fn synthetic_routes() -> Vec<StoredRoute> {
             route: r.route.clone(),
             rules: r.rules.clone(),
             catalog: r.catalog.clone(),
+            synthetic: true,
         })
         .collect()
 }
@@ -121,6 +124,7 @@ fn extreme_integer_lengths_survive_without_float_loss() {
             revision: "CAT-BIG".into(),
             lengths: vec![Length::from_um(i64::MAX)],
         },
+        synthetic: false,
     };
     let mut store = ProjectStore::create(&tmp.path()).unwrap();
     store.save(std::slice::from_ref(&route)).unwrap();
@@ -194,4 +198,47 @@ fn empty_project_loads_as_empty() {
     let tmp = TempProject::new();
     let store = ProjectStore::create(&tmp.path()).unwrap();
     assert_eq!(store.load().unwrap(), Vec::<StoredRoute>::new());
+}
+
+#[test]
+fn synthetic_flag_round_trips_per_route() {
+    let tmp = TempProject::new();
+    let mut input = synthetic_routes();
+    input[1].synthetic = false;
+    let mut store = ProjectStore::create(&tmp.path()).unwrap();
+    store.save(&input).unwrap();
+    let flags: Vec<bool> = store.load().unwrap().iter().map(|r| r.synthetic).collect();
+    assert_eq!(flags, [true, false, true]);
+}
+
+#[test]
+fn a_version_1_project_migrates_and_its_routes_are_not_marked_synthetic() {
+    let tmp = TempProject::new();
+    let data = tmp.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let conn = rusqlite::Connection::open(data.join("project.sqlite")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+         applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;",
+    )
+    .unwrap();
+    conn.execute_batch(migration_sql(1).unwrap()).unwrap();
+    conn.execute_batch(
+        "INSERT INTO schema_migrations (version, name) VALUES (1, 'v1');
+         INSERT INTO routes (id, position, label, catalog_revision) VALUES ('R-OLD', 0, 'old', 'CAT-1');
+         INSERT INTO segments (route_id, position, id, source_ref, measured_um)
+             VALUES ('R-OLD', 0, 'S1', 'synthetic.dxf#S1', 5000000);",
+    )
+    .unwrap();
+    drop(conn);
+
+    let store = ProjectStore::open(&tmp.path()).unwrap();
+    assert_eq!(store.schema_version().unwrap(), 2);
+    let loaded = store.load().unwrap();
+    assert_eq!(loaded.len(), 1);
+    assert!(!loaded[0].synthetic);
+    assert_eq!(
+        loaded[0].route.segments[0].status,
+        SegmentStatus::Measured(Length::from_um(5_000_000))
+    );
 }
