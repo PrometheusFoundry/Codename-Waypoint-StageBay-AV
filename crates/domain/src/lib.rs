@@ -68,10 +68,13 @@ pub enum UnitError {
     OutOfRange,
 }
 
+/// 2^53 um (about 9 000 km): the largest length that every consumer,
+/// including an f64 or a JS number in the UI, holds to the micrometre.
+/// Conversions and sums above it are refused, never rounded.
+pub const MAX_EXACT_UM: i64 = 1 << 53;
+
 /// Convert a measured drawing value to a `Length`, rounding half away from
 /// zero to the nearest micrometre (the only rounding step in the engine).
-const MAX_EXACT_UM: f64 = 9_007_199_254_740_992.0;
-
 pub fn length_from_units(value: f64, unit: LinearUnit) -> Result<Length, UnitError> {
     if !value.is_finite() {
         return Err(UnitError::NotFinite);
@@ -82,7 +85,7 @@ pub fn length_from_units(value: f64, unit: LinearUnit) -> Result<Length, UnitErr
     let um = (value * unit.um_per_unit() as f64).round();
     // Above 2^53 um (about 9 000 km) an f64 cannot represent every micrometre,
     // so a result there would be silently quantised. Refuse it.
-    if um > MAX_EXACT_UM {
+    if um > MAX_EXACT_UM as f64 {
         return Err(UnitError::OutOfRange);
     }
     Ok(Length(um as i64))
@@ -253,6 +256,9 @@ pub mod codes {
 
 /// Deterministic route calculation.
 ///
+/// Every running sum is capped at `MAX_EXACT_UM`: past it the result raises
+/// `ARITHMETIC_OVERFLOW` and the affected length stays `None`.
+///
 /// Finding order: route, segments (input order), rules (input order),
 /// arithmetic, stock. Duplicate ids are treated as ambiguous input: they raise
 /// an Error and null `measured_path`, `required_length` and stock, because a
@@ -392,9 +398,10 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
     let mut required_length = None;
     if !blocked {
         let sum = |terms: &[Contribution], start: i64| {
-            terms
-                .iter()
-                .try_fold(start, |acc, c| acc.checked_add(c.length.um()))
+            terms.iter().try_fold(start, |acc, c| {
+                acc.checked_add(c.length.um())
+                    .filter(|total| *total <= MAX_EXACT_UM)
+            })
         };
         match sum(&contributions[..segment_terms], 0) {
             None => overflow(&mut findings, &route.id),
@@ -481,7 +488,7 @@ fn overflow(findings: &mut Vec<Finding>, route_id: &str) {
         severity: Severity::Error,
         code: codes::ARITHMETIC_OVERFLOW,
         subject: route_id.to_string(),
-        message: "length sum overflowed i64 micrometres".into(),
+        message: "length sum exceeds 2^53 micrometres (the exact limit)".into(),
     });
 }
 
@@ -514,13 +521,13 @@ mod tests {
     }
 
     #[test]
-    fn overflow_in_rules_keeps_measured_path() {
+    fn overflow_in_rules_keeps_measured_path_under_cap() {
         let route = Route {
             id: "R".into(),
             segments: vec![RouteSegment {
                 id: "S".into(),
                 source: SourceRef("x".into()),
-                status: SegmentStatus::Measured(Length(i64::MAX)),
+                status: SegmentStatus::Measured(Length(MAX_EXACT_UM)),
             }],
         };
         let rules = [RoutingRule {
@@ -540,7 +547,7 @@ mod tests {
             catalog: None,
             policy: SelectionPolicy::SmallestAtLeastRequired,
         });
-        assert_eq!(r.measured_path, Some(Length(i64::MAX)));
+        assert_eq!(r.measured_path, Some(Length(MAX_EXACT_UM)));
         assert_eq!(r.required_length, None);
         assert!(
             r.findings
