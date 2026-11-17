@@ -4,9 +4,9 @@
 
 use cablepath_app_core::{
     AppError, ProjectSource, SyntheticProject, create_project as core_create,
-    open_project as core_open, save_synthetic_demo as core_save_demo,
+    open_project as core_open, save_synthetic_demo as core_save_demo, snapshot,
 };
-use cablepath_app_dto::{CalculationResultDto, RouteSummary};
+use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto, RouteSummary};
 use std::path::Path;
 use std::sync::Mutex;
 use tauri::State;
@@ -20,10 +20,18 @@ fn lock<'a>(source: &'a State<'_, Source>) -> std::sync::MutexGuard<'a, Boxed> {
     source.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn replace_source(source: &State<'_, Source>, next: Boxed) -> Vec<RouteSummary> {
-    let routes = next.list_routes();
+/// Builds the new project's full snapshot first and swaps the source in only
+/// if that succeeded, so a failure leaves the previous project active.
+fn switch_to(source: &State<'_, Source>, next: Boxed) -> Result<ProjectSnapshotDto, AppError> {
+    let snap = snapshot(next.as_ref())?;
     *lock(source) = next;
-    routes
+    Ok(snap)
+}
+
+/// The active project's routes and results in one call.
+#[tauri::command]
+fn project_snapshot(source: State<'_, Source>) -> Result<ProjectSnapshotDto, AppError> {
+    snapshot(lock(&source).as_ref())
 }
 
 #[tauri::command]
@@ -41,16 +49,16 @@ fn calculate_route(
 
 /// Create an empty `<name>.cablepath` project and make it the active source.
 #[tauri::command]
-fn create_project(path: String, source: State<'_, Source>) -> Result<Vec<RouteSummary>, AppError> {
+fn create_project(path: String, source: State<'_, Source>) -> Result<ProjectSnapshotDto, AppError> {
     let project = core_create(Path::new(&path))?;
-    Ok(replace_source(&source, Box::new(project)))
+    switch_to(&source, Box::new(project))
 }
 
 /// Open an existing project and make it the active source.
 #[tauri::command]
-fn open_project(path: String, source: State<'_, Source>) -> Result<Vec<RouteSummary>, AppError> {
+fn open_project(path: String, source: State<'_, Source>) -> Result<ProjectSnapshotDto, AppError> {
     let project = core_open(Path::new(&path))?;
-    Ok(replace_source(&source, Box::new(project)))
+    switch_to(&source, Box::new(project))
 }
 
 /// Save the SYNTHETIC demo routes as a new project and make it active.
@@ -58,9 +66,9 @@ fn open_project(path: String, source: State<'_, Source>) -> Result<Vec<RouteSumm
 fn save_synthetic_demo(
     path: String,
     source: State<'_, Source>,
-) -> Result<Vec<RouteSummary>, AppError> {
+) -> Result<ProjectSnapshotDto, AppError> {
     let project = core_save_demo(Path::new(&path))?;
-    Ok(replace_source(&source, Box::new(project)))
+    switch_to(&source, Box::new(project))
 }
 
 pub fn run() {
@@ -71,6 +79,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_routes,
             calculate_route,
+            project_snapshot,
             create_project,
             open_project,
             save_synthetic_demo

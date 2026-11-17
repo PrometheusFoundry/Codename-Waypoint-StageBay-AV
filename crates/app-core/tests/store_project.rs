@@ -3,8 +3,10 @@
 
 use cablepath_app_core::{
     AppError, ProjectSource, StoreProject, SyntheticProject, create_project, open_project,
-    save_synthetic_demo,
+    save_synthetic_demo, snapshot,
 };
+use cablepath_domain::*;
+use cablepath_project_store::{ProjectStore, StoredRoute};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -118,4 +120,136 @@ fn opening_a_missing_project_or_recreating_an_existing_one_fails() {
     ));
     // The existing project is untouched.
     assert_eq!(open_project(&tmp.project()).unwrap().list_routes().len(), 3);
+}
+
+// --- F1: input the store keeps is flagged by the domain ---
+
+#[test]
+fn stored_duplicates_negatives_and_missing_catalog_are_flagged_not_lost() {
+    let tmp = Tmp::new();
+    let seg = |id: &str, um: i64| RouteSegment {
+        id: id.into(),
+        source: SourceRef(format!("synthetic.dxf#{id}")),
+        status: SegmentStatus::Measured(Length::from_um(um)),
+    };
+    let rule = |id: &str, um: i64| RoutingRule {
+        id: id.into(),
+        name: "Slack".into(),
+        kind: RuleKind::Slack,
+        length: Length::from_um(um),
+        approval: Approval::Approved {
+            by: "TD".into(),
+            date: "2026-11-17".into(),
+        },
+        revision: 1,
+    };
+    let routes = vec![
+        StoredRoute {
+            label: "SYNTHETIC: flagged".into(),
+            route: Route {
+                id: "R-X".into(),
+                segments: vec![seg("S1", 1_000_000), seg("S1", -2_000_000)],
+            },
+            rules: vec![rule("SL1", 500_000), rule("SL1", -1)],
+            catalog: Some(StockCatalog {
+                revision: "CAT".into(),
+                lengths: vec![Length::from_um(30_000_000)],
+            }),
+            synthetic: true,
+        },
+        StoredRoute {
+            label: "SYNTHETIC: no catalog".into(),
+            route: Route {
+                id: "R-Y".into(),
+                segments: vec![seg("S1", 1_000_000)],
+            },
+            rules: vec![],
+            catalog: None,
+            synthetic: true,
+        },
+    ];
+    ProjectStore::create(&tmp.project())
+        .unwrap()
+        .save(&routes)
+        .unwrap();
+    let project = open_project(&tmp.project()).unwrap();
+    let codes = |id: &str| -> Vec<String> {
+        project
+            .calculate_route(id)
+            .unwrap()
+            .findings
+            .into_iter()
+            .map(|f| f.code)
+            .collect()
+    };
+    let x = codes("R-X");
+    for code in ["SEGMENT_DUPLICATE", "RULE_DUPLICATE", "NEGATIVE_LENGTH"] {
+        assert!(x.iter().any(|c| c == code), "R-X missing {code}: {x:?}");
+    }
+    let y = codes("R-Y");
+    assert!(y.iter().any(|c| c == "STOCK_CATALOG_MISSING"), "{y:?}");
+}
+
+// --- F6: project paths are local, absolute, .cablepath (any case) ---
+
+#[test]
+fn the_extension_check_ignores_case() {
+    let tmp = Tmp::new();
+    let p = tmp.0.join("Venue.CablePath");
+    create_project(&p).unwrap();
+    assert!(open_project(&p).unwrap().list_routes().is_empty());
+}
+
+#[test]
+fn relative_unc_verbatim_and_dotdot_paths_are_refused_before_touching_disk() {
+    let tmp = Tmp::new();
+    let dotdot = tmp.0.join("sub").join("..").join("up.cablepath");
+    let bad: Vec<std::path::PathBuf> = vec![
+        "relative.cablepath".into(),
+        r"\\server\share\remote.cablepath".into(),
+        r"\\?\C:\verbatim.cablepath".into(),
+        "//server/share/remote.cablepath".into(),
+        dotdot,
+    ];
+    for p in &bad {
+        assert!(
+            matches!(create_project(p), Err(AppError::InvalidProjectPath(_))),
+            "{p:?}"
+        );
+        assert!(
+            matches!(open_project(p), Err(AppError::InvalidProjectPath(_))),
+            "{p:?}"
+        );
+    }
+    assert!(!std::path::Path::new("relative.cablepath").exists());
+    assert!(!tmp.0.join("up.cablepath").exists());
+}
+
+// --- F4: a failed demo save leaves nothing behind ---
+
+#[test]
+fn saving_the_demo_into_a_missing_folder_creates_nothing() {
+    let tmp = Tmp::new();
+    let parent = tmp.0.join("missing");
+    let p = parent.join("demo.cablepath");
+    assert!(matches!(save_synthetic_demo(&p), Err(AppError::Store(_))));
+    assert!(!parent.exists());
+}
+
+// --- F2: one call returns every route with its result ---
+
+#[test]
+fn snapshot_pairs_every_route_with_its_result_in_order() {
+    let tmp = Tmp::new();
+    let stored = save_synthetic_demo(&tmp.project()).unwrap();
+    let synthetic = SyntheticProject::new();
+    for project in [&stored as &dyn ProjectSource, &synthetic] {
+        let snap = snapshot(project).unwrap();
+        assert_eq!(snap.routes, project.list_routes());
+        assert_eq!(snap.routes.len(), snap.results.len());
+        for (route, result) in snap.routes.iter().zip(&snap.results) {
+            assert_eq!(route.route_id, result.route_id);
+            assert_eq!(result, &project.calculate_route(&route.route_id).unwrap());
+        }
+    }
 }

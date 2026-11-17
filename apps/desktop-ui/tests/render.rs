@@ -314,19 +314,35 @@ fn route_summary_requires_the_synthetic_key() {
 
 // --- Project toolbar ---
 
-use cablepath_desktop_ui::api::project_path_args;
-use cablepath_desktop_ui::components::{ProjectAction, ProjectToolbar};
+use cablepath_app_dto::ProjectSnapshotDto;
+use cablepath_desktop_ui::api::{parse_snapshot, project_path_args};
+use cablepath_desktop_ui::components::{ProjectAction, ProjectToolbar, entries_from_snapshot};
 
-fn toolbar_html(available: bool, active: Option<&str>, error: Option<&str>) -> String {
+fn toolbar_full(
+    available: bool,
+    path: &str,
+    active: Option<&str>,
+    error: Option<&str>,
+    busy: bool,
+) -> String {
+    let path = RwSignal::new(path.to_string());
+    let active = active.map(str::to_string);
+    let error = error.map(str::to_string);
     view! {
         <ProjectToolbar
             available=available
-            active_path=active.map(str::to_string)
-            error=error.map(str::to_string)
+            path=path
+            active_path=Signal::derive(move || active.clone())
+            error=Signal::derive(move || error.clone())
+            busy=Signal::derive(move || busy)
             on_action=Callback::new(|_: (ProjectAction, String)| {})
         />
     }
     .to_html()
+}
+
+fn toolbar_html(available: bool, active: Option<&str>, error: Option<&str>) -> String {
+    toolbar_full(available, "", active, error, false)
 }
 
 #[test]
@@ -371,5 +387,74 @@ fn project_actions_map_to_the_tauri_commands_and_path_key() {
     assert_eq!(
         project_path_args("C:/p/a.cablepath"),
         serde_json::json!({ "path": "C:/p/a.cablepath" })
+    );
+}
+
+#[test]
+fn toolbar_keeps_the_typed_path_when_an_error_is_shown() {
+    let html = toolbar_full(
+        true,
+        "C:/tmp/typo.txt",
+        None,
+        Some("not a project path"),
+        false,
+    );
+    assert!(html.contains("value=\"C:/tmp/typo.txt\""), "{html}");
+}
+
+#[test]
+fn toolbar_buttons_are_disabled_while_a_call_is_in_flight() {
+    let busy = toolbar_full(true, "", None, None, true);
+    assert_eq!(busy.matches("disabled").count(), 3, "{busy}");
+    let idle = toolbar_full(true, "", None, None, false);
+    assert!(!idle.contains("disabled"));
+}
+
+fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
+    let base = resolved();
+    ProjectSnapshotDto {
+        routes: ids
+            .iter()
+            .map(|id| RouteSummary {
+                route_id: id.to_string(),
+                label: format!("SYNTHETIC: {id}"),
+                synthetic: true,
+            })
+            .collect(),
+        results: result_ids
+            .iter()
+            .map(|id| CalculationResultDto {
+                route_id: id.to_string(),
+                ..base.clone()
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn snapshot_entries_pair_routes_and_results_in_order() {
+    let (entries, synthetic) =
+        entries_from_snapshot(snap(&["R-1", "R-2"], &["R-1", "R-2"])).unwrap();
+    assert!(synthetic);
+    let ids: Vec<&str> = entries.iter().map(|e| e.route_id.as_str()).collect();
+    assert_eq!(ids, ["R-1", "R-2"]);
+    assert_eq!(entries[1].result.route_id, "R-2");
+}
+
+#[test]
+fn snapshot_with_mismatched_results_is_an_error_not_a_guess() {
+    assert!(entries_from_snapshot(snap(&["R-1", "R-2"], &["R-1"])).is_err());
+    assert!(entries_from_snapshot(snap(&["R-1", "R-2"], &["R-2", "R-1"])).is_err());
+}
+
+#[test]
+fn snapshot_parse_requires_both_lists() {
+    assert!(parse_snapshot(r#"{"routes": []}"#).is_err());
+    assert_eq!(
+        parse_snapshot(r#"{"routes": [], "results": []}"#).unwrap(),
+        ProjectSnapshotDto {
+            routes: vec![],
+            results: vec![]
+        }
     );
 }

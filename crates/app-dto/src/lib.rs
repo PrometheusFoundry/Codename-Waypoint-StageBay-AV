@@ -56,6 +56,14 @@ pub struct UnresolvedSegmentDto {
     pub reason: String,
 }
 
+/// Every route of the active project with its result, in the same order.
+/// Returned by the project commands so the UI never mixes two projects.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectSnapshotDto {
+    pub routes: Vec<RouteSummary>,
+    pub results: Vec<CalculationResultDto>,
+}
+
 /// One selectable route as returned by `list_routes`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouteSummary {

@@ -234,17 +234,23 @@ impl ProjectAction {
 #[component]
 pub fn ProjectToolbar(
     available: bool,
-    active_path: Option<String>,
-    error: Option<String>,
+    path: RwSignal<String>,
+    active_path: Signal<Option<String>>,
+    error: Signal<Option<String>>,
+    busy: Signal<bool>,
     on_action: Callback<(ProjectAction, String)>,
 ) -> impl IntoView {
     if !available {
         return ().into_any();
     }
-    let (path, set_path) = signal(active_path.clone().unwrap_or_default());
+    let set_path = path.write_only();
     let button = move |action: ProjectAction, text: &'static str| {
         view! {
-            <button type="button" on:click=move |_| on_action.run((action, path.get_untracked()))>
+            <button
+                type="button"
+                disabled=move || busy.get()
+                on:click=move |_| on_action.run((action, path.get_untracked()))
+            >
                 {text}
             </button>
         }
@@ -257,6 +263,7 @@ pub fn ProjectToolbar(
                     type="text"
                     data-testid="project-path"
                     placeholder="C:\\Projects\\Venue.cablepath"
+                    value=path.get_untracked()
                     prop:value=move || path.get()
                     on:input=move |ev| set_path.set(event_target_value(&ev))
                 />
@@ -265,15 +272,45 @@ pub fn ProjectToolbar(
             {button(ProjectAction::Open, "Open project")}
             {button(ProjectAction::SaveDemo, "Save synthetic demo")}
             <p class="muted" data-testid="active-project">
-                {match active_path {
+                {move || match active_path.get() {
                     Some(p) => format!("Active project: {p}"),
                     None => "Active project: built-in synthetic sample (not saved)".to_string(),
                 }}
             </p>
-            {error.map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{e}</p> })}
+            {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{e}</p> })}
         </section>
     }
     .into_any()
+}
+
+/// Pairs each route with its result from one snapshot. A count or id
+/// mismatch is an error; the banner flag comes from the route summaries.
+pub fn entries_from_snapshot(
+    snapshot: cablepath_app_dto::ProjectSnapshotDto,
+) -> Result<(Vec<RouteEntry>, bool), String> {
+    let synthetic = any_synthetic(&snapshot.routes);
+    if snapshot.routes.len() != snapshot.results.len() {
+        return Err(format!(
+            "backend returned {} results for {} routes",
+            snapshot.results.len(),
+            snapshot.routes.len()
+        ));
+    }
+    let mut out = Vec::new();
+    for (summary, result) in snapshot.routes.into_iter().zip(snapshot.results) {
+        if result.route_id != summary.route_id {
+            return Err(format!(
+                "backend returned route {} for requested route {}",
+                result.route_id, summary.route_id
+            ));
+        }
+        out.push(RouteEntry {
+            route_id: summary.route_id,
+            label: summary.label,
+            result,
+        });
+    }
+    Ok((out, synthetic))
 }
 
 /// Screen body. `synthetic` shows the SYNTHETIC SAMPLE DATA banner.
@@ -344,42 +381,49 @@ pub fn App() -> impl IntoView {
 pub fn App() -> impl IntoView {
     type Loaded = Result<(Vec<RouteEntry>, bool), String>;
     let state: RwSignal<Option<Loaded>> = RwSignal::new(None);
+    let path = RwSignal::new(String::new());
     let active: RwSignal<Option<String>> = RwSignal::new(None);
     let toolbar_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let busy = RwSignal::new(true);
     leptos::task::spawn_local(async move {
-        let loaded = match crate::api::list_routes().await {
-            Ok(summaries) => load_entries(summaries).await,
-            Err(e) => Err(e),
-        };
+        let loaded = crate::api::project_snapshot()
+            .await
+            .and_then(entries_from_snapshot);
         state.set(Some(loaded));
+        busy.set(false);
     });
-    let on_action = Callback::new(move |(action, path): (ProjectAction, String)| {
+    let on_action = Callback::new(move |(action, typed): (ProjectAction, String)| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
         leptos::task::spawn_local(async move {
-            let path = path.trim().to_string();
-            let result = match crate::api::project_command(action.command(), &path).await {
-                Ok(summaries) => load_entries(summaries).await,
-                Err(e) => Err(e),
-            };
+            let typed = typed.trim().to_string();
+            // One round trip: the backend switches only after it has every
+            // result, so on failure both sides stay on the previous project.
+            let result = crate::api::project_command(action.command(), &typed)
+                .await
+                .and_then(entries_from_snapshot);
             match result {
                 Ok(loaded) => {
                     toolbar_error.set(None);
-                    active.set(Some(path));
+                    active.set(Some(typed));
                     state.set(Some(Ok(loaded)));
                 }
-                // The previous project stays active; only the toolbar shows the error.
                 Err(e) => toolbar_error.set(Some(e)),
             }
+            busy.set(false);
         });
     });
     view! {
-        {move || view! {
-            <ProjectToolbar
-                available=true
-                active_path=active.get()
-                error=toolbar_error.get()
-                on_action=on_action
-            />
-        }}
+        <ProjectToolbar
+            available=true
+            path=path
+            active_path=active.into()
+            error=toolbar_error.into()
+            busy=busy.into()
+            on_action=on_action
+        />
         {move || match state.get() {
             None => view! { <p class="muted" role="status">"Loading routes..."</p> }.into_any(),
             Some(Ok((entries, synthetic))) => {
@@ -390,27 +434,6 @@ pub fn App() -> impl IntoView {
             }
         }}
     }
-}
-
-#[cfg(feature = "tauri")]
-async fn load_entries(summaries: Vec<RouteSummary>) -> Result<(Vec<RouteEntry>, bool), String> {
-    let synthetic = any_synthetic(&summaries);
-    let mut out = Vec::new();
-    for summary in summaries {
-        let result = crate::api::calculate_route(&summary.route_id).await?;
-        if result.route_id != summary.route_id {
-            return Err(format!(
-                "backend returned route {} for requested route {}",
-                result.route_id, summary.route_id
-            ));
-        }
-        out.push(RouteEntry {
-            route_id: summary.route_id,
-            label: summary.label,
-            result,
-        });
-    }
-    Ok((out, synthetic))
 }
 
 /// Neither `demo` nor `tauri`: there is no data source, so say so.
