@@ -1,0 +1,22 @@
+{
+  // Lint on save with the same command CI-style checks use.
+  "rust-analyzer.check.command": "clippy",
+  // The Tauri crate embeds apps/desktop-ui/dist at compile time, which does not
+  // exist on a clean clone (run the "trunk: build (tauri feature)" task first).
+  // Keep it out of on-save checks so the rest of the workspace stays green.
+  "rust-analyzer.check.extraArgs": ["--exclude", "cablepath-desktop-tauri"],
+  // desktop-ui's default feature is `demo` (synthetic fixtures compiled in).
+  "rust-analyzer.cargo.features": [],
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer",
+    "editor.formatOnSave": true
+  },
+  "files.exclude": {
+    "**/target": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "apps/desktop-ui/dist": true,
+    "Cargo.lock": true
+  }
+}
