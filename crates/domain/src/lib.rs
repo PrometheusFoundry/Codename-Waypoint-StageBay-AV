@@ -75,7 +75,6 @@ pub const MAX_EXACT_UM: i64 = 1 << 53;
 
 /// Convert a measured drawing value to a `Length`, rounding half away from
 /// zero to the nearest micrometre (the only rounding step in the engine).
-
 pub fn length_from_units(value: f64, unit: LinearUnit) -> Result<Length, UnitError> {
     if !value.is_finite() {
         return Err(UnitError::NotFinite);
