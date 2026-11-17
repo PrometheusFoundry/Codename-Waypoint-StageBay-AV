@@ -17,13 +17,58 @@ pub fn format_metres(um: i64) -> String {
     }
 }
 
-/// Human label for a routing-rule kind (never the Rust `Debug` name).
+/// Integer micrometres with thin-space digit groups: `25 900 000 µm`.
+/// Exact; display only.
+pub fn format_um(um: i64) -> String {
+    let digits = um.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('\u{2009}');
+        }
+        out.push(c);
+    }
+    let sign = if um < 0 { "-" } else { "" };
+    format!("{sign}{out} \u{b5}m")
+}
+
+/// How lengths are shown. Display only: every mode shows the same exact
+/// integer, nothing is recalculated.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnitMode {
+    #[default]
+    Metres,
+    Micrometres,
+    Both,
+}
+
+impl UnitMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            UnitMode::Metres => "m",
+            UnitMode::Micrometres => "\u{b5}m",
+            UnitMode::Both => "m + \u{b5}m",
+        }
+    }
+}
+
+/// A length in the chosen unit mode.
+pub fn format_length(um: i64, mode: UnitMode) -> String {
+    match mode {
+        UnitMode::Metres => format_metres(um),
+        UnitMode::Micrometres => format_um(um),
+        UnitMode::Both => format!("{} ({})", format_metres(um), format_um(um)),
+    }
+}
+
+/// Human label for a routing-rule kind (never the Rust `Debug` name), in the
+/// Command Center's French terms.
 pub fn rule_kind_label(kind: cablepath_app_dto::RuleKindDto) -> &'static str {
     use cablepath_app_dto::RuleKindDto::*;
     match kind {
-        VerticalTransition => "Vertical transition",
-        Slack => "Slack",
-        ServiceLoop => "Service loop",
-        Allowance => "Allowance",
+        VerticalTransition => "\u{c9}l\u{e9}vation Z",
+        Slack => "Mou de tirage",
+        ServiceLoop => "Boucle de service",
+        Allowance => "Tol\u{e9}rance",
     }
 }

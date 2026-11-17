@@ -238,6 +238,89 @@ impl CalculationResult {
     }
 }
 
+/// One line of the stock pick list: how many reels of one catalog length.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StockLine {
+    pub catalog_revision: String,
+    pub length: Length,
+    pub count: u32,
+}
+
+/// Spare length on one resolved route: selected stock minus required length.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RouteMargin {
+    pub route_id: String,
+    pub margin: Length,
+}
+
+/// Project-level takeoff totals. Only resolved routes contribute numbers;
+/// unresolved routes are listed by id and never estimated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TakeoffSummary {
+    pub route_count: u32,
+    pub resolved_count: u32,
+    /// Route ids that are not resolved, in input order.
+    pub unresolved_route_ids: Vec<String>,
+    /// Sum of required lengths over resolved routes. `None` when the sum
+    /// exceeds `MAX_EXACT_UM` (refused, never rounded).
+    pub total_required_resolved: Option<Length>,
+    /// Selected stock grouped by (catalog revision, length), sorted.
+    pub stock: Vec<StockLine>,
+    /// Per resolved route, in input order.
+    pub margins: Vec<RouteMargin>,
+}
+
+/// Deterministic project totals over already-calculated routes.
+pub fn summarize(results: &[CalculationResult]) -> TakeoffSummary {
+    let mut resolved_count = 0u32;
+    let mut unresolved_route_ids = Vec::new();
+    let mut total: Option<i64> = Some(0);
+    let mut stock: std::collections::BTreeMap<(String, Length), u32> = Default::default();
+    let mut margins = Vec::new();
+    for r in results {
+        let selected = match (&r.stock, r.required_length) {
+            (
+                StockSelection::Selected {
+                    length,
+                    catalog_revision,
+                },
+                Some(req),
+            ) if r.is_resolved() => Some((length, catalog_revision, req)),
+            _ => None,
+        };
+        let Some((length, revision, required)) = selected else {
+            unresolved_route_ids.push(r.route_id.clone());
+            continue;
+        };
+        resolved_count += 1;
+        total = total
+            .and_then(|t| t.checked_add(required.um()))
+            .filter(|t| *t <= MAX_EXACT_UM);
+        *stock.entry((revision.clone(), *length)).or_default() += 1;
+        if let Some(m) = length.um().checked_sub(required.um()) {
+            margins.push(RouteMargin {
+                route_id: r.route_id.clone(),
+                margin: Length(m),
+            });
+        }
+    }
+    TakeoffSummary {
+        route_count: results.len() as u32,
+        resolved_count,
+        unresolved_route_ids,
+        total_required_resolved: total.map(Length),
+        stock: stock
+            .into_iter()
+            .map(|((catalog_revision, length), count)| StockLine {
+                catalog_revision,
+                length,
+                count,
+            })
+            .collect(),
+        margins,
+    }
+}
+
 /// Finding codes (stable identifiers used by validation and export).
 pub mod codes {
     pub const ROUTE_EMPTY: &str = "ROUTE_EMPTY";

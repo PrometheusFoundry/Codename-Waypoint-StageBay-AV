@@ -44,6 +44,13 @@ pub fn fixture_results() -> Result<Vec<CalculationResultDto>, String> {
         .collect()
 }
 
+/// The whole synthetic project (routes, results and core totals), generated
+/// by `crates/app-core` tests. Demo build only.
+#[cfg(all(feature = "demo", not(feature = "tauri")))]
+pub fn fixture_snapshot() -> Result<ProjectSnapshotDto, String> {
+    parse_snapshot(include_str!("../fixtures/snapshot.json"))
+}
+
 #[cfg(feature = "tauri")]
 mod tauri_ipc {
     use super::*;

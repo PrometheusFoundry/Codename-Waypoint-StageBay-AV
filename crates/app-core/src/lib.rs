@@ -42,6 +42,9 @@ pub trait ProjectSource {
     /// Routes in a stable, deterministic order.
     fn list_routes(&self) -> Vec<RouteSummary>;
     fn calculate_route(&self, route_id: &str) -> Result<CalculationResultDto, AppError>;
+    /// Every route's core result, in `list_routes` order (positional, so
+    /// duplicate route ids cannot be confused).
+    fn calculate_all(&self) -> Vec<CalculationResult>;
 }
 
 /// One synthetic route with the rules and catalog it is calculated with.
@@ -193,6 +196,13 @@ impl ProjectSource for SyntheticProject {
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
         Ok(calculate_dto(&r.route, &r.rules, Some(&r.catalog)))
     }
+
+    fn calculate_all(&self) -> Vec<CalculationResult> {
+        self.routes
+            .iter()
+            .map(|r| calculate_domain(&r.route, &r.rules, Some(&r.catalog)))
+            .collect()
+    }
 }
 
 // --- Saved projects (SQLite project store) ---
@@ -200,18 +210,25 @@ impl ProjectSource for SyntheticProject {
 use cablepath_project_store::{ProjectStore, StoreError, StoredRoute};
 use std::path::Path;
 
+fn calculate_domain(
+    route: &Route,
+    rules: &[RoutingRule],
+    catalog: Option<&StockCatalog>,
+) -> CalculationResult {
+    calculate(&CalculationInput {
+        route,
+        rules,
+        catalog,
+        policy: SelectionPolicy::SmallestAtLeastRequired,
+    })
+}
+
 fn calculate_dto(
     route: &Route,
     rules: &[RoutingRule],
     catalog: Option<&StockCatalog>,
 ) -> CalculationResultDto {
-    let result = calculate(&CalculationInput {
-        route,
-        rules,
-        catalog,
-        policy: SelectionPolicy::SmallestAtLeastRequired,
-    });
-    CalculationResultDto::from(&result)
+    CalculationResultDto::from(&calculate_domain(route, rules, catalog))
 }
 
 impl From<StoreError> for AppError {
@@ -266,6 +283,13 @@ impl ProjectSource for StoreProject {
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
         Ok(calculate_dto(&r.route, &r.rules, r.catalog.as_ref()))
     }
+
+    fn calculate_all(&self) -> Vec<CalculationResult> {
+        self.routes
+            .iter()
+            .map(|r| calculate_domain(&r.route, &r.rules, r.catalog.as_ref()))
+            .collect()
+    }
 }
 
 /// Create an empty project folder.
@@ -315,9 +339,19 @@ pub fn save_synthetic_demo(path: &Path) -> Result<StoreProject, AppError> {
 /// another project's results.
 pub fn snapshot(source: &dyn ProjectSource) -> Result<ProjectSnapshotDto, AppError> {
     let routes = source.list_routes();
-    let results = routes
-        .iter()
-        .map(|r| source.calculate_route(&r.route_id))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(ProjectSnapshotDto { routes, results })
+    let core = source.calculate_all();
+    if core.len() != routes.len() {
+        return Err(AppError::Store(format!(
+            "{} results for {} routes",
+            core.len(),
+            routes.len()
+        )));
+    }
+    let results = core.iter().map(CalculationResultDto::from).collect();
+    let summary = (&summarize(&core)).into();
+    Ok(ProjectSnapshotDto {
+        routes,
+        results,
+        summary,
+    })
 }
