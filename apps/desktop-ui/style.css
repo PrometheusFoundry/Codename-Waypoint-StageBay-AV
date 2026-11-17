@@ -45,7 +45,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px;
   background: linear-gradient(135deg, var(--blue), var(--indigo)); color: #fff; font-size: 0.8rem;
 }
-.project-name { color: var(--muted); }
+.project-name { color: var(--muted); min-width: 0; max-width: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spacer { flex: 1; }
 .chip {
   display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem;

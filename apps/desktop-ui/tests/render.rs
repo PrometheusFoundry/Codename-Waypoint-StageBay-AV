@@ -583,3 +583,24 @@ fn unit_modes_show_the_same_exact_integer() {
     );
     assert_eq!(format_um(-1_000), "-1\u{2009}000 \u{b5}m");
 }
+
+#[test]
+fn title_bar_shows_the_project_folder_name_with_the_full_path_as_tooltip() {
+    use cablepath_desktop_ui::format::project_folder_name;
+    assert_eq!(
+        project_folder_name(r"C:\Users\td\Projets\Salle517.cablepath"),
+        "Salle517.cablepath"
+    );
+    assert_eq!(
+        project_folder_name("/tmp/a/demo.cablepath/"),
+        "demo.cablepath"
+    );
+    assert_eq!(project_folder_name("demo.cablepath"), "demo.cablepath");
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let full = r"C:\Users\td\Projets\Salle517.cablepath".to_string();
+    let html =
+        view! { <AppView entries=entries synthetic=false error=None project=full /> }.to_html();
+    let name = testid_text(&html, "project-name", "</span>");
+    assert_eq!(name.trim(), "Salle517.cablepath");
+    assert!(html.contains(r#"title="C:\Users\td\Projets\Salle517.cablepath""#));
+}

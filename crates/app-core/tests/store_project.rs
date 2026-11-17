@@ -253,3 +253,24 @@ fn snapshot_pairs_every_route_with_its_result_in_order() {
         }
     }
 }
+
+/// F9: the messages shown in the French UI are French, and serialized as-is.
+#[test]
+fn errors_shown_in_the_ui_are_french() {
+    let tmp = Tmp::new();
+    let bad = open_project(&tmp.0.join("notes.txt")).unwrap_err();
+    let text = serde_json::to_string(&bad).unwrap();
+    assert!(text.starts_with("\"chemin de projet refusé"), "{text}");
+    assert!(text.contains(".cablepath"), "{text}");
+
+    let missing = open_project(&tmp.project()).unwrap_err().to_string();
+    assert!(missing.starts_with("aucun projet à "), "{missing}");
+    assert!(missing.contains("demo.cablepath"), "{missing}");
+
+    save_synthetic_demo(&tmp.project()).unwrap();
+    let exists = create_project(&tmp.project()).unwrap_err().to_string();
+    assert!(exists.ends_with("existe déjà"), "{exists}");
+    for english in ["not a project", "already exists", "no project at"] {
+        assert!(!text.contains(english) && !missing.contains(english) && !exists.contains(english));
+    }
+}

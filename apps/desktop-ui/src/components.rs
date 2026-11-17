@@ -628,7 +628,9 @@ fn title_bar(project: String, engine: Option<String>) -> impl IntoView {
                 <span class="logo" aria-hidden="true">"\u{25c8}"</span>
                 <h1>"CablePath AV" <span class="accent">" Desktop"</span></h1>
             </div>
-            <span class="project-name mono" data-testid="project-name">{project}</span>
+            <span class="project-name mono" data-testid="project-name" title=project.clone()>
+                {crate::format::project_folder_name(&project).to_string()}
+            </span>
             <span class="spacer"></span>
             <span class="chip ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application">"\u{25cf} Hors-ligne"</span>
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>

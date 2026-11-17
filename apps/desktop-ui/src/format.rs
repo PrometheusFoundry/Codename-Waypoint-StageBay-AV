@@ -72,3 +72,13 @@ pub fn rule_kind_label(kind: cablepath_app_dto::RuleKindDto) -> &'static str {
         Allowance => "Tol\u{e9}rance",
     }
 }
+
+/// The last component of a project path, for the title bar (the full path
+/// stays in the tooltip and the project toolbar). Accepts `/` and `\\`.
+pub fn project_folder_name(path: &str) -> &str {
+    path.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(path)
+}

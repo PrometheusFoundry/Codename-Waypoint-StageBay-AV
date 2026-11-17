@@ -17,14 +17,17 @@ pub enum AppError {
     Store(String),
 }
 
+/// Messages are French: they are shown as-is in the desktop UI. Operating
+/// system and SQLite details stay in their original wording after "détail".
 impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AppError::UnknownRoute(id) => write!(f, "unknown route id: {id}"),
-            AppError::InvalidProjectPath(p) => {
-                write!(f, "not a project path (must end in .cablepath): {p}")
-            }
-            AppError::Store(m) => write!(f, "project store: {m}"),
+            AppError::UnknownRoute(id) => write!(f, "câble inconnu : {id}"),
+            AppError::InvalidProjectPath(p) => write!(
+                f,
+                "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
+            ),
+            AppError::Store(m) => write!(f, "{m}"),
         }
     }
 }
@@ -231,9 +234,30 @@ fn calculate_dto(
     CalculationResultDto::from(&calculate_domain(route, rules, catalog))
 }
 
+/// French message for each store failure (F9: stable wording in the UI).
+fn store_message(e: &StoreError) -> String {
+    match e {
+        StoreError::NotFound(p) => format!("aucun projet à {}", p.display()),
+        StoreError::AlreadyExists(p) => format!("{} existe déjà", p.display()),
+        StoreError::NotAProject(p) => {
+            format!(
+                "{} n'est pas un projet CablePath (non modifié)",
+                p.display()
+            )
+        }
+        StoreError::ParentMissing(p) => format!("le dossier {} n'existe pas", p.display()),
+        StoreError::SchemaTooNew { found, supported } => format!(
+            "projet en version de schéma {found}, plus récente que celle prise en charge ({supported})"
+        ),
+        StoreError::Corrupt(m) => format!("données de projet corrompues (détail : {m})"),
+        StoreError::Io(e) => format!("erreur de fichier (détail : {e})"),
+        StoreError::Sqlite(e) => format!("erreur de base de données (détail : {e})"),
+    }
+}
+
 impl From<StoreError> for AppError {
     fn from(e: StoreError) -> Self {
-        AppError::Store(e.to_string())
+        AppError::Store(store_message(&e))
     }
 }
 
@@ -342,7 +366,7 @@ pub fn snapshot(source: &dyn ProjectSource) -> Result<ProjectSnapshotDto, AppErr
     let core = source.calculate_all();
     if core.len() != routes.len() {
         return Err(AppError::Store(format!(
-            "{} results for {} routes",
+            "{} résultats pour {} câbles",
             core.len(),
             routes.len()
         )));
