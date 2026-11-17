@@ -1,11 +1,16 @@
 //! Boundary to the Tauri backend (`list_routes`, `calculate_route`) and, in
 //! the demo build only, the synthetic fixtures. The UI never fabricates data.
 
-use cablepath_app_dto::{CalculationResultDto, RouteSummary};
+use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto, RouteSummary};
 
 /// Strict parse of a `calculate_route` payload (explicit `null` required for
 /// the length keys; a missing key is an error).
 pub fn parse_result(json: &str) -> Result<CalculationResultDto, String> {
+    serde_json::from_str(json).map_err(|e| e.to_string())
+}
+
+/// Strict parse of a project snapshot (both lists required).
+pub fn parse_snapshot(json: &str) -> Result<ProjectSnapshotDto, String> {
     serde_json::from_str(json).map_err(|e| e.to_string())
 }
 
@@ -37,6 +42,13 @@ pub fn fixture_results() -> Result<Vec<CalculationResultDto>, String> {
         .iter()
         .map(|s| parse_result(s))
         .collect()
+}
+
+/// The whole synthetic project (routes, results and core totals), generated
+/// by `crates/app-core` tests. Demo build only.
+#[cfg(all(feature = "demo", not(feature = "tauri")))]
+pub fn fixture_snapshot() -> Result<ProjectSnapshotDto, String> {
+    parse_snapshot(include_str!("../fixtures/snapshot.json"))
 }
 
 #[cfg(feature = "tauri")]
@@ -79,12 +91,17 @@ mod tauri_ipc {
         parse_result(&invoke_json("calculate_route", calculate_route_args(route_id)).await?)
     }
 
+    /// The active project's routes and results in one call.
+    pub async fn project_snapshot() -> Result<ProjectSnapshotDto, String> {
+        parse_snapshot(&invoke_json("project_snapshot", serde_json::json!({})).await?)
+    }
+
     /// `create_project`, `open_project` or `save_synthetic_demo`; each returns
-    /// the new active project's route list.
-    pub async fn project_command(cmd: &str, path: &str) -> Result<Vec<RouteSummary>, String> {
-        parse_route_list(&invoke_json(cmd, project_path_args(path)).await?)
+    /// the new active project's snapshot (routes and results together).
+    pub async fn project_command(cmd: &str, path: &str) -> Result<ProjectSnapshotDto, String> {
+        parse_snapshot(&invoke_json(cmd, project_path_args(path)).await?)
     }
 }
 
 #[cfg(feature = "tauri")]
-pub use tauri_ipc::{calculate_route, list_routes, project_command};
+pub use tauri_ipc::{calculate_route, list_routes, project_command, project_snapshot};

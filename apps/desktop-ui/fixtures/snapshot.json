@@ -1,0 +1,190 @@
+{
+  "routes": [
+    {
+      "route_id": "R-001",
+      "label": "SYNTHETIC: resolved route",
+      "synthetic": true
+    },
+    {
+      "route_id": "R-002",
+      "label": "SYNTHETIC: unmeasured segment",
+      "synthetic": true
+    },
+    {
+      "route_id": "R-003",
+      "label": "SYNTHETIC: invalid stock catalog",
+      "synthetic": true
+    }
+  ],
+  "results": [
+    {
+      "engine_version": "0.1.0",
+      "route_id": "R-001",
+      "contributions": [
+        {
+          "label": "segment S1",
+          "source": {
+            "type": "Segment",
+            "segment_id": "S1",
+            "source": "synthetic.dxf#S1"
+          },
+          "length_um": 12400000
+        },
+        {
+          "label": "segment S2",
+          "source": {
+            "type": "Segment",
+            "segment_id": "S2",
+            "source": "synthetic.dxf#S2"
+          },
+          "length_um": 6000000
+        },
+        {
+          "label": "Vertical rise",
+          "source": {
+            "type": "Rule",
+            "rule_id": "V1",
+            "kind": "VerticalTransition",
+            "revision": 1
+          },
+          "length_um": 6000000
+        },
+        {
+          "label": "Slack",
+          "source": {
+            "type": "Rule",
+            "rule_id": "SL1",
+            "kind": "Slack",
+            "revision": 1
+          },
+          "length_um": 1500000
+        }
+      ],
+      "unresolved_segments": [],
+      "measured_path_um": 18400000,
+      "required_length_um": 25900000,
+      "stock": {
+        "type": "Selected",
+        "length_um": 30000000,
+        "catalog_revision": "CAT-2026-01"
+      },
+      "findings": [],
+      "resolved": true
+    },
+    {
+      "engine_version": "0.1.0",
+      "route_id": "R-002",
+      "contributions": [
+        {
+          "label": "segment S1",
+          "source": {
+            "type": "Segment",
+            "segment_id": "S1",
+            "source": "synthetic.dxf#S1"
+          },
+          "length_um": 12400000
+        },
+        {
+          "label": "Vertical rise",
+          "source": {
+            "type": "Rule",
+            "rule_id": "V1",
+            "kind": "VerticalTransition",
+            "revision": 1
+          },
+          "length_um": 6000000
+        }
+      ],
+      "unresolved_segments": [
+        {
+          "segment_id": "S2",
+          "source": "synthetic.dxf#S2",
+          "reason": "spline not supported"
+        }
+      ],
+      "measured_path_um": null,
+      "required_length_um": null,
+      "stock": {
+        "type": "Unresolved"
+      },
+      "findings": [
+        {
+          "severity": "Error",
+          "code": "SEGMENT_UNRESOLVED",
+          "subject": "S2",
+          "message": "segment could not be measured: spline not supported"
+        },
+        {
+          "severity": "Warning",
+          "code": "RULE_NOT_APPROVED",
+          "subject": "AL1",
+          "message": "rule has no complete approval (approver and date) and was excluded"
+        }
+      ],
+      "resolved": false
+    },
+    {
+      "engine_version": "0.1.0",
+      "route_id": "R-003",
+      "contributions": [
+        {
+          "label": "segment S1",
+          "source": {
+            "type": "Segment",
+            "segment_id": "S1",
+            "source": "synthetic.dxf#S1"
+          },
+          "length_um": 12400000
+        },
+        {
+          "label": "segment S2",
+          "source": {
+            "type": "Segment",
+            "segment_id": "S2",
+            "source": "synthetic.dxf#S2"
+          },
+          "length_um": 6000000
+        }
+      ],
+      "unresolved_segments": [],
+      "measured_path_um": 18400000,
+      "required_length_um": 18400000,
+      "stock": {
+        "type": "Selected",
+        "length_um": 30000000,
+        "catalog_revision": "CAT-BAD"
+      },
+      "findings": [
+        {
+          "severity": "Error",
+          "code": "STOCK_CATALOG_INVALID",
+          "subject": "CAT-BAD",
+          "message": "catalog contains zero or negative stock lengths; they were ignored"
+        }
+      ],
+      "resolved": false
+    }
+  ],
+  "summary": {
+    "route_count": 3,
+    "resolved_count": 1,
+    "unresolved_route_ids": [
+      "R-002",
+      "R-003"
+    ],
+    "total_required_resolved_um": 25900000,
+    "stock": [
+      {
+        "catalog_revision": "CAT-2026-01",
+        "length_um": 30000000,
+        "count": 1
+      }
+    ],
+    "margins": [
+      {
+        "route_id": "R-001",
+        "margin_um": 4100000
+      }
+    ]
+  }
+}

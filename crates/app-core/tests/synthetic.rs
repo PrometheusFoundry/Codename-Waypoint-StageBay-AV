@@ -64,3 +64,36 @@ fn every_synthetic_route_is_flagged_synthetic() {
     let routes = SyntheticProject::new().list_routes();
     assert!(!routes.is_empty() && routes.iter().all(|r| r.synthetic));
 }
+
+/// The demo build's whole-project fixture, generated from the core.
+/// Regenerate with `UPDATE_FIXTURES=1 cargo test -p cablepath-app-core`.
+#[test]
+fn snapshot_equals_committed_fixture() {
+    let snap = cablepath_app_core::snapshot(&SyntheticProject::new()).unwrap();
+    let path = format!(
+        "{}/../../apps/desktop-ui/fixtures/snapshot.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("UPDATE_FIXTURES").is_some() {
+        let mut s = serde_json::to_string_pretty(&snap).unwrap();
+        s.push('\n');
+        std::fs::write(&path, s).unwrap();
+    }
+    let committed: cablepath_app_dto::ProjectSnapshotDto =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(snap, committed);
+}
+
+#[test]
+fn synthetic_summary_counts_only_the_resolved_route() {
+    let s = cablepath_app_core::snapshot(&SyntheticProject::new())
+        .unwrap()
+        .summary;
+    assert_eq!((s.route_count, s.resolved_count), (3, 1));
+    assert_eq!(s.unresolved_route_ids, ["R-002", "R-003"]);
+    assert_eq!(s.total_required_resolved_um, Some(25_900_000));
+    assert_eq!(s.margins.len(), 1);
+    assert_eq!(s.margins[0].margin_um, 4_100_000);
+    assert_eq!(s.stock.len(), 1);
+    assert_eq!((s.stock[0].length_um, s.stock[0].count), (30_000_000, 1));
+}

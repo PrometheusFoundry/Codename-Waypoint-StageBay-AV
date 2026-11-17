@@ -2,7 +2,7 @@
 //! The Tauri commands delegate to a `ProjectSource`; the UI never sends
 //! geometry or lengths, only a route id.
 
-use cablepath_app_dto::CalculationResultDto;
+use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto};
 use cablepath_domain::*;
 use serde::{Serialize, Serializer};
 
@@ -42,6 +42,9 @@ pub trait ProjectSource {
     /// Routes in a stable, deterministic order.
     fn list_routes(&self) -> Vec<RouteSummary>;
     fn calculate_route(&self, route_id: &str) -> Result<CalculationResultDto, AppError>;
+    /// Every route's core result, in `list_routes` order (positional, so
+    /// duplicate route ids cannot be confused).
+    fn calculate_all(&self) -> Vec<CalculationResult>;
 }
 
 /// One synthetic route with the rules and catalog it is calculated with.
@@ -191,7 +194,14 @@ impl ProjectSource for SyntheticProject {
             .iter()
             .find(|r| r.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        Ok(calculate_dto(&r.route, &r.rules, &r.catalog))
+        Ok(calculate_dto(&r.route, &r.rules, Some(&r.catalog)))
+    }
+
+    fn calculate_all(&self) -> Vec<CalculationResult> {
+        self.routes
+            .iter()
+            .map(|r| calculate_domain(&r.route, &r.rules, Some(&r.catalog)))
+            .collect()
     }
 }
 
@@ -200,18 +210,25 @@ impl ProjectSource for SyntheticProject {
 use cablepath_project_store::{ProjectStore, StoreError, StoredRoute};
 use std::path::Path;
 
+fn calculate_domain(
+    route: &Route,
+    rules: &[RoutingRule],
+    catalog: Option<&StockCatalog>,
+) -> CalculationResult {
+    calculate(&CalculationInput {
+        route,
+        rules,
+        catalog,
+        policy: SelectionPolicy::SmallestAtLeastRequired,
+    })
+}
+
 fn calculate_dto(
     route: &Route,
     rules: &[RoutingRule],
-    catalog: &StockCatalog,
+    catalog: Option<&StockCatalog>,
 ) -> CalculationResultDto {
-    let result = calculate(&CalculationInput {
-        route,
-        rules,
-        catalog: Some(catalog),
-        policy: SelectionPolicy::SmallestAtLeastRequired,
-    });
-    CalculationResultDto::from(&result)
+    CalculationResultDto::from(&calculate_domain(route, rules, catalog))
 }
 
 impl From<StoreError> for AppError {
@@ -223,9 +240,19 @@ impl From<StoreError> for AppError {
 /// Project folders are always `<name>.cablepath`; anything else is refused
 /// before the file system is touched.
 fn check_project_path(path: &Path) -> Result<(), AppError> {
-    match path.extension() {
-        Some(ext) if ext == "cablepath" => Ok(()),
-        _ => Err(AppError::InvalidProjectPath(path.display().to_string())),
+    use std::path::Component;
+    let text = path.to_string_lossy();
+    let is_cablepath = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("cablepath"));
+    // Local and explicit only: no network shares (offline app), no verbatim
+    // prefixes, no relative paths, no `..` hops.
+    let remote_or_verbatim = text.starts_with(r"\\") || text.starts_with("//");
+    let hops = path.components().any(|c| c == Component::ParentDir);
+    if is_cablepath && path.is_absolute() && !remote_or_verbatim && !hops {
+        Ok(())
+    } else {
+        Err(AppError::InvalidProjectPath(text.into_owned()))
     }
 }
 
@@ -254,7 +281,14 @@ impl ProjectSource for StoreProject {
             .iter()
             .find(|r| r.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        Ok(calculate_dto(&r.route, &r.rules, &r.catalog))
+        Ok(calculate_dto(&r.route, &r.rules, r.catalog.as_ref()))
+    }
+
+    fn calculate_all(&self) -> Vec<CalculationResult> {
+        self.routes
+            .iter()
+            .map(|r| calculate_domain(&r.route, &r.rules, r.catalog.as_ref()))
+            .collect()
     }
 }
 
@@ -282,13 +316,42 @@ pub fn save_synthetic_demo(path: &Path) -> Result<StoreProject, AppError> {
             label: r.label.to_string(),
             route: r.route.clone(),
             rules: r.rules.clone(),
-            catalog: r.catalog.clone(),
+            catalog: Some(r.catalog.clone()),
             synthetic: true,
         })
         .collect();
+    // `create` made this folder (it refuses existing paths), so a failure
+    // after it removes only what this call created.
     let mut store = ProjectStore::create(path)?;
-    store.save(&routes)?;
-    Ok(StoreProject {
-        routes: store.load()?,
+    let saved = store.save(&routes).and_then(|()| store.load());
+    match saved {
+        Ok(routes) => Ok(StoreProject { routes }),
+        Err(e) => {
+            drop(store);
+            let _ = std::fs::remove_dir_all(path);
+            Err(e.into())
+        }
+    }
+}
+
+/// Every route of `source` with its result, computed in one pass. The Tauri
+/// commands return this so the UI never pairs one project's routes with
+/// another project's results.
+pub fn snapshot(source: &dyn ProjectSource) -> Result<ProjectSnapshotDto, AppError> {
+    let routes = source.list_routes();
+    let core = source.calculate_all();
+    if core.len() != routes.len() {
+        return Err(AppError::Store(format!(
+            "{} results for {} routes",
+            core.len(),
+            routes.len()
+        )));
+    }
+    let results = core.iter().map(CalculationResultDto::from).collect();
+    let summary = (&summarize(&core)).into();
+    Ok(ProjectSnapshotDto {
+        routes,
+        results,
+        summary,
     })
 }

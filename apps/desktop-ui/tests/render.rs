@@ -70,7 +70,7 @@ fn breakdown_unresolved() {
     let html = view! { <Breakdown result=unresolved() /> }.to_html();
     for id in ["measured-path", "required-length", "selected-stock"] {
         let t = cell(&html, id);
-        assert_eq!(t, "UNRESOLVED", "{id}");
+        assert_eq!(t, "NON RÉSOLU", "{id}");
         assert!(!t.chars().any(|c| c.is_ascii_digit()) && !t.contains(" m"));
     }
     assert!(html.contains("role=\"alert\""));
@@ -130,7 +130,7 @@ fn not_resolved_result_with_numbers_still_shows_marker_and_blockers() {
     // The numbers are the core's, but they are flagged.
     assert_eq!(cell(&html, "required-length"), "18.400 m");
     assert!(html.contains("data-testid=\"not-resolved\""));
-    assert!(html.contains("NOT RESOLVED"));
+    assert!(html.contains("NON RÉSOLU"));
     assert!(html.contains("role=\"alert\""));
     assert!(html.contains("STOCK_CATALOG_INVALID"));
 }
@@ -138,7 +138,7 @@ fn not_resolved_result_with_numbers_still_shows_marker_and_blockers() {
 #[test]
 fn resolved_result_has_no_not_resolved_marker() {
     let html = view! { <Breakdown result=resolved() /> }.to_html();
-    assert!(!html.contains("not-resolved") && !html.contains("NOT RESOLVED"));
+    assert!(!html.contains("not-resolved") && !html.contains("NON RÉSOLU"));
     assert!(!html.contains("role=\"alert\""));
 }
 
@@ -148,8 +148,8 @@ fn inconsistent_resolved_flag_renders_unresolved() {
     r.required_length_um = None;
     assert!(r.resolved);
     let html = view! { <Breakdown result=r.clone() /> }.to_html();
-    assert_eq!(cell(&html, "required-length"), "UNRESOLVED");
-    assert!(html.contains("NOT RESOLVED"));
+    assert_eq!(cell(&html, "required-length"), "NON RÉSOLU");
+    assert!(html.contains("data-testid=\"not-resolved\""));
     assert!(html.contains("role=\"alert\""));
     let list = view! {
         <RouteList
@@ -159,7 +159,7 @@ fn inconsistent_resolved_flag_renders_unresolved() {
         />
     }
     .to_html();
-    assert!(list.contains("UNRESOLVED") && !list.contains("Resolved"));
+    assert!(list.contains("NON RÉSOLU") && !list.contains(">Résolu<"));
 }
 
 #[test]
@@ -172,8 +172,8 @@ fn route_badge_follows_resolved_rule() {
         />
     }
     .to_html();
-    assert_eq!(list.matches("UNRESOLVED").count(), 1);
-    assert_eq!(list.matches(">Resolved<").count(), 1);
+    assert_eq!(list.matches("NON RÉSOLU").count(), 1);
+    assert_eq!(list.matches(">Résolu<").count(), 1);
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn unresolved_segment_is_a_row_with_unresolved_instead_of_a_length() {
         .expect("row");
     let row = &html[at..at + html[at..].find("</li>").unwrap()];
     assert!(row.contains("S2") && row.contains("synthetic.dxf#S2"));
-    assert!(row.contains("UNRESOLVED") && row.contains("spline not supported"));
+    assert!(row.contains("NON RÉSOLU") && row.contains("spline not supported"));
     assert!(!row.contains(" m<"));
 }
 
@@ -192,8 +192,8 @@ fn unresolved_segment_is_a_row_with_unresolved_instead_of_a_length() {
 fn source_cells_show_ids_and_human_rule_kind() {
     let html = view! { <Breakdown result=resolved() /> }.to_html();
     assert!(html.contains("S1") && html.contains("synthetic.dxf#S1"));
-    assert!(html.contains("V1") && html.contains("Vertical transition r1"));
-    assert!(html.contains("SL1") && html.contains("Slack r1"));
+    assert!(html.contains("V1") && html.contains("Élévation Z r1"));
+    assert!(html.contains("SL1") && html.contains("Mou de tirage r1"));
     assert!(!html.contains("VerticalTransition"));
 }
 
@@ -201,7 +201,7 @@ fn source_cells_show_ids_and_human_rule_kind() {
 fn app_shows_synthetic_banner_and_engine_version() {
     let html = view! { <App /> }.to_html();
     assert!(html.contains("SYNTHETIC SAMPLE DATA"));
-    assert!(html.contains("Engine 0.1.0"));
+    assert!(html.contains("Moteur 0.1.0"));
 }
 
 #[test]
@@ -314,42 +314,62 @@ fn route_summary_requires_the_synthetic_key() {
 
 // --- Project toolbar ---
 
-use cablepath_desktop_ui::api::project_path_args;
-use cablepath_desktop_ui::components::{ProjectAction, ProjectToolbar};
+use cablepath_app_dto::ProjectSnapshotDto;
+use cablepath_desktop_ui::api::{parse_snapshot, project_path_args};
+use cablepath_desktop_ui::components::{ProjectAction, ProjectToolbar, entries_from_snapshot};
 
-fn toolbar_html(available: bool, active: Option<&str>, error: Option<&str>) -> String {
+fn toolbar_full(
+    available: bool,
+    path: &str,
+    active: Option<&str>,
+    error: Option<&str>,
+    busy: bool,
+) -> String {
+    let path = RwSignal::new(path.to_string());
+    let active = active.map(str::to_string);
+    let error = error.map(str::to_string);
     view! {
         <ProjectToolbar
             available=available
-            active_path=active.map(str::to_string)
-            error=error.map(str::to_string)
+            path=path
+            active_path=Signal::derive(move || active.clone())
+            error=Signal::derive(move || error.clone())
+            busy=Signal::derive(move || busy)
             on_action=Callback::new(|_: (ProjectAction, String)| {})
         />
     }
     .to_html()
 }
 
+fn toolbar_html(available: bool, active: Option<&str>, error: Option<&str>) -> String {
+    toolbar_full(available, "", active, error, false)
+}
+
 #[test]
 fn toolbar_is_absent_without_a_backend() {
     let html = toolbar_html(false, None, None);
     assert!(!html.contains("project-toolbar"));
-    assert!(!html.contains("New project"));
+    assert!(!html.contains("Nouveau projet"));
 }
 
 #[test]
 fn toolbar_offers_the_three_actions_and_names_the_sample_when_nothing_is_open() {
     let html = toolbar_html(true, None, None);
-    for label in ["New project", "Open project", "Save synthetic demo"] {
+    for label in [
+        "Nouveau projet",
+        "Ouvrir",
+        "Enregistrer la démo synthétique",
+    ] {
         assert!(html.contains(label), "{label}");
     }
-    assert!(html.contains("built-in synthetic sample"));
+    assert!(html.contains("échantillon synthétique intégré"));
     assert!(!html.contains("data-testid=\"project-error\""));
 }
 
 #[test]
 fn toolbar_shows_the_active_project_path() {
     let html = toolbar_html(true, Some("C:/tmp/demo.cablepath"), None);
-    assert!(html.contains("Active project: C:/tmp/demo.cablepath"));
+    assert!(html.contains("Projet actif : C:/tmp/demo.cablepath"));
 }
 
 #[test]
@@ -372,4 +392,194 @@ fn project_actions_map_to_the_tauri_commands_and_path_key() {
         project_path_args("C:/p/a.cablepath"),
         serde_json::json!({ "path": "C:/p/a.cablepath" })
     );
+}
+
+#[test]
+fn toolbar_keeps_the_typed_path_when_an_error_is_shown() {
+    let html = toolbar_full(
+        true,
+        "C:/tmp/typo.txt",
+        None,
+        Some("not a project path"),
+        false,
+    );
+    assert!(html.contains("value=\"C:/tmp/typo.txt\""), "{html}");
+}
+
+#[test]
+fn toolbar_buttons_are_disabled_while_a_call_is_in_flight() {
+    let busy = toolbar_full(true, "", None, None, true);
+    assert_eq!(busy.matches("disabled").count(), 3, "{busy}");
+    let idle = toolbar_full(true, "", None, None, false);
+    assert!(!idle.contains("disabled"));
+}
+
+fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
+    let base = resolved();
+    ProjectSnapshotDto {
+        routes: ids
+            .iter()
+            .map(|id| RouteSummary {
+                route_id: id.to_string(),
+                label: format!("SYNTHETIC: {id}"),
+                synthetic: true,
+            })
+            .collect(),
+        results: result_ids
+            .iter()
+            .map(|id| CalculationResultDto {
+                route_id: id.to_string(),
+                ..base.clone()
+            })
+            .collect(),
+        summary: Default::default(),
+    }
+}
+
+#[test]
+fn snapshot_entries_pair_routes_and_results_in_order() {
+    let (entries, synthetic) =
+        entries_from_snapshot(snap(&["R-1", "R-2"], &["R-1", "R-2"])).unwrap();
+    assert!(synthetic);
+    let ids: Vec<&str> = entries.iter().map(|e| e.route_id.as_str()).collect();
+    assert_eq!(ids, ["R-1", "R-2"]);
+    assert_eq!(entries[1].result.route_id, "R-2");
+}
+
+#[test]
+fn snapshot_with_mismatched_results_is_an_error_not_a_guess() {
+    assert!(entries_from_snapshot(snap(&["R-1", "R-2"], &["R-1"])).is_err());
+    assert!(entries_from_snapshot(snap(&["R-1", "R-2"], &["R-2", "R-1"])).is_err());
+}
+
+#[test]
+fn snapshot_parse_requires_both_lists() {
+    assert!(parse_snapshot(r#"{"routes": []}"#).is_err());
+    // The summary is a required key too: a missing one is an error.
+    assert!(parse_snapshot(r#"{"routes": [], "results": []}"#).is_err());
+    let empty = r#"{"routes": [], "results": [], "summary": {"route_count": 0,
+        "resolved_count": 0, "unresolved_route_ids": [],
+        "total_required_resolved_um": 0, "stock": [], "margins": []}}"#;
+    assert_eq!(
+        parse_snapshot(empty).unwrap(),
+        ProjectSnapshotDto {
+            routes: vec![],
+            results: vec![],
+            summary: cablepath_app_dto::TakeoffSummaryDto {
+                total_required_resolved_um: Some(0),
+                ..Default::default()
+            },
+        }
+    );
+}
+
+// ---- Command Center additions (append only) ----
+
+use cablepath_app_dto::TakeoffSummaryDto;
+use cablepath_desktop_ui::format::{UnitMode, format_length, format_um};
+
+fn synthetic_snapshot() -> ProjectSnapshotDto {
+    parse_snapshot(include_str!("../fixtures/snapshot.json")).unwrap()
+}
+
+fn command_center(summary: TakeoffSummaryDto) -> String {
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    view! { <AppView entries=entries synthetic=true error=None summary=summary /> }.to_html()
+}
+
+/// Text of the first element carrying `data-testid=id`, up to its closing tag.
+fn testid_text(html: &str, id: &str, close: &str) -> String {
+    let at = html.find(&format!("data-testid=\"{id}\"")).expect(id);
+    let rest = &html[at..];
+    let start = rest.find('>').unwrap() + 1;
+    let end = rest.find(close).unwrap();
+    rest[start..end].replace("<!>", "")
+}
+
+#[test]
+fn drawer_shows_the_core_total_of_resolved_routes_only() {
+    let html = command_center(synthetic_snapshot().summary);
+    // 25.900 m is the core's number for R-001 (the only resolved route).
+    let total = testid_text(&html, "takeoff-total", "</strong>");
+    assert!(total.contains("25.900 m"), "{total}");
+    assert!(
+        total.contains("25\u{2009}900\u{2009}000 \u{b5}m"),
+        "{total}"
+    );
+    let unresolved = testid_text(&html, "takeoff-unresolved", "</span>");
+    assert!(unresolved.starts_with('2') && unresolved.contains("exclus du total"));
+    let stock = testid_text(&html, "takeoff-stock", "</strong>");
+    assert_eq!(stock, "1 \u{d7} 30.000 m (CAT-2026-01)");
+}
+
+#[test]
+fn drawer_refuses_a_total_above_the_exact_cap() {
+    let mut s = synthetic_snapshot().summary;
+    s.total_required_resolved_um = None;
+    let html = command_center(s);
+    let total = testid_text(&html, "takeoff-total", "</strong>");
+    assert!(total.contains("D\u{c9}PASSEMENT"), "{total}");
+    // No length is shown, rounded or otherwise.
+    assert!(!total.contains('.') && !total.contains(" m"), "{total}");
+}
+
+#[test]
+fn drawer_has_no_total_when_nothing_is_resolved() {
+    let mut s = synthetic_snapshot().summary;
+    s.resolved_count = 0;
+    s.total_required_resolved_um = Some(0);
+    let html = command_center(s);
+    assert!(!html.contains("data-testid=\"takeoff-total\""));
+}
+
+#[test]
+fn unbuilt_parts_are_labelled_and_exports_are_disabled() {
+    let html = command_center(synthetic_snapshot().summary);
+    for title in [
+        "Plan CAO 2D",
+        "Calques CAO (DXF)",
+        "Blocs \u{e9}quipements (INSERT)",
+    ] {
+        assert!(html.contains(title), "{title}");
+    }
+    assert!(html.matches("data-testid=\"not-built\"").count() >= 3);
+    for export in ["XLSX", "PDF A1", "CSV \u{e9}tiquettes"] {
+        let at = html.find(&format!(">{export}<")).expect(export);
+        let tag = &html[html[..at].rfind("<button").unwrap()..at];
+        assert!(tag.contains("disabled"), "{export} must be disabled");
+    }
+}
+
+#[test]
+fn title_bar_never_claims_a_frozen_revision() {
+    let html = command_center(synthetic_snapshot().summary);
+    assert!(html.contains("Brouillon \u{b7} non fig\u{e9}"));
+    assert!(!html.contains("FIG\u{c9}E"));
+    assert!(html.contains("Hors-ligne"));
+}
+
+#[test]
+fn inspector_shows_the_core_margin_for_the_selected_resolved_route() {
+    let html = command_center(synthetic_snapshot().summary);
+    // R-001 is selected first; 30 m stock minus 25.9 m required, from the core.
+    let margin = testid_text(&html, "stock-margin", "</p>");
+    assert!(margin.starts_with("+4.100 m"), "{margin}");
+}
+
+#[test]
+fn blocking_count_names_the_unresolved_routes() {
+    let html = command_center(synthetic_snapshot().summary);
+    let n = testid_text(&html, "blocking-count", "</span>");
+    assert!(n.starts_with('2'), "{n}");
+}
+
+#[test]
+fn unit_modes_show_the_same_exact_integer() {
+    assert_eq!(format_length(25_900_000, UnitMode::Metres), "25.900 m");
+    assert_eq!(format_um(25_900_000), "25\u{2009}900\u{2009}000 \u{b5}m");
+    assert_eq!(
+        format_length(25_000_400, UnitMode::Both),
+        "25.000400 m (25\u{2009}000\u{2009}400 \u{b5}m)"
+    );
+    assert_eq!(format_um(-1_000), "-1\u{2009}000 \u{b5}m");
 }
