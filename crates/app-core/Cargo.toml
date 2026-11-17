@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 cablepath-domain = { path = "../domain" }
 cablepath-app-dto = { path = "../app-dto" }
+cablepath-project-store = { path = "../project-store" }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]

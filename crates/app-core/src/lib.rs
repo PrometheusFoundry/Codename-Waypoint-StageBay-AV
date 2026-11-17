@@ -11,12 +11,20 @@ pub use cablepath_app_dto::RouteSummary;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AppError {
     UnknownRoute(String),
+    /// Project folders must be named `<name>.cablepath`.
+    InvalidProjectPath(String),
+    /// The project store refused or failed (message from the store).
+    Store(String),
 }
 
 impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AppError::UnknownRoute(id) => write!(f, "unknown route id: {id}"),
+            AppError::InvalidProjectPath(p) => {
+                write!(f, "not a project path (must end in .cablepath): {p}")
+            }
+            AppError::Store(m) => write!(f, "project store: {m}"),
         }
     }
 }
@@ -36,11 +44,12 @@ pub trait ProjectSource {
     fn calculate_route(&self, route_id: &str) -> Result<CalculationResultDto, AppError>;
 }
 
-struct SyntheticRoute {
-    label: &'static str,
-    route: Route,
-    rules: Vec<RoutingRule>,
-    catalog: StockCatalog,
+/// One synthetic route with the rules and catalog it is calculated with.
+pub struct SyntheticRoute {
+    pub label: &'static str,
+    pub route: Route,
+    pub rules: Vec<RoutingRule>,
+    pub catalog: StockCatalog,
 }
 
 /// In-memory project built from SYNTHETIC inputs only (the same inputs that
@@ -151,6 +160,11 @@ impl SyntheticProject {
             routes: vec![r1, r2, r3],
         }
     }
+
+    /// The synthetic inputs, in stable order (used by the project-store tests).
+    pub fn routes(&self) -> &[SyntheticRoute] {
+        &self.routes
+    }
 }
 
 impl Default for SyntheticProject {
@@ -177,12 +191,104 @@ impl ProjectSource for SyntheticProject {
             .iter()
             .find(|r| r.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        let result = calculate(&CalculationInput {
-            route: &r.route,
-            rules: &r.rules,
-            catalog: Some(&r.catalog),
-            policy: SelectionPolicy::SmallestAtLeastRequired,
-        });
-        Ok(CalculationResultDto::from(&result))
+        Ok(calculate_dto(&r.route, &r.rules, &r.catalog))
     }
+}
+
+// --- Saved projects (SQLite project store) ---
+
+use cablepath_project_store::{ProjectStore, StoreError, StoredRoute};
+use std::path::Path;
+
+fn calculate_dto(
+    route: &Route,
+    rules: &[RoutingRule],
+    catalog: &StockCatalog,
+) -> CalculationResultDto {
+    let result = calculate(&CalculationInput {
+        route,
+        rules,
+        catalog: Some(catalog),
+        policy: SelectionPolicy::SmallestAtLeastRequired,
+    });
+    CalculationResultDto::from(&result)
+}
+
+impl From<StoreError> for AppError {
+    fn from(e: StoreError) -> Self {
+        AppError::Store(e.to_string())
+    }
+}
+
+/// Project folders are always `<name>.cablepath`; anything else is refused
+/// before the file system is touched.
+fn check_project_path(path: &Path) -> Result<(), AppError> {
+    match path.extension() {
+        Some(ext) if ext == "cablepath" => Ok(()),
+        _ => Err(AppError::InvalidProjectPath(path.display().to_string())),
+    }
+}
+
+/// A project read from a saved `.cablepath` folder. Each route carries the
+/// synthetic flag it was saved with (schema v2).
+#[derive(Debug)]
+pub struct StoreProject {
+    routes: Vec<StoredRoute>,
+}
+
+impl ProjectSource for StoreProject {
+    fn list_routes(&self) -> Vec<RouteSummary> {
+        self.routes
+            .iter()
+            .map(|r| RouteSummary {
+                route_id: r.route.id.clone(),
+                label: r.label.clone(),
+                synthetic: r.synthetic,
+            })
+            .collect()
+    }
+
+    fn calculate_route(&self, route_id: &str) -> Result<CalculationResultDto, AppError> {
+        let r = self
+            .routes
+            .iter()
+            .find(|r| r.route.id == route_id)
+            .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
+        Ok(calculate_dto(&r.route, &r.rules, &r.catalog))
+    }
+}
+
+/// Create an empty project folder.
+pub fn create_project(path: &Path) -> Result<StoreProject, AppError> {
+    check_project_path(path)?;
+    ProjectStore::create(path)?;
+    Ok(StoreProject { routes: Vec::new() })
+}
+
+/// Open an existing project folder and load its routes.
+pub fn open_project(path: &Path) -> Result<StoreProject, AppError> {
+    check_project_path(path)?;
+    let routes = ProjectStore::open(path)?.load()?;
+    Ok(StoreProject { routes })
+}
+
+/// Create a new project holding the SYNTHETIC demo routes.
+pub fn save_synthetic_demo(path: &Path) -> Result<StoreProject, AppError> {
+    check_project_path(path)?;
+    let routes: Vec<StoredRoute> = SyntheticProject::new()
+        .routes()
+        .iter()
+        .map(|r| StoredRoute {
+            label: r.label.to_string(),
+            route: r.route.clone(),
+            rules: r.rules.clone(),
+            catalog: r.catalog.clone(),
+            synthetic: true,
+        })
+        .collect();
+    let mut store = ProjectStore::create(path)?;
+    store.save(&routes)?;
+    Ok(StoreProject {
+        routes: store.load()?,
+    })
 }

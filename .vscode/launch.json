@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug CablePath AV (Tauri, debug build)",
+      "type": "lldb",
+      "request": "launch",
+      "preLaunchTask": "cargo: build tauri app (debug)",
+      "program": "${workspaceFolder}/target/debug/cablepath-desktop-tauri",
+      "windows": { "program": "${workspaceFolder}/target/debug/cablepath-desktop-tauri.exe" },
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Debug project-store tests",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["test", "--no-run", "-p", "cablepath-project-store", "--test", "store"],
+        "filter": { "kind": "test" }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}
