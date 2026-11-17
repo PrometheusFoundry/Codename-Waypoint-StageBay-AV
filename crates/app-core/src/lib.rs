@@ -229,9 +229,8 @@ fn check_project_path(path: &Path) -> Result<(), AppError> {
     }
 }
 
-/// A project read from a saved `.cablepath` folder. Its routes are not
-/// flagged synthetic: the store does not record provenance yet, so a saved
-/// synthetic demo is identified only by its "SYNTHETIC:" labels.
+/// A project read from a saved `.cablepath` folder. Each route carries the
+/// synthetic flag it was saved with (schema v2).
 #[derive(Debug)]
 pub struct StoreProject {
     routes: Vec<StoredRoute>,
@@ -244,7 +243,7 @@ impl ProjectSource for StoreProject {
             .map(|r| RouteSummary {
                 route_id: r.route.id.clone(),
                 label: r.label.clone(),
-                synthetic: false,
+                synthetic: r.synthetic,
             })
             .collect()
     }
@@ -284,6 +283,7 @@ pub fn save_synthetic_demo(path: &Path) -> Result<StoreProject, AppError> {
             route: r.route.clone(),
             rules: r.rules.clone(),
             catalog: r.catalog.clone(),
+            synthetic: true,
         })
         .collect();
     let mut store = ProjectStore::create(path)?;

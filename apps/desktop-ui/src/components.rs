@@ -209,6 +209,73 @@ pub fn FindingsPanel(findings: Vec<FindingDto>) -> impl IntoView {
     }
 }
 
+/// A project action from the toolbar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectAction {
+    New,
+    Open,
+    SaveDemo,
+}
+
+impl ProjectAction {
+    /// The Tauri command behind the action.
+    pub fn command(self) -> &'static str {
+        match self {
+            ProjectAction::New => "create_project",
+            ProjectAction::Open => "open_project",
+            ProjectAction::SaveDemo => "save_synthetic_demo",
+        }
+    }
+}
+
+/// Project toolbar: a `.cablepath` folder path plus New / Open / Save demo.
+/// Renders nothing when no backend is available (demo builds). The path is a
+/// plain text field; the core validates it.
+#[component]
+pub fn ProjectToolbar(
+    available: bool,
+    active_path: Option<String>,
+    error: Option<String>,
+    on_action: Callback<(ProjectAction, String)>,
+) -> impl IntoView {
+    if !available {
+        return ().into_any();
+    }
+    let (path, set_path) = signal(active_path.clone().unwrap_or_default());
+    let button = move |action: ProjectAction, text: &'static str| {
+        view! {
+            <button type="button" on:click=move |_| on_action.run((action, path.get_untracked()))>
+                {text}
+            </button>
+        }
+    };
+    view! {
+        <section aria-label="Project" class="project-toolbar panel">
+            <label>
+                "Project folder (.cablepath) "
+                <input
+                    type="text"
+                    data-testid="project-path"
+                    placeholder="C:\\Projects\\Venue.cablepath"
+                    prop:value=move || path.get()
+                    on:input=move |ev| set_path.set(event_target_value(&ev))
+                />
+            </label>
+            {button(ProjectAction::New, "New project")}
+            {button(ProjectAction::Open, "Open project")}
+            {button(ProjectAction::SaveDemo, "Save synthetic demo")}
+            <p class="muted" data-testid="active-project">
+                {match active_path {
+                    Some(p) => format!("Active project: {p}"),
+                    None => "Active project: built-in synthetic sample (not saved)".to_string(),
+                }}
+            </p>
+            {error.map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{e}</p> })}
+        </section>
+    }
+    .into_any()
+}
+
 /// Screen body. `synthetic` shows the SYNTHETIC SAMPLE DATA banner.
 #[component]
 pub fn AppView(entries: Vec<RouteEntry>, synthetic: bool, error: Option<String>) -> impl IntoView {
@@ -275,24 +342,58 @@ pub fn App() -> impl IntoView {
 #[cfg(feature = "tauri")]
 #[component]
 pub fn App() -> impl IntoView {
-    let state: RwSignal<Option<Result<(Vec<RouteEntry>, bool), String>>> = RwSignal::new(None);
+    type Loaded = Result<(Vec<RouteEntry>, bool), String>;
+    let state: RwSignal<Option<Loaded>> = RwSignal::new(None);
+    let active: RwSignal<Option<String>> = RwSignal::new(None);
+    let toolbar_error: RwSignal<Option<String>> = RwSignal::new(None);
     leptos::task::spawn_local(async move {
-        state.set(Some(load_entries().await));
+        let loaded = match crate::api::list_routes().await {
+            Ok(summaries) => load_entries(summaries).await,
+            Err(e) => Err(e),
+        };
+        state.set(Some(loaded));
     });
-    move || match state.get() {
-        None => view! { <p class="muted" role="status">"Loading routes..."</p> }.into_any(),
-        Some(Ok((entries, synthetic))) => {
-            view! { <AppView entries=entries synthetic=synthetic error=None /> }.into_any()
-        }
-        Some(Err(e)) => {
-            view! { <AppView entries=Vec::new() synthetic=false error=Some(e) /> }.into_any()
-        }
+    let on_action = Callback::new(move |(action, path): (ProjectAction, String)| {
+        leptos::task::spawn_local(async move {
+            let path = path.trim().to_string();
+            let result = match crate::api::project_command(action.command(), &path).await {
+                Ok(summaries) => load_entries(summaries).await,
+                Err(e) => Err(e),
+            };
+            match result {
+                Ok(loaded) => {
+                    toolbar_error.set(None);
+                    active.set(Some(path));
+                    state.set(Some(Ok(loaded)));
+                }
+                // The previous project stays active; only the toolbar shows the error.
+                Err(e) => toolbar_error.set(Some(e)),
+            }
+        });
+    });
+    view! {
+        {move || view! {
+            <ProjectToolbar
+                available=true
+                active_path=active.get()
+                error=toolbar_error.get()
+                on_action=on_action
+            />
+        }}
+        {move || match state.get() {
+            None => view! { <p class="muted" role="status">"Loading routes..."</p> }.into_any(),
+            Some(Ok((entries, synthetic))) => {
+                view! { <AppView entries=entries synthetic=synthetic error=None /> }.into_any()
+            }
+            Some(Err(e)) => {
+                view! { <AppView entries=Vec::new() synthetic=false error=Some(e) /> }.into_any()
+            }
+        }}
     }
 }
 
 #[cfg(feature = "tauri")]
-async fn load_entries() -> Result<(Vec<RouteEntry>, bool), String> {
-    let summaries = crate::api::list_routes().await?;
+async fn load_entries(summaries: Vec<RouteSummary>) -> Result<(Vec<RouteEntry>, bool), String> {
     let synthetic = any_synthetic(&summaries);
     let mut out = Vec::new();
     for summary in summaries {

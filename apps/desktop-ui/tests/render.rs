@@ -311,3 +311,65 @@ fn route_summary_requires_the_synthetic_key() {
     assert!(parse_route_list(r#"[{"route_id":"R","label":"L","synthetic":true}]"#).is_ok());
     assert!(parse_route_list(r#"[{"route_id":"R","label":"L"}]"#).is_err());
 }
+
+// --- Project toolbar ---
+
+use cablepath_desktop_ui::api::project_path_args;
+use cablepath_desktop_ui::components::{ProjectAction, ProjectToolbar};
+
+fn toolbar_html(available: bool, active: Option<&str>, error: Option<&str>) -> String {
+    view! {
+        <ProjectToolbar
+            available=available
+            active_path=active.map(str::to_string)
+            error=error.map(str::to_string)
+            on_action=Callback::new(|_: (ProjectAction, String)| {})
+        />
+    }
+    .to_html()
+}
+
+#[test]
+fn toolbar_is_absent_without_a_backend() {
+    let html = toolbar_html(false, None, None);
+    assert!(!html.contains("project-toolbar"));
+    assert!(!html.contains("New project"));
+}
+
+#[test]
+fn toolbar_offers_the_three_actions_and_names_the_sample_when_nothing_is_open() {
+    let html = toolbar_html(true, None, None);
+    for label in ["New project", "Open project", "Save synthetic demo"] {
+        assert!(html.contains(label), "{label}");
+    }
+    assert!(html.contains("built-in synthetic sample"));
+    assert!(!html.contains("data-testid=\"project-error\""));
+}
+
+#[test]
+fn toolbar_shows_the_active_project_path() {
+    let html = toolbar_html(true, Some("C:/tmp/demo.cablepath"), None);
+    assert!(html.contains("Active project: C:/tmp/demo.cablepath"));
+}
+
+#[test]
+fn toolbar_shows_errors_as_an_alert() {
+    let msg = "not a project path (must end in .cablepath): C:/tmp/x";
+    let html = toolbar_html(true, None, Some(msg));
+    let at = html
+        .find("data-testid=\"project-error\"")
+        .expect("error element");
+    assert!(html[..at].rfind("role=\"alert\"").is_some());
+    assert!(html.contains(msg));
+}
+
+#[test]
+fn project_actions_map_to_the_tauri_commands_and_path_key() {
+    assert_eq!(ProjectAction::New.command(), "create_project");
+    assert_eq!(ProjectAction::Open.command(), "open_project");
+    assert_eq!(ProjectAction::SaveDemo.command(), "save_synthetic_demo");
+    assert_eq!(
+        project_path_args("C:/p/a.cablepath"),
+        serde_json::json!({ "path": "C:/p/a.cablepath" })
+    );
+}
