@@ -36,11 +36,12 @@ pub trait ProjectSource {
     fn calculate_route(&self, route_id: &str) -> Result<CalculationResultDto, AppError>;
 }
 
-struct SyntheticRoute {
-    label: &'static str,
-    route: Route,
-    rules: Vec<RoutingRule>,
-    catalog: StockCatalog,
+/// One synthetic route with the rules and catalog it is calculated with.
+pub struct SyntheticRoute {
+    pub label: &'static str,
+    pub route: Route,
+    pub rules: Vec<RoutingRule>,
+    pub catalog: StockCatalog,
 }
 
 /// In-memory project built from SYNTHETIC inputs only (the same inputs that
@@ -150,6 +151,11 @@ impl SyntheticProject {
         SyntheticProject {
             routes: vec![r1, r2, r3],
         }
+    }
+
+    /// The synthetic inputs, in stable order (used by the project-store tests).
+    pub fn routes(&self) -> &[SyntheticRoute] {
+        &self.routes
     }
 }
 
