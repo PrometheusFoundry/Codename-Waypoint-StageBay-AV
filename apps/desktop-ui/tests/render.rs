@@ -500,15 +500,16 @@ fn testid_text(html: &str, id: &str, close: &str) -> String {
 fn drawer_shows_the_core_total_of_resolved_routes_only() {
     let html = command_center(synthetic_snapshot().summary);
     // 25.900 m is the core's number for R-001 (the only resolved route).
-    let total = testid_text(&html, "takeoff-total", "</strong>");
+    let total = testid_text(&html, "takeoff-total", "</span>");
     assert!(total.contains("25.900 m"), "{total}");
     assert!(
         total.contains("25\u{2009}900\u{2009}000 \u{b5}m"),
         "{total}"
     );
     let unresolved = testid_text(&html, "takeoff-unresolved", "</span>");
-    assert!(unresolved.starts_with('2') && unresolved.contains("exclus du total"));
-    let stock = testid_text(&html, "takeoff-stock", "</strong>");
+    assert_eq!(unresolved, "2");
+    assert!(html.contains("exclus du total"));
+    let stock = testid_text(&html, "takeoff-stock", "</span>");
     assert_eq!(stock, "1 \u{d7} 30.000 m (CAT-2026-01)");
 }
 
@@ -517,7 +518,7 @@ fn drawer_refuses_a_total_above_the_exact_cap() {
     let mut s = synthetic_snapshot().summary;
     s.total_required_resolved_um = None;
     let html = command_center(s);
-    let total = testid_text(&html, "takeoff-total", "</strong>");
+    let total = testid_text(&html, "takeoff-total", "</span>");
     assert!(total.contains("D\u{c9}PASSEMENT"), "{total}");
     // No length is shown, rounded or otherwise.
     assert!(!total.contains('.') && !total.contains(" m"), "{total}");
@@ -582,4 +583,113 @@ fn unit_modes_show_the_same_exact_integer() {
         "25.000400 m (25\u{2009}000\u{2009}400 \u{b5}m)"
     );
     assert_eq!(format_um(-1_000), "-1\u{2009}000 \u{b5}m");
+}
+
+#[test]
+fn title_bar_shows_the_project_folder_name_with_the_full_path_as_tooltip() {
+    use cablepath_desktop_ui::format::project_folder_name;
+    assert_eq!(
+        project_folder_name(r"C:\Users\td\Projets\Salle517.cablepath"),
+        "Salle517.cablepath"
+    );
+    assert_eq!(
+        project_folder_name("/tmp/a/demo.cablepath/"),
+        "demo.cablepath"
+    );
+    assert_eq!(project_folder_name("demo.cablepath"), "demo.cablepath");
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let full = r"C:\Users\td\Projets\Salle517.cablepath".to_string();
+    let html =
+        view! { <AppView entries=entries synthetic=false error=None project=full /> }.to_html();
+    let name = testid_text(&html, "project-name", "</span>");
+    assert_eq!(name.trim(), "Salle517.cablepath");
+    assert!(html.contains(r#"title="C:\Users\td\Projets\Salle517.cablepath""#));
+}
+
+// ---- Canvas model additions (append only) ----
+
+#[test]
+fn kpi_ribbon_and_donut_show_the_core_counts() {
+    let html = command_center(synthetic_snapshot().summary);
+    assert_eq!(testid_text(&html, "kpi-routes", "</span>"), "3");
+    assert_eq!(testid_text(&html, "kpi-resolved", "</span>"), "1");
+    assert_eq!(testid_text(&html, "donut-resolved", "</span>"), "1");
+    assert_eq!(testid_text(&html, "donut-unresolved", "</span>"), "2");
+    assert!(html.contains("Distribution des statuts"));
+}
+
+#[test]
+fn footer_pills_never_invent_a_zoom_or_coordinates() {
+    let html = command_center(synthetic_snapshot().summary);
+    assert!(testid_text(&html, "pill-units", "</span>").starts_with("Unit\u{e9}s : "));
+    for id in ["pill-zoom", "pill-coords"] {
+        let t = testid_text(&html, id, "</span>");
+        assert!(t.ends_with('\u{2014}'), "{id}: {t}");
+        assert!(!t.chars().any(|c| c.is_ascii_digit()), "{id}: {t}");
+    }
+}
+
+// ---- DXF plan and tracing (append only) ----
+
+use cablepath_desktop_ui::plan::{PlanInventory, PlanView};
+use cablepath_desktop_ui::plan_demo;
+
+fn equip_snap(plan: &cablepath_cad::Plan, tag: &str) -> String {
+    plan.equipment
+        .iter()
+        .find(|b| b.tag.as_deref() == Some(tag))
+        .unwrap()
+        .snap_id()
+}
+
+#[test]
+fn plan_view_draws_the_drawing_and_offers_tracing() {
+    let plan = plan_demo::venue_plan().unwrap();
+    let dto = plan_demo::plan_dto(&plan);
+    let snaps = dto.snaps.len();
+    let html = view! {
+        <PlanView plan=dto picks=RwSignal::new(Vec::new()) tracing=RwSignal::new(false)
+            traced=Signal::derive(Vec::new) route_layers=vec!["AV-TRAY".to_string()]
+            error=Signal::derive(|| None) on_finish=Callback::new(|_| {}) />
+    }
+    .to_html();
+    assert_eq!(html.matches("data-snap=").count(), snaps);
+    for tag in ["RACK-01", "SPK-L", "SPK-R", "PJ-01"] {
+        assert!(html.contains(&format!(">{tag}<")), "{tag}");
+    }
+    assert!(html.contains("Unit\u{e9}s : mm (INSUNITS 4)"));
+    assert!(html.contains("Chemins suivis : AV-TRAY"));
+    assert!(html.contains("data-testid=\"start-trace\""));
+    // The plan view shows no lengths of its own.
+    assert!(!html.contains(" m<") && !html.contains("\u{b5}m"));
+}
+
+#[test]
+fn traced_demo_routes_are_calculated_by_the_engine() {
+    let plan = plan_demo::venue_plan().unwrap();
+    let mut done = Vec::new();
+    for (a, b) in [
+        ("RACK-01", "SPK-L"),
+        ("RACK-01", "SPK-R"),
+        ("RACK-01", "PJ-01"),
+    ] {
+        let picks = [equip_snap(&plan, a), equip_snap(&plan, b)];
+        done.push(plan_demo::trace_next(&plan, &done, &picks).unwrap());
+    }
+    let l = plan_demo::loaded(&done);
+    let ids: Vec<_> = l.entries.iter().map(|e| e.route_id.as_str()).collect();
+    assert_eq!(ids, ["C-001", "C-002", "C-003"]);
+    assert_eq!(l.summary.resolved_count, 3);
+    // 40 + 40 + 7 m along the synthetic tray network.
+    assert_eq!(l.summary.total_required_resolved_um, Some(87_000_000));
+    assert_eq!(l.entries[0].label, "SYNTHETIC: RACK-01 \u{2192} SPK-L");
+    assert_eq!(plan_demo::traced_paths(&done)[0].points.len(), 5);
+}
+
+#[test]
+fn plan_inventory_lists_layers_and_equipment() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let html = view! { <PlanInventory plan=dto /> }.to_html();
+    assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
+    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
 }

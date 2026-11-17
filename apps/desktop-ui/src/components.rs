@@ -412,7 +412,85 @@ pub fn RouteStrip(result: CalculationResultDto) -> impl IntoView {
     }
 }
 
-/// Bottom takeoff drawer: core totals for the whole project.
+/// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
+/// count; the UI adds nothing.
+#[component]
+pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) -> impl IntoView {
+    let Some(s) = summary else {
+        return view! { <section class="kpi-grid" aria-label="Indicateurs"></section> }.into_any();
+    };
+    let total = match (s.resolved_count, s.total_required_resolved_um) {
+        (0, _) => view! { <span class="value muted">"\u{2014}"</span> }.into_any(),
+        (_, Some(t)) => view! { <span class="value mono" data-testid="takeoff-total">{move || format_length(t, units.get())}</span> }.into_any(),
+        (_, None) => view! { <span class="value unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</span> }.into_any(),
+    };
+    let stock = if s.stock.is_empty() {
+        "\u{2014}".to_string()
+    } else {
+        s.stock
+            .iter()
+            .map(|l| {
+                format!(
+                    "{} \u{d7} {} ({})",
+                    l.count,
+                    format_metres(l.length_um),
+                    l.catalog_revision
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ")
+    };
+    let unresolved = s.unresolved_route_ids.len();
+    view! {
+        <section class="kpi-grid" aria-label="Indicateurs">
+            <div class="kpi-card total"><span class="label">"C\u{e2}bles"</span><span class="value" data-testid="kpi-routes">{s.route_count}</span></div>
+            <div class="kpi-card verified"><span class="label">"R\u{e9}solus"</span><span class="value" data-testid="kpi-resolved">{s.resolved_count}</span></div>
+            <div class="kpi-card blocked">
+                <span class="label">"Non r\u{e9}solus"</span>
+                <span class="value" data-testid="takeoff-unresolved">{unresolved}</span>
+                <span class="hint">"exclus du total"</span>
+            </div>
+            <div class="kpi-card overall wide"><span class="label">"Total requis (r\u{e9}solus)"</span>{total}</div>
+            <div class="kpi-card proposed wide"><span class="label">"Stock requis"</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
+        </section>
+    }
+    .into_any()
+}
+
+/// Canvas-style donut: resolved vs unresolved cable counts (a count ratio
+/// for drawing only; no length is involved).
+#[component]
+pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
+    const R: f64 = 34.0;
+    let circ = 2.0 * std::f64::consts::PI * R;
+    let total = resolved + unresolved;
+    let arc = |n: u32| {
+        if total == 0 {
+            0.0
+        } else {
+            circ * f64::from(n) / f64::from(total)
+        }
+    };
+    let (ok, bad) = (arc(resolved), arc(unresolved));
+    view! {
+        <section class="pane-section donut-panel" aria-label="Distribution des statuts">
+            <h2 class="pane-title">"Distribution des statuts"</h2>
+            <div class="chart-container">
+                <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} r\u{e9}solus, {unresolved} non r\u{e9}solus")>
+                    <circle class="donut-circle track" cx="50" cy="50" r="34"></circle>
+                    <circle class="donut-circle ok" cx="50" cy="50" r="34" stroke-dasharray=format!("{ok:.1} {circ:.1}") stroke-dashoffset="0"></circle>
+                    <circle class="donut-circle bad" cx="50" cy="50" r="34" stroke-dasharray=format!("{bad:.1} {circ:.1}") stroke-dashoffset=format!("{:.1}", -ok)></circle>
+                </svg>
+                <ul class="legend">
+                    <li class="legend-item"><span><span class="legend-indicator ok"></span>"R\u{e9}solus"</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
+                    <li class="legend-item"><span><span class="legend-indicator bad"></span>"Non r\u{e9}solus"</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
+                </ul>
+            </div>
+        </section>
+    }
+}
+
+/// Bottom takeoff drawer: per-cable bordereau, footer controls and exports.
 #[component]
 pub fn TakeoffDrawer(
     summary: Option<TakeoffSummaryDto>,
@@ -421,30 +499,6 @@ pub fn TakeoffDrawer(
     open: RwSignal<bool>,
     on_select: Callback<String>,
 ) -> impl IntoView {
-    let stats = summary.clone().map(|s| {
-        let total = match (s.resolved_count, s.total_required_resolved_um) {
-            (0, _) => view! { <strong class="muted">"\u{2014}"</strong> }.into_any(),
-            (_, Some(t)) => view! { <strong class="mono accent" data-testid="takeoff-total">{move || format_length(t, units.get())}</strong> }.into_any(),
-            (_, None) => view! { <strong class="unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</strong> }.into_any(),
-        };
-        let stock = if s.stock.is_empty() {
-            "\u{2014}".to_string()
-        } else {
-            s.stock
-                .iter()
-                .map(|l| format!("{} \u{d7} {} ({})", l.count, format_metres(l.length_um), l.catalog_revision))
-                .collect::<Vec<_>>()
-                .join(" \u{b7} ")
-        };
-        let unresolved = s.unresolved_route_ids.len();
-        view! {
-            <span>"Bordereau : "<strong>{s.route_count}" c\u{e2}bles"</strong></span>
-            <span class="chip ok">{s.resolved_count}" r\u{e9}solus"</span>
-            {(unresolved > 0).then(|| view! { <span class="chip bad" data-testid="takeoff-unresolved">{unresolved}" non r\u{e9}solus, exclus du total"</span> })}
-            <span>"Total requis : "{total}</span>
-            <span>"Stock requis : "<strong class="mono" data-testid="takeoff-stock">{stock}</strong></span>
-        }
-    });
     let margins = summary.map(|s| s.margins).unwrap_or_default();
     let rows = entries
         .into_iter()
@@ -478,7 +532,9 @@ pub fn TakeoffDrawer(
                 <button type="button" class="drawer-toggle" aria-expanded=move || if open.get() { "true" } else { "false" } on:click=move |_| open.update(|o| *o = !*o)>
                     {move || if open.get() { "\u{25be} Tiroir takeoff" } else { "\u{25b4} Tiroir takeoff" }}
                 </button>
-                {stats}
+                <span class="ctrl-pill" data-testid="pill-units">{move || format!("Unit\u{e9}s : {}", units.get().label())}</span>
+                <span class="ctrl-pill muted" data-testid="pill-zoom" title="Le plan CAO n'est pas encore construit (M3.1)">"Zoom : \u{2014}"</span>
+                <span class="ctrl-pill muted" data-testid="pill-coords" title="Aucune g\u{e9}om\u{e9}trie r\u{e9}elle tant que l'import DXF n'existe pas (M2.3)">"Coordonn\u{e9}es : \u{2014}"</span>
                 <span class="spacer"></span>
                 <span class="muted small">"Exports :"</span>
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
@@ -628,7 +684,9 @@ fn title_bar(project: String, engine: Option<String>) -> impl IntoView {
                 <span class="logo" aria-hidden="true">"\u{25c8}"</span>
                 <h1>"CablePath AV" <span class="accent">" Desktop"</span></h1>
             </div>
-            <span class="project-name mono" data-testid="project-name">{project}</span>
+            <span class="project-name mono" data-testid="project-name" title=project.clone()>
+                {crate::format::project_folder_name(&project).to_string()}
+            </span>
             <span class="spacer"></span>
             <span class="chip ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application">"\u{25cf} Hors-ligne"</span>
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
@@ -646,8 +704,20 @@ pub fn AppView(
     #[prop(optional)] summary: Option<TakeoffSummaryDto>,
     #[prop(optional)] project: Option<String>,
     #[prop(optional)] toolbar: Option<AnyView>,
+    /// Replaces the "Plan CAO 2D" placeholder when a drawing is open.
+    #[prop(optional)]
+    plan: Option<AnyView>,
+    /// Replaces the CAD layer/block placeholders when a drawing is open.
+    #[prop(optional)]
+    inventory: Option<AnyView>,
+    /// Route selected first (default: the first route).
+    #[prop(optional)]
+    initial_selected: Option<String>,
 ) -> impl IntoView {
-    let (selected, set_selected) = signal(entries.first().map(|e| e.route_id.clone()));
+    let first = initial_selected
+        .filter(|id| entries.iter().any(|e| &e.route_id == id))
+        .or_else(|| entries.first().map(|e| e.route_id.clone()));
+    let (selected, set_selected) = signal(first);
     let units = RwSignal::new(UnitMode::Both);
     let tab = RwSignal::new(InspectorTab::Formula);
     let drawer = RwSignal::new(false);
@@ -716,11 +786,18 @@ pub fn AppView(
             </div>
             {synthetic.then(|| view! { <p class="synthetic-banner" role="note">"SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES"</p> })}
             {error.map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
+            <KpiRibbon summary=summary.clone() units=units.into() />
             <main class="workspace">
                 <aside class="pane left" aria-label="Panneau projet">
+                    {summary.clone().map(|s| view! { <StatusDonut resolved=s.resolved_count unresolved=s.unresolved_route_ids.len() as u32 /> }.into_any())}
                     <RouteList entries=list selected=selected.into() on_select=select filter=Signal::from(search) />
-                    <NotBuilt title="Calques CAO (DXF)" note="Import DXF dans l'application : M2.3. Validation sur un vrai plan bloqu\u{e9}e par B1 (\u{e9}chantillon autoris\u{e9})." />
+                    {match inventory {
+                        Some(v) => v,
+                        None => view! {
+                            <NotBuilt title="Calques CAO (DXF)" note="Import DXF dans l'application : M2.3. Validation sur un vrai plan bloqu\u{e9}e par B1 (\u{e9}chantillon autoris\u{e9})." />
                     <NotBuilt title="Blocs \u{e9}quipements (INSERT)" note="Liste des blocs, poign\u{e9}es CAO et empreinte SHA-256 de l'original : M1.3 et M2.3." />
+                        }.into_any(),
+                    }}
                 </aside>
                 <section class="pane center" aria-label="Espace de travail">
                     <div class="pill-row">
@@ -730,7 +807,10 @@ pub fn AppView(
                     </div>
                     {move || current().map(|e| view! { <RouteStrip result=e.result /> })}
                     <div class="plan">
-                        <NotBuilt title="Plan CAO 2D" note="Le plan, les calques et le tra\u{e7}age des c\u{e2}bles arrivent avec l'import DXF (M2.3) et la vue du dessin (M3.1). Rien n'est dessin\u{e9} tant qu'il n'y a pas de g\u{e9}om\u{e9}trie r\u{e9}elle." />
+                        {match plan {
+                            Some(p) => p,
+                            None => view! { <NotBuilt title="Plan CAO 2D" note="Aucun dessin ouvert. Le plan, les calques et le tra\u{e7}age des c\u{e2}bles s'affichent quand un DXF est import\u{e9}. Rien n'est dessin\u{e9} sans g\u{e9}om\u{e9}trie r\u{e9}elle." /> }.into_any(),
+                        }}
                     </div>
                 </section>
                 {move || match current() {
@@ -746,14 +826,78 @@ pub fn AppView(
     }
 }
 
-/// Browser/demo build: the committed synthetic snapshot (generated by the core).
+/// Browser/demo build: the committed synthetic snapshot (generated by the
+/// core) until the SYNTHETIC venue drawing is opened; then the routes traced
+/// on it, calculated by the core.
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 #[component]
 pub fn App() -> impl IntoView {
-    match crate::api::fixture_snapshot().and_then(loaded_from_snapshot) {
-        Ok(l) => view! { <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary /> }
-            .into_any(),
-        Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) /> }.into_any(),
+    use crate::plan::PlanView;
+    use crate::plan_demo;
+    let plan: RwSignal<Option<cablepath_cad::Plan>> = RwSignal::new(None);
+    let traced: RwSignal<Vec<cablepath_cad::TracedRoute>> = RwSignal::new(Vec::new());
+    let picks = RwSignal::new(Vec::<String>::new());
+    let tracing = RwSignal::new(false);
+    let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let open_plan = move |_| match plan_demo::venue_plan() {
+        Ok(p) => {
+            plan_error.set(None);
+            plan.set(Some(p));
+        }
+        Err(e) => plan_error.set(Some(e)),
+    };
+    let on_finish = Callback::new(move |()| {
+        let result = plan.with_untracked(|p| {
+            p.as_ref().map(|p| {
+                traced.with_untracked(|t| picks.with_untracked(|k| plan_demo::trace_next(p, t, k)))
+            })
+        });
+        match result {
+            Some(Ok(route)) => {
+                traced.update(|t| t.push(route));
+                picks.set(Vec::new());
+                tracing.set(false);
+                plan_error.set(None);
+            }
+            Some(Err(e)) => plan_error.set(Some(e)),
+            None => {}
+        }
+    });
+    let traced_paths = Signal::derive(move || traced.with(|t| plan_demo::traced_paths(t)));
+    move || match plan.get() {
+        None => {
+            let open = view! {
+                <div class="plan-empty">
+                    <NotBuilt title="Plan CAO 2D" note="Aucun dessin ouvert. Exportez le DWG en DXF depuis AutoCAD (Enregistrer sous \u{2192} DXF), puis importez-le." />
+                    <button type="button" class="btn primary" data-testid="open-demo-plan" on:click=open_plan>
+                        "Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)"
+                    </button>
+                    {move || plan_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+                </div>
+            }
+            .into_any();
+            match crate::api::fixture_snapshot().and_then(loaded_from_snapshot) {
+                Ok(l) => view! { <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary plan=open /> }
+                    .into_any(),
+                Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) plan=open /> }.into_any(),
+            }
+        }
+        Some(p) => {
+            let l = traced.with(|t| plan_demo::loaded(t));
+            let last = traced.with(|t| t.last().map(|r| r.route.id.clone()));
+            let view_plan = view! {
+                <PlanView plan=plan_demo::plan_dto(&p) picks=picks tracing=tracing traced=traced_paths
+                    route_layers=plan_demo::ROUTE_LAYERS.iter().map(|l| l.to_string()).collect()
+                    error=plan_error.into() on_finish=on_finish />
+            }
+            .into_any();
+            view! {
+                <AppView entries=l.entries synthetic=true error=None summary=l.summary
+                    project=p.file_name.clone() plan=view_plan initial_selected=last.unwrap_or_default()
+                    inventory=view! { <crate::plan::PlanInventory plan=plan_demo::plan_dto(&p) /> }.into_any() />
+            }
+            .into_any()
+        }
     }
 }
 

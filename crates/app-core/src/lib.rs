@@ -2,7 +2,7 @@
 //! The Tauri commands delegate to a `ProjectSource`; the UI never sends
 //! geometry or lengths, only a route id.
 
-use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto};
+use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto, SourceFileDto};
 use cablepath_domain::*;
 use serde::{Serialize, Serializer};
 
@@ -17,14 +17,17 @@ pub enum AppError {
     Store(String),
 }
 
+/// Messages are French: they are shown as-is in the desktop UI. Operating
+/// system and SQLite details stay in their original wording after "détail".
 impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AppError::UnknownRoute(id) => write!(f, "unknown route id: {id}"),
-            AppError::InvalidProjectPath(p) => {
-                write!(f, "not a project path (must end in .cablepath): {p}")
-            }
-            AppError::Store(m) => write!(f, "project store: {m}"),
+            AppError::UnknownRoute(id) => write!(f, "câble inconnu : {id}"),
+            AppError::InvalidProjectPath(p) => write!(
+                f,
+                "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
+            ),
+            AppError::Store(m) => write!(f, "{m}"),
         }
     }
 }
@@ -207,7 +210,7 @@ impl ProjectSource for SyntheticProject {
 
 // --- Saved projects (SQLite project store) ---
 
-use cablepath_project_store::{ProjectStore, StoreError, StoredRoute};
+use cablepath_project_store::{ProjectStore, SourceFile, SourcePolicy, StoreError, StoredRoute};
 use std::path::Path;
 
 fn calculate_domain(
@@ -231,9 +234,44 @@ fn calculate_dto(
     CalculationResultDto::from(&calculate_domain(route, rules, catalog))
 }
 
+/// French message for each store failure (F9: stable wording in the UI).
+fn store_message(e: &StoreError) -> String {
+    match e {
+        StoreError::NotFound(p) => format!("aucun projet à {}", p.display()),
+        StoreError::AlreadyExists(p) => format!("{} existe déjà", p.display()),
+        StoreError::NotAProject(p) => {
+            format!(
+                "{} n'est pas un projet CablePath (non modifié)",
+                p.display()
+            )
+        }
+        StoreError::ParentMissing(p) => format!("le dossier {} n'existe pas", p.display()),
+        StoreError::SchemaTooNew { found, supported } => format!(
+            "projet en version de schéma {found}, plus récente que celle prise en charge ({supported})"
+        ),
+        StoreError::Corrupt(m) => format!("données de projet corrompues (détail : {m})"),
+        StoreError::Io(e) => format!("erreur de fichier (détail : {e})"),
+        StoreError::Sqlite(e) => format!("erreur de base de données (détail : {e})"),
+        StoreError::SourceNotAbsolute(p) => {
+            format!(
+                "fichier source refusé : chemin non absolu ({})",
+                p.display()
+            )
+        }
+        StoreError::SourceNotAFile(p) => {
+            format!("fichier source introuvable ou non valide : {}", p.display())
+        }
+        StoreError::SourceInsideProject(p) => format!(
+            "fichier source refusé : il se trouve dans le dossier du projet ({})",
+            p.display()
+        ),
+        StoreError::UnknownSource(id) => format!("source inconnue : {id}"),
+    }
+}
+
 impl From<StoreError> for AppError {
     fn from(e: StoreError) -> Self {
-        AppError::Store(e.to_string())
+        AppError::Store(store_message(&e))
     }
 }
 
@@ -342,7 +380,7 @@ pub fn snapshot(source: &dyn ProjectSource) -> Result<ProjectSnapshotDto, AppErr
     let core = source.calculate_all();
     if core.len() != routes.len() {
         return Err(AppError::Store(format!(
-            "{} results for {} routes",
+            "{} résultats pour {} câbles",
             core.len(),
             routes.len()
         )));
@@ -354,4 +392,54 @@ pub fn snapshot(source: &dyn ProjectSource) -> Result<ProjectSnapshotDto, AppErr
         results,
         summary,
     })
+}
+
+// --- Source registration (M1.3) ---
+
+fn source_dto(s: SourceFile, newly_registered: bool) -> SourceFileDto {
+    SourceFileDto {
+        id: s.id,
+        sha256: s.sha256,
+        original_name: s.original_name,
+        original_path: s.original_path.to_string_lossy().into_owned(),
+        policy: match s.policy {
+            SourcePolicy::Copy => "copy",
+            SourcePolicy::Link => "link",
+        }
+        .to_string(),
+        stored_path: s.stored_path.map(|p| {
+            p.components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        }),
+        media_type: s.media_type,
+        size_bytes: s.size_bytes,
+        registered_at: s.registered_at,
+        newly_registered,
+    }
+}
+
+/// Register an original with a project: SHA-256 recorded, the original
+/// opened read-only and never modified. `copy` keeps a read-only copy in the
+/// project folder; otherwise the file is linked in place.
+pub fn register_source(project: &Path, file: &Path, copy: bool) -> Result<SourceFileDto, AppError> {
+    check_project_path(project)?;
+    let policy = if copy {
+        SourcePolicy::Copy
+    } else {
+        SourcePolicy::Link
+    };
+    let reg = ProjectStore::open(project)?.register_source(file, policy)?;
+    Ok(source_dto(reg.source, reg.newly_registered))
+}
+
+/// The project's registered sources, in registration order.
+pub fn list_sources(project: &Path) -> Result<Vec<SourceFileDto>, AppError> {
+    check_project_path(project)?;
+    Ok(ProjectStore::open(project)?
+        .sources()?
+        .into_iter()
+        .map(|s| source_dto(s, false))
+        .collect())
 }

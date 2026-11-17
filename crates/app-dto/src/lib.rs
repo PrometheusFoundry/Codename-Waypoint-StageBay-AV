@@ -9,8 +9,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 /// `Option<i64>` whose key must be present: `null` is an explicit unresolved
 /// value, while a missing key is a deserialize error (never silently `None`).
-fn required_option<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
-    Option::<i64>::deserialize(d)
+fn required_option<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    Option::<T>::deserialize(d)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,6 +127,26 @@ impl From<&d::TakeoffSummary> for TakeoffSummaryDto {
 }
 
 /// One selectable route as returned by `list_routes`.
+/// A registered original (M1.3). Paths are display text; the UI never
+/// opens them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceFileDto {
+    pub id: String,
+    pub sha256: String,
+    pub original_name: String,
+    pub original_path: String,
+    /// `"copy"` or `"link"`.
+    pub policy: String,
+    /// Relative to the project folder, with `/`; `null` for a link.
+    #[serde(deserialize_with = "required_option")]
+    pub stored_path: Option<String>,
+    pub media_type: String,
+    pub size_bytes: u64,
+    pub registered_at: String,
+    /// False when this content was already registered.
+    pub newly_registered: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouteSummary {
     pub route_id: String,
@@ -268,4 +290,63 @@ impl From<&d::CalculationResult> for CalculationResultDto {
             resolved: r.is_resolved(),
         }
     }
+}
+
+// --- CAD plan (display only) ---
+
+/// A drawing for the plan view. Coordinates are drawing units for display
+/// only; the UI never measures with them. Lengths come from the core.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanDto {
+    pub file_name: String,
+    pub dxf_version: String,
+    /// e.g. "mm (INSUNITS 4)" or "inconnues".
+    pub units_label: String,
+    pub units_known: bool,
+    pub layers: Vec<String>,
+    pub paths: Vec<PlanPathDto>,
+    pub equipment: Vec<PlanBlockDto>,
+    pub texts: Vec<PlanTextDto>,
+    pub snaps: Vec<SnapDto>,
+    /// [min_x, min_y, max_x, max_y]
+    pub extents: [f64; 4],
+    pub unsupported_count: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanPathDto {
+    pub handle: String,
+    pub layer: String,
+    pub points: Vec<[f64; 2]>,
+    pub closed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanBlockDto {
+    pub snap_id: String,
+    pub block: String,
+    pub tag: Option<String>,
+    pub at: [f64; 2],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanTextDto {
+    pub text: String,
+    pub at: [f64; 2],
+    pub height: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SnapDto {
+    pub id: String,
+    pub at: [f64; 2],
+    pub layer: String,
+    pub tag: Option<String>,
+}
+
+/// A traced route drawn on the plan: its id and the polyline to draw.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TracedPathDto {
+    pub route_id: String,
+    pub points: Vec<[f64; 2]>,
 }

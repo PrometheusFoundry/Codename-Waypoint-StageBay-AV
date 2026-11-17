@@ -38,7 +38,7 @@ fn unknown_route_id_is_an_error_not_a_guess() {
     assert_eq!(err, AppError::UnknownRoute("R-999".into()));
     assert_eq!(
         serde_json::to_string(&err).unwrap(),
-        "\"unknown route id: R-999\""
+        "\"câble inconnu : R-999\""
     );
 }
 
