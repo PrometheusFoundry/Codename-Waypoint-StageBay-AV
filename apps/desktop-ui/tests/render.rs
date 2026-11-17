@@ -500,15 +500,16 @@ fn testid_text(html: &str, id: &str, close: &str) -> String {
 fn drawer_shows_the_core_total_of_resolved_routes_only() {
     let html = command_center(synthetic_snapshot().summary);
     // 25.900 m is the core's number for R-001 (the only resolved route).
-    let total = testid_text(&html, "takeoff-total", "</strong>");
+    let total = testid_text(&html, "takeoff-total", "</span>");
     assert!(total.contains("25.900 m"), "{total}");
     assert!(
         total.contains("25\u{2009}900\u{2009}000 \u{b5}m"),
         "{total}"
     );
     let unresolved = testid_text(&html, "takeoff-unresolved", "</span>");
-    assert!(unresolved.starts_with('2') && unresolved.contains("exclus du total"));
-    let stock = testid_text(&html, "takeoff-stock", "</strong>");
+    assert_eq!(unresolved, "2");
+    assert!(html.contains("exclus du total"));
+    let stock = testid_text(&html, "takeoff-stock", "</span>");
     assert_eq!(stock, "1 \u{d7} 30.000 m (CAT-2026-01)");
 }
 
@@ -517,7 +518,7 @@ fn drawer_refuses_a_total_above_the_exact_cap() {
     let mut s = synthetic_snapshot().summary;
     s.total_required_resolved_um = None;
     let html = command_center(s);
-    let total = testid_text(&html, "takeoff-total", "</strong>");
+    let total = testid_text(&html, "takeoff-total", "</span>");
     assert!(total.contains("D\u{c9}PASSEMENT"), "{total}");
     // No length is shown, rounded or otherwise.
     assert!(!total.contains('.') && !total.contains(" m"), "{total}");
@@ -603,4 +604,27 @@ fn title_bar_shows_the_project_folder_name_with_the_full_path_as_tooltip() {
     let name = testid_text(&html, "project-name", "</span>");
     assert_eq!(name.trim(), "Salle517.cablepath");
     assert!(html.contains(r#"title="C:\Users\td\Projets\Salle517.cablepath""#));
+}
+
+// ---- Canvas model additions (append only) ----
+
+#[test]
+fn kpi_ribbon_and_donut_show_the_core_counts() {
+    let html = command_center(synthetic_snapshot().summary);
+    assert_eq!(testid_text(&html, "kpi-routes", "</span>"), "3");
+    assert_eq!(testid_text(&html, "kpi-resolved", "</span>"), "1");
+    assert_eq!(testid_text(&html, "donut-resolved", "</span>"), "1");
+    assert_eq!(testid_text(&html, "donut-unresolved", "</span>"), "2");
+    assert!(html.contains("Distribution des statuts"));
+}
+
+#[test]
+fn footer_pills_never_invent_a_zoom_or_coordinates() {
+    let html = command_center(synthetic_snapshot().summary);
+    assert!(testid_text(&html, "pill-units", "</span>").starts_with("Unit\u{e9}s : "));
+    for id in ["pill-zoom", "pill-coords"] {
+        let t = testid_text(&html, id, "</span>");
+        assert!(t.ends_with('\u{2014}'), "{id}: {t}");
+        assert!(!t.chars().any(|c| c.is_ascii_digit()), "{id}: {t}");
+    }
 }

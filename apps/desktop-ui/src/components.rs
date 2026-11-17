@@ -412,7 +412,85 @@ pub fn RouteStrip(result: CalculationResultDto) -> impl IntoView {
     }
 }
 
-/// Bottom takeoff drawer: core totals for the whole project.
+/// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
+/// count; the UI adds nothing.
+#[component]
+pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) -> impl IntoView {
+    let Some(s) = summary else {
+        return view! { <section class="kpi-grid" aria-label="Indicateurs"></section> }.into_any();
+    };
+    let total = match (s.resolved_count, s.total_required_resolved_um) {
+        (0, _) => view! { <span class="value muted">"\u{2014}"</span> }.into_any(),
+        (_, Some(t)) => view! { <span class="value mono" data-testid="takeoff-total">{move || format_length(t, units.get())}</span> }.into_any(),
+        (_, None) => view! { <span class="value unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</span> }.into_any(),
+    };
+    let stock = if s.stock.is_empty() {
+        "\u{2014}".to_string()
+    } else {
+        s.stock
+            .iter()
+            .map(|l| {
+                format!(
+                    "{} \u{d7} {} ({})",
+                    l.count,
+                    format_metres(l.length_um),
+                    l.catalog_revision
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ")
+    };
+    let unresolved = s.unresolved_route_ids.len();
+    view! {
+        <section class="kpi-grid" aria-label="Indicateurs">
+            <div class="kpi-card total"><span class="label">"C\u{e2}bles"</span><span class="value" data-testid="kpi-routes">{s.route_count}</span></div>
+            <div class="kpi-card verified"><span class="label">"R\u{e9}solus"</span><span class="value" data-testid="kpi-resolved">{s.resolved_count}</span></div>
+            <div class="kpi-card blocked">
+                <span class="label">"Non r\u{e9}solus"</span>
+                <span class="value" data-testid="takeoff-unresolved">{unresolved}</span>
+                <span class="hint">"exclus du total"</span>
+            </div>
+            <div class="kpi-card overall wide"><span class="label">"Total requis (r\u{e9}solus)"</span>{total}</div>
+            <div class="kpi-card proposed wide"><span class="label">"Stock requis"</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
+        </section>
+    }
+    .into_any()
+}
+
+/// Canvas-style donut: resolved vs unresolved cable counts (a count ratio
+/// for drawing only; no length is involved).
+#[component]
+pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
+    const R: f64 = 34.0;
+    let circ = 2.0 * std::f64::consts::PI * R;
+    let total = resolved + unresolved;
+    let arc = |n: u32| {
+        if total == 0 {
+            0.0
+        } else {
+            circ * f64::from(n) / f64::from(total)
+        }
+    };
+    let (ok, bad) = (arc(resolved), arc(unresolved));
+    view! {
+        <section class="pane-section donut-panel" aria-label="Distribution des statuts">
+            <h2 class="pane-title">"Distribution des statuts"</h2>
+            <div class="chart-container">
+                <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} r\u{e9}solus, {unresolved} non r\u{e9}solus")>
+                    <circle class="donut-circle track" cx="50" cy="50" r="34"></circle>
+                    <circle class="donut-circle ok" cx="50" cy="50" r="34" stroke-dasharray=format!("{ok:.1} {circ:.1}") stroke-dashoffset="0"></circle>
+                    <circle class="donut-circle bad" cx="50" cy="50" r="34" stroke-dasharray=format!("{bad:.1} {circ:.1}") stroke-dashoffset=format!("{:.1}", -ok)></circle>
+                </svg>
+                <ul class="legend">
+                    <li class="legend-item"><span><span class="legend-indicator ok"></span>"R\u{e9}solus"</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
+                    <li class="legend-item"><span><span class="legend-indicator bad"></span>"Non r\u{e9}solus"</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
+                </ul>
+            </div>
+        </section>
+    }
+}
+
+/// Bottom takeoff drawer: per-cable bordereau, footer controls and exports.
 #[component]
 pub fn TakeoffDrawer(
     summary: Option<TakeoffSummaryDto>,
@@ -421,30 +499,6 @@ pub fn TakeoffDrawer(
     open: RwSignal<bool>,
     on_select: Callback<String>,
 ) -> impl IntoView {
-    let stats = summary.clone().map(|s| {
-        let total = match (s.resolved_count, s.total_required_resolved_um) {
-            (0, _) => view! { <strong class="muted">"\u{2014}"</strong> }.into_any(),
-            (_, Some(t)) => view! { <strong class="mono accent" data-testid="takeoff-total">{move || format_length(t, units.get())}</strong> }.into_any(),
-            (_, None) => view! { <strong class="unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</strong> }.into_any(),
-        };
-        let stock = if s.stock.is_empty() {
-            "\u{2014}".to_string()
-        } else {
-            s.stock
-                .iter()
-                .map(|l| format!("{} \u{d7} {} ({})", l.count, format_metres(l.length_um), l.catalog_revision))
-                .collect::<Vec<_>>()
-                .join(" \u{b7} ")
-        };
-        let unresolved = s.unresolved_route_ids.len();
-        view! {
-            <span>"Bordereau : "<strong>{s.route_count}" c\u{e2}bles"</strong></span>
-            <span class="chip ok">{s.resolved_count}" r\u{e9}solus"</span>
-            {(unresolved > 0).then(|| view! { <span class="chip bad" data-testid="takeoff-unresolved">{unresolved}" non r\u{e9}solus, exclus du total"</span> })}
-            <span>"Total requis : "{total}</span>
-            <span>"Stock requis : "<strong class="mono" data-testid="takeoff-stock">{stock}</strong></span>
-        }
-    });
     let margins = summary.map(|s| s.margins).unwrap_or_default();
     let rows = entries
         .into_iter()
@@ -478,7 +532,9 @@ pub fn TakeoffDrawer(
                 <button type="button" class="drawer-toggle" aria-expanded=move || if open.get() { "true" } else { "false" } on:click=move |_| open.update(|o| *o = !*o)>
                     {move || if open.get() { "\u{25be} Tiroir takeoff" } else { "\u{25b4} Tiroir takeoff" }}
                 </button>
-                {stats}
+                <span class="ctrl-pill" data-testid="pill-units">{move || format!("Unit\u{e9}s : {}", units.get().label())}</span>
+                <span class="ctrl-pill muted" data-testid="pill-zoom" title="Le plan CAO n'est pas encore construit (M3.1)">"Zoom : \u{2014}"</span>
+                <span class="ctrl-pill muted" data-testid="pill-coords" title="Aucune g\u{e9}om\u{e9}trie r\u{e9}elle tant que l'import DXF n'existe pas (M2.3)">"Coordonn\u{e9}es : \u{2014}"</span>
                 <span class="spacer"></span>
                 <span class="muted small">"Exports :"</span>
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
@@ -718,8 +774,10 @@ pub fn AppView(
             </div>
             {synthetic.then(|| view! { <p class="synthetic-banner" role="note">"SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES"</p> })}
             {error.map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
+            <KpiRibbon summary=summary.clone() units=units.into() />
             <main class="workspace">
                 <aside class="pane left" aria-label="Panneau projet">
+                    {summary.clone().map(|s| view! { <StatusDonut resolved=s.resolved_count unresolved=s.unresolved_route_ids.len() as u32 /> }.into_any())}
                     <RouteList entries=list selected=selected.into() on_select=select filter=Signal::from(search) />
                     <NotBuilt title="Calques CAO (DXF)" note="Import DXF dans l'application : M2.3. Validation sur un vrai plan bloqu\u{e9}e par B1 (\u{e9}chantillon autoris\u{e9})." />
                     <NotBuilt title="Blocs \u{e9}quipements (INSERT)" note="Liste des blocs, poign\u{e9}es CAO et empreinte SHA-256 de l'original : M1.3 et M2.3." />
