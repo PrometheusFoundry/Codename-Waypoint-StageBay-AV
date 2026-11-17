@@ -95,7 +95,7 @@ Exit: representative local imports work; failures are visible; re-import creates
 |---|---|---|---|---|
 | M2.1 | CSV/XLSX pull-sheet import: staging, column-mapping preview, raw values + cell refs | M1.3 | PROPOSED | `csv`, `calamine` are candidates |
 | M2.2 | Re-import diff and transactional, repeatable import runs | M2.1, M1.5 | PROPOSED | |
-| M2.3 | DXF adapter in the app (layers, blocks, attributes, polylines, `$INSUNITS`, handles) on synthetic fixtures | M0.4, M1.3 | PROPOSED | Can start on synthetic fixtures before B1 |
+| M2.3 | DXF adapter in the app (layers, blocks, attributes, polylines, `$INSUNITS`, handles) on synthetic fixtures | M0.4, M1.3 | PARTIALLY VERIFIED | `crates/cad` + plan view and path tracing in the browser demo (2026-11-17); Tauri import command, layer mapping and bulge arcs not built |
 | M2.4 | DXF acceptance on a real authorised drawing | M2.3, B1 | BLOCKED | |
 | M2.5 | Layer/block/attribute mapping UI and exact-tag identity resolution (no fuzzy merge) | M2.3 | PROPOSED | |
 | M2.6 | PDF pull sheets: text/table extraction with review; manual entry for scans | M2.1 | PROPOSED | OCR out of scope for v1 |

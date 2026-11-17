@@ -628,3 +628,68 @@ fn footer_pills_never_invent_a_zoom_or_coordinates() {
         assert!(!t.chars().any(|c| c.is_ascii_digit()), "{id}: {t}");
     }
 }
+
+// ---- DXF plan and tracing (append only) ----
+
+use cablepath_desktop_ui::plan::{PlanInventory, PlanView};
+use cablepath_desktop_ui::plan_demo;
+
+fn equip_snap(plan: &cablepath_cad::Plan, tag: &str) -> String {
+    plan.equipment
+        .iter()
+        .find(|b| b.tag.as_deref() == Some(tag))
+        .unwrap()
+        .snap_id()
+}
+
+#[test]
+fn plan_view_draws_the_drawing_and_offers_tracing() {
+    let plan = plan_demo::venue_plan().unwrap();
+    let dto = plan_demo::plan_dto(&plan);
+    let snaps = dto.snaps.len();
+    let html = view! {
+        <PlanView plan=dto picks=RwSignal::new(Vec::new()) tracing=RwSignal::new(false)
+            traced=Signal::derive(Vec::new) route_layers=vec!["AV-TRAY".to_string()]
+            error=Signal::derive(|| None) on_finish=Callback::new(|_| {}) />
+    }
+    .to_html();
+    assert_eq!(html.matches("data-snap=").count(), snaps);
+    for tag in ["RACK-01", "SPK-L", "SPK-R", "PJ-01"] {
+        assert!(html.contains(&format!(">{tag}<")), "{tag}");
+    }
+    assert!(html.contains("Unit\u{e9}s : mm (INSUNITS 4)"));
+    assert!(html.contains("Chemins suivis : AV-TRAY"));
+    assert!(html.contains("data-testid=\"start-trace\""));
+    // The plan view shows no lengths of its own.
+    assert!(!html.contains(" m<") && !html.contains("\u{b5}m"));
+}
+
+#[test]
+fn traced_demo_routes_are_calculated_by_the_engine() {
+    let plan = plan_demo::venue_plan().unwrap();
+    let mut done = Vec::new();
+    for (a, b) in [
+        ("RACK-01", "SPK-L"),
+        ("RACK-01", "SPK-R"),
+        ("RACK-01", "PJ-01"),
+    ] {
+        let picks = [equip_snap(&plan, a), equip_snap(&plan, b)];
+        done.push(plan_demo::trace_next(&plan, &done, &picks).unwrap());
+    }
+    let l = plan_demo::loaded(&done);
+    let ids: Vec<_> = l.entries.iter().map(|e| e.route_id.as_str()).collect();
+    assert_eq!(ids, ["C-001", "C-002", "C-003"]);
+    assert_eq!(l.summary.resolved_count, 3);
+    // 40 + 40 + 7 m along the synthetic tray network.
+    assert_eq!(l.summary.total_required_resolved_um, Some(87_000_000));
+    assert_eq!(l.entries[0].label, "SYNTHETIC: RACK-01 \u{2192} SPK-L");
+    assert_eq!(plan_demo::traced_paths(&done)[0].points.len(), 5);
+}
+
+#[test]
+fn plan_inventory_lists_layers_and_equipment() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let html = view! { <PlanInventory plan=dto /> }.to_html();
+    assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
+    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
+}
