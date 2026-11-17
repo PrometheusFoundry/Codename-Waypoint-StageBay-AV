@@ -56,11 +56,11 @@ fn saved_demo_reopens_with_identical_results() {
 }
 
 #[test]
-fn stored_routes_are_not_flagged_synthetic_but_keep_their_labels() {
+fn saved_demo_keeps_its_synthetic_flag_and_labels() {
     let tmp = Tmp::new();
-    let stored = save_synthetic_demo(&tmp.project()).unwrap();
-    let summaries = stored.list_routes();
-    assert!(summaries.iter().all(|r| !r.synthetic));
+    save_synthetic_demo(&tmp.project()).unwrap();
+    let summaries = open_project(&tmp.project()).unwrap().list_routes();
+    assert!(summaries.iter().all(|r| r.synthetic));
     assert!(summaries.iter().all(|r| r.label.starts_with("SYNTHETIC")));
 }
 

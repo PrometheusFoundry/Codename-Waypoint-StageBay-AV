@@ -77,3 +77,9 @@ ul, ol { padding-left: 0; list-style: none; margin: 0; }
 .synthetic-banner { margin: 0.5rem 1rem 0; padding: 0.4rem 0.75rem; border: 2px dashed var(--warn); color: var(--warn); font-weight: 800; letter-spacing: 0.05em; text-align: center; }
 .not-resolved { margin: 0.75rem 0 0; font-size: 1.1rem; }
 .unresolved-row { border-left: 4px solid var(--bad); padding-left: 0.5rem; }
+.project-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 1rem 0; }
+.project-toolbar label { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 22rem; }
+.project-toolbar input { flex: 1; padding: 0.35rem 0.5rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
+.project-toolbar button { padding: 0.35rem 0.75rem; background: transparent; color: var(--text); border: 1px solid var(--accent); border-radius: 4px; cursor: pointer; }
+.project-toolbar button:focus-visible, .project-toolbar input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.project-toolbar p { flex-basis: 100%; margin: 0; }

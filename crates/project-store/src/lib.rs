@@ -12,10 +12,11 @@ use rusqlite::{Connection, OpenFlags, Transaction, params};
 use std::path::{Path, PathBuf};
 
 /// Ordered migrations. Append only; never edit a released entry.
-const MIGRATIONS: &[(i64, &str, &str)] = &[(
-    1,
-    "routes, segments, rules, stock catalogs",
-    "
+const MIGRATIONS: &[(i64, &str, &str)] = &[
+    (
+        1,
+        "routes, segments, rules, stock catalogs",
+        "
     CREATE TABLE routes (
         id               TEXT PRIMARY KEY,
         position         INTEGER NOT NULL UNIQUE,
@@ -55,7 +56,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[(
         PRIMARY KEY (route_id, position)
     ) STRICT;
     ",
-)];
+    ),
+    (
+        2,
+        "route provenance: synthetic flag",
+        // Routes saved before v2 have unknown provenance and are not claimed
+        // as synthetic.
+        "ALTER TABLE routes ADD COLUMN synthetic INTEGER NOT NULL DEFAULT 0
+             CHECK (synthetic IN (0, 1));",
+    ),
+];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
 
@@ -66,6 +76,13 @@ pub struct StoredRoute {
     pub route: Route,
     pub rules: Vec<RoutingRule>,
     pub catalog: StockCatalog,
+    /// True when the route is built-in sample data (drives the UI banner).
+    pub synthetic: bool,
+}
+
+/// SQL of one released migration (used by upgrade tests).
+pub fn migration_sql(version: i64) -> Option<&'static str> {
+    MIGRATIONS.iter().find(|m| m.0 == version).map(|m| m.2)
 }
 
 #[derive(Debug)]
@@ -188,21 +205,22 @@ impl ProjectStore {
 
     /// All stored routes, in the order they were saved.
     pub fn load(&self) -> Result<Vec<StoredRoute>, StoreError> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id, label, catalog_revision FROM routes ORDER BY position")?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id, label, catalog_revision, synthetic FROM routes ORDER BY position",
+        )?;
         let heads = stmt
             .query_map([], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
+                    row.get::<_, bool>(3)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         heads
             .into_iter()
-            .map(|(id, label, revision)| {
+            .map(|(id, label, revision, synthetic)| {
                 Ok(StoredRoute {
                     label,
                     rules: self.load_rules(&id)?,
@@ -210,6 +228,7 @@ impl ProjectStore {
                         revision,
                         lengths: self.load_catalog(&id)?,
                     },
+                    synthetic,
                     route: Route {
                         segments: self.load_segments(&id)?,
                         id,
@@ -318,8 +337,9 @@ fn current_version(conn: &Connection) -> Result<i64, StoreError> {
 fn insert_route(tx: &Transaction, pos: i64, r: &StoredRoute) -> Result<(), StoreError> {
     let route_id = &r.route.id;
     tx.execute(
-        "INSERT INTO routes (id, position, label, catalog_revision) VALUES (?1, ?2, ?3, ?4)",
-        params![route_id, pos, r.label, r.catalog.revision],
+        "INSERT INTO routes (id, position, label, catalog_revision, synthetic)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![route_id, pos, r.label, r.catalog.revision, r.synthetic],
     )?;
     for (i, s) in r.route.segments.iter().enumerate() {
         let (um, reason) = match &s.status {
