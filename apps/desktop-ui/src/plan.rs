@@ -228,3 +228,45 @@ pub fn PlanInventory(plan: PlanDto) -> impl IntoView {
         </section>
     }
 }
+
+/// Desktop toolbar for drawings: a DXF path plus Open / Demo drawing, and
+/// Undo last cable / Close while a drawing is open. The path is a plain text
+/// field; the core checks it (absolute path to a `.dxf`, read only).
+#[component]
+pub fn PlanToolbar(
+    path: RwSignal<String>,
+    open: Signal<bool>,
+    can_undo: Signal<bool>,
+    busy: Signal<bool>,
+    /// Shown here only while no drawing is open (the plan view shows it
+    /// otherwise).
+    error: Signal<Option<String>>,
+    on_open_dxf: Callback<String>,
+    on_demo: Callback<()>,
+    on_undo: Callback<()>,
+    on_close: Callback<()>,
+) -> impl IntoView {
+    view! {
+        <section aria-label="Plan" class="project-toolbar plan-toolbar">
+            <label>
+                <span class="eyebrow">"Plan (.dxf)"</span>
+                <input type="text" class="mono" data-testid="dxf-path"
+                    placeholder="C:\\Plans\\Salle517.dxf"
+                    prop:value=move || path.get()
+                    on:input=move |ev| path.set(event_target_value(&ev)) />
+            </label>
+            <button type="button" data-testid="open-dxf" disabled=move || busy.get()
+                on:click=move |_| on_open_dxf.run(path.get_untracked())>"Ouvrir le DXF"</button>
+            <button type="button" data-testid="open-demo-plan" disabled=move || busy.get()
+                on:click=move |_| on_demo.run(())>"Plan de d\u{e9}mo"</button>
+            {move || open.get().then(|| view! {
+                <button type="button" data-testid="undo-route" disabled=move || busy.get() || !can_undo.get()
+                    on:click=move |_| on_undo.run(())>"Retirer le dernier c\u{e2}ble"</button>
+                <button type="button" data-testid="close-plan" disabled=move || busy.get()
+                    on:click=move |_| on_close.run(())>"Fermer le plan"</button>
+            })}
+            {move || (!open.get()).then(|| error.get()).flatten()
+                .map(|e| view! { <p role="alert" class="blockers" data-testid="plan-error">{e}</p> })}
+        </section>
+    }
+}
