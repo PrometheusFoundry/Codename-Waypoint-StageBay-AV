@@ -1,0 +1,612 @@
+//! DXF plan adapter (ADR-0001, option D: DXF exported from AutoCAD).
+//!
+//! Pure: it reads DXF bytes it is given and never touches the file system or
+//! the network. Coordinates stay in drawing units (`f64`, as DXF stores them)
+//! for display. Cable lengths leave this crate only as integer micrometres,
+//! and only when `$INSUNITS` names a unit with an exact micrometre factor;
+//! otherwise every traced leg is unresolved. Nothing is guessed.
+//!
+//! Not supported yet (reported, never measured): splines, arcs from bulges
+//! inside a traced span, block/OCS transforms, paper space, xrefs, DWG.
+
+use cablepath_domain::{Length, Route, RouteSegment, SegmentStatus, SourceRef};
+use dxf::Drawing;
+use dxf::entities::EntityType;
+use dxf::enums::{AcadVersion, Units};
+
+pub const PARSER: &str = "dxf 0.6.2";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pt {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// A measurable polyline or line in model space, in drawing units.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlanPath {
+    pub handle: String,
+    pub layer: String,
+    pub points: Vec<Pt>,
+    /// `bulges[i]` belongs to the span from `points[i]` to `points[i + 1]`.
+    pub bulges: Vec<f64>,
+    pub closed: bool,
+}
+
+/// A block reference (equipment), with its attributes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlanBlock {
+    pub handle: String,
+    pub layer: String,
+    pub block: String,
+    pub tag: Option<String>,
+    pub attributes: Vec<(String, String)>,
+    pub at: Pt,
+}
+
+impl PlanBlock {
+    pub fn snap_id(&self) -> String {
+        format!("b:{}", self.handle)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlanText {
+    pub layer: String,
+    pub text: String,
+    pub at: Pt,
+    pub height: f64,
+}
+
+/// An entity that is drawn but cannot be traced or measured, by handle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Unsupported {
+    pub handle: String,
+    pub layer: String,
+    pub kind: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan {
+    pub file_name: String,
+    pub dxf_version: String,
+    /// Raw `$INSUNITS`; `None` before R2000 (the header has no such value).
+    pub insunits_raw: Option<i32>,
+    /// Exact micrometres per drawing unit, when the unit is known.
+    pub um_per_unit: Option<i64>,
+    pub layers: Vec<String>,
+    pub paths: Vec<PlanPath>,
+    pub equipment: Vec<PlanBlock>,
+    pub texts: Vec<PlanText>,
+    pub unsupported: Vec<Unsupported>,
+    /// (min, max) over paths, equipment and texts; zero box when empty.
+    pub extents: (Pt, Pt),
+}
+
+/// A point the user can click while tracing: a path vertex or a block.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SnapPoint {
+    /// `v:<handle>:<index>` or `b:<handle>`.
+    pub id: String,
+    pub at: Pt,
+    pub layer: String,
+    /// Equipment tag, for block snap points.
+    pub tag: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CadError {
+    Parse(String),
+    TooFewPoints,
+    UnknownSnapPoint(String),
+}
+
+impl std::fmt::Display for CadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            CadError::Parse(m) => write!(f, "DXF illisible (détail : {m})"),
+            CadError::TooFewPoints => write!(f, "un parcours demande au moins deux points"),
+            CadError::UnknownSnapPoint(id) => write!(f, "point d'accroche inconnu : {id}"),
+        }
+    }
+}
+
+impl std::error::Error for CadError {}
+
+/// Exact micrometres per unit. Units without an exact integer factor (US
+/// survey feet, astronomical units, ...) stay unknown.
+fn um_per_unit(u: Units) -> Option<i64> {
+    Some(match u {
+        Units::Millimeters => 1_000,
+        Units::Centimeters => 10_000,
+        Units::Decimeters => 100_000,
+        Units::Meters => 1_000_000,
+        Units::Inches => 25_400,
+        Units::Feet => 304_800,
+        Units::Yards => 914_400,
+        _ => return None,
+    })
+}
+
+fn has_insunits(v: AcadVersion) -> bool {
+    !matches!(
+        v,
+        AcadVersion::Version_1_0
+            | AcadVersion::Version_1_2
+            | AcadVersion::Version_1_40
+            | AcadVersion::Version_2_05
+            | AcadVersion::Version_2_10
+            | AcadVersion::Version_2_21
+            | AcadVersion::Version_2_22
+            | AcadVersion::Version_2_5
+            | AcadVersion::Version_2_6
+            | AcadVersion::R9
+            | AcadVersion::R10
+            | AcadVersion::R11
+            | AcadVersion::R12
+            | AcadVersion::R13
+            | AcadVersion::R14
+    )
+}
+
+fn finite(p: Pt) -> bool {
+    p.x.is_finite() && p.y.is_finite()
+}
+
+/// Read a DXF (ASCII) from bytes. Model-space LINE, LWPOLYLINE and simple
+/// POLYLINE become paths; INSERTs become equipment; TEXT is kept for display.
+pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
+    let drawing = Drawing::load(&mut &bytes[..]).map_err(|e| CadError::Parse(e.to_string()))?;
+    let version = drawing.header.version;
+    let (insunits_raw, um) = if has_insunits(version) {
+        let u = drawing.header.default_drawing_units;
+        (Some(u as i32), um_per_unit(u))
+    } else {
+        (None, None)
+    };
+    let mut layers: Vec<String> = drawing.layers().map(|l| l.name.clone()).collect();
+    layers.sort();
+
+    let mut paths = Vec::new();
+    let mut equipment = Vec::new();
+    let mut texts = Vec::new();
+    let mut unsupported = Vec::new();
+    for e in drawing.entities() {
+        let handle = format!("{:X}", e.common.handle.0);
+        let layer = e.common.layer.clone();
+        let skip = |kind: &str, unsupported: &mut Vec<Unsupported>| {
+            unsupported.push(Unsupported {
+                handle: handle.clone(),
+                layer: layer.clone(),
+                kind: kind.to_string(),
+            })
+        };
+        if e.common.is_in_paper_space {
+            skip("paper space", &mut unsupported);
+            continue;
+        }
+        let path = |points: Vec<Pt>, bulges: Vec<f64>, closed: bool| PlanPath {
+            handle: handle.clone(),
+            layer: layer.clone(),
+            points,
+            bulges,
+            closed,
+        };
+        match &e.specific {
+            EntityType::Line(l) => paths.push(path(
+                vec![
+                    Pt {
+                        x: l.p1.x,
+                        y: l.p1.y,
+                    },
+                    Pt {
+                        x: l.p2.x,
+                        y: l.p2.y,
+                    },
+                ],
+                vec![0.0],
+                false,
+            )),
+            EntityType::LwPolyline(p) => paths.push(path(
+                p.vertices.iter().map(|v| Pt { x: v.x, y: v.y }).collect(),
+                p.vertices.iter().map(|v| v.bulge).collect(),
+                p.is_closed(),
+            )),
+            EntityType::Polyline(p)
+                if !(p.is_3d_polygon_mesh()
+                    || p.is_polyface_mesh()
+                    || p.curve_fit_vertices_added()
+                    || p.spline_fit_vertices_added()) =>
+            {
+                let vs: Vec<_> = p.vertices().collect();
+                paths.push(path(
+                    vs.iter()
+                        .map(|v| Pt {
+                            x: v.location.x,
+                            y: v.location.y,
+                        })
+                        .collect(),
+                    vs.iter().map(|v| v.bulge).collect(),
+                    p.is_closed(),
+                ))
+            }
+            EntityType::Insert(ins) => {
+                let attributes: Vec<(String, String)> = ins
+                    .attributes()
+                    .map(|a| (a.attribute_tag.clone(), a.value.clone()))
+                    .collect();
+                let tag = attributes
+                    .iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case("TAG"))
+                    .map(|(_, v)| v.clone());
+                equipment.push(PlanBlock {
+                    handle: handle.clone(),
+                    layer: layer.clone(),
+                    block: ins.name.clone(),
+                    tag,
+                    attributes,
+                    at: Pt {
+                        x: ins.location.x,
+                        y: ins.location.y,
+                    },
+                })
+            }
+            EntityType::Text(t) => texts.push(PlanText {
+                layer: layer.clone(),
+                text: t.value.clone(),
+                at: Pt {
+                    x: t.location.x,
+                    y: t.location.y,
+                },
+                height: t.text_height,
+            }),
+            other => {
+                let kind = format!("{other:?}");
+                let kind = kind
+                    .split(['(', ' ', '{'])
+                    .next()
+                    .unwrap_or("?")
+                    .to_string();
+                skip(&kind, &mut unsupported);
+            }
+        }
+    }
+    // Non-finite geometry never becomes a path.
+    paths.retain(|p| {
+        let ok = p.points.iter().all(|&q| finite(q)) && p.bulges.iter().all(|b| b.is_finite());
+        if !ok {
+            unsupported.push(Unsupported {
+                handle: p.handle.clone(),
+                layer: p.layer.clone(),
+                kind: "non-finite geometry".into(),
+            });
+        }
+        ok && p.points.len() >= 2
+    });
+    equipment.retain(|b| finite(b.at));
+    texts.retain(|t| finite(t.at));
+
+    let all = paths
+        .iter()
+        .flat_map(|p| p.points.iter().copied())
+        .chain(equipment.iter().map(|b| b.at))
+        .chain(texts.iter().map(|t| t.at));
+    let mut ext: Option<(Pt, Pt)> = None;
+    for q in all {
+        ext = Some(match ext {
+            None => (q, q),
+            Some((lo, hi)) => (
+                Pt {
+                    x: lo.x.min(q.x),
+                    y: lo.y.min(q.y),
+                },
+                Pt {
+                    x: hi.x.max(q.x),
+                    y: hi.y.max(q.y),
+                },
+            ),
+        });
+    }
+    let zero = Pt { x: 0.0, y: 0.0 };
+    Ok(Plan {
+        file_name: file_name.to_string(),
+        dxf_version: format!("{version:?}"),
+        insunits_raw,
+        um_per_unit: um,
+        layers,
+        paths,
+        equipment,
+        texts,
+        unsupported,
+        extents: ext.unwrap_or((zero, zero)),
+    })
+}
+
+impl Plan {
+    /// Every clickable point: equipment first, then path vertices. (The plan
+    /// view draws equipment on top so a click on equipment picks it.)
+    pub fn snap_points(&self) -> Vec<SnapPoint> {
+        let blocks = self.equipment.iter().map(|b| SnapPoint {
+            id: b.snap_id(),
+            at: b.at,
+            layer: b.layer.clone(),
+            tag: b.tag.clone(),
+        });
+        let vertices = self.paths.iter().flat_map(|p| {
+            p.points.iter().enumerate().map(move |(i, &at)| SnapPoint {
+                id: format!("v:{}:{i}", p.handle),
+                at,
+                layer: p.layer.clone(),
+                tag: None,
+            })
+        });
+        blocks.chain(vertices).collect()
+    }
+}
+
+/// A cable path traced on the plan, ready for the calculation engine.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TracedRoute {
+    pub route: Route,
+    /// `FROM → TO` from equipment tags when both ends are equipment.
+    pub label: String,
+    /// Where to draw it: the picks, with the path vertices walked in between.
+    pub polyline: Vec<Pt>,
+}
+
+fn dist(a: Pt, b: Pt) -> f64 {
+    (b.x - a.x).hypot(b.y - a.y)
+}
+
+/// Drawing units to micrometres, rounded to the nearest micrometre (half away
+/// from zero). DXF coordinates are binary floats, so this is the one place a
+/// rounding happens; it is recorded in each leg's source text.
+fn to_um(du: f64, um_per_unit: i64) -> Option<i64> {
+    let um = (du * um_per_unit as f64).round();
+    (um.is_finite() && um >= 0.0 && um <= cablepath_domain::MAX_EXACT_UM as f64)
+        .then_some(um as i64)
+}
+
+/// The tray network: every path vertex is a node (vertices at exactly the
+/// same coordinates are one node), every span an edge.
+struct Network {
+    nodes: Vec<Pt>,
+    /// (to, length in drawing units, is_arc, path handle)
+    edges: Vec<Vec<(usize, f64, bool, String)>>,
+}
+
+impl Network {
+    fn new(plan: &Plan, route_layers: &[&str]) -> Self {
+        let mut net = Network {
+            nodes: Vec::new(),
+            edges: Vec::new(),
+        };
+        let on_route_layer = |l: &str| route_layers.iter().any(|r| r.eq_ignore_ascii_case(l));
+        for p in plan.paths.iter().filter(|p| on_route_layer(&p.layer)) {
+            let n = p.points.len();
+            let spans = if p.closed { n } else { n - 1 };
+            for k in 0..spans {
+                let (a, b) = (p.points[k], p.points[(k + 1) % n]);
+                let arc = p.bulges.get(k).copied().unwrap_or(0.0) != 0.0;
+                let (ia, ib) = (net.node(a), net.node(b));
+                if ia != ib {
+                    let len = dist(a, b);
+                    net.edges[ia].push((ib, len, arc, p.handle.clone()));
+                    net.edges[ib].push((ia, len, arc, p.handle.clone()));
+                }
+            }
+        }
+        net
+    }
+
+    fn node(&mut self, q: Pt) -> usize {
+        match self.nodes.iter().position(|&n| n == q) {
+            Some(i) => i,
+            None => {
+                self.nodes.push(q);
+                self.edges.push(Vec::new());
+                self.nodes.len() - 1
+            }
+        }
+    }
+
+    /// Shortest path (Dijkstra, deterministic ties) between two points that
+    /// are both on the network: (length, uses an arc, nodes, path handles).
+    fn shortest(&self, a: Pt, b: Pt) -> Option<(f64, bool, Vec<usize>, Vec<String>)> {
+        let start = self.nodes.iter().position(|&n| n == a)?;
+        let goal = self.nodes.iter().position(|&n| n == b)?;
+        let n = self.nodes.len();
+        let mut best = vec![f64::INFINITY; n];
+        let mut prev: Vec<Option<(usize, bool, String)>> = vec![None; n];
+        let mut done = vec![false; n];
+        best[start] = 0.0;
+        loop {
+            let u = (0..n)
+                .filter(|&i| !done[i] && best[i].is_finite())
+                .min_by(|&i, &j| best[i].total_cmp(&best[j]).then(i.cmp(&j)))?;
+            if u == goal {
+                break;
+            }
+            done[u] = true;
+            for (v, len, arc, handle) in &self.edges[u] {
+                let d = best[u] + len;
+                if d < best[*v] {
+                    best[*v] = d;
+                    prev[*v] = Some((u, *arc, handle.clone()));
+                }
+            }
+        }
+        let mut nodes = vec![goal];
+        let mut handles: Vec<String> = Vec::new();
+        let mut arc = false;
+        let mut cur = goal;
+        while let Some((p, is_arc, h)) = &prev[cur] {
+            arc |= *is_arc;
+            if handles.last() != Some(h) {
+                handles.push(h.clone());
+            }
+            nodes.push(*p);
+            cur = *p;
+        }
+        nodes.reverse();
+        handles.reverse();
+        Some((best[goal], arc, nodes, handles))
+    }
+}
+
+/// Trace a cable path through picked snap points. Between consecutive picks
+/// the path follows the tray network (the lines and polylines on
+/// `route_layers`, joined where vertices coincide) by its shortest route;
+/// picks the network does not connect are joined by a straight line.
+/// Coincident picks add nothing.
+pub fn trace_route(
+    plan: &Plan,
+    route_id: &str,
+    picks: &[String],
+    route_layers: &[&str],
+) -> Result<TracedRoute, CadError> {
+    if picks.len() < 2 {
+        return Err(CadError::TooFewPoints);
+    }
+    let snaps = plan.snap_points();
+    let points: Vec<&SnapPoint> = picks
+        .iter()
+        .map(|id| {
+            snaps
+                .iter()
+                .find(|s| &s.id == id)
+                .ok_or_else(|| CadError::UnknownSnapPoint(id.clone()))
+        })
+        .collect::<Result<_, _>>()?;
+    let net = Network::new(plan, route_layers);
+
+    let mut segments = Vec::new();
+    let mut polyline = vec![points[0].at];
+    for (n, w) in points.windows(2).enumerate() {
+        let (a, b) = (w[0], w[1]);
+        if a.at == b.at {
+            continue;
+        }
+        let (du, how, arc) = match net.shortest(a.at, b.at) {
+            Some((len, arc, nodes, handles)) => {
+                polyline.extend(nodes[1..].iter().map(|&i| net.nodes[i]));
+                (len, format!("chemin {}", handles.join(" + ")), arc)
+            }
+            None => {
+                polyline.push(b.at);
+                (dist(a.at, b.at), "ligne directe".to_string(), false)
+            }
+        };
+        let source = SourceRef(format!(
+            "{}#{} \u{2192} {} : {how}",
+            plan.file_name, a.id, b.id
+        ));
+        let status = match (plan.um_per_unit, arc) {
+            (_, true) => SegmentStatus::Unresolved {
+                reason: "arc (bulge) sur le chemin : pas encore mesuré".into(),
+            },
+            (None, _) => SegmentStatus::Unresolved {
+                reason: "unités du dessin inconnues ($INSUNITS) : à confirmer".into(),
+            },
+            (Some(f), _) => match to_um(du, f) {
+                Some(um) => SegmentStatus::Measured(Length::from_um(um)),
+                None => SegmentStatus::Unresolved {
+                    reason: "longueur hors plage exacte".into(),
+                },
+            },
+        };
+        segments.push(RouteSegment {
+            id: format!("L{}", n + 1),
+            source,
+            status,
+        });
+    }
+    let tag = |s: &SnapPoint| s.tag.clone();
+    let label = match (tag(points[0]), tag(points[points.len() - 1])) {
+        (Some(a), Some(b)) => format!("{a} \u{2192} {b}"),
+        _ => format!("Parcours {route_id}"),
+    };
+    Ok(TracedRoute {
+        route: Route {
+            id: route_id.to_string(),
+            segments,
+        },
+        label,
+        polyline,
+    })
+}
+
+fn xy(p: Pt) -> [f64; 2] {
+    [p.x, p.y]
+}
+
+/// The plan for display (no lengths in it).
+pub fn plan_dto(plan: &Plan) -> cablepath_app_dto::PlanDto {
+    use cablepath_app_dto::*;
+    let units_label = match (plan.insunits_raw, plan.um_per_unit) {
+        (Some(raw), Some(um)) => {
+            let name = match um {
+                1_000 => "mm",
+                10_000 => "cm",
+                100_000 => "dm",
+                1_000_000 => "m",
+                25_400 => "in",
+                304_800 => "ft",
+                914_400 => "yd",
+                _ => "?",
+            };
+            format!("{name} (INSUNITS {raw})")
+        }
+        (Some(raw), None) => format!("inconnues (INSUNITS {raw})"),
+        (None, _) => format!("inconnues ({} sans INSUNITS)", plan.dxf_version),
+    };
+    let (lo, hi) = plan.extents;
+    PlanDto {
+        file_name: plan.file_name.clone(),
+        dxf_version: plan.dxf_version.clone(),
+        units_label,
+        units_known: plan.um_per_unit.is_some(),
+        layers: plan.layers.clone(),
+        paths: plan
+            .paths
+            .iter()
+            .map(|p| PlanPathDto {
+                handle: p.handle.clone(),
+                layer: p.layer.clone(),
+                points: p.points.iter().copied().map(xy).collect(),
+                closed: p.closed,
+            })
+            .collect(),
+        equipment: plan
+            .equipment
+            .iter()
+            .map(|b| PlanBlockDto {
+                snap_id: b.snap_id(),
+                block: b.block.clone(),
+                tag: b.tag.clone(),
+                at: xy(b.at),
+            })
+            .collect(),
+        texts: plan
+            .texts
+            .iter()
+            .map(|t| PlanTextDto {
+                text: t.text.clone(),
+                at: xy(t.at),
+                height: t.height,
+            })
+            .collect(),
+        snaps: plan
+            .snap_points()
+            .into_iter()
+            .map(|s| SnapDto {
+                id: s.id,
+                at: xy(s.at),
+                layer: s.layer,
+                tag: s.tag,
+            })
+            .collect(),
+        extents: [lo.x, lo.y, hi.x, hi.y],
+        unsupported_count: plan.unsupported.len() as u32,
+    }
+}

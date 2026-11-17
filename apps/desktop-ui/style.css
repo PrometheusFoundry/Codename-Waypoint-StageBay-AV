@@ -265,3 +265,39 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 @media (prefers-reduced-motion: no-preference) {
   .route-list button, .tabs button, .seg-control button { transition: background 120ms, border-color 120ms, color 120ms; }
 }
+
+/* Plan view (DXF). Stroke widths stay in screen pixels through
+   vector-effect="non-scaling-stroke"; colours come from layer classes. */
+.btn {
+  padding: 0.35rem 0.8rem; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--card); cursor: pointer; font-weight: 500;
+}
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.plan-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.plan-view { display: flex; flex-direction: column; gap: 10px; }
+.plan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.plan-hint {
+  margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.85rem;
+  background: var(--primary-soft); border: 1px solid var(--primary-line); color: var(--primary);
+}
+.plan-svg {
+  width: 100%; height: auto; max-height: 62vh; aspect-ratio: 3 / 2;
+  background: #fbfdff; border: 1px solid var(--border); border-radius: 10px;
+}
+.plan-path { fill: none; stroke: var(--neutral); stroke-width: 1.5; }
+.plan-path.layer-a-wall { stroke: #334155; stroke-width: 3; }
+.plan-path.layer-a-stage { stroke: #7c3aed; stroke-width: 1.5; fill: rgb(124 58 237 / 0.06); }
+.plan-path.layer-av-tray { stroke: #f59e0b; stroke-width: 6; stroke-opacity: 0.45; stroke-linejoin: round; }
+.plan-equip { fill: #ecfdf5; stroke: var(--success); stroke-width: 2; }
+.plan-text { fill: var(--muted); }
+.plan-tag { fill: #065f46; font-weight: 700; }
+.snap { fill: #fff; stroke: var(--neutral); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.snap-equip { fill: var(--success); stroke: #fff; }
+.plan-svg.tracing .snap { cursor: crosshair; stroke: var(--primary); stroke-width: 2; }
+.plan-svg.tracing .snap:hover { fill: var(--primary-line); }
+.snap.picked { fill: var(--primary); stroke: #fff; }
+.traced-path { fill: none; stroke: var(--primary); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.trace-preview { fill: none; stroke: var(--danger); stroke-width: 3; stroke-dasharray: 8 6; }
+.inv-list { display: flex; flex-direction: column; gap: 4px; max-height: 14rem; overflow: auto; }
+.inv-row { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }

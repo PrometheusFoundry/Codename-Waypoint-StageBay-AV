@@ -269,3 +269,62 @@ impl From<&d::CalculationResult> for CalculationResultDto {
         }
     }
 }
+
+// --- CAD plan (display only) ---
+
+/// A drawing for the plan view. Coordinates are drawing units for display
+/// only; the UI never measures with them. Lengths come from the core.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanDto {
+    pub file_name: String,
+    pub dxf_version: String,
+    /// e.g. "mm (INSUNITS 4)" or "inconnues".
+    pub units_label: String,
+    pub units_known: bool,
+    pub layers: Vec<String>,
+    pub paths: Vec<PlanPathDto>,
+    pub equipment: Vec<PlanBlockDto>,
+    pub texts: Vec<PlanTextDto>,
+    pub snaps: Vec<SnapDto>,
+    /// [min_x, min_y, max_x, max_y]
+    pub extents: [f64; 4],
+    pub unsupported_count: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanPathDto {
+    pub handle: String,
+    pub layer: String,
+    pub points: Vec<[f64; 2]>,
+    pub closed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanBlockDto {
+    pub snap_id: String,
+    pub block: String,
+    pub tag: Option<String>,
+    pub at: [f64; 2],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanTextDto {
+    pub text: String,
+    pub at: [f64; 2],
+    pub height: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SnapDto {
+    pub id: String,
+    pub at: [f64; 2],
+    pub layer: String,
+    pub tag: Option<String>,
+}
+
+/// A traced route drawn on the plan: its id and the polyline to draw.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TracedPathDto {
+    pub route_id: String,
+    pub points: Vec<[f64; 2]>,
+}
