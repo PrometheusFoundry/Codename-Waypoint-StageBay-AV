@@ -11,3 +11,4 @@ pub mod plan;
 pub mod plan_demo;
 pub mod shell;
 pub mod takeoff;
+pub mod workspace_state;
