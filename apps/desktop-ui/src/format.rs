@@ -40,6 +40,10 @@ pub enum UnitMode {
     Metres,
     Micrometres,
     Both,
+    /// Imperial feet-inches to 1/16 in (rounded up, see [`format_feet_inches`]).
+    FeetInches,
+    /// Metres and feet-inches side by side.
+    MetresAndFeet,
 }
 
 impl UnitMode {
@@ -48,6 +52,8 @@ impl UnitMode {
             UnitMode::Metres => "m",
             UnitMode::Micrometres => "\u{b5}m",
             UnitMode::Both => "m + \u{b5}m",
+            UnitMode::FeetInches => "ft-in",
+            UnitMode::MetresAndFeet => "m + ft-in",
         }
     }
 }
@@ -58,6 +64,36 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
         UnitMode::Metres => format_metres(um),
         UnitMode::Micrometres => format_um(um),
         UnitMode::Both => format!("{} ({})", format_metres(um), format_um(um)),
+        UnitMode::FeetInches => format_feet_inches(um),
+        UnitMode::MetresAndFeet => format!("{} ({})", format_metres(um), format_feet_inches(um)),
+    }
+}
+
+/// Micrometres in one sixteenth of an inch, doubled to stay an integer:
+/// 1/16 in = 1 587.5 um, so 2 x 1/16 in = 3 175 half-micrometres.
+const HALF_UM_PER_SIXTEENTH: i128 = 3_175;
+
+/// Integer micrometres as feet-inches to 1/16 in, e.g. `131' 2 13/16"`.
+///
+/// Display only, integer arithmetic. The value is rounded **up** (away from
+/// zero) to the next 1/16 in, so a printed length is never shorter than the
+/// engine's exact value (decision 2026-11-18). The exact value stays
+/// available in the metric and micrometre modes.
+pub fn format_feet_inches(um: i64) -> String {
+    let half = 2 * i128::from(um.unsigned_abs());
+    let sixteenths = (half + HALF_UM_PER_SIXTEENTH - 1) / HALF_UM_PER_SIXTEENTH;
+    let (feet, rem) = (sixteenths / 192, sixteenths % 192);
+    let (inches, mut num) = (rem / 16, rem % 16);
+    let mut den = 16;
+    while num != 0 && num % 2 == 0 {
+        num /= 2;
+        den /= 2;
+    }
+    let sign = if um < 0 { "-" } else { "" };
+    if num == 0 {
+        format!("{sign}{feet}' {inches}\"")
+    } else {
+        format!("{sign}{feet}' {inches} {num}/{den}\"")
     }
 }
 
