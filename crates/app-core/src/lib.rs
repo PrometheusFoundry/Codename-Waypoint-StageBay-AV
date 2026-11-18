@@ -8,7 +8,9 @@ use serde::{Serialize, Serializer};
 
 pub use cablepath_app_dto::RouteSummary;
 
+pub mod inventory;
 pub mod plan;
+pub use inventory::InventoryState;
 pub use plan::PlanSession;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +22,8 @@ pub enum AppError {
     Store(String),
     /// A drawing could not be read or a path could not be traced.
     Plan(String),
+    /// The stock inventory could not be read, previewed or applied.
+    Inventory(String),
 }
 
 /// Messages are French: they are shown as-is in the desktop UI. Operating
@@ -32,7 +36,7 @@ impl std::fmt::Display for AppError {
                 f,
                 "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
             ),
-            AppError::Store(m) | AppError::Plan(m) => write!(f, "{m}"),
+            AppError::Store(m) | AppError::Plan(m) | AppError::Inventory(m) => write!(f, "{m}"),
         }
     }
 }
@@ -194,6 +198,8 @@ impl ProjectSource for SyntheticProject {
                 synthetic: true,
                 from: None,
                 to: None,
+                cable_type: None,
+                connector: None,
             })
             .collect()
     }
@@ -304,6 +310,8 @@ impl ProjectSource for StoreProject {
                 synthetic: r.synthetic,
                 from: None,
                 to: None,
+                cable_type: None,
+                connector: None,
             })
             .collect()
     }

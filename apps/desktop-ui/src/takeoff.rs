@@ -162,6 +162,12 @@ pub fn TakeoffTable(
                 !row_visible(f, &q, ok, &haystack)
             };
             let click_id = id.clone();
+            let cable_type = e.cable_type.clone().unwrap_or_else(dash);
+            let cable_title = match (&e.cable_type, &e.connector) {
+                (Some(t), Some(c)) => format!("{t} \u{b7} connecteur {c}"),
+                (Some(t), None) => t.clone(),
+                _ => "Type de c\u{e2}ble : non choisi (catalogue par d\u{e9}faut)".to_string(),
+            };
             let from = e.from.clone().unwrap_or_else(dash);
             let to = e.to.clone().unwrap_or_else(dash);
             let len = move |um: Option<i64>| match (ok, um) {
@@ -176,7 +182,7 @@ pub fn TakeoffTable(
                     <td class="mono">
                         <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
                     </td>
-                    <td class="muted" title="Type de c\u{e2}ble : \u{e0} venir (M1.4)">{dash()}</td>
+                    <td class="mono" data-col="cable-type" title=cable_title>{cable_type}</td>
                     <td class="mono" data-col="from">{from}</td>
                     <td class="mono" data-col="to">{to}</td>
                     <td class=num_class data-col="measured">{move || len(measured)}</td>
@@ -201,7 +207,7 @@ pub fn TakeoffTable(
             <thead><tr>
                 <th class="chk"><input type="checkbox" disabled=true aria-label="Tout s\u{e9}lectionner" /></th>
                 <th>"#"</th>
-                <th>"Type de c\u{e2}ble"{soon()}</th>
+                <th>"Type de c\u{e2}ble"</th>
                 <th>"De"</th>
                 <th>"\u{c0}"</th>
                 <th class="num">"Longueur mesur\u{e9}e"</th>

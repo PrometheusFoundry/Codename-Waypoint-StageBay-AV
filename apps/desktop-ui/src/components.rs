@@ -21,6 +21,10 @@ pub struct RouteEntry {
     /// TAG of the first and last point, when the core knows them.
     pub from: Option<String>,
     pub to: Option<String>,
+    /// Cable family chosen for the route and its connector (from the
+    /// applied stock inventory), when set.
+    pub cable_type: Option<String>,
+    pub connector: Option<String>,
     pub result: CalculationResultDto,
 }
 
@@ -179,6 +183,8 @@ pub fn loaded_from_snapshot(
             label: summary.label,
             from: summary.from,
             to: summary.to,
+            cable_type: summary.cable_type,
+            connector: summary.connector,
             result,
         });
     }
@@ -192,5 +198,6 @@ pub fn loaded_from_snapshot(
 pub use crate::app::App;
 pub use crate::details::*;
 pub use crate::inspector::*;
+pub use crate::inventory::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;

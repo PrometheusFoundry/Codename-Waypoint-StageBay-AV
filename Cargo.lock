@@ -292,6 +292,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-cad",
  "cablepath-domain",
+ "cablepath-inventory",
  "cablepath-project-store",
  "serde",
  "serde_json",
@@ -302,6 +303,7 @@ name = "cablepath-app-dto"
 version = "0.1.0"
 dependencies = [
  "cablepath-domain",
+ "cablepath-inventory",
  "serde",
  "serde_json",
 ]
@@ -332,6 +334,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-cad",
  "cablepath-domain",
+ "cablepath-inventory",
  "js-sys",
  "leptos",
  "serde_json",
@@ -343,6 +346,14 @@ dependencies = [
 [[package]]
 name = "cablepath-domain"
 version = "0.1.0"
+
+[[package]]
+name = "cablepath-inventory"
+version = "0.1.0"
+dependencies = [
+ "cablepath-domain",
+ "sha2",
+]
 
 [[package]]
 name = "cablepath-project-store"

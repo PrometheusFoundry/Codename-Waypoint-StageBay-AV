@@ -1,0 +1,12 @@
+[package]
+name = "cablepath-inventory"
+version = "0.1.0"
+edition = "2024"
+description = "Stock inventory adapter: reads the rental-house product export (CSV) into cable families with stock lengths (pure, no I/O)"
+publish = false
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+# SHA-256 of the imported file gives the inventory revision (MIT/Apache-2.0,
+# pure Rust, already in Cargo.lock through another dependency; no network).
+sha2 = "0.10.9"

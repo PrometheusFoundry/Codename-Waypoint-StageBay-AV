@@ -9,6 +9,7 @@ publish = false
 cablepath-domain = { path = "../domain" }
 cablepath-cad = { path = "../cad" }
 cablepath-app-dto = { path = "../app-dto" }
+cablepath-inventory = { path = "../inventory" }
 cablepath-project-store = { path = "../project-store" }
 serde = { version = "1.0.229", features = ["derive"] }
 

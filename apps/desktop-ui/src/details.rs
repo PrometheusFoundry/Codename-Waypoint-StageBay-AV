@@ -22,6 +22,64 @@ fn concept_select(label: &'static str, milestone: &'static str) -> impl IntoView
     }
 }
 
+/// "Type de câble" and "Connecteur" of a route. With an applied inventory the
+/// type is a live select of its families and the connector is read-only (it
+/// comes from the family); without one, both stay disabled "à venir"
+/// controls. Choosing a type only picks which catalog the core uses.
+fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoView + use<> {
+    let route_id = entry.route_id.clone();
+    let current = entry.cable_type.clone();
+    let connector = entry.connector.clone();
+    move || {
+        let Some((ctl, status)) = inventory.and_then(|c| c.status.get().map(|s| (c, s))) else {
+            return view! {
+                {concept_select("Type de c\u{e2}ble", "inventaire des c\u{e2}bles : R\u{e9}glages")}
+                {concept_select("Connecteur", "inventaire des c\u{e2}bles : R\u{e9}glages")}
+            }
+            .into_any();
+        };
+        let known = current
+            .as_ref()
+            .is_none_or(|c| status.families.iter().any(|f| &f.name == c));
+        let mut options = vec![view! {
+            <option value="" selected=current.is_none()>"\u{2014} catalogue par d\u{e9}faut"</option>
+        }
+        .into_any()];
+        for f in &status.families {
+            let sel = current.as_deref() == Some(f.name.as_str());
+            let (value, label) = (f.name.clone(), f.name.clone());
+            options.push(view! { <option value=value selected=sel>{label}</option> }.into_any());
+        }
+        if let (false, Some(c)) = (known, current.clone()) {
+            options.push(
+                view! { <option value=c.clone() selected=true>{format!("{c} (absent de l'inventaire)")}</option> }
+                    .into_any(),
+            );
+        }
+        let rid = route_id.clone();
+        let on_change = move |ev| {
+            let v = event_target_value(&ev);
+            ctl.on_set_type
+                .run((rid.clone(), (!v.is_empty()).then_some(v)));
+        };
+        view! {
+            <div class="rd-row" data-testid="rd-cable-row">
+                <label class="rd-field">
+                    <span class="rd-label">"Type de c\u{e2}ble"</span>
+                    <select aria-label="Type de c\u{e2}ble" data-testid="rd-cable-type"
+                        disabled=move || ctl.busy.get() on:change=on_change>{options}</select>
+                </label>
+            </div>
+            <div class="rd-row" data-testid="rd-connector-row">
+                <span class="rd-label">"Connecteur"</span>
+                <strong class="mono" data-testid="rd-connector">{connector.clone().unwrap_or_else(|| "\u{2014}".to_string())}</strong>
+                <span class="chip mini" title="Le connecteur vient de la famille de l'inventaire">"famille"</span>
+            </div>
+        }
+        .into_any()
+    }
+}
+
 /// One line of the calculation trace: `Some(true)` check, `Some(false)` cross,
 /// `None` neutral (nothing to verify).
 fn trace_line(state: Option<bool>, text: String) -> impl IntoView {
@@ -42,6 +100,9 @@ pub fn RouteDetails(
     units: UnitMode,
     margin_um: Option<i64>,
     tab: RwSignal<InspectorTab>,
+    /// Stock inventory handles (absent: the cable controls stay "à venir").
+    #[prop(default = None)]
+    inventory: Option<InventoryCtl>,
 ) -> impl IntoView {
     let r = entry.result.clone();
     let ok = shows_resolved(&r);
@@ -144,8 +205,7 @@ pub fn RouteDetails(
                 <dt>"Longueur totale"</dt>
                 <dd>{len(r.required_length_um, "rd-total")}</dd>
             </dl>
-            {concept_select("Type de c\u{e2}ble", "catalogue de c\u{e2}bles, M1.4")}
-            {concept_select("Connecteur", "catalogue de c\u{e2}bles, M1.4")}
+            {cable_rows(&entry, inventory)}
             {concept_select("Cheminement", "mappage des calques, M2.5")}
             <div class="rd-row std">
                 <label>
