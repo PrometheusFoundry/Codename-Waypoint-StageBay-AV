@@ -477,14 +477,26 @@ fn snapshot_parse_requires_both_lists() {
 
 use cablepath_app_dto::TakeoffSummaryDto;
 use cablepath_desktop_ui::format::{UnitMode, format_length, format_um};
+use cablepath_desktop_ui::workspace_state::{Section, Selection, Workspace};
 
 fn synthetic_snapshot() -> ProjectSnapshotDto {
     parse_snapshot(include_str!("../fixtures/snapshot.json")).unwrap()
 }
 
+/// The shell on the dashboard (the stat strip lives there only), with the
+/// first route selected so the inspector is mounted.
 fn command_center(summary: TakeoffSummaryDto) -> String {
+    section_html(Section::Dashboard, Some(summary))
+}
+
+fn section_html(section: Section, summary: Option<TakeoffSummaryDto>) -> String {
     let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
-    view! { <AppView entries=entries synthetic=true error=None summary=summary /> }.to_html()
+    let section = RwSignal::new(section);
+    let first = "R-001".to_string();
+    match summary {
+        Some(s) => view! { <AppView entries=entries synthetic=true error=None summary=s section=section initial_selected=first /> }.to_html(),
+        None => view! { <AppView entries=entries synthetic=true error=None section=section /> }.to_html(),
+    }
 }
 
 /// Text of the first element carrying `data-testid=id`, up to its closing tag.
@@ -742,4 +754,104 @@ fn plan_ipc_payloads_use_the_command_argument_names() {
     );
     // A reply without the snapshot is refused, never read as empty.
     assert!(api::parse_plan_state("{\"plan\":null}").is_err());
+}
+
+// ---- Waypoint shell and sections (append only) ----
+
+#[test]
+fn rail_has_six_labelled_sections_and_marks_the_active_one() {
+    let html = section_html(Section::Drawings, None);
+    for label in [
+        "Tableau de bord",
+        "Projets",
+        "Plans",
+        "Takeoff",
+        "Rapports",
+        "R\u{e9}glages",
+    ] {
+        assert!(html.contains(&format!("aria-label=\"{label}\"")), "{label}");
+        assert!(html.contains(&format!("data-tip=\"{label}\"")), "{label}");
+    }
+    assert_eq!(html.matches("aria-current=\"page\"").count(), 1);
+    let at = html.find("aria-current=\"page\"").unwrap();
+    let tag = &html[html[..at].rfind("<button").unwrap()..at];
+    assert!(tag.contains("aria-label=\"Plans\""), "{tag}");
+}
+
+#[test]
+fn stat_strip_is_on_the_dashboard_only() {
+    let drawings = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
+    assert!(!drawings.contains("data-testid=\"kpi-routes\""));
+    let dash = section_html(Section::Dashboard, Some(synthetic_snapshot().summary));
+    assert!(dash.contains("data-testid=\"kpi-routes\""));
+    assert!(dash.contains("Projets r\u{e9}cents") && dash.contains("Aucun dessin ouvert"));
+}
+
+#[test]
+fn status_bar_and_top_bar_show_only_what_is_true() {
+    let html = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
+    assert!(html.contains("Non enregistr\u{e9} \u{b7} en m\u{e9}moire"));
+    assert!(!html.contains(">Enregistr\u{e9}<"));
+    assert_eq!(
+        testid_text(&html, "status-cables", "</span>"),
+        "C\u{e2}bles 1 r\u{e9}solus / 3"
+    );
+    // No drawing is open: no cursor and no zoom are invented.
+    assert!(html.contains("X, Y : "));
+    for id in ["pill-zoom", "pill-coords"] {
+        let t = testid_text(&html, id, "</span>");
+        assert!(!t.contains("100"), "{id}: {t}");
+    }
+}
+
+#[test]
+fn context_panel_follows_the_selection() {
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    // Nothing selected: the cable list shows, no inspector.
+    let none = view! { <AppView entries=entries.clone() synthetic=false error=None /> }.to_html();
+    assert!(
+        none.contains("C\u{e2}bles du projet") && !none.contains("data-testid=\"stock-margin\"")
+    );
+    // An object with no panel wired renders a labelled placeholder.
+    let ws = Workspace::new();
+    ws.selection.set(Selection::Object("b:1".into()));
+    let obj =
+        view! { <AppView entries=entries.clone() synthetic=false error=None ws=ws /> }.to_html();
+    assert!(obj.contains("Objet du dessin"));
+    let panel = Callback::new(|id: String| view! { <p data-testid="obj">{id}</p> }.into_any());
+    let obj =
+        view! { <AppView entries=entries synthetic=false error=None ws=ws object_panel=panel /> }
+            .to_html();
+    assert!(obj.contains("data-testid=\"obj\"") && obj.contains("b:1"));
+}
+
+#[test]
+fn other_sections_are_real_or_labelled_concepts() {
+    let s = Some(synthetic_snapshot().summary);
+    let projects = section_html(Section::Projects, s.clone());
+    assert!(projects.contains("Concept \u{b7} non construit") && projects.contains("Pull sheets"));
+    assert!(projects.contains("Magasin de projets"));
+    let takeoff = section_html(Section::Takeoff, s.clone());
+    assert!(takeoff.contains("data-testid=\"takeoff-full\""));
+    let reports = section_html(Section::Reports, s.clone());
+    assert!(reports.contains("data-testid=\"report-preview\"") && reports.contains("R-001"));
+    for fmt in ["CSV", "XLSX", "PDF"] {
+        let at = reports.find(&format!(">{fmt}<")).expect(fmt);
+        let tag = &reports[reports[..at].rfind("<button").unwrap()..at];
+        assert!(tag.contains("disabled") && tag.contains("M5"), "{fmt}");
+    }
+    let settings = section_html(Section::Settings, s);
+    for unit in ["ft-in", "m + ft-in", "\u{b5}m"] {
+        assert!(settings.contains(&format!(">{unit}<")), "{unit}");
+    }
+    assert!(settings.contains("d\u{e9}cid\u{e9}, moteur \u{e0} venir"));
+}
+
+#[test]
+fn dock_height_is_clamped() {
+    use cablepath_desktop_ui::takeoff::clamp_dock_height;
+    assert_eq!(clamp_dock_height(10.0, 960.0), 120.0);
+    assert_eq!(clamp_dock_height(300.0, 960.0), 300.0);
+    assert_eq!(clamp_dock_height(900.0, 960.0), 576.0);
+    assert_eq!(clamp_dock_height(50.0, 100.0), 120.0);
 }

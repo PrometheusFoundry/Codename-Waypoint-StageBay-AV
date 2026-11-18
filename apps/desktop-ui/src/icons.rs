@@ -62,3 +62,36 @@ pub fn folder() -> impl IntoView {
 pub fn map() -> impl IntoView {
     icon(&["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z", "M9 3v15", "M15 6v15"])
 }
+
+pub fn dashboard() -> impl IntoView {
+    icon(&[
+        "M3 3h7v9H3Z",
+        "M14 3h7v5h-7Z",
+        "M14 12h7v9h-7Z",
+        "M3 16h7v5H3Z",
+    ])
+}
+
+pub fn table() -> impl IntoView {
+    icon(&["M3 5h18v14H3Z", "M3 10h18", "M3 15h18", "M9 5v14"])
+}
+
+pub fn report() -> impl IntoView {
+    icon(&[
+        "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z",
+        "M14 3v6h6",
+        "M8 13h8",
+        "M8 17h5",
+    ])
+}
+
+pub fn sliders() -> impl IntoView {
+    icon(&[
+        "M4 6h10", "M18 6h2", "M4 12h4", "M12 12h8", "M4 18h12", "M20 18h0", "M14 4v4", "M8 10v4",
+        "M16 16v4",
+    ])
+}
+
+pub fn chevron_left() -> impl IntoView {
+    icon(&["m15 18-6-6 6-6"])
+}

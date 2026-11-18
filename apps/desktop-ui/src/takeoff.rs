@@ -83,20 +83,33 @@ pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
     }
 }
 
-/// Bottom takeoff drawer: per-cable bordereau, footer controls and exports.
+/// Smallest and largest-fraction bounds of the dock's table height.
+pub const DOCK_MIN_PX: f64 = 120.0;
+const DOCK_MAX_FRACTION: f64 = 0.6;
+
+/// Clamps a dragged dock height to 120 px .. 60 % of the viewport height
+/// (display geometry only).
+pub fn clamp_dock_height(height: f64, viewport_height: f64) -> f64 {
+    let max = (viewport_height * DOCK_MAX_FRACTION).max(DOCK_MIN_PX);
+    height.clamp(DOCK_MIN_PX, max)
+}
+
+/// The per-cable bordereau table: core values only. Used by the dock, the
+/// Takeoff section and the report preview, so they always agree.
 #[component]
-pub fn TakeoffDrawer(
+pub fn TakeoffTable(
     summary: Option<TakeoffSummaryDto>,
     entries: Vec<RouteEntry>,
     units: Signal<UnitMode>,
-    open: RwSignal<bool>,
     on_select: Callback<String>,
+    #[prop(optional)] selected: Option<Signal<Option<String>>>,
 ) -> impl IntoView {
     let margins = summary.map(|s| s.margins).unwrap_or_default();
     let rows = entries
         .into_iter()
         .map(|e| {
             let id = e.route_id.clone();
+            let id_sel = e.route_id.clone();
             let ok = shows_resolved(&e.result);
             let margin = margins
                 .iter()
@@ -107,9 +120,15 @@ pub fn TakeoffDrawer(
                 StockSelectionDto::Selected { length_um, .. } if ok => Some(*length_um),
                 _ => None,
             };
+            let is_sel = move || {
+                selected.is_some_and(|s| s.with(|v| v.as_deref() == Some(id_sel.as_str())))
+            };
+            let click_id = id.clone();
             view! {
-                <tr on:click=move |_| on_select.run(id.clone())>
-                    <td class="mono">{e.route_id.clone()}</td>
+                <tr class:sel=is_sel on:click=move |_| on_select.run(id.clone())>
+                    <td class="mono">
+                        <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
+                    </td>
                     <td>{e.label.clone()}</td>
                     <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
                     <td class="mono num">{stock.map(format_metres).unwrap_or_else(|| "\u{2014}".into())}</td>
@@ -120,15 +139,82 @@ pub fn TakeoffDrawer(
         })
         .collect_view();
     view! {
+        <table class="table">
+            <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th class="num">"Touret"</th><th class="num">"Marge"</th><th>"Statut"</th></tr></thead>
+            <tbody>{rows}</tbody>
+        </table>
+    }
+    .into_any()
+}
+
+/// Bottom takeoff dock: per-cable bordereau and exports. Collapsible, and
+/// resizable by dragging its top edge (pointer events) or with the arrow keys
+/// on the handle; the height is applied through CSSOM.
+#[component]
+pub fn TakeoffDrawer(
+    summary: Option<TakeoffSummaryDto>,
+    entries: Vec<RouteEntry>,
+    units: Signal<UnitMode>,
+    open: RwSignal<bool>,
+    on_select: Callback<String>,
+    #[prop(optional)] selected: Option<Signal<Option<String>>>,
+) -> impl IntoView {
+    let height = RwSignal::new(220.0_f64);
+    // (pointer y, dock height) when the drag started.
+    let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
+    let viewport = move || {
+        leptos::prelude::window()
+            .inner_height()
+            .ok()
+            .and_then(|v| v.as_f64())
+            .unwrap_or(960.0)
+    };
+    #[cfg(target_arch = "wasm32")]
+    {
+        let mv = window_event_listener(leptos::ev::pointermove, move |ev| {
+            if let Some((y0, h0)) = drag.get_untracked() {
+                height.set(clamp_dock_height(
+                    h0 + y0 - f64::from(ev.client_y()),
+                    viewport(),
+                ));
+            }
+        });
+        let up = window_event_listener(leptos::ev::pointerup, move |_| drag.set(None));
+        on_cleanup(move || {
+            mv.remove();
+            up.remove();
+        });
+    }
+    let on_key = move |ev: leptos::ev::KeyboardEvent| {
+        let delta = match ev.key().as_str() {
+            "ArrowUp" => 24.0,
+            "ArrowDown" => -24.0,
+            _ => return,
+        };
+        ev.prevent_default();
+        height.update(|h| *h = clamp_dock_height(*h + delta, viewport()));
+    };
+    view! {
         <footer class="drawer" class:open=move || open.get() aria-label="Tiroir takeoff">
+            <div
+                class="dock-handle"
+                class:hidden=move || !open.get()
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Redimensionner le tiroir takeoff"
+                tabindex="0"
+                data-testid="dock-handle"
+                on:pointerdown=move |ev| {
+                    ev.prevent_default();
+                    drag.set(Some((f64::from(ev.client_y()), height.get_untracked())));
+                }
+                on:keydown=on_key
+            ></div>
             <div class="drawer-bar">
                 <button type="button" class="drawer-toggle" aria-expanded=move || if open.get() { "true" } else { "false" } on:click=move |_| open.update(|o| *o = !*o)>
                     {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
                     "Tiroir takeoff"
                 </button>
-                <span class="ctrl-pill" data-testid="pill-units">{move || format!("Unit\u{e9}s : {}", units.get().label())}</span>
-                <span class="ctrl-pill muted" data-testid="pill-zoom" title="Le plan CAO n'est pas encore construit (M3.1)">"Zoom : \u{2014}"</span>
-                <span class="ctrl-pill muted" data-testid="pill-coords" title="Aucune g\u{e9}om\u{e9}trie r\u{e9}elle tant que l'import DXF n'existe pas (M2.3)">"Coordonn\u{e9}es : \u{2014}"</span>
                 <span class="spacer"></span>
                 <span class="eyebrow">"Exports"</span>
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
@@ -136,13 +222,11 @@ pub fn TakeoffDrawer(
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"CSV \u{e9}tiquettes"</button>
             </div>
             <div class="drawer-body" data-testid="takeoff-table">
-                <div class="drawer-scroll">
-                    <table class="table">
-                        <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th class="num">"Touret"</th><th class="num">"Marge"</th><th>"Statut"</th></tr></thead>
-                        <tbody>{rows}</tbody>
-                    </table>
-                </div>
+                <div class="drawer-clip"><div class="drawer-scroll" style:height=move || format!("{:.0}px", height.get())>
+                    <TakeoffTable summary=summary entries=entries units=units on_select=on_select selected=selected.unwrap_or_else(|| Signal::stored(None)) />
+                </div></div>
             </div>
         </footer>
     }
+    .into_any()
 }

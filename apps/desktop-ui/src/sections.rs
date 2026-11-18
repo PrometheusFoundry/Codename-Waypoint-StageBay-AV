@@ -1,0 +1,219 @@
+//! The non-drawing sections of the shell: dashboard, projects, takeoff,
+//! reports and settings. Real data only (the engine's results and totals);
+//! everything without a backend is a labelled concept, never sample numbers.
+
+use crate::components::*;
+use crate::format::{UnitMode, format_length};
+use crate::icons;
+use cablepath_app_dto::TakeoffSummaryDto;
+use leptos::prelude::*;
+
+/// A "Concept" tag for panels that show a design, not working behaviour.
+fn concept_chip() -> impl IntoView {
+    view! { <span class="chip concept" title="Maquette : aucun comportement derri\u{e8}re">"Concept \u{b7} non construit"</span> }
+}
+
+/// Dashboard: the active project, the open drawing and the core's counts.
+#[component]
+pub fn Dashboard(
+    project: String,
+    project_path: Option<String>,
+    drawing: Option<String>,
+    summary: Option<TakeoffSummaryDto>,
+    units: Signal<UnitMode>,
+) -> impl IntoView {
+    let has_summary = summary.is_some();
+    view! {
+        <div class="page" data-testid="section-dashboard">
+            <div class="page-head"><h2>"Tableau de bord"</h2></div>
+            <div class="page-grid">
+                <section class="card" aria-label="Projet actif">
+                    <p class="eyebrow">"Projet actif"</p>
+                    <dl class="facts">
+                        <dt>"Nom"</dt><dd class="mono" data-testid="dash-project">{project}</dd>
+                        <dt>"Dossier"</dt>
+                        <dd class="mono" data-testid="dash-path">{project_path.unwrap_or_else(|| "\u{2014} (en m\u{e9}moire)".into())}</dd>
+                        <dt>"Dessin ouvert"</dt>
+                        <dd class="mono" data-testid="dash-drawing">{drawing.unwrap_or_else(|| "Aucun dessin ouvert".into())}</dd>
+                    </dl>
+                </section>
+                <section class="card" aria-label="Projets r\u{e9}cents">
+                    <NotBuilt title="Projets r\u{e9}cents" note="Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant." />
+                </section>
+            </div>
+            <KpiRibbon summary=summary units=units />
+            {(!has_summary).then(|| view! { <p class="muted">"Aucun total du moteur : aucun projet charg\u{e9}."</p> })}
+        </div>
+    }
+}
+
+/// Projects: the Tauri toolbar lives in the command strip above; the browser
+/// demo has no project store. Client and event fields and pull sheets are
+/// concepts.
+#[component]
+pub fn ProjectsSection(
+    /// True when the Tauri project/plan toolbar is mounted in the strip above.
+    has_toolbar: bool,
+) -> impl IntoView {
+    view! {
+        <div class="page" data-testid="section-projects">
+            <div class="page-head"><h2>"Projets"</h2></div>
+            {if has_toolbar {
+                view! { <p class="muted" data-testid="projects-toolbar-note">"Nouveau, Ouvrir et Enregistrer la d\u{e9}mo : barre de commandes au-dessus de cette page."</p> }.into_any()
+            } else {
+                view! { <NotBuilt title="Magasin de projets" note="Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes." /> }.into_any()
+            }}
+            <section class="concept-block" aria-label="Fiche projet">
+                <h3>"Fiche projet" {concept_chip()}</h3>
+                <div class="concept-rows">
+                    <div class="concept-row"><span class="grow">"Client"</span><input class="field" disabled=true aria-label="Client" /></div>
+                    <div class="concept-row"><span class="grow">"\u{c9}v\u{e9}nement"</span><input class="field" disabled=true aria-label="\u{c9}v\u{e9}nement" /></div>
+                    <div class="concept-row"><span class="grow">"Salle / site"</span><input class="field" disabled=true aria-label="Salle ou site" /></div>
+                </div>
+            </section>
+            <section class="concept-block" aria-label="Pull sheets" data-testid="pull-sheets">
+                <h3>"Pull sheets" {concept_chip()}</h3>
+                <p class="muted small">"Importer une liste de pr\u{e9}paration, la rapprocher des c\u{e2}bles calcul\u{e9}s et traiter les conflits. Les listes historiques ne servent que de comparaison : elles ne modifient jamais une longueur."</p>
+                <div class="concept-rows">
+                    <div class="concept-row"><span class="grow">"Importer"</span><button type="button" class="btn" disabled=true title="Pas encore construit">"Importer\u{2026}"</button></div>
+                    <div class="concept-row"><span class="grow">"Rapprocher"</span><button type="button" class="btn" disabled=true title="Pas encore construit">"Rapprocher"</button></div>
+                    <div class="concept-row"><span class="grow">"Conflits"</span><span class="muted small">"\u{2014}"</span></div>
+                </div>
+            </section>
+        </div>
+    }
+}
+
+/// Takeoff: the dock's table at full height, same data.
+#[component]
+pub fn TakeoffSection(
+    summary: Option<TakeoffSummaryDto>,
+    entries: Vec<RouteEntry>,
+    units: Signal<UnitMode>,
+    selected: Signal<Option<String>>,
+    on_select: Callback<String>,
+) -> impl IntoView {
+    let n = entries.len();
+    view! {
+        <div class="page" data-testid="section-takeoff">
+            <div class="page-head"><h2>"Takeoff"</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
+            <div class="table-page" data-testid="takeoff-full">
+                <TakeoffTable summary=summary entries=entries units=units on_select=on_select selected=selected />
+            </div>
+        </div>
+    }
+}
+
+const REPORT_COLUMNS: [&str; 6] = [
+    "C\u{e2}ble",
+    "Libell\u{e9}",
+    "Requis",
+    "Touret",
+    "Marge",
+    "Statut",
+];
+
+/// Reports: export column chooser and formats (all concept, disabled) with a
+/// preview made of the real rows.
+#[component]
+pub fn ReportsSection(entries: Vec<RouteEntry>, units: Signal<UnitMode>) -> impl IntoView {
+    let columns = REPORT_COLUMNS
+        .iter()
+        .map(|c| view! { <label><input type="checkbox" checked=true disabled=true />{*c}</label> })
+        .collect_view();
+    let rows = entries
+        .into_iter()
+        .map(|e| {
+            let ok = shows_resolved(&e.result);
+            let required = e.result.required_length_um;
+            view! {
+                <tr>
+                    <td class="mono">{e.route_id.clone()}</td>
+                    <td>{e.label.clone()}</td>
+                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
+                    <td>{if ok { view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
+                </tr>
+            }
+        })
+        .collect_view();
+    view! {
+        <div class="page" data-testid="section-reports">
+            <div class="page-head"><h2>"Rapports"</h2>{concept_chip()}</div>
+            <section class="concept-block" aria-label="Colonnes export">
+                <h3>"Colonnes de l'export"</h3>
+                <div class="check-list">{columns}</div>
+            </section>
+            <section class="concept-block" aria-label="Formats">
+                <h3>"Formats"</h3>
+                <div class="plan-bar">
+                    <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"CSV"</button>
+                    <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
+                    <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"PDF"</button>
+                </div>
+            </section>
+            <section class="card" aria-label="Aper\u{e7}u">
+                <p class="eyebrow">"Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff"</p>
+                <div class="table-page">
+                    <table class="table" data-testid="report-preview">
+                        <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th>"Statut"</th></tr></thead>
+                        <tbody>{rows}</tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    }
+}
+
+/// Settings: the unit control is live; everything else is a labelled concept.
+#[component]
+pub fn SettingsSection(units: RwSignal<UnitMode>) -> impl IntoView {
+    let concept_row = |label: &'static str, hint: &'static str| {
+        view! {
+            <div class="concept-row">
+                <span class="grow">{label}</span>
+                <span class="muted small">{hint}</span>
+            </div>
+        }
+    };
+    view! {
+        <div class="page" data-testid="section-settings">
+            <div class="page-head"><h2>"R\u{e9}glages"</h2></div>
+            <section class="card" aria-label="Unit\u{e9}s">
+                <h3>{icons::sliders()}"Unit\u{e9}s d'affichage"</h3>
+                <p class="muted small">"Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur."</p>
+                <UnitControl units=units />
+            </section>
+            <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
+                <h3>"Param\u{e8}tres du moteur" {concept_chip()}</h3>
+                <div class="concept-rows">
+                    {concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir")}
+                    {concept_row("Longueurs de touret (stock)", "catalogue de c\u{e2}bles : M1.4")}
+                    {concept_row("Types de c\u{e2}ble", "catalogue de c\u{e2}bles : M1.4")}
+                    {concept_row("Connecteurs", "catalogue de c\u{e2}bles : M1.4")}
+                </div>
+            </section>
+        </div>
+    }
+}
+
+/// The unit mode control (metric and imperial), bound to one signal.
+#[component]
+pub fn UnitControl(units: RwSignal<UnitMode>) -> impl IntoView {
+    let button = move |m: UnitMode| {
+        view! {
+            <button type="button" aria-pressed=move || if units.get() == m { "true" } else { "false" } on:click=move |_| units.set(m)>
+                {m.label()}
+            </button>
+        }
+    };
+    view! {
+        <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
+            <span class="eyebrow">"Unit\u{e9}"</span>
+            {button(UnitMode::Metres)}
+            {button(UnitMode::Micrometres)}
+            {button(UnitMode::Both)}
+            {button(UnitMode::FeetInches)}
+            {button(UnitMode::MetresAndFeet)}
+        </div>
+    }
+}

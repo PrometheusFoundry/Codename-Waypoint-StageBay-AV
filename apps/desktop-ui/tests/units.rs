@@ -32,7 +32,10 @@ fn twelve_inches_carry_into_a_foot() {
 
 #[test]
 fn unit_modes_include_imperial() {
-    assert_eq!(format_length(40_000_000, UnitMode::FeetInches), "131' 2 13/16\"");
+    assert_eq!(
+        format_length(40_000_000, UnitMode::FeetInches),
+        "131' 2 13/16\""
+    );
     assert_eq!(
         format_length(40_000_000, UnitMode::MetresAndFeet),
         "40.000 m (131' 2 13/16\")"

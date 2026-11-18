@@ -237,7 +237,7 @@ pub fn Inspector(
     };
     let result = entry.result.clone();
     view! {
-        <aside aria-label="Inspecteur c\u{e2}ble" class="pane right">
+        <section aria-label="Inspecteur c\u{e2}ble" class="inspector">
             <p class="eyebrow">"Inspecteur c\u{e2}ble"</p>
             <div class="inspector-head">
                 <h2 class="mono">{entry.route_id.clone()}</h2>
@@ -267,7 +267,7 @@ pub fn Inspector(
                 .into_any(),
                 InspectorTab::Rules => view! { <RulesAudit result=result.clone() /> }.into_any(),
             }}
-        </aside>
+        </section>
     }
 }
 

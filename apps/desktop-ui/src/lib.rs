@@ -9,6 +9,7 @@ pub mod inspector;
 pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;
+pub mod sections;
 pub mod shell;
 pub mod takeoff;
 pub mod workspace_state;
