@@ -86,7 +86,7 @@ pub fn RouteList(
                     >
                         <span class=dot aria-hidden="true"></span>
                         <span class="cable-id mono">{e.route_id.clone()}</span>
-                        <span class="cable-label">{e.label.clone()}</span>
+                        <span class="cable-label" title=e.label.clone()>{e.label.clone()}</span>
                         {badge}
                     </button>
                 </li>
@@ -184,8 +184,8 @@ pub fn Breakdown(
     };
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
-            <p class="margin mono" data-testid="stock-margin">
-                {format!("+{} de marge (touret moins longueur requise)", format_metres(m))}
+            <p class="margin">
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_metres(m))}</span>" de marge (touret moins longueur requise)"
             </p>
         }
     });
@@ -220,7 +220,7 @@ pub fn Breakdown(
             <dl class="totals">
                 <dt>"Parcours mesur\u{e9}"</dt>
                 <dd>{value("measured-path", result.measured_path_um, units)}</dd>
-                <dt class="total">"Total requis (i64::checked_add)"</dt>
+                <dt class="total">"Total requis"</dt>
                 <dd class="total">{value("required-length", result.required_length_um, units)}</dd>
             </dl>
             <div class="stock-card">
@@ -353,9 +353,9 @@ pub fn Inspector(
             </div>
             <p class="muted small">{entry.label.clone()}</p>
             <div class="tabs" role="tablist">
-                {tab_button(InspectorTab::Formula, "1. Formule \u{b5}m")}
-                {tab_button(InspectorTab::Physical, "2. Physique & AV")}
-                {tab_button(InspectorTab::Rules, "3. R\u{e8}gles & audit")}
+                {tab_button(InspectorTab::Formula, "Formule \u{b5}m")}
+                {tab_button(InspectorTab::Physical, "Physique & AV")}
+                {tab_button(InspectorTab::Rules, "R\u{e8}gles & audit")}
             </div>
             {move || match tab.get() {
                 InspectorTab::Formula => {

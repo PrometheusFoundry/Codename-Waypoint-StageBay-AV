@@ -134,7 +134,7 @@ pub fn PlanView(
             .into_iter()
             .map(|t| {
                 view! {
-                    <polyline class="traced-path" data-route=t.route_id.clone() pathLength="1"
+                    <polyline class="traced-path" data-route=t.route_id.clone()
                         points=points_attr(&t.points) vector-effect="non-scaling-stroke"></polyline>
                 }
             })
