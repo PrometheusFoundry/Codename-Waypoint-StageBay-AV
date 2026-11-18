@@ -46,7 +46,7 @@ not add a second selection mechanism.
 ## Layout (≥ 1280 px, no page scroll)
 ```
 ┌ top bar 44: logo · project ▾ · drawing ▾ · ……… · save state · offline ┐
-├ rail 52 ┬ tool bar 40 (workspace only) ────────────────┬ context 340 ┤
+├ rail 52 ┬ tool bar 40 (workspace only) ────────────────┬ context 320 ┤
 │ icons   │ canvas (65–75 % of the area)                  │ panel       │
 │ 6 nav   │                                               │             │
 │         ├ takeoff dock (collapsible, resizable 120–60vh)┴─────────────┤
