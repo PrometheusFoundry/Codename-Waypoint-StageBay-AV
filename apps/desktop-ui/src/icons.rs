@@ -156,3 +156,68 @@ pub fn ruler() -> impl IntoView {
 pub fn annotate() -> impl IntoView {
     icon(&["M5 6V4h14v2", "M12 4v16", "M9 20h6"])
 }
+
+pub fn help() -> impl IntoView {
+    icon(&[
+        "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+        "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7",
+        "M12 17h0",
+    ])
+}
+
+pub fn filter() -> impl IntoView {
+    icon(&["M3 5h18l-7 8v6l-4-2v-4Z"])
+}
+
+pub fn download() -> impl IntoView {
+    icon(&["M12 3v12", "m7 10 5 5 5-5", "M4 20h16"])
+}
+
+pub fn chevron_right() -> impl IntoView {
+    icon(&["m9 18 6-6-6-6"])
+}
+
+pub fn panel_left() -> impl IntoView {
+    icon(&["M3 4h18v16H3Z", "M9 4v16"])
+}
+
+pub fn cable() -> impl IntoView {
+    icon(&["M5 19 19 5", "M5 19h4", "M15 5h4v4"])
+}
+
+pub fn file_plus() -> impl IntoView {
+    icon(&[
+        "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z",
+        "M14 3v6h6",
+        "M12 12v6",
+        "M9 15h6",
+    ])
+}
+
+pub fn upload() -> impl IntoView {
+    icon(&["M12 15V3", "m7 8 5-5 5 5", "M4 20h16"])
+}
+
+pub fn x_circle() -> impl IntoView {
+    icon(&[
+        "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+        "m15 9-6 6",
+        "m9 9 6 6",
+    ])
+}
+
+pub fn check_circle() -> impl IntoView {
+    icon(&["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "m8 12 3 3 5-6"])
+}
+
+pub fn minus_circle() -> impl IntoView {
+    icon(&["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M8 12h8"])
+}
+
+pub fn plus() -> impl IntoView {
+    icon(&["M12 5v14", "M5 12h14"])
+}
+
+pub fn minus() -> impl IntoView {
+    icon(&["M5 12h14"])
+}

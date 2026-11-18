@@ -87,7 +87,6 @@ pub fn ProjectsSection(
 /// Takeoff: the dock's table at full height, same data.
 #[component]
 pub fn TakeoffSection(
-    summary: Option<TakeoffSummaryDto>,
     entries: Vec<RouteEntry>,
     units: Signal<UnitMode>,
     selected: Signal<Option<String>>,
@@ -98,7 +97,7 @@ pub fn TakeoffSection(
         <div class="page" data-testid="section-takeoff">
             <div class="page-head"><h2>"Takeoff"</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
             <div class="table-page" data-testid="takeoff-full">
-                <TakeoffTable summary=summary entries=entries units=units on_select=on_select selected=selected />
+                <TakeoffTable entries=entries units=units on_select=on_select selected=selected />
             </div>
         </div>
     }
@@ -209,11 +208,7 @@ pub fn UnitControl(units: RwSignal<UnitMode>) -> impl IntoView {
     view! {
         <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
             <span class="eyebrow">"Unit\u{e9}"</span>
-            {button(UnitMode::Metres)}
-            {button(UnitMode::Micrometres)}
-            {button(UnitMode::Both)}
-            {button(UnitMode::FeetInches)}
-            {button(UnitMode::MetresAndFeet)}
+            {UnitMode::ALL.map(button).collect_view()}
         </div>
     }
 }

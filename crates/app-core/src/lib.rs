@@ -192,6 +192,8 @@ impl ProjectSource for SyntheticProject {
                 route_id: r.route.id.clone(),
                 label: r.label.to_string(),
                 synthetic: true,
+                from: None,
+                to: None,
             })
             .collect()
     }
@@ -300,6 +302,8 @@ impl ProjectSource for StoreProject {
                 route_id: r.route.id.clone(),
                 label: r.label.clone(),
                 synthetic: r.synthetic,
+                from: None,
+                to: None,
             })
             .collect()
     }

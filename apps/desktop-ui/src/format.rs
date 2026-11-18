@@ -36,24 +36,39 @@ pub fn format_um(um: i64) -> String {
 /// integer, nothing is recalculated.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UnitMode {
-    #[default]
     Metres,
     Micrometres,
     Both,
     /// Imperial feet-inches to 1/16 in (rounded up, see [`format_feet_inches`]).
+    /// The default: the operators work in imperial (decision 2026-11-18).
+    #[default]
     FeetInches,
-    /// Metres and feet-inches side by side.
-    MetresAndFeet,
+    /// Feet-inches first, metres in brackets.
+    FeetInchesAndMetres,
 }
 
 impl UnitMode {
+    /// The modes in menu order: imperial first.
+    pub const ALL: [UnitMode; 5] = [
+        UnitMode::FeetInches,
+        UnitMode::FeetInchesAndMetres,
+        UnitMode::Metres,
+        UnitMode::Micrometres,
+        UnitMode::Both,
+    ];
+
+    /// True for the modes whose main value is imperial.
+    pub fn is_imperial(self) -> bool {
+        matches!(self, UnitMode::FeetInches | UnitMode::FeetInchesAndMetres)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             UnitMode::Metres => "m",
             UnitMode::Micrometres => "\u{b5}m",
             UnitMode::Both => "m + \u{b5}m",
             UnitMode::FeetInches => "ft-in",
-            UnitMode::MetresAndFeet => "m + ft-in",
+            UnitMode::FeetInchesAndMetres => "ft-in + m",
         }
     }
 
@@ -63,7 +78,7 @@ impl UnitMode {
         match self {
             UnitMode::Metres | UnitMode::Both => UnitMode::Metres,
             UnitMode::Micrometres => UnitMode::Micrometres,
-            UnitMode::FeetInches | UnitMode::MetresAndFeet => UnitMode::FeetInches,
+            UnitMode::FeetInches | UnitMode::FeetInchesAndMetres => UnitMode::FeetInches,
         }
     }
 }
@@ -78,7 +93,9 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
         UnitMode::Micrometres => format_um(um),
         UnitMode::Both => format!("{} ({})", format_metres(um), format_um(um)),
         UnitMode::FeetInches => feet_inches_marked(um),
-        UnitMode::MetresAndFeet => format!("{} ({})", format_metres(um), feet_inches_marked(um)),
+        UnitMode::FeetInchesAndMetres => {
+            format!("{} ({})", feet_inches_marked(um), format_metres(um))
+        }
     }
 }
 

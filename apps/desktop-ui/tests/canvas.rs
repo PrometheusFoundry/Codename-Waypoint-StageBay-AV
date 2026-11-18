@@ -46,3 +46,48 @@ fn zoom_is_clamped_and_pan_follows_the_pointer() {
     assert_eq!(panned, [-10.0, -5.0, 100.0, 50.0]);
     assert_eq!(centre(fit), [50.0, 25.0]);
 }
+
+#[test]
+fn user_to_screen_inverts_screen_to_user() {
+    // vb 0 0 100 50 in a 200x200 frame: s = 2, off_y = (200 - 100) / 2 = 50.
+    let (vb, size) = ([0.0, 0.0, 100.0, 50.0], [200.0, 200.0]);
+    assert_eq!(user_to_screen(vb, size, [10.0, 5.0]), Some([20.0, 60.0]));
+    let back = screen_to_user(vb, size, 20.0, 60.0).unwrap();
+    assert_eq!(back, [10.0, 5.0]);
+    assert_eq!(user_to_screen(vb, [0.0, 0.0], [1.0, 1.0]), None);
+}
+
+#[test]
+fn badge_sits_on_the_middle_segment() {
+    assert_eq!(badge_anchor(&[]), None);
+    assert_eq!(badge_anchor(&[[1.0, 2.0]]), Some([1.0, 2.0]));
+    // 2 points: the one segment. 3 points: the first segment. 4: the middle one.
+    assert_eq!(badge_anchor(&[[0.0, 0.0], [10.0, 4.0]]), Some([5.0, 2.0]));
+    assert_eq!(
+        badge_anchor(&[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]),
+        Some([5.0, 0.0])
+    );
+    assert_eq!(
+        badge_anchor(&[[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [8.0, 2.0]]),
+        Some([2.0, 1.0])
+    );
+}
+
+#[test]
+fn scale_bar_steps_are_round() {
+    // Metric: largest 1/2/5 x 10^k um not above the target.
+    assert_eq!(scale_bar_step_um(7_300_000.0, false), 5_000_000);
+    assert_eq!(scale_bar_step_um(23_000_000.0, false), 20_000_000);
+    assert_eq!(scale_bar_step_um(120_000.0, false), 100_000);
+    assert_eq!(scale_bar_step_um(99_999.0, false), 50_000);
+    assert_eq!(scale_bar_step_um(0.2, false), 1);
+    // Imperial: 5 m = 196.85 in -> 120 in (10 ft) = 3 048 000 um.
+    assert_eq!(scale_bar_step_um(5_000_000.0, true), 3_048_000);
+    // 100 in -> 60 in (5 ft) = 1 524 000 um.
+    assert_eq!(scale_bar_step_um(2_540_000.0, true), 1_524_000);
+    // 2.5 in -> 2 in = 50 800 um; below one inch it stays 1 in.
+    assert_eq!(scale_bar_step_um(63_500.0, true), 50_800);
+    assert_eq!(scale_bar_step_um(100.0, true), 25_400);
+    // 70 ft = 21 336 000 um -> 50 ft = 15 240 000 um.
+    assert_eq!(scale_bar_step_um(21_336_000.0, true), 15_240_000);
+}

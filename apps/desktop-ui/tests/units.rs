@@ -37,10 +37,15 @@ fn unit_modes_include_imperial() {
         "131' 2 13/16\"\u{2191}"
     );
     assert_eq!(
-        format_length(40_000_000, UnitMode::MetresAndFeet),
-        "40.000 m (131' 2 13/16\"\u{2191})"
+        format_length(40_000_000, UnitMode::FeetInchesAndMetres),
+        "131' 2 13/16\"\u{2191} (40.000 m)"
     );
     assert_eq!(UnitMode::FeetInches.label(), "ft-in");
+    assert_eq!(UnitMode::FeetInchesAndMetres.label(), "ft-in + m");
+    // Imperial is the default, and the menu lists it first.
+    assert_eq!(UnitMode::default(), UnitMode::FeetInches);
+    assert_eq!(UnitMode::ALL[0], UnitMode::FeetInches);
+    assert_eq!(UnitMode::ALL[1], UnitMode::FeetInchesAndMetres);
 }
 
 #[test]
@@ -57,7 +62,10 @@ fn exact_imperial_values_carry_no_rounding_marker() {
 #[test]
 fn compact_mode_never_mixes_systems() {
     assert_eq!(UnitMode::Both.compact(), UnitMode::Metres);
-    assert_eq!(UnitMode::MetresAndFeet.compact(), UnitMode::FeetInches);
+    assert_eq!(
+        UnitMode::FeetInchesAndMetres.compact(),
+        UnitMode::FeetInches
+    );
     assert_eq!(UnitMode::FeetInches.compact(), UnitMode::FeetInches);
     assert_eq!(UnitMode::Micrometres.compact(), UnitMode::Micrometres);
 }

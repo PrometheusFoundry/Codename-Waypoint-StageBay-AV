@@ -132,6 +132,11 @@ pub struct RouteSummary {
     /// True while the source is the built-in sample project. Required key:
     /// a missing `synthetic` is a deserialize error, never read as false.
     pub synthetic: bool,
+    /// TAG of the first and last point of the route, when known.
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub to: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,6 +286,9 @@ pub struct PlanDto {
     /// e.g. "mm (INSUNITS 4)" or "inconnues".
     pub units_label: String,
     pub units_known: bool,
+    /// Exact micrometres per drawing unit, when known (scale bar only).
+    #[serde(default)]
+    pub um_per_unit: Option<i64>,
     pub layers: Vec<String>,
     pub paths: Vec<PlanPathDto>,
     pub equipment: Vec<PlanBlockDto>,
@@ -341,4 +349,26 @@ pub struct PlanStateDto {
     pub route_layers: Vec<String>,
     pub traced: Vec<TracedPathDto>,
     pub snapshot: ProjectSnapshotDto,
+}
+
+#[cfg(test)]
+mod end_tag_tests {
+    use super::*;
+
+    #[test]
+    fn route_summary_end_tags_are_optional_on_the_wire() {
+        // Old payloads (no from/to) still parse; `synthetic` stays required.
+        let old: RouteSummary =
+            serde_json::from_str(r#"{"route_id":"R","label":"L","synthetic":true}"#).unwrap();
+        assert_eq!((old.from, old.to), (None, None));
+        let new: RouteSummary = serde_json::from_str(
+            r#"{"route_id":"R","label":"L","synthetic":false,"from":"A","to":"B"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (new.from.as_deref(), new.to.as_deref()),
+            (Some("A"), Some("B"))
+        );
+        assert!(serde_json::from_str::<RouteSummary>(r#"{"route_id":"R","label":"L"}"#).is_err());
+    }
 }

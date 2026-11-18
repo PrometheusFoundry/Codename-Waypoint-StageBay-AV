@@ -4,6 +4,8 @@
 //! traced path is computed by the core (`cablepath-cad` + the engine).
 
 use crate::canvas;
+use crate::components::{RouteBadge, UNRESOLVED};
+use crate::format::{UnitMode, format_length};
 use crate::icons;
 use crate::workspace_state::{Selection, Tool, Workspace};
 use cablepath_app_dto::{PlanDto, TracedPathDto};
@@ -20,6 +22,13 @@ mod dom {
     extern "C" {
         type Rect;
         type Elem;
+        type Observer;
+        #[wasm_bindgen(constructor, js_class = "ResizeObserver")]
+        fn new_observer(cb: &leptos::wasm_bindgen::JsValue) -> Observer;
+        #[wasm_bindgen(method, js_name = observe)]
+        fn observe_el(this: &Observer, el: &leptos::web_sys::Element);
+        #[wasm_bindgen(method, js_name = disconnect)]
+        fn disconnect_observer(this: &Observer);
         #[wasm_bindgen(method, getter)]
         fn left(this: &Rect) -> f64;
         #[wasm_bindgen(method, getter)]
@@ -36,6 +45,29 @@ mod dom {
     pub fn client_rect(el: &leptos::web_sys::Element) -> [f64; 4] {
         let r = el.unchecked_ref::<Elem>().bounding_rect();
         [r.left(), r.top(), r.width(), r.height()]
+    }
+
+    /// A `ResizeObserver` on one element (the canvas follows layout changes
+    /// such as a collapsing sidebar, not only window resizes).
+    pub struct Watch {
+        observer: Observer,
+        _callback: leptos::wasm_bindgen::closure::Closure<dyn FnMut()>,
+    }
+
+    impl Watch {
+        pub fn new(el: &leptos::web_sys::Element, f: impl FnMut() + 'static) -> Watch {
+            let callback = leptos::wasm_bindgen::closure::Closure::<dyn FnMut()>::new(f);
+            let observer = Observer::new_observer(callback.as_ref());
+            observer.observe_el(el);
+            Watch {
+                observer,
+                _callback: callback,
+            }
+        }
+
+        pub fn stop(&self) {
+            self.observer.disconnect_observer();
+        }
     }
 
     /// Space pans only when focus is on the page itself or on the drawing.
@@ -99,7 +131,12 @@ pub fn PlanView(
     /// Route ids whose result is not resolved (drawn dashed, in error colour).
     unresolved: Signal<Vec<String>>,
     error: Signal<Option<String>>,
+    /// Core values for the selected-route badge and callouts.
+    #[prop(optional)]
+    badges: Vec<RouteBadge>,
 ) -> impl IntoView {
+    let badges = StoredValue::new(badges);
+    let um_per_unit = plan.um_per_unit;
     let [x0, y0, x1, y1] = plan.extents;
     let span = (x1 - x0).max(y1 - y0).max(1.0);
     let fit = canvas::fit_view_box(plan.extents);
@@ -172,10 +209,27 @@ pub fn PlanView(
             space_off.remove();
             space_blur.remove();
         });
+        let watch = StoredValue::new_local(None::<dom::Watch>);
         Effect::new(move |_| {
-            // First measure once the SVG is mounted.
+            // First measure once the SVG is mounted, then on every resize of
+            // the element itself (sidebar and dock changes included).
             svg_ref.track();
             measure();
+            if let Some(el) = svg_ref.get_untracked() {
+                watch.update_value(|w| {
+                    if let Some(old) = w.take() {
+                        old.stop();
+                    }
+                });
+                watch.set_value(Some(dom::Watch::new(&el, measure)));
+            }
+        });
+        on_cleanup(move || {
+            watch.update_value(|w| {
+                if let Some(old) = w.take() {
+                    old.stop();
+                }
+            });
         });
     }
 
@@ -235,7 +289,7 @@ pub fn PlanView(
         .filter_map(|b| b.tag.clone().map(|t| (t, b.at, b.snap_id.clone())))
         .map(|(t, [x, y], id)| {
             view! {
-                <text class="plan-tag" class:hidden=move || snap_hidden(&id)
+                <text class="plan-tag" class:hidden=move || snap_hidden(&id) || !ws.show_tags.get()
                     x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
             }
         })
@@ -363,6 +417,109 @@ pub fn PlanView(
         }
     };
 
+    // Overlays over the SVG: selected-route badge and end callouts (screen
+    // space), scale bar and the zoom stack. Display geometry only; every
+    // length shown is a core value through `format_length`.
+    let at_screen = move |p: [f64; 2]| canvas::user_to_screen(cur(), size.get(), [p[0], -p[1]]);
+    let selected_route = move || {
+        let Selection::Route(id) = ws.selection.get() else {
+            return None;
+        };
+        let pts = traced.with(|t| {
+            t.iter()
+                .find(|p| p.route_id == id)
+                .map(|p| p.points.clone())
+        })?;
+        let info = badges.with_value(|b| b.iter().find(|b| b.route_id == id).cloned());
+        Some((pts, info))
+    };
+    let place = move |p: Option<[f64; 2]>| {
+        let at = p.and_then(at_screen);
+        (
+            at.is_none(),
+            format!("{:.1}px", at.map_or(0.0, |a| a[0])),
+            format!("{:.1}px", at.map_or(0.0, |a| a[1])),
+        )
+    };
+    let badge = move || {
+        let (pts, info) = selected_route()?;
+        let units = ws.units.get().compact();
+        let (off, left, top) = place(canvas::badge_anchor(&pts));
+        let (main, extra) = match &info {
+            Some(RouteBadge {
+                measured_um: Some(m),
+                required_um,
+                ..
+            }) => (
+                format_length(*m, units),
+                required_um
+                    .filter(|r| r != m)
+                    .map(|r| format!("requis {}", format_length(r, units))),
+            ),
+            _ => (UNRESOLVED.to_string(), None),
+        };
+        let bad = main == UNRESOLVED;
+        Some(view! {
+            <div class="route-badge" class:bad=bad class:hidden=off data-testid="route-badge"
+                style:left=left style:top=top>
+                <span class="mono rb-main">{main}</span>
+                {extra.map(|e| view! { <span class="mono rb-extra" data-testid="route-badge-required">{e}</span> })}
+            </div>
+        })
+    };
+    let callouts = move || {
+        let (pts, info) = selected_route()?;
+        let end = |label: &'static str,
+                   class: &'static str,
+                   id: &'static str,
+                   p: Option<[f64; 2]>,
+                   tag: Option<String>| {
+            let (off, left, top) = place(p);
+            view! {
+                <div class=format!("callout {class}") class:hidden=off data-testid=id
+                    style:left=left style:top=top>
+                    <span class="co-kind">{label}</span>
+                    <span class="mono co-tag">{tag.unwrap_or_else(|| "\u{2014}".into())}</span>
+                </div>
+            }
+        };
+        let (from, to) = info.map_or((None, None), |i| (i.from, i.to));
+        Some(view! {
+            {end("Source", "co-source", "callout-source", pts.first().copied(), from)}
+            {end("Destination", "co-dest", "callout-destination", pts.last().copied(), to)}
+        })
+    };
+    let scale_bar = move || {
+        let f = um_per_unit?;
+        let ppu = canvas::px_per_unit(cur(), size.get())?;
+        let mode = ws.units.get();
+        let imperial = mode.is_imperial();
+        let step = canvas::scale_bar_step_um(120.0 / ppu * f as f64, imperial);
+        let width = step as f64 / f as f64 * ppu;
+        let label = format_length(
+            step,
+            if imperial {
+                UnitMode::FeetInches
+            } else {
+                UnitMode::Metres
+            },
+        );
+        Some(view! {
+            <div class="scale-bar" data-testid="scale-bar" aria-label="\u{c9}chelle du plan">
+                <div class="sb-line" style:width=format!("{width:.1}px")></div>
+                <div class="sb-labels mono"><span>"0"</span><span data-testid="scale-label">{label}</span></div>
+            </div>
+        })
+    };
+    let zoom_by = move |f: f64| {
+        vb.set(Some(canvas::zoom_about(
+            fit,
+            cur(),
+            canvas::centre(cur()),
+            f,
+        )));
+    };
+
     // Pointer: pan with the Pan tool, middle mouse or Space+drag; track the
     // cursor in drawing units for the status bar.
     let on_pointerdown = move |ev: leptos::web_sys::PointerEvent| {
@@ -444,7 +601,41 @@ pub fn PlanView(
                 {labels}
             </svg>
             {legend}
+            <div class="overlay">{callouts}{badge}{scale_bar}</div>
+            <div class="zoom-stack" role="group" aria-label="Zoom du plan">
+                <button type="button" data-testid="zoom-stack-in" aria-label="Zoom +" title="Zoom + (+)"
+                    on:click=move |_| zoom_by(canvas::ZOOM_STEP)>{icons::plus()}</button>
+                <button type="button" data-testid="zoom-stack-out" aria-label="Zoom \u{2212}" title="Zoom \u{2212} (-)"
+                    on:click=move |_| zoom_by(1.0 / canvas::ZOOM_STEP)>{icons::minus()}</button>
+                <button type="button" data-testid="zoom-stack-fit" aria-label="Ajuster au dessin" title="Ajuster (F)"
+                    on:click=move |_| vb.set(None)>{icons::fit()}</button>
+            </div>
         </div>
+    }
+}
+
+/// Mini plan for the sidebar project card: the drawing's paths only. Very
+/// large drawings are thinned to their first 1 500 paths (display only).
+#[component]
+pub fn PlanThumb(plan: PlanDto) -> impl IntoView {
+    let [vx, vy, vw, vh] = canvas::fit_view_box(plan.extents);
+    let lines = plan
+        .paths
+        .iter()
+        .take(1500)
+        .map(|p| {
+            let mut pts = p.points.clone();
+            if p.closed && pts.len() > 2 {
+                pts.push(pts[0]);
+            }
+            view! { <polyline points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline> }
+        })
+        .collect_view();
+    view! {
+        <svg class="plan-thumb" data-testid="plan-thumb" viewBox=format!("{vx} {vy} {vw} {vh}")
+            preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("Aper\u{e7}u de {}", plan.file_name)>
+            <g transform="scale(1,-1)">{lines}</g>
+        </svg>
     }
 }
 

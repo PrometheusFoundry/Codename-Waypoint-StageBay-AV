@@ -9,7 +9,7 @@ use leptos::prelude::*;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 #[component]
 pub fn App() -> impl IntoView {
-    use crate::plan::{PlanView, unresolved_ids};
+    use crate::plan::{PlanThumb, PlanView, unresolved_ids};
     use crate::plan_demo;
     use crate::workspace::{DrawingInfo, ObjectPanel, WorkspaceTools};
     use crate::workspace_state::{Section, Selection, Tool, Workspace};
@@ -20,7 +20,7 @@ pub fn App() -> impl IntoView {
     let section = RwSignal::new(Section::default());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
-    let open_plan = move |_| match plan_demo::venue_plan() {
+    let open_demo = move || match plan_demo::venue_plan() {
         Ok(p) => {
             plan_error.set(None);
             vb.set(None);
@@ -28,6 +28,14 @@ pub fn App() -> impl IntoView {
         }
         Err(e) => plan_error.set(Some(e)),
     };
+    let open_plan = move |_| open_demo();
+    // "Importer un DXF": the browser build has only the demo drawing.
+    let on_import = Callback::new(move |()| {
+        section.set(Section::Drawings);
+        if plan.with_untracked(Option::is_none) {
+            open_demo();
+        }
+    });
     let on_finish = Callback::new(move |()| {
         let result = plan.with_untracked(|p| {
             p.as_ref().map(|p| {
@@ -64,9 +72,9 @@ pub fn App() -> impl IntoView {
             }
             .into_any();
             match crate::api::fixture_snapshot().and_then(loaded_from_snapshot) {
-                Ok(l) => view! { <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary plan=open /> }
+                Ok(l) => view! { <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary plan=open on_import=on_import section=section ws=ws /> }
                     .into_any(),
-                Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) plan=open /> }.into_any(),
+                Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) plan=open on_import=on_import section=section ws=ws /> }.into_any(),
             }
         }
         Some(p) => {
@@ -77,11 +85,13 @@ pub fn App() -> impl IntoView {
                 .iter()
                 .map(|l| l.to_string())
                 .collect();
+            let badges = crate::components::badges_from(&l.entries);
             let view_plan = view! {
                 <PlanView plan=dto.clone() picks=picks ws=ws vb=vb traced=traced_paths
-                    unresolved=unresolved error=plan_error.into() />
+                    unresolved=unresolved error=plan_error.into() badges=badges />
             }
             .into_any();
+            let thumb = view! { <PlanThumb plan=dto.clone() /> }.into_any();
             let tools = view! {
                 <WorkspaceTools ws=ws picks=picks vb=vb extents=dto.extents layers=dto.layers.clone()
                     on_finish=on_finish section=section />
@@ -98,7 +108,8 @@ pub fn App() -> impl IntoView {
             view! {
                 <AppView entries=l.entries synthetic=true error=None summary=l.summary
                     project=p.file_name.clone() plan=view_plan initial_selected=last.unwrap_or_default()
-                    inventory=inventory ws=ws section=section tools=tools object_panel=object_panel />
+                    inventory=inventory ws=ws section=section tools=tools object_panel=object_panel
+                    thumb=thumb on_import=on_import />
             }
             .into_any()
         }
@@ -111,7 +122,7 @@ pub fn App() -> impl IntoView {
 #[cfg(feature = "tauri")]
 #[component]
 pub fn App() -> impl IntoView {
-    use crate::plan::{PlanToolbar, PlanView, unresolved_ids};
+    use crate::plan::{PlanThumb, PlanToolbar, PlanView, unresolved_ids};
     use crate::workspace::{DrawingInfo, ObjectPanel, WorkspaceTools};
     use crate::workspace_state::{Section, Tool, Workspace};
     use cablepath_app_dto::PlanStateDto;
@@ -215,6 +226,25 @@ pub fn App() -> impl IntoView {
             }
         });
     });
+    // "Importer un DXF": go to the drawings section and focus the DXF path
+    // field of the command strip.
+    let on_import = Callback::new(move |()| {
+        section.set(Section::Drawings);
+        set_timeout(
+            move || {
+                use leptos::wasm_bindgen::JsCast;
+                if let Some(el) = document()
+                    .query_selector("[data-testid=dxf-path]")
+                    .ok()
+                    .flatten()
+                    .and_then(|el| el.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+                {
+                    let _ = el.focus();
+                }
+            },
+            std::time::Duration::ZERO,
+        );
+    });
     let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
     let can_undo = Signal::derive(move || {
         plan_state.with(|p| p.as_ref().is_some_and(|p| !p.traced.is_empty()))
@@ -252,11 +282,17 @@ pub fn App() -> impl IntoView {
         {move || match (plan_state.get(), state.get()) {
             (Some(st), _) => {
                 let last = st.traced.last().map(|t| t.route_id.clone()).unwrap_or_default();
+                let loaded = loaded_from_snapshot(st.snapshot.clone());
+                let badges = loaded
+                    .as_ref()
+                    .map(|l| crate::components::badges_from(&l.entries))
+                    .unwrap_or_default();
                 let view_plan = view! {
                     <PlanView plan=st.plan.clone() picks=picks ws=ws vb=vb traced=traced
-                        unresolved=unresolved error=plan_error.into() />
+                        unresolved=unresolved error=plan_error.into() badges=badges />
                 }
                 .into_any();
+                let thumb = view! { <PlanThumb plan=st.plan.clone() /> }.into_any();
                 let tools = view! {
                     <WorkspaceTools ws=ws picks=picks vb=vb extents=st.plan.extents
                         layers=st.plan.layers.clone() on_finish=on_finish section=section />
@@ -270,18 +306,18 @@ pub fn App() -> impl IntoView {
                 let object_panel = Callback::new(move |id: String| {
                     view! { <ObjectPanel plan=obj_plan.clone() snap_id=id ws=ws picks=picks /> }.into_any()
                 });
-                match loaded_from_snapshot(st.snapshot) {
+                match loaded {
                     Ok(l) => view! {
                         <AppView entries=l.entries synthetic=st.synthetic || l.synthetic error=None summary=l.summary
                             project=st.plan.file_name.clone() toolbar=toolbar() plan=view_plan
                             inventory=inventory initial_selected=last ws=ws section=section
-                            tools=tools object_panel=object_panel />
+                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import />
                     }
                     .into_any(),
                     Err(e) => view! {
                         <AppView entries=Vec::new() synthetic=st.synthetic error=Some(e) toolbar=toolbar()
                             plan=view_plan inventory=inventory ws=ws section=section
-                            tools=tools object_panel=object_panel />
+                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import />
                     }
                     .into_any(),
                 }
@@ -290,10 +326,10 @@ pub fn App() -> impl IntoView {
             (None, Some(Ok(l))) => view! {
                 <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary
                     project=active.get_untracked().unwrap_or_default() toolbar=toolbar()
-                    ws=ws section=section />
+                    ws=ws section=section on_import=on_import />
             }
             .into_any(),
-            (None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() ws=ws section=section /> }
+            (None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() ws=ws section=section on_import=on_import /> }
                 .into_any(),
         }}
     }

@@ -1,8 +1,10 @@
 //! Leptos calculation screen. Displays core values only; never computes a length.
+#![recursion_limit = "512"]
 pub mod api;
 pub mod app;
 pub mod canvas;
 pub mod components;
+pub mod details;
 pub mod findings;
 pub mod format;
 pub mod icons;

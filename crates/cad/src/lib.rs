@@ -350,6 +350,9 @@ pub struct TracedRoute {
     pub route: Route,
     /// `FROM → TO` from equipment tags when both ends are equipment.
     pub label: String,
+    /// TAG of the first and last picked point (equipment), when it has one.
+    pub from_tag: Option<String>,
+    pub to_tag: Option<String>,
     /// Where to draw it: the picks, with the path vertices walked in between.
     pub polyline: Vec<Pt>,
 }
@@ -522,7 +525,8 @@ pub fn trace_route(
         });
     }
     let tag = |s: &SnapPoint| s.tag.clone();
-    let label = match (tag(points[0]), tag(points[points.len() - 1])) {
+    let (from_tag, to_tag) = (tag(points[0]), tag(points[points.len() - 1]));
+    let label = match (&from_tag, &to_tag) {
         (Some(a), Some(b)) => format!("{a} \u{2192} {b}"),
         _ => format!("Parcours {route_id}"),
     };
@@ -532,6 +536,8 @@ pub fn trace_route(
             segments,
         },
         label,
+        from_tag,
+        to_tag,
         polyline,
     })
 }
@@ -566,6 +572,7 @@ pub fn plan_dto(plan: &Plan) -> cablepath_app_dto::PlanDto {
         dxf_version: plan.dxf_version.clone(),
         units_label,
         units_known: plan.um_per_unit.is_some(),
+        um_per_unit: plan.um_per_unit,
         layers: plan.layers.clone(),
         paths: plan
             .paths

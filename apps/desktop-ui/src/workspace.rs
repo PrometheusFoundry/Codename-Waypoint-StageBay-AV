@@ -51,11 +51,14 @@ pub(crate) fn typing_in_field(ev: &leptos::web_sys::KeyboardEvent) -> bool {
     })
 }
 
+/// Ribbon button: icon over a short label (40x52 in CSS).
+#[allow(clippy::too_many_arguments)]
 fn tool_button(
     ws: Workspace,
     picks: RwSignal<Vec<String>>,
     tool: Tool,
     label: &'static str,
+    short: &'static str,
     key: &'static str,
     testid: &'static str,
     icon: AnyView,
@@ -66,12 +69,14 @@ fn tool_button(
             aria-pressed=move || (ws.tool.get() == tool).to_string()
             on:click=move |_| set_tool(ws, picks, tool)>
             {icon}
+            <span class="tl">{short}</span>
         </button>
     }
 }
 
 fn action_button(
     label: &'static str,
+    short: &'static str,
     key: &'static str,
     testid: &'static str,
     icon: AnyView,
@@ -81,15 +86,22 @@ fn action_button(
         <button type="button" class="tool" data-testid=testid aria-label=label
             title=format!("{label} ({key})") aria-keyshortcuts=key on:click=move |_| on_click()>
             {icon}
+            <span class="tl">{short}</span>
         </button>
     }
 }
 
-fn concept_button(label: &'static str, testid: &'static str, icon: AnyView) -> impl IntoView {
+fn concept_button(
+    label: &'static str,
+    short: &'static str,
+    testid: &'static str,
+    icon: AnyView,
+) -> impl IntoView {
     view! {
         <button type="button" class="tool" data-testid=testid aria-label=label disabled
             title=format!("{label} : {CONCEPT_TIP}")>
             {icon}
+            <span class="tl">{short}</span>
         </button>
     }
 }
@@ -206,21 +218,23 @@ pub fn WorkspaceTools(
     };
     view! {
         <div class="tools" role="group" aria-label="Outils">
-            {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "V", "tool-select", icons::select().into_any())}
-            {tool_button(ws, picks, Tool::Pan, "Panoramique", "H", "tool-pan", icons::pan().into_any())}
-            <button type="button" class="tool wide" data-testid="start-trace" aria-label="Tracer un parcours"
+            {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", "V", "tool-select", icons::select().into_any())}
+            {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", "H", "tool-pan", icons::pan().into_any())}
+            {concept_button("Mesure", "Mesure", "tool-measure", icons::ruler().into_any())}
+            <button type="button" class="tool" data-testid="start-trace" aria-label="Tracer un parcours"
                 title="Tracer un parcours (R)" aria-keyshortcuts="R"
                 aria-pressed=move || routing().to_string()
                 on:click=move |_| set_tool(ws, picks, Tool::Route)>
                 {icons::route()}
-                <span>"Parcours"</span>
+                <span class="tl">"Parcours"</span>
             </button>
-            {concept_button("Mesure", "tool-measure", icons::ruler().into_any())}
-            {concept_button("Annotation", "tool-annotate", icons::annotate().into_any())}
+            {concept_button("C\u{e2}ble (type de c\u{e2}ble, M1.4)", "C\u{e2}ble", "tool-cable", icons::cable().into_any())}
+            {concept_button("Annotation", "Annoter", "tool-annotate", icons::annotate().into_any())}
             <span class="tool-sep" aria-hidden="true"></span>
-            {action_button("Zoom +", "+", "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
-            {action_button("Zoom \u{2212}", "-", "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
-            {action_button("Ajuster au dessin", "F", "zoom-fit", icons::fit().into_any(), reset_view)}
+            {action_button("Zoom +", "Zoom +", "+", "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
+            {action_button("Zoom \u{2212}", "Zoom \u{2212}", "-", "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
+            {action_button("Ajuster au dessin", "Ajuster", "F", "zoom-fit", icons::fit().into_any(), reset_view)}
+            <span class="tool-sep" aria-hidden="true"></span>
             <div class="pop-wrap">
                 <button type="button" class="tool" data-testid="layers-toggle" aria-label="Calques"
                     title="Calques" aria-haspopup="true"
@@ -228,6 +242,7 @@ pub fn WorkspaceTools(
                     aria-pressed=move || layers_open.get().to_string()
                     on:click=move |_| layers_open.update(|o| *o = !*o)>
                     {icons::layers()}
+                    <span class="tl">"Calques"</span>
                 </button>
                 <div class="popover" data-testid="layers-popover" role="group" aria-label="Visibilit\u{e9} des calques"
                     class:hidden=move || !layers_open.get()>
@@ -239,9 +254,9 @@ pub fn WorkspaceTools(
                 <span class="tool-sep" aria-hidden="true"></span>
                 <button type="button" class="tool" aria-label="Retirer le dernier point"
                     title="Retirer le dernier point (Retour arri\u{e8}re)" disabled=move || count() == 0
-                    on:click=move |_| picks.update(|p| { p.pop(); })>{icons::undo()}</button>
+                    on:click=move |_| picks.update(|p| { p.pop(); })>{icons::undo()}<span class="tl">"Retirer"</span></button>
                 <button type="button" class="tool" aria-label="Annuler le trac\u{e9}" title="Annuler (\u{c9}chap)"
-                    on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}</button>
+                    on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
                 <button type="button" class="btn primary compact" data-testid="finish-trace"
                     title="Terminer le parcours (Entr\u{e9}e)" disabled=move || count() < 2
                     on:click=move |_| finish()>{icons::check()}"Terminer"</button>

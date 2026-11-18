@@ -72,6 +72,8 @@ fn tracing_along_the_tray_follows_its_vertices() {
     let t = trace_route(&p, "C-001", &picks, TRAY).unwrap();
     assert_eq!(t.route.id, "C-001");
     assert_eq!(t.label, "RACK-01 \u{2192} SPK-L");
+    assert_eq!(t.from_tag.as_deref(), Some("RACK-01"));
+    assert_eq!(t.to_tag.as_deref(), Some("SPK-L"));
     let total: i64 = t
         .route
         .segments

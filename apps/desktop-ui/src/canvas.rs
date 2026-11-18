@@ -86,3 +86,62 @@ pub fn pan_by(vb: ViewBox, size: [f64; 2], dx_px: f64, dy_px: f64) -> ViewBox {
 pub fn attr(vb: ViewBox) -> String {
     format!("{} {} {} {}", vb[0], vb[1], vb[2], vb[3])
 }
+
+/// Frame-relative pixel of a user-space point (inverse of [`screen_to_user`]).
+/// Used to place HTML overlays (badge, callouts) over the SVG.
+pub fn user_to_screen(vb: ViewBox, size: [f64; 2], p: [f64; 2]) -> Option<[f64; 2]> {
+    let s = px_per_unit(vb, size)?;
+    let off_x = (size[0] - s * vb[2]) / 2.0;
+    let off_y = (size[1] - s * vb[3]) / 2.0;
+    Some([off_x + (p[0] - vb[0]) * s, off_y + (p[1] - vb[1]) * s])
+}
+
+/// Midpoint of the middle segment of a polyline, in drawing coordinates:
+/// where the route badge sits. Display placement only; no path length is
+/// summed.
+pub fn badge_anchor(points: &[[f64; 2]]) -> Option<[f64; 2]> {
+    let n = points.len();
+    if n == 0 {
+        return None;
+    }
+    if n == 1 {
+        return Some(points[0]);
+    }
+    let k = (n - 2) / 2;
+    let (a, b) = (points[k], points[k + 1]);
+    Some([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0])
+}
+
+/// Scale-bar length in micrometres: the largest round step not above
+/// `target_um`. Metric steps are 1/2/5 x 10^k um; imperial steps are
+/// 1, 2, 3, 6 in below a foot, then 1/2/5 x 10^k ft. It is display geometry
+/// for the ruler, never a cable length.
+pub fn scale_bar_step_um(target_um: f64, imperial: bool) -> i64 {
+    const IN_UM: f64 = 25_400.0;
+    if imperial {
+        let mut steps: Vec<f64> = vec![1.0, 2.0, 3.0, 6.0];
+        let mut decade = 12.0;
+        for _ in 0..10 {
+            steps.extend([decade, 2.0 * decade, 5.0 * decade]);
+            decade *= 10.0;
+        }
+        let target_in = target_um / IN_UM;
+        let inches = steps
+            .iter()
+            .copied()
+            .filter(|s| *s <= target_in)
+            .fold(1.0, f64::max);
+        (inches * IN_UM).round() as i64
+    } else {
+        if target_um < 1.0 {
+            return 1;
+        }
+        let base = 10f64.powi(target_um.log10().floor() as i32);
+        [5.0, 2.0, 1.0]
+            .iter()
+            .map(|m| m * base)
+            .find(|s| *s <= target_um)
+            .unwrap_or(base)
+            .round() as i64
+    }
+}

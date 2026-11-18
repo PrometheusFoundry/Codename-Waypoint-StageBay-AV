@@ -3,7 +3,8 @@
 use crate::components::*;
 use crate::format::{UnitMode, format_length};
 use crate::icons;
-use cablepath_app_dto::{StockSelectionDto, TakeoffSummaryDto};
+use crate::workspace_state::TakeoffFilter;
+use cablepath_app_dto::{ContributionSourceDto, StockSelectionDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
 /// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
@@ -86,87 +87,155 @@ pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
     }
 }
 
-/// Smallest and largest-fraction bounds of the dock's table height.
-pub const DOCK_MIN_PX: f64 = 120.0;
+/// Smallest and largest-fraction bounds of the takeoff table's height.
+pub const DOCK_MIN_PX: f64 = 160.0;
 const DOCK_MAX_FRACTION: f64 = 0.6;
 
-/// Clamps a dragged dock height to 120 px .. 60 % of the viewport height
+/// Clamps a dragged table height to 160 px .. 60 % of the viewport height
 /// (display geometry only).
 pub fn clamp_dock_height(height: f64, viewport_height: f64) -> f64 {
     let max = (viewport_height * DOCK_MAX_FRACTION).max(DOCK_MIN_PX);
     height.clamp(DOCK_MIN_PX, max)
 }
 
-/// The per-cable bordereau table: core values only. Used by the dock, the
-/// Takeoff section and the report preview, so they always agree.
+/// Whether a takeoff row shows under the filter and the search text (display
+/// only). `haystack` is the lower-case text searched.
+pub fn row_visible(filter: TakeoffFilter, query: &str, resolved: bool, haystack: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    filter.matches(resolved) && (q.is_empty() || haystack.contains(&q))
+}
+
+fn dash() -> String {
+    "\u{2014}".to_string()
+}
+
+/// The per-cable bordereau table: core values only. Used by the panel and
+/// the Takeoff section, so they always agree. Every length follows the
+/// selected unit; the stock column uses the compact one-system form.
 #[component]
 pub fn TakeoffTable(
-    summary: Option<TakeoffSummaryDto>,
     entries: Vec<RouteEntry>,
     units: Signal<UnitMode>,
     on_select: Callback<String>,
     #[prop(optional)] selected: Option<Signal<Option<String>>>,
+    #[prop(optional)] filter: Option<Signal<TakeoffFilter>>,
+    #[prop(optional)] query: Option<Signal<String>>,
 ) -> impl IntoView {
-    let margins = summary.map(|s| s.margins).unwrap_or_default();
     let rows = entries
         .into_iter()
         .map(|e| {
             let id = e.route_id.clone();
             let id_sel = e.route_id.clone();
             let ok = shows_resolved(&e.result);
-            let margin = margins
-                .iter()
-                .find(|m| m.route_id == e.route_id)
-                .map(|m| m.margin_um);
+            let haystack = format!(
+                "{} {} {} {}",
+                e.route_id,
+                e.label,
+                e.from.clone().unwrap_or_default(),
+                e.to.clone().unwrap_or_default()
+            )
+            .to_lowercase();
+            let measured = e.result.measured_path_um;
             let required = e.result.required_length_um;
             let stock = match &e.result.stock {
                 StockSelectionDto::Selected { length_um, .. } if ok => Some(*length_um),
                 _ => None,
             };
+            let rules: Vec<(String, i64)> = e
+                .result
+                .contributions
+                .iter()
+                .filter(|c| matches!(c.source, ContributionSourceDto::Rule { .. }))
+                .map(|c| (c.label.clone(), c.length_um))
+                .collect();
+            let rules_title = rules
+                .iter()
+                .map(|(l, _)| l.as_str())
+                .collect::<Vec<_>>()
+                .join(" \u{b7} ");
             let is_sel = move || {
                 selected.is_some_and(|s| s.with(|v| v.as_deref() == Some(id_sel.as_str())))
             };
+            let hidden = move || {
+                let f = filter.map(|f| f.get()).unwrap_or_default();
+                let q = query.map(|q| q.get()).unwrap_or_default();
+                !row_visible(f, &q, ok, &haystack)
+            };
             let click_id = id.clone();
+            let from = e.from.clone().unwrap_or_else(dash);
+            let to = e.to.clone().unwrap_or_else(dash);
+            let len = move |um: Option<i64>| match (ok, um) {
+                (true, Some(v)) => format_length(v, units.get()),
+                _ => UNRESOLVED.to_string(),
+            };
+            let num_class = if ok { "mono num" } else { "mono num unresolved" };
             view! {
-                <tr class:sel=is_sel on:click=move |_| on_select.run(id.clone())>
+                <tr class:sel=is_sel class:hidden=hidden data-route-row=e.route_id.clone()
+                    on:click=move |_| on_select.run(id.clone())>
+                    <td class="chk"><input type="checkbox" disabled=true aria-label="S\u{e9}lectionner la ligne" /></td>
                     <td class="mono">
                         <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
                     </td>
-                    <td>{e.label.clone()}</td>
-                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
-                    <td class="mono num">{move || stock.map(|v| format_length(v, units.get().compact())).unwrap_or_else(|| "\u{2014}".into())}</td>
-                    <td class="mono num">{move || margin.filter(|_| ok).map(|m| format!("+{}", format_length(m, units.get().compact()))).unwrap_or_else(|| "\u{2014}".into())}</td>
-                    <td>{if ok { view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
+                    <td class="muted" title="Type de c\u{e2}ble : \u{e0} venir (M1.4)">{dash()}</td>
+                    <td class="mono" data-col="from">{from}</td>
+                    <td class="mono" data-col="to">{to}</td>
+                    <td class=num_class data-col="measured">{move || len(measured)}</td>
+                    <td class="mono num" data-col="rules" title=rules_title>
+                        {move || if rules.is_empty() {
+                            dash()
+                        } else {
+                            rules.iter().map(|(_, l)| format_length(*l, units.get().compact())).collect::<Vec<_>>().join(" \u{b7} ")
+                        }}
+                    </td>
+                    <td class=num_class data-col="total">{move || len(required)}</td>
+                    <td class="mono num" data-col="stock">{move || stock.map(|v| format_length(v, units.get().compact())).unwrap_or_else(dash)}</td>
+                    <td class="muted" title="Notes : \u{e0} venir">{dash()}</td>
                 </tr>
             }
         })
         .collect_view();
+    let soon =
+        || view! { <span class="chip concept mini" title="\u{e0} venir">"\u{e0} venir"</span> };
     view! {
-        <table class="table">
-            <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th class="num">"Touret"</th><th class="num">"Marge"</th><th>"Statut"</th></tr></thead>
+        <table class="table takeoff-table">
+            <thead><tr>
+                <th class="chk"><input type="checkbox" disabled=true aria-label="Tout s\u{e9}lectionner" /></th>
+                <th>"#"</th>
+                <th>"Type de c\u{e2}ble"{soon()}</th>
+                <th>"De"</th>
+                <th>"\u{c0}"</th>
+                <th class="num">"Longueur mesur\u{e9}e"</th>
+                <th class="num">"R\u{e8}gles"</th>
+                <th class="num">"Longueur totale"</th>
+                <th class="num">"Touret"</th>
+                <th>"Notes"{soon()}</th>
+            </tr></thead>
             <tbody>{rows}</tbody>
         </table>
     }
     .into_any()
 }
 
-/// Bottom takeoff dock: per-cable bordereau and exports. Collapsible, and
+/// "Takeoff câbles" panel under the canvas: always visible, collapsible, and
 /// resizable by dragging its top edge (pointer events) or with the arrow keys
 /// on the handle; the height is applied through CSSOM.
 #[component]
-pub fn TakeoffDrawer(
+pub fn TakeoffPanel(
     summary: Option<TakeoffSummaryDto>,
     entries: Vec<RouteEntry>,
     units: Signal<UnitMode>,
     open: RwSignal<bool>,
     on_select: Callback<String>,
     #[prop(optional)] selected: Option<Signal<Option<String>>>,
-    /// Dock height in px (kept by the caller across rebuilds).
+    /// Table height in px (kept by the caller across rebuilds).
     #[prop(optional)]
     height: Option<RwSignal<f64>>,
+    filter: RwSignal<TakeoffFilter>,
+    search: RwSignal<String>,
+    search_ref: NodeRef<leptos::html::Input>,
 ) -> impl IntoView {
-    let height = height.unwrap_or_else(|| RwSignal::new(220.0_f64));
-    // (pointer y, dock height) when the drag started.
+    let height = height.unwrap_or_else(|| RwSignal::new(180.0_f64));
+    // (pointer y, table height) when the drag started.
     let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
     let viewport = move || {
         leptos::prelude::window()
@@ -200,14 +269,51 @@ pub fn TakeoffDrawer(
         ev.prevent_default();
         height.update(|h| *h = clamp_dock_height(*h + delta, viewport()));
     };
+    // Rows shown (a count, not a length) and the core total of resolved routes.
+    let meta: Vec<(String, bool)> = entries
+        .iter()
+        .map(|e| {
+            (
+                format!(
+                    "{} {} {} {}",
+                    e.route_id,
+                    e.label,
+                    e.from.clone().unwrap_or_default(),
+                    e.to.clone().unwrap_or_default()
+                )
+                .to_lowercase(),
+                shows_resolved(&e.result),
+            )
+        })
+        .collect();
+    let shown = move || {
+        let (f, q) = (filter.get(), search.get());
+        meta.iter()
+            .filter(|(h, ok)| row_visible(f, &q, *ok, h))
+            .count()
+    };
+    let total = move || match summary.as_ref() {
+        None => dash(),
+        Some(s) => match (s.resolved_count, s.total_required_resolved_um) {
+            (0, _) => dash(),
+            (_, Some(t)) => format_length(t, units.get()),
+            (_, None) => "D\u{c9}PASSEMENT 2^53 \u{b5}m".to_string(),
+        },
+    };
+    let filter_button = move |f: TakeoffFilter, text: &'static str| {
+        view! {
+            <button type="button" aria-pressed=move || (filter.get() == f).to_string()
+                on:click=move |_| filter.set(f)>{text}</button>
+        }
+    };
     view! {
-        <footer class="drawer" class:open=move || open.get() aria-label="Tiroir takeoff">
+        <section class="takeoff" class:open=move || open.get() aria-label="Takeoff c\u{e2}bles" data-testid="takeoff-panel">
             <div
                 class="dock-handle"
                 class:hidden=move || !open.get()
                 role="separator"
                 aria-orientation="horizontal"
-                aria-label="Redimensionner le tiroir takeoff"
+                aria-label="Redimensionner le panneau takeoff"
                 tabindex="0"
                 data-testid="dock-handle"
                 on:pointerdown=move |ev| {
@@ -216,23 +322,68 @@ pub fn TakeoffDrawer(
                 }
                 on:keydown=on_key
             ></div>
-            <div class="drawer-bar">
-                <button type="button" class="drawer-toggle" aria-expanded=move || if open.get() { "true" } else { "false" } on:click=move |_| open.update(|o| *o = !*o)>
-                    {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
-                    "Tiroir takeoff"
-                </button>
+            <header class="tk-head">
+                <h2>{icons::table()}"Takeoff c\u{e2}bles"</h2>
+                <label class="search">
+                    {icons::search()}
+                    <input type="search" class="mono" node_ref=search_ref aria-label="Rechercher un c\u{e2}ble"
+                        placeholder="ID, De, \u{c0} ou libell\u{e9} (Ctrl+K)"
+                        prop:value=move || search.get()
+                        on:input=move |ev| search.set(event_target_value(&ev)) />
+                </label>
+                <div class="seg-control" role="group" aria-label="Filtre" data-testid="takeoff-filter">
+                    <span class="eyebrow">{icons::filter()}"Filtre"</span>
+                    {filter_button(TakeoffFilter::All, "Tous")}
+                    {filter_button(TakeoffFilter::Resolved, "R\u{e9}solus")}
+                    {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
+                </div>
                 <span class="spacer"></span>
-                <span class="eyebrow">"Exports"</span>
-                <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
-                <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"PDF A1"</button>
-                <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"CSV \u{e9}tiquettes"</button>
-            </div>
+                <button type="button" class="btn" disabled=true data-testid="takeoff-export"
+                    title="Exports : \u{e0} venir (M3)">"Exporter"{icons::chevron_down()}</button>
+                <button type="button" class="btn icon-btn" data-testid="takeoff-collapse"
+                    aria-expanded=move || if open.get() { "true" } else { "false" }
+                    aria-label=move || if open.get() { "R\u{e9}duire le panneau takeoff" } else { "D\u{e9}velopper le panneau takeoff" }
+                    on:click=move |_| open.update(|o| *o = !*o)>
+                    {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
+                </button>
+            </header>
             <div class="drawer-body" data-testid="takeoff-table">
-                <div class="drawer-clip"><div class="drawer-scroll" style:height=move || format!("{:.0}px", height.get())>
-                    <TakeoffTable summary=summary entries=entries units=units on_select=on_select selected=selected.unwrap_or_else(|| Signal::stored(None)) />
-                </div></div>
+                <div class="drawer-clip">
+                    <div class="tk-scroll" style:height=move || format!("{:.0}px", height.get())>
+                        <TakeoffTable entries=entries units=units on_select=on_select
+                            selected=selected.unwrap_or_else(|| Signal::stored(None))
+                            filter=Signal::from(filter) query=Signal::from(search) />
+                    </div>
+                    <footer class="tk-foot" data-testid="takeoff-footer">
+                        <span data-testid="footer-count">{move || format!("{} c\u{e2}bles", shown())}</span>
+                        <span class="sep" aria-hidden="true">"|"</span>
+                        <span>"total "<span class="mono" data-testid="footer-total">{total}</span>" (r\u{e9}solus)"</span>
+                    </footer>
+                </div>
             </div>
-        </footer>
+        </section>
     }
     .into_any()
+}
+
+/// "Options d'export": all disabled until the exports exist (M3).
+#[component]
+pub fn ExportOptions() -> impl IntoView {
+    let option = |label: &'static str| {
+        view! { <label><input type="checkbox" disabled=true />{label}</label> }
+    };
+    view! {
+        <aside class="export-card" aria-label="Options d'export" data-testid="export-options">
+            <div class="ex-inner">
+                <h2>{icons::download()}"Options d'export"</h2>
+                <div class="ex-list">
+                    {option("Takeoff CSV")}
+                    {option("Rapport d\u{e9}taill\u{e9} PDF")}
+                    {option("Annotations du plan PDF")}
+                </div>
+                <button type="button" class="btn primary" disabled=true title="Exports : \u{e0} venir (M3)">"Tout exporter"</button>
+                <span class="chip concept mini">"M3 : exports \u{e0} venir"</span>
+            </div>
+        </aside>
+    }
 }

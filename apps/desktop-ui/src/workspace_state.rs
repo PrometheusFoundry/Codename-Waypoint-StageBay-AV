@@ -35,6 +35,25 @@ pub enum Section {
     Settings,
 }
 
+/// Row filter of the takeoff panel (display only).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TakeoffFilter {
+    #[default]
+    All,
+    Resolved,
+    Unresolved,
+}
+
+impl TakeoffFilter {
+    pub fn matches(self, resolved: bool) -> bool {
+        match self {
+            TakeoffFilter::All => true,
+            TakeoffFilter::Resolved => resolved,
+            TakeoffFilter::Unresolved => !resolved,
+        }
+    }
+}
+
 /// Signals shared across the workspace. `Copy`, so it is passed by value.
 #[derive(Clone, Copy)]
 pub struct Workspace {
@@ -53,6 +72,12 @@ pub struct Workspace {
     pub drawer: RwSignal<bool>,
     pub dock_height: RwSignal<f64>,
     pub search: RwSignal<String>,
+    /// Sidebar folded to its 52 px icon rail.
+    pub sidebar_collapsed: RwSignal<bool>,
+    /// Takeoff panel row filter.
+    pub filter: RwSignal<TakeoffFilter>,
+    /// Show the equipment tags on the plan (display only).
+    pub show_tags: RwSignal<bool>,
 }
 
 impl Workspace {
@@ -63,11 +88,14 @@ impl Workspace {
             cursor: RwSignal::new(None),
             zoom: RwSignal::new(1.0),
             hidden_layers: RwSignal::new(Vec::new()),
-            units: RwSignal::new(crate::format::UnitMode::Both),
+            units: RwSignal::new(crate::format::UnitMode::default()),
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
-            drawer: RwSignal::new(false),
-            dock_height: RwSignal::new(220.0),
+            drawer: RwSignal::new(true),
+            dock_height: RwSignal::new(180.0),
             search: RwSignal::new(String::new()),
+            sidebar_collapsed: RwSignal::new(false),
+            filter: RwSignal::new(TakeoffFilter::default()),
+            show_tags: RwSignal::new(true),
         }
     }
 }

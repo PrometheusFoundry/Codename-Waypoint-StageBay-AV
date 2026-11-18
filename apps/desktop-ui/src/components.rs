@@ -18,7 +18,37 @@ use leptos::prelude::*;
 pub struct RouteEntry {
     pub route_id: String,
     pub label: String,
+    /// TAG of the first and last point, when the core knows them.
+    pub from: Option<String>,
+    pub to: Option<String>,
     pub result: CalculationResultDto,
+}
+
+/// What the canvas overlays show for a route: core values only, `None` while
+/// the result is not shown as resolved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RouteBadge {
+    pub route_id: String,
+    pub measured_um: Option<i64>,
+    pub required_um: Option<i64>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+pub fn badges_from(entries: &[RouteEntry]) -> Vec<RouteBadge> {
+    entries
+        .iter()
+        .map(|e| {
+            let ok = shows_resolved(&e.result);
+            RouteBadge {
+                route_id: e.route_id.clone(),
+                measured_um: e.result.measured_path_um.filter(|_| ok),
+                required_um: e.result.required_length_um.filter(|_| ok),
+                from: e.from.clone(),
+                to: e.to.clone(),
+            }
+        })
+        .collect()
 }
 
 /// The single rule for "may this result be shown as resolved": the core's
@@ -147,6 +177,8 @@ pub fn loaded_from_snapshot(
         entries.push(RouteEntry {
             route_id: summary.route_id,
             label: summary.label,
+            from: summary.from,
+            to: summary.to,
             result,
         });
     }
@@ -158,6 +190,7 @@ pub fn loaded_from_snapshot(
 }
 
 pub use crate::app::App;
+pub use crate::details::*;
 pub use crate::inspector::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;
