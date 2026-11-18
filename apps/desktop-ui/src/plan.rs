@@ -3,9 +3,41 @@
 //! Coordinates are drawing units, used for drawing only. The length of a
 //! traced path is computed by the core (`cablepath-cad` + the engine).
 
+use crate::canvas;
 use crate::icons;
+use crate::workspace_state::{Selection, Tool, Workspace};
 use cablepath_app_dto::{PlanDto, TracedPathDto};
 use leptos::prelude::*;
+
+/// `getBoundingClientRect` without enabling the `DomRect` web-sys feature
+/// (no new dependency): a minimal binding through leptos' re-exports.
+#[cfg(target_arch = "wasm32")]
+mod dom {
+    use leptos::wasm_bindgen::JsCast;
+    use leptos::wasm_bindgen::prelude::wasm_bindgen;
+
+    #[wasm_bindgen(wasm_bindgen = leptos::wasm_bindgen)]
+    extern "C" {
+        type Rect;
+        type Elem;
+        #[wasm_bindgen(method, getter)]
+        fn left(this: &Rect) -> f64;
+        #[wasm_bindgen(method, getter)]
+        fn top(this: &Rect) -> f64;
+        #[wasm_bindgen(method, getter)]
+        fn width(this: &Rect) -> f64;
+        #[wasm_bindgen(method, getter)]
+        fn height(this: &Rect) -> f64;
+        #[wasm_bindgen(method, js_name = getBoundingClientRect)]
+        fn bounding_rect(this: &Elem) -> Rect;
+    }
+
+    /// `[left, top, width, height]` of an element in client pixels.
+    pub fn client_rect(el: &leptos::web_sys::Element) -> [f64; 4] {
+        let r = el.unchecked_ref::<Elem>().bounding_rect();
+        [r.left(), r.top(), r.width(), r.height()]
+    }
+}
 
 fn layer_class(layer: &str) -> String {
     let slug: String = layer
@@ -29,32 +61,113 @@ fn points_attr(points: &[[f64; 2]]) -> String {
         .join(" ")
 }
 
+/// Route ids whose core result is not shown as resolved: drawn dashed red.
+pub fn unresolved_ids(entries: &[crate::components::RouteEntry]) -> Vec<String> {
+    entries
+        .iter()
+        .filter(|e| !crate::components::shows_resolved(&e.result))
+        .map(|e| e.route_id.clone())
+        .collect()
+}
+
+/// The drawing canvas. Pan and zoom change the SVG view box only (display
+/// geometry); the length of a traced path always comes from the core.
 #[component]
 pub fn PlanView(
     plan: PlanDto,
     picks: RwSignal<Vec<String>>,
-    tracing: RwSignal<bool>,
+    ws: Workspace,
+    /// View box shared with the tool bar; `None` shows the whole drawing.
+    vb: RwSignal<Option<canvas::ViewBox>>,
     traced: Signal<Vec<TracedPathDto>>,
-    /// Layers followed as cable trays, shown to the operator.
-    route_layers: Vec<String>,
+    /// Route ids whose result is not resolved (drawn dashed, in error colour).
+    unresolved: Signal<Vec<String>>,
     error: Signal<Option<String>>,
-    on_finish: Callback<()>,
 ) -> impl IntoView {
     let [x0, y0, x1, y1] = plan.extents;
     let span = (x1 - x0).max(y1 - y0).max(1.0);
-    let margin = span * 0.04;
-    // SVG y grows downwards; the drawing group is flipped with scale(1,-1),
-    // so the viewBox covers [-(y1 + m), -(y0 - m)].
-    let view_box = format!(
-        "{} {} {} {}",
-        x0 - margin,
-        -(y1 + margin),
-        (x1 - x0) + 2.0 * margin,
-        (y1 - y0) + 2.0 * margin
-    );
-    let r_snap = span * 0.006;
+    let fit = canvas::fit_view_box(plan.extents);
     let r_equip = span * 0.012;
     let snaps = StoredValue::new(plan.snaps.clone());
+    let layer_of: std::collections::HashMap<String, String> = plan
+        .snaps
+        .iter()
+        .map(|s| (s.id.clone(), s.layer.clone()))
+        .collect();
+    let layer_of = StoredValue::new(layer_of);
+
+    let moved = StoredValue::new(false);
+    let drag = StoredValue::new(None::<[f64; 2]>);
+    let panning = RwSignal::new(false);
+    let space = RwSignal::new(false);
+    let cur = move || vb.get().unwrap_or(fit);
+    // Canvas frame in pixels and its page origin, refreshed on pointer
+    // events and window resizes (`None` size while hidden).
+    let size = RwSignal::new([0.0_f64, 0.0]);
+    let origin = StoredValue::new([0.0_f64, 0.0]);
+    let svg_ref = NodeRef::<leptos::svg::Svg>::new();
+    let measure = move || {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = svg_ref.get_untracked() {
+            let [left, top, w, h] = dom::client_rect(&el);
+            origin.set_value([left, top]);
+            if size.get_untracked() != [w, h] {
+                size.set([w, h]);
+            }
+        }
+    };
+    // Pixels per drawing unit; a plain fit-based estimate while unmeasured.
+    let scale = move || canvas::px_per_unit(cur(), size.get()).unwrap_or(1000.0 / fit[2]);
+    let to_user = move |cx: f64, cy: f64| {
+        let [ox, oy] = origin.get_value();
+        canvas::screen_to_user(cur(), size.get_untracked(), cx - ox, cy - oy)
+    };
+    #[cfg(target_arch = "wasm32")]
+    {
+        // Effects need the browser executor (not available in SSR tests).
+        Effect::new(move |_| ws.zoom.set(canvas::zoom_factor(fit, cur())));
+        let resize = window_event_listener(leptos::ev::resize, move |_| measure());
+        let space_on = window_event_listener(leptos::ev::keydown, move |ev| {
+            if ev.code() == "Space" && !crate::workspace::typing_in_field(&ev) {
+                ev.prevent_default();
+                space.set(true);
+            }
+        });
+        let space_off = window_event_listener(leptos::ev::keyup, move |ev| {
+            if ev.code() == "Space" {
+                if !crate::workspace::typing_in_field(&ev) {
+                    ev.prevent_default();
+                }
+                space.set(false);
+            }
+        });
+        on_cleanup(move || {
+            resize.remove();
+            space_on.remove();
+            space_off.remove();
+        });
+        Effect::new(move |_| {
+            // First measure once the SVG is mounted.
+            svg_ref.track();
+            measure();
+        });
+    }
+
+    let hidden = move |layer: &str| ws.hidden_layers.with(|h| h.iter().any(|l| l == layer));
+    let snap_hidden = move |id: &str| layer_of.with_value(|m| m.get(id).is_some_and(|l| hidden(l)));
+    let routing = move || ws.tool.get() == Tool::Route;
+
+    // A click on a pick target: Route tool adds a pick, Select tool selects.
+    let activate = move |id: &str| {
+        if moved.get_value() {
+            return;
+        }
+        match ws.tool.get_untracked() {
+            Tool::Route => picks.update(|p| p.push(id.to_string())),
+            Tool::Select => ws.selection.set(Selection::Object(id.to_string())),
+            Tool::Pan => {}
+        }
+    };
 
     let paths = plan
         .paths
@@ -64,8 +177,10 @@ pub fn PlanView(
             if p.closed && pts.len() > 2 {
                 pts.push(pts[0]);
             }
+            let layer = p.layer.clone();
             view! {
                 <polyline class=format!("plan-path {}", layer_class(&p.layer))
+                    class:hidden=move || hidden(&layer)
                     points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline>
             }
         })
@@ -75,18 +190,28 @@ pub fn PlanView(
         .iter()
         .map(|b| {
             let [x, y] = b.at;
+            let id = b.snap_id.clone();
+            let id2 = b.snap_id.clone();
+            let id3 = b.snap_id.clone();
             view! {
-                <rect class="plan-equip" x=x - r_equip y=y - r_equip width=2.0 * r_equip height=2.0 * r_equip
-                    vector-effect="non-scaling-stroke"></rect>
+                <rect class="plan-equip" data-equip=b.snap_id.clone()
+                    class:hidden=move || snap_hidden(&id3)
+                    class:selected=move || matches!(ws.selection.get(), Selection::Object(ref s) if *s == id)
+                    x=x - r_equip y=y - r_equip width=2.0 * r_equip height=2.0 * r_equip
+                    vector-effect="non-scaling-stroke"
+                    on:click=move |ev| { ev.stop_propagation(); activate(&id2) }></rect>
             }
         })
         .collect_view();
     let labels = plan
         .equipment
         .iter()
-        .filter_map(|b| b.tag.clone().map(|t| (t, b.at)))
-        .map(|(t, [x, y])| {
-            view! { <text class="plan-tag" x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text> }
+        .filter_map(|b| b.tag.clone().map(|t| (t, b.at, b.snap_id.clone())))
+        .map(|(t, [x, y], id)| {
+            view! {
+                <text class="plan-tag" class:hidden=move || snap_hidden(&id)
+                    x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
+            }
         })
         .collect_view();
     let texts = plan
@@ -106,13 +231,22 @@ pub fn PlanView(
         .map(|s| {
             let id = s.id.clone();
             let id2 = s.id.clone();
+            let id3 = s.id.clone();
             let [x, y] = s.at;
-            let class = if s.tag.is_some() { "snap snap-equip" } else { "snap" };
-            let title = s.tag.clone().unwrap_or_else(|| format!("{} ({})", s.id, s.layer));
+            let class = if s.tag.is_some() {
+                "snap snap-equip"
+            } else {
+                "snap"
+            };
+            let title = s
+                .tag
+                .clone()
+                .unwrap_or_else(|| format!("{} ({})", s.id, s.layer));
             view! {
                 <circle class=class class:picked=move || picks.with(|p| p.contains(&id2))
-                    cx=x cy=y r=r_snap data-snap=s.id.clone()
-                    on:click=move |_| if tracing.get_untracked() { picks.update(|p| p.push(id.clone())) }>
+                    class:hidden=move || snap_hidden(&id3)
+                    cx=x cy=y r=move || 4.5 / scale() data-snap=s.id.clone()
+                    on:click=move |ev| { ev.stop_propagation(); activate(&id) }>
                     <title>{title}</title>
                 </circle>
             }
@@ -129,107 +263,158 @@ pub fn PlanView(
         })
     };
     let routes = move || {
-        let lines = traced
-            .get()
+        let sel = match ws.selection.get() {
+            Selection::Route(id) => Some(id),
+            _ => None,
+        };
+        let bad = unresolved.get();
+        let mut items = traced.get();
+        // The selected route is drawn last, on top.
+        items.sort_by_key(|t| sel.as_deref() == Some(t.route_id.as_str()));
+        let lines = items
             .into_iter()
             .map(|t| {
+                let id = t.route_id.clone();
+                let class = format!(
+                    "traced-path{}{}",
+                    if bad.contains(&t.route_id) { " unresolved" } else { "" },
+                    if sel.as_deref() == Some(t.route_id.as_str()) { " selected" } else { "" },
+                );
+                let pts = points_attr(&t.points);
                 view! {
-                    <polyline class="traced-path" data-route=t.route_id.clone()
-                        points=points_attr(&t.points) vector-effect="non-scaling-stroke"></polyline>
+                    <g class="route" on:click=move |ev| {
+                        if ws.tool.get_untracked() == Tool::Select && !moved.get_value() {
+                            ev.stop_propagation();
+                            ws.selection.set(Selection::Route(id.clone()));
+                        }
+                    }>
+                        <polyline class="route-hit" points=pts.clone() vector-effect="non-scaling-stroke"></polyline>
+                        <polyline class=class data-route=t.route_id.clone()
+                            points=pts vector-effect="non-scaling-stroke"></polyline>
+                    </g>
                 }
             })
             .collect_view();
         view! { <g class="routes">{lines}</g> }
     };
-    let count = move || picks.with(Vec::len);
+    // Source (ring) and destination (filled) of the selected route.
+    let ends = move || {
+        let Selection::Route(id) = ws.selection.get() else {
+            return None;
+        };
+        let (a, b) = traced.with(|t| {
+            let p = t.iter().find(|p| p.route_id == id)?;
+            Some((*p.points.first()?, *p.points.last()?))
+        })?;
+        Some(view! {
+            <g class="route-ends">
+                <circle class="end-source" data-testid="route-source" cx=a[0] cy=a[1] r=move || 9.0 / scale()
+                    vector-effect="non-scaling-stroke"></circle>
+                <circle class="end-dest" data-testid="route-destination" cx=b[0] cy=b[1] r=move || 5.0 / scale()
+                    vector-effect="non-scaling-stroke"></circle>
+            </g>
+        })
+    };
+    let legend = move || {
+        let bad = unresolved.get();
+        let (n, n_bad) = traced.with(|t| {
+            (
+                t.len(),
+                t.iter().filter(|p| bad.contains(&p.route_id)).count(),
+            )
+        });
+        let selected = matches!(ws.selection.get(), Selection::Route(ref id)
+            if traced.with(|t| t.iter().any(|p| &p.route_id == id)));
+        let building = routing() && picks.with(Vec::len) >= 2;
+        view! {
+            <div class="canvas-legend" data-testid="legend" aria-label="L\u{e9}gende des parcours">
+                {(n > n_bad).then(|| view! { <span class="lg"><i class="sw sw-route"></i>"Parcours existant"</span> })}
+                {selected.then(|| view! { <span class="lg"><i class="sw sw-selected"></i>"S\u{e9}lectionn\u{e9}"</span> })}
+                {(n_bad > 0).then(|| view! { <span class="lg"><i class="sw sw-bad"></i>"Non r\u{e9}solu"</span> })}
+                {building.then(|| view! { <span class="lg"><i class="sw sw-draft"></i>"En cours de trac\u{e9}"</span> })}
+                <span class="chip concept" title="Pas encore de r\u{e9}visions ni de v\u{e9}rification">"r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir"</span>
+            </div>
+        }
+    };
+
+    // Pointer: pan with the Pan tool, middle mouse or Space+drag; track the
+    // cursor in drawing units for the status bar.
+    let on_pointerdown = move |ev: leptos::web_sys::PointerEvent| {
+        moved.set_value(false);
+        let pan = ev.button() == 1
+            || (ev.button() == 0 && (ws.tool.get_untracked() == Tool::Pan || space.get()));
+        if pan {
+            ev.prevent_default();
+            drag.set_value(Some([f64::from(ev.client_x()), f64::from(ev.client_y())]));
+            panning.set(true);
+            measure();
+            if let Some(el) = svg_ref.get_untracked() {
+                let _ = el.set_pointer_capture(ev.pointer_id());
+            }
+        }
+    };
+    let on_pointermove = move |ev: leptos::web_sys::PointerEvent| {
+        measure();
+        let (cx, cy) = (f64::from(ev.client_x()), f64::from(ev.client_y()));
+        if let Some([lx, ly]) = drag.get_value() {
+            let (dx, dy) = (cx - lx, cy - ly);
+            if dx.abs() + dy.abs() >= 1.0 {
+                if dx.abs() + dy.abs() > 3.0 {
+                    moved.set_value(true);
+                }
+                vb.set(Some(canvas::pan_by(cur(), size.get_untracked(), dx, dy)));
+                drag.set_value(Some([cx, cy]));
+            }
+        }
+        ws.cursor.set(to_user(cx, cy).map(canvas::user_to_drawing));
+    };
+    let end_drag = move |_: leptos::web_sys::PointerEvent| {
+        drag.set_value(None);
+        panning.set(false);
+    };
+    let on_wheel = move |ev: leptos::web_sys::WheelEvent| {
+        ev.prevent_default();
+        measure();
+        let lines = if ev.delta_mode() == 1 { 16.0 } else { 1.0 };
+        let factor = (-ev.delta_y() * lines * 0.0015).exp();
+        let at = to_user(f64::from(ev.client_x()), f64::from(ev.client_y()))
+            .unwrap_or_else(|| canvas::centre(cur()));
+        vb.set(Some(canvas::zoom_about(fit, cur(), at, factor)));
+    };
     view! {
         <div class="plan-view" data-testid="plan-view">
-            <div class="plan-bar">
-                <span class="pill mono" data-testid="plan-file">{plan.file_name.clone()}</span>
-                <span class=if plan.units_known { "pill" } else { "pill bad" } data-testid="plan-units">
-                    {format!("Unit\u{e9}s : {}", plan.units_label)}
-                </span>
-                <span class="pill">{format!("{} calques", plan.layers.len())}</span>
-                <span class="pill" data-testid="plan-route-layers">{format!("Chemins suivis : {}", route_layers.join(", "))}</span>
-                {(plan.unsupported_count > 0).then(|| view! {
-                    <span class="pill" title="Entit\u{e9}s affich\u{e9}es ou ignor\u{e9}es, jamais mesur\u{e9}es">
-                        {format!("{} entit\u{e9}(s) non prise(s) en charge", plan.unsupported_count)}
-                    </span>
-                })}
-                <span class="spacer"></span>
-                {move || if tracing.get() {
-                    view! {
-                        <button type="button" class="btn" on:click=move |_| picks.update(|p| { p.pop(); })
-                            disabled=move || count() == 0>{icons::undo()}"Retirer le dernier point"</button>
-                        <button type="button" class="btn" on:click=move |_| { tracing.set(false); picks.set(Vec::new()); }>{icons::close()}"Annuler"</button>
-                        <button type="button" class="btn primary" data-testid="finish-trace"
-                            disabled=move || count() < 2 on:click=move |_| on_finish.run(())>
-                            {icons::check()}
-                            {move || format!("Terminer le parcours ({} points)", count())}
-                        </button>
-                    }.into_any()
-                } else {
-                    view! {
-                        <button type="button" class="btn primary" data-testid="start-trace"
-                            on:click=move |_| { picks.set(Vec::new()); tracing.set(true); }>
-                            {icons::pen()}
-                            "Tracer un parcours"
-                        </button>
-                    }.into_any()
-                }}
-            </div>
-            {move || tracing.get().then(|| view! {
-                <p class="plan-hint" role="status">
-                    "Cliquez l'\u{e9}quipement de d\u{e9}part puis celui d'arriv\u{e9}e (ajoutez des points de passage si besoin). "
-                    "Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. L'aper\u{e7}u en pointill\u{e9} relie seulement les clics."
-                </p>
-            })}
             {move || error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
-            <svg class="plan-svg" class:tracing=move || tracing.get() viewBox=view_box
-                preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("Plan {}", plan.file_name)>
+            <svg class="plan-svg" node_ref=svg_ref
+                class:tool-select=move || ws.tool.get() == Tool::Select
+                class:tool-pan=move || ws.tool.get() == Tool::Pan
+                class:tool-route=routing
+                class:panning=move || panning.get()
+                class:space=move || space.get()
+                viewBox=move || canvas::attr(cur())
+                preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("Plan {}", plan.file_name)
+                on:pointerdown=on_pointerdown on:pointermove=on_pointermove
+                on:pointerup=end_drag on:pointercancel=end_drag
+                on:pointerleave=move |_| ws.cursor.set(None)
+                on:wheel=on_wheel
+                on:auxclick=move |ev| ev.prevent_default()
+                on:click=move |_| {
+                    if ws.tool.get_untracked() == Tool::Select && !moved.get_value() {
+                        ws.selection.set(Selection::None);
+                    }
+                }>
                 <g transform="scale(1,-1)">
                     {paths}
                     {routes}
                     {preview}
+                    {ends}
                     {equipment}
                     {snap_dots}
                 </g>
                 {texts}
                 {labels}
             </svg>
+            {legend}
         </div>
-    }
-}
-
-/// Left-pane panels for an open drawing: its layers and its equipment.
-#[component]
-pub fn PlanInventory(plan: PlanDto) -> impl IntoView {
-    let layers = plan
-        .layers
-        .iter()
-        .map(|l| view! { <li class="mono small">{l.clone()}</li> })
-        .collect_view();
-    let blocks = plan
-        .equipment
-        .iter()
-        .map(|b| {
-            view! {
-                <li class="inv-row">
-                    <span class="mono"><strong>{b.tag.clone().unwrap_or_else(|| "(sans TAG)".into())}</strong></span>
-                    <span class="muted small mono">{b.block.clone()}</span>
-                </li>
-            }
-        })
-        .collect_view();
-    view! {
-        <section class="pane-section" data-testid="plan-layers">
-            <h2 class="pane-title">"Calques CAO (DXF)" <span class="muted">{plan.layers.len()}</span></h2>
-            <ul class="inv-list">{layers}</ul>
-        </section>
-        <section class="pane-section" data-testid="plan-equipment">
-            <h2 class="pane-title">"Blocs \u{e9}quipements (INSERT)" <span class="muted">{plan.equipment.len()}</span></h2>
-            <ul class="inv-list">{blocks}</ul>
-        </section>
     }
 }
 

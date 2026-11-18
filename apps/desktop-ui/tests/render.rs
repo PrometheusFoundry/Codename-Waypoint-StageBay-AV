@@ -643,8 +643,10 @@ fn footer_pills_never_invent_a_zoom_or_coordinates() {
 
 // ---- DXF plan and tracing (append only) ----
 
-use cablepath_desktop_ui::plan::{PlanInventory, PlanView};
+use cablepath_desktop_ui::plan::{PlanView, unresolved_ids};
 use cablepath_desktop_ui::plan_demo;
+use cablepath_desktop_ui::workspace::{DrawingInfo, ObjectPanel, WorkspaceTools};
+use cablepath_desktop_ui::workspace_state::Tool;
 
 fn equip_snap(plan: &cablepath_cad::Plan, tag: &str) -> String {
     plan.equipment
@@ -654,26 +656,212 @@ fn equip_snap(plan: &cablepath_cad::Plan, tag: &str) -> String {
         .snap_id()
 }
 
+/// The whole opening tag that contains byte offset `at`.
+fn tag_at(html: &str, at: usize) -> &str {
+    let start = html[..at].rfind('<').unwrap();
+    let end = at + html[at..].find('>').unwrap();
+    &html[start..=end]
+}
+
+fn plan_html(
+    ws: Workspace,
+    traced: Vec<cablepath_app_dto::TracedPathDto>,
+    bad: Vec<String>,
+) -> String {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    view! {
+        <PlanView plan=dto picks=RwSignal::new(Vec::new()) ws=ws vb=RwSignal::new(None)
+            traced=Signal::derive(move || traced.clone()) unresolved=Signal::derive(move || bad.clone())
+            error=Signal::derive(|| None) />
+    }
+    .to_html()
+}
+
 #[test]
-fn plan_view_draws_the_drawing_and_offers_tracing() {
+fn plan_view_draws_the_drawing_and_keeps_the_info_out_of_the_canvas() {
     let plan = plan_demo::venue_plan().unwrap();
     let dto = plan_demo::plan_dto(&plan);
     let snaps = dto.snaps.len();
-    let html = view! {
-        <PlanView plan=dto picks=RwSignal::new(Vec::new()) tracing=RwSignal::new(false)
-            traced=Signal::derive(Vec::new) route_layers=vec!["AV-TRAY".to_string()]
-            error=Signal::derive(|| None) on_finish=Callback::new(|_| {}) />
-    }
-    .to_html();
+    let html = plan_html(Workspace::new(), Vec::new(), Vec::new());
     assert_eq!(html.matches("data-snap=").count(), snaps);
     for tag in ["RACK-01", "SPK-L", "SPK-R", "PJ-01"] {
         assert!(html.contains(&format!(">{tag}<")), "{tag}");
     }
-    assert!(html.contains("Unit\u{e9}s : mm (INSUNITS 4)"));
-    assert!(html.contains("Chemins suivis : AV-TRAY"));
-    assert!(html.contains("data-testid=\"start-trace\""));
+    // File, units and layers moved to the context panel; no plan bar remains.
+    assert!(!html.contains("plan-bar") && !html.contains("plan-hint"));
+    assert!(!html.contains("Chemins suivis"));
+    // Select tool by default; only the concept chip is in the legend.
+    assert!(html.contains("tool-select"));
+    assert!(html.contains("r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir"));
+    assert!(!html.contains("Parcours existant"));
     // The plan view shows no lengths of its own.
     assert!(!html.contains(" m<") && !html.contains("\u{b5}m"));
+}
+
+fn traced_two() -> Vec<cablepath_app_dto::TracedPathDto> {
+    let mk = |id: &str, pts: Vec<[f64; 2]>| cablepath_app_dto::TracedPathDto {
+        route_id: id.into(),
+        points: pts,
+    };
+    vec![
+        mk("C-001", vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]),
+        mk("C-002", vec![[0.0, 0.0], [0.0, 9.0]]),
+    ]
+}
+
+#[test]
+fn route_states_unresolved_selected_and_legend() {
+    let ws = Workspace::new();
+    ws.selection.set(Selection::Route("C-001".into()));
+    let html = plan_html(ws, traced_two(), vec!["C-002".into()]);
+    // C-001 is selected, C-002 unresolved.
+    let c1 = html.find("data-route=\"C-001\"").unwrap();
+    let tag1 = tag_at(&html, c1);
+    assert!(
+        tag1.contains("selected") && !tag1.contains("unresolved"),
+        "{tag1}"
+    );
+    let c2 = html.find("data-route=\"C-002\"").unwrap();
+    let tag2 = tag_at(&html, c2);
+    assert!(
+        tag2.contains("unresolved") && !tag2.contains("selected"),
+        "{tag2}"
+    );
+    // Selected route is drawn last (on top) and has source and destination markers.
+    assert!(c2 < c1);
+    assert!(
+        html.contains("data-testid=\"route-source\"")
+            && html.contains("data-testid=\"route-destination\"")
+    );
+    for chip in [
+        "Parcours existant",
+        "S\u{e9}lectionn\u{e9}",
+        "Non r\u{e9}solu",
+    ] {
+        assert!(html.contains(chip), "{chip}");
+    }
+    // Nothing selected: no markers.
+    let none = plan_html(Workspace::new(), traced_two(), Vec::new());
+    assert!(!none.contains("route-source") && !none.contains("Non r\u{e9}solu"));
+}
+
+#[test]
+fn hidden_layers_are_not_drawn_but_stay_in_the_markup_as_hidden() {
+    let ws = Workspace::new();
+    ws.hidden_layers
+        .set(vec!["A-WALL".to_string(), "AV-EQUIP".to_string()]);
+    let html = plan_html(ws, Vec::new(), Vec::new());
+    let wall = html.find("layer-a-wall").unwrap();
+    assert!(tag_at(&html, wall).contains("layer-a-wall hidden"));
+    // Equipment snaps follow the AV-EQUIP layer.
+    let rack = html.find("data-equip=").unwrap();
+    assert!(tag_at(&html, rack).contains("plan-equip hidden"));
+    let visible = plan_html(Workspace::new(), Vec::new(), Vec::new());
+    assert!(!visible.contains("plan-equip hidden") && !visible.contains("layer-a-wall hidden"));
+}
+
+#[test]
+fn unresolved_ids_come_from_the_shows_resolved_rule() {
+    use cablepath_desktop_ui::components::RouteEntry;
+    let entry = |id: &str, r: CalculationResultDto| RouteEntry {
+        route_id: id.into(),
+        label: id.into(),
+        result: r,
+    };
+    let ids = unresolved_ids(&[entry("A", resolved()), entry("B", unresolved())]);
+    assert_eq!(ids, ["B"]);
+}
+
+fn tools_html(ws: Workspace) -> String {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    view! {
+        <WorkspaceTools ws=ws picks=RwSignal::new(Vec::new()) vb=RwSignal::new(None)
+            extents=dto.extents layers=dto.layers.clone() on_finish=Callback::new(|_| {}) />
+    }
+    .to_html()
+}
+
+#[test]
+fn toolbar_has_the_workspace_testids_and_concept_tools_are_disabled() {
+    let html = tools_html(Workspace::new());
+    for id in [
+        "tool-select",
+        "tool-pan",
+        "start-trace",
+        "zoom-in",
+        "zoom-out",
+        "zoom-fit",
+        "layers-toggle",
+        "layers-popover",
+    ] {
+        assert!(html.contains(&format!("data-testid=\"{id}\"")), "{id}");
+    }
+    // Only while routing: finish.
+    assert!(!html.contains("finish-trace"));
+    // Select is the active tool.
+    let sel = html.find("data-testid=\"tool-select\"").unwrap();
+    assert!(html[sel..sel + 400].contains("aria-pressed=\"true\""));
+    // Measure and annotation: disabled, honest tooltip, no fake behaviour.
+    for id in ["tool-measure", "tool-annotate"] {
+        let at = html.find(&format!("data-testid=\"{id}\"")).unwrap();
+        let tag = &html[html[..at].rfind('<').unwrap()..at + 200];
+        assert!(
+            tag.contains("disabled") && tag.contains("Concept \u{b7} non construit"),
+            "{id}: {tag}"
+        );
+    }
+    // Layer visibility checkboxes, one per layer.
+    assert!(html.contains("data-layer=\"AV-TRAY\"") && html.contains("data-layer=\"A-WALL\""));
+    let routing = Workspace::new();
+    routing.tool.set(Tool::Route);
+    let html = tools_html(routing);
+    assert!(html.contains("data-testid=\"finish-trace\""));
+    assert!(html.contains("Cliquez l'\u{e9}quipement de d\u{e9}part"));
+    let rt = html.find("data-testid=\"start-trace\"").unwrap();
+    assert!(html[rt..rt + 300].contains("aria-pressed=\"true\""));
+}
+
+fn rack_snap(dto: &cablepath_app_dto::PlanDto) -> String {
+    dto.equipment
+        .iter()
+        .find(|b| b.tag.as_deref() == Some("RACK-01"))
+        .unwrap()
+        .snap_id
+        .clone()
+}
+
+#[test]
+fn object_panel_shows_the_equipment_facts_and_the_trace_button() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let id = rack_snap(&dto);
+    let html = view! {
+        <ObjectPanel plan=dto.clone() snap_id=id.clone() ws=Workspace::new() picks=RwSignal::new(Vec::new()) />
+    }
+    .to_html();
+    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
+    let b = dto.equipment.iter().find(|b| b.snap_id == id).unwrap();
+    assert!(html.contains(&format!("X {:.1}", b.at[0])), "{html}");
+    assert!(html.contains("mm (INSUNITS 4)"));
+    assert!(html.contains(id.trim_start_matches("b:")), "CAD handle");
+    assert!(html.contains("Attributs : TAG uniquement pour l'instant (M2.5)"));
+    assert!(html.contains("Tracer depuis cet \u{e9}quipement"));
+    let missing = view! {
+        <ObjectPanel plan=dto snap_id="b:nope".to_string() ws=Workspace::new() picks=RwSignal::new(Vec::new()) />
+    }
+    .to_html();
+    assert!(missing.contains("Objet introuvable") && !missing.contains("trace-from-object"));
+}
+
+#[test]
+fn drawing_info_lists_file_units_layers_and_equipment() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let html = view! { <DrawingInfo plan=dto ws=Workspace::new() route_layers=vec!["AV-TRAY".to_string()] /> }.to_html();
+    assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
+    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
+    assert!(html.contains("synthetic-venue-mm-r2018.dxf"));
+    assert!(html.contains("Unit\u{e9}s : mm (INSUNITS 4)"));
+    assert!(html.contains("Chemins suivis : AV-TRAY"));
+    assert!(html.contains("type=\"checkbox\""));
 }
 
 #[test]
@@ -696,14 +884,6 @@ fn traced_demo_routes_are_calculated_by_the_engine() {
     assert_eq!(l.summary.total_required_resolved_um, Some(87_000_000));
     assert_eq!(l.entries[0].label, "SYNTHETIC: RACK-01 \u{2192} SPK-L");
     assert_eq!(plan_demo::traced_paths(&done)[0].points.len(), 5);
-}
-
-#[test]
-fn plan_inventory_lists_layers_and_equipment() {
-    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
-    let html = view! { <PlanInventory plan=dto /> }.to_html();
-    assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
-    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
 }
 
 // ---- Desktop plan toolbar and IPC payloads (append only) ----

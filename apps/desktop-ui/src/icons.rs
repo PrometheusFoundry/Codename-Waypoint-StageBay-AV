@@ -95,3 +95,64 @@ pub fn sliders() -> impl IntoView {
 pub fn chevron_left() -> impl IntoView {
     icon(&["m15 18-6-6 6-6"])
 }
+
+pub fn select() -> impl IntoView {
+    icon(&["m4 4 7 16 2.5-6.5L20 11Z"])
+}
+
+pub fn pan() -> impl IntoView {
+    icon(&[
+        "M12 3v18",
+        "M3 12h18",
+        "m8 7 4-4 4 4",
+        "m8 17 4 4 4-4",
+        "m7 8-4 4 4 4",
+        "m17 8 4 4-4 4",
+    ])
+}
+
+pub fn route() -> impl IntoView {
+    icon(&[
+        "M4 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+        "M16 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+        "M8 18h5a3 3 0 0 0 3-3V8",
+    ])
+}
+
+pub fn zoom_in() -> impl IntoView {
+    icon(&[
+        "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z",
+        "m21 21-4.3-4.3",
+        "M11 8v6",
+        "M8 11h6",
+    ])
+}
+
+pub fn zoom_out() -> impl IntoView {
+    icon(&[
+        "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z",
+        "m21 21-4.3-4.3",
+        "M8 11h6",
+    ])
+}
+
+pub fn fit() -> impl IntoView {
+    icon(&["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"])
+}
+
+pub fn layers() -> impl IntoView {
+    icon(&["m12 3 9 5-9 5-9-5Z", "m3 13 9 5 9-5"])
+}
+
+pub fn ruler() -> impl IntoView {
+    icon(&[
+        "M3 17 17 3l4 4L7 21Z",
+        "m7 13 2 2",
+        "m10 10 2 2",
+        "m13 7 2 2",
+    ])
+}
+
+pub fn annotate() -> impl IntoView {
+    icon(&["M5 6V4h14v2", "M12 4v16", "M9 20h6"])
+}
