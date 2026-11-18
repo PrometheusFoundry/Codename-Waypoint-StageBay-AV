@@ -106,6 +106,7 @@ fn top_bar(
     engine: Option<String>,
     section: RwSignal<Section>,
 ) -> impl IntoView {
+    let drawing_title = drawing.clone();
     let drawing_class = if drawing.is_some() {
         "name mono"
     } else {
@@ -116,8 +117,8 @@ fn top_bar(
         .map(|(s, label)| {
             let s = *s;
             view! {
-                <button type="button" role="tab" data-testid=format!("tab-{s:?}").to_lowercase()
-                    aria-selected=move || (section.get() == s).to_string()
+                <button type="button" data-testid=format!("tab-{s:?}").to_lowercase()
+                    aria-current=move || (section.get() == s).then_some("page")
                     on:click=move |_| section.set(s)>{*label}</button>
             }
         })
@@ -133,19 +134,28 @@ fn top_bar(
             </button>
             <span class="crumb">
                 <span class="eyebrow">"Dessin"</span>
-                <span class=drawing_class data-testid="drawing-name">
+                <span class=drawing_class data-testid="drawing-name" title=drawing_title>
                     {drawing.unwrap_or_else(|| "Aucun dessin".into())}
                 </span>
             </span>
-            <nav class="top-tabs" role="tablist" aria-label="Sections">{tabs}</nav>
+            <nav class="top-tabs" aria-label="Sections">{tabs}</nav>
             <span class="spacer"></span>
-            {synthetic.then(|| view! { <span class="chip warn synthetic" role="note">"SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES"</span> })}
+            {synthetic.then(|| view! {
+                <span class="chip warn synthetic" role="note" title=SYNTHETIC_FULL aria-label=SYNTHETIC_FULL>
+                    <span class="syn-long" aria-hidden="true">{SYNTHETIC_FULL}</span>
+                    <span class="syn-short" aria-hidden="true">"SYNTHETIC \u{b7} EXEMPLE"</span>
+                </span>
+            })}
             <span class="chip warn" data-testid="save-state" title="Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite">"Non enregistr\u{e9} \u{b7} en m\u{e9}moire"</span>
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
             <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
         </header>
     }
 }
+
+/// The bilingual sample-data warning, always readable in full (title, label).
+const SYNTHETIC_FULL: &str =
+    "SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES";
 
 const SECTIONS: [(Section, &str); 6] = [
     (Section::Dashboard, "Tableau de bord"),
@@ -432,7 +442,7 @@ pub fn AppView(
     let tab = ws.tab;
     let drawer = ws.drawer;
     let search = ws.search;
-    let view_open = RwSignal::new(false);
+    let view_open = ws.view_open;
     let search_ref = NodeRef::<leptos::html::Input>::new();
     let list = entries.clone();
     let table = entries.clone();
@@ -477,6 +487,8 @@ pub fn AppView(
                 ev.prevent_default();
                 ws.sidebar_collapsed.update(|c| *c = !*c);
             } else if ev.key() == "Escape" && view_open.get_untracked() {
+                // Consumed: the workspace handler must not also deselect.
+                ev.prevent_default();
                 view_open.set(false);
             }
         });

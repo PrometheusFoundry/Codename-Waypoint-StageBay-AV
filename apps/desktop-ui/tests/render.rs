@@ -977,10 +977,22 @@ fn rail_has_six_labelled_sections_and_marks_the_active_one() {
         assert!(html.contains(&format!("aria-label=\"{label}\"")), "{label}");
         assert!(html.contains(&format!("data-tip=\"{label}\"")), "{label}");
     }
-    assert_eq!(html.matches("aria-current=\"page\"").count(), 1);
-    let at = html.find("aria-current=\"page\"").unwrap();
-    let tag = &html[html[..at].rfind("<button").unwrap()..at];
-    assert!(tag.contains("aria-label=\"Plans\""), "{tag}");
+    // One current item in the sidebar and one in the top tabs, both Plans.
+    let current: Vec<&str> = html
+        .match_indices("aria-current=\"page\"")
+        .map(|(at, _)| &html[html[..at].rfind("<button").unwrap()..at])
+        .collect();
+    assert_eq!(current.len(), 2, "{current:?}");
+    assert!(
+        current.iter().any(|t| t.contains("aria-label=\"Plans\"")),
+        "{current:?}"
+    );
+    assert!(
+        current
+            .iter()
+            .any(|t| t.contains("data-testid=\"tab-drawings\"")),
+        "{current:?}"
+    );
 }
 
 #[test]
@@ -1291,7 +1303,7 @@ fn takeoff_filter_and_search_decide_the_visible_rows() {
         plain(&html, "footer-count", "</span>")
     };
     assert_eq!(count(TakeoffFilter::All), "3 c\u{e2}bles");
-    assert_eq!(count(TakeoffFilter::Resolved), "1 c\u{e2}bles");
+    assert_eq!(count(TakeoffFilter::Resolved), "1 c\u{e2}ble");
     assert_eq!(count(TakeoffFilter::Unresolved), "2 c\u{e2}bles");
     // The footer total is the core's, for resolved routes only, in the chosen unit.
     let ws = Workspace::new();
@@ -1427,13 +1439,37 @@ fn view_menu_holds_units_imperial_first_and_the_tag_toggle() {
 
 #[test]
 fn no_inline_style_attribute_is_written_by_markup_literals() {
-    // CSSOM `style:` bindings only: the sources hold no `style="` literal.
-    for src in [
-        include_str!("../src/shell.rs"),
-        include_str!("../src/plan.rs"),
-        include_str!("../src/takeoff.rs"),
-        include_str!("../src/details.rs"),
-    ] {
-        assert!(!src.contains("style=\""));
+    // CSSOM `style:` bindings only: no source file holds a `style="` literal.
+    // `style:prop=` renders as an attribute under SSR (these tests) but goes
+    // through CSSOM in the CSR build, which the Tauri CSP `style-src 'self'`
+    // allows. Every module is listed, so a new one must be added here.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut n = 0;
+    for f in std::fs::read_dir(dir).unwrap() {
+        let path = f.unwrap().path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            let src = std::fs::read_to_string(&path).unwrap();
+            assert!(!src.contains("style=\""), "{}", path.display());
+            n += 1;
+        }
     }
+    assert!(n >= 18, "expected every module, read {n}");
+}
+
+#[test]
+fn trace_never_shows_green_checks_under_an_inconsistent_resolved_flag() {
+    let mut r = resolved();
+    r.required_length_um = None;
+    assert!(r.resolved);
+    let html = view! { <RouteDetails entry=entry(r) units=UnitMode::Metres margin_um=None tab=RwSignal::new(InspectorTab::Formula) /> }.to_html();
+    assert!(html.contains("NON RÉSOLU"));
+    // The class of the trace line that holds `text`.
+    let line_class = |text: &str| {
+        let at = html.find(text).expect(text);
+        let li = html[..at].rfind("<li class=\"").unwrap();
+        let rest = &html[li + 11..];
+        rest[..rest.find('"').unwrap()].to_string()
+    };
+    assert_eq!(line_class("Parcours calcul\u{e9}"), "tr bad");
+    assert_eq!(line_class("Longueur standard v\u{e9}rifi\u{e9}e"), "tr bad");
 }

@@ -94,7 +94,7 @@ button:disabled { cursor: not-allowed; }
   min-height: 0; padding: 0 var(--s3); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
   color: var(--text-2); font-size: 13px; white-space: nowrap; transition: none;
 }
-.top-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent-2); }
+.top-tabs button[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent-2); }
 .top-tabs button:hover { color: var(--text); }
 .chip.mini { height: 18px; padding: 0 6px; font-size: 10px; font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -388,7 +388,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .ex-list { display: flex; flex-direction: column; gap: var(--s1); color: var(--text-2); }
 .ex-list label { display: flex; align-items: center; gap: var(--s2); }
 .ex-inner .btn { align-self: stretch; justify-content: center; }
-.export-card .sb-gap { flex: 1; }
 
 /* Status bar */
 .statusbar {
@@ -490,8 +489,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .end-dest { fill: var(--accent-2); stroke: var(--bg-0); stroke-width: 2; }
 .plan-text, .plan-tag { pointer-events: none; }
 
+/* Bottom-left overlay column: scale bar above the legend, one panel each. */
+.canvas-bl { position: absolute; left: var(--s3); bottom: var(--s3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); max-width: calc(100% - 2 * var(--s3)); pointer-events: none; }
 .canvas-legend {
-  position: absolute; left: var(--s3); bottom: var(--s3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3);
+  position: static; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3);
   width: max-content; max-width: calc(100% - 2 * var(--s3)); padding: 4px var(--s2); background: rgb(24 35 47 / 0.92); border: 1px solid var(--line);
   border-radius: var(--r2); font-size: 11px; color: var(--text-2); pointer-events: none;
 }
@@ -521,7 +522,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .zoom-stack button + button { border-top: 1px solid var(--line); }
 .zoom-stack button:hover { background: var(--bg-2); }
 .zoom-stack button:active:not(:disabled) { transform: none; }
-.scale-bar { position: absolute; align-items: flex-start; width: max-content; left: var(--s3); bottom: 44px; display: flex; flex-direction: column; gap: 2px; color: var(--text); font-size: 11px; text-shadow: 0 0 3px var(--bg-0), 0 0 3px var(--bg-0); }
+.scale-bar { position: static; align-items: flex-start; width: max-content; padding: 4px var(--s2) 3px; background: rgb(24 35 47 / 0.92); border: 1px solid var(--line); border-radius: var(--r2); display: flex; flex-direction: column; gap: 2px; color: var(--text); font-size: 11px; text-shadow: 0 0 3px var(--bg-0), 0 0 3px var(--bg-0); }
 .sb-line { height: 7px; border: 2px solid var(--text); border-top: 0; }
 .sb-labels { display: flex; justify-content: space-between; gap: var(--s3); min-width: 100%; white-space: nowrap; }
 .route-badge { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; padding: 2px var(--s2); background: var(--bg-1); border: 1px solid var(--accent-2); border-radius: var(--r2); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -569,3 +570,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .vue-pop[class~="hidden"] { display: none !important; }
 .vue-opt { display: flex; align-items: center; gap: var(--s2); }
 .ribbon .seg-control button:disabled { opacity: 0.5; }
+
+/* Narrow windows: the sidebar already lists the sections, so the top tabs
+   give way to the project name and the sample-data chip. */
+@media (max-width: 1399px) { .top-tabs { display: none; } }
+.chip.synthetic .syn-short { display: none; }
+@media (max-width: 1599px) { .chip.synthetic .syn-long { display: none; } .chip.synthetic .syn-short { display: inline; } }
+@media (max-width: 1599px) { .chip.synthetic { flex: none; } }
+.canvas-bl .canvas-legend { flex-wrap: nowrap; width: max-content; }

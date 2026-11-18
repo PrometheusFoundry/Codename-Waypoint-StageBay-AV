@@ -349,15 +349,15 @@ pub fn TakeoffPanel(
             </header>
             <div class="drawer-body" data-testid="takeoff-table">
                 <div class="drawer-clip">
-                    <div class="tk-scroll" style:height=move || format!("{:.0}px", height.get())>
+                    <div class="tk-scroll" style:max-height=move || format!("{:.0}px", height.get())>
                         <TakeoffTable entries=entries units=units on_select=on_select
                             selected=selected.unwrap_or_else(|| Signal::stored(None))
                             filter=Signal::from(filter) query=Signal::from(search) />
                     </div>
                     <footer class="tk-foot" data-testid="takeoff-footer">
-                        <span data-testid="footer-count">{move || format!("{} c\u{e2}bles", shown())}</span>
+                        <span data-testid="footer-count">{move || match shown() { 1 => "1 c\u{e2}ble".to_string(), n => format!("{n} c\u{e2}bles") }}</span>
                         <span class="sep" aria-hidden="true">"|"</span>
-                        <span>"total "<span class="mono" data-testid="footer-total">{total}</span>" (r\u{e9}solus)"</span>
+                        <span title="Total du projet calcul\u{e9} par le moteur, ind\u{e9}pendant du filtre et de la recherche">"total projet "<span class="mono" data-testid="footer-total">{total}</span>" (r\u{e9}solus)"</span>
                     </footer>
                 </div>
             </div>

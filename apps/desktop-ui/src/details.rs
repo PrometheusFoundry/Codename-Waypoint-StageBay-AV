@@ -96,20 +96,20 @@ pub fn RouteDetails(
         _ => view! { <strong class="unresolved" data-testid="rd-stock">{UNRESOLVED}</strong> }
             .into_any(),
     };
+    // A result flagged resolved that fails `shows_resolved` is inconsistent:
+    // no green check may contradict the NON RÉSOLU header.
+    let consistent = ok || !r.resolved;
+    let path_ok = consistent && r.measured_path_um.is_some() && r.unresolved_segments.is_empty();
     let stock_selected = ok && matches!(r.stock, StockSelectionDto::Selected { .. });
     let trace = [
-        trace_line(
-            Some(r.measured_path_um.is_some() && r.unresolved_segments.is_empty()),
-            "Parcours calcul\u{e9}".into(),
-        )
-        .into_any(),
+        trace_line(Some(path_ok), "Parcours calcul\u{e9}".into()).into_any(),
         trace_line(
             (rule_count > 0).then_some(true),
             format!("R\u{e8}gles appliqu\u{e9}es ({rule_count})"),
         )
         .into_any(),
         trace_line(
-            Some(matches!(r.stock, StockSelectionDto::Selected { .. })),
+            Some(stock_selected),
             "Longueur standard v\u{e9}rifi\u{e9}e".into(),
         )
         .into_any(),

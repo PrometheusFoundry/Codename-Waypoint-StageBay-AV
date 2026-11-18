@@ -74,6 +74,8 @@ pub struct Workspace {
     pub search: RwSignal<String>,
     /// Sidebar folded to its 52 px icon rail.
     pub sidebar_collapsed: RwSignal<bool>,
+    /// The "Vue" menu is open (Escape closes it before anything else).
+    pub view_open: RwSignal<bool>,
     /// Takeoff panel row filter.
     pub filter: RwSignal<TakeoffFilter>,
     /// Show the equipment tags on the plan (display only).
@@ -94,6 +96,7 @@ impl Workspace {
             dock_height: RwSignal::new(180.0),
             search: RwSignal::new(String::new()),
             sidebar_collapsed: RwSignal::new(false),
+            view_open: RwSignal::new(false),
             filter: RwSignal::new(TakeoffFilter::default()),
             show_tags: RwSignal::new(true),
         }

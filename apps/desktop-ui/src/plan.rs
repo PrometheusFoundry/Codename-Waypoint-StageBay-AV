@@ -283,13 +283,24 @@ pub fn PlanView(
             }
         })
         .collect_view();
+    // The selected route's end tags are carried by its callouts, so the plan
+    // labels under them are hidden instead of colliding.
+    let is_end = move |tag: &str| match ws.selection.get() {
+        Selection::Route(id) => badges.with_value(|b| {
+            b.iter().any(|r| {
+                r.route_id == id && (r.from.as_deref() == Some(tag) || r.to.as_deref() == Some(tag))
+            })
+        }),
+        _ => false,
+    };
     let labels = plan
         .equipment
         .iter()
         .filter_map(|b| b.tag.clone().map(|t| (t, b.at, b.snap_id.clone())))
         .map(|(t, [x, y], id)| {
+            let tag = t.clone();
             view! {
-                <text class="plan-tag" class:hidden=move || snap_hidden(&id) || !ws.show_tags.get()
+                <text class="plan-tag" class:hidden=move || snap_hidden(&id) || !ws.show_tags.get() || is_end(&tag)
                     x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
             }
         })
@@ -407,12 +418,12 @@ pub fn PlanView(
             if traced.with(|t| t.iter().any(|p| &p.route_id == id)));
         let building = routing() && picks.with(Vec::len) >= 2;
         view! {
-            <div class="canvas-legend" data-testid="legend" aria-label="L\u{e9}gende des parcours">
+            <div class="canvas-legend" data-testid="legend" role="group" aria-label="L\u{e9}gende des parcours"
+                title="\u{c9}tats r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir">
                 {(n > n_bad).then(|| view! { <span class="lg"><i class="sw sw-route"></i>"Parcours existant"</span> })}
                 {selected.then(|| view! { <span class="lg"><i class="sw sw-selected"></i>"S\u{e9}lectionn\u{e9}"</span> })}
                 {(n_bad > 0).then(|| view! { <span class="lg"><i class="sw sw-bad"></i>"Non r\u{e9}solu"</span> })}
                 {building.then(|| view! { <span class="lg"><i class="sw sw-draft"></i>"En cours de trac\u{e9}"</span> })}
-                <span class="chip concept" title="Pas encore de r\u{e9}visions ni de v\u{e9}rification">"r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir"</span>
             </div>
         }
     };
@@ -433,12 +444,16 @@ pub fn PlanView(
         let info = badges.with_value(|b| b.iter().find(|b| b.route_id == id).cloned());
         Some((pts, info))
     };
+    // Overlay position in px, kept inside the canvas frame (badges and
+    // callouts never hang off the edge).
     let place = move |p: Option<[f64; 2]>| {
         let at = p.and_then(at_screen);
+        let [w, h] = size.get();
+        let clamp = |v: f64, lo: f64, hi: f64| if hi > lo { v.clamp(lo, hi) } else { v };
         (
             at.is_none(),
-            format!("{:.1}px", at.map_or(0.0, |a| a[0])),
-            format!("{:.1}px", at.map_or(0.0, |a| a[1])),
+            format!("{:.1}px", at.map_or(0.0, |a| clamp(a[0], 8.0, w - 8.0))),
+            format!("{:.1}px", at.map_or(0.0, |a| clamp(a[1], 16.0, h - 16.0))),
         )
     };
     let badge = move || {
@@ -496,6 +511,10 @@ pub fn PlanView(
         let imperial = mode.is_imperial();
         let step = canvas::scale_bar_step_um(120.0 / ppu * f as f64, imperial);
         let width = step as f64 / f as f64 * ppu;
+        // No step fits (deep zoom past the smallest step): no bar rather than a wrong one.
+        if width > size.get()[0] * 0.5 {
+            return None;
+        }
         let label = format_length(
             step,
             if imperial {
@@ -600,8 +619,8 @@ pub fn PlanView(
                 {texts}
                 {labels}
             </svg>
-            {legend}
-            <div class="overlay">{callouts}{badge}{scale_bar}</div>
+            <div class="overlay">{callouts}{badge}</div>
+            <div class="canvas-bl">{scale_bar}{legend}</div>
             <div class="zoom-stack" role="group" aria-label="Zoom du plan">
                 <button type="button" data-testid="zoom-stack-in" aria-label="Zoom +" title="Zoom + (+)"
                     on:click=move |_| zoom_by(canvas::ZOOM_STEP)>{icons::plus()}</button>

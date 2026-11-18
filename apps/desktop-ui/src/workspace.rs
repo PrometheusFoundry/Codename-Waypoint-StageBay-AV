@@ -183,7 +183,10 @@ pub fn WorkspaceTools(
                 }),
                 "Enter" if routing_now && !on_button => finish(),
                 "Escape" => {
-                    if layers_open.get_untracked() {
+                    if ev.default_prevented() || ws.view_open.get_untracked() {
+                        // Escape closes the "Vue" menu only.
+                        ws.view_open.set(false);
+                    } else if layers_open.get_untracked() {
                         layers_open.set(false);
                     } else if routing_now {
                         set_tool(ws, picks, Tool::Select);
