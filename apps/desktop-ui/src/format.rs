@@ -56,7 +56,20 @@ impl UnitMode {
             UnitMode::MetresAndFeet => "m + ft-in",
         }
     }
+
+    /// One-unit form for narrow cells (stock, margin): the same system as
+    /// the main value, so a row never mixes metric and imperial.
+    pub fn compact(self) -> UnitMode {
+        match self {
+            UnitMode::Metres | UnitMode::Both => UnitMode::Metres,
+            UnitMode::Micrometres => UnitMode::Micrometres,
+            UnitMode::FeetInches | UnitMode::MetresAndFeet => UnitMode::FeetInches,
+        }
+    }
 }
+
+/// Shown after a feet-inches value that was rounded up to the next 1/16 in.
+pub const ROUNDED_UP: &str = "\u{2191}";
 
 /// A length in the chosen unit mode.
 pub fn format_length(um: i64, mode: UnitMode) -> String {
@@ -64,9 +77,24 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
         UnitMode::Metres => format_metres(um),
         UnitMode::Micrometres => format_um(um),
         UnitMode::Both => format!("{} ({})", format_metres(um), format_um(um)),
-        UnitMode::FeetInches => format_feet_inches(um),
-        UnitMode::MetresAndFeet => format!("{} ({})", format_metres(um), format_feet_inches(um)),
+        UnitMode::FeetInches => feet_inches_marked(um),
+        UnitMode::MetresAndFeet => format!("{} ({})", format_metres(um), feet_inches_marked(um)),
     }
+}
+
+/// Feet-inches with the [`ROUNDED_UP`] marker when the value is not an exact
+/// multiple of 1/16 in, so a rounded figure never reads as exact.
+fn feet_inches_marked(um: i64) -> String {
+    if feet_inches_exact(um) {
+        format_feet_inches(um)
+    } else {
+        format!("{}{ROUNDED_UP}", format_feet_inches(um))
+    }
+}
+
+/// True when `um` is a whole number of sixteenths of an inch.
+pub fn feet_inches_exact(um: i64) -> bool {
+    (2 * i128::from(um.unsigned_abs())) % HALF_UM_PER_SIXTEENTH == 0
 }
 
 /// Micrometres in one sixteenth of an inch, doubled to stay an integer:

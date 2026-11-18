@@ -122,7 +122,6 @@ fn title_bar(
             {synthetic.then(|| view! { <span class="chip warn synthetic" role="note">"SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES"</span> })}
             <span class="chip warn" data-testid="save-state" title="Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite">"Non enregistr\u{e9} \u{b7} en m\u{e9}moire"</span>
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
-            <span class="chip ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application"><span class="dot ok" aria-hidden="true"></span>"Hors-ligne"</span>
             <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
         </header>
     }
@@ -195,7 +194,7 @@ fn status_bar(
             </span>
             <span class="spacer"></span>
             <span data-testid="status-cables">{format!("C\u{e2}bles {resolved} r\u{e9}solus / {total}")}</span>
-            <span class="ok"><span class="dot ok" aria-hidden="true"></span>"Hors-ligne"</span>
+            <span class="ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application"><span class="dot ok" aria-hidden="true"></span>"Hors-ligne"</span>
         </footer>
     }
 }
@@ -244,10 +243,17 @@ pub fn AppView(
         Selection::Route(id) => Some(id),
         _ => None,
     });
-    let units = RwSignal::new(UnitMode::Both);
-    let tab = RwSignal::new(InspectorTab::Formula);
-    let drawer = RwSignal::new(false);
-    let search = RwSignal::new(String::new());
+    // A route that no longer exists (undo, another project) is not selected.
+    let stale = ws.selection.with_untracked(
+        |s| matches!(s, Selection::Route(id) if !entries.iter().any(|e| &e.route_id == id)),
+    );
+    if stale {
+        ws.selection.set(Selection::None);
+    }
+    let units = ws.units;
+    let tab = ws.tab;
+    let drawer = ws.drawer;
+    let search = ws.search;
     let search_ref = NodeRef::<leptos::html::Input>::new();
     let list = entries.clone();
     let table = entries.clone();
@@ -280,7 +286,7 @@ pub fn AppView(
                     },
                     std::time::Duration::ZERO,
                 );
-            } else if ev.key() == "Escape" {
+            } else if ev.key() == "Escape" && !crate::workspace::typing_in_field(&ev) {
                 drawer.set(false);
             }
         });
@@ -379,7 +385,7 @@ pub fn AppView(
                         <div class="ws-col">
                             {ws_toolbar}
                             {centre}
-                            <TakeoffDrawer summary=summary entries=table units=units_signal open=drawer on_select=select selected=selected />
+                            <TakeoffDrawer summary=summary entries=table units=units_signal open=drawer height=ws.dock_height on_select=select selected=selected />
                         </div>
                         {context}
                     </div>

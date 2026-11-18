@@ -92,7 +92,7 @@ pub fn Breakdown(
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
             <p class="margin">
-                <span class="mono" data-testid="stock-margin">{format!("+{}", format_metres(m))}</span>" de marge (touret moins longueur requise)"
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>" de marge (touret moins longueur requise)"
             </p>
         }
     });

@@ -37,6 +37,22 @@ mod dom {
         let r = el.unchecked_ref::<Elem>().bounding_rect();
         [r.left(), r.top(), r.width(), r.height()]
     }
+
+    /// Space pans only when focus is on the page itself or on the drawing.
+    /// On a button, checkbox, link or field, Space keeps its normal action
+    /// (activation needs the keyup, which must not be prevented).
+    pub fn space_pans(ev: &leptos::web_sys::KeyboardEvent) -> bool {
+        let Some(el) = ev
+            .target()
+            .and_then(|t| t.dyn_into::<leptos::web_sys::Element>().ok())
+        else {
+            return true;
+        };
+        let tag = el.tag_name().to_ascii_lowercase();
+        tag == "body"
+            || tag == "html"
+            || el.namespace_uri().as_deref() == Some("http://www.w3.org/2000/svg")
+    }
 }
 
 fn layer_class(layer: &str) -> String {
@@ -98,8 +114,14 @@ pub fn PlanView(
 
     let moved = StoredValue::new(false);
     let drag = StoredValue::new(None::<[f64; 2]>);
+    // Where the pan started: `moved` uses the total displacement, so a slow
+    // drag still counts as a drag, not a click.
+    let down = StoredValue::new([0.0_f64, 0.0]);
     let panning = RwSignal::new(false);
     let space = RwSignal::new(false);
+    // Pointer over the canvas: Space then pans even if a toolbar button
+    // still has focus (CAD habit); elsewhere Space keeps its normal action.
+    let hover = StoredValue::new(false);
     let cur = move || vb.get().unwrap_or(fit);
     // Canvas frame in pixels and its page origin, refreshed on pointer
     // events and window resizes (`None` size while hidden).
@@ -128,23 +150,27 @@ pub fn PlanView(
         Effect::new(move |_| ws.zoom.set(canvas::zoom_factor(fit, cur())));
         let resize = window_event_listener(leptos::ev::resize, move |_| measure());
         let space_on = window_event_listener(leptos::ev::keydown, move |ev| {
-            if ev.code() == "Space" && !crate::workspace::typing_in_field(&ev) {
+            let over_canvas = hover.get_value() && !crate::workspace::typing_in_field(&ev);
+            if ev.code() == "Space" && (over_canvas || dom::space_pans(&ev)) {
                 ev.prevent_default();
                 space.set(true);
             }
         });
         let space_off = window_event_listener(leptos::ev::keyup, move |ev| {
             if ev.code() == "Space" {
-                if !crate::workspace::typing_in_field(&ev) {
+                if space.get_untracked() {
                     ev.prevent_default();
                 }
                 space.set(false);
             }
         });
+        // Alt-Tab with Space held never sends the keyup.
+        let space_blur = window_event_listener(leptos::ev::blur, move |_| space.set(false));
         on_cleanup(move || {
             resize.remove();
             space_on.remove();
             space_off.remove();
+            space_blur.remove();
         });
         Effect::new(move |_| {
             // First measure once the SVG is mounted.
@@ -345,7 +371,9 @@ pub fn PlanView(
             || (ev.button() == 0 && (ws.tool.get_untracked() == Tool::Pan || space.get()));
         if pan {
             ev.prevent_default();
-            drag.set_value(Some([f64::from(ev.client_x()), f64::from(ev.client_y())]));
+            let at = [f64::from(ev.client_x()), f64::from(ev.client_y())];
+            drag.set_value(Some(at));
+            down.set_value(at);
             panning.set(true);
             measure();
             if let Some(el) = svg_ref.get_untracked() {
@@ -359,7 +387,8 @@ pub fn PlanView(
         if let Some([lx, ly]) = drag.get_value() {
             let (dx, dy) = (cx - lx, cy - ly);
             if dx.abs() + dy.abs() >= 1.0 {
-                if dx.abs() + dy.abs() > 3.0 {
+                let [sx, sy] = down.get_value();
+                if (cx - sx).abs() + (cy - sy).abs() > 3.0 {
                     moved.set_value(true);
                 }
                 vb.set(Some(canvas::pan_by(cur(), size.get_untracked(), dx, dy)));
@@ -394,7 +423,8 @@ pub fn PlanView(
                 preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("Plan {}", plan.file_name)
                 on:pointerdown=on_pointerdown on:pointermove=on_pointermove
                 on:pointerup=end_drag on:pointercancel=end_drag
-                on:pointerleave=move |_| ws.cursor.set(None)
+                on:pointerenter=move |_| hover.set_value(true)
+                on:pointerleave=move |_| { hover.set_value(false); ws.cursor.set(None) }
                 on:wheel=on_wheel
                 on:auxclick=move |ev| ev.prevent_default()
                 on:click=move |_| {

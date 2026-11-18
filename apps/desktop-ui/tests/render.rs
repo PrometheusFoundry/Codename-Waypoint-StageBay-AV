@@ -1035,3 +1035,33 @@ fn dock_height_is_clamped() {
     assert_eq!(clamp_dock_height(900.0, 960.0), 576.0);
     assert_eq!(clamp_dock_height(50.0, 100.0), 120.0);
 }
+
+#[test]
+fn a_selected_route_that_no_longer_exists_is_cleared() {
+    // After "Retirer le dernier câble" the screen is rebuilt without the
+    // route; it must not stay selected with an empty inspector.
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let ws = Workspace::new();
+    ws.selection.set(Selection::Route("C-999".into()));
+    let _ = view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+    assert_eq!(ws.selection.get_untracked(), Selection::None);
+    ws.selection.set(Selection::Route("R-001".into()));
+    let _ = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
+    assert_eq!(
+        ws.selection.get_untracked(),
+        Selection::Route("R-001".into())
+    );
+}
+
+#[test]
+fn view_preferences_survive_a_screen_rebuild() {
+    // Units and the open dock live in the shared workspace, not the screen.
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let ws = Workspace::new();
+    ws.units.set(UnitMode::FeetInches);
+    ws.drawer.set(true);
+    let _ = view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+    let html = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
+    assert_eq!(ws.units.get_untracked(), UnitMode::FeetInches);
+    assert!(html.contains("Unit\u{e9}s : ft-in"));
+}

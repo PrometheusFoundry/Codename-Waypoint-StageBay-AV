@@ -34,11 +34,30 @@ fn twelve_inches_carry_into_a_foot() {
 fn unit_modes_include_imperial() {
     assert_eq!(
         format_length(40_000_000, UnitMode::FeetInches),
-        "131' 2 13/16\""
+        "131' 2 13/16\"\u{2191}"
     );
     assert_eq!(
         format_length(40_000_000, UnitMode::MetresAndFeet),
-        "40.000 m (131' 2 13/16\")"
+        "40.000 m (131' 2 13/16\"\u{2191})"
     );
     assert_eq!(UnitMode::FeetInches.label(), "ft-in");
+}
+
+#[test]
+fn exact_imperial_values_carry_no_rounding_marker() {
+    // 50 ft = 15 240 000 um exactly; 1/16 in = 1 587.5 um, so 3 175 um = 1/8 in.
+    assert_eq!(format_length(15_240_000, UnitMode::FeetInches), "50' 0\"");
+    assert_eq!(format_length(3_175, UnitMode::FeetInches), "0' 0 1/8\"");
+    assert_eq!(
+        format_length(3_176, UnitMode::FeetInches),
+        "0' 0 3/16\"\u{2191}"
+    );
+}
+
+#[test]
+fn compact_mode_never_mixes_systems() {
+    assert_eq!(UnitMode::Both.compact(), UnitMode::Metres);
+    assert_eq!(UnitMode::MetresAndFeet.compact(), UnitMode::FeetInches);
+    assert_eq!(UnitMode::FeetInches.compact(), UnitMode::FeetInches);
+    assert_eq!(UnitMode::Micrometres.compact(), UnitMode::Micrometres);
 }

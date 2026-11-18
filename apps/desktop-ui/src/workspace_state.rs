@@ -46,6 +46,13 @@ pub struct Workspace {
     pub zoom: RwSignal<f64>,
     /// Layers hidden by the operator (display only; tracing is unaffected).
     pub hidden_layers: RwSignal<Vec<String>>,
+    /// Operator view preferences. They live here, not in the screen, so they
+    /// survive the screen rebuild after each trace or undo.
+    pub units: RwSignal<crate::format::UnitMode>,
+    pub tab: RwSignal<crate::inspector::InspectorTab>,
+    pub drawer: RwSignal<bool>,
+    pub dock_height: RwSignal<f64>,
+    pub search: RwSignal<String>,
 }
 
 impl Workspace {
@@ -56,6 +63,11 @@ impl Workspace {
             cursor: RwSignal::new(None),
             zoom: RwSignal::new(1.0),
             hidden_layers: RwSignal::new(Vec::new()),
+            units: RwSignal::new(crate::format::UnitMode::Both),
+            tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
+            drawer: RwSignal::new(false),
+            dock_height: RwSignal::new(220.0),
+            search: RwSignal::new(String::new()),
         }
     }
 }

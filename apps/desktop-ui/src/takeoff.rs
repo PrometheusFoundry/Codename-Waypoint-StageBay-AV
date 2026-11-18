@@ -1,7 +1,7 @@
 //! Project totals (stat strip, status donut) and the takeoff dock.
 
 use crate::components::*;
-use crate::format::{UnitMode, format_length, format_metres};
+use crate::format::{UnitMode, format_length};
 use crate::icons;
 use cablepath_app_dto::{StockSelectionDto, TakeoffSummaryDto};
 use leptos::prelude::*;
@@ -18,16 +18,19 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
         (_, Some(t)) => view! { <span class="value mono" data-testid="takeoff-total">{move || format_length(t, units.get())}</span> }.into_any(),
         (_, None) => view! { <span class="value unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</span> }.into_any(),
     };
-    let stock = if s.stock.is_empty() {
-        "\u{2014}".to_string()
-    } else {
-        s.stock
+    let lines = s.stock.clone();
+    let stock = move || {
+        if lines.is_empty() {
+            return "\u{2014}".to_string();
+        }
+        let mode = units.get().compact();
+        lines
             .iter()
             .map(|l| {
                 format!(
                     "{} \u{d7} {} ({})",
                     l.count,
-                    format_metres(l.length_um),
+                    format_length(l.length_um, mode),
                     l.catalog_revision
                 )
             })
@@ -131,8 +134,8 @@ pub fn TakeoffTable(
                     </td>
                     <td>{e.label.clone()}</td>
                     <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
-                    <td class="mono num">{stock.map(format_metres).unwrap_or_else(|| "\u{2014}".into())}</td>
-                    <td class="mono num">{margin.filter(|_| ok).map(|m| format!("+{}", format_metres(m))).unwrap_or_else(|| "\u{2014}".into())}</td>
+                    <td class="mono num">{move || stock.map(|v| format_length(v, units.get().compact())).unwrap_or_else(|| "\u{2014}".into())}</td>
+                    <td class="mono num">{move || margin.filter(|_| ok).map(|m| format!("+{}", format_length(m, units.get().compact()))).unwrap_or_else(|| "\u{2014}".into())}</td>
                     <td>{if ok { view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
                 </tr>
             }
@@ -158,8 +161,11 @@ pub fn TakeoffDrawer(
     open: RwSignal<bool>,
     on_select: Callback<String>,
     #[prop(optional)] selected: Option<Signal<Option<String>>>,
+    /// Dock height in px (kept by the caller across rebuilds).
+    #[prop(optional)]
+    height: Option<RwSignal<f64>>,
 ) -> impl IntoView {
-    let height = RwSignal::new(220.0_f64);
+    let height = height.unwrap_or_else(|| RwSignal::new(220.0_f64));
     // (pointer y, dock height) when the drag started.
     let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
     let viewport = move || {
