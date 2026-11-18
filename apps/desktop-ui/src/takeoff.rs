@@ -1,0 +1,148 @@
+//! Project totals (stat strip, status donut) and the takeoff dock.
+
+use crate::components::*;
+use crate::format::{UnitMode, format_length, format_metres};
+use crate::icons;
+use cablepath_app_dto::{StockSelectionDto, TakeoffSummaryDto};
+use leptos::prelude::*;
+
+/// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
+/// count; the UI adds nothing.
+#[component]
+pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) -> impl IntoView {
+    let Some(s) = summary else {
+        return view! { <section class="kpi-grid" aria-label="Indicateurs"></section> }.into_any();
+    };
+    let total = match (s.resolved_count, s.total_required_resolved_um) {
+        (0, _) => view! { <span class="value muted">"\u{2014}"</span> }.into_any(),
+        (_, Some(t)) => view! { <span class="value mono" data-testid="takeoff-total">{move || format_length(t, units.get())}</span> }.into_any(),
+        (_, None) => view! { <span class="value unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</span> }.into_any(),
+    };
+    let stock = if s.stock.is_empty() {
+        "\u{2014}".to_string()
+    } else {
+        s.stock
+            .iter()
+            .map(|l| {
+                format!(
+                    "{} \u{d7} {} ({})",
+                    l.count,
+                    format_metres(l.length_um),
+                    l.catalog_revision
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ")
+    };
+    let unresolved = s.unresolved_route_ids.len();
+    view! {
+        <section class="kpi-grid" aria-label="Indicateurs">
+            <div class="kpi-card total"><span class="label">"C\u{e2}bles"</span><span class="value" data-testid="kpi-routes">{s.route_count}</span></div>
+            <div class="kpi-card verified"><span class="label">"R\u{e9}solus"</span><span class="value" data-testid="kpi-resolved">{s.resolved_count}</span></div>
+            <div class="kpi-card blocked">
+                <span class="label">"Non r\u{e9}solus"</span>
+                <span class="value" data-testid="takeoff-unresolved">{unresolved}</span>
+                <span class="hint">"exclus du total"</span>
+            </div>
+            <div class="kpi-card overall"><span class="label">"Total requis (r\u{e9}solus)"</span>{total}</div>
+            <div class="kpi-card proposed"><span class="label">"Stock requis"</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
+        </section>
+    }
+    .into_any()
+}
+
+/// Canvas-style donut: resolved vs unresolved cable counts (a count ratio
+/// for drawing only; no length is involved).
+#[component]
+pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
+    const R: f64 = 34.0;
+    let circ = 2.0 * std::f64::consts::PI * R;
+    let total = resolved + unresolved;
+    let arc = |n: u32| {
+        if total == 0 {
+            0.0
+        } else {
+            circ * f64::from(n) / f64::from(total)
+        }
+    };
+    let (ok, bad) = (arc(resolved), arc(unresolved));
+    view! {
+        <section class="pane-section donut-panel" aria-label="Distribution des statuts">
+            <div class="chart-container">
+                <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} r\u{e9}solus, {unresolved} non r\u{e9}solus")>
+                    <circle class="donut-circle track" cx="50" cy="50" r="34"></circle>
+                    <circle class="donut-circle ok" cx="50" cy="50" r="34" stroke-dasharray=format!("{ok:.1} {circ:.1}") stroke-dashoffset="0"></circle>
+                    <circle class="donut-circle bad" cx="50" cy="50" r="34" stroke-dasharray=format!("{bad:.1} {circ:.1}") stroke-dashoffset=format!("{:.1}", -ok)></circle>
+                </svg>
+                <ul class="legend">
+                    <li class="legend-item"><span><span class="legend-indicator ok"></span>"R\u{e9}solus"</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
+                    <li class="legend-item"><span><span class="legend-indicator bad"></span>"Non r\u{e9}solus"</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
+                </ul>
+            </div>
+        </section>
+    }
+}
+
+/// Bottom takeoff drawer: per-cable bordereau, footer controls and exports.
+#[component]
+pub fn TakeoffDrawer(
+    summary: Option<TakeoffSummaryDto>,
+    entries: Vec<RouteEntry>,
+    units: Signal<UnitMode>,
+    open: RwSignal<bool>,
+    on_select: Callback<String>,
+) -> impl IntoView {
+    let margins = summary.map(|s| s.margins).unwrap_or_default();
+    let rows = entries
+        .into_iter()
+        .map(|e| {
+            let id = e.route_id.clone();
+            let ok = shows_resolved(&e.result);
+            let margin = margins
+                .iter()
+                .find(|m| m.route_id == e.route_id)
+                .map(|m| m.margin_um);
+            let required = e.result.required_length_um;
+            let stock = match &e.result.stock {
+                StockSelectionDto::Selected { length_um, .. } if ok => Some(*length_um),
+                _ => None,
+            };
+            view! {
+                <tr on:click=move |_| on_select.run(id.clone())>
+                    <td class="mono">{e.route_id.clone()}</td>
+                    <td>{e.label.clone()}</td>
+                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
+                    <td class="mono num">{stock.map(format_metres).unwrap_or_else(|| "\u{2014}".into())}</td>
+                    <td class="mono num">{margin.filter(|_| ok).map(|m| format!("+{}", format_metres(m))).unwrap_or_else(|| "\u{2014}".into())}</td>
+                    <td>{if ok { view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
+                </tr>
+            }
+        })
+        .collect_view();
+    view! {
+        <footer class="drawer" class:open=move || open.get() aria-label="Tiroir takeoff">
+            <div class="drawer-bar">
+                <button type="button" class="drawer-toggle" aria-expanded=move || if open.get() { "true" } else { "false" } on:click=move |_| open.update(|o| *o = !*o)>
+                    {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
+                    "Tiroir takeoff"
+                </button>
+                <span class="ctrl-pill" data-testid="pill-units">{move || format!("Unit\u{e9}s : {}", units.get().label())}</span>
+                <span class="ctrl-pill muted" data-testid="pill-zoom" title="Le plan CAO n'est pas encore construit (M3.1)">"Zoom : \u{2014}"</span>
+                <span class="ctrl-pill muted" data-testid="pill-coords" title="Aucune g\u{e9}om\u{e9}trie r\u{e9}elle tant que l'import DXF n'existe pas (M2.3)">"Coordonn\u{e9}es : \u{2014}"</span>
+                <span class="spacer"></span>
+                <span class="eyebrow">"Exports"</span>
+                <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
+                <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"PDF A1"</button>
+                <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"CSV \u{e9}tiquettes"</button>
+            </div>
+            <div class="drawer-body" data-testid="takeoff-table">
+                <div class="drawer-scroll">
+                    <table class="table">
+                        <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th class="num">"Touret"</th><th class="num">"Marge"</th><th>"Statut"</th></tr></thead>
+                        <tbody>{rows}</tbody>
+                    </table>
+                </div>
+            </div>
+        </footer>
+    }
+}
