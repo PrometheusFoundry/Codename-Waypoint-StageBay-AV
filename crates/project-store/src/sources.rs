@@ -217,6 +217,35 @@ impl ProjectStore {
 
         let sha = sha256_file(original)?;
         if let Some(existing) = self.source_by_sha(&sha)? {
+            // Same content as a registered copy that went missing or was
+            // altered: put the verified bytes back (the record is unchanged,
+            // so the project's evidence stays the same).
+            if let Some(rel) = &existing.stored_path
+                && self.verify_source(&existing.id)? != SourceCheck::Matches
+            {
+                let dest = self.dir.join(rel);
+                let copy_dir = dest.parent().map(Path::to_path_buf).unwrap_or_default();
+                std::fs::create_dir_all(&copy_dir)?;
+                let partial = copy_dir.join(".partial");
+                let (read_sha, _) = copy_hashing(original, &partial)?;
+                if read_sha != sha || sha256_file(&partial)? != sha {
+                    let _ = std::fs::remove_file(&partial);
+                    return Err(StoreError::Corrupt(format!(
+                        "{} changed while it was being registered",
+                        original.display()
+                    )));
+                }
+                if dest.exists() {
+                    let mut perms = std::fs::metadata(&dest)?.permissions();
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    perms.set_readonly(false);
+                    std::fs::set_permissions(&dest, perms)?;
+                }
+                std::fs::rename(&partial, &dest)?;
+                let mut perms = std::fs::metadata(&dest)?.permissions();
+                perms.set_readonly(true);
+                std::fs::set_permissions(&dest, perms)?;
+            }
             return Ok(Registration {
                 source: existing,
                 newly_registered: false,
@@ -323,6 +352,23 @@ impl ProjectStore {
                 found_sha256: found,
             }
         })
+    }
+
+    /// One registered source and the absolute path to read it from (the
+    /// stored copy, or the linked original). The caller verifies it first.
+    pub fn source_with_path(&self, id: &str) -> Result<(SourceFile, PathBuf), StoreError> {
+        let source = self
+            .conn
+            .query_row(&format!("{SELECT} WHERE id = ?1"), [id], row_to_source)
+            .optional()?
+            .map(finish)
+            .transpose()?
+            .ok_or_else(|| StoreError::UnknownSource(id.to_string()))?;
+        let path = match &source.stored_path {
+            Some(rel) => self.dir.join(rel),
+            None => source.original_path.clone(),
+        };
+        Ok((source, path))
     }
 
     fn source_by_sha(&self, sha: &str) -> Result<Option<SourceFile>, StoreError> {

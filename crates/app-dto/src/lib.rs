@@ -168,6 +168,9 @@ pub struct RouteSummary {
     /// Connector of that family, when the inventory is applied.
     #[serde(default)]
     pub connector: Option<String>,
+    /// Operator's note on the cable line (empty when none).
+    #[serde(default)]
+    pub notes: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -652,4 +655,52 @@ pub struct SlackPolicyInputDto {
     pub max_um: i64,
     pub approved_by: Option<String>,
     pub approved_date: Option<String>,
+}
+
+// --- Project workspace (drawing + routes + inventory + rules, saved) ---
+
+/// A saved route that could not be traced again on the current drawing.
+/// It is kept in the project (never dropped) until the operator removes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnrestoredRouteDto {
+    pub route_id: String,
+    pub picks: Vec<String>,
+    pub cable_type: Option<String>,
+    pub reason: String,
+}
+
+/// Everything the project screen shows. Each mutating command returns it,
+/// after the change was saved.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WorkspaceStateDto {
+    pub project_name: String,
+    pub project_path: String,
+    /// Registered drawing (source id and file name), when one is imported.
+    pub drawing_source_id: Option<String>,
+    pub drawing_name: Option<String>,
+    pub plan: Option<PlanStateDto>,
+    pub inventory: Option<InventoryStatusDto>,
+    pub inventory_source_id: Option<String>,
+    pub slack: Vec<SlackPolicyDto>,
+    pub unrestored: Vec<UnrestoredRouteDto>,
+    /// Warnings found while opening (changed or missing originals...).
+    pub notices: Vec<String>,
+}
+
+/// Export formats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormatDto {
+    Csv,
+    Xlsx,
+    Pdf,
+}
+
+/// A written export: where it is and how big.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportResultDto {
+    pub path: String,
+    pub size_bytes: u64,
+    pub route_count: u32,
+    pub unresolved_count: u32,
 }

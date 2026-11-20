@@ -11,9 +11,11 @@ pub use cablepath_app_dto::RouteSummary;
 pub mod inventory;
 pub mod plan;
 pub mod rules;
+pub mod workspace;
 pub use inventory::InventoryState;
 pub use plan::PlanSession;
 pub use rules::SlackSettings;
+pub use workspace::ProjectWorkspace;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AppError {
@@ -210,6 +212,7 @@ impl ProjectSource for SyntheticProject {
                 to: None,
                 cable_type: None,
                 connector: None,
+                notes: String::new(),
             })
             .collect()
     }
@@ -318,7 +321,7 @@ impl From<StoreError> for AppError {
 
 /// Project folders are always `<name>.cablepath`; anything else is refused
 /// before the file system is touched.
-fn check_project_path(path: &Path) -> Result<(), AppError> {
+pub(crate) fn check_project_path(path: &Path) -> Result<(), AppError> {
     use std::path::Component;
     let text = path.to_string_lossy();
     let is_cablepath = path
@@ -354,6 +357,7 @@ impl ProjectSource for StoreProject {
                 to: None,
                 cable_type: None,
                 connector: None,
+                notes: String::new(),
             })
             .collect()
     }

@@ -176,6 +176,64 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'source_files is append-only'); END;
     ",
     ),
+    (
+        5,
+        "drawing workspace: traced routes, cable types, notes, slack policies",
+        // Traced routes keep the operator's picks (snap ids), not geometry:
+        // they are re-traced from the registered drawing on open, so a
+        // changed drawing can never feed stale lengths. Slack policy changes
+        // are also appended to a history table that cannot be edited.
+        "
+    CREATE TABLE workspace (
+        id                  INTEGER PRIMARY KEY CHECK (id = 1),
+        drawing_source_id   TEXT REFERENCES source_files(id),
+        inventory_source_id TEXT REFERENCES source_files(id)
+    ) STRICT;
+    INSERT INTO workspace (id) VALUES (1);
+    CREATE TABLE traced_routes (
+        position   INTEGER PRIMARY KEY,
+        route_id   TEXT NOT NULL,
+        cable_type TEXT,
+        notes      TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    CREATE TABLE traced_picks (
+        route_position INTEGER NOT NULL REFERENCES traced_routes(position) ON DELETE CASCADE,
+        position       INTEGER NOT NULL,
+        snap_id        TEXT NOT NULL,
+        PRIMARY KEY (route_position, position)
+    ) STRICT;
+    CREATE TABLE slack_policies (
+        family        TEXT NOT NULL PRIMARY KEY,
+        id            TEXT NOT NULL,
+        name          TEXT NOT NULL,
+        percent_bp    INTEGER NOT NULL,
+        min_um        INTEGER NOT NULL,
+        max_um        INTEGER NOT NULL,
+        approved_by   TEXT,
+        approved_date TEXT,
+        revision      INTEGER NOT NULL CHECK (revision BETWEEN 0 AND 4294967295),
+        CHECK ((approved_by IS NULL) = (approved_date IS NULL))
+    ) STRICT;
+    CREATE TABLE slack_policy_history (
+        family        TEXT NOT NULL,
+        id            TEXT NOT NULL,
+        name          TEXT NOT NULL,
+        percent_bp    INTEGER NOT NULL,
+        min_um        INTEGER NOT NULL,
+        max_um        INTEGER NOT NULL,
+        approved_by   TEXT,
+        approved_date TEXT,
+        revision      INTEGER NOT NULL,
+        removed       INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0, 1)),
+        recorded_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        PRIMARY KEY (family, revision, removed)
+    ) STRICT;
+    CREATE TRIGGER slack_policy_history_no_update BEFORE UPDATE ON slack_policy_history
+        BEGIN SELECT RAISE(ABORT, 'slack_policy_history is append-only'); END;
+    CREATE TRIGGER slack_policy_history_no_delete BEFORE DELETE ON slack_policy_history
+        BEGIN SELECT RAISE(ABORT, 'slack_policy_history is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -273,7 +331,9 @@ pub struct ProjectStore {
 }
 
 mod sources;
+mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use workspace::{SlackRecord, TracedRecord, WorkspaceRecord};
 
 fn db_path(dir: &Path) -> PathBuf {
     dir.join("data").join("project.sqlite")

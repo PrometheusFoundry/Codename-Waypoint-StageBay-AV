@@ -35,6 +35,7 @@ fn route(id: &str) -> RouteSummary {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
     }
 }
 

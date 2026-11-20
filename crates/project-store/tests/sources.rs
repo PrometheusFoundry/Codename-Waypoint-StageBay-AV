@@ -300,3 +300,43 @@ fn a_version_3_project_gains_source_registration_and_keeps_its_routes() {
         .unwrap();
     assert_eq!(store.sources().unwrap().len(), 1);
 }
+
+#[test]
+fn registering_the_same_content_again_repairs_a_damaged_copy() {
+    let root = std::env::temp_dir().join(format!(
+        "cpav-repair-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    let original = root.join("plan.dxf");
+    std::fs::write(&original, b"0\nEOF\n").unwrap();
+    let dir = root.join("p.cablepath");
+    let mut store = ProjectStore::create(&dir).unwrap();
+    let reg = store
+        .register_source(&original, SourcePolicy::Copy)
+        .unwrap();
+    let copy = dir.join(reg.source.stored_path.as_ref().unwrap());
+    let mut perms = std::fs::metadata(&copy).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    perms.set_readonly(false);
+    std::fs::set_permissions(&copy, perms).unwrap();
+    std::fs::write(&copy, b"damaged").unwrap();
+    assert!(matches!(
+        store.verify_source(&reg.source.id).unwrap(),
+        SourceCheck::Changed { .. }
+    ));
+    let again = store
+        .register_source(&original, SourcePolicy::Copy)
+        .unwrap();
+    assert!(!again.newly_registered);
+    assert_eq!(again.source, reg.source);
+    assert_eq!(
+        store.verify_source(&reg.source.id).unwrap(),
+        SourceCheck::Matches
+    );
+    assert!(std::fs::metadata(&copy).unwrap().permissions().readonly());
+}
