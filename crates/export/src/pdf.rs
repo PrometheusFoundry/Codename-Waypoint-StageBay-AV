@@ -1,0 +1,567 @@
+//! Minimal hand-written PDF 1.4 writer (no PDF dependency).
+//!
+//! - US Letter landscape, built-in Helvetica and Helvetica-Bold (not
+//!   embedded), `WinAnsiEncoding`.
+//! - Text is encoded to WinAnsi (Windows-1252). A character that has no
+//!   WinAnsi code becomes `?`. Tabs and line breaks become a space. Every
+//!   byte outside printable ASCII is written as an octal escape `\ddd`, so
+//!   the file itself stays 7-bit ASCII apart from the header comment.
+//! - Cell text is truncated with `...` using the Helvetica AFM advance widths
+//!   (Latin-1 accents use the base letter's width; any other supported
+//!   character is assumed 1000/1000 em, which is wider than real, so the
+//!   estimate is conservative). Text never runs into the next column.
+//! - Content streams are uncompressed, there is no `/CreationDate` and no
+//!   clock: the same input gives the same bytes.
+
+use crate::{
+    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows, ft_in,
+    status_text,
+};
+use cablepath_app_dto::ProjectSnapshotDto;
+use cablepath_app_dto::units::format_feet_inches;
+
+const PAGE_W: i32 = 792;
+const PAGE_H: i32 = 612;
+const MARGIN: i32 = 36;
+const RIGHT: i32 = PAGE_W - MARGIN;
+const RULE_Y: i32 = 538;
+const TABLE_TOP: i32 = 526;
+const BOTTOM: i32 = 48;
+const ROW_H: i32 = 14;
+const BODY: i32 = 8;
+const MAX_UNRESOLVED_LINES: usize = 6;
+
+// --- Helvetica AFM advance widths, codes 32..=126 (1/1000 em) ---
+
+#[rustfmt::skip]
+const HELV: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556,
+    278, 278, 584, 584, 584, 556, 1015,
+    667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667,
+    778, 722, 667, 611, 722, 667, 944, 667, 667, 611,
+    278, 278, 278, 469, 556, 333,
+    556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556,
+    556, 333, 500, 278, 556, 500, 722, 500, 500, 500,
+    334, 260, 334, 584,
+];
+
+#[rustfmt::skip]
+const HELV_BOLD: [u16; 95] = [
+    278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556,
+    333, 333, 584, 584, 584, 611, 975,
+    722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667,
+    778, 722, 667, 611, 722, 667, 944, 667, 667, 611,
+    333, 278, 333, 584, 556, 333,
+    556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611,
+    611, 389, 556, 333, 611, 556, 778, 556, 556, 500,
+    389, 280, 389, 584,
+];
+
+/// WinAnsi code (Windows-1252) of `c`, or `?`. Control characters (tab, line
+/// breaks) become a space.
+fn winansi(c: char) -> u8 {
+    match c {
+        '\u{20}'..='\u{7e}' => c as u8,
+        '\u{a0}'..='\u{ff}' => c as u32 as u8,
+        '\t' | '\n' | '\r' => b' ',
+        '€' => 0x80,
+        '‚' => 0x82,
+        'ƒ' => 0x83,
+        '„' => 0x84,
+        '…' => 0x85,
+        '†' => 0x86,
+        '‡' => 0x87,
+        'ˆ' => 0x88,
+        '‰' => 0x89,
+        'Š' => 0x8a,
+        '‹' => 0x8b,
+        'Œ' => 0x8c,
+        'Ž' => 0x8e,
+        '‘' => 0x91,
+        '’' => 0x92,
+        '“' => 0x93,
+        '”' => 0x94,
+        '•' => 0x95,
+        '–' => 0x96,
+        '—' => 0x97,
+        '˜' => 0x98,
+        '™' => 0x99,
+        'š' => 0x9a,
+        '›' => 0x9b,
+        'œ' => 0x9c,
+        'ž' => 0x9e,
+        'Ÿ' => 0x9f,
+        _ => b'?',
+    }
+}
+
+/// ASCII base letter of a Latin-1 accented letter (same AFM width).
+fn base_letter(b: u8) -> Option<u8> {
+    Some(match b {
+        0xc0..=0xc5 => b'A',
+        0xc7 => b'C',
+        0xc8..=0xcb => b'E',
+        0xcc..=0xcf => b'I',
+        0xd1 => b'N',
+        0xd2..=0xd6 | 0xd8 => b'O',
+        0xd9..=0xdc => b'U',
+        0xdd => b'Y',
+        0xe0..=0xe5 => b'a',
+        0xe7 => b'c',
+        0xe8..=0xeb => b'e',
+        0xec..=0xef => b'i',
+        0xf1 => b'n',
+        0xf2..=0xf6 | 0xf8 => b'o',
+        0xf9..=0xfc => b'u',
+        0xfd | 0xff => b'y',
+        _ => return None,
+    })
+}
+
+/// Advance width of one WinAnsi byte, 1/1000 em.
+fn byte_width(b: u8, bold: bool) -> u32 {
+    let table = if bold { &HELV_BOLD } else { &HELV };
+    match b {
+        0x20..=0x7e => u32::from(table[usize::from(b - 32)]),
+        0x92 => {
+            if bold {
+                278
+            } else {
+                222
+            }
+        }
+        0x91 => {
+            if bold {
+                278
+            } else {
+                222
+            }
+        }
+        0x93 | 0x94 => {
+            if bold {
+                500
+            } else {
+                333
+            }
+        }
+        0x96 | 0x80 => 556,
+        0x95 => 350,
+        0xa0 => 278,
+        0xab | 0xbb => 556,
+        0xb0 => 400,
+        0xb5 => {
+            if bold {
+                611
+            } else {
+                556
+            }
+        }
+        0xb7 => 278,
+        _ => match base_letter(b) {
+            Some(base) => u32::from(table[usize::from(base - 32)]),
+            None => 1000,
+        },
+    }
+}
+
+fn text_width(s: &str, bold: bool) -> u32 {
+    s.chars().map(|c| byte_width(winansi(c), bold)).sum()
+}
+
+/// True when `s` at `size` pt fits in `limit` pt.
+fn fits(s: &str, bold: bool, size: i32, limit: i32) -> bool {
+    text_width(s, bold) * size as u32 <= limit as u32 * 1000
+}
+
+/// `s` shortened with `...` so that it fits `limit` pt (empty if even the
+/// dots do not fit).
+fn fit(s: &str, bold: bool, size: i32, limit: i32) -> String {
+    if fits(s, bold, size, limit) {
+        return s.to_string();
+    }
+    let chars: Vec<char> = s.chars().collect();
+    for n in (0..chars.len()).rev() {
+        let cand: String = chars[..n].iter().collect::<String>() + "...";
+        if fits(&cand, bold, size, limit) {
+            return cand;
+        }
+    }
+    String::new()
+}
+
+/// PDF literal string body: `\`, `(`, `)` escaped, everything outside
+/// printable ASCII as `\ddd`.
+fn escape(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        let b = winansi(c);
+        match b {
+            b'\\' | b'(' | b')' => {
+                out.push('\\');
+                out.push(b as char);
+            }
+            0x20..=0x7e => out.push(b as char),
+            _ => out.push_str(&format!("\\{b:03o}")),
+        }
+    }
+    out
+}
+
+struct Table {
+    cols: Vec<(&'static str, i32)>,
+}
+
+impl Table {
+    fn x_of(&self, i: usize) -> i32 {
+        MARGIN + self.cols[..i].iter().map(|c| c.1).sum::<i32>()
+    }
+}
+
+struct Layout<'a> {
+    meta: &'a ExportMeta,
+    done: Vec<String>,
+    cur: String,
+    y: i32,
+}
+
+impl<'a> Layout<'a> {
+    fn new(meta: &'a ExportMeta) -> Self {
+        let mut l = Layout {
+            meta,
+            done: Vec::new(),
+            cur: String::new(),
+            y: TABLE_TOP,
+        };
+        l.header();
+        l
+    }
+
+    fn text(&mut self, bold: bool, size: i32, x: i32, y: i32, s: &str) {
+        let font = if bold { 2 } else { 1 };
+        self.cur.push_str(&format!(
+            "BT /F{font} {size} Tf {x} {y} Td ({}) Tj ET\n",
+            escape(s)
+        ));
+    }
+
+    fn right_text(&mut self, bold: bool, size: i32, y: i32, s: &str) {
+        let w = (text_width(s, bold) * size as u32).div_ceil(1000) as i32;
+        self.text(bold, size, RIGHT - w, y, s);
+    }
+
+    fn line(&mut self, y: i32, width: &str) {
+        self.cur
+            .push_str(&format!("{width} w {MARGIN} {y} m {RIGHT} {y} l S\n"));
+    }
+
+    /// Project, date and the draft / approved (and synthetic) labels.
+    fn header(&mut self) {
+        let name = fit(&self.meta.project_name, true, 14, 470);
+        self.text(true, 14, MARGIN, 574, &name);
+        let when = format!("Généré le {}", self.meta.generated_at);
+        let when = fit(&when, false, 9, 470);
+        self.text(false, 9, MARGIN, 560, &when);
+        self.text(true, 10, MARGIN, 546, "Liste de câbles");
+        self.right_text(true, 28, 566, approval_label(self.meta));
+        if self.meta.synthetic {
+            self.right_text(true, 12, 550, SYNTHETIC_LABEL);
+        }
+        self.line(RULE_Y, "1");
+    }
+
+    fn new_page(&mut self) {
+        let page = std::mem::take(&mut self.cur);
+        self.done.push(page);
+        self.y = TABLE_TOP;
+        self.header();
+    }
+
+    fn ensure_space(&mut self, h: i32, table: Option<&Table>) {
+        if self.y - h < BOTTOM {
+            self.new_page();
+            if let Some(t) = table {
+                self.table_header(t);
+            }
+        }
+    }
+
+    fn table_header(&mut self, t: &Table) {
+        for (i, (name, w)) in t.cols.iter().enumerate() {
+            let s = fit(name, true, BODY, w - 6);
+            self.text(true, BODY, t.x_of(i) + 2, self.y - 10, &s);
+        }
+        self.y -= ROW_H;
+        let y = self.y;
+        self.line(y, "1");
+    }
+
+    fn row(&mut self, t: &Table, cells: &[String]) {
+        self.ensure_space(ROW_H, Some(t));
+        for (i, (_, w)) in t.cols.iter().enumerate() {
+            let s = fit(&cells[i], false, BODY, w - 6);
+            if !s.is_empty() {
+                self.text(false, BODY, t.x_of(i) + 2, self.y - 10, &s);
+            }
+        }
+        self.y -= ROW_H;
+        let y = self.y;
+        self.line(y, "0.25");
+    }
+
+    fn para(&mut self, bold: bool, size: i32, s: &str) {
+        self.ensure_space(size + 5, None);
+        let s = fit(s, bold, size, RIGHT - MARGIN);
+        self.text(bold, size, MARGIN, self.y - size, &s);
+        self.y -= size + 5;
+    }
+}
+
+fn route_cells(r: &CableRow) -> Vec<String> {
+    vec![
+        r.cable.clone(),
+        r.from.clone(),
+        r.to.clone(),
+        r.cable_type.clone(),
+        r.required_ft.clone(),
+        r.stock_ft.clone(),
+        status_text(r.resolved).to_string(),
+    ]
+}
+
+/// Greedy wrap of ids as `a, b, c` into lines no wider than the page body.
+fn wrap_ids(ids: &[String]) -> Vec<String> {
+    let limit = RIGHT - MARGIN;
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for id in ids {
+        let id = fit(id, false, 9, limit);
+        let cand = if cur.is_empty() {
+            id.clone()
+        } else {
+            format!("{cur}, {id}")
+        };
+        if cur.is_empty() || fits(&cand, false, 9, limit) {
+            cur = cand;
+        } else {
+            lines.push(std::mem::take(&mut cur));
+            cur = id;
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
+fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRow]) -> Vec<String> {
+    let mut l = Layout::new(meta);
+
+    let routes = Table {
+        cols: vec![
+            ("Câble", 90),
+            ("De", 100),
+            ("À", 100),
+            ("Type", 110),
+            ("Requise (ft-in)", 110),
+            ("Stock (ft-in)", 130),
+            ("Statut", 80),
+        ],
+    };
+    l.table_header(&routes);
+    for r in rows {
+        l.row(&routes, &route_cells(r));
+    }
+
+    // Stock summary block.
+    let s = &snapshot.summary;
+    l.y -= 10;
+    l.ensure_space(5 * ROW_H, None);
+    l.para(true, 11, "Résumé et stock");
+    l.para(
+        false,
+        9,
+        &format!(
+            "Câbles: {} (résolus: {}, non résolus: {})",
+            s.route_count,
+            s.resolved_count,
+            s.unresolved_route_ids.len()
+        ),
+    );
+    let total = match s.total_required_resolved_um {
+        Some(um) => format!("{} ({um} µm)", format_feet_inches(um)),
+        None => "non calculée".to_string(),
+    };
+    l.para(
+        false,
+        9,
+        &format!("Longueur requise totale (câbles résolus): {total}"),
+    );
+    if !s.unresolved_route_ids.is_empty() {
+        l.para(true, 9, "Câbles non résolus:");
+        let lines = wrap_ids(&s.unresolved_route_ids);
+        let shown = lines.len().min(MAX_UNRESOLVED_LINES);
+        for line in &lines[..shown] {
+            l.para(false, 9, line);
+        }
+        if lines.len() > shown {
+            l.para(false, 9, "... liste complète dans l'export XLSX");
+        }
+    }
+    l.y -= 6;
+    if s.stock.is_empty() {
+        l.para(false, 9, "Aucun stock sélectionné.");
+    } else {
+        let stock = Table {
+            cols: vec![
+                ("Révision catalogue", 200),
+                ("Longueur (ft-in)", 200),
+                ("Longueur (µm)", 160),
+                ("Quantité", 100),
+            ],
+        };
+        l.ensure_space(3 * ROW_H, None);
+        l.table_header(&stock);
+        for line in &s.stock {
+            l.row(
+                &stock,
+                &[
+                    line.catalog_revision.clone(),
+                    ft_in(Some(line.length_um)),
+                    line.length_um.to_string(),
+                    line.count.to_string(),
+                ],
+            );
+        }
+    }
+
+    let last = std::mem::take(&mut l.cur);
+    l.done.push(last);
+    l.done
+}
+
+/// US Letter landscape PDF 1.4. See the module notes for encoding rules.
+pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8>, ExportError> {
+    let rows = cable_rows(snapshot, meta)?;
+    let mut pages = build_pages(snapshot, meta, &rows);
+    let total = pages.len();
+    for (i, p) in pages.iter_mut().enumerate() {
+        let label = format!("Page {} / {}", i + 1, total);
+        let w = (text_width(&label, false) * 8).div_ceil(1000) as i32;
+        p.push_str(&format!(
+            "BT /F1 8 Tf {} 24 Td ({}) Tj ET\n",
+            (PAGE_W - w) / 2,
+            escape(&label)
+        ));
+    }
+
+    // Objects: 1 catalog, 2 pages, 3 F1, 4 F2, 5 info, then page/content pairs.
+    let mut objs: Vec<Vec<u8>> = Vec::new();
+    objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+    let kids = (0..total)
+        .map(|i| format!("{} 0 R", 6 + 2 * i))
+        .collect::<Vec<_>>()
+        .join(" ");
+    objs.push(format!("<< /Type /Pages /Kids [{kids}] /Count {total} >>").into_bytes());
+    for font in ["Helvetica", "Helvetica-Bold"] {
+        objs.push(
+            format!(
+                "<< /Type /Font /Subtype /Type1 /BaseFont /{font} /Encoding /WinAnsiEncoding >>"
+            )
+            .into_bytes(),
+        );
+    }
+    objs.push(
+        format!(
+            "<< /Title ({}) /Producer (CablePath AV) >>",
+            escape(&meta.project_name)
+        )
+        .into_bytes(),
+    );
+    for (i, content) in pages.iter().enumerate() {
+        objs.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] \
+                 /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
+                7 + 2 * i
+            )
+            .into_bytes(),
+        );
+        let mut s = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+        s.extend_from_slice(content.as_bytes());
+        s.extend_from_slice(b"endstream");
+        objs.push(s);
+    }
+
+    let mut out: Vec<u8> = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offsets = Vec::with_capacity(objs.len());
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(o);
+        out.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n", objs.len() + 1).as_bytes());
+    out.extend_from_slice(b"0000000000 65535 f \n");
+    for off in &offsets {
+        out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R /Info 5 0 R >>\nstartxref\n{xref}\n%%EOF",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fit_never_exceeds_the_limit_and_marks_truncation() {
+        for limit in [0, 10, 24, 60, 94] {
+            for s in [
+                "",
+                "abc",
+                "WWWWWWWWWWWWWWWWWWWW",
+                "\u{c9}l\u{e9}phant \u{e0} l'\u{e9}t\u{e9} ",
+                "iiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+            ] {
+                let out = fit(s, false, BODY, limit);
+                assert!(fits(&out, false, BODY, limit), "{s:?} -> {out:?} @ {limit}");
+                if out != s {
+                    assert!(out.is_empty() || out.ends_with("..."), "{out:?}");
+                }
+            }
+        }
+        assert_eq!(fit("abc", false, BODY, 94), "abc");
+    }
+
+    #[test]
+    fn winansi_maps_accents_and_replaces_the_rest() {
+        assert_eq!(winansi('\u{e9}'), 0xe9);
+        assert_eq!(winansi('\u{c0}'), 0xc0);
+        assert_eq!(winansi('\u{e7}'), 0xe7);
+        assert_eq!(winansi('\u{ea}'), 0xea);
+        assert_eq!(winansi('\u{2019}'), 0x92);
+        assert_eq!(winansi('\u{b5}'), 0xb5);
+        assert_eq!(winansi('\u{2603}'), b'?');
+        assert_eq!(winansi('\t'), b' ');
+        assert_eq!(escape("\u{e9}(\\)"), "\\351\\(\\\\\\)");
+    }
+
+    #[test]
+    fn afm_widths_match_known_helvetica_values() {
+        // Helvetica: 'a' 556, 'W' 944, space 278, e-acute = e = 556.
+        assert_eq!(byte_width(b'a', false), 556);
+        assert_eq!(byte_width(b'W', false), 944);
+        assert_eq!(byte_width(b' ', false), 278);
+        assert_eq!(byte_width(0xe9, false), 556);
+        assert_eq!(byte_width(b'W', true), 944);
+    }
+}

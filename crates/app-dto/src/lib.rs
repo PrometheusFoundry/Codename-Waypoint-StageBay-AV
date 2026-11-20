@@ -4,6 +4,8 @@
 //! (`*_um`); unresolved values are `null`. `resolved` comes from the core's
 //! `is_resolved()`, never from the UI.
 
+pub mod units;
+
 use cablepath_domain as d;
 use serde::{Deserialize, Deserializer, Serialize};
 
