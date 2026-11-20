@@ -208,6 +208,7 @@ pub fn SettingsSection(
                 <UnitControl units=units />
             </section>
             {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) saved=project.is_some() /> })}
+            {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
             {project.map(|ctl| view! { <SlackCard ctl=ctl families=families units=Signal::from(units) /> })}
             <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
                 <h3>"Param\u{e8}tres du moteur" {concept_chip()}</h3>

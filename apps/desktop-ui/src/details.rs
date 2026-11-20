@@ -30,9 +30,17 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
     let route_id = entry.route_id.clone();
     let current = entry.cable_type.clone();
     let connector = entry.connector.clone();
+    // A real drawing has no built-in catalog: the line stays unresolved until
+    // a cable type is chosen.
+    let missing = entry
+        .result
+        .findings
+        .iter()
+        .any(|f| f.code == "STOCK_CATALOG_MISSING");
     move || {
         let Some((ctl, status)) = inventory.and_then(|c| c.status.get().map(|s| (c, s))) else {
             return view! {
+                {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble : appliquez d'abord un inventaire (R\u{e9}glages)."</p> })}
                 {concept_select("Type de c\u{e2}ble", "inventaire des c\u{e2}bles : R\u{e9}glages")}
                 {concept_select("Connecteur", "inventaire des c\u{e2}bles : R\u{e9}glages")}
             }
@@ -69,6 +77,7 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
                     <select aria-label="Type de c\u{e2}ble" data-testid="rd-cable-type"
                         disabled=move || ctl.busy.get() on:change=on_change>{options}</select>
                 </label>
+                {missing.then(|| view! { <span class="chip warn" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble"</span> })}
             </div>
             <div class="rd-row" data-testid="rd-connector-row">
                 <span class="rd-label">"Connecteur"</span>
@@ -221,7 +230,27 @@ pub fn RouteDetails(
         }
         .into_any(),
     };
-    let delete = project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
+    // A sheet line without a route: its only action is to trace it.
+    let untraced = match (untraced_state(&entry), project) {
+        (Some("non trac\u{e9}"), Some(ctl)) => {
+            Some(view! { <TracePlanned route_id=entry.route_id.clone() ctl=ctl /> }.into_any())
+        }
+        (Some(state), _) => Some(
+            view! { <p class="warn-note" data-testid="rd-untraced">{format!("C\u{e2}ble {state} : aucune longueur.")}</p> }
+                .into_any(),
+        ),
+        _ => None,
+    };
+    let sheet_length = entry.sheet_length.clone().map(|t| {
+        view! {
+            <div class="rd-row" data-testid="rd-sheet-length">
+                <span class="rd-label">"Longueur feuille"</span>
+                <span class="mono" title="Preuve seulement : jamais utilis\u{e9}e dans un calcul">{t}</span>
+            </div>
+        }
+    });
+    let delete =
+        project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
     view! {
         <section class="route-details" aria-label="D\u{e9}tails du parcours" data-testid="route-details">
             <div class="rd-id">
@@ -252,6 +281,8 @@ pub fn RouteDetails(
                 {stock}
             </div>
             {joined}
+            {untraced}
+            {sheet_length}
             {notes_field}
             {delete}
             <details class="rd-fold" open=true data-testid="rd-trace">

@@ -10,7 +10,7 @@ use crate::format::{
 };
 use crate::icons;
 use cablepath_app_dto::{
-    ExportResultDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
+    ExportResultDto, PullSheetPreviewDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
 };
 use leptos::prelude::*;
 
@@ -40,6 +40,21 @@ pub struct ProjectCtl {
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
     /// `"csv"`, `"xlsx"` or `"pdf"`.
     pub on_export: Callback<&'static str>,
+    /// Pull sheet line being traced on the canvas (its cable id).
+    pub planned: RwSignal<Option<String>>,
+    /// "Tracer ce c\u{e2}ble" on an untraced sheet line.
+    pub on_trace_planned: Callback<String>,
+    pub on_cancel_trace: Callback<()>,
+    /// Pull sheet import: path field, staged review, status.
+    pub sheet_path: RwSignal<String>,
+    pub sheet_preview: RwSignal<Option<PullSheetPreviewDto>>,
+    pub sheet_error: RwSignal<Option<String>>,
+    pub sheet_applied: RwSignal<bool>,
+    pub planned_count: RwSignal<u32>,
+    pub untraced_count: RwSignal<u32>,
+    pub on_sheet_preview: Callback<String>,
+    pub on_sheet_apply: Callback<()>,
+    pub on_sheet_cancel: Callback<()>,
 }
 
 impl ProjectCtl {
@@ -61,6 +76,18 @@ impl ProjectCtl {
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             export_result: RwSignal::new(None),
             on_export: Callback::new(|_: &'static str| {}),
+            planned: RwSignal::new(None),
+            on_trace_planned: Callback::new(|_: String| {}),
+            on_cancel_trace: Callback::new(|_: ()| {}),
+            sheet_path: RwSignal::new(String::new()),
+            sheet_preview: RwSignal::new(None),
+            sheet_error: RwSignal::new(None),
+            sheet_applied: RwSignal::new(false),
+            planned_count: RwSignal::new(0),
+            untraced_count: RwSignal::new(0),
+            on_sheet_preview: Callback::new(|_: String| {}),
+            on_sheet_apply: Callback::new(|_: ()| {}),
+            on_sheet_cancel: Callback::new(|_: ()| {}),
         }
     }
 }
@@ -112,9 +139,11 @@ pub fn DrawingImportBar(
 /// and the last command error. Nothing here is ever hidden.
 #[component]
 pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
-    let drawing = move || match ctl.drawing_name.get() {
+    let drawing = move || {
+        match ctl.drawing_name.get() {
         Some(n) => view! { <p class="small" data-testid="ws-drawing">"Dessin du projet : "<span class="mono">{n}</span></p> }.into_any(),
         None => view! { <p class="muted small" data-testid="ws-drawing">"Aucun dessin import\u{e9} dans ce projet."</p> }.into_any(),
+    }
     };
     let notices = move || {
         let list = ctl.notices.get();
@@ -162,8 +191,20 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
             }
         })
     };
+    let tracing = move || {
+        ctl.planned.get().map(|id| {
+            view! {
+                <div class="warn-note confirm-inline" role="status" data-testid="trace-planned-banner">
+                    <span>{format!("Trac\u{e9} du c\u{e2}ble {id} : cliquez les points sur le plan, puis Terminer.")}</span>
+                    <button type="button" class="btn" data-testid="trace-planned-cancel"
+                        on:click=move |_| ctl.on_cancel_trace.run(())>"Annuler le trac\u{e9}"</button>
+                </div>
+            }
+        })
+    };
     view! {
         <section aria-label="\u{c9}tat du projet" class="ws-notices" data-testid="ws-notices-bar">
+            {tracing}
             {drawing}
             {notices}
             {unrestored}
@@ -335,7 +376,8 @@ pub fn SlackCard(
     let approver = RwSignal::new(String::new());
     let date = RwSignal::new(crate::api::today_iso());
     let form_error: RwSignal<Option<String>> = RwSignal::new(None);
-    let policy_family_label = |f: &Option<String>| f.clone().unwrap_or_else(|| "D\u{e9}faut".into());
+    let policy_family_label =
+        |f: &Option<String>| f.clone().unwrap_or_else(|| "D\u{e9}faut".into());
     let rows = move || {
         let list = ctl.slack.get();
         if list.is_empty() {
@@ -528,7 +570,13 @@ pub fn format_size(bytes: u64) -> String {
 
 /// "N câbles, M non résolus".
 pub fn export_counts(r: &ExportResultDto) -> String {
-    let plural = |n: u32, one: &str, many: &str| if n == 1 { one.to_string() } else { many.to_string() };
+    let plural = |n: u32, one: &str, many: &str| {
+        if n == 1 {
+            one.to_string()
+        } else {
+            many.to_string()
+        }
+    };
     format!(
         "{} {}, {} {}",
         r.route_count,
@@ -618,5 +666,197 @@ pub fn ExportAside(ctl: ProjectCtl) -> impl IntoView {
                 <ExportBody ctl=ctl />
             </div>
         </aside>
+    }
+}
+
+// --- Pull sheet (staged import) ---------------------------------------
+
+/// "Tracer ce câble" for a pull sheet line that is not traced yet.
+#[component]
+pub fn TracePlanned(route_id: String, ctl: ProjectCtl) -> impl IntoView {
+    let id = route_id.clone();
+    view! {
+        <div class="warn-note" data-testid="rd-untraced">
+            <p class="warn-title">{icons::alert_triangle()}"Non trac\u{e9} : aucune longueur"</p>
+            <p class="small">"Ce c\u{e2}ble vient de la feuille de tirage. Il n'a pas de parcours : tracez-le sur le plan pour obtenir une longueur."</p>
+            <button type="button" class="btn primary" data-testid="trace-planned"
+                disabled=move || ctl.busy.get() || !ctl.export_ready.get()
+                title=move || if ctl.export_ready.get() { "Tracer ce c\u{e2}ble sur le plan" } else { "Importez d'abord un dessin" }
+                on:click=move |_| ctl.on_trace_planned.run(id.clone())>
+                {icons::route()}{format!("Tracer ce c\u{e2}ble ({route_id})")}
+            </button>
+        </div>
+    }
+}
+
+fn id_chips(ids: Vec<String>, class: &'static str) -> impl IntoView {
+    ids.into_iter()
+        .map(|i| view! { <span class=format!("chip mini mono {class}")>{i}</span> })
+        .collect_view()
+}
+
+/// The staged pull sheet: encoding, delimiter, detected column mapping with
+/// the header names, issues, added / changed / removed ids and the traced
+/// cables kept although they are not on the sheet.
+#[component]
+pub fn PullSheetReview(
+    preview: PullSheetPreviewDto,
+    busy: Signal<bool>,
+    on_apply: Callback<()>,
+    on_cancel: Callback<()>,
+) -> impl IntoView {
+    let header = |i: u32| {
+        preview
+            .headers
+            .get(i as usize)
+            .cloned()
+            .unwrap_or_else(|| "\u{2014}".to_string())
+    };
+    let m = &preview.mapping;
+    let fields: Vec<(&'static str, Option<u32>)> = vec![
+        ("C\u{e2}ble", Some(m.cable_id)),
+        ("De", Some(m.from)),
+        ("\u{c0}", Some(m.to)),
+        ("Type de c\u{e2}ble", m.cable_type),
+        ("Longueur (preuve)", m.length),
+        ("Notes", m.notes),
+    ];
+    let rows = fields
+        .into_iter()
+        .map(|(name, col)| {
+            let (n, h) = match col {
+                Some(i) => (format!("colonne {}", i + 1), header(i)),
+                None => ("\u{2014}".to_string(), "non mapp\u{e9}".to_string()),
+            };
+            view! { <tr><td>{name}</td><td class="mono">{n}</td><td class="mono">{h}</td></tr> }
+        })
+        .collect_view();
+    let auto = if preview.auto_mapped {
+        view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes reconnues automatiquement"</span> }.into_any()
+    } else {
+        view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes non reconnues automatiquement : v\u{e9}rifiez le mappage"</span> }.into_any()
+    };
+    let issues = (!preview.issues.is_empty()).then(|| {
+        let n = preview.issues.len();
+        let items = preview
+            .issues
+            .iter()
+            .map(|i| view! { <li><span class="mono">{format!("ligne {}", i.row)}</span>" : "{i.message.clone()}</li> })
+            .collect_view();
+        view! {
+            <div class="warn-note" role="status" data-testid="sheet-issues">
+                <p class="warn-title">{icons::alert_triangle()}{format!("{n} probl\u{e8}me(s) dans la feuille")}</p>
+                <ul>{items}</ul>
+            </div>
+        }
+    });
+    let list = |label: &'static str, ids: Vec<String>, class: &'static str, id: &'static str| {
+        (!ids.is_empty()).then(|| {
+            view! {
+                <div data-testid=id>
+                    <p class="small">{format!("{label} ({})", ids.len())}</p>
+                    <p class="inv-lengths">{id_chips(ids, class)}</p>
+                </div>
+            }
+        })
+    };
+    let added = list("Ajout\u{e9}s", preview.added.clone(), "ok", "sheet-added");
+    let changed = list(
+        "Modifi\u{e9}s",
+        preview.changed.clone(),
+        "warn",
+        "sheet-changed",
+    );
+    let removed = list(
+        "Retir\u{e9}s de la feuille",
+        preview.removed.clone(),
+        "bad",
+        "sheet-removed",
+    );
+    let kept = list(
+        "Trac\u{e9}s absents de la feuille : conserv\u{e9}s",
+        preview.traced_not_in_sheet.clone(),
+        "ok",
+        "sheet-kept",
+    );
+    let unchanged = preview.unchanged.then(|| {
+        view! { <p class="chip ok" data-testid="sheet-unchanged">"Identique \u{e0} la feuille appliqu\u{e9}e : aucun changement"</p> }
+    });
+    view! {
+        <div class="inv-review" data-testid="sheet-review">
+            <p class="small">
+                <span class="mono" data-testid="sheet-revision">{preview.revision.clone()}</span>
+                {format!(
+                    " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {} ligne(s)",
+                    preview.encoding, preview.delimiter, preview.row_count
+                )}
+            </p>
+            {auto}
+            {unchanged}
+            <div class="table-page">
+                <table class="table" data-testid="sheet-mapping">
+                    <thead><tr><th>"Champ"</th><th>"Colonne"</th><th>"En-t\u{ea}te"</th></tr></thead>
+                    <tbody>{rows}</tbody>
+                </table>
+            </div>
+            {issues}
+            {added}{changed}{removed}{kept}
+            <div class="plan-bar">
+                <button type="button" class="btn primary" data-testid="sheet-apply"
+                    disabled=move || busy.get() on:click=move |_| on_apply.run(())>"Appliquer"</button>
+                <button type="button" class="btn" data-testid="sheet-cancel"
+                    on:click=move |_| on_cancel.run(())>"Annuler"</button>
+            </div>
+        </div>
+    }
+}
+
+/// Settings card "Feuille de tirage": path, preview, then apply or cancel.
+/// Lines of the sheet enter the cable list untraced, without a length.
+#[component]
+pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
+    let status = move || {
+        if ctl.sheet_applied.get() {
+            view! {
+                <span class="chip ok" data-testid="sheet-applied">
+                    {format!("Feuille appliqu\u{e9}e \u{b7} {} c\u{e2}ble(s) pr\u{e9}vus \u{b7} {} non trac\u{e9}(s)", ctl.planned_count.get(), ctl.untraced_count.get())}
+                </span>
+            }
+            .into_any()
+        } else {
+            view! { <span class="chip concept" data-testid="sheet-none">"Aucune feuille de tirage appliqu\u{e9}e"</span> }.into_any()
+        }
+    };
+    let body = move || {
+        if !ctl.open.get() {
+            return view! { <p class="muted small" data-testid="sheet-no-project">"Ouvrez un projet pour importer une feuille de tirage."</p> }.into_any();
+        }
+        view! {
+            <div class="plan-bar">
+                <input class="field inv-path" type="text" data-testid="sheet-path"
+                    placeholder="Chemin absolu du fichier .csv" aria-label="Chemin de la feuille de tirage"
+                    prop:value=move || ctl.sheet_path.get()
+                    on:input=move |ev| ctl.sheet_path.set(event_target_value(&ev)) />
+                <button type="button" class="btn" data-testid="sheet-preview"
+                    disabled=move || ctl.busy.get() || ctl.sheet_path.with(|p| p.trim().is_empty())
+                    on:click=move |_| ctl.on_sheet_preview.run(ctl.sheet_path.get_untracked())>"Pr\u{e9}visualiser"</button>
+            </div>
+        }
+        .into_any()
+    };
+    let review = move || {
+        ctl.sheet_preview.get().map(|p| {
+            view! { <PullSheetReview preview=p busy=Signal::from(ctl.busy) on_apply=ctl.on_sheet_apply on_cancel=ctl.on_sheet_cancel /> }
+        })
+    };
+    view! {
+        <section class="card" aria-label="Feuille de tirage" data-testid="pullsheet-card">
+            <h3>"Feuille de tirage"</h3>
+            <p class="muted small">"Le fichier est lu en local, hors ligne ; pr\u{e9}visualiser ne le copie pas. Chaque ligne appliqu\u{e9}e devient un c\u{e2}ble non trac\u{e9}, sans longueur : la longueur de la feuille n'est qu'une preuve affich\u{e9}e, jamais utilis\u{e9}e dans un calcul. Les c\u{e2}bles d\u{e9}j\u{e0} trac\u{e9}s sont conserv\u{e9}s."</p>
+            <div class="plan-bar">{status}</div>
+            {body}
+            {move || ctl.sheet_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="sheet-error">{e}</p> })}
+            {review}
+        </section>
     }
 }

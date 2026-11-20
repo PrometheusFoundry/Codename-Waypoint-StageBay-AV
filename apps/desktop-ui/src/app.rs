@@ -185,16 +185,20 @@ pub fn App() -> impl IntoView {
     }
 }
 
-/// Tauri build: every value comes from the backend over `invoke`. While a
-/// drawing is open, the screen shows its traced routes (results and totals
-/// from the core); closing it returns to the active project.
+/// Tauri build: every value comes from the backend over `invoke`.
+///
+/// With a project open (`ws_create` / `ws_open`) every action goes through
+/// the `ws_*` commands, each returning the whole saved-project state. With no
+/// project open the earlier in-memory commands keep working (synthetic demo,
+/// loose DXF).
 #[cfg(feature = "tauri")]
 #[component]
 pub fn App() -> impl IntoView {
     use crate::plan::{PlanThumb, PlanToolbar, PlanView, unresolved_ids};
     use crate::workspace::{DrawingInfo, ObjectPanel, WorkspaceTools};
-    use crate::workspace_state::{Section, Tool, Workspace};
-    use cablepath_app_dto::PlanStateDto;
+    use crate::workspace_state::{Section, Selection, Tool, Workspace};
+    use cablepath_app_dto::{PlanStateDto, WorkspaceStateDto};
+    use serde_json::Value;
     let state: RwSignal<Option<Result<Loaded, String>>> = RwSignal::new(None);
     let path = RwSignal::new(String::new());
     let active: RwSignal<Option<String>> = RwSignal::new(None);
@@ -202,6 +206,7 @@ pub fn App() -> impl IntoView {
     let busy = RwSignal::new(true);
     let plan_state: RwSignal<Option<PlanStateDto>> = RwSignal::new(None);
     let dxf_path = RwSignal::new(String::new());
+    let dxf_copy = RwSignal::new(true);
     let picks = RwSignal::new(Vec::<String>::new());
     let ws = Workspace::new();
     let section = RwSignal::new(Section::default());
@@ -210,18 +215,126 @@ pub fn App() -> impl IntoView {
     let inv_status: RwSignal<Option<cablepath_app_dto::InventoryStatusDto>> = RwSignal::new(None);
     let inv_preview: RwSignal<Option<cablepath_app_dto::InventoryPreviewDto>> = RwSignal::new(None);
     let inv_error: RwSignal<Option<String>> = RwSignal::new(None);
+    // The open project's whole state (`None`: no saved project is open).
+    let wst: RwSignal<Option<WorkspaceStateDto>> = RwSignal::new(None);
+    let drawing_name: RwSignal<Option<String>> = RwSignal::new(None);
+    let notices: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
+    let unrestored = RwSignal::new(Vec::new());
+    let ws_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let slack = RwSignal::new(Vec::new());
+    let slack_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let export_result = RwSignal::new(None);
+    let planned: RwSignal<Option<String>> = RwSignal::new(None);
+    let sheet_path = RwSignal::new(String::new());
+    let sheet_preview = RwSignal::new(None);
+    let sheet_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let sheet_applied = RwSignal::new(false);
+    let planned_count = RwSignal::new(0_u32);
+    let untraced_count = RwSignal::new(0_u32);
+
     leptos::task::spawn_local(async move {
         if let Ok(s) = crate::api::inventory_status().await {
             inv_status.set(s);
         }
     });
+    // A project may already be open (the window was reloaded).
+    let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
+        inv_status.set(st.inventory.clone());
+        slack.set(st.slack.clone());
+        unrestored.set(st.unrestored.clone());
+        notices.set(st.notices.clone());
+        drawing_name.set(st.drawing_name.clone());
+        sheet_applied.set(st.pullsheet_source_id.is_some());
+        planned_count.set(st.planned_count);
+        untraced_count.set(st.untraced_count);
+        plan_state.set(None);
+        wst.set(Some(st));
+    });
+    // Back to "no project": the screens forget the saved project.
+    let reset_view = move || {
+        plan_error.set(None);
+        picks.set(Vec::new());
+        planned.set(None);
+        ws.tool.set(Tool::Select);
+        ws.selection.set(Selection::None);
+        ws.hidden_layers.set(Vec::new());
+        vb.set(None);
+        inv_preview.set(None);
+        inv_error.set(None);
+        sheet_preview.set(None);
+        sheet_error.set(None);
+        slack_error.set(None);
+        ws_error.set(None);
+        export_result.set(None);
+    };
     leptos::task::spawn_local(async move {
+        if let Ok(Some(st)) = crate::api::ws_state().await {
+            active.set(Some(st.project_path.clone()));
+            apply_ws.run(st);
+        }
         let loaded = crate::api::project_snapshot()
             .await
             .and_then(loaded_from_snapshot);
         state.set(Some(loaded));
         busy.set(false);
     });
+
+    // One `ws_*` command: on success the whole state is applied; on failure
+    // the previous state stays and the error goes to `err`. `guard` drops the
+    // call while another one is in flight (notes are saved on blur and are
+    // never dropped).
+    let invoke_ws =
+        move |cmd: &'static str, args: Value, err: RwSignal<Option<String>>, guard: bool| {
+            if guard {
+                if busy.get_untracked() {
+                    return;
+                }
+                busy.set(true);
+            }
+            leptos::task::spawn_local(async move {
+                match crate::api::ws_command(cmd, args).await {
+                    Ok(st) => {
+                        err.set(None);
+                        match cmd {
+                            "ws_import_drawing" => {
+                                vb.set(None);
+                                picks.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                                ws.selection.set(Selection::None);
+                                ws.hidden_layers.set(Vec::new());
+                            }
+                            "ws_trace" => {
+                                picks.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                                ws.selection.set(Selection::None);
+                            }
+                            "ws_trace_planned" => {
+                                picks.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                                match planned.get_untracked() {
+                                    Some(id) => ws.selection.set(Selection::Route(id)),
+                                    None => ws.selection.set(Selection::None),
+                                }
+                                planned.set(None);
+                            }
+                            "ws_remove_route" => ws.selection.set(Selection::None),
+                            "ws_apply_inventory" => inv_preview.set(None),
+                            "ws_apply_pullsheet" => sheet_preview.set(None),
+                            _ => {}
+                        }
+                        apply_ws.run(st);
+                    }
+                    Err(e) => err.set(Some(e)),
+                }
+                if guard {
+                    busy.set(false);
+                }
+            });
+        };
+    let in_project = move || wst.with_untracked(Option::is_some);
+
+    // New / Open go through the project workspace; the demo save keeps the
+    // earlier command and leaves any open project.
     let on_action = Callback::new(move |(action, typed): (ProjectAction, String)| {
         if busy.get_untracked() {
             return;
@@ -229,30 +342,55 @@ pub fn App() -> impl IntoView {
         busy.set(true);
         leptos::task::spawn_local(async move {
             let typed = typed.trim().to_string();
-            // One round trip: the backend switches only after it has every
-            // result, so on failure both sides stay on the previous project.
-            let result = crate::api::project_command(action.command(), &typed)
-                .await
-                .and_then(loaded_from_snapshot);
-            match result {
-                Ok(loaded) => {
-                    toolbar_error.set(None);
-                    active.set(Some(typed));
-                    state.set(Some(Ok(loaded)));
-                    // The project is shown again, so the drawing is closed.
-                    if plan_state.get_untracked().is_some() {
-                        let _ = crate::api::close_plan().await;
-                        plan_state.set(None);
+            match action {
+                ProjectAction::New | ProjectAction::Open => {
+                    let cmd = if action == ProjectAction::New {
+                        "ws_create"
+                    } else {
+                        "ws_open"
+                    };
+                    match crate::api::ws_command(cmd, crate::api::ws_path_args(&typed)).await {
+                        Ok(st) => {
+                            toolbar_error.set(None);
+                            reset_view();
+                            active.set(Some(typed));
+                            apply_ws.run(st);
+                        }
+                        Err(e) => toolbar_error.set(Some(e)),
                     }
                 }
-                Err(e) => toolbar_error.set(Some(e)),
+                ProjectAction::SaveDemo => {
+                    let result = crate::api::project_command(action.command(), &typed)
+                        .await
+                        .and_then(loaded_from_snapshot);
+                    match result {
+                        Ok(loaded) => {
+                            toolbar_error.set(None);
+                            active.set(Some(typed));
+                            state.set(Some(Ok(loaded)));
+                            if wst.get_untracked().is_some() {
+                                let _ = crate::api::ws_close().await;
+                                wst.set(None);
+                                reset_view();
+                                if let Ok(s) = crate::api::inventory_status().await {
+                                    inv_status.set(s);
+                                }
+                            }
+                            if plan_state.get_untracked().is_some() {
+                                let _ = crate::api::close_plan().await;
+                                plan_state.set(None);
+                            }
+                        }
+                        Err(e) => toolbar_error.set(Some(e)),
+                    }
+                }
             }
             busy.set(false);
         });
     });
-    // Every plan command returns the whole drawing state; on failure the
-    // previous state stays and the picks are kept.
-    let plan_command = Callback::new(move |(cmd, args): (&'static str, serde_json::Value)| {
+    // Every earlier plan command returns the whole drawing state; on failure
+    // the previous state stays and the picks are kept.
+    let plan_command = Callback::new(move |(cmd, args): (&'static str, Value)| {
         if busy.get_untracked() {
             return;
         }
@@ -266,7 +404,7 @@ pub fn App() -> impl IntoView {
                     // A newly opened drawing starts fitted, with nothing hidden.
                     if cmd.starts_with("open_") {
                         vb.set(None);
-                        ws.selection.set(crate::workspace_state::Selection::None);
+                        ws.selection.set(Selection::None);
                         ws.hidden_layers.set(Vec::new());
                     }
                     plan_state.set(Some(st));
@@ -276,15 +414,20 @@ pub fn App() -> impl IntoView {
             busy.set(false);
         });
     });
-    // Stock inventory: staged import (preview, then apply or cancel). The
-    // backend holds it in memory; an open drawing is refreshed after apply.
+    // Stock inventory: staged import (preview, then apply or cancel).
     let on_inv_preview = Callback::new(move |p: String| {
         if busy.get_untracked() {
             return;
         }
         busy.set(true);
+        let project = in_project();
         leptos::task::spawn_local(async move {
-            match crate::api::preview_inventory(p.trim()).await {
+            let reply = if project {
+                crate::api::ws_preview_inventory(p.trim()).await
+            } else {
+                crate::api::preview_inventory(p.trim()).await
+            };
+            match reply {
                 Ok(pv) => {
                     inv_error.set(None);
                     inv_preview.set(Some(pv));
@@ -298,6 +441,10 @@ pub fn App() -> impl IntoView {
         });
     });
     let on_inv_apply = Callback::new(move |()| {
+        if in_project() {
+            invoke_ws("ws_apply_inventory", serde_json::json!({}), inv_error, true);
+            return;
+        }
         if busy.get_untracked() {
             return;
         }
@@ -323,15 +470,22 @@ pub fn App() -> impl IntoView {
     let on_inv_cancel = Callback::new(move |()| {
         inv_preview.set(None);
         inv_error.set(None);
+        let project = in_project();
         leptos::task::spawn_local(async move {
-            let _ = crate::api::cancel_inventory().await;
+            let _ = if project {
+                crate::api::ws_cancel_inventory().await
+            } else {
+                crate::api::cancel_inventory().await
+            };
         });
     });
     let on_set_type = Callback::new(move |(route, family): (String, Option<String>)| {
-        plan_command.run((
-            "set_route_cable_type",
-            crate::api::cable_type_args(&route, family.as_deref()),
-        ))
+        let args = crate::api::cable_type_args(&route, family.as_deref());
+        if in_project() {
+            invoke_ws("ws_set_cable_type", args, ws_error, true);
+        } else {
+            plan_command.run(("set_route_cable_type", args));
+        }
     });
     let stock = InventoryCtl {
         status: inv_status,
@@ -350,27 +504,66 @@ pub fn App() -> impl IntoView {
     });
     let on_demo =
         Callback::new(move |()| plan_command.run(("open_demo_plan", serde_json::json!({}))));
-    let on_undo =
-        Callback::new(move |()| plan_command.run(("undo_plan_route", serde_json::json!({}))));
+    let on_undo = Callback::new(move |()| {
+        if in_project() {
+            invoke_ws("ws_undo", serde_json::json!({}), plan_error, true);
+        } else {
+            plan_command.run(("undo_plan_route", serde_json::json!({})));
+        }
+    });
     let on_finish = Callback::new(move |()| {
         let p = picks.get_untracked();
-        plan_command.run(("trace_plan_route", crate::api::trace_args(&p)))
+        if !in_project() {
+            plan_command.run(("trace_plan_route", crate::api::trace_args(&p)));
+        } else if let Some(id) = planned.get_untracked() {
+            invoke_ws(
+                "ws_trace_planned",
+                crate::api::ws_trace_planned_args(&id, &p),
+                plan_error,
+                true,
+            );
+        } else {
+            invoke_ws("ws_trace", crate::api::trace_args(&p), plan_error, true);
+        }
     });
     let on_close = Callback::new(move |()| {
         leptos::task::spawn_local(async move {
             match crate::api::close_plan().await {
                 Ok(()) => {
-                    plan_error.set(None);
-                    picks.set(Vec::new());
-                    ws.tool.set(Tool::Select);
-                    ws.selection.set(crate::workspace_state::Selection::None);
-                    ws.hidden_layers.set(Vec::new());
-                    vb.set(None);
+                    reset_view();
                     plan_state.set(None);
                 }
                 Err(e) => plan_error.set(Some(e)),
             }
         });
+    });
+    let on_close_project = Callback::new(move |()| {
+        leptos::task::spawn_local(async move {
+            match crate::api::ws_close().await {
+                Ok(()) => {
+                    wst.set(None);
+                    drawing_name.set(None);
+                    notices.set(Vec::new());
+                    unrestored.set(Vec::new());
+                    slack.set(Vec::new());
+                    sheet_applied.set(false);
+                    active.set(None);
+                    reset_view();
+                    if let Ok(s) = crate::api::inventory_status().await {
+                        inv_status.set(s);
+                    }
+                }
+                Err(e) => ws_error.set(Some(e)),
+            }
+        });
+    });
+    let on_import_drawing = Callback::new(move |(p, copy): (String, bool)| {
+        invoke_ws(
+            "ws_import_drawing",
+            crate::api::ws_import_args(p.trim(), copy),
+            ws_error,
+            true,
+        )
     });
     // "Importer un DXF": go to the drawings section and focus the DXF path
     // field of the command strip.
@@ -391,20 +584,146 @@ pub fn App() -> impl IntoView {
             std::time::Duration::ZERO,
         );
     });
+    // Export.
+    let on_export = Callback::new(move |format: &'static str| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            export_result.set(Some(crate::api::ws_export(format).await));
+            busy.set(false);
+        });
+    });
+    // Pull sheet (staged like the inventory) and "Tracer ce câble".
+    let on_sheet_preview = Callback::new(move |p: String| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            match crate::api::ws_preview_pullsheet(p.trim()).await {
+                Ok(pv) => {
+                    sheet_error.set(None);
+                    sheet_preview.set(Some(pv));
+                }
+                Err(e) => {
+                    sheet_preview.set(None);
+                    sheet_error.set(Some(e));
+                }
+            }
+            busy.set(false);
+        });
+    });
+    let on_sheet_apply = Callback::new(move |()| {
+        invoke_ws(
+            "ws_apply_pullsheet",
+            serde_json::json!({}),
+            sheet_error,
+            true,
+        )
+    });
+    let on_sheet_cancel = Callback::new(move |()| {
+        sheet_preview.set(None);
+        sheet_error.set(None);
+        leptos::task::spawn_local(async move {
+            let _ = crate::api::ws_cancel_pullsheet().await;
+        });
+    });
+    let on_trace_planned = Callback::new(move |id: String| {
+        if wst.with_untracked(|w| w.as_ref().is_none_or(|w| w.plan.is_none())) {
+            ws_error.set(Some(
+                "Importez d'abord un dessin pour tracer ce c\u{e2}ble.".into(),
+            ));
+            return;
+        }
+        ws_error.set(None);
+        plan_error.set(None);
+        picks.set(Vec::new());
+        planned.set(Some(id));
+        ws.tool.set(Tool::Route);
+        section.set(Section::Drawings);
+    });
+    let on_cancel_trace = Callback::new(move |()| {
+        planned.set(None);
+        picks.set(Vec::new());
+        ws.tool.set(Tool::Select);
+    });
+    let project_ctl = ProjectCtl {
+        open: Signal::derive(move || wst.with(Option::is_some)),
+        export_ready: Signal::derive(move || {
+            wst.with(|w| w.as_ref().is_some_and(|w| w.plan.is_some()))
+        }),
+        busy,
+        drawing_name,
+        notices,
+        unrestored,
+        error: ws_error,
+        on_remove_route: Callback::new(move |id: String| {
+            invoke_ws(
+                "ws_remove_route",
+                crate::api::ws_remove_route_args(&id),
+                ws_error,
+                true,
+            )
+        }),
+        on_set_notes: Callback::new(move |(id, notes): (String, String)| {
+            invoke_ws(
+                "ws_set_notes",
+                crate::api::ws_notes_args(&id, &notes),
+                ws_error,
+                false,
+            )
+        }),
+        slack,
+        slack_error,
+        on_set_slack: Callback::new(move |input: cablepath_app_dto::SlackPolicyInputDto| {
+            invoke_ws(
+                "ws_set_slack",
+                crate::api::ws_slack_args(&input),
+                slack_error,
+                true,
+            )
+        }),
+        on_remove_slack: Callback::new(move |family: Option<String>| {
+            invoke_ws(
+                "ws_remove_slack",
+                crate::api::ws_remove_slack_args(family.as_deref()),
+                slack_error,
+                true,
+            )
+        }),
+        export_result,
+        on_export,
+        planned,
+        on_trace_planned,
+        on_cancel_trace,
+        sheet_path,
+        sheet_preview,
+        sheet_error,
+        sheet_applied,
+        planned_count,
+        untraced_count,
+        on_sheet_preview,
+        on_sheet_apply,
+        on_sheet_cancel,
+    };
+
+    let plan_view = move || -> Option<PlanStateDto> {
+        wst.with(|w| w.as_ref().map(|w| w.plan.clone()))
+            .unwrap_or_else(|| plan_state.get())
+    };
     let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
-    let can_undo = Signal::derive(move || {
-        plan_state.with(|p| p.as_ref().is_some_and(|p| !p.traced.is_empty()))
-    });
-    let traced = Signal::derive(move || {
-        plan_state.with(|p| p.as_ref().map(|p| p.traced.clone()).unwrap_or_default())
-    });
+    let can_undo = Signal::derive(move || plan_view().is_some_and(|p| !p.traced.is_empty()));
+    let traced = Signal::derive(move || plan_view().map(|p| p.traced).unwrap_or_default());
     let unresolved = Signal::derive(move || {
-        plan_state.with(|p| {
-            p.as_ref()
-                .and_then(|p| loaded_from_snapshot(p.snapshot.clone()).ok())
-                .map(|l| unresolved_ids(&l.entries))
-                .unwrap_or_default()
-        })
+        let snapshot = wst
+            .with(|w| w.as_ref().map(|w| w.cable_list.clone()))
+            .or_else(|| plan_state.with(|p| p.as_ref().map(|p| p.snapshot.clone())));
+        snapshot
+            .and_then(|s| loaded_from_snapshot(s).ok())
+            .map(|l| unresolved_ids(&l.entries))
+            .unwrap_or_default()
     });
     // The toolbars live outside the reactive body so their inputs keep the
     // typed text when the screen reloads or an error appears.
@@ -418,70 +737,130 @@ pub fn App() -> impl IntoView {
                 busy=busy.into()
                 on_action=on_action
             />
-            <PlanToolbar path=dxf_path open=plan_open can_undo=can_undo busy=busy.into()
-                error=plan_error.into() on_open_dxf=on_open_dxf on_demo=on_demo
-                on_undo=on_undo on_close=on_close />
+            {move || if wst.with(Option::is_some) {
+                view! {
+                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() can_undo=can_undo
+                        on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
+                    <WorkspaceNotices ctl=project_ctl />
+                }
+                .into_any()
+            } else {
+                view! {
+                    <PlanToolbar path=dxf_path open=plan_open can_undo=can_undo busy=busy.into()
+                        error=plan_error.into() on_open_dxf=on_open_dxf on_demo=on_demo
+                        on_undo=on_undo on_close=on_close />
+                }
+                .into_any()
+            }}
         }
         .into_any()
     };
+    // The drawing parts of the screen for one open drawing.
+    let plan_parts = move |p: &PlanStateDto, badges: Vec<RouteBadge>| {
+        let view_plan = view! {
+            <PlanView plan=p.plan.clone() picks=picks ws=ws vb=vb traced=traced
+                unresolved=unresolved error=plan_error.into() badges=badges />
+        }
+        .into_any();
+        let thumb = view! { <PlanThumb plan=p.plan.clone() /> }.into_any();
+        let tools = view! {
+            <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents
+                layers=p.plan.layers.clone() on_finish=on_finish section=section />
+        }
+        .into_any();
+        let inventory = view! {
+            <DrawingInfo plan=p.plan.clone() ws=ws route_layers=p.route_layers.clone() />
+        }
+        .into_any();
+        let obj_plan = p.plan.clone();
+        let object_panel = Callback::new(move |id: String| {
+            view! { <ObjectPanel plan=obj_plan.clone() snap_id=id ws=ws picks=picks /> }.into_any()
+        });
+        (view_plan, thumb, tools, inventory, object_panel)
+    };
+    // Keep the selected route when the screen is rebuilt, else show the newest.
+    let kept_route = move |ids: Vec<String>| match ws.selection.get_untracked() {
+        Selection::Route(id) if ids.contains(&id) => id,
+        _ => ids.last().cloned().unwrap_or_default(),
+    };
     view! {
-        {move || match (plan_state.get(), state.get()) {
-            (Some(st), _) => {
-                let loaded = loaded_from_snapshot(st.snapshot.clone());
-                // Keep the selected route when the screen is rebuilt (a cable
-                // type change), else show the newest one.
-                let last = match ws.selection.get_untracked() {
-                    crate::workspace_state::Selection::Route(id)
-                        if st.traced.iter().any(|t| t.route_id == id) => id,
-                    _ => st.traced.last().map(|t| t.route_id.clone()).unwrap_or_default(),
-                };
+        {move || match (wst.get(), plan_state.get(), state.get()) {
+            (Some(w), _, _) => {
+                let loaded = loaded_from_snapshot(w.cable_list.clone());
+                let ids: Vec<String> = loaded
+                    .as_ref()
+                    .map(|l| l.entries.iter().map(|e| e.route_id.clone()).collect())
+                    .unwrap_or_default();
+                let last = kept_route(ids);
                 let badges = loaded
                     .as_ref()
                     .map(|l| crate::components::badges_from(&l.entries))
                     .unwrap_or_default();
-                let view_plan = view! {
-                    <PlanView plan=st.plan.clone() picks=picks ws=ws vb=vb traced=traced
-                        unresolved=unresolved error=plan_error.into() badges=badges />
+                let project = w.project_path.clone();
+                let drawing = w.drawing_name.clone();
+                let parts = w.plan.as_ref().map(|p| plan_parts(p, badges));
+                match (loaded, parts, drawing) {
+                    (Ok(l), Some((vp, th, tl, inv, op)), Some(d)) => view! {
+                        <AppView entries=l.entries synthetic=false error=None summary=l.summary
+                            project=project drawing_name=d toolbar=toolbar() plan=vp
+                            inventory=inv initial_selected=last ws=ws section=section
+                            tools=tl object_panel=op thumb=th on_import=on_import stock=stock
+                            project_ctl=project_ctl />
+                    }.into_any(),
+                    (Ok(l), Some((vp, th, tl, inv, op)), None) => view! {
+                        <AppView entries=l.entries synthetic=false error=None summary=l.summary
+                            project=project toolbar=toolbar() plan=vp
+                            inventory=inv initial_selected=last ws=ws section=section
+                            tools=tl object_panel=op thumb=th on_import=on_import stock=stock
+                            project_ctl=project_ctl />
+                    }.into_any(),
+                    (Ok(l), None, _) => view! {
+                        <AppView entries=l.entries synthetic=false error=None summary=l.summary
+                            project=project toolbar=toolbar() initial_selected=last ws=ws
+                            section=section on_import=on_import stock=stock project_ctl=project_ctl />
+                    }.into_any(),
+                    (Err(e), _, _) => view! {
+                        <AppView entries=Vec::new() synthetic=false error=Some(e) project=project
+                            toolbar=toolbar() ws=ws section=section on_import=on_import
+                            stock=stock project_ctl=project_ctl />
+                    }.into_any(),
                 }
-                .into_any();
-                let thumb = view! { <PlanThumb plan=st.plan.clone() /> }.into_any();
-                let tools = view! {
-                    <WorkspaceTools ws=ws picks=picks vb=vb extents=st.plan.extents
-                        layers=st.plan.layers.clone() on_finish=on_finish section=section />
-                }
-                .into_any();
-                let inventory = view! {
-                    <DrawingInfo plan=st.plan.clone() ws=ws route_layers=st.route_layers.clone() />
-                }
-                .into_any();
-                let obj_plan = st.plan.clone();
-                let object_panel = Callback::new(move |id: String| {
-                    view! { <ObjectPanel plan=obj_plan.clone() snap_id=id ws=ws picks=picks /> }.into_any()
-                });
+            }
+            (None, Some(st), _) => {
+                let loaded = loaded_from_snapshot(st.snapshot.clone());
+                let ids: Vec<String> = st.traced.iter().map(|t| t.route_id.clone()).collect();
+                let last = kept_route(ids);
+                let badges = loaded
+                    .as_ref()
+                    .map(|l| crate::components::badges_from(&l.entries))
+                    .unwrap_or_default();
+                let (vp, th, tl, inv, op) = plan_parts(&st, badges);
                 match loaded {
                     Ok(l) => view! {
                         <AppView entries=l.entries synthetic=st.synthetic || l.synthetic error=None summary=l.summary
-                            project=st.plan.file_name.clone() toolbar=toolbar() plan=view_plan
-                            inventory=inventory initial_selected=last ws=ws section=section
-                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import stock=stock />
+                            project=st.plan.file_name.clone() toolbar=toolbar() plan=vp
+                            inventory=inv initial_selected=last ws=ws section=section
+                            tools=tl object_panel=op thumb=th on_import=on_import stock=stock
+                            project_ctl=project_ctl />
                     }
                     .into_any(),
                     Err(e) => view! {
                         <AppView entries=Vec::new() synthetic=st.synthetic error=Some(e) toolbar=toolbar()
-                            plan=view_plan inventory=inventory ws=ws section=section
-                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import stock=stock />
+                            plan=vp inventory=inv ws=ws section=section
+                            tools=tl object_panel=op thumb=th on_import=on_import stock=stock
+                            project_ctl=project_ctl />
                     }
                     .into_any(),
                 }
             }
-            (None, None) => view! { <p class="muted" role="status">"Chargement des c\u{e2}bles..."</p> }.into_any(),
-            (None, Some(Ok(l))) => view! {
+            (None, None, None) => view! { <p class="muted" role="status">"Chargement des c\u{e2}bles..."</p> }.into_any(),
+            (None, None, Some(Ok(l))) => view! {
                 <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary
                     project=active.get_untracked().unwrap_or_default() toolbar=toolbar()
-                    ws=ws section=section on_import=on_import stock=stock />
+                    ws=ws section=section on_import=on_import stock=stock project_ctl=project_ctl />
             }
             .into_any(),
-            (None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() ws=ws section=section on_import=on_import stock=stock /> }
+            (None, None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() ws=ws section=section on_import=on_import stock=stock project_ctl=project_ctl /> }
                 .into_any(),
         }}
     }

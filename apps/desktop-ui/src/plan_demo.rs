@@ -90,6 +90,8 @@ pub fn loaded(traced: &[TracedRoute], inventory: Option<&Inventory>, types: &Cab
                 cable_type,
                 connector,
                 notes: String::new(),
+                traced: true,
+                sheet_length: None,
                 result: CalculationResultDto::from(r),
             }
         })

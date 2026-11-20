@@ -160,8 +160,16 @@ fn parse_decimal(tok: &str) -> Option<Ratio> {
         return None;
     }
     let den = 10_i128.pow(frac.len() as u32);
-    let w: i128 = if whole.is_empty() { 0 } else { whole.parse().ok()? };
-    let f: i128 = if frac.is_empty() { 0 } else { frac.parse().ok()? };
+    let w: i128 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().ok()?
+    };
+    let f: i128 = if frac.is_empty() {
+        0
+    } else {
+        frac.parse().ok()?
+    };
     Some((w * den + f, den))
 }
 
@@ -275,8 +283,7 @@ pub fn parse_percent_bp(input: &str) -> Result<u32, String> {
     }
     let (whole, frac) = s.split_once('.').unwrap_or((s.as_str(), ""));
     let digits = |t: &str| t.chars().all(|c| c.is_ascii_digit());
-    if (whole.is_empty() && frac.is_empty()) || !digits(whole) || !digits(frac) || whole.len() > 4
-    {
+    if (whole.is_empty() && frac.is_empty()) || !digits(whole) || !digits(frac) || whole.len() > 4 {
         return Err(format!(
             "Pourcentage non reconnu \u{ab} {} \u{bb} : utilisez 10 ou 10,5.",
             input.trim()
@@ -285,8 +292,16 @@ pub fn parse_percent_bp(input: &str) -> Result<u32, String> {
     if frac.len() > 2 {
         return Err("Au plus deux d\u{e9}cimales (0,01 %).".to_string());
     }
-    let w: u32 = if whole.is_empty() { 0 } else { whole.parse().unwrap_or(u32::MAX) };
-    let f: u32 = if frac.is_empty() { 0 } else { frac.parse().unwrap_or(0) };
+    let w: u32 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().unwrap_or(u32::MAX)
+    };
+    let f: u32 = if frac.is_empty() {
+        0
+    } else {
+        frac.parse().unwrap_or(0)
+    };
     let scale = if frac.len() == 1 { 10 } else { 1 };
     let bp = w.saturating_mul(100).saturating_add(f * scale);
     if bp > 10_000 {

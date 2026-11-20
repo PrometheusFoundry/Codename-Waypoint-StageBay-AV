@@ -11,9 +11,9 @@ pub mod icons;
 pub mod inspector;
 pub mod inventory;
 pub mod plan;
-pub mod project_ui;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;
+pub mod project_ui;
 pub mod sections;
 pub mod shell;
 pub mod takeoff;

@@ -3,7 +3,7 @@
 
 use cablepath_app_dto::{
     CalculationResultDto, ExportResultDto, InventoryPreviewDto, InventoryStatusDto, PlanStateDto,
-    ProjectSnapshotDto, RouteSummary, SlackPolicyInputDto, WorkspaceStateDto,
+    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SlackPolicyInputDto, WorkspaceStateDto,
 };
 
 /// Strict parse of a `calculate_route` payload (explicit `null` required for
@@ -109,6 +109,22 @@ pub fn ws_slack_args(input: &SlackPolicyInputDto) -> serde_json::Value {
 /// Arguments of `ws_remove_slack`: `null` is the default policy.
 pub fn ws_remove_slack_args(family: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "family": family })
+}
+
+/// Strict parse of `ws_preview_pullsheet`'s reply.
+pub fn parse_pullsheet_preview(json: &str) -> Result<PullSheetPreviewDto, String> {
+    serde_json::from_str(json).map_err(|e| e.to_string())
+}
+
+/// Arguments of `ws_preview_pullsheet`: the CSV path; `mapping: null` lets
+/// the core detect the columns from the headers.
+pub fn ws_preview_pullsheet_args(path: &str) -> serde_json::Value {
+    serde_json::json!({ "path": path, "mapping": null })
+}
+
+/// Arguments of `ws_trace_planned`: the sheet's cable id and the snap ids.
+pub fn ws_trace_planned_args(cable_id: &str, picks: &[String]) -> serde_json::Value {
+    serde_json::json!({ "cableId": cable_id, "picks": picks })
 }
 
 /// Arguments of `ws_export`: `"csv"`, `"xlsx"` or `"pdf"`.
@@ -267,6 +283,19 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export", ws_export_args(format)).await?)
     }
 
+    pub async fn ws_preview_pullsheet(path: &str) -> Result<PullSheetPreviewDto, String> {
+        parse_pullsheet_preview(
+            &invoke_json("ws_preview_pullsheet", ws_preview_pullsheet_args(path)).await?,
+        )
+    }
+
+    pub async fn ws_cancel_pullsheet() -> Result<(), String> {
+        tauri_invoke("ws_cancel_pullsheet", js_sys::Object::new().into())
+            .await
+            .map(|_| ())
+            .map_err(|e| js_to_string(&e))
+    }
+
     /// Local date `YYYY-MM-DD` from the JS clock.
     pub fn today_iso() -> String {
         let d = js_sys::Date::new_0();
@@ -291,5 +320,6 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
     plan_command, preview_inventory, project_command, project_snapshot, today_iso,
-    ws_cancel_inventory, ws_close, ws_command, ws_export, ws_preview_inventory, ws_state,
+    ws_cancel_inventory, ws_cancel_pullsheet, ws_close, ws_command, ws_export,
+    ws_preview_inventory, ws_preview_pullsheet, ws_state,
 };
