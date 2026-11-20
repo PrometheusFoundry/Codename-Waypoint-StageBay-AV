@@ -23,6 +23,8 @@ pub struct RouteEntry {
     /// applied stock inventory), when set.
     pub cable_type: Option<String>,
     pub connector: Option<String>,
+    /// Operator note on the cable line (empty when none).
+    pub notes: String,
     pub result: CalculationResultDto,
 }
 
@@ -183,6 +185,7 @@ pub fn loaded_from_snapshot(
             to: summary.to,
             cable_type: summary.cable_type,
             connector: summary.connector,
+            notes: summary.notes,
             result,
         });
     }
@@ -197,5 +200,6 @@ pub use crate::app::App;
 pub use crate::details::*;
 pub use crate::inspector::*;
 pub use crate::inventory::*;
+pub use crate::project_ui::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;

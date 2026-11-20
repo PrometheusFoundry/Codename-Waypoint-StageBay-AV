@@ -105,6 +105,7 @@ fn top_bar(
     synthetic: bool,
     engine: Option<String>,
     section: RwSignal<Section>,
+    saved: bool,
 ) -> impl IntoView {
     let drawing_title = drawing.clone();
     let drawing_class = if drawing.is_some() {
@@ -146,7 +147,11 @@ fn top_bar(
                     <span class="syn-short" aria-hidden="true">"SYNTHETIC \u{b7} EXEMPLE"</span>
                 </span>
             })}
-            <span class="chip warn" data-testid="save-state" title="Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite">"Non enregistr\u{e9} \u{b7} en m\u{e9}moire"</span>
+            {if saved {
+                view! { <span class="chip ok" data-testid="save-state" title="Chaque modification est enregistr\u{e9}e dans le dossier du projet">"Enregistr\u{e9} dans le projet"</span> }.into_any()
+            } else {
+                view! { <span class="chip warn" data-testid="save-state" title="Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite">"Non enregistr\u{e9} \u{b7} en m\u{e9}moire"</span> }.into_any()
+            }}
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
             <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
         </header>
@@ -265,6 +270,7 @@ fn sidebar(
     total: usize,
     thumb: Option<AnyView>,
     on_import: Option<Callback<()>>,
+    on_report: Option<Callback<()>>,
 ) -> impl IntoView {
     let collapsed = ws.sidebar_collapsed;
     let import = match on_import {
@@ -307,8 +313,9 @@ fn sidebar(
                             title="Nouveau projet : concept, magasin de projets \u{e0} venir">
                             {icons::file_plus()}<span class="nav-label">"Nouveau projet"</span>
                         </button>
-                        <button type="button" class="qa" disabled=true data-tip="Exporter le rapport" data-testid="qa-report"
-                            title="Exporter le rapport : \u{e0} venir (M3)">
+                        <button type="button" class="qa" disabled=on_report.is_none() data-tip="Exporter le rapport" data-testid="qa-report"
+                            title=if on_report.is_some() { "Exporter le rapport : CSV, Excel ou PDF" } else { "Exporter le rapport : \u{e0} venir (M3)" }
+                            on:click=move |_| if let Some(cb) = on_report { cb.run(()) }>
                             {icons::download()}<span class="nav-label">"Exporter le rapport"</span>
                         </button>
                     </div>
@@ -424,6 +431,13 @@ pub fn AppView(
     /// Stock inventory handles: settings card and route cable type.
     #[prop(optional)]
     stock: Option<InventoryCtl>,
+    /// Saved-project handles (desktop build): notes, delete, slack, export.
+    #[prop(optional)]
+    project_ctl: Option<ProjectCtl>,
+    /// Registered drawing of the open project (the `project` prop is then
+    /// the project, not a drawing).
+    #[prop(optional)]
+    drawing_name: Option<String>,
 ) -> impl IntoView {
     let ws = ws.unwrap_or_default();
     let section = section.unwrap_or_else(|| RwSignal::new(Section::default()));
@@ -515,6 +529,9 @@ pub fn AppView(
         Some(p) if is_drawing_name(&p) => (None, Some(p)),
         other => (other, None),
     };
+    let drawing = drawing_name.or(drawing);
+    let saved = project_ctl.is_some_and(|c| c.open.get_untracked());
+    let go_reports = project_ctl.map(|_| Callback::new(move |()| section.set(Section::Reports)));
     let project_path = project_name.clone();
     let project_name = project_name.unwrap_or_else(|| {
         if synthetic {
@@ -562,7 +579,7 @@ pub fn AppView(
                 {move || match (current(), ws.selection.get()) {
                     (Some(e), _) => {
                         let m = margins.with_value(|v| v.iter().find(|m| m.route_id == e.route_id).map(|m| m.margin_um));
-                        view! { <RouteDetails entry=e units=units.get() margin_um=m tab=tab inventory=stock /> }.into_any()
+                        view! { <RouteDetails entry=e units=units.get() margin_um=m tab=tab inventory=stock project=project_ctl /> }.into_any()
                     }
                     (None, Selection::Object(id)) => match object_panel {
                         Some(cb) => cb.run(id),
@@ -598,8 +615,12 @@ pub fn AppView(
                 {centre}
                 {context}
                 <TakeoffPanel summary=summary entries=table units=units_signal open=drawer height=ws.dock_height
-                    on_select=select selected=selected filter=ws.filter search=search search_ref=search_ref />
-                <ExportOptions />
+                    on_select=select selected=selected filter=ws.filter search=search search_ref=search_ref
+                    on_export=go_reports />
+                {match project_ctl {
+                    Some(ctl) => view! { <ExportAside ctl=ctl /> }.into_any(),
+                    None => view! { <ExportOptions /> }.into_any(),
+                }}
             </div>
         </div>
     }.into_any();
@@ -616,9 +637,10 @@ pub fn AppView(
         resolved_total.1,
         thumb,
         on_import,
+        go_reports,
     )
     .into_any();
-    let top = top_bar(bar_project, bar_drawing, synthetic, engine, section).into_any();
+    let top = top_bar(bar_project, bar_drawing, synthetic, engine, section, saved).into_any();
     let status = status_bar(
         ws,
         units_signal,
@@ -637,8 +659,8 @@ pub fn AppView(
         Section::Takeoff => view! {
             <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=select />
         }.into_any(),
-        Section::Reports => view! { <ReportsSection entries=all.get_value() units=units_signal /> }.into_any(),
-        Section::Settings => view! { <SettingsSection units=units stock=stock /> }.into_any(),
+        Section::Reports => view! { <ReportsSection entries=all.get_value() units=units_signal project=project_ctl /> }.into_any(),
+        Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl /> }.into_any(),
     }
     };
     let main = view! {

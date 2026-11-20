@@ -103,6 +103,9 @@ pub fn RouteDetails(
     /// Stock inventory handles (absent: the cable controls stay "à venir").
     #[prop(default = None)]
     inventory: Option<InventoryCtl>,
+    /// Saved-project handles (absent: notes stay read-only, no delete).
+    #[prop(default = None)]
+    project: Option<ProjectCtl>,
 ) -> impl IntoView {
     let r = entry.result.clone();
     let ok = shows_resolved(&r);
@@ -134,7 +137,6 @@ pub fn RouteDetails(
         view! {
             <div class="rd-row">
                 <span class="muted" data-testid="rd-no-rules">"aucune r\u{e8}gle appliqu\u{e9}e"</span>
-                <span class="chip concept mini" title="Le mou en pourcentage arrive avec M2">"mou en % : \u{e0} venir (M2)"</span>
             </div>
         }
         .into_any()
@@ -191,6 +193,35 @@ pub fn RouteDetails(
         unresolved_badge().into_any()
     };
     let result = entry.result.clone();
+    // A join (ADR-0003) is shown as a warning with the core's own message.
+    let joined: Vec<_> = r
+        .findings
+        .iter()
+        .filter(|f| f.code == "STOCK_JOINED")
+        .map(|f| {
+            view! {
+                <p class="warn-note" role="note" data-testid="rd-joined-warning">
+                    {icons::alert_triangle()}<span class="mono">" STOCK_JOINED"</span>" : "{f.message.clone()}
+                </p>
+            }
+        })
+        .collect();
+    let notes_field = match project {
+        Some(ctl) => view! {
+            <NotesField route_id=entry.route_id.clone() notes=entry.notes.clone() ctl=ctl />
+        }
+        .into_any(),
+        None => view! {
+            <label class="rd-notes">
+                <span class="rd-label">"Notes"</span>
+                <input class="field" type="text" disabled=true aria-label="Notes" data-testid="rd-notes"
+                    value=entry.notes.clone() />
+                <span class="muted small">"Ouvrez un projet pour enregistrer les notes."</span>
+            </label>
+        }
+        .into_any(),
+    };
+    let delete = project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
     view! {
         <section class="route-details" aria-label="D\u{e9}tails du parcours" data-testid="route-details">
             <div class="rd-id">
@@ -220,11 +251,9 @@ pub fn RouteDetails(
                 </label>
                 {stock}
             </div>
-            <label class="rd-notes">
-                <span class="rd-label">"Notes"</span>
-                <textarea disabled=true rows="2" aria-label="Notes"></textarea>
-            </label>
-            <span class="chip concept mini" title="Les notes ne sont pas enregistr\u{e9}es">"enregistrement des notes : \u{e0} venir"</span>
+            {joined}
+            {notes_field}
+            {delete}
             <details class="rd-fold" open=true data-testid="rd-trace">
                 <summary>"Trace de calcul"</summary>
                 <ul class="rd-trace">{trace}</ul>

@@ -89,6 +89,7 @@ pub fn loaded(traced: &[TracedRoute], inventory: Option<&Inventory>, types: &Cab
                 to: t.to_tag.clone(),
                 cable_type,
                 connector,
+                notes: String::new(),
                 result: CalculationResultDto::from(r),
             }
         })

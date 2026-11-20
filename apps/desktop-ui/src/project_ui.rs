@@ -1,0 +1,622 @@
+//! The saved-project parts of the screen: import bar, warnings and
+//! unrestored cables, cable notes and delete, slack policies (Réglages) and
+//! export. Everything shown comes from the backend's `WorkspaceStateDto`; the
+//! page never computes a length. The only conversion is the operator's typed
+//! feet-inches text into exact micrometres (`format::parse_feet_inches`).
+
+use crate::format::{
+    UnitMode, feet_inches_exact, format_feet_inches, format_length, format_percent_bp, format_um,
+    parse_feet_inches, parse_percent_bp,
+};
+use crate::icons;
+use cablepath_app_dto::{
+    ExportResultDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
+};
+use leptos::prelude::*;
+
+/// Handles of the saved-project screens, created once by the entry component
+/// (outside the reactive body) so typed text survives screen rebuilds.
+#[derive(Clone, Copy)]
+pub struct ProjectCtl {
+    /// A project is open (the `ws_*` commands are in use).
+    pub open: Signal<bool>,
+    /// A drawing is imported (something can be exported).
+    pub export_ready: Signal<bool>,
+    pub busy: RwSignal<bool>,
+    /// File name of the registered drawing.
+    pub drawing_name: RwSignal<Option<String>>,
+    /// Warnings found while opening (changed or missing originals...).
+    pub notices: RwSignal<Vec<String>>,
+    pub unrestored: RwSignal<Vec<UnrestoredRouteDto>>,
+    /// Last command error of the project bar.
+    pub error: RwSignal<Option<String>>,
+    pub on_remove_route: Callback<String>,
+    /// (route id, notes), saved on blur or Enter.
+    pub on_set_notes: Callback<(String, String)>,
+    pub slack: RwSignal<Vec<SlackPolicyDto>>,
+    pub slack_error: RwSignal<Option<String>>,
+    pub on_set_slack: Callback<SlackPolicyInputDto>,
+    pub on_remove_slack: Callback<Option<String>>,
+    pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
+    /// `"csv"`, `"xlsx"` or `"pdf"`.
+    pub on_export: Callback<&'static str>,
+}
+
+impl ProjectCtl {
+    /// Handles that do nothing (tests and the build without a backend).
+    pub fn inert(open: bool, export_ready: bool) -> Self {
+        ProjectCtl {
+            open: Signal::stored(open),
+            export_ready: Signal::stored(export_ready),
+            busy: RwSignal::new(false),
+            drawing_name: RwSignal::new(None),
+            notices: RwSignal::new(Vec::new()),
+            unrestored: RwSignal::new(Vec::new()),
+            error: RwSignal::new(None),
+            on_remove_route: Callback::new(|_: String| {}),
+            on_set_notes: Callback::new(|_: (String, String)| {}),
+            slack: RwSignal::new(Vec::new()),
+            slack_error: RwSignal::new(None),
+            on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
+            on_remove_slack: Callback::new(|_: Option<String>| {}),
+            export_result: RwSignal::new(None),
+            on_export: Callback::new(|_: &'static str| {}),
+        }
+    }
+}
+
+// --- Import bar and warnings -------------------------------------------
+
+/// Command strip of an open project: DXF path, "Copier dans le projet",
+/// import, undo and close.
+#[component]
+pub fn DrawingImportBar(
+    path: RwSignal<String>,
+    copy: RwSignal<bool>,
+    busy: Signal<bool>,
+    can_undo: Signal<bool>,
+    on_import: Callback<(String, bool)>,
+    on_undo: Callback<()>,
+    on_close: Callback<()>,
+) -> impl IntoView {
+    view! {
+        <section aria-label="Plan du projet" class="project-toolbar plan-toolbar" data-testid="import-bar">
+            <label>
+                <span class="eyebrow">"Plan (.dxf)"</span>
+                <input type="text" class="mono" data-testid="dxf-path"
+                    placeholder="C:\\Plans\\Salle517.dxf"
+                    prop:value=move || path.get()
+                    on:input=move |ev| path.set(event_target_value(&ev)) />
+            </label>
+            <label class="check-inline">
+                <input type="checkbox" data-testid="dxf-copy"
+                    prop:checked=move || copy.get()
+                    on:change=move |ev| copy.set(event_target_checked(&ev)) />
+                <span>"Copier dans le projet"</span>
+            </label>
+            <button type="button" data-testid="import-dxf"
+                disabled=move || busy.get() || path.with(|p| p.trim().is_empty())
+                on:click=move |_| on_import.run((path.get_untracked(), copy.get_untracked()))>
+                {icons::upload()}"Importer le DXF"
+            </button>
+            <button type="button" data-testid="undo-route"
+                disabled=move || busy.get() || !can_undo.get()
+                on:click=move |_| on_undo.run(())>{icons::undo()}"Retirer le dernier c\u{e2}ble"</button>
+            <button type="button" data-testid="close-project" disabled=move || busy.get()
+                on:click=move |_| on_close.run(())>{icons::close()}"Fermer le projet"</button>
+        </section>
+    }
+}
+
+/// Drawing name, opening warnings, unrestored cables (each with "Retirer")
+/// and the last command error. Nothing here is ever hidden.
+#[component]
+pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
+    let drawing = move || match ctl.drawing_name.get() {
+        Some(n) => view! { <p class="small" data-testid="ws-drawing">"Dessin du projet : "<span class="mono">{n}</span></p> }.into_any(),
+        None => view! { <p class="muted small" data-testid="ws-drawing">"Aucun dessin import\u{e9} dans ce projet."</p> }.into_any(),
+    };
+    let notices = move || {
+        let list = ctl.notices.get();
+        (!list.is_empty()).then(|| {
+            let items = list
+                .into_iter()
+                .map(|n| view! { <li>{n}</li> })
+                .collect_view();
+            view! {
+                <div class="warn-note" role="status" data-testid="ws-notices">
+                    <p class="warn-title">{icons::alert_triangle()}"Avertissements \u{e0} l'ouverture"</p>
+                    <ul>{items}</ul>
+                </div>
+            }
+        })
+    };
+    let unrestored = move || {
+        let list = ctl.unrestored.get();
+        (!list.is_empty()).then(|| {
+            let n = list.len();
+            let rows = list
+                .into_iter()
+                .map(|u| {
+                    let id = u.route_id.clone();
+                    let aria = format!("Retirer le c\u{e2}ble {}", u.route_id);
+                    let picks = u.picks.len();
+                    view! {
+                        <li data-unrestored=u.route_id.clone()>
+                            <span class="mono">{u.route_id.clone()}</span>
+                            <span class="muted small">{format!("{picks} point(s)")}</span>
+                            <span class="grow">{u.reason.clone()}</span>
+                            <button type="button" class="btn" aria-label=aria
+                                disabled=move || ctl.busy.get()
+                                on:click=move |_| ctl.on_remove_route.run(id.clone())>"Retirer"</button>
+                        </li>
+                    }
+                })
+                .collect_view();
+            view! {
+                <div class="blockers" role="alert" data-testid="unrestored">
+                    <h3>{format!("{n} c\u{e2}ble(s) non restaur\u{e9}(s) sur le dessin")}</h3>
+                    <p class="small">"Conserv\u{e9}s dans le projet, sans longueur : ils ne sont perdus que si vous les retirez."</p>
+                    <ul class="unrestored-list">{rows}</ul>
+                </div>
+            }
+        })
+    };
+    view! {
+        <section aria-label="\u{c9}tat du projet" class="ws-notices" data-testid="ws-notices-bar">
+            {drawing}
+            {notices}
+            {unrestored}
+            {move || ctl.error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="ws-error">{e}</p> })}
+        </section>
+    }
+}
+
+// --- Cable notes and delete (route details) ----------------------------
+
+/// Editable note of a cable, saved on blur or Enter; disabled (with the
+/// reason) while no project is open.
+#[component]
+pub fn NotesField(route_id: String, notes: String, ctl: ProjectCtl) -> impl IntoView {
+    if !ctl.open.get_untracked() {
+        return view! {
+            <label class="rd-notes">
+                <span class="rd-label">"Notes"</span>
+                <input class="field" type="text" disabled=true aria-label="Notes" data-testid="rd-notes"
+                    value=notes />
+                <span class="muted small">"Ouvrez un projet pour enregistrer les notes."</span>
+            </label>
+        }
+        .into_any();
+    }
+    let original = notes.clone();
+    let save = move |ev: leptos::ev::FocusEvent| {
+        let typed = event_target_value(&ev);
+        let typed = typed.trim();
+        if typed != original.trim() {
+            ctl.on_set_notes.run((route_id.clone(), typed.to_string()));
+        }
+    };
+    let enter = move |ev: leptos::ev::KeyboardEvent| {
+        if ev.key() == "Enter" {
+            ev.prevent_default();
+            // The blur handler does the save, once.
+            let _ = event_target::<leptos::web_sys::HtmlInputElement>(&ev).blur();
+        }
+    };
+    view! {
+        <label class="rd-notes">
+            <span class="rd-label">"Notes"</span>
+            <input class="field" type="text" aria-label="Notes" data-testid="rd-notes"
+                placeholder="Note sur ce c\u{e2}ble (Entr\u{e9}e pour enregistrer)"
+                value=notes on:blur=save on:keydown=enter />
+        </label>
+    }
+    .into_any()
+}
+
+/// "Supprimer le câble" with an inline confirmation (no browser dialog).
+#[component]
+pub fn DeleteRoute(route_id: String, ctl: ProjectCtl) -> impl IntoView {
+    if !ctl.open.get_untracked() {
+        return ().into_any();
+    }
+    let confirming = RwSignal::new(false);
+    let id = route_id.clone();
+    let ask = move || {
+        if confirming.get() {
+            let id = id.clone();
+            view! {
+                <div class="confirm-inline" role="alertdialog" aria-label="Confirmer la suppression" data-testid="delete-confirm">
+                    <span>{format!("Supprimer le c\u{e2}ble {route_id} du projet ?")}</span>
+                    <button type="button" class="btn danger" data-testid="delete-yes" disabled=move || ctl.busy.get()
+                        on:click=move |_| { confirming.set(false); ctl.on_remove_route.run(id.clone()); }>"Confirmer"</button>
+                    <button type="button" class="btn" data-testid="delete-no"
+                        on:click=move |_| confirming.set(false)>"Annuler"</button>
+                </div>
+            }
+            .into_any()
+        } else {
+            view! {
+                <button type="button" class="btn danger" data-testid="delete-route" disabled=move || ctl.busy.get()
+                    on:click=move |_| confirming.set(true)>"Supprimer le c\u{e2}ble"</button>
+            }
+            .into_any()
+        }
+    };
+    view! { <div class="rd-row">{ask}</div> }.into_any()
+}
+
+// --- Slack policies ----------------------------------------------------
+
+fn valid_iso_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return false;
+    }
+    let num = |r: std::ops::Range<usize>| s[r].parse::<u32>().ok();
+    let digits = s
+        .char_indices()
+        .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit());
+    digits
+        && num(5..7).is_some_and(|m| (1..=12).contains(&m))
+        && num(8..10).is_some_and(|d| (1..=31).contains(&d))
+}
+
+/// Builds the policy to send from the typed form fields, or a French error
+/// naming the field. Pure: the conversion to micrometres is exact
+/// (`parse_feet_inches`) and the approval is all-or-nothing.
+pub fn build_slack_input(
+    family: &str,
+    percent: &str,
+    min: &str,
+    max: &str,
+    approver: &str,
+    date: &str,
+) -> Result<SlackPolicyInputDto, String> {
+    let percent_bp = parse_percent_bp(percent).map_err(|e| format!("Pourcentage : {e}"))?;
+    let min_um = parse_feet_inches(min).map_err(|e| format!("Minimum : {e}"))?;
+    let max_um = parse_feet_inches(max).map_err(|e| format!("Maximum : {e}"))?;
+    if min_um > max_um {
+        return Err("Le minimum d\u{e9}passe le maximum.".to_string());
+    }
+    let (approver, date) = (approver.trim(), date.trim());
+    let (approved_by, approved_date) = match (approver.is_empty(), date.is_empty()) {
+        (true, true) => (None, None),
+        (false, false) if valid_iso_date(date) => {
+            (Some(approver.to_string()), Some(date.to_string()))
+        }
+        (false, false) => {
+            return Err("Date d'approbation : utilisez AAAA-MM-JJ (ex. 2026-11-20).".to_string());
+        }
+        _ => {
+            return Err(
+                "Approbation incompl\u{e8}te : indiquez le nom ET la date, ou laissez les deux vides (en attente d'approbation)."
+                    .to_string(),
+            );
+        }
+    };
+    let family = family.trim();
+    Ok(SlackPolicyInputDto {
+        family: (!family.is_empty()).then(|| family.to_string()),
+        percent_bp,
+        min_um,
+        max_um,
+        approved_by,
+        approved_date,
+    })
+}
+
+/// A policy is pending until it has an approver and a date.
+pub fn slack_pending(p: &SlackPolicyDto) -> bool {
+    p.approved_by.is_none() || p.approved_date.is_none()
+}
+
+/// Text that parses back to the same micrometres, when one exists
+/// (a multiple of 1/16 in); otherwise the rounded-up text, which the form
+/// flags as not exact.
+fn feet_inches_field(um: i64) -> (String, bool) {
+    (format_feet_inches(um), feet_inches_exact(um))
+}
+
+/// Settings card "Mou de tirage": the default policy and one per cable
+/// family, editable with feet-inches bounds and an approval.
+#[component]
+pub fn SlackCard(
+    ctl: ProjectCtl,
+    /// Families of the applied inventory (offered next to "Défaut").
+    families: Signal<Vec<String>>,
+    units: Signal<UnitMode>,
+) -> impl IntoView {
+    let family = RwSignal::new(String::new());
+    let pct = RwSignal::new(String::new());
+    let min = RwSignal::new(String::new());
+    let max = RwSignal::new(String::new());
+    let approver = RwSignal::new(String::new());
+    let date = RwSignal::new(crate::api::today_iso());
+    let form_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let policy_family_label = |f: &Option<String>| f.clone().unwrap_or_else(|| "D\u{e9}faut".into());
+    let rows = move || {
+        let list = ctl.slack.get();
+        if list.is_empty() {
+            return view! { <p class="muted small" data-testid="slack-empty">"Aucune r\u{e8}gle de mou : aucun mou n'est ajout\u{e9} aux c\u{e2}bles trac\u{e9}s."</p> }.into_any();
+        }
+        let mode = units.get().compact();
+        let body = list
+            .into_iter()
+            .map(|p| {
+                let label = policy_family_label(&p.family);
+                let row_key = label.clone();
+                let status = if slack_pending(&p) {
+                    view! { <span class="chip warn" data-testid="slack-pending" title="Exclue du calcul tant qu'elle n'est pas approuv\u{e9}e">"en attente d'approbation"</span> }.into_any()
+                } else {
+                    let who = format!(
+                        "{} \u{b7} {}",
+                        p.approved_by.clone().unwrap_or_default(),
+                        p.approved_date.clone().unwrap_or_default()
+                    );
+                    view! { <span class="chip ok" data-testid="slack-approved">{who}</span> }.into_any()
+                };
+                let edit = p.clone();
+                let family_key = p.family.clone();
+                let edit_label = format!("Modifier la r\u{e8}gle {label}");
+                let del_label = format!("Supprimer la r\u{e8}gle {label}");
+                view! {
+                    <tr data-slack=row_key>
+                        <td>{label}</td>
+                        <td class="mono num">{format_percent_bp(p.percent_bp)}</td>
+                        <td class="mono num">{format_length(p.min_um, mode)}</td>
+                        <td class="mono num">{format_length(p.max_um, mode)}</td>
+                        <td>{status}</td>
+                        <td class="mono num" data-col="revision">{p.revision}</td>
+                        <td class="row-actions">
+                            <button type="button" class="btn" aria-label=edit_label
+                                on:click=move |_| {
+                                    family.set(edit.family.clone().unwrap_or_default());
+                                    pct.set(format_percent_bp(edit.percent_bp).trim_end_matches(" %").to_string());
+                                    let (min_text, min_exact) = feet_inches_field(edit.min_um);
+                                    let (max_text, max_exact) = feet_inches_field(edit.max_um);
+                                    min.set(min_text);
+                                    max.set(max_text);
+                                    approver.set(edit.approved_by.clone().unwrap_or_default());
+                                    date.set(edit.approved_date.clone().unwrap_or_else(crate::api::today_iso));
+                                    form_error.set((!(min_exact && max_exact)).then(|| {
+                                        "Le minimum ou le maximum enregistr\u{e9} n'est pas un multiple de 1/16 po : le champ montre la valeur arrondie au-dessus. V\u{e9}rifiez avant d'enregistrer.".to_string()
+                                    }));
+                                }>"Modifier"</button>
+                            <button type="button" class="btn danger" aria-label=del_label
+                                disabled=move || ctl.busy.get()
+                                on:click=move |_| ctl.on_remove_slack.run(family_key.clone())>"Supprimer"</button>
+                        </td>
+                    </tr>
+                }
+            })
+            .collect_view();
+        view! {
+            <div class="table-page">
+                <table class="table" data-testid="slack-table">
+                    <thead><tr>
+                        <th>"Famille"</th><th class="num">"Mou"</th><th class="num">"Minimum"</th>
+                        <th class="num">"Maximum"</th><th>"Approbation"</th><th class="num">"R\u{e9}v."</th><th></th>
+                    </tr></thead>
+                    <tbody>{body}</tbody>
+                </table>
+            </div>
+        }
+        .into_any()
+    };
+    let revision = move || {
+        ctl.slack
+            .with(|l| l.iter().map(|p| p.revision).max())
+            .map(|r| format!("R\u{e9}vision des r\u{e8}gles : {r}"))
+    };
+    let options = move || {
+        let mut names = families.get();
+        let current = family.get();
+        if !current.is_empty() && !names.contains(&current) {
+            names.push(current);
+        }
+        let mut out = vec![view! { <option value="">"D\u{e9}faut"</option> }.into_any()];
+        out.extend(names.into_iter().map(|n| {
+            let v = n.clone();
+            view! { <option value=v>{n}</option> }.into_any()
+        }));
+        out
+    };
+    let um_hint = move |s: RwSignal<String>| {
+        move || match s.with(|t| t.trim().is_empty()) {
+            true => String::new(),
+            false => match parse_feet_inches(&s.get()) {
+                Ok(um) => format!("= {}", format_um(um)),
+                Err(_) => String::new(),
+            },
+        }
+    };
+    let save = move |_| match build_slack_input(
+        &family.get_untracked(),
+        &pct.get_untracked(),
+        &min.get_untracked(),
+        &max.get_untracked(),
+        &approver.get_untracked(),
+        &date.get_untracked(),
+    ) {
+        Ok(input) => {
+            form_error.set(None);
+            ctl.slack_error.set(None);
+            ctl.on_set_slack.run(input);
+        }
+        Err(e) => form_error.set(Some(e)),
+    };
+    let form = move || {
+        if !ctl.open.get() {
+            return view! { <p class="muted small" data-testid="slack-no-project">"Ouvrez un projet pour r\u{e9}gler le mou : les r\u{e8}gles sont enregistr\u{e9}es dans le projet."</p> }.into_any();
+        }
+        view! {
+            <form class="slack-form" aria-label="R\u{e8}gle de mou" data-testid="slack-form"
+                on:submit=move |ev| { ev.prevent_default(); save(()); }>
+                <label>
+                    <span class="rd-label">"Famille"</span>
+                    <select data-testid="slack-family" prop:value=move || family.get()
+                        on:change=move |ev| family.set(event_target_value(&ev))>{options}</select>
+                </label>
+                <label>
+                    <span class="rd-label">"Mou (%)"</span>
+                    <input class="field mono" type="text" inputmode="decimal" data-testid="slack-pct"
+                        placeholder="10 ou 10,5" prop:value=move || pct.get()
+                        on:input=move |ev| pct.set(event_target_value(&ev)) />
+                </label>
+                <label>
+                    <span class="rd-label">"Minimum (pieds-pouces)"</span>
+                    <input class="field mono" type="text" data-testid="slack-min"
+                        placeholder="3' 6\"" prop:value=move || min.get()
+                        on:input=move |ev| min.set(event_target_value(&ev)) />
+                    <span class="muted small mono" data-testid="slack-min-um">{um_hint(min)}</span>
+                </label>
+                <label>
+                    <span class="rd-label">"Maximum (pieds-pouces)"</span>
+                    <input class="field mono" type="text" data-testid="slack-max"
+                        placeholder="10'" prop:value=move || max.get()
+                        on:input=move |ev| max.set(event_target_value(&ev)) />
+                    <span class="muted small mono" data-testid="slack-max-um">{um_hint(max)}</span>
+                </label>
+                <label>
+                    <span class="rd-label">"Approuv\u{e9} par"</span>
+                    <input class="field" type="text" data-testid="slack-approver"
+                        placeholder="Nom (vide : en attente)" prop:value=move || approver.get()
+                        on:input=move |ev| approver.set(event_target_value(&ev)) />
+                </label>
+                <label>
+                    <span class="rd-label">"Date d'approbation"</span>
+                    <input class="field mono" type="text" data-testid="slack-date" placeholder="AAAA-MM-JJ"
+                        prop:value=move || date.get()
+                        on:input=move |ev| date.set(event_target_value(&ev)) />
+                </label>
+                <div class="slack-actions">
+                    <button type="submit" class="btn primary" data-testid="slack-save" disabled=move || ctl.busy.get()>"Enregistrer la r\u{e8}gle"</button>
+                </div>
+            </form>
+        }
+        .into_any()
+    };
+    view! {
+        <section class="card" aria-label="Mou de tirage" data-testid="slack-card">
+            <h3>{icons::sliders()}"Mou de tirage"</h3>
+            <p class="muted small">"Mou en % du parcours mesur\u{e9}, arrondi au-dessus, born\u{e9} entre un minimum et un maximum. Une r\u{e8}gle par famille de c\u{e2}ble, plus la r\u{e8}gle par d\u{e9}faut. Une r\u{e8}gle sans approbation est exclue du calcul."</p>
+            {move || revision().map(|r| view! { <p class="small mono" data-testid="slack-revision">{r}</p> })}
+            {rows}
+            {form}
+            {move || form_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="slack-form-error">{e}</p> })}
+            {move || ctl.slack_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="slack-error">{e}</p> })}
+        </section>
+    }
+}
+
+// --- Export ------------------------------------------------------------
+
+/// `12 345 octets` with thin-space groups (display only).
+pub fn format_size(bytes: u64) -> String {
+    let digits = bytes.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('\u{2009}');
+        }
+        out.push(c);
+    }
+    format!("{out} octets")
+}
+
+/// "N câbles, M non résolus".
+pub fn export_counts(r: &ExportResultDto) -> String {
+    let plural = |n: u32, one: &str, many: &str| if n == 1 { one.to_string() } else { many.to_string() };
+    format!(
+        "{} {}, {} {}",
+        r.route_count,
+        plural(r.route_count, "c\u{e2}ble", "c\u{e2}bles"),
+        r.unresolved_count,
+        plural(r.unresolved_count, "non r\u{e9}solu", "non r\u{e9}solus"),
+    )
+}
+
+/// Three buttons (CSV, Excel, PDF) and the last written file. Disabled, with
+/// the reason, when no project or no drawing is open.
+#[component]
+pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
+    let disabled = move || !ctl.export_ready.get() || ctl.busy.get();
+    let button = move |format: &'static str, text: &'static str, id: &'static str| {
+        view! {
+            <button type="button" class="btn" data-testid=id disabled=disabled
+                on:click=move |_| ctl.on_export.run(format)>{text}</button>
+        }
+    };
+    let why = move || {
+        if ctl.export_ready.get() {
+            None
+        } else if ctl.open.get() {
+            Some("Importez un dessin dans le projet pour exporter le takeoff.")
+        } else {
+            Some("Ouvrez un projet et importez un dessin pour exporter le takeoff.")
+        }
+    };
+    let result = move || {
+        ctl.export_result.get().map(|r| match r {
+            Ok(r) => {
+                let warn = (r.unresolved_count > 0).then(|| {
+                    view! {
+                        <p class="warn-note" role="status" data-testid="export-unresolved-warning">
+                            "Attention : les c\u{e2}bles non r\u{e9}solus sont export\u{e9}s avec des longueurs vides."
+                        </p>
+                    }
+                });
+                view! {
+                    <div class="export-result" data-testid="export-result">
+                        <p class="chip ok">"Export \u{e9}crit"</p>
+                        <p class="mono small" data-testid="export-path">{r.path.clone()}</p>
+                        <p class="small" data-testid="export-size">{format_size(r.size_bytes)}</p>
+                        <p class="small" data-testid="export-counts">{export_counts(&r)}</p>
+                        {warn}
+                    </div>
+                }
+                .into_any()
+            }
+            Err(e) => view! { <p role="alert" class="blockers" data-testid="export-error">{e}</p> }.into_any(),
+        })
+    };
+    view! {
+        <div class="export-body" data-testid="export-body">
+            <div class="plan-bar">
+                {button("csv", "CSV", "export-csv")}
+                {button("xlsx", "Excel", "export-xlsx")}
+                {button("pdf", "PDF", "export-pdf")}
+            </div>
+            {move || why().map(|w| view! { <p class="muted small" data-testid="export-why">{w}</p> })}
+            {result}
+        </div>
+    }
+}
+
+/// Report card (Rapports section).
+#[component]
+pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
+    view! {
+        <section class="card" aria-label="Exporter le takeoff" data-testid="export-card">
+            <h3>{icons::download()}"Exporter le takeoff"</h3>
+            <p class="muted small">"Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide."</p>
+            <ExportBody ctl=ctl />
+        </section>
+    }
+}
+
+/// Compact export block under the takeoff table (replaces the concept card
+/// of the build without a project backend).
+#[component]
+pub fn ExportAside(ctl: ProjectCtl) -> impl IntoView {
+    view! {
+        <aside class="export-card" aria-label="Exporter" data-testid="export-aside">
+            <div class="ex-inner">
+                <h2>{icons::download()}"Exporter"</h2>
+                <ExportBody ctl=ctl />
+            </div>
+        </aside>
+    }
+}

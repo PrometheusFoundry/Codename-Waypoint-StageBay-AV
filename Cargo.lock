@@ -292,6 +292,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-cad",
  "cablepath-domain",
+ "cablepath-export",
  "cablepath-inventory",
  "cablepath-project-store",
  "serde",

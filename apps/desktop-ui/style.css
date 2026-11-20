@@ -589,3 +589,25 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .inv-removed td { color: var(--text-2); }
 .inv-no-length ul { margin: var(--s1) 0 0; padding-left: var(--s4); }
 .inv-no-length summary { cursor: pointer; }
+
+/* Saved project: import bar, warnings, unrestored cables, slack, export */
+.check-inline { display: flex; align-items: center; gap: var(--s1); flex: 0 0 auto; }
+.ws-notices { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--s2); max-height: 14rem; overflow: auto; }
+.ws-notices .blockers { margin-top: 0; }
+.warn-note { padding: var(--s2) var(--s3); border: 1px solid rgb(242 184 75 / 0.45); border-radius: var(--r2); background: var(--warn-soft); color: var(--warn); }
+.warn-note ul { margin: var(--s1) 0 0; padding-left: var(--s4); }
+.warn-title { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
+.unrestored-list { display: flex; flex-direction: column; gap: var(--s1); margin: var(--s1) 0 0; padding: 0; list-style: none; }
+.unrestored-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.unrestored-list .grow { flex: 1 1 12rem; min-width: 0; }
+.confirm-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2); border: 1px solid rgb(228 92 92 / 0.5); border-radius: var(--r2); background: var(--err-soft); }
+.btn.danger { color: var(--err-text); border-color: rgb(228 92 92 / 0.5); }
+.rd-notes .field { width: 100%; }
+.slack-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s2) var(--s3); align-items: start; }
+.slack-form label { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.slack-form select { background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r1); font: inherit; height: 32px; }
+.slack-actions { display: flex; align-items: end; }
+.row-actions { display: flex; gap: var(--s1); justify-content: flex-end; }
+.export-body { display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; }
+.export-result { display: flex; flex-direction: column; gap: var(--s1); overflow-wrap: anywhere; }
+.takeoff-table td[data-col="notes"] { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

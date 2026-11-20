@@ -122,6 +122,7 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
         result: r,
     }
 }
@@ -298,6 +299,7 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -435,6 +437,7 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 to: None,
                 cable_type: None,
                 connector: None,
+                notes: String::new(),
             })
             .collect(),
         results: result_ids
@@ -799,6 +802,7 @@ fn unresolved_ids_come_from_the_shows_resolved_rule() {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
         result: r,
     };
     let ids = unresolved_ids(&[entry("A", resolved()), entry("B", unresolved())]);
