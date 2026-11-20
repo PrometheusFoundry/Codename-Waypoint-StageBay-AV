@@ -166,13 +166,24 @@ pub fn TakeoffTable(
                 (Some(t), None) => t.clone(),
                 _ => "Type de c\u{e2}ble : non choisi (catalogue par d\u{e9}faut)".to_string(),
             };
+            let notes_text = if e.notes.is_empty() { dash() } else { e.notes.clone() };
+            let notes_title = e.notes.clone();
             let from = e.from.clone().unwrap_or_else(dash);
             let to = e.to.clone().unwrap_or_else(dash);
-            let len = move |um: Option<i64>| match (ok, um) {
-                (true, Some(v)) => format_length(v, units.get()),
+            let state = untraced_state(&e);
+            let len = move |um: Option<i64>| match (state, ok, um) {
+                (Some(s), _, _) => s.to_string(),
+                (None, true, Some(v)) => format_length(v, units.get()),
                 _ => UNRESOLVED.to_string(),
             };
-            let num_class = if ok { "mono num" } else { "mono num unresolved" };
+            let num_class = if state.is_some() {
+                "mono num muted"
+            } else if ok {
+                "mono num"
+            } else {
+                "mono num unresolved"
+            };
+            let sheet_length = e.sheet_length.clone().unwrap_or_else(dash);
             view! {
                 <tr class:sel=is_sel class:hidden=hidden data-route-row=e.route_id.clone()
                     on:click=move |_| on_select.run(id.clone())>
@@ -197,13 +208,12 @@ pub fn TakeoffTable(
                     } else {
                         stock.iter().map(|v| format_length(*v, units.get().compact())).collect::<Vec<_>>().join(" + ")
                     }}</td>
-                    <td class="muted" title="Notes : \u{e0} venir">{dash()}</td>
+                    <td class="mono num muted" data-col="sheet-length">{sheet_length}</td>
+                    <td class="muted" data-col="notes" title=notes_title>{notes_text}</td>
                 </tr>
             }
         })
         .collect_view();
-    let soon =
-        || view! { <span class="chip concept mini" title="\u{e0} venir">"\u{e0} venir"</span> };
     view! {
         <table class="table takeoff-table">
             <thead><tr>
@@ -216,7 +226,8 @@ pub fn TakeoffTable(
                 <th class="num">"R\u{e8}gles"</th>
                 <th class="num">"Longueur totale"</th>
                 <th class="num">"Touret"</th>
-                <th>"Notes"{soon()}</th>
+                <th class="num" title="Texte de la feuille de tirage : preuve seulement, jamais utilis\u{e9} dans un calcul">"Longueur feuille"</th>
+                <th>"Notes"</th>
             </tr></thead>
             <tbody>{rows}</tbody>
         </table>
@@ -241,6 +252,9 @@ pub fn TakeoffPanel(
     filter: RwSignal<TakeoffFilter>,
     search: RwSignal<String>,
     search_ref: NodeRef<leptos::html::Input>,
+    /// Opens the export card (absent: the button stays disabled).
+    #[prop(default = None)]
+    on_export: Option<Callback<()>>,
 ) -> impl IntoView {
     let height = height.unwrap_or_else(|| RwSignal::new(180.0_f64));
     // (pointer y, table height) when the drag started.
@@ -346,8 +360,9 @@ pub fn TakeoffPanel(
                     {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
                 </div>
                 <span class="spacer"></span>
-                <button type="button" class="btn" disabled=true data-testid="takeoff-export"
-                    title="Exports : \u{e0} venir (M3)">"Exporter"{icons::chevron_down()}</button>
+                <button type="button" class="btn" disabled=on_export.is_none() data-testid="takeoff-export"
+                    title=if on_export.is_some() { "Exporter : CSV, Excel ou PDF (section Rapports)" } else { "Exports : \u{e0} venir (M3)" }
+                    on:click=move |_| if let Some(cb) = on_export { cb.run(()) }>"Exporter"{icons::chevron_down()}</button>
                 <button type="button" class="btn icon-btn" data-testid="takeoff-collapse"
                     aria-expanded=move || if open.get() { "true" } else { "false" }
                     aria-label=move || if open.get() { "R\u{e9}duire le panneau takeoff" } else { "D\u{e9}velopper le panneau takeoff" }
