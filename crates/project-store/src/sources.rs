@@ -235,16 +235,27 @@ impl ProjectStore {
                         original.display()
                     )));
                 }
-                if dest.exists() {
-                    let mut perms = std::fs::metadata(&dest)?.permissions();
+                let set_readonly = |p: &Path, ro: bool| -> std::io::Result<()> {
+                    let mut perms = std::fs::metadata(p)?.permissions();
                     #[allow(clippy::permissions_set_readonly_false)]
-                    perms.set_readonly(false);
-                    std::fs::set_permissions(&dest, perms)?;
+                    perms.set_readonly(ro);
+                    std::fs::set_permissions(p, perms)
+                };
+                let replaced = (|| {
+                    if dest.exists() {
+                        set_readonly(&dest, false)?;
+                    }
+                    std::fs::rename(&partial, &dest)
+                })();
+                if let Err(e) = replaced {
+                    // Leave no stray temp file and no writable copy behind.
+                    let _ = std::fs::remove_file(&partial);
+                    if dest.exists() {
+                        let _ = set_readonly(&dest, true);
+                    }
+                    return Err(e.into());
                 }
-                std::fs::rename(&partial, &dest)?;
-                let mut perms = std::fs::metadata(&dest)?.permissions();
-                perms.set_readonly(true);
-                std::fs::set_permissions(&dest, perms)?;
+                set_readonly(&dest, true)?;
             }
             return Ok(Registration {
                 source: existing,

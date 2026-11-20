@@ -295,6 +295,7 @@ dependencies = [
  "cablepath-export",
  "cablepath-inventory",
  "cablepath-project-store",
+ "cablepath-pullsheet",
  "serde",
  "serde_json",
 ]

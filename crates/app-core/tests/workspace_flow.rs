@@ -243,3 +243,164 @@ fn a_project_with_no_drawing_explains_what_to_do() {
         .unwrap_err();
     assert!(e.to_string().contains("importez un plan"), "{e}");
 }
+
+// --- Pull sheet and CRITIC DT-022 regressions ---
+
+const SHEET: &str = "N° câble;Départ;Arrivée;Type;Longueur;Notes\r\n\
+SPK-L-01;RACK-01;SPK-L;xlr3;45';gauche\r\n\
+PJ-01;RACK-01;PJ-01;SDI;;\r\n\
+MON-09;RACK-01;MON-09;HDMI 2.1;;pas sur le plan\r\n";
+
+fn sheet_file(root: &Path, text: &str) -> PathBuf {
+    let p = root.join("originals").join("pull.csv");
+    std::fs::write(&p, text).unwrap();
+    p
+}
+
+#[test]
+fn pull_sheet_lines_are_traced_in_place_and_untraced_ones_stay_unresolved() {
+    let root = tmp("sheet");
+    let (project, mut ws) = build(&root);
+    let sheet = sheet_file(&root, SHEET);
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert_eq!(pre.delimiter, ";");
+    assert_eq!(pre.row_count, 3);
+    assert_eq!(pre.added, ["SPK-L-01", "PJ-01", "MON-09"]);
+    // The drawing's C-001..C-003 are not on the sheet: kept, and said so.
+    assert_eq!(pre.traced_not_in_sheet, ["C-001", "C-002", "C-003"]);
+    let st = ws.apply_pullsheet().unwrap();
+    assert_eq!(st.planned_count, 3);
+    assert_eq!(st.untraced_count, 3);
+    // Trace one sheet line: it keeps the sheet id, notes, and the type
+    // (exact family, case ignored).
+    let picks = vec![snap(&ws, "RACK-01"), snap(&ws, "SPK-L")];
+    let st = ws.trace_planned("SPK-L-01", &picks).unwrap();
+    let list = &st.cable_list;
+    let ids: Vec<_> = list.routes.iter().map(|r| r.route_id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["SPK-L-01", "PJ-01", "MON-09", "C-001", "C-002", "C-003"]
+    );
+    let l = &list.routes[0];
+    assert!(l.traced);
+    assert_eq!(l.cable_type.as_deref(), Some("XLR3"));
+    assert_eq!(l.notes, "gauche");
+    assert_eq!(l.sheet_length.as_deref(), Some("45'"));
+    assert!(list.results[0].resolved);
+    // The sheet's 45' is evidence only: the length is the traced one.
+    assert_ne!(list.results[0].required_length_um, Some(45 * FT));
+    // Untraced lines: unresolved, empty length, with the reason.
+    assert!(!list.routes[1].traced);
+    assert!(!list.results[1].resolved);
+    assert_eq!(list.results[1].required_length_um, None);
+    assert_eq!(list.results[1].findings[0].code, "ROUTE_NOT_TRACED");
+    // "HDMI 2.1" is not an inventory family: no loose match, left untraced.
+    assert_eq!(st.untraced_count, 2);
+    // Survives reopening; exports carry every line.
+    drop(ws);
+    let ws = ProjectWorkspace::open(&project).unwrap();
+    assert_eq!(ws.state().unwrap().cable_list, *list);
+    let e = ws
+        .export(ExportFormatDto::Csv, "2026-11-20T16:00:00Z")
+        .unwrap();
+    assert_eq!(e.route_count, 6);
+    assert_eq!(e.unresolved_count, 2);
+}
+
+#[test]
+fn a_sheet_type_missing_from_the_inventory_is_left_for_the_operator() {
+    let root = tmp("sheet-type");
+    let (_project, mut ws) = build(&root);
+    ws.preview_pullsheet(&sheet_file(&root, SHEET), None)
+        .unwrap();
+    ws.apply_pullsheet().unwrap();
+    let picks = vec![snap(&ws, "RACK-01"), snap(&ws, "SPK-R")];
+    let st = ws.trace_planned("MON-09", &picks).unwrap();
+    let line = st
+        .cable_list
+        .routes
+        .iter()
+        .find(|r| r.route_id == "MON-09")
+        .unwrap();
+    assert_eq!(line.cable_type, None);
+    assert!(
+        st.notices.iter().any(|n| n.contains("HDMI 2.1")),
+        "{:?}",
+        st.notices
+    );
+}
+
+#[test]
+fn a_changed_sheet_file_between_preview_and_apply_is_refused() {
+    let root = tmp("sheet-race");
+    let (_project, mut ws) = build(&root);
+    let p = sheet_file(&root, SHEET);
+    ws.preview_pullsheet(&p, None).unwrap();
+    std::fs::write(&p, SHEET.replace("gauche", "droite")).unwrap();
+    assert!(ws.apply_pullsheet().is_err());
+    assert_eq!(ws.state().unwrap().planned_count, 0);
+}
+
+#[test]
+fn exports_include_routes_that_could_not_be_restored() {
+    let root = tmp("unrestored-export");
+    let (project, ws) = build(&root);
+    drop(ws);
+    // Make the registered drawing copy unreadable as a DXF.
+    let originals = project.join("sources").join("originals");
+    for e in std::fs::read_dir(&originals).unwrap() {
+        for f in std::fs::read_dir(e.unwrap().path()).unwrap() {
+            let p = f.unwrap().path();
+            if p.extension().is_some_and(|x| x == "dxf") {
+                std::fs::remove_file(&p).unwrap();
+            }
+        }
+    }
+    let ws = ProjectWorkspace::open(&project).unwrap();
+    let st = ws.state().unwrap();
+    assert_eq!(st.unrestored.len(), 3);
+    assert_eq!(st.cable_list.routes.len(), 3);
+    assert!(
+        st.cable_list
+            .results
+            .iter()
+            .all(|r| r.findings[0].code == "ROUTE_NOT_RESTORED")
+    );
+    let e = ws
+        .export(ExportFormatDto::Csv, "2026-11-20T16:00:00Z")
+        .unwrap();
+    assert_eq!((e.route_count, e.unresolved_count), (3, 3));
+}
+
+#[test]
+fn a_deleted_last_id_is_never_reused_even_after_reopening() {
+    let root = tmp("ids2");
+    let (project, mut ws) = build(&root);
+    ws.remove_route("C-003").unwrap();
+    drop(ws);
+    let mut ws = ProjectWorkspace::open(&project).unwrap();
+    let picks = vec![snap(&ws, "RACK-01"), snap(&ws, "PJ-01")];
+    let st = ws.trace(&picks).unwrap();
+    let ids: Vec<_> = st
+        .cable_list
+        .routes
+        .iter()
+        .map(|r| r.route_id.clone())
+        .collect();
+    assert_eq!(ids, ["C-001", "C-002", "C-004"]);
+}
+
+#[test]
+fn a_removed_then_re_added_slack_policy_gets_a_new_revision() {
+    let root = tmp("slack-rev");
+    let (project, mut ws) = build(&root);
+    // build() set the default policy once: revision 1.
+    ws.remove_slack(None).unwrap();
+    let mut again = slack(None);
+    again.percent_bp = 800;
+    assert_eq!(ws.set_slack(&again).unwrap().revision, 2);
+    ws.remove_slack(None).unwrap();
+    drop(ws);
+    let mut ws = ProjectWorkspace::open(&project).unwrap();
+    assert_eq!(ws.set_slack(&slack(None)).unwrap().revision, 3);
+}

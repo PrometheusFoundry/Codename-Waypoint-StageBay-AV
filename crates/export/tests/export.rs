@@ -36,6 +36,8 @@ fn route(id: &str) -> RouteSummary {
         cable_type: None,
         connector: None,
         notes: String::new(),
+        traced: true,
+        sheet_length: None,
     }
 }
 

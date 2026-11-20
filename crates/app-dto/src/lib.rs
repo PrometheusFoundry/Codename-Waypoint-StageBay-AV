@@ -171,6 +171,18 @@ pub struct RouteSummary {
     /// Operator's note on the cable line (empty when none).
     #[serde(default)]
     pub notes: String,
+    /// False for a pull sheet line not traced yet, or a saved route that
+    /// could not be traced again (its result is unresolved, never filled).
+    #[serde(default = "yes")]
+    pub traced: bool,
+    /// The pull sheet's own length cell, verbatim (evidence only; never used
+    /// in a calculation).
+    #[serde(default)]
+    pub sheet_length: Option<String>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -682,6 +694,13 @@ pub struct WorkspaceStateDto {
     pub inventory: Option<InventoryStatusDto>,
     pub inventory_source_id: Option<String>,
     pub slack: Vec<SlackPolicyDto>,
+    /// Registered pull sheet, and how many of its lines are not traced yet.
+    pub pullsheet_source_id: Option<String>,
+    pub planned_count: u32,
+    pub untraced_count: u32,
+    /// The whole cable list (traced, untraced sheet lines, unrestored
+    /// routes) with results and totals. Same data the exports use.
+    pub cable_list: ProjectSnapshotDto,
     pub unrestored: Vec<UnrestoredRouteDto>,
     /// Warnings found while opening (changed or missing originals...).
     pub notices: Vec<String>,
@@ -703,4 +722,41 @@ pub struct ExportResultDto {
     pub size_bytes: u64,
     pub route_count: u32,
     pub unresolved_count: u32,
+}
+
+// --- Pull sheet import (staged: preview, then apply or cancel) ---
+
+/// 0-based column index of each field.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ColumnMappingDto {
+    pub cable_id: u32,
+    pub from: u32,
+    pub to: u32,
+    pub cable_type: Option<u32>,
+    pub length: Option<u32>,
+    pub notes: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetIssueDto {
+    pub row: u32,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullSheetPreviewDto {
+    pub revision: String,
+    pub encoding: String,
+    pub delimiter: String,
+    pub headers: Vec<String>,
+    pub mapping: ColumnMappingDto,
+    pub auto_mapped: bool,
+    pub row_count: u32,
+    pub issues: Vec<SheetIssueDto>,
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+    pub changed: Vec<String>,
+    /// Traced cables whose id is not on the new sheet: they are kept.
+    pub traced_not_in_sheet: Vec<String>,
+    pub unchanged: bool,
 }

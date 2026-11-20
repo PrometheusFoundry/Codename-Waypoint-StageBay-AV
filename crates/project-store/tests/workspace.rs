@@ -36,6 +36,17 @@ fn record() -> WorkspaceRecord {
     WorkspaceRecord {
         drawing_source_id: None,
         inventory_source_id: None,
+        pullsheet_source_id: None,
+        next_route_number: 4,
+        planned: vec![PlannedRecord {
+            cable_id: "SDI-001".into(),
+            from: "RACK-01".into(),
+            to: "PJ-01".into(),
+            cable_type: "SDI".into(),
+            length_raw: "25'".into(),
+            notes: String::new(),
+            sheet_row: 2,
+        }],
         routes: vec![
             TracedRecord {
                 route_id: "C-001".into(),
@@ -107,6 +118,10 @@ fn saving_again_replaces_routes_and_appends_slack_history() {
     assert_eq!(store.load_workspace().unwrap(), w);
     // + SDI rev 2, + default removal.
     assert_eq!(store.slack_history_len().unwrap(), 4);
+    assert_eq!(
+        store.slack_revision_marks().unwrap(),
+        vec![(None, 1), (Some("SDI".to_string()), 2)]
+    );
 }
 
 #[test]
