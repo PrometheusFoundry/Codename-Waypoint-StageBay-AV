@@ -3,13 +3,14 @@
 //! Project paths from the UI are checked in app-core (`<name>.cablepath` only).
 
 use cablepath_app_core::{
-    AppError, InventoryState, PlanSession, ProjectSource, SyntheticProject,
+    AppError, InventoryState, PlanSession, ProjectSource, ProjectWorkspace, SyntheticProject,
     create_project as core_create, open_project as core_open,
     save_synthetic_demo as core_save_demo, snapshot,
 };
 use cablepath_app_dto::{
-    CalculationResultDto, InventoryPreviewDto, InventoryStatusDto, PlanStateDto,
-    ProjectSnapshotDto, RouteSummary,
+    CalculationResultDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
+    InventoryStatusDto, PlanStateDto, ProjectSnapshotDto, RouteSummary, SlackPolicyInputDto,
+    WorkspaceStateDto,
 };
 use std::path::Path;
 use std::sync::Mutex;
@@ -207,6 +208,177 @@ fn close_plan(plan: State<'_, OpenPlan>) {
     *lock_plan(&plan) = None;
 }
 
+// --- Project workspace (the real flow, saved after every change) ---
+// open/create project -> import drawing -> trace -> inventory + slack ->
+// review cable list -> export. All logic is in app-core.
+
+type Workspace = Mutex<Option<ProjectWorkspace>>;
+
+fn lock_ws<'a>(
+    ws: &'a State<'_, Workspace>,
+) -> std::sync::MutexGuard<'a, Option<ProjectWorkspace>> {
+    ws.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn with_ws<T>(
+    ws: &State<'_, Workspace>,
+    f: impl FnOnce(&mut ProjectWorkspace) -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    let mut guard = lock_ws(ws);
+    let w = guard
+        .as_mut()
+        .ok_or_else(|| AppError::Store("aucun projet ouvert".to_string()))?;
+    f(w)
+}
+
+#[tauri::command]
+fn ws_create(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    let w = ProjectWorkspace::create(Path::new(path.trim()))?;
+    let state = w.state()?;
+    *lock_ws(&ws) = Some(w);
+    Ok(state)
+}
+
+#[tauri::command]
+fn ws_open(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    let w = ProjectWorkspace::open(Path::new(path.trim()))?;
+    let state = w.state()?;
+    *lock_ws(&ws) = Some(w);
+    Ok(state)
+}
+
+#[tauri::command]
+fn ws_state(ws: State<'_, Workspace>) -> Result<Option<WorkspaceStateDto>, AppError> {
+    lock_ws(&ws).as_ref().map(|w| w.state()).transpose()
+}
+
+#[tauri::command]
+fn ws_close(ws: State<'_, Workspace>) {
+    *lock_ws(&ws) = None;
+}
+
+#[tauri::command]
+fn ws_import_drawing(
+    path: String,
+    copy: bool,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.import_drawing(Path::new(path.trim()), copy))
+}
+
+#[tauri::command]
+fn ws_trace(picks: Vec<String>, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.trace(&picks))
+}
+
+#[tauri::command]
+fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.undo_last())
+}
+
+#[tauri::command]
+fn ws_remove_route(
+    route_id: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.remove_route(&route_id))
+}
+
+#[tauri::command]
+fn ws_set_cable_type(
+    route_id: String,
+    family: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_route_cable_type(&route_id, family.as_deref())
+    })
+}
+
+#[tauri::command]
+fn ws_set_notes(
+    route_id: String,
+    notes: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_route_notes(&route_id, &notes))
+}
+
+#[tauri::command]
+fn ws_preview_inventory(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<InventoryPreviewDto, AppError> {
+    with_ws(&ws, |w| w.preview_inventory(Path::new(path.trim())))
+}
+
+#[tauri::command]
+fn ws_apply_inventory(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.apply_inventory())
+}
+
+#[tauri::command]
+fn ws_cancel_inventory(ws: State<'_, Workspace>) -> Result<(), AppError> {
+    with_ws(&ws, |w| {
+        w.cancel_inventory();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn ws_set_slack(
+    input: SlackPolicyInputDto,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_slack(&input)?;
+        w.state()
+    })
+}
+
+#[tauri::command]
+fn ws_remove_slack(
+    family: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.remove_slack(family.as_deref()))
+}
+
+/// UTC `YYYY-MM-DDThh:mm:ssZ` from the system clock (the export crate
+/// reads no clock; this is the only place the time comes from).
+fn utc_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3_600,
+        rem % 3_600 / 60,
+        rem % 60
+    )
+}
+
+#[tauri::command]
+fn ws_export(
+    format: ExportFormatDto,
+    ws: State<'_, Workspace>,
+) -> Result<ExportResultDto, AppError> {
+    let at = utc_now();
+    with_ws(&ws, |w| w.export(format, &at))
+}
+
 pub fn run() {
     // Starts on SYNTHETIC data; open_project switches to a saved project.
     let source: Source = Mutex::new(Box::new(SyntheticProject::new()));
@@ -214,6 +386,7 @@ pub fn run() {
         .manage(source)
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
+        .manage::<Workspace>(Mutex::new(None))
         .invoke_handler(tauri::generate_handler![
             list_routes,
             calculate_route,
@@ -231,8 +404,38 @@ pub fn run() {
             inventory_status,
             set_route_cable_type,
             plan_state,
-            close_plan
+            close_plan,
+            ws_create,
+            ws_open,
+            ws_state,
+            ws_close,
+            ws_import_drawing,
+            ws_trace,
+            ws_undo,
+            ws_remove_route,
+            ws_set_cable_type,
+            ws_set_notes,
+            ws_preview_inventory,
+            ws_apply_inventory,
+            ws_cancel_inventory,
+            ws_set_slack,
+            ws_remove_slack,
+            ws_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running the CablePath AV desktop shell");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn utc_now_is_iso_seconds() {
+        let t = super::utc_now();
+        assert_eq!(t.len(), 20, "{t}");
+        assert!(
+            t.ends_with('Z') && &t[4..5] == "-" && &t[10..11] == "T",
+            "{t}"
+        );
+        assert!(t.as_str() >= "2026-01-01T00:00:00Z", "{t}");
+    }
 }

@@ -73,7 +73,7 @@ fn a_new_project_has_an_empty_workspace_and_schema_5() {
     let dir = tmp("new").join("p.cablepath");
     let store = ProjectStore::create(&dir).unwrap();
     assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
-    assert!(LATEST_SCHEMA_VERSION >= 5);
+    const { assert!(LATEST_SCHEMA_VERSION >= 5) };
     assert_eq!(store.load_workspace().unwrap(), WorkspaceRecord::default());
 }
 
