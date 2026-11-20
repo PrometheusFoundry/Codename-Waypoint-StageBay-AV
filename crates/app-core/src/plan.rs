@@ -153,7 +153,12 @@ impl PlanSession {
     /// family's catalog from the inventory (`None` if that family is gone).
     fn catalog_for(&self, i: usize) -> Option<StockCatalog> {
         match &self.cable_types[i] {
-            None => Some(self.catalog.clone()),
+            // The built-in catalog is SYNTHETIC: only the demo drawing uses
+            // it. On a real drawing a cable with no type has no stock
+            // catalog and stays unresolved (STOCK_CATALOG_MISSING) until the
+            // operator picks its type; no stock length is ever invented.
+            None if self.synthetic => Some(self.catalog.clone()),
+            None => None,
             Some(f) => self.inventory.as_ref().and_then(|inv| inv.catalog(f)),
         }
     }

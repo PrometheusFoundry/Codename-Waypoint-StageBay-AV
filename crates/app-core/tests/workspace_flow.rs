@@ -69,6 +69,7 @@ fn build(root: &Path) -> (PathBuf, ProjectWorkspace) {
     ws.preview_inventory(&csv).unwrap();
     ws.apply_inventory().unwrap();
     ws.set_route_cable_type("C-001", Some("XLR3")).unwrap();
+    ws.set_route_cable_type("C-002", Some("XLR3")).unwrap();
     ws.set_route_cable_type("C-003", Some("SDI")).unwrap();
     ws.set_route_notes("C-003", "via passerelle nord").unwrap();
     ws.set_slack(&slack(None)).unwrap();
@@ -305,6 +306,19 @@ fn pull_sheet_lines_are_traced_in_place_and_untraced_ones_stay_unresolved() {
         .unwrap();
     assert_eq!(e.route_count, 6);
     assert_eq!(e.unresolved_count, 2);
+}
+
+#[test]
+fn a_real_drawing_cable_without_a_type_has_no_stock_until_one_is_picked() {
+    let root = tmp("no-type");
+    let (_project, mut ws) = build(&root);
+    let st = ws.set_route_cable_type("C-002", None).unwrap();
+    let r = &st.cable_list.results[1];
+    assert!(!r.resolved);
+    assert_eq!(r.stock, StockSelectionDto::Unresolved);
+    assert!(r.findings.iter().any(|f| f.code == "STOCK_CATALOG_MISSING"));
+    // The measured and required lengths are still shown (they are real).
+    assert!(r.required_length_um.is_some());
 }
 
 #[test]
