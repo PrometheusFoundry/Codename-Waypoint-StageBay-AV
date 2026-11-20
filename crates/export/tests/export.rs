@@ -461,3 +461,33 @@ fn pdf_truncates_long_text_and_never_prints_zero_for_unresolved() {
     // Unresolved route listed in the summary.
     assert!(find(&pdf, b"(=R-1)").is_some());
 }
+
+#[test]
+fn joined_cables_list_every_piece_and_the_um_cell_is_the_sum() {
+    // 100' + 50' joined (ADR-0003): 30 480 000 + 15 240 000 um.
+    let mut r = result("C-009", true);
+    r.measured_path_um = Some(40_000_000);
+    r.required_length_um = Some(40_000_000);
+    r.stock = StockSelectionDto::Joined {
+        lengths_um: vec![30_480_000, 15_240_000],
+        catalog_revision: "INV-X/XLR3".into(),
+    };
+    let snap = ProjectSnapshotDto {
+        routes: vec![route("C-009")],
+        results: vec![r],
+        summary: TakeoffSummaryDto {
+            route_count: 1,
+            resolved_count: 1,
+            unresolved_route_ids: Vec::new(),
+            total_required_resolved_um: Some(40_000_000),
+            stock: Vec::new(),
+            margins: Vec::new(),
+        },
+    };
+    let text = csv_text(&snap);
+    let row = text.split("\r\n").nth(1).unwrap();
+    assert!(row.contains("\"100' 0\"\" + 50' 0\"\"\""), "{row}");
+    assert!(row.contains(",45720000,INV-X/XLR3,"), "{row}");
+    assert!(to_xlsx(&snap, &meta()).is_ok());
+    assert!(to_pdf(&snap, &meta()).is_ok());
+}

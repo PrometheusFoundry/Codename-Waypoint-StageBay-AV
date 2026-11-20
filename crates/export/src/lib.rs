@@ -88,24 +88,15 @@ pub(crate) const HEADERS: [&str; 16] = [
 pub(crate) const STATUS_RESOLVED: &str = "RÉSOLU";
 pub(crate) const STATUS_UNRESOLVED: &str = "NON RÉSOLU";
 
-/// The single place that reads stock lengths from a result. Today a result
-/// has zero or one selected length; a future "join the fewest cables" result
-/// returns several, in cable order, and nothing else here needs to change.
+/// The single place that reads stock lengths from a result: none, one, or
+/// several joined cables (ADR-0003), longest first.
 pub(crate) fn stock_lengths(stock: &StockSelectionDto) -> Vec<i64> {
-    match stock {
-        StockSelectionDto::Selected { length_um, .. } => vec![*length_um],
-        StockSelectionDto::Unresolved => Vec::new(),
-    }
+    stock.pieces_um()
 }
 
 /// Catalog revision the stock was chosen from, if any.
 pub(crate) fn stock_revision(stock: &StockSelectionDto) -> Option<&str> {
-    match stock {
-        StockSelectionDto::Selected {
-            catalog_revision, ..
-        } => Some(catalog_revision),
-        StockSelectionDto::Unresolved => None,
-    }
+    stock.catalog_revision()
 }
 
 /// Sum of the stock lengths; `None` when there are none (or on overflow).
