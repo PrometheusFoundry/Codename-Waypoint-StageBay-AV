@@ -67,6 +67,7 @@ pub fn loaded(traced: &[TracedRoute], inventory: Option<&Inventory>, types: &Cab
             d::calculate(&d::CalculationInput {
                 route: &t.route,
                 rules: &[],
+                slack: None,
                 catalog: catalog.as_ref(),
                 policy: d::SelectionPolicy::SmallestAtLeastRequired,
             })

@@ -49,6 +49,7 @@ fn run(route: &Route, rules: &[RoutingRule]) -> CalculationResultDto {
     let r = calculate(&CalculationInput {
         route,
         rules,
+        slack: None,
         catalog: Some(&cat),
         policy: SelectionPolicy::SmallestAtLeastRequired,
     });
@@ -211,6 +212,7 @@ fn invalid_catalog_dto() -> CalculationResultDto {
     let r = calculate(&CalculationInput {
         route: &route,
         rules: &[],
+        slack: None,
         catalog: Some(&cat),
         policy: SelectionPolicy::SmallestAtLeastRequired,
     });

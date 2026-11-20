@@ -3,8 +3,9 @@
 //! snap ids picked by the operator. Traced routes live in memory for now
 //! (saving them in the project store is the next M2.3 slice).
 
-use crate::{AppError, ProjectSource, RouteSummary, calculate_domain, calculate_dto};
+use crate::{AppError, ProjectSource, RouteSummary, SlackSettings, calculate_traced};
 use cablepath_app_dto::{CalculationResultDto, PlanStateDto, TracedPathDto};
+use cablepath_app_dto::{SlackPolicyDto, SlackPolicyInputDto};
 use cablepath_cad::{Plan, TracedRoute};
 use cablepath_domain::{CalculationResult, StockCatalog};
 use cablepath_inventory::Inventory;
@@ -31,6 +32,8 @@ pub struct PlanSession {
     cable_types: Vec<Option<String>>,
     /// The applied stock inventory, when there is one.
     inventory: Option<Inventory>,
+    /// Percentage slack per cable type (ADR-0003).
+    slack: SlackSettings,
 }
 
 fn plan_error(e: impl std::fmt::Display) -> AppError {
@@ -47,6 +50,7 @@ impl PlanSession {
             traced: Vec::new(),
             cable_types: Vec::new(),
             inventory: None,
+            slack: SlackSettings::new(),
         }
     }
 
@@ -143,6 +147,36 @@ impl PlanSession {
         }
     }
 
+    /// Set a slack policy (default with `family: None`).
+    pub fn set_slack(&mut self, input: &SlackPolicyInputDto) -> Result<SlackPolicyDto, AppError> {
+        self.slack.set(input)
+    }
+
+    pub fn remove_slack(&mut self, family: Option<&str>) {
+        self.slack.remove(family);
+    }
+
+    pub fn slack_policies(&self) -> Vec<SlackPolicyDto> {
+        self.slack.list()
+    }
+
+    pub fn slack_settings(&self) -> &SlackSettings {
+        &self.slack
+    }
+
+    /// Replace the slack settings (when a project is opened).
+    pub fn set_slack_settings(&mut self, slack: SlackSettings) {
+        self.slack = slack;
+    }
+
+    fn calculate_index(&self, i: usize) -> CalculationResult {
+        calculate_traced(
+            &self.traced[i].route,
+            self.slack.for_family(self.cable_types[i].as_deref()),
+            self.catalog_for(i).as_ref(),
+        )
+    }
+
     /// Trace the next route (`C-001`, `C-002`, ...) through the picked snap
     /// ids. On error nothing is added.
     pub fn trace(&mut self, picks: &[String]) -> Result<(), AppError> {
@@ -212,18 +246,12 @@ impl ProjectSource for PlanSession {
             .iter()
             .position(|t| t.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        Ok(calculate_dto(
-            &self.traced[i].route,
-            &[],
-            self.catalog_for(i).as_ref(),
-        ))
+        Ok(CalculationResultDto::from(&self.calculate_index(i)))
     }
 
     fn calculate_all(&self) -> Vec<CalculationResult> {
-        self.traced
-            .iter()
-            .enumerate()
-            .map(|(i, t)| calculate_domain(&t.route, &[], self.catalog_for(i).as_ref()))
+        (0..self.traced.len())
+            .map(|i| self.calculate_index(i))
             .collect()
     }
 }

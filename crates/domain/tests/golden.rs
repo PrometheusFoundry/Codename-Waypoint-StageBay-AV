@@ -63,6 +63,7 @@ fn run(route: &Route, rules: &[RoutingRule], cat: Option<&StockCatalog>) -> Calc
     calculate(&CalculationInput {
         route,
         rules,
+        slack: None,
         catalog: cat,
         policy: SelectionPolicy::SmallestAtLeastRequired,
     })
@@ -77,7 +78,7 @@ fn has(r: &CalculationResult, code: &str, sev: Severity) -> bool {
 fn selected(r: &CalculationResult) -> Option<i64> {
     match &r.stock {
         StockSelection::Selected { length, .. } => Some(length.um()),
-        StockSelection::Unresolved => None,
+        StockSelection::Joined { .. } | StockSelection::Unresolved => None,
     }
 }
 

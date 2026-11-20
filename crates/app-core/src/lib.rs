@@ -10,8 +10,10 @@ pub use cablepath_app_dto::RouteSummary;
 
 pub mod inventory;
 pub mod plan;
+pub mod rules;
 pub use inventory::InventoryState;
 pub use plan::PlanSession;
+pub use rules::SlackSettings;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AppError {
@@ -24,6 +26,10 @@ pub enum AppError {
     Plan(String),
     /// The stock inventory could not be read, previewed or applied.
     Inventory(String),
+    /// A slack policy or another project rule was refused.
+    Rules(String),
+    /// An export could not be built or written.
+    Export(String),
 }
 
 /// Messages are French: they are shown as-is in the desktop UI. Operating
@@ -36,7 +42,11 @@ impl std::fmt::Display for AppError {
                 f,
                 "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
             ),
-            AppError::Store(m) | AppError::Plan(m) | AppError::Inventory(m) => write!(f, "{m}"),
+            AppError::Store(m)
+            | AppError::Plan(m)
+            | AppError::Inventory(m)
+            | AppError::Rules(m)
+            | AppError::Export(m) => write!(f, "{m}"),
         }
     }
 }
@@ -234,8 +244,26 @@ fn calculate_domain(
     calculate(&CalculationInput {
         route,
         rules,
+        slack: None,
         catalog,
         policy: SelectionPolicy::SmallestAtLeastRequired,
+    })
+}
+
+/// A traced route on a drawing: percentage slack for its cable type, and
+/// "join the fewest cables" when it is longer than the longest stock length
+/// (Mubeen's choice, ADR-0003).
+fn calculate_traced(
+    route: &Route,
+    slack: Option<&SlackPolicy>,
+    catalog: Option<&StockCatalog>,
+) -> CalculationResult {
+    calculate(&CalculationInput {
+        route,
+        rules: &[],
+        slack,
+        catalog,
+        policy: SelectionPolicy::JoinFewest,
     })
 }
 

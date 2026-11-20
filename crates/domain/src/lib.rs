@@ -142,6 +142,25 @@ pub struct RoutingRule {
     pub revision: u32,
 }
 
+/// Slack as a percentage of the measured path, held between a minimum and a
+/// maximum length (ADR-0003). One policy per cable type; it is a rule like
+/// any other: excluded with a warning until approved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlackPolicy {
+    pub id: String,
+    pub name: String,
+    /// Basis points of the measured path: 1 000 = 10 %. At most 10 000.
+    pub percent_bp: u32,
+    pub min: Length,
+    pub max: Length,
+    pub approval: Approval,
+    pub revision: u32,
+}
+
+/// Largest number of cables joined end to end for one run (ADR-0003). A run
+/// that needs more is unresolved (`STOCK_EXCEEDS_MAX`).
+pub const MAX_JOIN_PIECES: u8 = 8;
+
 /// Approved stock lengths for one cable spec, versioned.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StockCatalog {
@@ -153,12 +172,19 @@ pub struct StockCatalog {
 pub enum SelectionPolicy {
     /// Smallest catalog length that is >= the required length.
     SmallestAtLeastRequired,
+    /// One cable as `SmallestAtLeastRequired` when one is long enough;
+    /// otherwise the fewest cables joined end to end (at most
+    /// `MAX_JOIN_PIECES`), then the smallest total, then the longest pieces
+    /// first. A join raises a `STOCK_JOINED` warning (ADR-0003).
+    JoinFewest,
 }
 
 #[derive(Clone, Debug)]
 pub struct CalculationInput<'a> {
     pub route: &'a Route,
     pub rules: &'a [RoutingRule],
+    /// Percentage slack for this cable type, added after the rules.
+    pub slack: Option<&'a SlackPolicy>,
     pub catalog: Option<&'a StockCatalog>,
     pub policy: SelectionPolicy,
 }
@@ -205,7 +231,35 @@ pub enum StockSelection {
         length: Length,
         catalog_revision: String,
     },
+    /// Several cables joined end to end, longest first.
+    Joined {
+        lengths: Vec<Length>,
+        catalog_revision: String,
+    },
     Unresolved,
+}
+
+impl StockSelection {
+    /// Every selected piece (empty when unresolved).
+    pub fn pieces(&self) -> &[Length] {
+        match self {
+            StockSelection::Selected { length, .. } => std::slice::from_ref(length),
+            StockSelection::Joined { lengths, .. } => lengths,
+            StockSelection::Unresolved => &[],
+        }
+    }
+
+    pub fn catalog_revision(&self) -> Option<&str> {
+        match self {
+            StockSelection::Selected {
+                catalog_revision, ..
+            }
+            | StockSelection::Joined {
+                catalog_revision, ..
+            } => Some(catalog_revision),
+            StockSelection::Unresolved => None,
+        }
+    }
 }
 
 /// A segment that could not be measured, kept visible beside the sum.
@@ -278,17 +332,11 @@ pub fn summarize(results: &[CalculationResult]) -> TakeoffSummary {
     let mut stock: std::collections::BTreeMap<(String, Length), u32> = Default::default();
     let mut margins = Vec::new();
     for r in results {
-        let selected = match (&r.stock, r.required_length) {
-            (
-                StockSelection::Selected {
-                    length,
-                    catalog_revision,
-                },
-                Some(req),
-            ) if r.is_resolved() => Some((length, catalog_revision, req)),
+        let selected = match (r.stock.catalog_revision(), r.required_length) {
+            (Some(rev), Some(req)) if r.is_resolved() => Some((r.stock.pieces(), rev, req)),
             _ => None,
         };
-        let Some((length, revision, required)) = selected else {
+        let Some((pieces, revision, required)) = selected else {
             unresolved_route_ids.push(r.route_id.clone());
             continue;
         };
@@ -296,8 +344,13 @@ pub fn summarize(results: &[CalculationResult]) -> TakeoffSummary {
         total = total
             .and_then(|t| t.checked_add(required.um()))
             .filter(|t| *t <= MAX_EXACT_UM);
-        *stock.entry((revision.clone(), *length)).or_default() += 1;
-        if let Some(m) = length.um().checked_sub(required.um()) {
+        for piece in pieces {
+            *stock.entry((revision.to_string(), *piece)).or_default() += 1;
+        }
+        let supplied = pieces
+            .iter()
+            .try_fold(0i64, |acc, p| acc.checked_add(p.um()));
+        if let Some(m) = supplied.and_then(|s| s.checked_sub(required.um())) {
             margins.push(RouteMargin {
                 route_id: r.route_id.clone(),
                 margin: Length(m),
@@ -335,6 +388,8 @@ pub mod codes {
     pub const ARITHMETIC_OVERFLOW: &str = "ARITHMETIC_OVERFLOW";
     pub const ROUTE_NO_LENGTH: &str = "ROUTE_NO_LENGTH";
     pub const STOCK_CATALOG_INVALID: &str = "STOCK_CATALOG_INVALID";
+    pub const SLACK_POLICY_INVALID: &str = "SLACK_POLICY_INVALID";
+    pub const STOCK_JOINED: &str = "STOCK_JOINED";
 }
 
 /// Deterministic route calculation.
@@ -477,6 +532,46 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         });
     }
 
+    // Percentage slack: validated now, sized once the measured path is known.
+    let mut slack = None;
+    if let Some(policy) = input.slack {
+        let approved = matches!(&policy.approval,
+            Approval::Approved { by, date } if !by.trim().is_empty() && !date.trim().is_empty());
+        if !approved {
+            push(
+                &mut findings,
+                Severity::Warning,
+                codes::RULE_NOT_APPROVED,
+                &policy.id,
+                "slack policy has no complete approval (approver and date) and was excluded".into(),
+            );
+        } else if policy.percent_bp > 10_000
+            || policy.min.um() < 0
+            || policy.max.um() < 0
+            || policy.min > policy.max
+        {
+            blocked = true;
+            push(
+                &mut findings,
+                Severity::Error,
+                codes::SLACK_POLICY_INVALID,
+                &policy.id,
+                "slack policy is invalid: percentage above 100 %, negative bound, or minimum above maximum".into(),
+            );
+        } else if seen_rules.contains(policy.id.as_str()) {
+            blocked = true;
+            push(
+                &mut findings,
+                Severity::Error,
+                codes::RULE_DUPLICATE,
+                &policy.id,
+                "duplicate rule id".into(),
+            );
+        } else {
+            slack = Some(policy);
+        }
+    }
+
     let mut measured_path = None;
     let mut required_length = None;
     if !blocked {
@@ -500,6 +595,9 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
             }
             Some(path) => {
                 measured_path = Some(Length(path));
+                if let Some(policy) = slack {
+                    contributions.push(slack_contribution(policy, path));
+                }
                 match sum(&contributions[segment_terms..], path) {
                     None => overflow(&mut findings, &route.id),
                     Some(total) => required_length = Some(Length(total)),
@@ -531,18 +629,43 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
                 "no stock catalog (or an empty one) is available".into(),
             ),
             Some(cat) => {
-                let SelectionPolicy::SmallestAtLeastRequired = input.policy;
-                let usable = cat.lengths.iter().copied().filter(|l| l.um() > 0);
-                match usable.filter(|l| *l >= required).min() {
-                    Some(length) => {
+                let usable: Vec<Length> =
+                    cat.lengths.iter().copied().filter(|l| l.um() > 0).collect();
+                let single = usable.iter().copied().filter(|l| *l >= required).min();
+                let joined = match (single, input.policy) {
+                    (None, SelectionPolicy::JoinFewest) => join_fewest(&usable, required),
+                    _ => None,
+                };
+                match (single, joined) {
+                    (Some(length), _) => {
                         stock = StockSelection::Selected {
                             length,
                             catalog_revision: cat.revision.clone(),
                         }
                     }
+                    (None, Some(lengths)) => {
+                        let shown: Vec<String> =
+                            lengths.iter().map(|l| format!("{} um", l.um())).collect();
+                        push(
+                            &mut findings,
+                            Severity::Warning,
+                            codes::STOCK_JOINED,
+                            &route.id,
+                            format!(
+                                "{} cables joined end to end ({}); {} coupler(s) needed",
+                                lengths.len(),
+                                shown.join(" + "),
+                                lengths.len() - 1
+                            ),
+                        );
+                        stock = StockSelection::Joined {
+                            lengths,
+                            catalog_revision: cat.revision.clone(),
+                        };
+                    }
                     // An all-invalid catalog is already reported above.
-                    None if !cat.lengths.iter().any(|l| l.um() > 0) => {}
-                    None => push(
+                    (None, None) if usable.is_empty() => {}
+                    (None, None) => push(
                         &mut findings,
                         Severity::Error,
                         codes::STOCK_EXCEEDS_MAX,
@@ -563,6 +686,99 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         required_length,
         stock,
         findings,
+    }
+}
+
+/// Slack for `path` micrometres: the percentage rounded up to the
+/// micrometre, then held between the policy's minimum and maximum.
+fn slack_contribution(policy: &SlackPolicy, path: i64) -> Contribution {
+    let raw = (path as i128 * policy.percent_bp as i128 + 9_999) / 10_000;
+    let raw = i64::try_from(raw).unwrap_or(i64::MAX);
+    let (length, bound) = if raw < policy.min.um() {
+        (policy.min, ", relevé au min")
+    } else if raw > policy.max.um() {
+        (policy.max, ", plafonné au max")
+    } else {
+        (Length(raw), "")
+    };
+    let whole = policy.percent_bp / 100;
+    let frac = policy.percent_bp % 100;
+    let pct = if frac == 0 {
+        whole.to_string()
+    } else {
+        format!("{whole},{frac:02}")
+            .trim_end_matches('0')
+            .to_string()
+    };
+    Contribution {
+        label: format!("{} : {pct} % du parcours{bound}", policy.name),
+        source: ContributionSource::Rule {
+            rule_id: policy.id.clone(),
+            kind: RuleKind::Slack,
+            revision: policy.revision,
+        },
+        length,
+    }
+}
+
+/// Fewest pieces from `usable` (all > 0) whose total is >= `required`, then
+/// the smallest total, then the longest pieces first. `None` when it needs
+/// more than `MAX_JOIN_PIECES` pieces.
+fn join_fewest(usable: &[Length], required: Length) -> Option<Vec<Length>> {
+    let mut lengths: Vec<i64> = usable.iter().map(|l| l.um()).collect();
+    lengths.sort_unstable_by(|a, b| b.cmp(a));
+    lengths.dedup();
+    let longest = *lengths.first()?;
+    let req = required.um() as i128;
+    let n = ((req + longest as i128 - 1) / longest as i128).max(1);
+    if n > MAX_JOIN_PIECES as i128 {
+        return None;
+    }
+    let n = n as usize;
+    let mut best: Option<(i128, Vec<i64>)> = None;
+    let mut current = Vec::with_capacity(n);
+    search(&lengths, req, n, 0, 0, &mut current, &mut best);
+    best.map(|(_, pieces)| pieces.into_iter().map(Length).collect())
+}
+
+/// Depth-first over non-increasing sequences; larger pieces are tried first
+/// and only a strictly smaller total replaces the best, so ties keep the
+/// sequence with the longer leading pieces.
+fn search(
+    lengths: &[i64],
+    req: i128,
+    n: usize,
+    from: usize,
+    sum: i128,
+    current: &mut Vec<i64>,
+    best: &mut Option<(i128, Vec<i64>)>,
+) {
+    let left = (n - current.len()) as i128;
+    if left == 0 {
+        if sum >= req && best.as_ref().is_none_or(|(b, _)| sum < *b) {
+            *best = Some((sum, current.clone()));
+        }
+        return;
+    }
+    let smallest = *lengths.last().unwrap_or(&0) as i128;
+    for (i, &len) in lengths.iter().enumerate().skip(from) {
+        let len = len as i128;
+        // Not even all-remaining-at-this-length reaches the run: smaller
+        // lengths cannot either.
+        if sum + left * len < req {
+            break;
+        }
+        // Any completion is at least this; it cannot beat the best.
+        let floor = (sum + len + (left - 1) * smallest).max(req);
+        if best.as_ref().is_some_and(|(b, _)| floor >= *b) {
+            continue;
+        }
+        current.push(len as i64);
+        search(lengths, req, n, i, sum + len, current, best);
+        current.pop();
+        if best.as_ref().is_some_and(|(b, _)| *b == req) {
+            return;
+        }
     }
 }
 
@@ -627,6 +843,7 @@ mod tests {
         let r = calculate(&CalculationInput {
             route: &route,
             rules: &rules,
+            slack: None,
             catalog: None,
             policy: SelectionPolicy::SmallestAtLeastRequired,
         });

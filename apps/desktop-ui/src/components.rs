@@ -8,9 +8,7 @@
 //! the snapshot. Parts that are not built yet are labelled empty panels,
 //! never sample numbers.
 
-use cablepath_app_dto::{
-    CalculationResultDto, RouteSummary, SeverityDto, StockSelectionDto, TakeoffSummaryDto,
-};
+use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
 /// One selectable route with the core result shown for it.
@@ -63,7 +61,7 @@ pub fn shows_resolved(r: &CalculationResultDto) -> bool {
     r.resolved
         && r.required_length_um.is_some()
         && r.measured_path_um.is_some()
-        && matches!(r.stock, StockSelectionDto::Selected { .. })
+        && !r.stock.pieces_um().is_empty()
         && r.unresolved_segments.is_empty()
         && !r.findings.iter().any(|f| f.severity == SeverityDto::Error)
 }

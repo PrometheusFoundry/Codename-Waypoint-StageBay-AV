@@ -6,7 +6,7 @@ use crate::components::*;
 use crate::format::{UnitMode, format_length};
 use crate::icons;
 use crate::inspector::InspectorTab;
-use cablepath_app_dto::{ContributionSourceDto, SeverityDto, StockSelectionDto};
+use cablepath_app_dto::{ContributionSourceDto, SeverityDto};
 use leptos::prelude::*;
 
 /// A disabled select with an "à venir" chip naming the milestone.
@@ -141,19 +141,24 @@ pub fn RouteDetails(
     } else {
         view! { <ul class="rd-rules" data-testid="rd-rules">{rule_rows}</ul> }.into_any()
     };
-    let stock = match (&r.stock, ok) {
-        (
-            StockSelectionDto::Selected {
-                length_um,
-                catalog_revision,
-            },
-            true,
-        ) => view! {
-            <span class="mono" data-testid="rd-stock">
-                {format!("Touret {} ({})", format_length(*length_um, units.compact()), catalog_revision)}
-            </span>
+    let pieces = r.stock.pieces_um();
+    let stock = match (r.stock.catalog_revision(), ok) {
+        (Some(catalog_revision), true) => {
+            let shown = pieces
+                .iter()
+                .map(|p| format_length(*p, units.compact()))
+                .collect::<Vec<_>>()
+                .join(" + ");
+            let text = if pieces.len() > 1 {
+                format!(
+                    "{} tourets joints : {shown} ({catalog_revision})",
+                    pieces.len()
+                )
+            } else {
+                format!("Touret {shown} ({catalog_revision})")
+            };
+            view! { <span class="mono" data-testid="rd-stock">{text}</span> }.into_any()
         }
-        .into_any(),
         _ => view! { <strong class="unresolved" data-testid="rd-stock">{UNRESOLVED}</strong> }
             .into_any(),
     };
@@ -161,7 +166,7 @@ pub fn RouteDetails(
     // no green check may contradict the NON RÉSOLU header.
     let consistent = ok || !r.resolved;
     let path_ok = consistent && r.measured_path_um.is_some() && r.unresolved_segments.is_empty();
-    let stock_selected = ok && matches!(r.stock, StockSelectionDto::Selected { .. });
+    let stock_selected = ok && !pieces.is_empty();
     let trace = [
         trace_line(Some(path_ok), "Parcours calcul\u{e9}".into()).into_any(),
         trace_line(

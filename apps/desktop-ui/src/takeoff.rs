@@ -4,7 +4,7 @@ use crate::components::*;
 use crate::format::{UnitMode, format_length};
 use crate::icons;
 use crate::workspace_state::TakeoffFilter;
-use cablepath_app_dto::{ContributionSourceDto, StockSelectionDto, TakeoffSummaryDto};
+use cablepath_app_dto::{ContributionSourceDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
 /// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
@@ -137,10 +137,8 @@ pub fn TakeoffTable(
             .to_lowercase();
             let measured = e.result.measured_path_um;
             let required = e.result.required_length_um;
-            let stock = match &e.result.stock {
-                StockSelectionDto::Selected { length_um, .. } if ok => Some(*length_um),
-                _ => None,
-            };
+            // Joined runs list every cable: "100' 0\" + 50' 0\"".
+            let stock: Vec<i64> = if ok { e.result.stock.pieces_um() } else { Vec::new() };
             let rules: Vec<(String, i64)> = e
                 .result
                 .contributions
@@ -194,7 +192,11 @@ pub fn TakeoffTable(
                         }}
                     </td>
                     <td class=num_class data-col="total">{move || len(required)}</td>
-                    <td class="mono num" data-col="stock">{move || stock.map(|v| format_length(v, units.get().compact())).unwrap_or_else(dash)}</td>
+                    <td class="mono num" data-col="stock">{move || if stock.is_empty() {
+                        dash()
+                    } else {
+                        stock.iter().map(|v| format_length(*v, units.get().compact())).collect::<Vec<_>>().join(" + ")
+                    }}</td>
                     <td class="muted" title="Notes : \u{e0} venir">{dash()}</td>
                 </tr>
             }

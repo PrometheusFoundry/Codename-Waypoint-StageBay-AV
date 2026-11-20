@@ -183,7 +183,44 @@ pub enum StockSelectionDto {
         length_um: i64,
         catalog_revision: String,
     },
+    /// Several cables joined end to end, longest first (ADR-0003).
+    Joined {
+        lengths_um: Vec<i64>,
+        catalog_revision: String,
+    },
     Unresolved,
+}
+
+impl StockSelectionDto {
+    /// Every selected piece in micrometres (empty when unresolved).
+    pub fn pieces_um(&self) -> Vec<i64> {
+        match self {
+            StockSelectionDto::Selected { length_um, .. } => vec![*length_um],
+            StockSelectionDto::Joined { lengths_um, .. } => lengths_um.clone(),
+            StockSelectionDto::Unresolved => Vec::new(),
+        }
+    }
+
+    /// Sum of the pieces; `None` when unresolved or on overflow.
+    pub fn total_um(&self) -> Option<i64> {
+        let pieces = self.pieces_um();
+        if pieces.is_empty() {
+            return None;
+        }
+        pieces.iter().try_fold(0i64, |a, p| a.checked_add(*p))
+    }
+
+    pub fn catalog_revision(&self) -> Option<&str> {
+        match self {
+            StockSelectionDto::Selected {
+                catalog_revision, ..
+            }
+            | StockSelectionDto::Joined {
+                catalog_revision, ..
+            } => Some(catalog_revision),
+            StockSelectionDto::Unresolved => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -273,6 +310,13 @@ impl From<&d::StockSelection> for StockSelectionDto {
                 catalog_revision,
             } => StockSelectionDto::Selected {
                 length_um: length.um(),
+                catalog_revision: catalog_revision.clone(),
+            },
+            d::StockSelection::Joined {
+                lengths,
+                catalog_revision,
+            } => StockSelectionDto::Joined {
+                lengths_um: lengths.iter().map(|l| l.um()).collect(),
                 catalog_revision: catalog_revision.clone(),
             },
             d::StockSelection::Unresolved => StockSelectionDto::Unresolved,
@@ -575,4 +619,35 @@ impl InventoryPreviewDto {
             unchanged: applied.is_some() && inv::is_empty_diff(&diff),
         }
     }
+}
+
+// --- Slack policies (ADR-0003) ---
+
+/// One slack policy as the UI shows and edits it. `family: None` is the
+/// default policy used by routes without a cable type (or whose type has no
+/// policy of its own). Unapproved (no approver or date) policies are shown
+/// but excluded from calculations with a `RULE_NOT_APPROVED` warning.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlackPolicyDto {
+    pub family: Option<String>,
+    pub id: String,
+    /// Basis points of the measured path: 1 000 = 10 %.
+    pub percent_bp: u32,
+    pub min_um: i64,
+    pub max_um: i64,
+    pub approved_by: Option<String>,
+    pub approved_date: Option<String>,
+    pub revision: u32,
+}
+
+/// What the operator sends to set a policy; the id and revision are
+/// assigned by the app.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlackPolicyInputDto {
+    pub family: Option<String>,
+    pub percent_bp: u32,
+    pub min_um: i64,
+    pub max_um: i64,
+    pub approved_by: Option<String>,
+    pub approved_date: Option<String>,
 }
