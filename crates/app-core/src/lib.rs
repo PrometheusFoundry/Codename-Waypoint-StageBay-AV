@@ -2,7 +2,7 @@
 //! The Tauri commands delegate to a `ProjectSource`; the UI never sends
 //! geometry or lengths, only a route id.
 
-use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto};
+use cablepath_app_dto::{CalculationResultDto, ProjectSnapshotDto, SourceFileDto};
 use cablepath_domain::*;
 use serde::{Serialize, Serializer};
 
@@ -223,7 +223,7 @@ impl ProjectSource for SyntheticProject {
 
 // --- Saved projects (SQLite project store) ---
 
-use cablepath_project_store::{ProjectStore, StoreError, StoredRoute};
+use cablepath_project_store::{ProjectStore, SourceFile, SourcePolicy, StoreError, StoredRoute};
 use std::path::Path;
 
 fn calculate_domain(
@@ -265,6 +265,20 @@ fn store_message(e: &StoreError) -> String {
         StoreError::Corrupt(m) => format!("données de projet corrompues (détail : {m})"),
         StoreError::Io(e) => format!("erreur de fichier (détail : {e})"),
         StoreError::Sqlite(e) => format!("erreur de base de données (détail : {e})"),
+        StoreError::SourceNotAbsolute(p) => {
+            format!(
+                "fichier source refusé : chemin non absolu ({})",
+                p.display()
+            )
+        }
+        StoreError::SourceNotAFile(p) => {
+            format!("fichier source introuvable ou non valide : {}", p.display())
+        }
+        StoreError::SourceInsideProject(p) => format!(
+            "fichier source refusé : il se trouve dans le dossier du projet ({})",
+            p.display()
+        ),
+        StoreError::UnknownSource(id) => format!("source inconnue : {id}"),
     }
 }
 
@@ -395,4 +409,54 @@ pub fn snapshot(source: &dyn ProjectSource) -> Result<ProjectSnapshotDto, AppErr
         results,
         summary,
     })
+}
+
+// --- Source registration (M1.3) ---
+
+fn source_dto(s: SourceFile, newly_registered: bool) -> SourceFileDto {
+    SourceFileDto {
+        id: s.id,
+        sha256: s.sha256,
+        original_name: s.original_name,
+        original_path: s.original_path.to_string_lossy().into_owned(),
+        policy: match s.policy {
+            SourcePolicy::Copy => "copy",
+            SourcePolicy::Link => "link",
+        }
+        .to_string(),
+        stored_path: s.stored_path.map(|p| {
+            p.components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        }),
+        media_type: s.media_type,
+        size_bytes: s.size_bytes,
+        registered_at: s.registered_at,
+        newly_registered,
+    }
+}
+
+/// Register an original with a project: SHA-256 recorded, the original
+/// opened read-only and never modified. `copy` keeps a read-only copy in the
+/// project folder; otherwise the file is linked in place.
+pub fn register_source(project: &Path, file: &Path, copy: bool) -> Result<SourceFileDto, AppError> {
+    check_project_path(project)?;
+    let policy = if copy {
+        SourcePolicy::Copy
+    } else {
+        SourcePolicy::Link
+    };
+    let reg = ProjectStore::open(project)?.register_source(file, policy)?;
+    Ok(source_dto(reg.source, reg.newly_registered))
+}
+
+/// The project's registered sources, in registration order.
+pub fn list_sources(project: &Path) -> Result<Vec<SourceFileDto>, AppError> {
+    check_project_path(project)?;
+    Ok(ProjectStore::open(project)?
+        .sources()?
+        .into_iter()
+        .map(|s| source_dto(s, false))
+        .collect())
 }

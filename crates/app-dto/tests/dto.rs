@@ -254,3 +254,14 @@ fn missing_length_keys_are_a_deserialize_error_but_null_is_fine() {
     v.as_object_mut().unwrap().remove("unresolved_segments");
     assert!(serde_json::from_value::<CalculationResultDto>(v).is_err());
 }
+
+#[test]
+fn source_file_dto_requires_an_explicit_stored_path() {
+    use cablepath_app_dto::SourceFileDto;
+    let base = r#""id":"SRC-1","sha256":"ab","original_name":"a.csv","original_path":"C:/a.csv","policy":"link","media_type":"text/csv","size_bytes":3,"registered_at":"2026-11-17T00:00:00Z","newly_registered":true"#;
+    let missing = format!("{{{base}}}");
+    assert!(serde_json::from_str::<SourceFileDto>(&missing).is_err());
+    let explicit = format!("{{{base},\"stored_path\":null}}");
+    let dto: SourceFileDto = serde_json::from_str(&explicit).unwrap();
+    assert_eq!(dto.stored_path, None);
+}
