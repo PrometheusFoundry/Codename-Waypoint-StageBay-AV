@@ -93,7 +93,9 @@ The cable list in project mode is `WorkspaceStateDto.cable_list`.
 ## Not run
 
 - Manual run of the Tauri window and a click-through of the whole flow; Excel / PDF viewer opening of exports.
-- trunk build and Playwright screenshots: see the section below.
+- trunk build and Playwright screenshots: NOT RUN. trunk is not installed; `cargo install trunk --locked --version 0.22.0`
+  did not finish within the time given and was stopped (it also needs a wasm-bindgen download). The `wasm32-unknown-unknown`
+  target was added and clippy ran for both feature sets. No screenshots were taken.
 
 ## Exact next step
 
