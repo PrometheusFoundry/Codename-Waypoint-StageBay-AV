@@ -99,6 +99,27 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
     }
 }
 
+/// "1 jonction" / "2 jonctions" for a count of joints (a count, not a length).
+pub fn joint_label(joints: usize) -> String {
+    if joints == 1 {
+        "1 jonction".to_string()
+    } else {
+        format!("{joints} jonctions")
+    }
+}
+
+/// Joined stock pieces as the core gave them, longest first:
+/// `100' 0" + 50' 0" (1 jonction)`. Display only; the joint count is the
+/// number of pieces minus one.
+pub fn format_joined(pieces_um: &[i64], mode: UnitMode) -> String {
+    let list: Vec<String> = pieces_um.iter().map(|p| format_length(*p, mode)).collect();
+    format!(
+        "{} ({})",
+        list.join(" + "),
+        joint_label(pieces_um.len().saturating_sub(1))
+    )
+}
+
 /// Feet-inches with the [`ROUNDED_UP`] marker when the value is not an exact
 /// multiple of 1/16 in, so a rounded figure never reads as exact.
 fn feet_inches_marked(um: i64) -> String {

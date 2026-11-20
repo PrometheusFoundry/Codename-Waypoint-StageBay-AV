@@ -1,7 +1,7 @@
 //! Project totals (stat strip, status donut) and the takeoff dock.
 
 use crate::components::*;
-use crate::format::{UnitMode, format_length};
+use crate::format::{UnitMode, format_joined, format_length};
 use crate::icons;
 use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::{ContributionSourceDto, StockSelectionDto, TakeoffSummaryDto};
@@ -137,8 +137,9 @@ pub fn TakeoffTable(
             .to_lowercase();
             let measured = e.result.measured_path_um;
             let required = e.result.required_length_um;
-            let stock = match &e.result.stock {
-                StockSelectionDto::Selected { length_um, .. } if ok => Some(*length_um),
+            let stock: Option<Vec<i64>> = match &e.result.stock {
+                StockSelectionDto::Selected { length_um, .. } if ok => Some(vec![*length_um]),
+                StockSelectionDto::Joined { pieces_um, .. } if ok => Some(pieces_um.clone()),
                 _ => None,
             };
             let rules: Vec<(String, i64)> = e
@@ -194,7 +195,11 @@ pub fn TakeoffTable(
                         }}
                     </td>
                     <td class=num_class data-col="total">{move || len(required)}</td>
-                    <td class="mono num" data-col="stock">{move || stock.map(|v| format_length(v, units.get().compact())).unwrap_or_else(dash)}</td>
+                    <td class="mono num" data-col="stock">{move || match &stock {
+                        Some(p) if p.len() == 1 => format_length(p[0], units.get().compact()),
+                        Some(p) => format_joined(p, units.get().compact()),
+                        None => dash(),
+                    }}</td>
                     <td class="muted" title="Notes : \u{e0} venir">{dash()}</td>
                 </tr>
             }

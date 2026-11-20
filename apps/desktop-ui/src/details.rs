@@ -3,7 +3,7 @@
 //! with an "à venir" chip. Nothing here adds or estimates a length.
 
 use crate::components::*;
-use crate::format::{UnitMode, format_length};
+use crate::format::{UnitMode, format_joined, format_length, joint_label};
 use crate::icons;
 use crate::inspector::InspectorTab;
 use cablepath_app_dto::{ContributionSourceDto, SeverityDto, StockSelectionDto};
@@ -154,14 +154,37 @@ pub fn RouteDetails(
             </span>
         }
         .into_any(),
+        (
+            StockSelectionDto::Joined {
+                pieces_um,
+                catalog_revision,
+            },
+            true,
+        ) => view! {
+            <span class="mono" data-testid="rd-stock">
+                {format!("Touret {} ({})", format_joined(pieces_um, units.compact()), catalog_revision)}
+            </span>
+        }
+        .into_any(),
         _ => view! { <strong class="unresolved" data-testid="rd-stock">{UNRESOLVED}</strong> }
             .into_any(),
+    };
+    let joint_line = match (&r.stock, ok) {
+        (StockSelectionDto::Joined { pieces_um, .. }, true) => Some(format!(
+            "C\u{e2}bles joints : {}",
+            joint_label(pieces_um.len().saturating_sub(1))
+        )),
+        _ => None,
     };
     // A result flagged resolved that fails `shows_resolved` is inconsistent:
     // no green check may contradict the NON RÉSOLU header.
     let consistent = ok || !r.resolved;
     let path_ok = consistent && r.measured_path_um.is_some() && r.unresolved_segments.is_empty();
-    let stock_selected = ok && matches!(r.stock, StockSelectionDto::Selected { .. });
+    let stock_selected = ok
+        && matches!(
+            r.stock,
+            StockSelectionDto::Selected { .. } | StockSelectionDto::Joined { .. }
+        );
     let trace = [
         trace_line(Some(path_ok), "Parcours calcul\u{e9}".into()).into_any(),
         trace_line(
@@ -174,6 +197,9 @@ pub fn RouteDetails(
             "Longueur standard v\u{e9}rifi\u{e9}e".into(),
         )
         .into_any(),
+        joint_line
+            .map(|t| trace_line(Some(true), t).into_any())
+            .unwrap_or_else(|| ().into_any()),
         trace_line(
             Some(!r.findings.iter().any(|f| f.severity == SeverityDto::Error)),
             "Aucun constat bloquant".into(),

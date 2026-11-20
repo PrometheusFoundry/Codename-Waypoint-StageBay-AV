@@ -2,7 +2,7 @@
 
 use crate::components::*;
 use crate::findings::{severity_label, severity_name, sort_findings};
-use crate::format::{UnitMode, format_length, format_metres, rule_kind_label};
+use crate::format::{UnitMode, format_joined, format_length, format_metres, rule_kind_label};
 use cablepath_app_dto::{
     CalculationResultDto, ContributionSourceDto, FindingDto, SeverityDto, StockSelectionDto,
 };
@@ -84,15 +84,25 @@ pub fn Breakdown(
             </strong>
         }
         .into_any(),
+        StockSelectionDto::Joined {
+            pieces_um,
+            catalog_revision,
+        } => view! {
+            <strong data-testid="selected-stock" class="mono">
+                {format_joined(pieces_um, units)}" "<span class="muted">"("{catalog_revision.clone()}")"</span>
+            </strong>
+        }
+        .into_any(),
         StockSelectionDto::Unresolved => {
             view! { <strong data-testid="selected-stock" class="unresolved">{UNRESOLVED}</strong> }
                 .into_any()
         }
     };
+    let joined = matches!(result.stock, StockSelectionDto::Joined { .. });
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
             <p class="margin">
-                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>" de marge (touret moins longueur requise)"
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>{if joined { " de marge (somme des tourets moins longueur requise)" } else { " de marge (touret moins longueur requise)" }}
             </p>
         }
     });

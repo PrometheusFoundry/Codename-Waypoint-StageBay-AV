@@ -205,7 +205,7 @@ fn source_cells_show_ids_and_human_rule_kind() {
 fn app_shows_synthetic_banner_and_engine_version() {
     let html = view! { <App /> }.to_html();
     assert!(html.contains("SYNTHETIC SAMPLE DATA"));
-    assert!(html.contains("Moteur 0.1.0"));
+    assert!(html.contains("Moteur 0.2.0"));
 }
 
 #[test]
@@ -1706,14 +1706,74 @@ fn demo_cable_type_sets_the_family_catalog_in_the_result() {
     };
     assert_eq!(sel(1), Some((7_620_000, format!("{}/SDI", inv.revision))));
     assert_eq!(l.entries[1].connector.as_deref(), Some("BNC"));
-    // 40 m is longer than the longest XLR3 (100'): unresolved, never filled.
-    assert_eq!(sel(0), None);
+    // 40 m is longer than the longest XLR3 (100'): ADR-0003 joins 100' + 50'
+    // (was unresolved with STOCK_EXCEEDS_MAX before joining).
+    assert_eq!(
+        l.entries[0].result.stock,
+        cablepath_app_dto::StockSelectionDto::Joined {
+            pieces_um: vec![30_480_000, 15_240_000],
+            catalog_revision: format!("{}/XLR3", inv.revision),
+        }
+    );
     assert!(
         l.entries[0]
             .result
             .findings
             .iter()
-            .any(|f| f.code == "STOCK_EXCEEDS_MAX")
+            .any(|f| f.code == "STOCK_JOINED")
     );
-    assert!(!l.entries[0].result.resolved);
+    assert!(l.entries[0].result.resolved);
+}
+
+// ---- ADR-0003: joined stock cables ----
+
+fn joined_result() -> CalculationResultDto {
+    let mut r = resolved();
+    r.stock = StockSelectionDto::Joined {
+        pieces_um: vec![30_480_000, 15_240_000],
+        catalog_revision: "INV-T/XLR3".into(),
+    };
+    r.findings.push(FindingDto {
+        severity: SeverityDto::Warning,
+        code: "STOCK_JOINED".into(),
+        subject: "INV-T/XLR3".into(),
+        message: "joined".into(),
+    });
+    r
+}
+
+#[test]
+fn joined_stock_counts_as_resolved() {
+    assert!(shows_resolved(&joined_result()));
+}
+
+#[test]
+fn joined_stock_in_details_trace_and_takeoff() {
+    let html = unescaped(&details_html(joined_result(), UnitMode::FeetInches));
+    assert_eq!(
+        plain(&html, "rd-stock", "</span>").trim(),
+        "Touret 100' 0\" + 50' 0\" (1 jonction) (INV-T/XLR3)"
+    );
+    assert!(html.contains("C\u{e2}bles joints : 1 jonction"));
+    // A single stock length has no joined line.
+    let single = unescaped(&details_html(resolved(), UnitMode::FeetInches));
+    assert!(!single.contains("C\u{e2}bles joints"));
+
+    let u = RwSignal::new(UnitMode::FeetInches);
+    let t = unescaped(
+        &view! { <TakeoffTable entries=vec![entry(joined_result())] units=u.into() on_select=Callback::new(|_: String| ()) /> }
+            .to_html(),
+    );
+    assert!(t.contains("100' 0\" + 50' 0\" (1 jonction)"), "{t}");
+    assert!(!t.contains("style=\""));
+}
+
+#[test]
+fn joined_stock_in_the_formula_shows_the_pieces() {
+    let html = unescaped(
+        &view! { <Breakdown result=joined_result() units=UnitMode::FeetInches margin_um=5_720_000 /> }
+            .to_html(),
+    );
+    assert!(html.contains("100' 0\" + 50' 0\" (1 jonction)"));
+    assert!(html.contains("somme des tourets"));
 }

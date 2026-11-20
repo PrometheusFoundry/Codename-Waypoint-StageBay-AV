@@ -135,27 +135,43 @@ fn sdi_route_picks_the_shortest_fixture_length_at_least_the_route() {
 }
 
 #[test]
-fn a_route_longer_than_the_longest_stock_is_stock_exceeds_max() {
+fn a_route_longer_than_the_longest_stock_joins_cables() {
+    // ADR-0003 (was STOCK_EXCEEDS_MAX before joining): 40 m = 131' 2 13/16"
+    // exceeds the longest fixture XLR3 (100'), so 100' + 50' (150' >= 131.2')
+    // are joined and the route stays resolved.
     let inv = applied(FIXTURE);
     let mut s = traced_session(&inv);
-    // C-001 is 40 m = 131' 2 13/16"; the longest fixture XLR3 is 100'.
     s.set_route_cable_type("C-001", Some("XLR3")).unwrap();
     let r = s.calculate_route("C-001").unwrap();
-    assert!(!r.resolved);
-    assert_eq!(r.stock, StockSelectionDto::Unresolved);
+    assert!(r.resolved);
+    assert_eq!(
+        r.stock,
+        StockSelectionDto::Joined {
+            pieces_um: vec![100 * FT, 50 * FT],
+            catalog_revision: format!("{}/XLR3", inv.status().unwrap().revision)
+        }
+    );
     let f = r
         .findings
         .iter()
-        .find(|f| f.code == "STOCK_EXCEEDS_MAX")
-        .expect("STOCK_EXCEEDS_MAX");
+        .find(|f| f.code == "STOCK_JOINED")
+        .expect("STOCK_JOINED");
     assert_eq!(
         f.subject,
         format!("{}/XLR3", inv.status().unwrap().revision)
     );
-    // The other routes are untouched, and the core totals follow.
+    assert!(!r.findings.iter().any(|f| f.code == "STOCK_EXCEEDS_MAX"));
+    // The core totals follow: all three routes resolved, margin from the core.
     let snap = s.state().unwrap().snapshot;
-    assert_eq!(snap.summary.resolved_count, 2);
-    assert_eq!(snap.summary.unresolved_route_ids, vec!["C-001".to_string()]);
+    assert_eq!(snap.summary.resolved_count, 3);
+    assert!(snap.summary.unresolved_route_ids.is_empty());
+    let m = snap
+        .summary
+        .margins
+        .iter()
+        .find(|m| m.route_id == "C-001")
+        .expect("margin");
+    assert_eq!(m.margin_um, 150 * FT - 40_000_000);
 }
 
 #[test]

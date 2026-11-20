@@ -63,7 +63,10 @@ pub fn shows_resolved(r: &CalculationResultDto) -> bool {
     r.resolved
         && r.required_length_um.is_some()
         && r.measured_path_um.is_some()
-        && matches!(r.stock, StockSelectionDto::Selected { .. })
+        && matches!(
+            r.stock,
+            StockSelectionDto::Selected { .. } | StockSelectionDto::Joined { .. }
+        )
         && r.unresolved_segments.is_empty()
         && !r.findings.iter().any(|f| f.severity == SeverityDto::Error)
 }

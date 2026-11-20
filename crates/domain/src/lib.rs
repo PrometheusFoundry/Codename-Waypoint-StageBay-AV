@@ -205,8 +205,18 @@ pub enum StockSelection {
         length: Length,
         catalog_revision: String,
     },
+    /// ADR-0003: no single stock length fits, so the fewest catalog cables are
+    /// joined. `pieces` are longest first; joints = `pieces.len() - 1`.
+    Joined {
+        pieces: Vec<Length>,
+        catalog_revision: String,
+    },
     Unresolved,
 }
+
+/// Most cables the engine joins for one run (ADR-0003). A run that needs more
+/// stays unresolved with `STOCK_EXCEEDS_MAX`.
+pub const MAX_JOINED_PIECES: usize = 8;
 
 /// A segment that could not be measured, kept visible beside the sum.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -285,10 +295,17 @@ pub fn summarize(results: &[CalculationResult]) -> TakeoffSummary {
                     catalog_revision,
                 },
                 Some(req),
-            ) if r.is_resolved() => Some((length, catalog_revision, req)),
+            ) if r.is_resolved() => Some((vec![*length], catalog_revision, req)),
+            (
+                StockSelection::Joined {
+                    pieces,
+                    catalog_revision,
+                },
+                Some(req),
+            ) if r.is_resolved() => Some((pieces.clone(), catalog_revision, req)),
             _ => None,
         };
-        let Some((length, revision, required)) = selected else {
+        let Some((pieces, revision, required)) = selected else {
             unresolved_route_ids.push(r.route_id.clone());
             continue;
         };
@@ -296,8 +313,12 @@ pub fn summarize(results: &[CalculationResult]) -> TakeoffSummary {
         total = total
             .and_then(|t| t.checked_add(required.um()))
             .filter(|t| *t <= MAX_EXACT_UM);
-        *stock.entry((revision.clone(), *length)).or_default() += 1;
-        if let Some(m) = length.um().checked_sub(required.um()) {
+        let mut sum: Option<i64> = Some(0);
+        for piece in &pieces {
+            *stock.entry((revision.clone(), *piece)).or_default() += 1;
+            sum = sum.and_then(|s| s.checked_add(piece.um()));
+        }
+        if let Some(m) = sum.and_then(|s| s.checked_sub(required.um())) {
             margins.push(RouteMargin {
                 route_id: r.route_id.clone(),
                 margin: Length(m),
@@ -335,6 +356,8 @@ pub mod codes {
     pub const ARITHMETIC_OVERFLOW: &str = "ARITHMETIC_OVERFLOW";
     pub const ROUTE_NO_LENGTH: &str = "ROUTE_NO_LENGTH";
     pub const STOCK_CATALOG_INVALID: &str = "STOCK_CATALOG_INVALID";
+    pub const STOCK_JOINED: &str = "STOCK_JOINED";
+    pub const TOTAL_OVERFLOW: &str = "TOTAL_OVERFLOW";
 }
 
 /// Deterministic route calculation.
@@ -532,8 +555,11 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
             ),
             Some(cat) => {
                 let SelectionPolicy::SmallestAtLeastRequired = input.policy;
-                let usable = cat.lengths.iter().copied().filter(|l| l.um() > 0);
-                match usable.filter(|l| *l >= required).min() {
+                let mut usable: Vec<Length> =
+                    cat.lengths.iter().copied().filter(|l| l.um() > 0).collect();
+                usable.sort_unstable_by(|a, b| b.cmp(a));
+                usable.dedup();
+                match usable.iter().copied().filter(|l| *l >= required).min() {
                     Some(length) => {
                         stock = StockSelection::Selected {
                             length,
@@ -541,14 +567,46 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
                         }
                     }
                     // An all-invalid catalog is already reported above.
-                    None if !cat.lengths.iter().any(|l| l.um() > 0) => {}
-                    None => push(
-                        &mut findings,
-                        Severity::Error,
-                        codes::STOCK_EXCEEDS_MAX,
-                        &cat.revision,
-                        "required length exceeds the longest catalog stock length".into(),
-                    ),
+                    None if usable.is_empty() => {}
+                    None => match join_fewest(&usable, required) {
+                        Join::Pieces(pieces) => {
+                            let list: Vec<String> =
+                                pieces.iter().map(|p| p.um().to_string()).collect();
+                            push(
+                                &mut findings,
+                                Severity::Warning,
+                                codes::STOCK_JOINED,
+                                &cat.revision,
+                                format!(
+                                    "no single stock length fits; joined {} cables of {} um ({} joint{}); required length unchanged",
+                                    pieces.len(),
+                                    list.join(" + "),
+                                    pieces.len() - 1,
+                                    if pieces.len() == 2 { "" } else { "s" },
+                                ),
+                            );
+                            stock = StockSelection::Joined {
+                                pieces,
+                                catalog_revision: cat.revision.clone(),
+                            };
+                        }
+                        Join::TooMany => push(
+                            &mut findings,
+                            Severity::Error,
+                            codes::STOCK_EXCEEDS_MAX,
+                            &cat.revision,
+                            format!(
+                                "required length needs more than {MAX_JOINED_PIECES} cables of the longest catalog stock length"
+                            ),
+                        ),
+                        Join::Overflow => push(
+                            &mut findings,
+                            Severity::Error,
+                            codes::TOTAL_OVERFLOW,
+                            &cat.revision,
+                            "joined stock total exceeds the exact limit".into(),
+                        ),
+                    },
                 }
             }
         }
@@ -563,6 +621,101 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
         required_length,
         stock,
         findings,
+    }
+}
+
+enum Join {
+    Pieces(Vec<Length>),
+    TooMany,
+    Overflow,
+}
+
+/// ADR-0003. `usable` is positive, distinct, sorted longest first, non-empty,
+/// and its longest is below `required`. Finds the fewest pieces k with
+/// `k * longest >= required`, then the k-piece multiset with the smallest sum
+/// that reaches `required`; ties go to the lexicographically longest list
+/// (longest first). All sums are checked integer micrometres.
+fn join_fewest(usable: &[Length], required: Length) -> Join {
+    let max = usable[0].um();
+    // ceil(required / max) without overflow; required > max > 0 here.
+    let k = ((required.um() - 1) / max + 1) as usize;
+    if k > MAX_JOINED_PIECES {
+        return Join::TooMany;
+    }
+    let min = usable[usable.len() - 1].um();
+    let mut best: Option<(i64, Vec<Length>)> = None;
+    let mut overflow = false;
+    let mut current: Vec<Length> = Vec::with_capacity(k);
+    #[allow(clippy::too_many_arguments)]
+    fn dfs(
+        usable: &[Length],
+        start: usize,
+        k: usize,
+        sum: i64,
+        required: i64,
+        max: i64,
+        min: i64,
+        current: &mut Vec<Length>,
+        best: &mut Option<(i64, Vec<Length>)>,
+        overflow: &mut bool,
+    ) {
+        let left = (k - current.len()) as i64;
+        if left == 0 {
+            if sum >= required {
+                let better = match best {
+                    None => true,
+                    Some((bs, bp)) => sum < *bs || (sum == *bs && *current > *bp),
+                };
+                if better {
+                    *best = Some((sum, current.clone()));
+                }
+            }
+            return;
+        }
+        // Even the longest remaining pieces cannot reach the requirement.
+        let top_piece = max.min(usable[start].um());
+        match top_piece.checked_mul(left).and_then(|r| sum.checked_add(r)) {
+            Some(top) if top < required => return,
+            Some(_) => {}
+            None => {}
+        }
+        // Even the shortest remaining pieces already exceed the best sum.
+        if let (Some((bs, _)), Some(low)) = (
+            best.as_ref(),
+            min.checked_mul(left).and_then(|r| sum.checked_add(r)),
+        ) && low > *bs
+        {
+            return;
+        }
+        for i in start..usable.len() {
+            let Some(next) = sum.checked_add(usable[i].um()) else {
+                *overflow = true;
+                continue;
+            };
+            current.push(usable[i]);
+            dfs(
+                usable, i, k, next, required, max, min, current, best, overflow,
+            );
+            current.pop();
+        }
+    }
+    dfs(
+        usable,
+        0,
+        k,
+        0,
+        required.um(),
+        max,
+        min,
+        &mut current,
+        &mut best,
+        &mut overflow,
+    );
+    match best {
+        Some((_, pieces)) => Join::Pieces(pieces),
+        None if overflow => Join::Overflow,
+        // k * longest >= required, so the all-longest multiset always exists.
+        None => Join::TooMany,
     }
 }
 

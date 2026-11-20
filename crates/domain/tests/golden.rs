@@ -77,7 +77,7 @@ fn has(r: &CalculationResult, code: &str, sev: Severity) -> bool {
 fn selected(r: &CalculationResult) -> Option<i64> {
     match &r.stock {
         StockSelection::Selected { length, .. } => Some(length.um()),
-        StockSelection::Unresolved => None,
+        StockSelection::Joined { .. } | StockSelection::Unresolved => None,
     }
 }
 
@@ -227,9 +227,11 @@ fn empty_catalog_counts_as_missing() {
 
 #[test]
 fn required_above_catalog_max_is_an_error() {
-    let rt = route(vec![seg("S1", 50 * M + 1)]);
+    // ADR-0003: up to 8 x max the engine joins; above that it stays an error.
+    // Catalog max is 50 m, so 8 x 50 m = 400 m; 400 m + 1 um needs 9 pieces.
+    let rt = route(vec![seg("S1", 400 * M + 1)]);
     let r = run(&rt, &[], Some(&catalog()));
-    assert_eq!(r.required_length, Some(Length::from_um(50 * M + 1)));
+    assert_eq!(r.required_length, Some(Length::from_um(400 * M + 1)));
     assert_eq!(r.stock, StockSelection::Unresolved);
     assert!(has(&r, codes::STOCK_EXCEEDS_MAX, Severity::Error));
     assert!(!r.is_resolved());
@@ -543,4 +545,210 @@ fn fully_measured_route_has_no_unresolved_segments() {
     let (rt, rules) = plan_example();
     let cat = catalog();
     assert!(run(&rt, &rules, Some(&cat)).unresolved_segments.is_empty());
+}
+
+// ---- ADR-0003: joining stock cables (synthetic catalogs in feet) ----------
+
+const FT: i64 = 304_800;
+
+fn ft_catalog(rev: &str, feet: &[i64]) -> StockCatalog {
+    StockCatalog {
+        revision: rev.into(),
+        lengths: feet.iter().map(|f| Length::from_um(f * FT)).collect(),
+    }
+}
+
+fn pieces(r: &CalculationResult) -> Option<Vec<i64>> {
+    match &r.stock {
+        StockSelection::Joined { pieces, .. } => Some(pieces.iter().map(|p| p.um() / FT).collect()),
+        _ => None,
+    }
+}
+
+// 40 m = 40_000_000 um = 131.2 ft (131' 2 13/16").
+const FORTY_M: i64 = 40_000_000;
+
+#[test]
+fn join_single_stock_that_fits_is_unchanged() {
+    // XLR3 {10,25,50,100}, required 40 ft: 50 ft is the smallest >= 40 ft.
+    let cat = ft_catalog("XLR3-R1", &[10, 25, 50, 100]);
+    let r = run(&route(vec![seg("S", 40 * FT)]), &[], Some(&cat));
+    assert_eq!(
+        r.stock,
+        StockSelection::Selected {
+            length: Length::from_um(50 * FT),
+            catalog_revision: "XLR3-R1".into()
+        }
+    );
+    assert!(!has(&r, codes::STOCK_JOINED, Severity::Warning));
+    assert!(r.is_resolved());
+}
+
+#[test]
+fn join_fewest_pieces_with_least_excess() {
+    // required 40_000_000 um = 131.2 ft; max = 100 ft, so k = ceil(131.2/100) = 2.
+    // Pairs >= 131.2: 100+50 = 150, 100+100 = 200. 100+25 = 125 < 131.2.
+    // Smallest sum = 150 -> [100, 50], 1 joint.
+    let cat = ft_catalog("XLR3-R1", &[10, 25, 50, 100]);
+    let r = run(&route(vec![seg("S", FORTY_M)]), &[], Some(&cat));
+    assert_eq!(pieces(&r), Some(vec![100, 50]));
+    assert!(r.is_resolved());
+}
+
+#[test]
+fn join_tie_prefers_fewer_short_pieces() {
+    // catalog {50,75,100}, required 140 ft; max 100, k = 2.
+    // Sums >= 140: 75+75 = 150, 100+50 = 150, 100+75 = 175, 100+100 = 200.
+    // Smallest = 150 twice. Longest-first lexicographic: [100,50] > [75,75].
+    let cat = ft_catalog("T", &[50, 75, 100]);
+    let r = run(&route(vec![seg("S", 140 * FT)]), &[], Some(&cat));
+    assert_eq!(pieces(&r), Some(vec![100, 50]));
+}
+
+#[test]
+fn join_exactly_k_times_max() {
+    // catalog {100}, required 200 ft: k = 2, only 100+100 = 200 >= 200.
+    let cat = ft_catalog("T", &[100]);
+    let r = run(&route(vec![seg("S", 200 * FT)]), &[], Some(&cat));
+    assert_eq!(pieces(&r), Some(vec![100, 100]));
+    // One micrometre more needs k = 3: [100,100,100].
+    let r = run(&route(vec![seg("S", 200 * FT + 1)]), &[], Some(&cat));
+    assert_eq!(pieces(&r), Some(vec![100, 100, 100]));
+}
+
+#[test]
+fn join_cap_is_eight_pieces() {
+    // catalog {100}: 800 ft needs exactly 8 pieces (allowed); 800 ft + 1 um needs 9.
+    let cat = ft_catalog("T", &[100]);
+    let r = run(&route(vec![seg("S", 800 * FT)]), &[], Some(&cat));
+    assert_eq!(pieces(&r), Some(vec![100; 8]));
+    let r = run(&route(vec![seg("S", 800 * FT + 1)]), &[], Some(&cat));
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(has(&r, codes::STOCK_EXCEEDS_MAX, Severity::Error));
+    assert!(!has(&r, codes::STOCK_JOINED, Severity::Warning));
+    assert!(!r.is_resolved());
+}
+
+#[test]
+fn join_never_panics_near_i64_max() {
+    // A huge stock length that fits: a single piece, no arithmetic on it.
+    let huge = StockCatalog {
+        revision: "H".into(),
+        lengths: vec![Length::from_um(i64::MAX)],
+    };
+    let r = run(&route(vec![seg("S", FT)]), &[], Some(&huge));
+    assert!(matches!(r.stock, StockSelection::Selected { .. }));
+    // Required at the exact cap with 1 um stock: k would be 2^53 > 8.
+    let tiny = StockCatalog {
+        revision: "T".into(),
+        lengths: vec![Length::from_um(1)],
+    };
+    let r = run(&route(vec![seg("S", MAX_EXACT_UM)]), &[], Some(&tiny));
+    assert_eq!(r.stock, StockSelection::Unresolved);
+    assert!(has(&r, codes::STOCK_EXCEEDS_MAX, Severity::Error));
+    // Required at the exact cap, stock 2^52 + big: sums stay exact, no wrap.
+    let half = StockCatalog {
+        revision: "HALF".into(),
+        lengths: vec![Length::from_um(MAX_EXACT_UM / 2), Length::from_um(i64::MAX)],
+    };
+    let r = run(&route(vec![seg("S", MAX_EXACT_UM)]), &[], Some(&half));
+    assert!(matches!(r.stock, StockSelection::Selected { .. }));
+    let half = StockCatalog {
+        revision: "HALF".into(),
+        lengths: vec![Length::from_um(MAX_EXACT_UM / 2)],
+    };
+    let r = run(&route(vec![seg("S", MAX_EXACT_UM)]), &[], Some(&half));
+    assert_eq!(
+        r.stock,
+        StockSelection::Joined {
+            pieces: vec![Length::from_um(MAX_EXACT_UM / 2); 2],
+            catalog_revision: "HALF".into()
+        }
+    );
+}
+
+#[test]
+fn join_is_deterministic() {
+    let cat = ft_catalog("XLR3-R1", &[100, 10, 50, 25, 50]);
+    let rt = route(vec![seg("S", FORTY_M)]);
+    let a = run(&rt, &[], Some(&cat));
+    let b = run(&rt, &[], Some(&cat));
+    assert_eq!(a, b);
+    // The order of the catalog does not change the answer.
+    let cat2 = ft_catalog("XLR3-R1", &[10, 25, 50, 100]);
+    assert_eq!(a.stock, run(&rt, &[], Some(&cat2)).stock);
+}
+
+#[test]
+fn join_ignores_invalid_catalog_lengths() {
+    // Zero and negative lengths are ignored (and reported), as before.
+    let cat = StockCatalog {
+        revision: "BAD".into(),
+        lengths: vec![
+            Length::ZERO,
+            Length::from_um(-50 * FT),
+            Length::from_um(100 * FT),
+            Length::from_um(50 * FT),
+        ],
+    };
+    let r = run(&route(vec![seg("S", FORTY_M)]), &[], Some(&cat));
+    assert_eq!(pieces(&r), Some(vec![100, 50]));
+    assert!(has(&r, codes::STOCK_CATALOG_INVALID, Severity::Error));
+}
+
+#[test]
+fn join_warns_and_leaves_required_unchanged() {
+    let cat = ft_catalog("XLR3-R1", &[10, 25, 50, 100]);
+    let r = run(&route(vec![seg("S", FORTY_M)]), &[], Some(&cat));
+    assert_eq!(r.required_length, Some(Length::from_um(FORTY_M)));
+    assert_eq!(r.measured_path, Some(Length::from_um(FORTY_M)));
+    let f = r
+        .findings
+        .iter()
+        .find(|f| f.code == codes::STOCK_JOINED)
+        .expect("STOCK_JOINED");
+    assert_eq!(f.severity, Severity::Warning);
+    assert_eq!(f.subject, "XLR3-R1");
+    assert!(f.message.contains("30480000") && f.message.contains("15240000"));
+    assert!(f.message.contains("1 joint"), "{}", f.message);
+    assert!(r.is_resolved());
+    assert_eq!(
+        r.stock,
+        StockSelection::Joined {
+            pieces: vec![Length::from_um(100 * FT), Length::from_um(50 * FT)],
+            catalog_revision: "XLR3-R1".into()
+        }
+    );
+}
+
+#[test]
+fn join_summary_counts_each_piece_and_margin() {
+    let cat = ft_catalog("XLR3-R1", &[10, 25, 50, 100]);
+    let rt = route(vec![seg("S", FORTY_M)]);
+    let results = [run(&rt, &[], Some(&cat))];
+    let s = summarize(&results);
+    assert_eq!(s.resolved_count, 1);
+    assert_eq!(
+        s.stock,
+        vec![
+            StockLine {
+                catalog_revision: "XLR3-R1".into(),
+                length: Length::from_um(50 * FT),
+                count: 1
+            },
+            StockLine {
+                catalog_revision: "XLR3-R1".into(),
+                length: Length::from_um(100 * FT),
+                count: 1
+            },
+        ]
+    );
+    // margin = 150 ft - 40_000_000 um = 45_720_000 - 40_000_000 = 5_720_000 um.
+    assert_eq!(
+        s.margins,
+        vec![RouteMargin {
+            route_id: "R-001".into(),
+            margin: Length::from_um(5_720_000)
+        }]
+    );
 }

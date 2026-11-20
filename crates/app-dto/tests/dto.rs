@@ -254,3 +254,20 @@ fn missing_length_keys_are_a_deserialize_error_but_null_is_fine() {
     v.as_object_mut().unwrap().remove("unresolved_segments");
     assert!(serde_json::from_value::<CalculationResultDto>(v).is_err());
 }
+
+#[test]
+fn joined_stock_is_tagged_like_selected() {
+    let s = cablepath_app_dto::StockSelectionDto::Joined {
+        pieces_um: vec![30_480_000, 15_240_000],
+        catalog_revision: "CAT".into(),
+    };
+    let v = serde_json::to_value(&s).unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({"type": "Joined", "pieces_um": [30_480_000, 15_240_000], "catalog_revision": "CAT"})
+    );
+    assert_eq!(
+        serde_json::from_value::<cablepath_app_dto::StockSelectionDto>(v).unwrap(),
+        s
+    );
+}

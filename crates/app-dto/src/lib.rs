@@ -161,6 +161,11 @@ pub enum StockSelectionDto {
         length_um: i64,
         catalog_revision: String,
     },
+    /// ADR-0003: joined stock cables, longest first.
+    Joined {
+        pieces_um: Vec<i64>,
+        catalog_revision: String,
+    },
     Unresolved,
 }
 
@@ -251,6 +256,13 @@ impl From<&d::StockSelection> for StockSelectionDto {
                 catalog_revision,
             } => StockSelectionDto::Selected {
                 length_um: length.um(),
+                catalog_revision: catalog_revision.clone(),
+            },
+            d::StockSelection::Joined {
+                pieces,
+                catalog_revision,
+            } => StockSelectionDto::Joined {
+                pieces_um: pieces.iter().map(|p| p.um()).collect(),
                 catalog_revision: catalog_revision.clone(),
             },
             d::StockSelection::Unresolved => StockSelectionDto::Unresolved,
