@@ -300,6 +300,8 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         cable_type: None,
         connector: None,
         notes: String::new(),
+        traced: true,
+        sheet_length: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -438,6 +440,8 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 cable_type: None,
                 connector: None,
                 notes: String::new(),
+                traced: true,
+                sheet_length: None,
             })
             .collect(),
         results: result_ids

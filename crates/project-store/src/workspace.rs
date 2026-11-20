@@ -25,12 +25,43 @@ pub struct SlackRecord {
     pub policy: SlackPolicy,
 }
 
+/// A cable line from the imported pull sheet (text as on the sheet; the
+/// length cell is evidence only).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlannedRecord {
+    pub cable_id: String,
+    pub from: String,
+    pub to: String,
+    pub cable_type: String,
+    pub length_raw: String,
+    pub notes: String,
+    pub sheet_row: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceRecord {
     pub drawing_source_id: Option<String>,
     pub inventory_source_id: Option<String>,
+    pub pullsheet_source_id: Option<String>,
+    /// Next `C-nnn` number; never goes down.
+    pub next_route_number: u32,
     pub routes: Vec<TracedRecord>,
+    pub planned: Vec<PlannedRecord>,
     pub slack: Vec<SlackRecord>,
+}
+
+impl Default for WorkspaceRecord {
+    fn default() -> Self {
+        WorkspaceRecord {
+            drawing_source_id: None,
+            inventory_source_id: None,
+            pullsheet_source_id: None,
+            next_route_number: 1,
+            routes: Vec::new(),
+            planned: Vec::new(),
+            slack: Vec::new(),
+        }
+    }
 }
 
 /// Family key in the table: the default policy is stored as "".
@@ -74,9 +105,33 @@ impl ProjectStore {
         let before = self.load_slack()?;
         let tx = self.conn.transaction()?;
         tx.execute(
-            "UPDATE workspace SET drawing_source_id = ?1, inventory_source_id = ?2 WHERE id = 1",
-            params![w.drawing_source_id, w.inventory_source_id],
+            "UPDATE workspace SET drawing_source_id = ?1, inventory_source_id = ?2,
+                 pullsheet_source_id = ?3, next_route_number = ?4 WHERE id = 1",
+            params![
+                w.drawing_source_id,
+                w.inventory_source_id,
+                w.pullsheet_source_id,
+                w.next_route_number.max(1)
+            ],
         )?;
+        tx.execute("DELETE FROM planned_cables", [])?;
+        for (pos, p) in w.planned.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO planned_cables
+                    (position, cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    pos as i64,
+                    p.cable_id,
+                    p.from,
+                    p.to,
+                    p.cable_type,
+                    p.length_raw,
+                    p.notes,
+                    p.sheet_row
+                ],
+            )?;
+        }
         tx.execute("DELETE FROM traced_routes", [])?;
         for (pos, r) in w.routes.iter().enumerate() {
             tx.execute(
@@ -154,11 +209,31 @@ impl ProjectStore {
 
     /// The saved workspace (empty for a new project).
     pub fn load_workspace(&self) -> Result<WorkspaceRecord, StoreError> {
-        let (drawing_source_id, inventory_source_id) = self.conn.query_row(
-            "SELECT drawing_source_id, inventory_source_id FROM workspace WHERE id = 1",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
+        let (drawing_source_id, inventory_source_id, pullsheet_source_id, next_route_number) =
+            self.conn.query_row(
+                "SELECT drawing_source_id, inventory_source_id, pullsheet_source_id,
+                        next_route_number FROM workspace WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )?;
+        let planned = {
+            let mut stmt = self.conn.prepare(
+                "SELECT cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row
+                 FROM planned_cables ORDER BY position",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok(PlannedRecord {
+                    cable_id: row.get(0)?,
+                    from: row.get(1)?,
+                    to: row.get(2)?,
+                    cable_type: row.get(3)?,
+                    length_raw: row.get(4)?,
+                    notes: row.get(5)?,
+                    sheet_row: row.get(6)?,
+                })
+            })?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
         let mut routes = {
             let mut stmt = self.conn.prepare(
                 "SELECT position, route_id, cable_type, notes FROM traced_routes ORDER BY position",
@@ -187,9 +262,25 @@ impl ProjectStore {
         Ok(WorkspaceRecord {
             drawing_source_id,
             inventory_source_id,
+            pullsheet_source_id,
+            next_route_number,
             routes: routes.into_iter().map(|(_, r)| r).collect(),
+            planned,
             slack: self.load_slack()?,
         })
+    }
+
+    /// Highest slack revision ever recorded per family (removed ones too),
+    /// so a re-added policy never reuses a revision number.
+    pub fn slack_revision_marks(&self) -> Result<Vec<(Option<String>, u32)>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT family, MAX(revision) FROM slack_policy_history GROUP BY family ORDER BY family",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let family: String = row.get(0)?;
+            Ok(((!family.is_empty()).then_some(family), row.get(1)?))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Number of slack policy history rows (audit; for tests and display).

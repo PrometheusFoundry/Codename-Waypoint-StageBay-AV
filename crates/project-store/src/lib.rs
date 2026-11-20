@@ -178,7 +178,7 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (
         5,
-        "drawing workspace: traced routes, cable types, notes, slack policies",
+        "drawing workspace: traced routes, cable types, notes, slack policies, pull sheet",
         // Traced routes keep the operator's picks (snap ids), not geometry:
         // they are re-traced from the registered drawing on open, so a
         // changed drawing can never feed stale lengths. Slack policy changes
@@ -187,7 +187,20 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     CREATE TABLE workspace (
         id                  INTEGER PRIMARY KEY CHECK (id = 1),
         drawing_source_id   TEXT REFERENCES source_files(id),
-        inventory_source_id TEXT REFERENCES source_files(id)
+        inventory_source_id TEXT REFERENCES source_files(id),
+        pullsheet_source_id TEXT REFERENCES source_files(id),
+        -- High-water mark for C-nnn ids: a deleted id is never reused.
+        next_route_number   INTEGER NOT NULL DEFAULT 1 CHECK (next_route_number >= 1)
+    ) STRICT;
+    CREATE TABLE planned_cables (
+        position   INTEGER PRIMARY KEY,
+        cable_id   TEXT NOT NULL UNIQUE,
+        from_tag   TEXT NOT NULL,
+        to_tag     TEXT NOT NULL,
+        cable_type TEXT NOT NULL,
+        length_raw TEXT NOT NULL,
+        notes      TEXT NOT NULL,
+        sheet_row  INTEGER NOT NULL
     ) STRICT;
     INSERT INTO workspace (id) VALUES (1);
     CREATE TABLE traced_routes (
@@ -203,7 +216,7 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         PRIMARY KEY (route_position, position)
     ) STRICT;
     CREATE TABLE slack_policies (
-        family        TEXT NOT NULL PRIMARY KEY,
+        family        TEXT NOT NULL PRIMARY KEY CHECK (family <> '' OR id = 'SLK-DEFAUT'),
         id            TEXT NOT NULL,
         name          TEXT NOT NULL,
         percent_bp    INTEGER NOT NULL,
@@ -333,7 +346,7 @@ pub struct ProjectStore {
 mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
-pub use workspace::{SlackRecord, TracedRecord, WorkspaceRecord};
+pub use workspace::{PlannedRecord, SlackRecord, TracedRecord, WorkspaceRecord};
 
 fn db_path(dir: &Path) -> PathBuf {
     dir.join("data").join("project.sqlite")

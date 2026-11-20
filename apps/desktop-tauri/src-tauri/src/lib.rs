@@ -8,9 +8,9 @@ use cablepath_app_core::{
     save_synthetic_demo as core_save_demo, snapshot,
 };
 use cablepath_app_dto::{
-    CalculationResultDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
-    InventoryStatusDto, PlanStateDto, ProjectSnapshotDto, RouteSummary, SlackPolicyInputDto,
-    WorkspaceStateDto,
+    CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
+    InventoryStatusDto, PlanStateDto, ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary,
+    SlackPolicyInputDto, WorkspaceStateDto,
 };
 use std::path::Path;
 use std::sync::Mutex;
@@ -345,12 +345,13 @@ fn ws_remove_slack(
 }
 
 /// UTC `YYYY-MM-DDThh:mm:ssZ` from the system clock (the export crate
-/// reads no clock; this is the only place the time comes from).
-fn utc_now() -> String {
+/// reads no clock; this is the only place the time comes from). A clock
+/// before 1970 is an error, never a 1970 stamp.
+fn utc_now() -> Result<String, AppError> {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+        .map_err(|_| AppError::Export("horloge système invalide : export refusé".into()))?;
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719_468;
@@ -362,12 +363,12 @@ fn utc_now() -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!(
+    Ok(format!(
         "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
         rem / 3_600,
         rem % 3_600 / 60,
         rem % 60
-    )
+    ))
 }
 
 #[tauri::command]
@@ -375,8 +376,42 @@ fn ws_export(
     format: ExportFormatDto,
     ws: State<'_, Workspace>,
 ) -> Result<ExportResultDto, AppError> {
-    let at = utc_now();
+    let at = utc_now()?;
     with_ws(&ws, |w| w.export(format, &at))
+}
+
+#[tauri::command]
+fn ws_trace_planned(
+    cable_id: String,
+    picks: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.trace_planned(&cable_id, &picks))
+}
+
+/// Stage a pull sheet CSV; `mapping` null maps columns from the headers.
+#[tauri::command]
+fn ws_preview_pullsheet(
+    path: String,
+    mapping: Option<ColumnMappingDto>,
+    ws: State<'_, Workspace>,
+) -> Result<PullSheetPreviewDto, AppError> {
+    with_ws(&ws, |w| {
+        w.preview_pullsheet(Path::new(path.trim()), mapping.as_ref())
+    })
+}
+
+#[tauri::command]
+fn ws_apply_pullsheet(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.apply_pullsheet())
+}
+
+#[tauri::command]
+fn ws_cancel_pullsheet(ws: State<'_, Workspace>) -> Result<(), AppError> {
+    with_ws(&ws, |w| {
+        w.cancel_pullsheet();
+        Ok(())
+    })
 }
 
 pub fn run() {
@@ -420,7 +455,11 @@ pub fn run() {
             ws_cancel_inventory,
             ws_set_slack,
             ws_remove_slack,
-            ws_export
+            ws_export,
+            ws_trace_planned,
+            ws_preview_pullsheet,
+            ws_apply_pullsheet,
+            ws_cancel_pullsheet
         ])
         .run(tauri::generate_context!())
         .expect("error while running the CablePath AV desktop shell");
@@ -430,7 +469,7 @@ pub fn run() {
 mod tests {
     #[test]
     fn utc_now_is_iso_seconds() {
-        let t = super::utc_now();
+        let t = super::utc_now().unwrap();
         assert_eq!(t.len(), 20, "{t}");
         assert!(
             t.ends_with('Z') && &t[4..5] == "-" && &t[10..11] == "T",

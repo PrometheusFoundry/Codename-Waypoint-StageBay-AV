@@ -340,6 +340,8 @@ impl ProjectSource for PlanSession {
                         .map(|f| f.connector.to_string())
                 }),
                 notes: notes.clone(),
+                traced: true,
+                sheet_length: None,
             })
             .collect()
     }

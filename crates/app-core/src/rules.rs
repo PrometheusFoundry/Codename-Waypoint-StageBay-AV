@@ -11,6 +11,9 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SlackSettings {
     policies: BTreeMap<Option<String>, SlackPolicy>,
+    /// Highest revision ever used per family, removed policies included, so
+    /// a re-added policy never reuses a revision number (CRITIC DT-022 #1).
+    marks: BTreeMap<Option<String>, u32>,
 }
 
 fn policy_id(family: Option<&str>) -> String {
@@ -82,7 +85,14 @@ impl SlackSettings {
             _ => Approval::Pending,
         };
         let key = family.map(str::to_string);
-        let revision = self.policies.get(&key).map_or(1, |p| p.revision + 1);
+        let revision = self
+            .policies
+            .get(&key)
+            .map(|p| p.revision)
+            .max(self.marks.get(&key).copied())
+            .unwrap_or(0)
+            + 1;
+        self.marks.insert(key.clone(), revision);
         let policy = SlackPolicy {
             id: policy_id(family),
             name: policy_name(family),
@@ -109,7 +119,15 @@ impl SlackSettings {
 
     /// Restore stored policies as they were saved (revision kept).
     pub fn restore(&mut self, family: Option<String>, policy: SlackPolicy) {
+        let mark = self.marks.entry(family.clone()).or_default();
+        *mark = (*mark).max(policy.revision);
         self.policies.insert(family, policy);
+    }
+
+    /// Restore the highest revision recorded for a family (from history).
+    pub fn restore_mark(&mut self, family: Option<String>, revision: u32) {
+        let mark = self.marks.entry(family).or_default();
+        *mark = (*mark).max(revision);
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Option<String>, &SlackPolicy)> {

@@ -12,6 +12,7 @@ cablepath-app-dto = { path = "../app-dto" }
 cablepath-inventory = { path = "../inventory" }
 cablepath-project-store = { path = "../project-store" }
 cablepath-export = { path = "../export" }
+cablepath-pullsheet = { path = "../pullsheet" }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]

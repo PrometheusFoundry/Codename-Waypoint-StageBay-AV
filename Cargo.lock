@@ -295,6 +295,7 @@ dependencies = [
  "cablepath-export",
  "cablepath-inventory",
  "cablepath-project-store",
+ "cablepath-pullsheet",
  "serde",
  "serde_json",
 ]
@@ -373,6 +374,13 @@ dependencies = [
  "cablepath-app-core",
  "cablepath-domain",
  "rusqlite",
+ "sha2",
+]
+
+[[package]]
+name = "cablepath-pullsheet"
+version = "0.1.0"
+dependencies = [
  "sha2",
 ]
 

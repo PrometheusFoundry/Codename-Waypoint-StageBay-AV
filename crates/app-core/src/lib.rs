@@ -213,6 +213,8 @@ impl ProjectSource for SyntheticProject {
                 cable_type: None,
                 connector: None,
                 notes: String::new(),
+                traced: true,
+                sheet_length: None,
             })
             .collect()
     }
@@ -358,6 +360,8 @@ impl ProjectSource for StoreProject {
                 cable_type: None,
                 connector: None,
                 notes: String::new(),
+                traced: true,
+                sheet_length: None,
             })
             .collect()
     }
