@@ -644,17 +644,14 @@ pub fn calculate(input: &CalculationInput<'_>) -> CalculationResult {
                         }
                     }
                     (None, Some(lengths)) => {
-                        let shown: Vec<String> =
-                            lengths.iter().map(|l| format!("{} um", l.um())).collect();
                         push(
                             &mut findings,
                             Severity::Warning,
                             codes::STOCK_JOINED,
                             &route.id,
                             format!(
-                                "{} cables joined end to end ({}); {} coupler(s) needed",
+                                "{} cables joined end to end (see stock); {} coupler(s) needed",
                                 lengths.len(),
-                                shown.join(" + "),
                                 lengths.len() - 1
                             ),
                         );

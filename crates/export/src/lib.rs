@@ -66,7 +66,7 @@ impl std::fmt::Display for ExportError {
 impl std::error::Error for ExportError {}
 
 /// French column headers of the cable list, in order (CSV and XLSX sheet 1).
-pub(crate) const HEADERS: [&str; 16] = [
+pub(crate) const HEADERS: [&str; 18] = [
     "Câble",
     "De",
     "À",
@@ -83,6 +83,8 @@ pub(crate) const HEADERS: [&str; 16] = [
     "Segments non mesurés",
     "Constats",
     "Moteur",
+    "Notes",
+    "Longueur feuille (preuve seulement)",
 ];
 
 pub(crate) const STATUS_RESOLVED: &str = "RÉSOLU";
@@ -185,6 +187,8 @@ pub(crate) struct CableRow {
     pub unmeasured: String,
     pub findings: String,
     pub engine: String,
+    pub notes: String,
+    pub sheet_length: String,
 }
 
 fn cable_row(route: &RouteSummary, r: &CalculationResultDto) -> CableRow {
@@ -205,6 +209,8 @@ fn cable_row(route: &RouteSummary, r: &CalculationResultDto) -> CableRow {
         unmeasured: unmeasured_text(r),
         findings: findings_text(r),
         engine: r.engine_version.clone(),
+        notes: route.notes.clone(),
+        sheet_length: route.sheet_length.clone().unwrap_or_default(),
     }
 }
 

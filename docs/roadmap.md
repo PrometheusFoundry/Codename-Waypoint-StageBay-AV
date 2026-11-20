@@ -79,7 +79,7 @@ Exit: golden scenarios reproduce exact results; rule changes create revisions an
 | M1.0 | Pure domain core: integer µm lengths, units, segments, slack/vertical/service-loop/allowance rules, stock selection, findings, provenance | M0.5 | VERIFIED | DT-007, DT-008; 29 tests |
 | M1.0a | DTO crate, Leptos screen, Tauri shell on synthetic data | M1.0 | VERIFIED (Windows build) | DT-011..DT-014; 84d4ece CSP fix |
 | M1.1 | Close PR #1: re-verify DT-017, fmt/clippy, live window check, decide M2 (2^53 sum cap), merge | M1.0a | AWAITING USER APPROVAL | Decision on M2 and the merge are Mubeen's |
-| M1.2 | Project store: SQLite + migrations, project folder layout, versioned save/load with nothing lost | M1.1 | PROPOSED | Next milestone per takeover brief item 6 |
+| M1.2 | Project store: SQLite + migrations, project folder layout, versioned save/load with nothing lost | M1.1 | PARTIALLY VERIFIED | Migration 5 workspace: save/reopen proven in tests + Linux Tauri E2E (PR #21, 2026-11-20) |
 | M1.3 | Source registration: SHA-256 of originals, copy/link policy, originals never modified | M1.2 | PARTIALLY VERIFIED | Store + app layer, 12 tests (2026-11-17); Tauri command and UI panel not built; Windows run NOT RUN |
 | M1.4 | Entities beyond routes: equipment, ports/signals, connections, cable specs, versioned cable catalog | M1.2 | PROPOSED | |
 | M1.5 | Immutable takeoff revisions, audit events, ReviewChange history | M1.2 | PROPOSED | |
@@ -93,7 +93,7 @@ Exit: representative local imports work; failures are visible; re-import creates
 
 | ID | Deliverable | Depends on | Status | Evidence / note |
 |---|---|---|---|---|
-| M2.1 | CSV/XLSX pull-sheet import: staging, column-mapping preview, raw values + cell refs | M1.3 | PROPOSED | `csv`, `calamine` are candidates |
+| M2.1 | CSV/XLSX pull-sheet import: staging, column-mapping preview, raw values + cell refs | M1.3 | PARTIALLY VERIFIED | CSV pull sheet (comma/semicolon/tab, UTF-8/CP1252), mapping preview + diff (PR #21); XLSX sheet import not done |
 | M2.2 | Re-import diff and transactional, repeatable import runs | M2.1, M1.5 | PROPOSED | |
 | M2.3 | DXF adapter in the app (layers, blocks, attributes, polylines, `$INSUNITS`, handles) on synthetic fixtures | M0.4, M1.3 | PARTIALLY VERIFIED | `crates/cad` + plan view and path tracing in the browser demo (2026-11-17); Tauri import command, layer mapping and bulge arcs not built |
 | M2.4 | DXF acceptance on a real authorised drawing | M2.3, B1 | BLOCKED | |
@@ -110,7 +110,7 @@ Exit: users can create a route and explain every length contribution.
 |---|---|---|---|
 | M3.1 | Plan rendering with equipment and route overlays | M2.3 | PROPOSED |
 | M3.2 | Waypoint/segment editing, endpoint assignment | M3.1 | PROPOSED |
-| M3.3 | Rule editor: vertical transitions, slack, service loops, stock-length policy, with approver and date | M1.4 | PROPOSED |
+| M3.3 | Rule editor: vertical transitions, slack, service loops, stock-length policy, with approver and date | M1.4 | PARTIALLY VERIFIED |
 | M3.4 | Evidence viewer: segment ↔ drawing entity ↔ source file | M3.1 | PROPOSED |
 | M3.5 | PDF calibration against a known dimension, residual shown | M0.9 | PROPOSED |
 
@@ -121,7 +121,7 @@ Exit: a user can resolve a project, approve a frozen revision and inspect its au
 
 | ID | Deliverable | Depends on | Status |
 |---|---|---|---|
-| M4.1 | Cable list: generate lines, edit, filter, sort, safe bulk actions | M1.4, M3.3 | PROPOSED |
+| M4.1 | Cable list: generate lines, edit, filter, sort, safe bulk actions | M1.4, M3.3 | PARTIALLY VERIFIED |
 | M4.2 | Validation dispositions: errors block approval, warnings need a reason | M4.1 | PROPOSED |
 | M4.3 | Approve a frozen revision; audit trail view | M1.5, M4.2 | PROPOSED |
 | M4.4 | Historical list comparison (evidence only, never alters a length) | M2.1, M4.1 | PROPOSED |
@@ -136,9 +136,9 @@ Exit: a clean machine installs and opens a project without network; exports are 
 | M5.1 | Offline build: pin wasm-bindgen 0.2.129 and wasm-opt 131 so trunk downloads nothing | none | PROPOSED | Takeover brief item 4 |
 | M5.2 | NSIS/MSI installers with embedded WebView2 offline installer | M1.0a | PARTIALLY VERIFIED | DT-016 silent install/uninstall pass; MSI, interactive, WebView2 install NOT RUN |
 | M5.3 | Clean, network-disabled machine install and launch | M5.2 | NOT RUN | |
-| M5.4 | CSV export (stable headers, UTF-8) | M4.3 | PROPOSED | |
-| M5.5 | XLSX export (Cable List, Route Breakdown, Validation, Sources) | M4.3 | PROPOSED | |
-| M5.6 | PDF export: cable list + route sheets, draft/approved label | M4.3, M3.1 | PROPOSED | |
+| M5.4 | CSV export (stable headers, UTF-8) | M4.3 | PARTIALLY VERIFIED | crates/export CSV (PR #21); Excel open on PC NOT RUN |
+| M5.5 | XLSX export (Cable List, Route Breakdown, Validation, Sources) | M4.3 | PARTIALLY VERIFIED | 5-sheet XLSX (PR #21); Excel open on PC NOT RUN |
+| M5.6 | PDF export: cable list + route sheets, draft/approved label | M4.3, M3.1 | PARTIALLY VERIFIED | Letter landscape PDF with BROUILLON label (PR #21); Acrobat NOT RUN |
 | M5.7 | Code signing and install policy | Q4 | PROPOSED | Open question for Mubeen |
 | M5.8 | Licence review of all bundled dependencies | M5.2 | PROPOSED | |
 | M5.9 | v1.0 acceptance on an authorised representative project | all above, B1 | BLOCKED | |

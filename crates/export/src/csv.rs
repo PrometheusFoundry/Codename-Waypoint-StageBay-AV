@@ -68,6 +68,8 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3]) -> Vec<Cell<'a>> {
         Cell::Text(&r.unmeasured),
         Cell::Text(&r.findings),
         Cell::Text(&r.engine),
+        Cell::Text(&r.notes),
+        Cell::Text(&r.sheet_length),
     ]
 }
 

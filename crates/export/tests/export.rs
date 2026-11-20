@@ -11,7 +11,8 @@ use std::io::Read;
 
 const HEADER: &str = "Câble,De,À,Type de câble,Connecteur,Parcours mesuré (ft-in),\
 Longueur requise (ft-in),Stock choisi (ft-in),Parcours mesuré (µm),Longueur requise (µm),\
-Stock choisi (µm),Révision catalogue,Statut,Segments non mesurés,Constats,Moteur";
+Stock choisi (µm),Révision catalogue,Statut,Segments non mesurés,Constats,Moteur,Notes,\
+Longueur feuille (preuve seulement)";
 
 fn meta() -> ExportMeta {
     ExportMeta {
@@ -294,7 +295,7 @@ fn xlsx_is_a_zip_with_the_five_sheets_in_order() {
     // Frozen header and autofilter on sheet 1.
     let s1 = zip_entry(&bytes, "xl/worksheets/sheet1.xml");
     assert!(s1.contains("state=\"frozen\""));
-    assert!(s1.contains("<autoFilter ref=\"A1:P4\""), "{s1}");
+    assert!(s1.contains("<autoFilter ref=\"A1:R4\""), "{s1}");
     // Creation time comes from meta, not the clock.
     let core = zip_entry(&bytes, "docProps/core.xml");
     assert!(core.contains("2026-11-20T09:30:00Z"), "{core}");

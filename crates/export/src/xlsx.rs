@@ -62,7 +62,7 @@ fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(
     ws.set_name("Liste de câbles").map_err(xe)?;
     let widths = [
         14.0, 14.0, 14.0, 18.0, 14.0, 22.0, 22.0, 20.0, 18.0, 18.0, 16.0, 18.0, 12.0, 20.0, 50.0,
-        14.0,
+        14.0, 30.0, 18.0,
     ];
     header_row(ws, &HEADERS, &widths, bold)?;
     for (i, r) in rows.iter().enumerate() {
@@ -83,6 +83,8 @@ fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(
         write_text(ws, row, 13, &r.unmeasured)?;
         write_text(ws, row, 14, &r.findings)?;
         write_text(ws, row, 15, &r.engine)?;
+        write_text(ws, row, 16, &r.notes)?;
+        write_text(ws, row, 17, &r.sheet_length)?;
     }
     // The autofilter must span the data rows.
     if !rows.is_empty() {
