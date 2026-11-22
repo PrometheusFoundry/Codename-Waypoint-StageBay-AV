@@ -16,8 +16,55 @@ pub const CONCEPT_TIP: &str = "Concept \u{b7} non construit";
 pub fn set_tool(ws: Workspace, picks: RwSignal<Vec<String>>, tool: Tool) {
     if ws.tool.get_untracked() != tool {
         picks.set(Vec::new());
+        ws.calib.set(Vec::new());
     }
     ws.tool.set(tool);
+}
+
+/// Handles for the Calibrate tool, present only with a saved project.
+#[derive(Clone, Copy)]
+pub struct CalibrateCtl {
+    /// (point A, point B, typed distance) sent to `ws_calibrate_drawing`.
+    pub on_apply: Callback<([f64; 2], [f64; 2], String)>,
+    pub measurement: RwSignal<cablepath_app_dto::MeasurementSettingsDto>,
+    pub error: RwSignal<Option<String>>,
+    pub busy: RwSignal<bool>,
+}
+
+/// What a calibration would give, before it is applied: the drawing
+/// distance between the picks and the resulting scale, through the shared
+/// measurement service (the core recomputes it on apply). A bare number
+/// uses the project's input unit.
+pub fn calibration_preview(
+    a: [f64; 2],
+    b: [f64; 2],
+    typed: &str,
+    settings: &cablepath_app_dto::MeasurementSettingsDto,
+) -> Result<String, String> {
+    use cablepath_app_dto::units::measure::{
+        Calibration, LengthFormat, LengthStyle, MeasurementSettings, Rounding,
+    };
+    let s = MeasurementSettings::try_from(settings)?;
+    let known = s.parse(typed).map_err(|e| e.to_string())?;
+    let c =
+        Calibration::from_points((a[0], a[1]), (b[0], b[1]), &known).map_err(|e| e.to_string())?;
+    let per = c.um_per_drawing_unit();
+    let mm = per / 1_000.0;
+    let inch = per / 25_400.0;
+    let shown = s.format(known.length.um());
+    let exact = cablepath_app_dto::units::measure::format_length(
+        known.length.um(),
+        &LengthFormat::METRES_MM
+            .with_style(LengthStyle::Millimetres)
+            .with_decimals(3)
+            .with_rounding(Rounding::Nearest),
+    );
+    Ok(format!(
+        "{:.3} unit\u{e9}s = {} ({}) \u{b7} 1 unit\u{e9} = {mm:.4} mm = {inch:.5} in",
+        c.drawing_distance,
+        shown.marked(),
+        exact.text
+    ))
 }
 
 /// Show or hide a layer on the canvas (display only; tracing is unaffected).
@@ -122,6 +169,10 @@ pub fn WorkspaceTools(
     layers: Vec<String>,
     on_finish: Callback<()>,
     #[prop(optional)] section: Option<RwSignal<Section>>,
+    /// Calibrate tool handles (saved project only; otherwise the button is
+    /// shown disabled with the reason).
+    #[prop(default = None)]
+    calibrate: Option<CalibrateCtl>,
 ) -> impl IntoView {
     #[cfg(not(target_arch = "wasm32"))]
     let _ = section;
@@ -175,6 +226,7 @@ pub fn WorkspaceTools(
                 "v" | "V" => set_tool(ws, picks, Tool::Select),
                 "h" | "H" => set_tool(ws, picks, Tool::Pan),
                 "r" | "R" => set_tool(ws, picks, Tool::Route),
+                "e" | "E" if calibrate.is_some() => set_tool(ws, picks, Tool::Calibrate),
                 "+" | "=" => zoom_by(canvas::ZOOM_STEP),
                 "-" | "_" => zoom_by(1.0 / canvas::ZOOM_STEP),
                 "f" | "F" => reset_view(),
@@ -188,7 +240,7 @@ pub fn WorkspaceTools(
                         ws.view_open.set(false);
                     } else if layers_open.get_untracked() {
                         layers_open.set(false);
-                    } else if routing_now {
+                    } else if routing_now || ws.tool.get_untracked() == Tool::Calibrate {
                         set_tool(ws, picks, Tool::Select);
                     } else {
                         ws.selection.set(Selection::None);
@@ -224,6 +276,16 @@ pub fn WorkspaceTools(
             {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", "V", "tool-select", icons::select().into_any())}
             {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", "H", "tool-pan", icons::pan().into_any())}
             {concept_button("Mesure", "Mesure", "tool-measure", icons::ruler().into_any())}
+            {match calibrate {
+                Some(_) => tool_button(ws, picks, Tool::Calibrate, "\u{c9}talonner le dessin", "\u{c9}talonner", "E", "tool-calibrate", icons::ruler().into_any()).into_any(),
+                None => view! {
+                    <button type="button" class="tool" data-testid="tool-calibrate" disabled
+                        aria-label="\u{c9}talonner le dessin"
+                        title="\u{c9}talonner : ouvrez ou cr\u{e9}ez un projet enregistr\u{e9}">
+                        {icons::ruler()}<span class="tl">"\u{c9}talonner"</span>
+                    </button>
+                }.into_any(),
+            }}
             <button type="button" class="tool" data-testid="start-trace" aria-label="Tracer un parcours"
                 title="Tracer un parcours (R)" aria-keyshortcuts="R"
                 aria-pressed=move || routing().to_string()
@@ -253,6 +315,10 @@ pub fn WorkspaceTools(
                     <ul>{layer_rows}</ul>
                 </div>
             </div>
+            {move || (ws.tool.get() == Tool::Calibrate).then(|| calibrate.map(|ctl| view! {
+                <span class="tool-sep" aria-hidden="true"></span>
+                <CalibrateBar ws=ws picks=picks ctl=ctl />
+            }))}
             {move || routing().then(|| view! {
                 <span class="tool-sep" aria-hidden="true"></span>
                 <button type="button" class="tool" aria-label="Retirer le dernier point"
@@ -485,5 +551,64 @@ pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> im
             })}
             {move || ctl.scale_error.get().map(|e| view! { <p class="alert" role="alert">{e}</p> })}
         </div>
+    }
+}
+
+/// The Calibrate tool's strip: pick status, the typed distance, the scale
+/// it would give, Apply and Cancel.
+#[component]
+pub fn CalibrateBar(
+    ws: Workspace,
+    picks: RwSignal<Vec<String>>,
+    ctl: CalibrateCtl,
+) -> impl IntoView {
+    let typed = RwSignal::new(String::new());
+    let preview = move || {
+        let pts = ws.calib.get();
+        let t = typed.get();
+        match pts.as_slice() {
+            [a, b] if !t.trim().is_empty() => {
+                Some(ctl.measurement.with(|m| calibration_preview(*a, *b, &t, m)))
+            }
+            _ => None,
+        }
+    };
+    let ready = move || matches!(preview(), Some(Ok(_)));
+    let apply = move || {
+        if let [a, b] = ws.calib.get_untracked().as_slice()
+            && ready()
+        {
+            ctl.on_apply.run((*a, *b, typed.get_untracked()));
+        }
+    };
+    let status = move || match ws.calib.with(Vec::len) {
+        0 => "Cliquez le 1er point d'une distance connue",
+        1 => "Cliquez le 2e point",
+        _ => "Distance r\u{e9}elle :",
+    };
+    view! {
+        <span class="route-status" class:sr-only={move || ws.calib.with(Vec::len) > 1} role="status" data-testid="calib-status">{status}</span>
+        <span class="calib-form">
+            <input type="text" class="mono" data-testid="calib-distance" placeholder="ex. 20 ft, 6096 mm"
+                aria-label="Distance r\u{e9}elle entre les deux points"
+                disabled=move || ws.calib.with(Vec::len) < 2
+                prop:value=move || typed.get()
+                on:input=move |ev| typed.set(event_target_value(&ev))
+                on:keydown=move |ev| if ev.key() == "Enter" { apply() } />
+            <button type="button" class="btn primary compact" data-testid="calib-apply"
+                disabled=move || !ready() || ctl.busy.get()
+                on:click=move |_| apply()>"Appliquer"</button>
+            <button type="button" class="tool" aria-label="Annuler l'\u{e9}talonnage"
+                on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
+            <span class="mono small" data-testid="calib-preview"
+                title=move || match preview() { Some(Ok(t)) | Some(Err(t)) => t, None => String::new() }>
+                {move || match preview() {
+                    Some(Ok(t)) => view! { <span>{t}</span> }.into_any(),
+                    Some(Err(e)) => view! { <span class="bad-text">{e}</span> }.into_any(),
+                    None => ().into_any(),
+                }}
+            </span>
+        </span>
+                {move || ctl.error.get().map(|e| view! { <span class="bad-text small" role="alert">{e}</span> })}
     }
 }

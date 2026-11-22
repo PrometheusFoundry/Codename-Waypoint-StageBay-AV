@@ -12,6 +12,9 @@ pub enum Tool {
     Select,
     Pan,
     Route,
+    /// Two-point drawing calibration (ADR-0004): pick two snap points, type
+    /// the real distance in any unit.
+    Calibrate,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -80,6 +83,8 @@ pub struct Workspace {
     pub filter: RwSignal<TakeoffFilter>,
     /// Show the equipment tags on the plan (display only).
     pub show_tags: RwSignal<bool>,
+    /// Points picked with the Calibrate tool, in drawing units (0 to 2).
+    pub calib: RwSignal<Vec<[f64; 2]>>,
 }
 
 impl Workspace {
@@ -99,6 +104,7 @@ impl Workspace {
             view_open: RwSignal::new(false),
             filter: RwSignal::new(TakeoffFilter::default()),
             show_tags: RwSignal::new(true),
+            calib: RwSignal::new(Vec::new()),
         }
     }
 }
