@@ -10,6 +10,13 @@
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod measure;
+pub use measure::{
+    Calibration, CalibrationError, DrawingScale, FormattedLength, ImperialNotation, LengthFormat,
+    LengthParseError, LengthStyle, MeasurementSettings, MeasurementSystem, ParsedLength, Rounding,
+    ScaleError, ScaleOrigin, format_length, parse_length,
+};
+
 /// A non-negative length in integer micrometres.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Length(i64);
@@ -40,13 +47,15 @@ impl Length {
 }
 
 /// Real-world linear units a drawing or rule may use. Factors are exact.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LinearUnit {
     Millimetre,
     Centimetre,
     Metre,
+    Kilometre,
     Inch,
     Foot,
+    Yard,
 }
 
 impl LinearUnit {
@@ -55,8 +64,10 @@ impl LinearUnit {
             LinearUnit::Millimetre => 1_000,
             LinearUnit::Centimetre => 10_000,
             LinearUnit::Metre => 1_000_000,
+            LinearUnit::Kilometre => 1_000_000_000,
             LinearUnit::Inch => 25_400,
             LinearUnit::Foot => 304_800,
+            LinearUnit::Yard => 914_400,
         }
     }
 }
