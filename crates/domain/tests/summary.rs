@@ -29,6 +29,7 @@ fn calc(id: &str, segments: Vec<RouteSegment>, cat: Option<&StockCatalog>) -> Ca
     calculate(&CalculationInput {
         route: &route,
         rules: &[],
+        slack: None,
         catalog: cat,
         policy: SelectionPolicy::SmallestAtLeastRequired,
     })

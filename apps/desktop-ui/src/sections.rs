@@ -115,7 +115,13 @@ const REPORT_COLUMNS: [&str; 6] = [
 /// Reports: export column chooser and formats (all concept, disabled) with a
 /// preview made of the real rows.
 #[component]
-pub fn ReportsSection(entries: Vec<RouteEntry>, units: Signal<UnitMode>) -> impl IntoView {
+pub fn ReportsSection(
+    entries: Vec<RouteEntry>,
+    units: Signal<UnitMode>,
+    /// Saved-project handles: the real export card replaces the concept blocks.
+    #[prop(default = None)]
+    project: Option<ProjectCtl>,
+) -> impl IntoView {
     let columns = REPORT_COLUMNS
         .iter()
         .map(|c| view! { <label><input type="checkbox" checked=true disabled=true />{*c}</label> })
@@ -137,19 +143,24 @@ pub fn ReportsSection(entries: Vec<RouteEntry>, units: Signal<UnitMode>) -> impl
         .collect_view();
     view! {
         <div class="page" data-testid="section-reports">
-            <div class="page-head"><h2>"Rapports"</h2>{concept_chip()}</div>
-            <section class="concept-block" aria-label="Colonnes export">
-                <h3>"Colonnes de l'export"</h3>
-                <div class="check-list">{columns}</div>
-            </section>
-            <section class="concept-block" aria-label="Formats">
-                <h3>"Formats"</h3>
-                <div class="plan-bar">
-                    <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"CSV"</button>
-                    <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
-                    <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"PDF"</button>
-                </div>
-            </section>
+            <div class="page-head"><h2>"Rapports"</h2>{project.is_none().then(concept_chip)}</div>
+            {match project {
+                Some(ctl) => view! { <ExportCard ctl=ctl /> }.into_any(),
+                None => view! {
+                    <section class="concept-block" aria-label="Colonnes export">
+                        <h3>"Colonnes de l'export"</h3>
+                        <div class="check-list">{columns}</div>
+                    </section>
+                    <section class="concept-block" aria-label="Formats">
+                        <h3>"Formats"</h3>
+                        <div class="plan-bar">
+                            <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"CSV"</button>
+                            <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
+                            <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"PDF"</button>
+                        </div>
+                    </section>
+                }.into_any(),
+            }}
             <section class="card" aria-label="Aper\u{e7}u">
                 <p class="eyebrow">"Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff"</p>
                 <div class="table-page">
@@ -170,7 +181,16 @@ pub fn SettingsSection(
     /// Stock inventory handles (absent: the card is not shown).
     #[prop(default = None)]
     stock: Option<InventoryCtl>,
+    /// Saved-project handles (absent: no slack card, inventory stays in memory).
+    #[prop(default = None)]
+    project: Option<ProjectCtl>,
 ) -> impl IntoView {
+    let families = Signal::derive(move || {
+        stock
+            .and_then(|c| c.status.get())
+            .map(|s| s.families.into_iter().map(|f| f.name).collect::<Vec<_>>())
+            .unwrap_or_default()
+    });
     let concept_row = |label: &'static str, hint: &'static str| {
         view! {
             <div class="concept-row">
@@ -187,12 +207,14 @@ pub fn SettingsSection(
                 <p class="muted small">"Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur."</p>
                 <UnitControl units=units />
             </section>
-            {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) /> })}
+            {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) saved=project.is_some() /> })}
+            {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
+            {project.map(|ctl| view! { <SlackCard ctl=ctl families=families units=Signal::from(units) /> })}
             <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
                 <h3>"Param\u{e8}tres du moteur" {concept_chip()}</h3>
                 <div class="concept-rows">
-                    {concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir")}
-                    {concept_row("Longueurs de touret (stock)", "inventaire ci-dessus, en m\u{e9}moire")}
+                    {project.is_none().then(|| concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir"))}
+                    {concept_row("Longueurs de touret (stock)", if project.is_some() { "inventaire ci-dessus, enregistr\u{e9} dans le projet" } else { "inventaire ci-dessus, en m\u{e9}moire" })}
                     {concept_row("Catalogue de c\u{e2}bles enregistr\u{e9} dans le projet", "migration du magasin : \u{e0} venir")}
                 </div>
             </section>

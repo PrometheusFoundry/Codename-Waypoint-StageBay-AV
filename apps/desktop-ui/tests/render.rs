@@ -122,6 +122,9 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
+        traced: true,
+        sheet_length: None,
         result: r,
     }
 }
@@ -205,7 +208,7 @@ fn source_cells_show_ids_and_human_rule_kind() {
 fn app_shows_synthetic_banner_and_engine_version() {
     let html = view! { <App /> }.to_html();
     assert!(html.contains("SYNTHETIC SAMPLE DATA"));
-    assert!(html.contains("Moteur 0.1.0"));
+    assert!(html.contains("Moteur 0.2.0"));
 }
 
 #[test]
@@ -298,6 +301,9 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
+        traced: true,
+        sheet_length: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -435,6 +441,9 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 to: None,
                 cable_type: None,
                 connector: None,
+                notes: String::new(),
+                traced: true,
+                sheet_length: None,
             })
             .collect(),
         results: result_ids
@@ -799,6 +808,9 @@ fn unresolved_ids_come_from_the_shows_resolved_rule() {
         to: None,
         cable_type: None,
         connector: None,
+        notes: String::new(),
+        traced: true,
+        sheet_length: None,
         result: r,
     };
     let ids = unresolved_ids(&[entry("A", resolved()), entry("B", unresolved())]);
@@ -1221,10 +1233,12 @@ fn details_panel_unbuilt_fields_are_disabled_with_chips_and_no_sample_values() {
     }
     // Each select is disabled and holds only a dash.
     assert_eq!(html.matches("<select disabled").count(), 3, "selects");
-    assert!(html.matches("\u{e0} venir").count() >= 4);
-    let notes = &html[html.find("<textarea").unwrap()..];
-    assert!(notes[..notes.find('>').unwrap()].contains("disabled"));
-    assert!(html.contains("enregistrement des notes : \u{e0} venir"));
+    // Three "\u{e0} venir" chips remain (type, connecteur, cheminement); the
+    // notes are a real field, disabled until a project is open.
+    assert!(html.matches("\u{e0} venir").count() >= 3);
+    let at = html.find("data-testid=\"rd-notes\"").unwrap();
+    assert!(tag_at(&html, at).contains("disabled"));
+    assert!(html.contains("Ouvrez un projet pour enregistrer les notes"));
     // No mock-up sample value leaks in.
     for sample in ["SDI 12G", "BNC", "Ceiling", "Truss", "10%", "78%"] {
         assert!(!html.contains(sample), "{sample}");
@@ -1235,7 +1249,7 @@ fn details_panel_unbuilt_fields_are_disabled_with_chips_and_no_sample_values() {
         .retain(|c| !matches!(c.source, ContributionSourceDto::Rule { .. }));
     let html = details_html(r, UnitMode::Metres);
     assert!(html.contains("aucune r\u{e8}gle appliqu\u{e9}e"));
-    assert!(html.contains("mou en % : \u{e0} venir (M2)"));
+    assert!(!html.contains("mou en % : \u{e0} venir (M2)"));
     let _ = RuleKindDto::Slack;
 }
 

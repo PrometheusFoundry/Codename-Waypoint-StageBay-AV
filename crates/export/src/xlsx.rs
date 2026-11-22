@@ -1,0 +1,284 @@
+//! XLSX export with `rust_xlsxwriter` (pure Rust, offline).
+//!
+//! Byte-deterministic: the workbook creation time is `meta.generated_at`
+//! (never the clock). Strings are written as plain strings (never formulas),
+//! so Excel does not evaluate them. Lengths are written as numbers (exact
+//! integer micrometres; a value above 2^53 would not be exact as a number and
+//! is written as text instead) next to the feet-inches text.
+
+use crate::{
+    CableRow, ExportError, ExportMeta, HEADERS, SYNTHETIC_LABEL, approval_label, cable_rows,
+    check_generated_at, ft_in, severity_text, source_parts, status_text,
+};
+use cablepath_app_dto::ProjectSnapshotDto;
+use cablepath_app_dto::units::format_feet_inches;
+use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
+use std::collections::BTreeSet;
+
+const MAX_EXACT: u64 = 1 << 53;
+
+fn xe(e: XlsxError) -> ExportError {
+    ExportError::Xlsx(e.to_string())
+}
+
+fn write_um(ws: &mut Worksheet, row: u32, col: u16, v: Option<i64>) -> Result<(), ExportError> {
+    match v {
+        None => {}
+        Some(n) if n.unsigned_abs() <= MAX_EXACT => {
+            ws.write_number(row, col, n as f64).map_err(xe)?;
+        }
+        Some(n) => {
+            ws.write_string(row, col, n.to_string()).map_err(xe)?;
+        }
+    }
+    Ok(())
+}
+
+fn write_text(ws: &mut Worksheet, row: u32, col: u16, s: &str) -> Result<(), ExportError> {
+    if !s.is_empty() {
+        ws.write_string(row, col, s).map_err(xe)?;
+    }
+    Ok(())
+}
+
+fn header_row(
+    ws: &mut Worksheet,
+    headers: &[&str],
+    widths: &[f64],
+    bold: &Format,
+) -> Result<(), ExportError> {
+    for (c, h) in headers.iter().enumerate() {
+        ws.write_string_with_format(0, c as u16, *h, bold)
+            .map_err(xe)?;
+        ws.set_column_width(c as u16, widths[c]).map_err(xe)?;
+    }
+    ws.set_freeze_panes(1, 0).map_err(xe)?;
+    ws.autofilter(0, 0, 0, headers.len() as u16 - 1)
+        .map_err(xe)?;
+    Ok(())
+}
+
+fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(), ExportError> {
+    ws.set_name("Liste de câbles").map_err(xe)?;
+    let widths = [
+        14.0, 14.0, 14.0, 18.0, 14.0, 22.0, 22.0, 20.0, 18.0, 18.0, 16.0, 18.0, 12.0, 20.0, 50.0,
+        14.0, 30.0, 18.0,
+    ];
+    header_row(ws, &HEADERS, &widths, bold)?;
+    for (i, r) in rows.iter().enumerate() {
+        let row = i as u32 + 1;
+        write_text(ws, row, 0, &r.cable)?;
+        write_text(ws, row, 1, &r.from)?;
+        write_text(ws, row, 2, &r.to)?;
+        write_text(ws, row, 3, &r.cable_type)?;
+        write_text(ws, row, 4, &r.connector)?;
+        write_text(ws, row, 5, &r.measured_ft)?;
+        write_text(ws, row, 6, &r.required_ft)?;
+        write_text(ws, row, 7, &r.stock_ft)?;
+        write_um(ws, row, 8, r.measured_um)?;
+        write_um(ws, row, 9, r.required_um)?;
+        write_um(ws, row, 10, r.stock_um)?;
+        write_text(ws, row, 11, &r.revision)?;
+        write_text(ws, row, 12, status_text(r.resolved))?;
+        write_text(ws, row, 13, &r.unmeasured)?;
+        write_text(ws, row, 14, &r.findings)?;
+        write_text(ws, row, 15, &r.engine)?;
+        write_text(ws, row, 16, &r.notes)?;
+        write_text(ws, row, 17, &r.sheet_length)?;
+    }
+    // The autofilter must span the data rows.
+    if !rows.is_empty() {
+        ws.autofilter(0, 0, rows.len() as u32, HEADERS.len() as u16 - 1)
+            .map_err(xe)?;
+    }
+    Ok(())
+}
+
+fn detail_sheet(
+    ws: &mut Worksheet,
+    snapshot: &ProjectSnapshotDto,
+    bold: &Format,
+) -> Result<(), ExportError> {
+    ws.set_name("Détail des parcours").map_err(xe)?;
+    let headers = [
+        "Câble",
+        "Ordre",
+        "Libellé",
+        "Source (type)",
+        "Source (identifiant)",
+        "Source (détail)",
+        "Longueur (ft-in)",
+        "Longueur (µm)",
+    ];
+    header_row(
+        ws,
+        &headers,
+        &[14.0, 8.0, 30.0, 14.0, 20.0, 34.0, 20.0, 16.0],
+        bold,
+    )?;
+    let mut row = 1u32;
+    for (route, r) in snapshot.routes.iter().zip(&snapshot.results) {
+        for (order, c) in r.contributions.iter().enumerate() {
+            let (kind, id, detail) = source_parts(&c.source);
+            write_text(ws, row, 0, &route.route_id)?;
+            ws.write_number(row, 1, (order + 1) as f64).map_err(xe)?;
+            write_text(ws, row, 2, &c.label)?;
+            write_text(ws, row, 3, kind)?;
+            write_text(ws, row, 4, &id)?;
+            write_text(ws, row, 5, &detail)?;
+            write_text(ws, row, 6, &format_feet_inches(c.length_um))?;
+            write_um(ws, row, 7, Some(c.length_um))?;
+            row += 1;
+        }
+    }
+    if row > 1 {
+        ws.autofilter(0, 0, row - 1, headers.len() as u16 - 1)
+            .map_err(xe)?;
+    }
+    Ok(())
+}
+
+fn validation_sheet(
+    ws: &mut Worksheet,
+    snapshot: &ProjectSnapshotDto,
+    bold: &Format,
+) -> Result<(), ExportError> {
+    ws.set_name("Validation").map_err(xe)?;
+    let headers = ["Câble", "Sévérité", "Code", "Sujet", "Message"];
+    header_row(ws, &headers, &[14.0, 14.0, 24.0, 24.0, 80.0], bold)?;
+    let mut row = 1u32;
+    for (route, r) in snapshot.routes.iter().zip(&snapshot.results) {
+        for f in &r.findings {
+            write_text(ws, row, 0, &route.route_id)?;
+            write_text(ws, row, 1, severity_text(f.severity))?;
+            write_text(ws, row, 2, &f.code)?;
+            write_text(ws, row, 3, &f.subject)?;
+            write_text(ws, row, 4, &f.message)?;
+            row += 1;
+        }
+    }
+    if row > 1 {
+        ws.autofilter(0, 0, row - 1, headers.len() as u16 - 1)
+            .map_err(xe)?;
+    }
+    Ok(())
+}
+
+fn stock_sheet(
+    ws: &mut Worksheet,
+    snapshot: &ProjectSnapshotDto,
+    bold: &Format,
+) -> Result<(), ExportError> {
+    ws.set_name("Stock").map_err(xe)?;
+    let s = &snapshot.summary;
+    let headers = [
+        "Révision catalogue",
+        "Longueur (ft-in)",
+        "Longueur (µm)",
+        "Quantité",
+    ];
+    header_row(ws, &headers, &[22.0, 22.0, 18.0, 12.0], bold)?;
+    let mut row = 1u32;
+    for l in &s.stock {
+        write_text(ws, row, 0, &l.catalog_revision)?;
+        write_text(ws, row, 1, &format_feet_inches(l.length_um))?;
+        write_um(ws, row, 2, Some(l.length_um))?;
+        ws.write_number(row, 3, f64::from(l.count)).map_err(xe)?;
+        row += 1;
+    }
+    row += 1;
+    ws.write_string_with_format(row, 0, "Longueur requise totale (câbles résolus)", bold)
+        .map_err(xe)?;
+    write_text(ws, row, 1, &ft_in(s.total_required_resolved_um))?;
+    write_um(ws, row, 2, s.total_required_resolved_um)?;
+    row += 1;
+    ws.write_string_with_format(row, 0, "Câbles résolus", bold)
+        .map_err(xe)?;
+    ws.write_number(row, 1, f64::from(s.resolved_count))
+        .map_err(xe)?;
+    row += 1;
+    ws.write_string_with_format(row, 0, "Câbles au total", bold)
+        .map_err(xe)?;
+    ws.write_number(row, 1, f64::from(s.route_count))
+        .map_err(xe)?;
+    row += 2;
+    ws.write_string_with_format(row, 0, "Câbles non résolus", bold)
+        .map_err(xe)?;
+    row += 1;
+    for id in &s.unresolved_route_ids {
+        write_text(ws, row, 0, id)?;
+        row += 1;
+    }
+    Ok(())
+}
+
+fn info_sheet(
+    ws: &mut Worksheet,
+    snapshot: &ProjectSnapshotDto,
+    meta: &ExportMeta,
+    bold: &Format,
+) -> Result<(), ExportError> {
+    ws.set_name("Info").map_err(xe)?;
+    ws.set_column_width(0, 24.0).map_err(xe)?;
+    ws.set_column_width(1, 60.0).map_err(xe)?;
+    let engines: BTreeSet<&str> = snapshot
+        .results
+        .iter()
+        .map(|r| r.engine_version.as_str())
+        .collect();
+    let revisions: BTreeSet<&str> = snapshot
+        .summary
+        .stock
+        .iter()
+        .map(|l| l.catalog_revision.as_str())
+        .collect();
+    let mut lines: Vec<(&str, String)> = vec![
+        ("Projet", meta.project_name.clone()),
+        ("Généré le", meta.generated_at.clone()),
+        (
+            "Moteur de calcul",
+            engines.into_iter().collect::<Vec<_>>().join(", "),
+        ),
+        (
+            "Révision(s) catalogue",
+            revisions.into_iter().collect::<Vec<_>>().join(", "),
+        ),
+        ("Statut", approval_label(meta).to_string()),
+    ];
+    if meta.synthetic {
+        lines.push(("Données", SYNTHETIC_LABEL.to_string()));
+    }
+    lines.push((
+        "Arrondi",
+        "ft-in arrondi au 1/16 po supérieur; les µm sont exacts".to_string(),
+    ));
+    for (i, (k, v)) in lines.iter().enumerate() {
+        ws.write_string_with_format(i as u32, 0, *k, bold)
+            .map_err(xe)?;
+        write_text(ws, i as u32, 1, v)?;
+    }
+    Ok(())
+}
+
+/// Five sheets: `Liste de câbles`, `Détail des parcours`, `Validation`,
+/// `Stock`, `Info`.
+pub fn to_xlsx(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8>, ExportError> {
+    let rows = cable_rows(snapshot, meta)?;
+    let (y, mo, d, h, mi, s) = check_generated_at(&meta.generated_at)?;
+    let created = ExcelDateTime::from_ymd(y, mo, d)
+        .and_then(|dt| dt.and_hms(h, mi, s))
+        .map_err(xe)?;
+    let mut wb = Workbook::new();
+    wb.set_properties(
+        &DocProperties::new()
+            .set_title(meta.project_name.as_str())
+            .set_creation_datetime(&created),
+    );
+    let bold = Format::new().set_bold();
+    cable_sheet(wb.add_worksheet(), &rows, &bold)?;
+    detail_sheet(wb.add_worksheet(), snapshot, &bold)?;
+    validation_sheet(wb.add_worksheet(), snapshot, &bold)?;
+    stock_sheet(wb.add_worksheet(), snapshot, &bold)?;
+    info_sheet(wb.add_worksheet(), snapshot, meta, &bold)?;
+    wb.save_to_buffer().map_err(xe)
+}

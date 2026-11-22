@@ -99,6 +99,13 @@ impl InventoryState {
         Ok(status)
     }
 
+    /// Revision of the staged (not yet applied) import, if any.
+    pub fn pending_revision(&self) -> Option<String> {
+        self.pending
+            .as_ref()
+            .map(|p| InventoryStatusDto::from_inventory(p).revision)
+    }
+
     /// Drop the pending import.
     pub fn cancel(&mut self) {
         self.pending = None;

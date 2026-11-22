@@ -10,8 +10,12 @@ pub use cablepath_app_dto::RouteSummary;
 
 pub mod inventory;
 pub mod plan;
+pub mod rules;
+pub mod workspace;
 pub use inventory::InventoryState;
 pub use plan::PlanSession;
+pub use rules::SlackSettings;
+pub use workspace::ProjectWorkspace;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AppError {
@@ -24,6 +28,10 @@ pub enum AppError {
     Plan(String),
     /// The stock inventory could not be read, previewed or applied.
     Inventory(String),
+    /// A slack policy or another project rule was refused.
+    Rules(String),
+    /// An export could not be built or written.
+    Export(String),
 }
 
 /// Messages are French: they are shown as-is in the desktop UI. Operating
@@ -36,7 +44,11 @@ impl std::fmt::Display for AppError {
                 f,
                 "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
             ),
-            AppError::Store(m) | AppError::Plan(m) | AppError::Inventory(m) => write!(f, "{m}"),
+            AppError::Store(m)
+            | AppError::Plan(m)
+            | AppError::Inventory(m)
+            | AppError::Rules(m)
+            | AppError::Export(m) => write!(f, "{m}"),
         }
     }
 }
@@ -200,6 +212,9 @@ impl ProjectSource for SyntheticProject {
                 to: None,
                 cable_type: None,
                 connector: None,
+                notes: String::new(),
+                traced: true,
+                sheet_length: None,
             })
             .collect()
     }
@@ -234,8 +249,26 @@ fn calculate_domain(
     calculate(&CalculationInput {
         route,
         rules,
+        slack: None,
         catalog,
         policy: SelectionPolicy::SmallestAtLeastRequired,
+    })
+}
+
+/// A traced route on a drawing: percentage slack for its cable type, and
+/// "join the fewest cables" when it is longer than the longest stock length
+/// (Mubeen's choice, ADR-0003).
+fn calculate_traced(
+    route: &Route,
+    slack: Option<&SlackPolicy>,
+    catalog: Option<&StockCatalog>,
+) -> CalculationResult {
+    calculate(&CalculationInput {
+        route,
+        rules: &[],
+        slack,
+        catalog,
+        policy: SelectionPolicy::JoinFewest,
     })
 }
 
@@ -290,7 +323,7 @@ impl From<StoreError> for AppError {
 
 /// Project folders are always `<name>.cablepath`; anything else is refused
 /// before the file system is touched.
-fn check_project_path(path: &Path) -> Result<(), AppError> {
+pub(crate) fn check_project_path(path: &Path) -> Result<(), AppError> {
     use std::path::Component;
     let text = path.to_string_lossy();
     let is_cablepath = path
@@ -326,6 +359,9 @@ impl ProjectSource for StoreProject {
                 to: None,
                 cable_type: None,
                 connector: None,
+                notes: String::new(),
+                traced: true,
+                sheet_length: None,
             })
             .collect()
     }

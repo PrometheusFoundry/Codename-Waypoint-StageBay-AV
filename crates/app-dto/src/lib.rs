@@ -4,6 +4,8 @@
 //! (`*_um`); unresolved values are `null`. `resolved` comes from the core's
 //! `is_resolved()`, never from the UI.
 
+pub mod units;
+
 use cablepath_domain as d;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -166,6 +168,21 @@ pub struct RouteSummary {
     /// Connector of that family, when the inventory is applied.
     #[serde(default)]
     pub connector: Option<String>,
+    /// Operator's note on the cable line (empty when none).
+    #[serde(default)]
+    pub notes: String,
+    /// False for a pull sheet line not traced yet, or a saved route that
+    /// could not be traced again (its result is unresolved, never filled).
+    #[serde(default = "yes")]
+    pub traced: bool,
+    /// The pull sheet's own length cell, verbatim (evidence only; never used
+    /// in a calculation).
+    #[serde(default)]
+    pub sheet_length: Option<String>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,7 +200,44 @@ pub enum StockSelectionDto {
         length_um: i64,
         catalog_revision: String,
     },
+    /// Several cables joined end to end, longest first (ADR-0003).
+    Joined {
+        lengths_um: Vec<i64>,
+        catalog_revision: String,
+    },
     Unresolved,
+}
+
+impl StockSelectionDto {
+    /// Every selected piece in micrometres (empty when unresolved).
+    pub fn pieces_um(&self) -> Vec<i64> {
+        match self {
+            StockSelectionDto::Selected { length_um, .. } => vec![*length_um],
+            StockSelectionDto::Joined { lengths_um, .. } => lengths_um.clone(),
+            StockSelectionDto::Unresolved => Vec::new(),
+        }
+    }
+
+    /// Sum of the pieces; `None` when unresolved or on overflow.
+    pub fn total_um(&self) -> Option<i64> {
+        let pieces = self.pieces_um();
+        if pieces.is_empty() {
+            return None;
+        }
+        pieces.iter().try_fold(0i64, |a, p| a.checked_add(*p))
+    }
+
+    pub fn catalog_revision(&self) -> Option<&str> {
+        match self {
+            StockSelectionDto::Selected {
+                catalog_revision, ..
+            }
+            | StockSelectionDto::Joined {
+                catalog_revision, ..
+            } => Some(catalog_revision),
+            StockSelectionDto::Unresolved => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -273,6 +327,13 @@ impl From<&d::StockSelection> for StockSelectionDto {
                 catalog_revision,
             } => StockSelectionDto::Selected {
                 length_um: length.um(),
+                catalog_revision: catalog_revision.clone(),
+            },
+            d::StockSelection::Joined {
+                lengths,
+                catalog_revision,
+            } => StockSelectionDto::Joined {
+                lengths_um: lengths.iter().map(|l| l.um()).collect(),
                 catalog_revision: catalog_revision.clone(),
             },
             d::StockSelection::Unresolved => StockSelectionDto::Unresolved,
@@ -575,4 +636,127 @@ impl InventoryPreviewDto {
             unchanged: applied.is_some() && inv::is_empty_diff(&diff),
         }
     }
+}
+
+// --- Slack policies (ADR-0003) ---
+
+/// One slack policy as the UI shows and edits it. `family: None` is the
+/// default policy used by routes without a cable type (or whose type has no
+/// policy of its own). Unapproved (no approver or date) policies are shown
+/// but excluded from calculations with a `RULE_NOT_APPROVED` warning.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlackPolicyDto {
+    pub family: Option<String>,
+    pub id: String,
+    /// Basis points of the measured path: 1 000 = 10 %.
+    pub percent_bp: u32,
+    pub min_um: i64,
+    pub max_um: i64,
+    pub approved_by: Option<String>,
+    pub approved_date: Option<String>,
+    pub revision: u32,
+}
+
+/// What the operator sends to set a policy; the id and revision are
+/// assigned by the app.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlackPolicyInputDto {
+    pub family: Option<String>,
+    pub percent_bp: u32,
+    pub min_um: i64,
+    pub max_um: i64,
+    pub approved_by: Option<String>,
+    pub approved_date: Option<String>,
+}
+
+// --- Project workspace (drawing + routes + inventory + rules, saved) ---
+
+/// A saved route that could not be traced again on the current drawing.
+/// It is kept in the project (never dropped) until the operator removes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnrestoredRouteDto {
+    pub route_id: String,
+    pub picks: Vec<String>,
+    pub cable_type: Option<String>,
+    pub reason: String,
+}
+
+/// Everything the project screen shows. Each mutating command returns it,
+/// after the change was saved.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WorkspaceStateDto {
+    pub project_name: String,
+    pub project_path: String,
+    /// Registered drawing (source id and file name), when one is imported.
+    pub drawing_source_id: Option<String>,
+    pub drawing_name: Option<String>,
+    pub plan: Option<PlanStateDto>,
+    pub inventory: Option<InventoryStatusDto>,
+    pub inventory_source_id: Option<String>,
+    pub slack: Vec<SlackPolicyDto>,
+    /// Registered pull sheet, and how many of its lines are not traced yet.
+    pub pullsheet_source_id: Option<String>,
+    pub planned_count: u32,
+    pub untraced_count: u32,
+    /// The whole cable list (traced, untraced sheet lines, unrestored
+    /// routes) with results and totals. Same data the exports use.
+    pub cable_list: ProjectSnapshotDto,
+    pub unrestored: Vec<UnrestoredRouteDto>,
+    /// Warnings found while opening (changed or missing originals...).
+    pub notices: Vec<String>,
+}
+
+/// Export formats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormatDto {
+    Csv,
+    Xlsx,
+    Pdf,
+}
+
+/// A written export: where it is and how big.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportResultDto {
+    pub path: String,
+    pub size_bytes: u64,
+    pub route_count: u32,
+    pub unresolved_count: u32,
+}
+
+// --- Pull sheet import (staged: preview, then apply or cancel) ---
+
+/// 0-based column index of each field.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ColumnMappingDto {
+    pub cable_id: u32,
+    pub from: u32,
+    pub to: u32,
+    pub cable_type: Option<u32>,
+    pub length: Option<u32>,
+    pub notes: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetIssueDto {
+    pub row: u32,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullSheetPreviewDto {
+    pub revision: String,
+    pub encoding: String,
+    pub delimiter: String,
+    pub headers: Vec<String>,
+    pub mapping: ColumnMappingDto,
+    pub auto_mapped: bool,
+    pub row_count: u32,
+    pub issues: Vec<SheetIssueDto>,
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+    pub changed: Vec<String>,
+    /// Traced cables whose id is not on the new sheet: they are kept.
+    pub traced_not_in_sheet: Vec<String>,
+    pub unchanged: bool,
 }

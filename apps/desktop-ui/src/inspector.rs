@@ -3,9 +3,7 @@
 use crate::components::*;
 use crate::findings::{severity_label, severity_name, sort_findings};
 use crate::format::{UnitMode, format_length, format_metres, rule_kind_label};
-use cablepath_app_dto::{
-    CalculationResultDto, ContributionSourceDto, FindingDto, SeverityDto, StockSelectionDto,
-};
+use cablepath_app_dto::{CalculationResultDto, ContributionSourceDto, FindingDto, SeverityDto};
 use leptos::prelude::*;
 
 fn value(id: &'static str, um: Option<i64>, units: UnitMode) -> impl IntoView {
@@ -74,25 +72,32 @@ pub fn Breakdown(
             }
         })
         .collect_view();
-    let stock = match &result.stock {
-        StockSelectionDto::Selected {
-            length_um,
-            catalog_revision,
-        } => view! {
-            <strong data-testid="selected-stock" class="mono">
-                {format_length(*length_um, units)}" "<span class="muted">"("{catalog_revision.clone()}")"</span>
-            </strong>
+    let stock = match result.stock.catalog_revision() {
+        Some(catalog_revision) => {
+            let shown = result
+                .stock
+                .pieces_um()
+                .iter()
+                .map(|p| format_length(*p, units))
+                .collect::<Vec<_>>()
+                .join(" + ");
+            view! {
+                <strong data-testid="selected-stock" class="mono">
+                    {shown}" "<span class="muted">"("{catalog_revision.to_string()}")"</span>
+                </strong>
+            }
+            .into_any()
         }
-        .into_any(),
-        StockSelectionDto::Unresolved => {
+        None => {
             view! { <strong data-testid="selected-stock" class="unresolved">{UNRESOLVED}</strong> }
                 .into_any()
         }
     };
+    let joined = result.stock.pieces_um().len() > 1;
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
             <p class="margin">
-                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>" de marge (touret moins longueur requise)"
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>{if joined { " de marge (somme des tourets moins longueur requise)" } else { " de marge (touret moins longueur requise)" }}
             </p>
         }
     });

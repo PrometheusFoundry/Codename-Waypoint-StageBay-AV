@@ -1,0 +1,11 @@
+[package]
+name = "cablepath-pullsheet"
+version = "0.1.0"
+edition = "2024"
+description = "Pull sheet adapter: reads a cable pull sheet (CSV from Excel, comma/semicolon/tab, UTF-8 or Windows-1252) into planned cable lines (pure, no I/O)"
+publish = false
+
+[dependencies]
+# SHA-256 of the imported file gives the sheet revision (MIT/Apache-2.0,
+# already in Cargo.lock; no network).
+sha2 = "0.10.9"

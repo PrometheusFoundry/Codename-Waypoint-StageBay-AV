@@ -67,6 +67,7 @@ pub fn loaded(traced: &[TracedRoute], inventory: Option<&Inventory>, types: &Cab
             d::calculate(&d::CalculationInput {
                 route: &t.route,
                 rules: &[],
+                slack: None,
                 catalog: catalog.as_ref(),
                 policy: d::SelectionPolicy::SmallestAtLeastRequired,
             })
@@ -88,6 +89,9 @@ pub fn loaded(traced: &[TracedRoute], inventory: Option<&Inventory>, types: &Cab
                 to: t.to_tag.clone(),
                 cable_type,
                 connector,
+                notes: String::new(),
+                traced: true,
+                sheet_length: None,
                 result: CalculationResultDto::from(r),
             }
         })

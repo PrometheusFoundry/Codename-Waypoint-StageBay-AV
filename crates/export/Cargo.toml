@@ -1,0 +1,14 @@
+[package]
+name = "cablepath-export"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline, deterministic CSV / XLSX / PDF export of a project snapshot"
+publish = false
+
+[dependencies]
+cablepath-app-dto = { path = "../app-dto" }
+rust_xlsxwriter = { version = "=0.94.0", default-features = false }
+
+[dev-dependencies]
+cablepath-app-core = { path = "../app-core" }
+zip = { version = "=7.4.0", default-features = false, features = ["deflate"] }

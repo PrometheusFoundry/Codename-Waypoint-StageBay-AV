@@ -1,0 +1,153 @@
+//! Project rules the operator sets: percentage slack per cable type
+//! (ADR-0003). Pure: no I/O, no clock. The approver and the date come from
+//! the operator; a policy without both is kept but excluded by the engine.
+
+use crate::AppError;
+use cablepath_app_dto::{SlackPolicyDto, SlackPolicyInputDto};
+use cablepath_domain::{Approval, Length, SlackPolicy};
+use std::collections::BTreeMap;
+
+/// Slack policies by cable family (`None` = default policy).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SlackSettings {
+    policies: BTreeMap<Option<String>, SlackPolicy>,
+    /// Highest revision ever used per family, removed policies included, so
+    /// a re-added policy never reuses a revision number (CRITIC DT-022 #1).
+    marks: BTreeMap<Option<String>, u32>,
+}
+
+fn policy_id(family: Option<&str>) -> String {
+    match family {
+        None => "SLK-DEFAUT".to_string(),
+        Some(f) => format!("SLK-{f}"),
+    }
+}
+
+fn policy_name(family: Option<&str>) -> String {
+    match family {
+        None => "Mou (défaut)".to_string(),
+        Some(f) => format!("Mou {f}"),
+    }
+}
+
+impl SlackSettings {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The policy a route of `family` is calculated with: its family's own,
+    /// else the default one, else none.
+    pub fn for_family(&self, family: Option<&str>) -> Option<&SlackPolicy> {
+        family
+            .and_then(|f| self.policies.get(&Some(f.to_string())))
+            .or_else(|| self.policies.get(&None))
+    }
+
+    /// Set a policy. Bounds are checked here so the operator gets the
+    /// message at once; the engine checks them again. Each change of the
+    /// same policy bumps its revision.
+    pub fn set(&mut self, input: &SlackPolicyInputDto) -> Result<SlackPolicyDto, AppError> {
+        let family = input
+            .family
+            .as_deref()
+            .map(str::trim)
+            .filter(|f| !f.is_empty());
+        if input.percent_bp > 10_000 {
+            return Err(AppError::Rules(
+                "le mou ne peut pas dépasser 100 % du parcours".into(),
+            ));
+        }
+        if input.min_um < 0 || input.max_um < 0 {
+            return Err(AppError::Rules(
+                "le minimum et le maximum de mou doivent être positifs".into(),
+            ));
+        }
+        if input.min_um > input.max_um {
+            return Err(AppError::Rules(
+                "le minimum de mou est plus grand que le maximum".into(),
+            ));
+        }
+        let by = input
+            .approved_by
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let date = input
+            .approved_date
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let approval = match (by, date) {
+            (Some(by), Some(date)) => Approval::Approved {
+                by: by.to_string(),
+                date: date.to_string(),
+            },
+            _ => Approval::Pending,
+        };
+        let key = family.map(str::to_string);
+        let revision = self
+            .policies
+            .get(&key)
+            .map(|p| p.revision)
+            .max(self.marks.get(&key).copied())
+            .unwrap_or(0)
+            + 1;
+        self.marks.insert(key.clone(), revision);
+        let policy = SlackPolicy {
+            id: policy_id(family),
+            name: policy_name(family),
+            percent_bp: input.percent_bp,
+            min: Length::from_um(input.min_um),
+            max: Length::from_um(input.max_um),
+            approval,
+            revision,
+        };
+        let dto = to_dto(&key, &policy);
+        self.policies.insert(key, policy);
+        Ok(dto)
+    }
+
+    /// Remove a policy (routes then fall back to the default, or none).
+    pub fn remove(&mut self, family: Option<&str>) {
+        self.policies.remove(&family.map(str::to_string));
+    }
+
+    /// Every policy, default first, then by family name.
+    pub fn list(&self) -> Vec<SlackPolicyDto> {
+        self.policies.iter().map(|(k, p)| to_dto(k, p)).collect()
+    }
+
+    /// Restore stored policies as they were saved (revision kept).
+    pub fn restore(&mut self, family: Option<String>, policy: SlackPolicy) {
+        let mark = self.marks.entry(family.clone()).or_default();
+        *mark = (*mark).max(policy.revision);
+        self.policies.insert(family, policy);
+    }
+
+    /// Restore the highest revision recorded for a family (from history).
+    pub fn restore_mark(&mut self, family: Option<String>, revision: u32) {
+        let mark = self.marks.entry(family).or_default();
+        *mark = (*mark).max(revision);
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&Option<String>, &SlackPolicy)> {
+        self.policies.iter()
+    }
+}
+
+fn to_dto(family: &Option<String>, p: &SlackPolicy) -> SlackPolicyDto {
+    let (approved_by, approved_date) = match &p.approval {
+        Approval::Approved { by, date } => (Some(by.clone()), Some(date.clone())),
+        Approval::Pending => (None, None),
+    };
+    SlackPolicyDto {
+        family: family.clone(),
+        id: p.id.clone(),
+        percent_bp: p.percent_bp,
+        min_um: p.min.um(),
+        max_um: p.max.um(),
+        approved_by,
+        approved_date,
+        revision: p.revision,
+    }
+}

@@ -3,10 +3,10 @@
 //! with an "à venir" chip. Nothing here adds or estimates a length.
 
 use crate::components::*;
-use crate::format::{UnitMode, format_length};
+use crate::format::{UnitMode, format_length, joint_label};
 use crate::icons;
 use crate::inspector::InspectorTab;
-use cablepath_app_dto::{ContributionSourceDto, SeverityDto, StockSelectionDto};
+use cablepath_app_dto::{ContributionSourceDto, SeverityDto};
 use leptos::prelude::*;
 
 /// A disabled select with an "à venir" chip naming the milestone.
@@ -30,9 +30,17 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
     let route_id = entry.route_id.clone();
     let current = entry.cable_type.clone();
     let connector = entry.connector.clone();
+    // A real drawing has no built-in catalog: the line stays unresolved until
+    // a cable type is chosen.
+    let missing = entry
+        .result
+        .findings
+        .iter()
+        .any(|f| f.code == "STOCK_CATALOG_MISSING");
     move || {
         let Some((ctl, status)) = inventory.and_then(|c| c.status.get().map(|s| (c, s))) else {
             return view! {
+                {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble : appliquez d'abord un inventaire (R\u{e9}glages)."</p> })}
                 {concept_select("Type de c\u{e2}ble", "inventaire des c\u{e2}bles : R\u{e9}glages")}
                 {concept_select("Connecteur", "inventaire des c\u{e2}bles : R\u{e9}glages")}
             }
@@ -69,6 +77,7 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
                     <select aria-label="Type de c\u{e2}ble" data-testid="rd-cable-type"
                         disabled=move || ctl.busy.get() on:change=on_change>{options}</select>
                 </label>
+                {missing.then(|| view! { <span class="chip warn" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble"</span> })}
             </div>
             <div class="rd-row" data-testid="rd-connector-row">
                 <span class="rd-label">"Connecteur"</span>
@@ -103,6 +112,9 @@ pub fn RouteDetails(
     /// Stock inventory handles (absent: the cable controls stay "à venir").
     #[prop(default = None)]
     inventory: Option<InventoryCtl>,
+    /// Saved-project handles (absent: notes stay read-only, no delete).
+    #[prop(default = None)]
+    project: Option<ProjectCtl>,
 ) -> impl IntoView {
     let r = entry.result.clone();
     let ok = shows_resolved(&r);
@@ -134,26 +146,31 @@ pub fn RouteDetails(
         view! {
             <div class="rd-row">
                 <span class="muted" data-testid="rd-no-rules">"aucune r\u{e8}gle appliqu\u{e9}e"</span>
-                <span class="chip concept mini" title="Le mou en pourcentage arrive avec M2">"mou en % : \u{e0} venir (M2)"</span>
             </div>
         }
         .into_any()
     } else {
         view! { <ul class="rd-rules" data-testid="rd-rules">{rule_rows}</ul> }.into_any()
     };
-    let stock = match (&r.stock, ok) {
-        (
-            StockSelectionDto::Selected {
-                length_um,
-                catalog_revision,
-            },
-            true,
-        ) => view! {
-            <span class="mono" data-testid="rd-stock">
-                {format!("Touret {} ({})", format_length(*length_um, units.compact()), catalog_revision)}
-            </span>
+    let pieces = r.stock.pieces_um();
+    let stock = match (r.stock.catalog_revision(), ok) {
+        (Some(catalog_revision), true) => {
+            let shown = pieces
+                .iter()
+                .map(|p| format_length(*p, units.compact()))
+                .collect::<Vec<_>>()
+                .join(" + ");
+            let text = if pieces.len() > 1 {
+                format!(
+                    "{} tourets joints : {shown} ({catalog_revision}, {})",
+                    pieces.len(),
+                    joint_label(pieces.len() - 1)
+                )
+            } else {
+                format!("Touret {shown} ({catalog_revision})")
+            };
+            view! { <span class="mono" data-testid="rd-stock">{text}</span> }.into_any()
         }
-        .into_any(),
         _ => view! { <strong class="unresolved" data-testid="rd-stock">{UNRESOLVED}</strong> }
             .into_any(),
     };
@@ -161,7 +178,9 @@ pub fn RouteDetails(
     // no green check may contradict the NON RÉSOLU header.
     let consistent = ok || !r.resolved;
     let path_ok = consistent && r.measured_path_um.is_some() && r.unresolved_segments.is_empty();
-    let stock_selected = ok && matches!(r.stock, StockSelectionDto::Selected { .. });
+    let stock_selected = ok && !pieces.is_empty();
+    let joint_line = (ok && pieces.len() > 1)
+        .then(|| format!("C\u{e2}bles joints : {}", joint_label(pieces.len() - 1)));
     let trace = [
         trace_line(Some(path_ok), "Parcours calcul\u{e9}".into()).into_any(),
         trace_line(
@@ -174,6 +193,9 @@ pub fn RouteDetails(
             "Longueur standard v\u{e9}rifi\u{e9}e".into(),
         )
         .into_any(),
+        joint_line
+            .map(|t| trace_line(Some(true), t).into_any())
+            .unwrap_or_else(|| ().into_any()),
         trace_line(
             Some(!r.findings.iter().any(|f| f.severity == SeverityDto::Error)),
             "Aucun constat bloquant".into(),
@@ -186,6 +208,55 @@ pub fn RouteDetails(
         unresolved_badge().into_any()
     };
     let result = entry.result.clone();
+    // A join (ADR-0003) is shown as a warning with the core's own message.
+    let joined: Vec<_> = r
+        .findings
+        .iter()
+        .filter(|f| f.code == "STOCK_JOINED")
+        .map(|f| {
+            view! {
+                <p class="warn-note" role="note" data-testid="rd-joined-warning">
+                    {icons::alert_triangle()}<span class="mono">" STOCK_JOINED"</span>" : "{f.message.clone()}
+                </p>
+            }
+        })
+        .collect();
+    let notes_field = match project {
+        Some(ctl) => view! {
+            <NotesField route_id=entry.route_id.clone() notes=entry.notes.clone() ctl=ctl />
+        }
+        .into_any(),
+        None => view! {
+            <label class="rd-notes">
+                <span class="rd-label">"Notes"</span>
+                <input class="field" type="text" disabled=true aria-label="Notes" data-testid="rd-notes"
+                    value=entry.notes.clone() />
+                <span class="muted small">"Ouvrez un projet pour enregistrer les notes."</span>
+            </label>
+        }
+        .into_any(),
+    };
+    // A sheet line without a route: its only action is to trace it.
+    let untraced = match (untraced_state(&entry), project) {
+        (Some("non trac\u{e9}"), Some(ctl)) => {
+            Some(view! { <TracePlanned route_id=entry.route_id.clone() ctl=ctl /> }.into_any())
+        }
+        (Some(state), _) => Some(
+            view! { <p class="warn-note" data-testid="rd-untraced">{format!("C\u{e2}ble {state} : aucune longueur.")}</p> }
+                .into_any(),
+        ),
+        _ => None,
+    };
+    let sheet_length = entry.sheet_length.clone().map(|t| {
+        view! {
+            <div class="rd-row" data-testid="rd-sheet-length">
+                <span class="rd-label">"Longueur feuille"</span>
+                <span class="mono" title="Preuve seulement : jamais utilis\u{e9}e dans un calcul">{t}</span>
+            </div>
+        }
+    });
+    let delete =
+        project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
     view! {
         <section class="route-details" aria-label="D\u{e9}tails du parcours" data-testid="route-details">
             <div class="rd-id">
@@ -215,11 +286,11 @@ pub fn RouteDetails(
                 </label>
                 {stock}
             </div>
-            <label class="rd-notes">
-                <span class="rd-label">"Notes"</span>
-                <textarea disabled=true rows="2" aria-label="Notes"></textarea>
-            </label>
-            <span class="chip concept mini" title="Les notes ne sont pas enregistr\u{e9}es">"enregistrement des notes : \u{e0} venir"</span>
+            {joined}
+            {untraced}
+            {sheet_length}
+            {notes_field}
+            {delete}
             <details class="rd-fold" open=true data-testid="rd-trace">
                 <summary>"Trace de calcul"</summary>
                 <ul class="rd-trace">{trace}</ul>

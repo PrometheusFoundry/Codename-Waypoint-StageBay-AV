@@ -192,7 +192,13 @@ pub fn InventoryReview(
 /// Settings card "Inventaire des câbles": file path and preview (desktop) or
 /// the embedded SYNTHETIC inventory (browser demo), then the review.
 #[component]
-pub fn InventoryCard(ctl: InventoryCtl, units: Signal<UnitMode>) -> impl IntoView {
+pub fn InventoryCard(
+    ctl: InventoryCtl,
+    units: Signal<UnitMode>,
+    /// A saved project is open: the applied inventory is stored in it.
+    #[prop(default = false)]
+    saved: bool,
+) -> impl IntoView {
     let source = match (ctl.on_preview, ctl.on_demo) {
         (Some(preview), _) => view! {
             <div class="plan-bar">
@@ -217,7 +223,11 @@ pub fn InventoryCard(ctl: InventoryCtl, units: Signal<UnitMode>) -> impl IntoVie
     };
     let applied = move || {
         match ctl.status.get() {
-        Some(s) => view! { <span class="chip ok" data-testid="inv-applied">{applied_label(&s)}</span> }.into_any(),
+        Some(s) => {
+            let label = applied_label(&s);
+            let label = if saved { label.replace("en m\u{e9}moire", "enregistr\u{e9} dans le projet") } else { label };
+            view! { <span class="chip ok" data-testid="inv-applied">{label}</span> }.into_any()
+        }
         None => view! { <span class="chip concept" data-testid="inv-none">"Aucun inventaire appliqu\u{e9}"</span> }.into_any(),
     }
     };
@@ -229,7 +239,7 @@ pub fn InventoryCard(ctl: InventoryCtl, units: Signal<UnitMode>) -> impl IntoVie
     view! {
         <section class="card" aria-label="Inventaire des c\u{e2}bles" data-testid="inventory-card">
             <h3>"Inventaire des c\u{e2}bles"</h3>
-            <p class="muted small">"Le fichier est lu en local, hors ligne, sans \u{ea}tre copi\u{e9}. Vous v\u{e9}rifiez les familles et les longueurs (en pieds dans le fichier) avant de les appliquer. Aucune longueur n'est ajout\u{e9}e ni estim\u{e9}e. L'inventaire appliqu\u{e9} reste en m\u{e9}moire : il n'est pas encore enregistr\u{e9} dans le projet."</p>
+            <p class="muted small">"Le fichier est lu en local, hors ligne ; pr\u{e9}visualiser ne le copie pas. Vous v\u{e9}rifiez les familles et les longueurs (en pieds dans le fichier) avant de les appliquer. Aucune longueur n'est ajout\u{e9}e ni estim\u{e9}e. "{if saved { "Le fichier appliqu\u{e9} est copi\u{e9} dans le projet : il revient \u{e0} la r\u{e9}ouverture." } else { "L'inventaire appliqu\u{e9} reste en m\u{e9}moire : il n'est pas encore enregistr\u{e9} dans le projet." }}</p>
             <div class="plan-bar">{applied}</div>
             {source}
             {move || ctl.error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="inv-error">{e}</p> })}

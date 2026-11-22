@@ -1,0 +1,888 @@
+//! A project's working state, saved after every change: the registered
+//! drawing, the routes traced on it (as picks, re-traced on open), each
+//! cable line's type and notes, the pull sheet's planned lines, the applied
+//! stock inventory and the slack policies. This is the "real" flow behind
+//! the desktop app: open/create project -> import drawing (and pull sheet)
+//! -> trace -> inventory and slack -> review the cable list -> export.
+//!
+//! Originals are registered with the project store (SHA-256, read-only copy
+//! by default) and always read back from the registered copy, so a later
+//! edit of the user's file cannot change a saved takeoff silently.
+//!
+//! Nothing is dropped or guessed: a pull sheet line that is not traced yet,
+//! or a saved route that no longer traces on the drawing, stays in the cable
+//! list (and the exports) as an unresolved line with the reason.
+
+use crate::{AppError, InventoryState, PlanSession, ProjectSource, SlackSettings};
+use cablepath_app_dto::{
+    CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
+    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto, SlackPolicyDto,
+    SlackPolicyInputDto, UnrestoredRouteDto, WorkspaceStateDto,
+};
+use cablepath_domain::{
+    CalculationInput, CalculationResult, Finding, Route, SelectionPolicy, Severity, calculate,
+    summarize,
+};
+use cablepath_export::ExportMeta;
+use cablepath_project_store::{
+    PlannedRecord, ProjectStore, SlackRecord, SourceCheck, SourcePolicy, TracedRecord,
+    WorkspaceRecord,
+};
+use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet};
+use std::path::{Path, PathBuf};
+
+/// Finding codes added by the workspace for lines that have no route.
+pub mod codes {
+    pub const ROUTE_NOT_TRACED: &str = "ROUTE_NOT_TRACED";
+    pub const ROUTE_NOT_RESTORED: &str = "ROUTE_NOT_RESTORED";
+}
+
+/// A staged pull sheet: parsed from the file the operator chose.
+struct PendingSheet {
+    path: PathBuf,
+    mapping: ColumnMapping,
+    sheet: PullSheet,
+}
+
+pub struct ProjectWorkspace {
+    dir: PathBuf,
+    store: ProjectStore,
+    drawing_source_id: Option<String>,
+    drawing_name: Option<String>,
+    inventory_source_id: Option<String>,
+    pullsheet_source_id: Option<String>,
+    next_route_number: u32,
+    /// Path of the inventory file last previewed (registered on apply).
+    pending_inventory_path: Option<PathBuf>,
+    pending_sheet: Option<PendingSheet>,
+    inventory: InventoryState,
+    slack: SlackSettings,
+    planned: Vec<PlannedRecord>,
+    plan: Option<PlanSession>,
+    unrestored: Vec<(TracedRecord, String)>,
+    notices: Vec<String>,
+}
+
+fn store_err(e: cablepath_project_store::StoreError) -> AppError {
+    AppError::from(e)
+}
+
+/// Read a registered source after checking it still matches its SHA-256.
+fn read_registered(store: &ProjectStore, id: &str) -> Result<(String, Vec<u8>), AppError> {
+    let (source, path) = store.source_with_path(id).map_err(store_err)?;
+    match store.verify_source(id).map_err(store_err)? {
+        SourceCheck::Matches => {}
+        SourceCheck::Missing => {
+            return Err(AppError::Store(format!(
+                "le fichier source {} ({}) est introuvable : {}",
+                source.original_name,
+                id,
+                path.display()
+            )));
+        }
+        SourceCheck::Changed { .. } => {
+            return Err(AppError::Store(format!(
+                "le fichier source {} ({}) a changé depuis son enregistrement ; réimportez-le",
+                source.original_name, id
+            )));
+        }
+    }
+    let bytes = std::fs::read(&path).map_err(|e| {
+        AppError::Store(format!(
+            "lecture impossible : {} (détail : {e})",
+            path.display()
+        ))
+    })?;
+    Ok((source.original_name, bytes))
+}
+
+/// The result of a line with no route: unresolved, with the reason.
+fn no_route_result(id: &str, code: &'static str, message: String) -> CalculationResult {
+    let route = Route {
+        id: id.to_string(),
+        segments: Vec::new(),
+    };
+    let mut r = calculate(&CalculationInput {
+        route: &route,
+        rules: &[],
+        slack: None,
+        catalog: None,
+        policy: SelectionPolicy::JoinFewest,
+    });
+    r.findings.insert(
+        0,
+        Finding {
+            severity: Severity::Error,
+            code,
+            subject: id.to_string(),
+            message,
+        },
+    );
+    r
+}
+
+fn non_empty(s: &str) -> Option<String> {
+    (!s.trim().is_empty()).then(|| s.to_string())
+}
+
+fn mapping_dto(m: &ColumnMapping) -> ColumnMappingDto {
+    let u = |i: usize| i as u32;
+    ColumnMappingDto {
+        cable_id: u(m.cable_id),
+        from: u(m.from),
+        to: u(m.to),
+        cable_type: m.cable_type.map(u),
+        length: m.length.map(u),
+        notes: m.notes.map(u),
+    }
+}
+
+fn mapping_from_dto(m: &ColumnMappingDto) -> ColumnMapping {
+    let u = |i: u32| i as usize;
+    ColumnMapping {
+        cable_id: u(m.cable_id),
+        from: u(m.from),
+        to: u(m.to),
+        cable_type: m.cable_type.map(u),
+        length: m.length.map(u),
+        notes: m.notes.map(u),
+    }
+}
+
+impl ProjectWorkspace {
+    /// Create an empty `<name>.cablepath` project.
+    pub fn create(path: &Path) -> Result<Self, AppError> {
+        crate::check_project_path(path)?;
+        let store = ProjectStore::create(path)?;
+        Ok(Self::empty(path, store))
+    }
+
+    fn empty(path: &Path, store: ProjectStore) -> Self {
+        ProjectWorkspace {
+            dir: path.to_path_buf(),
+            store,
+            drawing_source_id: None,
+            drawing_name: None,
+            inventory_source_id: None,
+            pullsheet_source_id: None,
+            next_route_number: 1,
+            pending_inventory_path: None,
+            pending_sheet: None,
+            inventory: InventoryState::new(),
+            slack: SlackSettings::new(),
+            planned: Vec::new(),
+            plan: None,
+            unrestored: Vec::new(),
+            notices: Vec::new(),
+        }
+    }
+
+    /// Open a project and rebuild its workspace. Problems with an original
+    /// (missing, changed) or a route that no longer traces are reported in
+    /// `notices` / `unrestored`; nothing is guessed or dropped.
+    pub fn open(path: &Path) -> Result<Self, AppError> {
+        crate::check_project_path(path)?;
+        let store = ProjectStore::open(path)?;
+        let saved = store.load_workspace()?;
+        let marks = store.slack_revision_marks()?;
+        let mut ws = Self::empty(path, store);
+        for r in &saved.slack {
+            ws.slack.restore(r.family.clone(), r.policy.clone());
+        }
+        for (family, rev) in marks {
+            ws.slack.restore_mark(family, rev);
+        }
+        ws.next_route_number = saved.next_route_number.max(1);
+        ws.planned = saved.planned.clone();
+        ws.pullsheet_source_id = saved.pullsheet_source_id.clone();
+        ws.inventory_source_id = saved.inventory_source_id.clone();
+        if let Some(id) = &saved.inventory_source_id {
+            match read_registered(&ws.store, id).and_then(|(_, bytes)| {
+                ws.inventory.preview_bytes(&bytes)?;
+                ws.inventory.apply()
+            }) {
+                Ok(_) => {}
+                Err(e) => ws.notices.push(format!("inventaire non chargé : {e}")),
+            }
+        }
+        ws.drawing_source_id = saved.drawing_source_id.clone();
+        match &saved.drawing_source_id {
+            Some(id) => match read_registered(&ws.store, id).and_then(|(name, bytes)| {
+                let plan = cablepath_cad::parse_dxf(&bytes, &name)
+                    .map_err(|e| AppError::Plan(e.to_string()))?;
+                Ok((name, plan))
+            }) {
+                Ok((name, plan)) => {
+                    ws.drawing_name = Some(name);
+                    let mut session = PlanSession::from_plan(plan, false);
+                    session.set_inventory(ws.inventory.applied().cloned());
+                    session.set_slack_settings(ws.slack.clone());
+                    ws.unrestored = session.restore(&saved.routes);
+                    ws.plan = Some(session);
+                }
+                Err(e) => {
+                    ws.notices.push(format!("plan non chargé : {e}"));
+                    ws.unrestored = saved
+                        .routes
+                        .iter()
+                        .map(|r| (r.clone(), "plan non chargé".to_string()))
+                        .collect();
+                }
+            },
+            None => {
+                ws.unrestored = saved
+                    .routes
+                    .iter()
+                    .map(|r| (r.clone(), "aucun plan importé".to_string()))
+                    .collect();
+            }
+        }
+        Ok(ws)
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// The folder name without `.cablepath`.
+    pub fn name(&self) -> String {
+        self.dir
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    pub fn plan(&self) -> Option<&PlanSession> {
+        self.plan.as_ref()
+    }
+
+    fn plan_mut(&mut self) -> Result<&mut PlanSession, AppError> {
+        self.plan
+            .as_mut()
+            .ok_or_else(|| AppError::Plan("aucun plan importé dans ce projet".to_string()))
+    }
+
+    fn record(&self) -> WorkspaceRecord {
+        let mut routes = self
+            .plan
+            .as_ref()
+            .map(PlanSession::records)
+            .unwrap_or_default();
+        routes.extend(self.unrestored.iter().map(|(r, _)| r.clone()));
+        WorkspaceRecord {
+            drawing_source_id: self.drawing_source_id.clone(),
+            inventory_source_id: self.inventory_source_id.clone(),
+            pullsheet_source_id: self.pullsheet_source_id.clone(),
+            next_route_number: self.next_route_number,
+            routes,
+            planned: self.planned.clone(),
+            slack: self
+                .slack
+                .iter()
+                .map(|(family, policy)| SlackRecord {
+                    family: family.clone(),
+                    policy: policy.clone(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Save the current state. If the save fails, the workspace is reloaded
+    /// from the last saved state, so the screen and any export never show a
+    /// change the project does not hold (CRITIC DT-022 #3).
+    fn commit(&mut self) -> Result<(), AppError> {
+        let record = self.record();
+        match self.store.save_workspace(&record) {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                let err = AppError::Store(format!(
+                    "modification NON enregistrée (annulée) : {}",
+                    AppError::from(e)
+                ));
+                if let Ok(fresh) = Self::open(&self.dir) {
+                    *self = fresh;
+                }
+                Err(err)
+            }
+        }
+    }
+
+    /// The whole cable list, in pull sheet order first (traced line, or
+    /// unrestored, or not traced yet), then traced cables not on the sheet,
+    /// then unrestored routes not on the sheet. Same data as the exports.
+    pub fn cable_list(&self) -> Result<ProjectSnapshotDto, AppError> {
+        let traced: Vec<RouteSummary> = self
+            .plan
+            .as_ref()
+            .map(|p| p.list_routes())
+            .unwrap_or_default();
+        let traced_core: Vec<CalculationResult> = self
+            .plan
+            .as_ref()
+            .map(|p| p.calculate_all())
+            .unwrap_or_default();
+        if traced.len() != traced_core.len() {
+            return Err(AppError::Store(format!(
+                "{} résultats pour {} câbles",
+                traced_core.len(),
+                traced.len()
+            )));
+        }
+        let mut used = vec![false; traced.len()];
+        let mut unrestored_used = vec![false; self.unrestored.len()];
+        let mut routes = Vec::new();
+        let mut core = Vec::new();
+        let unrestored_line = |(r, reason): &(TracedRecord, String),
+                               sheet: Option<&PlannedRecord>| {
+            (
+                RouteSummary {
+                    route_id: r.route_id.clone(),
+                    label: format!("non retracé : {reason}"),
+                    synthetic: false,
+                    from: sheet.and_then(|s| non_empty(&s.from)),
+                    to: sheet.and_then(|s| non_empty(&s.to)),
+                    cable_type: r.cable_type.clone(),
+                    connector: None,
+                    notes: r.notes.clone(),
+                    traced: false,
+                    sheet_length: sheet.and_then(|s| non_empty(&s.length_raw)),
+                },
+                no_route_result(
+                    &r.route_id,
+                    codes::ROUTE_NOT_RESTORED,
+                    format!("route saved but not traced again on the drawing: {reason}"),
+                ),
+            )
+        };
+        for p in &self.planned {
+            if let Some(i) = traced.iter().position(|t| t.route_id == p.cable_id) {
+                used[i] = true;
+                let mut line = traced[i].clone();
+                line.from = line.from.or_else(|| non_empty(&p.from));
+                line.to = line.to.or_else(|| non_empty(&p.to));
+                line.sheet_length = non_empty(&p.length_raw);
+                routes.push(line);
+                core.push(traced_core[i].clone());
+            } else if let Some(j) = self
+                .unrestored
+                .iter()
+                .position(|(r, _)| r.route_id == p.cable_id)
+            {
+                unrestored_used[j] = true;
+                let (line, result) = unrestored_line(&self.unrestored[j], Some(p));
+                routes.push(line);
+                core.push(result);
+            } else {
+                routes.push(RouteSummary {
+                    route_id: p.cable_id.clone(),
+                    label: format!("feuille de tirage, ligne {}", p.sheet_row),
+                    synthetic: false,
+                    from: non_empty(&p.from),
+                    to: non_empty(&p.to),
+                    cable_type: non_empty(&p.cable_type),
+                    connector: None,
+                    notes: p.notes.clone(),
+                    traced: false,
+                    sheet_length: non_empty(&p.length_raw),
+                });
+                core.push(no_route_result(
+                    &p.cable_id,
+                    codes::ROUTE_NOT_TRACED,
+                    "pull sheet line not traced on the drawing yet".to_string(),
+                ));
+            }
+        }
+        for (i, t) in traced.iter().enumerate() {
+            if !used[i] {
+                routes.push(t.clone());
+                core.push(traced_core[i].clone());
+            }
+        }
+        for (j, u) in self.unrestored.iter().enumerate() {
+            if !unrestored_used[j] {
+                let (line, result) = unrestored_line(u, None);
+                routes.push(line);
+                core.push(result);
+            }
+        }
+        Ok(ProjectSnapshotDto {
+            routes,
+            results: core.iter().map(CalculationResultDto::from).collect(),
+            summary: (&summarize(&core)).into(),
+        })
+    }
+
+    /// Everything the project screen shows.
+    pub fn state(&self) -> Result<WorkspaceStateDto, AppError> {
+        let cable_list = self.cable_list()?;
+        let untraced_count = cable_list.routes.iter().filter(|r| !r.traced).count() as u32;
+        let plan = match &self.plan {
+            Some(p) => {
+                let mut st = p.state()?;
+                // One list everywhere: the drawing's takeoff shows the whole
+                // cable list, untraced lines included.
+                st.snapshot = cable_list.clone();
+                Some(st)
+            }
+            None => None,
+        };
+        Ok(WorkspaceStateDto {
+            project_name: self.name(),
+            project_path: self.dir.to_string_lossy().into_owned(),
+            drawing_source_id: self.drawing_source_id.clone(),
+            drawing_name: self.drawing_name.clone(),
+            plan,
+            inventory: self.inventory.status(),
+            inventory_source_id: self.inventory_source_id.clone(),
+            slack: self.slack.list(),
+            pullsheet_source_id: self.pullsheet_source_id.clone(),
+            planned_count: self.planned.len() as u32,
+            untraced_count,
+            cable_list,
+            unrestored: self
+                .unrestored
+                .iter()
+                .map(|(r, reason)| UnrestoredRouteDto {
+                    route_id: r.route_id.clone(),
+                    picks: r.picks.clone(),
+                    cable_type: r.cable_type.clone(),
+                    reason: reason.clone(),
+                })
+                .collect(),
+            notices: self.notices.clone(),
+        })
+    }
+
+    /// Import (or replace) the project's drawing: the DXF is registered
+    /// (read-only copy when `copy`), parsed from the registered file, and
+    /// every existing route is traced again on it. Routes that no longer
+    /// trace are kept as unrestored. On a parse error nothing changes.
+    pub fn import_drawing(
+        &mut self,
+        path: &Path,
+        copy: bool,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        // Check the file the same way as opening a drawing (path, size, DXF).
+        PlanSession::open_dxf(path)?;
+        let policy = if copy {
+            SourcePolicy::Copy
+        } else {
+            SourcePolicy::Link
+        };
+        let reg = self.store.register_source(path, policy)?;
+        let (name, bytes) = read_registered(&self.store, &reg.source.id)?;
+        let plan =
+            cablepath_cad::parse_dxf(&bytes, &name).map_err(|e| AppError::Plan(e.to_string()))?;
+        let mut records = self
+            .plan
+            .as_ref()
+            .map(PlanSession::records)
+            .unwrap_or_default();
+        records.extend(self.unrestored.drain(..).map(|(r, _)| r));
+        let mut session = PlanSession::from_plan(plan, false);
+        session.set_inventory(self.inventory.applied().cloned());
+        session.set_slack_settings(self.slack.clone());
+        self.unrestored = session.restore(&records);
+        self.plan = Some(session);
+        let changed = self
+            .drawing_source_id
+            .as_ref()
+            .is_some_and(|old| *old != reg.source.id);
+        self.notices.clear();
+        if changed && !records.is_empty() {
+            self.notices.push(format!(
+                "nouveau plan {name} : {} câble(s) retracé(s) avec les mêmes points ; vérifiez les longueurs (CRITIC DT-022 #6)",
+                records.len() - self.unrestored.len()
+            ));
+        }
+        self.drawing_source_id = Some(reg.source.id);
+        self.drawing_name = Some(name);
+        self.commit()?;
+        self.state()
+    }
+
+    /// Trace the next `C-nnn` cable through the picked snap ids. Ids are
+    /// never reused, even after a delete.
+    pub fn trace(&mut self, picks: &[String]) -> Result<WorkspaceStateDto, AppError> {
+        let mut reserved: Vec<String> = self
+            .unrestored
+            .iter()
+            .map(|(r, _)| r.route_id.clone())
+            .collect();
+        reserved.extend(self.planned.iter().map(|p| p.cable_id.clone()));
+        reserved.push(format!("C-{:03}", self.next_route_number.saturating_sub(1)));
+        let plan = self.plan_mut()?;
+        let id = plan.next_route_id(&reserved);
+        plan.trace_as(&id, picks)?;
+        if let Some(n) = id.strip_prefix("C-").and_then(|n| n.parse::<u32>().ok()) {
+            self.next_route_number = self.next_route_number.max(n + 1);
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Trace a pull sheet line: the route takes the sheet's cable id, its
+    /// notes, and its cable type when that exact family (ignoring case) is
+    /// in the applied inventory; otherwise the type is left for the
+    /// operator to pick, with a notice. Nothing is matched loosely.
+    pub fn trace_planned(
+        &mut self,
+        cable_id: &str,
+        picks: &[String],
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let p = self
+            .planned
+            .iter()
+            .find(|p| p.cable_id == cable_id)
+            .cloned()
+            .ok_or_else(|| AppError::UnknownRoute(cable_id.to_string()))?;
+        if self.unrestored.iter().any(|(r, _)| r.route_id == cable_id) {
+            return Err(AppError::Plan(format!(
+                "le câble {cable_id} a un tracé enregistré non retracé : retirez-le d'abord"
+            )));
+        }
+        let family = self.inventory.applied().and_then(|inv| {
+            inv.families
+                .iter()
+                .find(|f| f.name.eq_ignore_ascii_case(p.cable_type.trim()))
+                .map(|f| f.name.to_string())
+        });
+        let plan = self.plan_mut()?;
+        plan.trace_as(cable_id, picks)?;
+        if let Some(f) = &family {
+            plan.set_route_cable_type(cable_id, Some(f))?;
+        }
+        plan.set_route_notes(cable_id, &p.notes)?;
+        if family.is_none() && !p.cable_type.trim().is_empty() {
+            self.notices.push(format!(
+                "{cable_id} : type « {} » de la feuille absent de l'inventaire ; choisissez le type de câble",
+                p.cable_type.trim()
+            ));
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    pub fn undo_last(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        self.plan_mut()?.undo_last();
+        self.commit()?;
+        self.state()
+    }
+
+    /// Remove one cable's route (traced or unrestored). A pull sheet line
+    /// stays on the list as "not traced"; it leaves only with a new sheet.
+    pub fn remove_route(&mut self, route_id: &str) -> Result<WorkspaceStateDto, AppError> {
+        if let Some(i) = self
+            .unrestored
+            .iter()
+            .position(|(r, _)| r.route_id == route_id)
+        {
+            self.unrestored.remove(i);
+        } else {
+            self.plan_mut()?.remove_route(route_id)?;
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    pub fn set_route_cable_type(
+        &mut self,
+        route_id: &str,
+        family: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.plan_mut()?.set_route_cable_type(route_id, family)?;
+        self.commit()?;
+        self.state()
+    }
+
+    pub fn set_route_notes(
+        &mut self,
+        route_id: &str,
+        notes: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.plan_mut()?.set_route_notes(route_id, notes)?;
+        self.commit()?;
+        self.state()
+    }
+
+    pub fn set_slack(&mut self, input: &SlackPolicyInputDto) -> Result<SlackPolicyDto, AppError> {
+        let dto = self.slack.set(input)?;
+        if let Some(plan) = self.plan.as_mut() {
+            plan.set_slack_settings(self.slack.clone());
+        }
+        self.commit()?;
+        Ok(dto)
+    }
+
+    pub fn remove_slack(&mut self, family: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        self.slack.remove(family);
+        if let Some(plan) = self.plan.as_mut() {
+            plan.set_slack_settings(self.slack.clone());
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Stage an inventory CSV (nothing applied yet).
+    pub fn preview_inventory(&mut self, path: &Path) -> Result<InventoryPreviewDto, AppError> {
+        self.pending_inventory_path = None;
+        let preview = self.inventory.preview_path(path)?;
+        self.pending_inventory_path = Some(path.to_path_buf());
+        Ok(preview)
+    }
+
+    /// Apply the staged inventory: the CSV is registered (read-only copy)
+    /// so the project can be reopened with exactly the same stock.
+    pub fn apply_inventory(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        let path = self.pending_inventory_path.clone().ok_or_else(|| {
+            AppError::Inventory(
+                "aucun aperçu à appliquer : prévisualisez d'abord un fichier".into(),
+            )
+        })?;
+        let reg = self.store.register_source(&path, SourcePolicy::Copy)?;
+        // The registered copy must be the file that was previewed.
+        let (_, bytes) = read_registered(&self.store, &reg.source.id)?;
+        let mut check = InventoryState::new();
+        check.preview_bytes(&bytes)?;
+        let registered = check.apply()?.revision;
+        if self.inventory.pending_revision() != Some(registered) {
+            self.cancel_inventory();
+            return Err(AppError::Inventory(
+                "le fichier a changé entre l'aperçu et l'application ; prévisualisez-le à nouveau"
+                    .into(),
+            ));
+        }
+        self.inventory.apply()?;
+        self.pending_inventory_path = None;
+        self.inventory_source_id = Some(reg.source.id);
+        if let Some(plan) = self.plan.as_mut() {
+            plan.set_inventory(self.inventory.applied().cloned());
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    pub fn cancel_inventory(&mut self) {
+        self.pending_inventory_path = None;
+        self.inventory.cancel();
+    }
+
+    /// Stage a pull sheet (CSV). `mapping: None` maps the columns from the
+    /// headers. Nothing changes until `apply_pullsheet`.
+    pub fn preview_pullsheet(
+        &mut self,
+        path: &Path,
+        mapping: Option<&ColumnMappingDto>,
+    ) -> Result<PullSheetPreviewDto, AppError> {
+        self.pending_sheet = None;
+        let shown = path.display().to_string();
+        let text = path.to_string_lossy();
+        let is_csv = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("csv") || e.eq_ignore_ascii_case("txt"));
+        if !path.is_absolute() || !is_csv || text.starts_with(r"\\") || text.starts_with("//") {
+            return Err(AppError::Inventory(format!(
+                "chemin refusé : indiquez le chemin absolu local d'un fichier .csv ({shown})"
+            )));
+        }
+        let meta = std::fs::metadata(path).map_err(|e| {
+            AppError::Inventory(format!("fichier introuvable : {shown} (détail : {e})"))
+        })?;
+        if !meta.is_file() || meta.len() > 16 * 1024 * 1024 {
+            return Err(AppError::Inventory(format!(
+                "ce n'est pas un fichier CSV de 16 Mo au plus : {shown}"
+            )));
+        }
+        let bytes = std::fs::read(path).map_err(|e| {
+            AppError::Inventory(format!("lecture impossible : {shown} (détail : {e})"))
+        })?;
+        let given = mapping.map(mapping_from_dto);
+        let sheet = cablepath_pullsheet::parse(&bytes, given.as_ref())
+            .map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))?;
+        let current: Vec<cablepath_pullsheet::SheetRow> = self
+            .planned
+            .iter()
+            .map(|p| cablepath_pullsheet::SheetRow {
+                row: p.sheet_row as usize,
+                cable_id: p.cable_id.clone(),
+                from: p.from.clone(),
+                to: p.to.clone(),
+                cable_type: p.cable_type.clone(),
+                length_raw: p.length_raw.clone(),
+                notes: p.notes.clone(),
+            })
+            .collect();
+        let changes = cablepath_pullsheet::diff(&current, &sheet.rows);
+        let ids = |f: fn(&LineChange) -> Option<&str>| -> Vec<String> {
+            changes.iter().filter_map(f).map(str::to_string).collect()
+        };
+        let traced_not_in_sheet = self
+            .plan
+            .as_ref()
+            .map(|p| p.list_routes())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| r.route_id)
+            .filter(|id| !sheet.rows.iter().any(|r| &r.cable_id == id))
+            .collect();
+        let dto = PullSheetPreviewDto {
+            revision: sheet.revision.clone(),
+            encoding: sheet.encoding.to_string(),
+            delimiter: match sheet.delimiter {
+                '\t' => "tabulation".to_string(),
+                c => c.to_string(),
+            },
+            headers: sheet.headers.clone(),
+            mapping: mapping_dto(&sheet.mapping),
+            auto_mapped: sheet.auto_mapped,
+            row_count: sheet.rows.len() as u32,
+            issues: sheet
+                .issues
+                .iter()
+                .map(|i| SheetIssueDto {
+                    row: i.row as u32,
+                    message: i.message.clone(),
+                })
+                .collect(),
+            added: ids(|c| match c {
+                LineChange::Added(r) => Some(&r.cable_id),
+                _ => None,
+            }),
+            removed: ids(|c| match c {
+                LineChange::Removed(r) => Some(&r.cable_id),
+                _ => None,
+            }),
+            changed: ids(|c| match c {
+                LineChange::Changed { after, .. } => Some(&after.cable_id),
+                _ => None,
+            }),
+            traced_not_in_sheet,
+            unchanged: changes.is_empty(),
+        };
+        self.pending_sheet = Some(PendingSheet {
+            path: path.to_path_buf(),
+            mapping: sheet.mapping.clone(),
+            sheet,
+        });
+        Ok(dto)
+    }
+
+    /// Apply the staged pull sheet: registered (read-only copy), re-read
+    /// from the copy with the same mapping, and its lines replace the
+    /// planned list. Traced routes are never removed by a new sheet.
+    pub fn apply_pullsheet(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        let pending = self.pending_sheet.take().ok_or_else(|| {
+            AppError::Inventory("aucun aperçu de feuille de tirage à appliquer".into())
+        })?;
+        let reg = self
+            .store
+            .register_source(&pending.path, SourcePolicy::Copy)?;
+        let (_, bytes) = read_registered(&self.store, &reg.source.id)?;
+        let sheet = cablepath_pullsheet::parse(&bytes, Some(&pending.mapping))
+            .map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))?;
+        if sheet.revision != pending.sheet.revision {
+            return Err(AppError::Inventory(
+                "le fichier a changé entre l'aperçu et l'application ; prévisualisez-le à nouveau"
+                    .into(),
+            ));
+        }
+        self.planned = sheet
+            .rows
+            .iter()
+            .map(|r| PlannedRecord {
+                cable_id: r.cable_id.clone(),
+                from: r.from.clone(),
+                to: r.to.clone(),
+                cable_type: r.cable_type.clone(),
+                length_raw: r.length_raw.clone(),
+                notes: r.notes.clone(),
+                sheet_row: r.row as i64,
+            })
+            .collect();
+        self.pullsheet_source_id = Some(reg.source.id);
+        self.commit()?;
+        self.state()
+    }
+
+    pub fn cancel_pullsheet(&mut self) {
+        self.pending_sheet = None;
+    }
+
+    /// Write the takeoff to `<project>/exports/`. `generated_at` is the
+    /// caller's clock (ISO `YYYY-MM-DDThh:mm:ss...`); the crate reads none.
+    /// Every line of the cable list is exported; untraced and unrestored
+    /// lines are unresolved with empty lengths, never filled.
+    pub fn export(
+        &self,
+        format: ExportFormatDto,
+        generated_at: &str,
+    ) -> Result<ExportResultDto, AppError> {
+        let snap = self.cable_list()?;
+        if snap.routes.is_empty() {
+            return Err(AppError::Export(
+                "rien à exporter : importez un plan et tracez des câbles, ou importez une feuille de tirage".into(),
+            ));
+        }
+        let meta = ExportMeta {
+            project_name: self.name(),
+            generated_at: generated_at.to_string(),
+            synthetic: false,
+            approved: false,
+        };
+        let (bytes, ext) = match format {
+            ExportFormatDto::Csv => (cablepath_export::to_csv(&snap, &meta), "csv"),
+            ExportFormatDto::Xlsx => (cablepath_export::to_xlsx(&snap, &meta), "xlsx"),
+            ExportFormatDto::Pdf => (cablepath_export::to_pdf(&snap, &meta), "pdf"),
+        };
+        let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let stamp: String = generated_at
+            .chars()
+            .take(19)
+            .filter(char::is_ascii_digit)
+            .collect();
+        let safe_name: String = self
+            .name()
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let out_dir = self.dir.join("exports");
+        let io =
+            |e: std::io::Error| AppError::Export(format!("écriture impossible (détail : {e})"));
+        std::fs::create_dir_all(&out_dir).map_err(io)?;
+        let tmp = out_dir.join(format!(".{safe_name}-{stamp}.{ext}.part"));
+        std::fs::write(&tmp, &bytes).map_err(io)?;
+        // Never overwrite: hard-link the finished file to a free name (fails
+        // if the name exists), then drop the temporary name.
+        let mut n = 0;
+        let path = loop {
+            let name = if n == 0 {
+                format!("{safe_name}-takeoff-{stamp}.{ext}")
+            } else {
+                format!("{safe_name}-takeoff-{stamp}-{n}.{ext}")
+            };
+            let candidate = out_dir.join(name);
+            match std::fs::hard_link(&tmp, &candidate) {
+                Ok(()) => break candidate,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 999 => n += 1,
+                Err(e) => {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Err(io(e));
+                }
+            }
+        };
+        let _ = std::fs::remove_file(&tmp);
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: snap.summary.route_count,
+            unresolved_count: snap.summary.unresolved_route_ids.len() as u32,
+        })
+    }
+}

@@ -1,10 +1,11 @@
 //! An open DXF drawing and the cable routes traced on it. Geometry and
 //! lengths come from `cablepath-cad` and the engine; the shell only forwards
-//! snap ids picked by the operator. Traced routes live in memory for now
-//! (saving them in the project store is the next M2.3 slice).
+//! snap ids picked by the operator. A project workspace saves the picks,
+//! cable types and notes, and re-traces them on open (`crate::workspace`).
 
-use crate::{AppError, ProjectSource, RouteSummary, calculate_domain, calculate_dto};
+use crate::{AppError, ProjectSource, RouteSummary, SlackSettings, calculate_traced};
 use cablepath_app_dto::{CalculationResultDto, PlanStateDto, TracedPathDto};
+use cablepath_app_dto::{SlackPolicyDto, SlackPolicyInputDto};
 use cablepath_cad::{Plan, TracedRoute};
 use cablepath_domain::{CalculationResult, StockCatalog};
 use cablepath_inventory::Inventory;
@@ -29,8 +30,14 @@ pub struct PlanSession {
     /// Cable family of each traced route (same order as `traced`); `None`
     /// uses the default catalog.
     cable_types: Vec<Option<String>>,
+    /// Snap ids picked for each traced route (same order as `traced`).
+    picks: Vec<Vec<String>>,
+    /// Operator's note on each cable line (same order as `traced`).
+    notes: Vec<String>,
     /// The applied stock inventory, when there is one.
     inventory: Option<Inventory>,
+    /// Percentage slack per cable type (ADR-0003).
+    slack: SlackSettings,
 }
 
 fn plan_error(e: impl std::fmt::Display) -> AppError {
@@ -38,6 +45,11 @@ fn plan_error(e: impl std::fmt::Display) -> AppError {
 }
 
 impl PlanSession {
+    /// A session on an already parsed drawing (from a registered source).
+    pub fn from_plan(plan: Plan, synthetic: bool) -> Self {
+        Self::new(plan, synthetic)
+    }
+
     fn new(plan: Plan, synthetic: bool) -> Self {
         PlanSession {
             plan,
@@ -46,7 +58,10 @@ impl PlanSession {
             catalog: crate::standard_catalog(),
             traced: Vec::new(),
             cable_types: Vec::new(),
+            picks: Vec::new(),
+            notes: Vec::new(),
             inventory: None,
+            slack: SlackSettings::new(),
         }
     }
 
@@ -138,20 +153,80 @@ impl PlanSession {
     /// family's catalog from the inventory (`None` if that family is gone).
     fn catalog_for(&self, i: usize) -> Option<StockCatalog> {
         match &self.cable_types[i] {
-            None => Some(self.catalog.clone()),
+            // The built-in catalog is SYNTHETIC: only the demo drawing uses
+            // it. On a real drawing a cable with no type has no stock
+            // catalog and stays unresolved (STOCK_CATALOG_MISSING) until the
+            // operator picks its type; no stock length is ever invented.
+            None if self.synthetic => Some(self.catalog.clone()),
+            None => None,
             Some(f) => self.inventory.as_ref().and_then(|inv| inv.catalog(f)),
         }
+    }
+
+    /// Set a slack policy (default with `family: None`).
+    pub fn set_slack(&mut self, input: &SlackPolicyInputDto) -> Result<SlackPolicyDto, AppError> {
+        self.slack.set(input)
+    }
+
+    pub fn remove_slack(&mut self, family: Option<&str>) {
+        self.slack.remove(family);
+    }
+
+    pub fn slack_policies(&self) -> Vec<SlackPolicyDto> {
+        self.slack.list()
+    }
+
+    pub fn slack_settings(&self) -> &SlackSettings {
+        &self.slack
+    }
+
+    /// Replace the slack settings (when a project is opened).
+    pub fn set_slack_settings(&mut self, slack: SlackSettings) {
+        self.slack = slack;
+    }
+
+    fn calculate_index(&self, i: usize) -> CalculationResult {
+        calculate_traced(
+            &self.traced[i].route,
+            self.slack.for_family(self.cable_types[i].as_deref()),
+            self.catalog_for(i).as_ref(),
+        )
     }
 
     /// Trace the next route (`C-001`, `C-002`, ...) through the picked snap
     /// ids. On error nothing is added.
     pub fn trace(&mut self, picks: &[String]) -> Result<(), AppError> {
-        let id = format!("C-{:03}", self.traced.len() + 1);
+        let id = self.next_route_id(&[]);
+        self.trace_as(&id, picks)
+    }
+
+    /// The next free `C-nnn` id, above every traced id and every id in
+    /// `reserved` (routes that could not be restored keep theirs).
+    pub fn next_route_id(&self, reserved: &[String]) -> String {
+        let n = self
+            .traced
+            .iter()
+            .map(|t| t.route.id.as_str())
+            .chain(reserved.iter().map(String::as_str))
+            .filter_map(|id| id.strip_prefix("C-")?.parse::<u32>().ok())
+            .max()
+            .unwrap_or(0);
+        format!("C-{:03}", n + 1)
+    }
+
+    /// Trace a route with a given id through the picked snap ids. On error
+    /// nothing is added.
+    pub fn trace_as(&mut self, id: &str, picks: &[String]) -> Result<(), AppError> {
+        if self.traced.iter().any(|t| t.route.id == id) {
+            return Err(AppError::Plan(format!("le câble {id} existe déjà")));
+        }
         let layers: Vec<&str> = self.route_layers.iter().map(String::as_str).collect();
         let route =
-            cablepath_cad::trace_route(&self.plan, &id, picks, &layers).map_err(plan_error)?;
+            cablepath_cad::trace_route(&self.plan, id, picks, &layers).map_err(plan_error)?;
         self.traced.push(route);
         self.cable_types.push(None);
+        self.picks.push(picks.to_vec());
+        self.notes.push(String::new());
         Ok(())
     }
 
@@ -159,6 +234,72 @@ impl PlanSession {
     pub fn undo_last(&mut self) {
         self.traced.pop();
         self.cable_types.pop();
+        self.picks.pop();
+        self.notes.pop();
+    }
+
+    /// Remove one traced route by id.
+    pub fn remove_route(&mut self, route_id: &str) -> Result<(), AppError> {
+        let i = self.index(route_id)?;
+        self.traced.remove(i);
+        self.cable_types.remove(i);
+        self.picks.remove(i);
+        self.notes.remove(i);
+        Ok(())
+    }
+
+    fn index(&self, route_id: &str) -> Result<usize, AppError> {
+        self.traced
+            .iter()
+            .position(|t| t.route.id == route_id)
+            .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))
+    }
+
+    /// Set the operator's note on a cable line (trimmed; at most 500 chars).
+    pub fn set_route_notes(&mut self, route_id: &str, notes: &str) -> Result<(), AppError> {
+        let i = self.index(route_id)?;
+        let notes = notes.trim();
+        if notes.chars().count() > 500 {
+            return Err(AppError::Plan(
+                "note trop longue (500 caractères au plus)".to_string(),
+            ));
+        }
+        self.notes[i] = notes.to_string();
+        Ok(())
+    }
+
+    /// The traced routes as they are saved: picks, cable type and notes.
+    pub fn records(&self) -> Vec<cablepath_project_store::TracedRecord> {
+        (0..self.traced.len())
+            .map(|i| cablepath_project_store::TracedRecord {
+                route_id: self.traced[i].route.id.clone(),
+                picks: self.picks[i].clone(),
+                cable_type: self.cable_types[i].clone(),
+                notes: self.notes[i].clone(),
+            })
+            .collect()
+    }
+
+    /// Re-trace saved routes on this drawing. A record that cannot be traced
+    /// (the drawing changed) is returned with the reason; it is never
+    /// dropped or guessed. A cable type is restored as saved, even if the
+    /// current inventory lacks it (the engine then flags the route).
+    pub fn restore(
+        &mut self,
+        records: &[cablepath_project_store::TracedRecord],
+    ) -> Vec<(cablepath_project_store::TracedRecord, String)> {
+        let mut failed = Vec::new();
+        for r in records {
+            match self.trace_as(&r.route_id, &r.picks) {
+                Ok(()) => {
+                    let i = self.traced.len() - 1;
+                    self.cable_types[i] = r.cable_type.clone();
+                    self.notes[i] = r.notes.clone();
+                }
+                Err(e) => failed.push((r.clone(), e.to_string())),
+            }
+        }
+        failed
     }
 
     /// Everything the plan view shows, with the engine's results and totals.
@@ -185,7 +326,8 @@ impl ProjectSource for PlanSession {
         self.traced
             .iter()
             .zip(&self.cable_types)
-            .map(|(t, cable_type)| RouteSummary {
+            .zip(&self.notes)
+            .map(|((t, cable_type), notes)| RouteSummary {
                 route_id: t.route.id.clone(),
                 label: if self.synthetic {
                     format!("SYNTHETIC: {}", t.label)
@@ -202,6 +344,9 @@ impl ProjectSource for PlanSession {
                         .and_then(|inv| inv.family(f))
                         .map(|f| f.connector.to_string())
                 }),
+                notes: notes.clone(),
+                traced: true,
+                sheet_length: None,
             })
             .collect()
     }
@@ -212,18 +357,12 @@ impl ProjectSource for PlanSession {
             .iter()
             .position(|t| t.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        Ok(calculate_dto(
-            &self.traced[i].route,
-            &[],
-            self.catalog_for(i).as_ref(),
-        ))
+        Ok(CalculationResultDto::from(&self.calculate_index(i)))
     }
 
     fn calculate_all(&self) -> Vec<CalculationResult> {
-        self.traced
-            .iter()
-            .enumerate()
-            .map(|(i, t)| calculate_domain(&t.route, &[], self.catalog_for(i).as_ref()))
+        (0..self.traced.len())
+            .map(|i| self.calculate_index(i))
             .collect()
     }
 }

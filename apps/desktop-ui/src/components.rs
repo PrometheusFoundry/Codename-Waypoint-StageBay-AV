@@ -8,9 +8,7 @@
 //! the snapshot. Parts that are not built yet are labelled empty panels,
 //! never sample numbers.
 
-use cablepath_app_dto::{
-    CalculationResultDto, RouteSummary, SeverityDto, StockSelectionDto, TakeoffSummaryDto,
-};
+use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
 /// One selectable route with the core result shown for it.
@@ -25,6 +23,13 @@ pub struct RouteEntry {
     /// applied stock inventory), when set.
     pub cable_type: Option<String>,
     pub connector: Option<String>,
+    /// Operator note on the cable line (empty when none).
+    pub notes: String,
+    /// False for a pull sheet line not traced yet or a saved route that could
+    /// not be traced again: it has no length, whatever its result says.
+    pub traced: bool,
+    /// The pull sheet's own length text (evidence only, never calculated on).
+    pub sheet_length: Option<String>,
     pub result: CalculationResultDto,
 }
 
@@ -63,7 +68,7 @@ pub fn shows_resolved(r: &CalculationResultDto) -> bool {
     r.resolved
         && r.required_length_um.is_some()
         && r.measured_path_um.is_some()
-        && matches!(r.stock, StockSelectionDto::Selected { .. })
+        && !r.stock.pieces_um().is_empty()
         && r.unresolved_segments.is_empty()
         && !r.findings.iter().any(|f| f.severity == SeverityDto::Error)
 }
@@ -72,6 +77,25 @@ pub fn shows_resolved(r: &CalculationResultDto) -> bool {
 /// the backend (never inferred from a label).
 pub fn any_synthetic(routes: &[RouteSummary]) -> bool {
     routes.iter().any(|r| r.synthetic)
+}
+
+/// Why a line has no length because it was never measured: `Some("non trac\u{e9}")`
+/// for a pull sheet line, `Some("non restaur\u{e9}")` for a saved route that
+/// could not be traced again, `None` for a traced route.
+pub fn untraced_state(e: &RouteEntry) -> Option<&'static str> {
+    if e.traced {
+        return None;
+    }
+    let restored_failed = e
+        .result
+        .findings
+        .first()
+        .is_some_and(|f| f.code == "ROUTE_NOT_RESTORED");
+    Some(if restored_failed {
+        "non restaur\u{e9}"
+    } else {
+        "non trac\u{e9}"
+    })
 }
 
 /// Shown wherever a length is not resolved.
@@ -96,7 +120,9 @@ pub fn RouteList(
             let id2 = e.route_id.clone();
             let haystack = format!("{} {}", e.route_id, e.label).to_lowercase();
             let ok = shows_resolved(&e.result);
-            let (dot, badge) = if ok {
+            let (dot, badge) = if let Some(state) = untraced_state(&e) {
+                ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state}</span> }.into_any())
+            } else if ok {
                 ("dot ok", view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any())
             } else {
                 ("dot bad", unresolved_badge().into_any())
@@ -185,6 +211,9 @@ pub fn loaded_from_snapshot(
             to: summary.to,
             cable_type: summary.cable_type,
             connector: summary.connector,
+            notes: summary.notes,
+            traced: summary.traced,
+            sheet_length: summary.sheet_length,
             result,
         });
     }
@@ -199,5 +228,6 @@ pub use crate::app::App;
 pub use crate::details::*;
 pub use crate::inspector::*;
 pub use crate::inventory::*;
+pub use crate::project_ui::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;
