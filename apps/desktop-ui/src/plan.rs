@@ -487,22 +487,30 @@ pub fn PlanView(
         let (pts, info) = selected_route()?;
         let units = ws.units.get().compact();
         let (off, left, top) = place(canvas::badge_anchor(&pts));
-        let (main, extra) = match &info {
+        let (main, extra, resolved) = match &info {
             Some(RouteBadge {
                 measured_um: Some(m),
                 required_um,
+                resolved,
                 ..
             }) => (
                 format_length(*m, units),
-                required_um
-                    .filter(|r| r != m)
-                    .map(|r| format!("requis {}", format_length(r, units))),
+                if *resolved {
+                    required_um
+                        .filter(|r| r != m)
+                        .map(|r| format!("requis {}", format_length(r, units)))
+                } else {
+                    // Measured, but the total is not resolved (cable type, stock, rule).
+                    Some(format!("parcours \u{b7} total {UNRESOLVED}"))
+                },
+                *resolved,
             ),
-            _ => (UNRESOLVED.to_string(), None),
+            _ => (UNRESOLVED.to_string(), None, false),
         };
         let bad = main == UNRESOLVED;
+        let partial = !bad && !resolved;
         Some(view! {
-            <div class="route-badge" class:bad=bad class:hidden=off data-testid="route-badge"
+            <div class="route-badge" class:bad=bad class:partial=partial class:hidden=off data-testid="route-badge"
                 style:left=left style:top=top>
                 <span class="mono rb-main">{main}</span>
                 {extra.map(|e| view! { <span class="mono rb-extra" data-testid="route-badge-required">{e}</span> })}

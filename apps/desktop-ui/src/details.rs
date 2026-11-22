@@ -266,7 +266,10 @@ pub fn RouteDetails(
             </div>
             <dl class="rd-totals">
                 <dt>"Parcours mesur\u{e9}"</dt>
-                <dd>{len(r.measured_path_um, "rd-measured")}</dd>
+                <dd>{match measured_shown(&r) {
+                    Some(v) => view! { <strong class="mono" data-testid="rd-measured">{format_length(v, units)}</strong> }.into_any(),
+                    None => view! { <strong class="unresolved" data-testid="rd-measured">{UNRESOLVED}</strong> }.into_any(),
+                }}</dd>
             </dl>
             <div class="rd-group">
                 <p class="rd-label">"Mou / r\u{e8}gles"</p>

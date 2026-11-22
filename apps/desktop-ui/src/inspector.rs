@@ -131,7 +131,7 @@ pub fn Breakdown(
             {marker}
             <dl class="totals">
                 <dt>"Parcours mesur\u{e9}"</dt>
-                <dd>{value("measured-path", result.measured_path_um, units)}</dd>
+                <dd>{value("measured-path", measured_shown(&result), units)}</dd>
                 <dt class="total">"Total requis"</dt>
                 <dd class="total">{value("required-length", result.required_length_um, units)}</dd>
             </dl>
