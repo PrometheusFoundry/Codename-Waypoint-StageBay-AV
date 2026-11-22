@@ -14,10 +14,15 @@
 //! list (and the exports) as an unresolved line with the reason.
 
 use crate::{AppError, InventoryState, PlanSession, ProjectSource, SlackSettings};
+use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
     ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto, SlackPolicyDto,
     SlackPolicyInputDto, UnrestoredRouteDto, WorkspaceStateDto,
+};
+use cablepath_domain::LinearUnit;
+use cablepath_domain::measure::{
+    Calibration, Code, DrawingScale, MeasurementSettings, ScaleOrigin,
 };
 use cablepath_domain::{
     CalculationInput, CalculationResult, Finding, Route, SelectionPolicy, Severity, calculate,
@@ -61,6 +66,8 @@ pub struct ProjectWorkspace {
     plan: Option<PlanSession>,
     unrestored: Vec<(TracedRecord, String)>,
     notices: Vec<String>,
+    /// Display and entry preferences (ADR-0004); never changes a length.
+    measurement: MeasurementSettings,
 }
 
 fn store_err(e: cablepath_project_store::StoreError) -> AppError {
@@ -174,6 +181,7 @@ impl ProjectWorkspace {
             plan: None,
             unrestored: Vec::new(),
             notices: Vec::new(),
+            measurement: MeasurementSettings::default(),
         }
     }
 
@@ -186,6 +194,7 @@ impl ProjectWorkspace {
         let saved = store.load_workspace()?;
         let marks = store.slack_revision_marks()?;
         let mut ws = Self::empty(path, store);
+        ws.measurement = ws.store.load_measurement()?;
         for r in &saved.slack {
             ws.slack.restore(r.family.clone(), r.policy.clone());
         }
@@ -208,8 +217,11 @@ impl ProjectWorkspace {
         ws.drawing_source_id = saved.drawing_source_id.clone();
         match &saved.drawing_source_id {
             Some(id) => match read_registered(&ws.store, id).and_then(|(name, bytes)| {
-                let plan = cablepath_cad::parse_dxf(&bytes, &name)
+                let mut plan = cablepath_cad::parse_dxf(&bytes, &name)
                     .map_err(|e| AppError::Plan(e.to_string()))?;
+                if let Some(scale) = ws.store.drawing_scale(id)? {
+                    plan.scale = scale;
+                }
                 Ok((name, plan))
             }) {
                 Ok((name, plan)) => {
@@ -450,7 +462,84 @@ impl ProjectWorkspace {
                 })
                 .collect(),
             notices: self.notices.clone(),
+            measurement: (&self.measurement).into(),
         })
+    }
+
+    /// The project's measurement settings.
+    pub fn measurement(&self) -> &MeasurementSettings {
+        &self.measurement
+    }
+
+    /// Save new measurement settings (validated). Display only: no length
+    /// changes, so nothing is re-traced.
+    pub fn set_measurement(
+        &mut self,
+        dto: &MeasurementSettingsDto,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let s = MeasurementSettings::try_from(dto).map_err(AppError::Plan)?;
+        self.store.save_measurement(&s)?;
+        self.measurement = s;
+        self.state()
+    }
+
+    fn drawing_id(&self) -> Result<String, AppError> {
+        match (&self.drawing_source_id, &self.plan) {
+            (Some(id), Some(_)) => Ok(id.clone()),
+            _ => Err(AppError::Plan("aucun plan importé".to_string())),
+        }
+    }
+
+    /// Apply a scale to the open drawing: saved first (with its history),
+    /// then every route is re-measured from its picks.
+    fn apply_scale(&mut self, scale: Option<DrawingScale>) -> Result<WorkspaceStateDto, AppError> {
+        let id = self.drawing_id()?;
+        self.store.set_drawing_scale(&id, scale.as_ref())?;
+        let plan = self.plan.as_mut().expect("checked by drawing_id");
+        let effective = match scale {
+            Some(s) => s,
+            None => cablepath_cad::header_scale(plan.plan().um_per_unit),
+        };
+        let failed = plan.set_scale(effective);
+        self.unrestored.extend(failed);
+        self.commit()?;
+        self.state()
+    }
+
+    /// Confirm the drawing's units (e.g. `mm`, `in`): one drawing unit is
+    /// one of these. Used when the file does not declare them, or declares
+    /// them wrongly. Every route is re-measured.
+    pub fn confirm_drawing_units(&mut self, unit: &str) -> Result<WorkspaceStateDto, AppError> {
+        let unit = LinearUnit::from_code(unit)
+            .ok_or_else(|| AppError::Plan(format!("unité inconnue : « {unit} »")))?;
+        self.apply_scale(Some(DrawingScale::Units {
+            unit,
+            origin: ScaleOrigin::UserConfirmed,
+        }))
+    }
+
+    /// Calibrate the drawing from two picked points (drawing coordinates)
+    /// and the real distance between them, typed in any unit (a bare
+    /// number uses the project's input unit). Every route is re-measured.
+    pub fn calibrate_drawing(
+        &mut self,
+        a: [f64; 2],
+        b: [f64; 2],
+        known: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let parsed = self
+            .measurement
+            .parse(known)
+            .map_err(|e| AppError::Plan(format!("distance connue : {e}")))?;
+        let cal = Calibration::from_points((a[0], a[1]), (b[0], b[1]), &parsed)
+            .map_err(|e| AppError::Plan(format!("étalonnage : {e}")))?;
+        self.apply_scale(Some(DrawingScale::Calibrated(cal)))
+    }
+
+    /// Drop the confirmed unit or calibration: back to the file header (or
+    /// unknown, so every length is unresolved again).
+    pub fn clear_drawing_scale(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        self.apply_scale(None)
     }
 
     /// Import (or replace) the project's drawing: the DXF is registered
@@ -471,8 +560,13 @@ impl ProjectWorkspace {
         };
         let reg = self.store.register_source(path, policy)?;
         let (name, bytes) = read_registered(&self.store, &reg.source.id)?;
-        let plan =
+        let mut plan =
             cablepath_cad::parse_dxf(&bytes, &name).map_err(|e| AppError::Plan(e.to_string()))?;
+        // A scale set earlier for this exact file (same registered id) still
+        // applies; a different file starts from its own header.
+        if let Some(scale) = self.store.drawing_scale(&reg.source.id)? {
+            plan.scale = scale;
+        }
         let mut records = self
             .plan
             .as_ref()

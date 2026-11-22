@@ -24,10 +24,16 @@ pub enum MeasurementSystem {
 }
 
 impl LinearUnit {
+    /// The unit with exactly this micrometre factor, if any.
+    pub fn from_um_per_unit(um: i64) -> Option<LinearUnit> {
+        LinearUnit::ALL.into_iter().find(|u| u.um_per_unit() == um)
+    }
+
     /// Every unit, metric first.
-    pub const ALL: [LinearUnit; 7] = [
+    pub const ALL: [LinearUnit; 8] = [
         LinearUnit::Millimetre,
         LinearUnit::Centimetre,
+        LinearUnit::Decimetre,
         LinearUnit::Metre,
         LinearUnit::Kilometre,
         LinearUnit::Inch,
@@ -39,6 +45,7 @@ impl LinearUnit {
         match self {
             LinearUnit::Millimetre
             | LinearUnit::Centimetre
+            | LinearUnit::Decimetre
             | LinearUnit::Metre
             | LinearUnit::Kilometre => MeasurementSystem::Metric,
             LinearUnit::Inch | LinearUnit::Foot | LinearUnit::Yard => MeasurementSystem::Imperial,
@@ -50,6 +57,7 @@ impl LinearUnit {
         match self {
             LinearUnit::Millimetre => "mm",
             LinearUnit::Centimetre => "cm",
+            LinearUnit::Decimetre => "dm",
             LinearUnit::Metre => "m",
             LinearUnit::Kilometre => "km",
             LinearUnit::Inch => "in",
@@ -67,6 +75,8 @@ impl LinearUnit {
             | "millimètres" => LinearUnit::Millimetre,
             "cm" | "centimetre" | "centimetres" | "centimeter" | "centimeters" | "centimètre"
             | "centimètres" => LinearUnit::Centimetre,
+            "dm" | "decimetre" | "decimetres" | "decimeter" | "decimeters" | "décimètre"
+            | "décimètres" => LinearUnit::Decimetre,
             "m" | "metre" | "metres" | "meter" | "meters" | "mètre" | "mètres" => {
                 LinearUnit::Metre
             }
@@ -924,3 +934,114 @@ impl std::fmt::Display for ScaleError {
 }
 
 impl std::error::Error for ScaleError {}
+
+// ------------------------------------------------------ persistence codes
+
+/// Stable text codes for saving settings and scales (project files and
+/// DTOs). Never shown to users; never change an existing code.
+pub trait Code: Sized + Copy + 'static {
+    const CODES: &'static [(Self, &'static str)];
+
+    fn code(self) -> &'static str
+    where
+        Self: PartialEq,
+    {
+        Self::CODES
+            .iter()
+            .find(|(v, _)| *v == self)
+            .map(|(_, c)| *c)
+            .expect("every variant has a code")
+    }
+
+    fn from_code(code: &str) -> Option<Self> {
+        Self::CODES
+            .iter()
+            .find(|(_, c)| *c == code)
+            .map(|(v, _)| *v)
+    }
+}
+
+impl Code for LinearUnit {
+    const CODES: &'static [(Self, &'static str)] = &[
+        (LinearUnit::Millimetre, "mm"),
+        (LinearUnit::Centimetre, "cm"),
+        (LinearUnit::Decimetre, "dm"),
+        (LinearUnit::Metre, "m"),
+        (LinearUnit::Kilometre, "km"),
+        (LinearUnit::Inch, "in"),
+        (LinearUnit::Foot, "ft"),
+        (LinearUnit::Yard, "yd"),
+    ];
+}
+
+impl Code for MeasurementSystem {
+    const CODES: &'static [(Self, &'static str)] = &[
+        (MeasurementSystem::Metric, "metric"),
+        (MeasurementSystem::Imperial, "imperial"),
+    ];
+}
+
+impl Code for LengthStyle {
+    const CODES: &'static [(Self, &'static str)] = &[
+        (LengthStyle::Millimetres, "mm"),
+        (LengthStyle::Centimetres, "cm"),
+        (LengthStyle::Metres, "m"),
+        (LengthStyle::Kilometres, "km"),
+        (LengthStyle::DecimalInches, "in_decimal"),
+        (LengthStyle::DecimalFeet, "ft_decimal"),
+        (LengthStyle::Yards, "yd"),
+        (LengthStyle::FeetDecimalInches, "ft_in_decimal"),
+        (LengthStyle::FeetFractionalInches, "ft_in_fraction"),
+        (LengthStyle::FractionalInches, "in_fraction"),
+    ];
+}
+
+impl Code for Rounding {
+    const CODES: &'static [(Self, &'static str)] = &[
+        (Rounding::Up, "up"),
+        (Rounding::Nearest, "nearest"),
+        (Rounding::Down, "down"),
+    ];
+}
+
+impl Code for ImperialNotation {
+    const CODES: &'static [(Self, &'static str)] = &[
+        (ImperialNotation::Primes, "primes"),
+        (ImperialNotation::Words, "words"),
+    ];
+}
+
+impl LengthFormat {
+    /// Checks a format read from a file or a form: decimals 0 to 6 and a
+    /// fraction denominator of 2, 4, 8, 16, 32 or 64.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.decimals > 6 {
+            return Err(format!(
+                "précision décimale {} hors plage (0 à 6)",
+                self.decimals
+            ));
+        }
+        if !matches!(self.fraction_den, 2 | 4 | 8 | 16 | 32 | 64) {
+            return Err(format!(
+                "fraction 1/{} non prise en charge (1/2 à 1/64)",
+                self.fraction_den
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl MeasurementSettings {
+    /// Checks both formats and that each belongs to its system.
+    pub fn validate(&self) -> Result<(), String> {
+        self.metric.validate()?;
+        self.imperial.validate()?;
+        if self.metric.style.system() != MeasurementSystem::Metric {
+            return Err("le format métrique doit être une unité métrique".into());
+        }
+        if self.imperial.style.system() != MeasurementSystem::Imperial {
+            return Err("le format impérial doit être une unité impériale".into());
+        }
+        Ok(())
+    }
+}

@@ -344,6 +344,42 @@ fn ws_remove_slack(
     with_ws(&ws, |w| w.remove_slack(family.as_deref()))
 }
 
+/// Confirm the open drawing's units (`mm`, `in`, ...); re-measures routes.
+#[tauri::command]
+fn ws_confirm_drawing_units(
+    unit: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.confirm_drawing_units(&unit))
+}
+
+/// Two-point calibration: drawing coordinates and the real distance as
+/// typed (any unit). Re-measures routes.
+#[tauri::command]
+fn ws_calibrate_drawing(
+    a: [f64; 2],
+    b: [f64; 2],
+    known: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.calibrate_drawing(a, b, &known))
+}
+
+/// Back to the file header scale (or unknown).
+#[tauri::command]
+fn ws_clear_drawing_scale(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.clear_drawing_scale())
+}
+
+/// Save the project's measurement settings (display and entry only).
+#[tauri::command]
+fn ws_set_measurement(
+    settings: cablepath_app_dto::MeasurementSettingsDto,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_measurement(&settings))
+}
+
 /// UTC `YYYY-MM-DDThh:mm:ssZ` from the system clock (the export crate
 /// reads no clock; this is the only place the time comes from). A clock
 /// before 1970 is an error, never a 1970 stamp.
@@ -465,6 +501,10 @@ pub fn run() {
             ws_cancel_inventory,
             ws_set_slack,
             ws_remove_slack,
+            ws_confirm_drawing_units,
+            ws_calibrate_drawing,
+            ws_clear_drawing_scale,
+            ws_set_measurement,
             ws_export,
             ws_trace_planned,
             ws_preview_pullsheet,

@@ -614,3 +614,37 @@ fn unit_table_is_exact_and_consistent() {
         1_000 * LinearUnit::Metre.um_per_unit()
     );
 }
+
+#[test]
+fn persistence_codes_round_trip_and_are_unique() {
+    fn check<T: Code + PartialEq + std::fmt::Debug>() {
+        for (v, c) in T::CODES {
+            assert_eq!(T::from_code(c), Some(*v));
+            assert_eq!(v.code(), *c);
+            assert_eq!(T::CODES.iter().filter(|(_, o)| o == c).count(), 1, "{c}");
+        }
+        assert_eq!(T::from_code("nope"), None);
+    }
+    check::<LinearUnit>();
+    check::<MeasurementSystem>();
+    check::<LengthStyle>();
+    check::<Rounding>();
+    check::<ImperialNotation>();
+    assert_eq!(LinearUnit::CODES.len(), LinearUnit::ALL.len());
+    assert_eq!(LengthStyle::CODES.len(), LengthStyle::ALL.len());
+}
+
+#[test]
+fn settings_validation() {
+    assert!(MeasurementSettings::IMPERIAL.validate().is_ok());
+    assert!(MeasurementSettings::METRIC.validate().is_ok());
+    let mut s = MeasurementSettings::IMPERIAL;
+    s.metric = s.metric.with_style(LengthStyle::DecimalFeet);
+    assert!(s.validate().is_err());
+    let mut s = MeasurementSettings::IMPERIAL;
+    s.imperial = s.imperial.with_fraction(10);
+    assert!(s.validate().is_err());
+    let mut s = MeasurementSettings::METRIC;
+    s.metric = s.metric.with_decimals(7);
+    assert!(s.validate().is_err());
+}

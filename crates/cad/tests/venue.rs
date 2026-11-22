@@ -247,3 +247,105 @@ fn two_picks_follow_the_tray_network_across_joined_runs() {
     );
     assert_eq!(t.polyline.len(), 5);
 }
+
+/// Sum of measured legs, or `None` when any leg is unresolved.
+fn measured_total(t: &TracedRoute) -> Option<i64> {
+    t.route
+        .segments
+        .iter()
+        .map(|s| match &s.status {
+            SegmentStatus::Measured(l) => Some(l.um()),
+            SegmentStatus::Unresolved { .. } => None,
+        })
+        .sum()
+}
+
+#[test]
+fn header_units_become_the_starting_scale() {
+    let p = venue();
+    assert_eq!(
+        p.scale,
+        DrawingScale::Units {
+            unit: LinearUnit::Millimetre,
+            origin: ScaleOrigin::FileHeader
+        }
+    );
+    let d = plan_dto(&p);
+    assert_eq!(d.scale_kind, "file_header");
+    assert_eq!(d.scale_um_per_unit, Some(1_000.0));
+    for (bytes, name) in [(UNITLESS, "unitless.dxf"), (R12, "r12.dxf")] {
+        let p = parse_dxf(bytes, name).unwrap();
+        assert_eq!(p.scale, DrawingScale::Unknown, "{name}");
+        let d = plan_dto(&p);
+        assert!(!d.units_known);
+        assert_eq!(d.scale_kind, "unknown");
+        assert_eq!(d.scale_um_per_unit, None);
+    }
+}
+
+#[test]
+fn a_confirmed_unit_measures_an_unitless_drawing() {
+    let mut p = parse_dxf(UNITLESS, "unitless.dxf").unwrap();
+    let snaps = p.snap_points();
+    let picks = [snaps[0].id.clone(), snaps[snaps.len() - 1].id.clone()];
+    assert_eq!(
+        measured_total(&trace_route(&p, "C-1", &picks, TRAY).unwrap()),
+        None
+    );
+
+    p.scale = DrawingScale::Units {
+        unit: LinearUnit::Millimetre,
+        origin: ScaleOrigin::UserConfirmed,
+    };
+    let mm = measured_total(&trace_route(&p, "C-1", &picks, TRAY).unwrap()).unwrap();
+    assert!(mm > 0);
+    let d = plan_dto(&p);
+    assert!(d.units_known);
+    assert_eq!(d.scale_kind, "user_confirmed");
+    assert!(
+        d.units_label.starts_with("mm (confirmé"),
+        "{}",
+        d.units_label
+    );
+
+    // The same geometry confirmed in inches is exactly 25.4 times longer
+    // (up to one micrometre of rounding per leg).
+    p.scale = DrawingScale::Units {
+        unit: LinearUnit::Inch,
+        origin: ScaleOrigin::UserConfirmed,
+    };
+    let t = trace_route(&p, "C-1", &picks, TRAY).unwrap();
+    let inches = measured_total(&t).unwrap();
+    let legs = t.route.segments.len() as i64;
+    assert!(
+        (inches - mm * 254 / 10).abs() <= 26 * legs,
+        "{inches} vs {mm}"
+    );
+}
+
+#[test]
+fn a_calibration_replaces_the_header_scale() {
+    let mut p = venue();
+    let picks = [block(&p, "RACK-01"), block(&p, "SPK-L")];
+    let header = measured_total(&trace_route(&p, "C-1", &picks, &[]).unwrap()).unwrap();
+    // Calibrate as if 1 000 drawing units were 1 m: same as the mm header.
+    let one_m = parse_length("1 m", None).unwrap();
+    p.scale = DrawingScale::Calibrated(
+        Calibration::from_points((0.0, 0.0), (1_000.0, 0.0), &one_m).unwrap(),
+    );
+    assert_eq!(
+        measured_total(&trace_route(&p, "C-1", &picks, &[]).unwrap()),
+        Some(header)
+    );
+    // Calibrate 1 000 units = 2 m: every length doubles.
+    let two_m = parse_length("2 m", None).unwrap();
+    p.scale = DrawingScale::Calibrated(
+        Calibration::from_points((0.0, 0.0), (1_000.0, 0.0), &two_m).unwrap(),
+    );
+    let doubled = measured_total(&trace_route(&p, "C-1", &picks, &[]).unwrap()).unwrap();
+    assert!((doubled - 2 * header).abs() <= 1, "{doubled} vs {header}");
+    let d = plan_dto(&p);
+    assert_eq!(d.scale_kind, "calibrated");
+    assert!(d.units_label.contains("étalonné"), "{}", d.units_label);
+    assert_eq!(d.scale_um_per_unit, Some(2_000.0));
+}

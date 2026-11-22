@@ -51,6 +51,7 @@ impl Length {
 pub enum LinearUnit {
     Millimetre,
     Centimetre,
+    Decimetre,
     Metre,
     Kilometre,
     Inch,
@@ -63,6 +64,7 @@ impl LinearUnit {
         match self {
             LinearUnit::Millimetre => 1_000,
             LinearUnit::Centimetre => 10_000,
+            LinearUnit::Decimetre => 100_000,
             LinearUnit::Metre => 1_000_000,
             LinearUnit::Kilometre => 1_000_000_000,
             LinearUnit::Inch => 25_400,

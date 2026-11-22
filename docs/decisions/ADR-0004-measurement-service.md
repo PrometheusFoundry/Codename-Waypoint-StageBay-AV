@@ -61,7 +61,7 @@ computed values.
 
 ## Consequences
 
-- Next: persist `MeasurementSettings` and each drawing's `DrawingScale` in
+- Stage 2 (2026-11-22) persists `MeasurementSettings` and each drawing's `DrawingScale` in
   the project store (new migration), route `cablepath-cad` tracing through
   `DrawingScale` so unit confirmation and calibration re-measure every route,
   replace the UI `UnitMode` with the settings, and add export unit choice.

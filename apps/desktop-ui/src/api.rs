@@ -106,6 +106,17 @@ pub fn ws_slack_args(input: &SlackPolicyInputDto) -> serde_json::Value {
     serde_json::json!({ "input": input })
 }
 
+/// Arguments of `ws_set_measurement`.
+pub fn ws_measurement_args(m: &cablepath_app_dto::MeasurementSettingsDto) -> serde_json::Value {
+    serde_json::json!({ "settings": m })
+}
+
+/// Arguments of `ws_calibrate_drawing`: drawing coordinates and the typed
+/// distance (any unit).
+pub fn ws_calibrate_args(a: [f64; 2], b: [f64; 2], known: &str) -> serde_json::Value {
+    serde_json::json!({ "a": a, "b": b, "known": known })
+}
+
 /// Arguments of `ws_remove_slack`: `null` is the default policy.
 pub fn ws_remove_slack_args(family: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "family": family })

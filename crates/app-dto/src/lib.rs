@@ -376,9 +376,16 @@ pub struct PlanDto {
     /// e.g. "mm (INSUNITS 4)" or "inconnues".
     pub units_label: String,
     pub units_known: bool,
-    /// Exact micrometres per drawing unit, when known (scale bar only).
+    /// Exact micrometres per drawing unit declared by the file header.
     #[serde(default)]
     pub um_per_unit: Option<i64>,
+    /// Micrometres per drawing unit of the scale in use (header, confirmed
+    /// unit or calibration), for the scale bar only. `None` = uncalibrated.
+    #[serde(default)]
+    pub scale_um_per_unit: Option<f64>,
+    /// `unknown`, `file_header`, `user_confirmed` or `calibrated`.
+    #[serde(default)]
+    pub scale_kind: String,
     pub layers: Vec<String>,
     pub paths: Vec<PlanPathDto>,
     pub equipment: Vec<PlanBlockDto>,
@@ -704,6 +711,114 @@ pub struct WorkspaceStateDto {
     pub unrestored: Vec<UnrestoredRouteDto>,
     /// Warnings found while opening (changed or missing originals...).
     pub notices: Vec<String>,
+    /// The project's measurement settings (ADR-0004).
+    #[serde(default)]
+    pub measurement: MeasurementSettingsDto,
+}
+
+// --- Measurement settings (ADR-0004) ---
+
+/// A display format, with the measurement service's stable codes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LengthFormatDto {
+    /// `mm`, `cm`, `m`, `km`, `ft_in_fraction`, `ft_in_decimal`,
+    /// `ft_decimal`, `in_decimal`, `in_fraction`, `yd`.
+    pub style: String,
+    pub decimals: u8,
+    pub fraction_den: u16,
+    /// `up`, `nearest`, `down`.
+    pub rounding: String,
+    /// `primes` (80' 8") or `words` (80 ft 8 in).
+    pub notation: String,
+}
+
+/// A project's measurement settings. Display and entry only: changing them
+/// never changes a stored length.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeasurementSettingsDto {
+    /// `metric` or `imperial`.
+    pub system: String,
+    pub metric: LengthFormatDto,
+    pub imperial: LengthFormatDto,
+    /// Unit codes: `mm`, `cm`, `dm`, `m`, `km`, `in`, `ft`, `yd`.
+    pub input_unit: String,
+    pub cable_length_unit: String,
+    pub drawing_unit_hint: String,
+}
+
+mod measurement_dto {
+    use super::*;
+    use cablepath_domain::LinearUnit;
+    use cablepath_domain::measure::{
+        Code, ImperialNotation, LengthFormat, LengthStyle, MeasurementSettings, MeasurementSystem,
+        Rounding,
+    };
+
+    impl From<&LengthFormat> for LengthFormatDto {
+        fn from(f: &LengthFormat) -> Self {
+            LengthFormatDto {
+                style: f.style.code().into(),
+                decimals: f.decimals,
+                fraction_den: f.fraction_den,
+                rounding: f.rounding.code().into(),
+                notation: f.notation.code().into(),
+            }
+        }
+    }
+
+    impl From<&MeasurementSettings> for MeasurementSettingsDto {
+        fn from(s: &MeasurementSettings) -> Self {
+            MeasurementSettingsDto {
+                system: s.system.code().into(),
+                metric: (&s.metric).into(),
+                imperial: (&s.imperial).into(),
+                input_unit: s.input_unit.code().into(),
+                cable_length_unit: s.cable_length_unit.code().into(),
+                drawing_unit_hint: s.drawing_unit_hint.code().into(),
+            }
+        }
+    }
+
+    impl Default for MeasurementSettingsDto {
+        fn default() -> Self {
+            (&MeasurementSettings::default()).into()
+        }
+    }
+
+    fn code<T: Code>(what: &str, c: &str) -> Result<T, String> {
+        T::from_code(c).ok_or_else(|| format!("{what} inconnu : « {c} »"))
+    }
+
+    impl TryFrom<&LengthFormatDto> for LengthFormat {
+        type Error = String;
+        fn try_from(d: &LengthFormatDto) -> Result<Self, String> {
+            Ok(LengthFormat {
+                style: code::<LengthStyle>("format", &d.style)?,
+                decimals: d.decimals,
+                fraction_den: d.fraction_den,
+                rounding: code::<Rounding>("arrondi", &d.rounding)?,
+                notation: code::<ImperialNotation>("notation", &d.notation)?,
+            })
+        }
+    }
+
+    impl TryFrom<&MeasurementSettingsDto> for MeasurementSettings {
+        type Error = String;
+        /// Decodes and validates; any unknown code or bad precision is an
+        /// error, never a silent default.
+        fn try_from(d: &MeasurementSettingsDto) -> Result<Self, String> {
+            let s = MeasurementSettings {
+                system: code::<MeasurementSystem>("système", &d.system)?,
+                metric: (&d.metric).try_into()?,
+                imperial: (&d.imperial).try_into()?,
+                input_unit: code::<LinearUnit>("unité", &d.input_unit)?,
+                cable_length_unit: code::<LinearUnit>("unité", &d.cable_length_unit)?,
+                drawing_unit_hint: code::<LinearUnit>("unité", &d.drawing_unit_hint)?,
+            };
+            s.validate()?;
+            Ok(s)
+        }
+    }
 }
 
 /// Export formats.

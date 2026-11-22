@@ -10,7 +10,8 @@ use crate::format::{
 };
 use crate::icons;
 use cablepath_app_dto::{
-    ExportResultDto, PullSheetPreviewDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
+    ExportResultDto, MeasurementSettingsDto, PullSheetPreviewDto, SlackPolicyDto,
+    SlackPolicyInputDto, UnrestoredRouteDto,
 };
 use leptos::prelude::*;
 
@@ -55,6 +56,15 @@ pub struct ProjectCtl {
     pub on_sheet_preview: Callback<String>,
     pub on_sheet_apply: Callback<()>,
     pub on_sheet_cancel: Callback<()>,
+    /// Project measurement settings (ADR-0004) and their save.
+    pub measurement: RwSignal<MeasurementSettingsDto>,
+    pub measurement_error: RwSignal<Option<String>>,
+    pub on_set_measurement: Callback<MeasurementSettingsDto>,
+    /// Drawing scale: confirm a unit (`mm`, `in`, ...) or clear back to the
+    /// file header.
+    pub scale_error: RwSignal<Option<String>>,
+    pub on_confirm_units: Callback<String>,
+    pub on_clear_scale: Callback<()>,
 }
 
 impl ProjectCtl {
@@ -88,6 +98,12 @@ impl ProjectCtl {
             on_sheet_preview: Callback::new(|_: String| {}),
             on_sheet_apply: Callback::new(|_: ()| {}),
             on_sheet_cancel: Callback::new(|_: ()| {}),
+            measurement: RwSignal::new(MeasurementSettingsDto::default()),
+            measurement_error: RwSignal::new(None),
+            on_set_measurement: Callback::new(|_: MeasurementSettingsDto| {}),
+            scale_error: RwSignal::new(None),
+            on_confirm_units: Callback::new(|_: String| {}),
+            on_clear_scale: Callback::new(|_: ()| {}),
         }
     }
 }
@@ -857,6 +873,208 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
             {body}
             {move || ctl.sheet_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="sheet-error">{e}</p> })}
             {review}
+        </section>
+    }
+}
+
+// --- Measurement settings (ADR-0004) -------------------------------------
+
+/// Unit codes offered for a drawing unit or a bare number, with labels.
+pub const UNIT_CHOICES: [(&str, &str); 8] = [
+    ("in", "pouce (in)"),
+    ("ft", "pied (ft)"),
+    ("yd", "verge (yd)"),
+    ("mm", "millim\u{e8}tre (mm)"),
+    ("cm", "centim\u{e8}tre (cm)"),
+    ("dm", "d\u{e9}cim\u{e8}tre (dm)"),
+    ("m", "m\u{e8}tre (m)"),
+    ("km", "kilom\u{e8}tre (km)"),
+];
+
+const IMPERIAL_STYLES: [(&str, &str); 6] = [
+    (
+        "ft_in_fraction",
+        "pieds + pouces fractionnaires (80' 8 1/2\")",
+    ),
+    ("ft_in_decimal", "pieds + pouces d\u{e9}cimaux (80' 8.5\")"),
+    ("ft_decimal", "pieds d\u{e9}cimaux (80.71')"),
+    ("in_decimal", "pouces d\u{e9}cimaux (968.50\")"),
+    ("in_fraction", "pouces fractionnaires (968 1/2\")"),
+    ("yd", "verges (26.90 yd)"),
+];
+
+const METRIC_STYLES: [(&str, &str); 4] = [
+    ("m", "m\u{e8}tres (24.600 m)"),
+    ("mm", "millim\u{e8}tres (24600 mm)"),
+    ("cm", "centim\u{e8}tres (2460.0 cm)"),
+    ("km", "kilom\u{e8}tres (0.025 km)"),
+];
+
+const ROUNDINGS: [(&str, &str); 3] = [
+    ("up", "sup\u{e9}rieur (jamais plus court)"),
+    ("nearest", "au plus proche"),
+    ("down", "inf\u{e9}rieur"),
+];
+
+/// The same length in the draft settings, through the shared formatter
+/// (spec 7A example: 24.6 m). Display only.
+pub fn measurement_preview(d: &MeasurementSettingsDto) -> Result<String, String> {
+    use cablepath_app_dto::units::measure::MeasurementSettings;
+    let s = MeasurementSettings::try_from(d)?;
+    let f = s.format(24_600_000);
+    Ok(format!("24.6 m \u{2192} {}", f.marked()))
+}
+
+fn options(
+    choices: &'static [(&'static str, &'static str)],
+    selected: String,
+) -> impl IntoView + use<> {
+    choices
+        .iter()
+        .map(|(code, label)| {
+            let sel = *code == selected;
+            view! { <option value=*code selected=sel>{*label}</option> }
+        })
+        .collect_view()
+}
+
+/// Project measurement settings: system, display format per system,
+/// precision, rounding, and the unit of a bare number. Saved with the
+/// project; never changes a stored length.
+#[component]
+pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
+    // Unsaved edits; `None` shows the saved settings (so a reopened or
+    // reloaded project is always reflected without an effect).
+    let edits: RwSignal<Option<MeasurementSettingsDto>> = RwSignal::new(None);
+    let current = move || edits.get().unwrap_or_else(|| ctl.measurement.get());
+    let edit = move |f: fn(&mut MeasurementSettingsDto, String)| {
+        move |ev: leptos::ev::Event| {
+            let v = event_target_value(&ev);
+            let mut d = edits
+                .get_untracked()
+                .unwrap_or_else(|| ctl.measurement.get_untracked());
+            f(&mut d, v);
+            edits.set(Some(d));
+        }
+    };
+    let preview = move || measurement_preview(&current());
+    let dirty = move || edits.get().is_some_and(|d| d != ctl.measurement.get());
+    let fractions: [(&str, &str); 6] = [
+        ("2", "1/2"),
+        ("4", "1/4"),
+        ("8", "1/8"),
+        ("16", "1/16"),
+        ("32", "1/32"),
+        ("64", "1/64"),
+    ];
+    let decimals: [(&str, &str); 7] = [
+        ("0", "0"),
+        ("1", "1"),
+        ("2", "2"),
+        ("3", "3"),
+        ("4", "4"),
+        ("5", "5"),
+        ("6", "6"),
+    ];
+    view! {
+        <section class="card" aria-label="Mesures du projet" data-testid="measurement-card">
+            <h3>{icons::sliders()}"Mesures du projet"</h3>
+            <p class="muted small">"Enregistr\u{e9} dans le projet. Affichage et saisie seulement : les longueurs restent des entiers exacts (\u{b5}m) et ne changent jamais quand on passe du m\u{e9}trique \u{e0} l'imp\u{e9}rial."</p>
+            {move || {
+                let d = current();
+                let fractions = fractions.to_vec();
+                let decimals = decimals.to_vec();
+                let opt = |list: Vec<(&'static str, &'static str)>, sel: String| {
+                    list.into_iter()
+                        .map(|(c, l)| {
+                            let s = c == sel;
+                            view! { <option value=c selected=s>{l}</option> }
+                        })
+                        .collect_view()
+                };
+                view! {
+                    <div class="form-grid">
+                        <label>"Syst\u{e8}me"
+                            <select data-testid="ms-system" on:change=edit(|d, v| {
+                                d.system = v.clone();
+                                d.input_unit = if v == "metric" { "m".into() } else { "ft".into() };
+                                d.cable_length_unit = d.input_unit.clone();
+                            })>
+                                <option value="imperial" selected=d.system == "imperial">"Imp\u{e9}rial (pieds, pouces)"</option>
+                                <option value="metric" selected=d.system == "metric">"M\u{e9}trique (m\u{e8}tres)"</option>
+                            </select>
+                        </label>
+                        <label>"Format imp\u{e9}rial"
+                            <select data-testid="ms-imperial-style" on:change=edit(|d, v| d.imperial.style = v)>
+                                {options(&IMPERIAL_STYLES, d.imperial.style.clone())}
+                            </select>
+                        </label>
+                        <label>"Fraction de pouce"
+                            <select data-testid="ms-fraction" on:change=edit(|d, v| d.imperial.fraction_den = v.parse().unwrap_or(16))>
+                                {opt(fractions.clone(), d.imperial.fraction_den.to_string())}
+                            </select>
+                        </label>
+                        <label>"D\u{e9}cimales (imp\u{e9}rial)"
+                            <select on:change=edit(|d, v| d.imperial.decimals = v.parse().unwrap_or(2))>
+                                {opt(decimals.clone(), d.imperial.decimals.to_string())}
+                            </select>
+                        </label>
+                        <label>"Arrondi (imp\u{e9}rial)"
+                            <select on:change=edit(|d, v| d.imperial.rounding = v)>
+                                {options(&ROUNDINGS, d.imperial.rounding.clone())}
+                            </select>
+                        </label>
+                        <label>"Notation"
+                            <select on:change=edit(|d, v| d.imperial.notation = v)>
+                                <option value="primes" selected=d.imperial.notation == "primes">"80' 8\""</option>
+                                <option value="words" selected=d.imperial.notation == "words">"80 ft 8 in"</option>
+                            </select>
+                        </label>
+                        <label>"Format m\u{e9}trique"
+                            <select data-testid="ms-metric-style" on:change=edit(|d, v| d.metric.style = v)>
+                                {options(&METRIC_STYLES, d.metric.style.clone())}
+                            </select>
+                        </label>
+                        <label>"D\u{e9}cimales (m\u{e9}trique)"
+                            <select on:change=edit(|d, v| d.metric.decimals = v.parse().unwrap_or(3))>
+                                {opt(decimals, d.metric.decimals.to_string())}
+                            </select>
+                        </label>
+                        <label>"Arrondi (m\u{e9}trique)"
+                            <select on:change=edit(|d, v| d.metric.rounding = v)>
+                                {options(&ROUNDINGS, d.metric.rounding.clone())}
+                            </select>
+                        </label>
+                        <label>"Nombre sans unit\u{e9} ="
+                            <select data-testid="ms-input-unit" on:change=edit(|d, v| d.input_unit = v)>
+                                {options(&UNIT_CHOICES, d.input_unit.clone())}
+                            </select>
+                        </label>
+                    </div>
+                }
+            }}
+            <p class="mono small" data-testid="ms-preview">
+                {move || match preview() {
+                    Ok(t) => view! { <span>{t}</span> }.into_any(),
+                    Err(e) => view! { <span class="bad-text">{e}</span> }.into_any(),
+                }}
+            </p>
+            {move || ctl.measurement_error.get().map(|e| view! { <p class="alert" role="alert">{e}</p> })}
+            <div class="row-actions">
+                <button type="button" class="btn primary" data-testid="ms-save"
+                    disabled=move || !dirty() || ctl.busy.get() || preview().is_err()
+                    on:click=move |_| {
+                        if let Some(d) = edits.get_untracked() {
+                            ctl.on_set_measurement.run(d);
+                        }
+                    }>
+                    "Enregistrer les mesures"
+                </button>
+                <button type="button" class="btn" disabled=move || !dirty()
+                    on:click=move |_| edits.set(None)>
+                    "Annuler"
+                </button>
+            </div>
         </section>
     }
 }
