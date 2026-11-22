@@ -10,6 +10,7 @@
 
 use crate::findings::{severity_label, severity_name, sort_findings};
 use crate::format::{UnitMode, format_length, format_metres, rule_kind_label};
+use crate::icons;
 use cablepath_app_dto::{
     CalculationResultDto, ContributionSourceDto, FindingDto, RouteSummary, SeverityDto,
     StockSelectionDto, TakeoffSummaryDto,
@@ -85,7 +86,7 @@ pub fn RouteList(
                     >
                         <span class=dot aria-hidden="true"></span>
                         <span class="cable-id mono">{e.route_id.clone()}</span>
-                        <span class="cable-label">{e.label.clone()}</span>
+                        <span class="cable-label" title=e.label.clone()>{e.label.clone()}</span>
                         {badge}
                     </button>
                 </li>
@@ -183,8 +184,8 @@ pub fn Breakdown(
     };
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
-            <p class="margin mono" data-testid="stock-margin">
-                {format!("+{} de marge (touret moins longueur requise)", format_metres(m))}
+            <p class="margin">
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_metres(m))}</span>" de marge (touret moins longueur requise)"
             </p>
         }
     });
@@ -219,7 +220,7 @@ pub fn Breakdown(
             <dl class="totals">
                 <dt>"Parcours mesur\u{e9}"</dt>
                 <dd>{value("measured-path", result.measured_path_um, units)}</dd>
-                <dt class="total">"Total requis (i64::checked_add)"</dt>
+                <dt class="total">"Total requis"</dt>
                 <dd class="total">{value("required-length", result.required_length_um, units)}</dd>
             </dl>
             <div class="stock-card">
@@ -352,9 +353,9 @@ pub fn Inspector(
             </div>
             <p class="muted small">{entry.label.clone()}</p>
             <div class="tabs" role="tablist">
-                {tab_button(InspectorTab::Formula, "1. Formule \u{b5}m")}
-                {tab_button(InspectorTab::Physical, "2. Physique & AV")}
-                {tab_button(InspectorTab::Rules, "3. R\u{e8}gles & audit")}
+                {tab_button(InspectorTab::Formula, "Formule \u{b5}m")}
+                {tab_button(InspectorTab::Physical, "Physique & AV")}
+                {tab_button(InspectorTab::Rules, "R\u{e8}gles & audit")}
             </div>
             {move || match tab.get() {
                 InspectorTab::Formula => {
@@ -450,8 +451,8 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
                 <span class="value" data-testid="takeoff-unresolved">{unresolved}</span>
                 <span class="hint">"exclus du total"</span>
             </div>
-            <div class="kpi-card overall wide"><span class="label">"Total requis (r\u{e9}solus)"</span>{total}</div>
-            <div class="kpi-card proposed wide"><span class="label">"Stock requis"</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
+            <div class="kpi-card overall"><span class="label">"Total requis (r\u{e9}solus)"</span>{total}</div>
+            <div class="kpi-card proposed"><span class="label">"Stock requis"</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
         </section>
     }
     .into_any()
@@ -474,7 +475,6 @@ pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
     let (ok, bad) = (arc(resolved), arc(unresolved));
     view! {
         <section class="pane-section donut-panel" aria-label="Distribution des statuts">
-            <h2 class="pane-title">"Distribution des statuts"</h2>
             <div class="chart-container">
                 <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} r\u{e9}solus, {unresolved} non r\u{e9}solus")>
                     <circle class="donut-circle track" cx="50" cy="50" r="34"></circle>
@@ -530,22 +530,25 @@ pub fn TakeoffDrawer(
         <footer class="drawer" class:open=move || open.get() aria-label="Tiroir takeoff">
             <div class="drawer-bar">
                 <button type="button" class="drawer-toggle" aria-expanded=move || if open.get() { "true" } else { "false" } on:click=move |_| open.update(|o| *o = !*o)>
-                    {move || if open.get() { "\u{25be} Tiroir takeoff" } else { "\u{25b4} Tiroir takeoff" }}
+                    {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
+                    "Tiroir takeoff"
                 </button>
                 <span class="ctrl-pill" data-testid="pill-units">{move || format!("Unit\u{e9}s : {}", units.get().label())}</span>
                 <span class="ctrl-pill muted" data-testid="pill-zoom" title="Le plan CAO n'est pas encore construit (M3.1)">"Zoom : \u{2014}"</span>
                 <span class="ctrl-pill muted" data-testid="pill-coords" title="Aucune g\u{e9}om\u{e9}trie r\u{e9}elle tant que l'import DXF n'existe pas (M2.3)">"Coordonn\u{e9}es : \u{2014}"</span>
                 <span class="spacer"></span>
-                <span class="muted small">"Exports :"</span>
+                <span class="eyebrow">"Exports"</span>
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"PDF A1"</button>
                 <button type="button" class="export" disabled=true title="Pas encore construit (M5)">"CSV \u{e9}tiquettes"</button>
             </div>
             <div class="drawer-body" data-testid="takeoff-table">
-                <table class="table">
-                    <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th class="num">"Touret"</th><th class="num">"Marge"</th><th>"Statut"</th></tr></thead>
-                    <tbody>{rows}</tbody>
-                </table>
+                <div class="drawer-scroll">
+                    <table class="table">
+                        <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th class="num">"Touret"</th><th class="num">"Marge"</th><th>"Statut"</th></tr></thead>
+                        <tbody>{rows}</tbody>
+                    </table>
+                </div>
             </div>
         </footer>
     }
@@ -681,16 +684,16 @@ fn title_bar(project: String, engine: Option<String>) -> impl IntoView {
     view! {
         <header class="titlebar">
             <div class="brand">
-                <span class="logo" aria-hidden="true">"\u{25c8}"</span>
-                <h1>"CablePath AV" <span class="accent">" Desktop"</span></h1>
+                <span class="logo" aria-hidden="true">{icons::brand()}</span>
+                <h1>"CablePath AV"</h1>
             </div>
             <span class="project-name mono" data-testid="project-name" title=project.clone()>
                 {crate::format::project_folder_name(&project).to_string()}
             </span>
             <span class="spacer"></span>
-            <span class="chip ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application">"\u{25cf} Hors-ligne"</span>
+            <span class="chip ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application"><span class="dot ok" aria-hidden="true"></span>"Hors-ligne"</span>
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
-            <span class="muted mono small" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
+            <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
         </header>
     }
 }
@@ -769,7 +772,7 @@ pub fn AppView(
     view! {
         <div class="cc">
             {title_bar(project_name, engine)}
-            <div class="toolbar">
+            <div class="toolbar" role="toolbar" aria-label="Commandes">
                 <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
                     <span class="eyebrow">"Unit\u{e9}"</span>
                     {unit_button(UnitMode::Metres)}
@@ -778,8 +781,8 @@ pub fn AppView(
                 </div>
                 {toolbar}
                 <label class="search">
-                    <span class="eyebrow">"Rechercher"</span>
-                    <input type="search" class="mono" node_ref=search_ref placeholder="ID ou libell\u{e9} (Ctrl+K)"
+                    {icons::search()}
+                    <input type="search" class="mono" node_ref=search_ref aria-label="Rechercher un c\u{e2}ble" placeholder="ID ou libell\u{e9} (Ctrl+K)"
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>
@@ -870,6 +873,7 @@ pub fn App() -> impl IntoView {
                 <div class="plan-empty">
                     <NotBuilt title="Plan CAO 2D" note="Aucun dessin ouvert. Exportez le DWG en DXF depuis AutoCAD (Enregistrer sous \u{2192} DXF), puis importez-le." />
                     <button type="button" class="btn primary" data-testid="open-demo-plan" on:click=open_plan>
+                        {icons::map()}
                         "Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)"
                     </button>
                     {move || plan_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}

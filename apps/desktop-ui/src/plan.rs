@@ -3,6 +3,7 @@
 //! Coordinates are drawing units, used for drawing only. The length of a
 //! traced path is computed by the core (`cablepath-cad` + the engine).
 
+use crate::icons;
 use cablepath_app_dto::{PlanDto, TracedPathDto};
 use leptos::prelude::*;
 
@@ -128,7 +129,7 @@ pub fn PlanView(
         })
     };
     let routes = move || {
-        traced
+        let lines = traced
             .get()
             .into_iter()
             .map(|t| {
@@ -137,7 +138,8 @@ pub fn PlanView(
                         points=points_attr(&t.points) vector-effect="non-scaling-stroke"></polyline>
                 }
             })
-            .collect_view()
+            .collect_view();
+        view! { <g class="routes">{lines}</g> }
     };
     let count = move || picks.with(Vec::len);
     view! {
@@ -158,10 +160,11 @@ pub fn PlanView(
                 {move || if tracing.get() {
                     view! {
                         <button type="button" class="btn" on:click=move |_| picks.update(|p| { p.pop(); })
-                            disabled=move || count() == 0>"Retirer le dernier point"</button>
-                        <button type="button" class="btn" on:click=move |_| { tracing.set(false); picks.set(Vec::new()); }>"Annuler"</button>
+                            disabled=move || count() == 0>{icons::undo()}"Retirer le dernier point"</button>
+                        <button type="button" class="btn" on:click=move |_| { tracing.set(false); picks.set(Vec::new()); }>{icons::close()}"Annuler"</button>
                         <button type="button" class="btn primary" data-testid="finish-trace"
                             disabled=move || count() < 2 on:click=move |_| on_finish.run(())>
+                            {icons::check()}
                             {move || format!("Terminer le parcours ({} points)", count())}
                         </button>
                     }.into_any()
@@ -169,7 +172,8 @@ pub fn PlanView(
                     view! {
                         <button type="button" class="btn primary" data-testid="start-trace"
                             on:click=move |_| { picks.set(Vec::new()); tracing.set(true); }>
-                            "\u{270e} Tracer un parcours"
+                            {icons::pen()}
+                            "Tracer un parcours"
                         </button>
                     }.into_any()
                 }}
@@ -256,14 +260,14 @@ pub fn PlanToolbar(
                     on:input=move |ev| path.set(event_target_value(&ev)) />
             </label>
             <button type="button" data-testid="open-dxf" disabled=move || busy.get()
-                on:click=move |_| on_open_dxf.run(path.get_untracked())>"Ouvrir le DXF"</button>
+                on:click=move |_| on_open_dxf.run(path.get_untracked())>{icons::folder()}"Ouvrir le DXF"</button>
             <button type="button" data-testid="open-demo-plan" disabled=move || busy.get()
-                on:click=move |_| on_demo.run(())>"Plan de d\u{e9}mo"</button>
+                on:click=move |_| on_demo.run(())>{icons::map()}"Plan de d\u{e9}mo"</button>
             {move || open.get().then(|| view! {
                 <button type="button" data-testid="undo-route" disabled=move || busy.get() || !can_undo.get()
-                    on:click=move |_| on_undo.run(())>"Retirer le dernier c\u{e2}ble"</button>
+                    on:click=move |_| on_undo.run(())>{icons::undo()}"Retirer le dernier c\u{e2}ble"</button>
                 <button type="button" data-testid="close-plan" disabled=move || busy.get()
-                    on:click=move |_| on_close.run(())>"Fermer le plan"</button>
+                    on:click=move |_| on_close.run(())>{icons::close()}"Fermer le plan"</button>
             })}
             {move || (!open.get()).then(|| error.get()).flatten()
                 .map(|e| view! { <p role="alert" class="blockers" data-testid="plan-error">{e}</p> })}
