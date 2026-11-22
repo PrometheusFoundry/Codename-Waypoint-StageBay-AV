@@ -1,0 +1,110 @@
+//! Shared state of the drawing workspace: the active tool, the selection and
+//! the view. Canvas, context panel, takeoff dock and status bar all read and
+//! write these same signals, so a click anywhere selects everywhere.
+//! View values (zoom, cursor) are display geometry in drawing units, never
+//! cable lengths.
+
+use leptos::prelude::*;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tool {
+    #[default]
+    Select,
+    Pan,
+    Route,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Selection {
+    #[default]
+    None,
+    /// A traced or stored route, by route id.
+    Route(String),
+    /// A drawing object (equipment block or vertex), by snap id.
+    Object(String),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Section {
+    Dashboard,
+    Projects,
+    #[default]
+    Drawings,
+    Takeoff,
+    Reports,
+    Settings,
+}
+
+/// Row filter of the takeoff panel (display only).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TakeoffFilter {
+    #[default]
+    All,
+    Resolved,
+    Unresolved,
+}
+
+impl TakeoffFilter {
+    pub fn matches(self, resolved: bool) -> bool {
+        match self {
+            TakeoffFilter::All => true,
+            TakeoffFilter::Resolved => resolved,
+            TakeoffFilter::Unresolved => !resolved,
+        }
+    }
+}
+
+/// Signals shared across the workspace. `Copy`, so it is passed by value.
+#[derive(Clone, Copy)]
+pub struct Workspace {
+    pub tool: RwSignal<Tool>,
+    pub selection: RwSignal<Selection>,
+    /// Cursor position on the plan, in drawing units (`None` off canvas).
+    pub cursor: RwSignal<Option<[f64; 2]>>,
+    /// Zoom factor relative to "fit drawing" (1.0 = fit).
+    pub zoom: RwSignal<f64>,
+    /// Layers hidden by the operator (display only; tracing is unaffected).
+    pub hidden_layers: RwSignal<Vec<String>>,
+    /// Operator view preferences. They live here, not in the screen, so they
+    /// survive the screen rebuild after each trace or undo.
+    pub units: RwSignal<crate::format::UnitMode>,
+    pub tab: RwSignal<crate::inspector::InspectorTab>,
+    pub drawer: RwSignal<bool>,
+    pub dock_height: RwSignal<f64>,
+    pub search: RwSignal<String>,
+    /// Sidebar folded to its 52 px icon rail.
+    pub sidebar_collapsed: RwSignal<bool>,
+    /// The "Vue" menu is open (Escape closes it before anything else).
+    pub view_open: RwSignal<bool>,
+    /// Takeoff panel row filter.
+    pub filter: RwSignal<TakeoffFilter>,
+    /// Show the equipment tags on the plan (display only).
+    pub show_tags: RwSignal<bool>,
+}
+
+impl Workspace {
+    pub fn new() -> Self {
+        Workspace {
+            tool: RwSignal::new(Tool::default()),
+            selection: RwSignal::new(Selection::default()),
+            cursor: RwSignal::new(None),
+            zoom: RwSignal::new(1.0),
+            hidden_layers: RwSignal::new(Vec::new()),
+            units: RwSignal::new(crate::format::UnitMode::default()),
+            tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
+            drawer: RwSignal::new(true),
+            dock_height: RwSignal::new(180.0),
+            search: RwSignal::new(String::new()),
+            sidebar_collapsed: RwSignal::new(false),
+            view_open: RwSignal::new(false),
+            filter: RwSignal::new(TakeoffFilter::default()),
+            show_tags: RwSignal::new(true),
+        }
+    }
+}
+
+impl Default for Workspace {
+    fn default() -> Self {
+        Self::new()
+    }
+}

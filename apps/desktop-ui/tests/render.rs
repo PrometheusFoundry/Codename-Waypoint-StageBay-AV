@@ -1,7 +1,7 @@
 //! Native tests: components are rendered to HTML strings via Leptos SSR.
 use cablepath_app_dto::{CalculationResultDto, FindingDto, SeverityDto};
 use cablepath_desktop_ui::components::{Breakdown, FindingsPanel};
-use cablepath_desktop_ui::format::format_metres;
+use cablepath_desktop_ui::format::{UnitMode, format_metres};
 use leptos::prelude::*;
 
 fn load(s: &str) -> CalculationResultDto {
@@ -52,7 +52,7 @@ fn format_metres_cases() {
 
 #[test]
 fn breakdown_resolved() {
-    let html = view! { <Breakdown result=resolved() /> }.to_html();
+    let html = view! { <Breakdown result=resolved() units=UnitMode::Metres /> }.to_html();
     assert_eq!(cell(&html, "required-length"), "25.900 m");
     assert!(cell(&html, "selected-stock").starts_with("30.000 m"));
     assert!(!html.contains("UNRESOLVED"));
@@ -67,7 +67,7 @@ fn breakdown_resolved() {
 
 #[test]
 fn breakdown_unresolved() {
-    let html = view! { <Breakdown result=unresolved() /> }.to_html();
+    let html = view! { <Breakdown result=unresolved() units=UnitMode::Metres /> }.to_html();
     for id in ["measured-path", "required-length", "selected-stock"] {
         let t = cell(&html, id);
         assert_eq!(t, "NON RÉSOLU", "{id}");
@@ -118,6 +118,8 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
     RouteEntry {
         route_id: r.route_id.clone(),
         label: r.route_id.clone(),
+        from: None,
+        to: None,
         result: r,
     }
 }
@@ -126,7 +128,7 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
 fn not_resolved_result_with_numbers_still_shows_marker_and_blockers() {
     let r = stock_invalid();
     assert!(!r.resolved && r.required_length_um.is_some());
-    let html = view! { <Breakdown result=r /> }.to_html();
+    let html = view! { <Breakdown result=r units=UnitMode::Metres /> }.to_html();
     // The numbers are the core's, but they are flagged.
     assert_eq!(cell(&html, "required-length"), "18.400 m");
     assert!(html.contains("data-testid=\"not-resolved\""));
@@ -137,7 +139,7 @@ fn not_resolved_result_with_numbers_still_shows_marker_and_blockers() {
 
 #[test]
 fn resolved_result_has_no_not_resolved_marker() {
-    let html = view! { <Breakdown result=resolved() /> }.to_html();
+    let html = view! { <Breakdown result=resolved() units=UnitMode::Metres /> }.to_html();
     assert!(!html.contains("not-resolved") && !html.contains("NON RÉSOLU"));
     assert!(!html.contains("role=\"alert\""));
 }
@@ -147,7 +149,7 @@ fn inconsistent_resolved_flag_renders_unresolved() {
     let mut r = resolved();
     r.required_length_um = None;
     assert!(r.resolved);
-    let html = view! { <Breakdown result=r.clone() /> }.to_html();
+    let html = view! { <Breakdown result=r.clone() units=UnitMode::Metres /> }.to_html();
     assert_eq!(cell(&html, "required-length"), "NON RÉSOLU");
     assert!(html.contains("data-testid=\"not-resolved\""));
     assert!(html.contains("role=\"alert\""));
@@ -178,7 +180,7 @@ fn route_badge_follows_resolved_rule() {
 
 #[test]
 fn unresolved_segment_is_a_row_with_unresolved_instead_of_a_length() {
-    let html = view! { <Breakdown result=unresolved() /> }.to_html();
+    let html = view! { <Breakdown result=unresolved() units=UnitMode::Metres /> }.to_html();
     let at = html
         .find("data-testid=\"unresolved-segment\"")
         .expect("row");
@@ -190,7 +192,7 @@ fn unresolved_segment_is_a_row_with_unresolved_instead_of_a_length() {
 
 #[test]
 fn source_cells_show_ids_and_human_rule_kind() {
-    let html = view! { <Breakdown result=resolved() /> }.to_html();
+    let html = view! { <Breakdown result=resolved() units=UnitMode::Metres /> }.to_html();
     assert!(html.contains("S1") && html.contains("synthetic.dxf#S1"));
     assert!(html.contains("V1") && html.contains("Élévation Z r1"));
     assert!(html.contains("SL1") && html.contains("Mou de tirage r1"));
@@ -290,6 +292,8 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         route_id: "R".into(),
         label: "Lobby feed".into(),
         synthetic,
+        from: None,
+        to: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -423,6 +427,8 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 route_id: id.to_string(),
                 label: format!("SYNTHETIC: {id}"),
                 synthetic: true,
+                from: None,
+                to: None,
             })
             .collect(),
         results: result_ids
@@ -476,15 +482,31 @@ fn snapshot_parse_requires_both_lists() {
 // ---- Command Center additions (append only) ----
 
 use cablepath_app_dto::TakeoffSummaryDto;
-use cablepath_desktop_ui::format::{UnitMode, format_length, format_um};
+use cablepath_desktop_ui::format::{format_length, format_um};
+use cablepath_desktop_ui::workspace_state::{Section, Selection, Workspace};
 
 fn synthetic_snapshot() -> ProjectSnapshotDto {
     parse_snapshot(include_str!("../fixtures/snapshot.json")).unwrap()
 }
 
+/// The shell on the dashboard (the stat strip lives there only), with the
+/// first route selected so the inspector is mounted.
 fn command_center(summary: TakeoffSummaryDto) -> String {
+    section_html(Section::Dashboard, Some(summary))
+}
+
+fn section_html(section: Section, summary: Option<TakeoffSummaryDto>) -> String {
     let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
-    view! { <AppView entries=entries synthetic=true error=None summary=summary /> }.to_html()
+    let section = RwSignal::new(section);
+    let first = "R-001".to_string();
+    // The tests of the metric figures choose metres and micrometres
+    // explicitly; the default is imperial (see `default_screen_shows_ft_in`).
+    let ws = Workspace::new();
+    ws.units.set(UnitMode::Both);
+    match summary {
+        Some(s) => view! { <AppView entries=entries synthetic=true error=None summary=s section=section initial_selected=first ws=ws /> }.to_html(),
+        None => view! { <AppView entries=entries synthetic=true error=None section=section ws=ws /> }.to_html(),
+    }
 }
 
 /// Text of the first element carrying `data-testid=id`, up to its closing tag.
@@ -544,11 +566,24 @@ fn unbuilt_parts_are_labelled_and_exports_are_disabled() {
         assert!(html.contains(title), "{title}");
     }
     assert!(html.matches("data-testid=\"not-built\"").count() >= 3);
-    for export in ["XLSX", "PDF A1", "CSV \u{e9}tiquettes"] {
-        let at = html.find(&format!(">{export}<")).expect(export);
-        let tag = &html[html[..at].rfind("<button").unwrap()..at];
-        assert!(tag.contains("disabled"), "{export} must be disabled");
+    // Exports: the panel button, the three options and "Tout exporter" are
+    // all disabled and name the milestone (M3).
+    let at = html.find("data-testid=\"takeoff-export\"").unwrap();
+    let tag = &html[html[..at].rfind("<button").unwrap()..at + 200];
+    assert!(tag.contains("disabled") && tag.contains("M3"), "{tag}");
+    let card = &html[html.find("data-testid=\"export-options\"").unwrap()..];
+    for option in [
+        "Takeoff CSV",
+        "Rapport d\u{e9}taill\u{e9} PDF",
+        "Annotations du plan PDF",
+    ] {
+        let at = card.find(option).expect(option);
+        let input = &card[card[..at].rfind("<input").unwrap()..at];
+        assert!(input.contains("disabled"), "{option} must be disabled");
     }
+    let at = card.find(">Tout exporter<").unwrap();
+    assert!(card[card[..at].rfind("<button").unwrap()..at].contains("disabled"));
+    assert!(card.contains("M3 : exports \u{e0} venir"));
 }
 
 #[test]
@@ -631,8 +666,10 @@ fn footer_pills_never_invent_a_zoom_or_coordinates() {
 
 // ---- DXF plan and tracing (append only) ----
 
-use cablepath_desktop_ui::plan::{PlanInventory, PlanView};
+use cablepath_desktop_ui::plan::{PlanView, unresolved_ids};
 use cablepath_desktop_ui::plan_demo;
+use cablepath_desktop_ui::workspace::{DrawingInfo, ObjectPanel, WorkspaceTools};
+use cablepath_desktop_ui::workspace_state::Tool;
 
 fn equip_snap(plan: &cablepath_cad::Plan, tag: &str) -> String {
     plan.equipment
@@ -642,26 +679,214 @@ fn equip_snap(plan: &cablepath_cad::Plan, tag: &str) -> String {
         .snap_id()
 }
 
+/// The whole opening tag that contains byte offset `at`.
+fn tag_at(html: &str, at: usize) -> &str {
+    let start = html[..at].rfind('<').unwrap();
+    let end = at + html[at..].find('>').unwrap();
+    &html[start..=end]
+}
+
+fn plan_html(
+    ws: Workspace,
+    traced: Vec<cablepath_app_dto::TracedPathDto>,
+    bad: Vec<String>,
+) -> String {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    view! {
+        <PlanView plan=dto picks=RwSignal::new(Vec::new()) ws=ws vb=RwSignal::new(None)
+            traced=Signal::derive(move || traced.clone()) unresolved=Signal::derive(move || bad.clone())
+            error=Signal::derive(|| None) />
+    }
+    .to_html()
+}
+
 #[test]
-fn plan_view_draws_the_drawing_and_offers_tracing() {
+fn plan_view_draws_the_drawing_and_keeps_the_info_out_of_the_canvas() {
     let plan = plan_demo::venue_plan().unwrap();
     let dto = plan_demo::plan_dto(&plan);
     let snaps = dto.snaps.len();
-    let html = view! {
-        <PlanView plan=dto picks=RwSignal::new(Vec::new()) tracing=RwSignal::new(false)
-            traced=Signal::derive(Vec::new) route_layers=vec!["AV-TRAY".to_string()]
-            error=Signal::derive(|| None) on_finish=Callback::new(|_| {}) />
-    }
-    .to_html();
+    let html = plan_html(Workspace::new(), Vec::new(), Vec::new());
     assert_eq!(html.matches("data-snap=").count(), snaps);
     for tag in ["RACK-01", "SPK-L", "SPK-R", "PJ-01"] {
         assert!(html.contains(&format!(">{tag}<")), "{tag}");
     }
-    assert!(html.contains("Unit\u{e9}s : mm (INSUNITS 4)"));
-    assert!(html.contains("Chemins suivis : AV-TRAY"));
-    assert!(html.contains("data-testid=\"start-trace\""));
+    // File, units and layers moved to the context panel; no plan bar remains.
+    assert!(!html.contains("plan-bar") && !html.contains("plan-hint"));
+    assert!(!html.contains("Chemins suivis"));
+    // Select tool by default; only the concept chip is in the legend.
+    assert!(html.contains("tool-select"));
+    assert!(html.contains("r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir"));
+    assert!(!html.contains("Parcours existant"));
     // The plan view shows no lengths of its own.
     assert!(!html.contains(" m<") && !html.contains("\u{b5}m"));
+}
+
+fn traced_two() -> Vec<cablepath_app_dto::TracedPathDto> {
+    let mk = |id: &str, pts: Vec<[f64; 2]>| cablepath_app_dto::TracedPathDto {
+        route_id: id.into(),
+        points: pts,
+    };
+    vec![
+        mk("C-001", vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]),
+        mk("C-002", vec![[0.0, 0.0], [0.0, 9.0]]),
+    ]
+}
+
+#[test]
+fn route_states_unresolved_selected_and_legend() {
+    let ws = Workspace::new();
+    ws.selection.set(Selection::Route("C-001".into()));
+    let html = plan_html(ws, traced_two(), vec!["C-002".into()]);
+    // C-001 is selected, C-002 unresolved.
+    let c1 = html.find("data-route=\"C-001\"").unwrap();
+    let tag1 = tag_at(&html, c1);
+    assert!(
+        tag1.contains("selected") && !tag1.contains("unresolved"),
+        "{tag1}"
+    );
+    let c2 = html.find("data-route=\"C-002\"").unwrap();
+    let tag2 = tag_at(&html, c2);
+    assert!(
+        tag2.contains("unresolved") && !tag2.contains("selected"),
+        "{tag2}"
+    );
+    // Selected route is drawn last (on top) and has source and destination markers.
+    assert!(c2 < c1);
+    assert!(
+        html.contains("data-testid=\"route-source\"")
+            && html.contains("data-testid=\"route-destination\"")
+    );
+    for chip in [
+        "Parcours existant",
+        "S\u{e9}lectionn\u{e9}",
+        "Non r\u{e9}solu",
+    ] {
+        assert!(html.contains(chip), "{chip}");
+    }
+    // Nothing selected: no markers.
+    let none = plan_html(Workspace::new(), traced_two(), Vec::new());
+    assert!(!none.contains("route-source") && !none.contains("Non r\u{e9}solu"));
+}
+
+#[test]
+fn hidden_layers_are_not_drawn_but_stay_in_the_markup_as_hidden() {
+    let ws = Workspace::new();
+    ws.hidden_layers
+        .set(vec!["A-WALL".to_string(), "AV-EQUIP".to_string()]);
+    let html = plan_html(ws, Vec::new(), Vec::new());
+    let wall = html.find("layer-a-wall").unwrap();
+    assert!(tag_at(&html, wall).contains("layer-a-wall hidden"));
+    // Equipment snaps follow the AV-EQUIP layer.
+    let rack = html.find("data-equip=").unwrap();
+    assert!(tag_at(&html, rack).contains("plan-equip hidden"));
+    let visible = plan_html(Workspace::new(), Vec::new(), Vec::new());
+    assert!(!visible.contains("plan-equip hidden") && !visible.contains("layer-a-wall hidden"));
+}
+
+#[test]
+fn unresolved_ids_come_from_the_shows_resolved_rule() {
+    use cablepath_desktop_ui::components::RouteEntry;
+    let entry = |id: &str, r: CalculationResultDto| RouteEntry {
+        route_id: id.into(),
+        label: id.into(),
+        from: None,
+        to: None,
+        result: r,
+    };
+    let ids = unresolved_ids(&[entry("A", resolved()), entry("B", unresolved())]);
+    assert_eq!(ids, ["B"]);
+}
+
+fn tools_html(ws: Workspace) -> String {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    view! {
+        <WorkspaceTools ws=ws picks=RwSignal::new(Vec::new()) vb=RwSignal::new(None)
+            extents=dto.extents layers=dto.layers.clone() on_finish=Callback::new(|_| {}) />
+    }
+    .to_html()
+}
+
+#[test]
+fn toolbar_has_the_workspace_testids_and_concept_tools_are_disabled() {
+    let html = tools_html(Workspace::new());
+    for id in [
+        "tool-select",
+        "tool-pan",
+        "start-trace",
+        "zoom-in",
+        "zoom-out",
+        "zoom-fit",
+        "layers-toggle",
+        "layers-popover",
+    ] {
+        assert!(html.contains(&format!("data-testid=\"{id}\"")), "{id}");
+    }
+    // Only while routing: finish.
+    assert!(!html.contains("finish-trace"));
+    // Select is the active tool.
+    let sel = html.find("data-testid=\"tool-select\"").unwrap();
+    assert!(html[sel..sel + 400].contains("aria-pressed=\"true\""));
+    // Measure and annotation: disabled, honest tooltip, no fake behaviour.
+    for id in ["tool-measure", "tool-annotate"] {
+        let at = html.find(&format!("data-testid=\"{id}\"")).unwrap();
+        let tag = &html[html[..at].rfind('<').unwrap()..at + 200];
+        assert!(
+            tag.contains("disabled") && tag.contains("Concept \u{b7} non construit"),
+            "{id}: {tag}"
+        );
+    }
+    // Layer visibility checkboxes, one per layer.
+    assert!(html.contains("data-layer=\"AV-TRAY\"") && html.contains("data-layer=\"A-WALL\""));
+    let routing = Workspace::new();
+    routing.tool.set(Tool::Route);
+    let html = tools_html(routing);
+    assert!(html.contains("data-testid=\"finish-trace\""));
+    assert!(html.contains("Cliquez l'\u{e9}quipement de d\u{e9}part"));
+    let rt = html.find("data-testid=\"start-trace\"").unwrap();
+    assert!(html[rt..rt + 300].contains("aria-pressed=\"true\""));
+}
+
+fn rack_snap(dto: &cablepath_app_dto::PlanDto) -> String {
+    dto.equipment
+        .iter()
+        .find(|b| b.tag.as_deref() == Some("RACK-01"))
+        .unwrap()
+        .snap_id
+        .clone()
+}
+
+#[test]
+fn object_panel_shows_the_equipment_facts_and_the_trace_button() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let id = rack_snap(&dto);
+    let html = view! {
+        <ObjectPanel plan=dto.clone() snap_id=id.clone() ws=Workspace::new() picks=RwSignal::new(Vec::new()) />
+    }
+    .to_html();
+    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
+    let b = dto.equipment.iter().find(|b| b.snap_id == id).unwrap();
+    assert!(html.contains(&format!("X {:.1}", b.at[0])), "{html}");
+    assert!(html.contains("mm (INSUNITS 4)"));
+    assert!(html.contains(id.trim_start_matches("b:")), "CAD handle");
+    assert!(html.contains("Attributs : TAG uniquement pour l'instant (M2.5)"));
+    assert!(html.contains("Tracer depuis cet \u{e9}quipement"));
+    let missing = view! {
+        <ObjectPanel plan=dto snap_id="b:nope".to_string() ws=Workspace::new() picks=RwSignal::new(Vec::new()) />
+    }
+    .to_html();
+    assert!(missing.contains("Objet introuvable") && !missing.contains("trace-from-object"));
+}
+
+#[test]
+fn drawing_info_lists_file_units_layers_and_equipment() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let html = view! { <DrawingInfo plan=dto ws=Workspace::new() route_layers=vec!["AV-TRAY".to_string()] /> }.to_html();
+    assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
+    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
+    assert!(html.contains("synthetic-venue-mm-r2018.dxf"));
+    assert!(html.contains("Unit\u{e9}s : mm (INSUNITS 4)"));
+    assert!(html.contains("Chemins suivis : AV-TRAY"));
+    assert!(html.contains("type=\"checkbox\""));
 }
 
 #[test]
@@ -684,14 +909,6 @@ fn traced_demo_routes_are_calculated_by_the_engine() {
     assert_eq!(l.summary.total_required_resolved_um, Some(87_000_000));
     assert_eq!(l.entries[0].label, "SYNTHETIC: RACK-01 \u{2192} SPK-L");
     assert_eq!(plan_demo::traced_paths(&done)[0].points.len(), 5);
-}
-
-#[test]
-fn plan_inventory_lists_layers_and_equipment() {
-    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
-    let html = view! { <PlanInventory plan=dto /> }.to_html();
-    assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
-    assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
 }
 
 // ---- Desktop plan toolbar and IPC payloads (append only) ----
@@ -742,4 +959,517 @@ fn plan_ipc_payloads_use_the_command_argument_names() {
     );
     // A reply without the snapshot is refused, never read as empty.
     assert!(api::parse_plan_state("{\"plan\":null}").is_err());
+}
+
+// ---- Waypoint shell and sections (append only) ----
+
+#[test]
+fn rail_has_six_labelled_sections_and_marks_the_active_one() {
+    let html = section_html(Section::Drawings, None);
+    for label in [
+        "Tableau de bord",
+        "Projets",
+        "Plans",
+        "Takeoff c\u{e2}bles",
+        "Rapports",
+        "R\u{e9}glages",
+    ] {
+        assert!(html.contains(&format!("aria-label=\"{label}\"")), "{label}");
+        assert!(html.contains(&format!("data-tip=\"{label}\"")), "{label}");
+    }
+    // One current item in the sidebar and one in the top tabs, both Plans.
+    let current: Vec<&str> = html
+        .match_indices("aria-current=\"page\"")
+        .map(|(at, _)| &html[html[..at].rfind("<button").unwrap()..at])
+        .collect();
+    assert_eq!(current.len(), 2, "{current:?}");
+    assert!(
+        current.iter().any(|t| t.contains("aria-label=\"Plans\"")),
+        "{current:?}"
+    );
+    assert!(
+        current
+            .iter()
+            .any(|t| t.contains("data-testid=\"tab-drawings\"")),
+        "{current:?}"
+    );
+}
+
+#[test]
+fn stat_strip_is_on_the_dashboard_only() {
+    let drawings = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
+    assert!(!drawings.contains("data-testid=\"kpi-routes\""));
+    let dash = section_html(Section::Dashboard, Some(synthetic_snapshot().summary));
+    assert!(dash.contains("data-testid=\"kpi-routes\""));
+    assert!(dash.contains("Projets r\u{e9}cents") && dash.contains("Aucun dessin ouvert"));
+}
+
+#[test]
+fn status_bar_and_top_bar_show_only_what_is_true() {
+    let html = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
+    assert!(html.contains("Non enregistr\u{e9} \u{b7} en m\u{e9}moire"));
+    assert!(!html.contains(">Enregistr\u{e9}<"));
+    assert_eq!(
+        testid_text(&html, "status-cables", "</span>"),
+        "C\u{e2}bles 1 r\u{e9}solus / 3"
+    );
+    // No drawing is open: no cursor and no zoom are invented.
+    assert!(html.contains("X, Y : "));
+    for id in ["pill-zoom", "pill-coords"] {
+        let t = testid_text(&html, id, "</span>");
+        assert!(!t.contains("100"), "{id}: {t}");
+    }
+}
+
+#[test]
+fn context_panel_follows_the_selection() {
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    // Nothing selected: the cable list shows, no inspector.
+    let none = view! { <AppView entries=entries.clone() synthetic=false error=None /> }.to_html();
+    assert!(
+        none.contains("C\u{e2}bles du projet") && !none.contains("data-testid=\"stock-margin\"")
+    );
+    // An object with no panel wired renders a labelled placeholder.
+    let ws = Workspace::new();
+    ws.selection.set(Selection::Object("b:1".into()));
+    let obj =
+        view! { <AppView entries=entries.clone() synthetic=false error=None ws=ws /> }.to_html();
+    assert!(obj.contains("Objet du dessin"));
+    let panel = Callback::new(|id: String| view! { <p data-testid="obj">{id}</p> }.into_any());
+    let obj =
+        view! { <AppView entries=entries synthetic=false error=None ws=ws object_panel=panel /> }
+            .to_html();
+    assert!(obj.contains("data-testid=\"obj\"") && obj.contains("b:1"));
+}
+
+#[test]
+fn other_sections_are_real_or_labelled_concepts() {
+    let s = Some(synthetic_snapshot().summary);
+    let projects = section_html(Section::Projects, s.clone());
+    assert!(projects.contains("Concept \u{b7} non construit") && projects.contains("Pull sheets"));
+    assert!(projects.contains("Magasin de projets"));
+    let takeoff = section_html(Section::Takeoff, s.clone());
+    assert!(takeoff.contains("data-testid=\"takeoff-full\""));
+    let reports = section_html(Section::Reports, s.clone());
+    assert!(reports.contains("data-testid=\"report-preview\"") && reports.contains("R-001"));
+    // Search inside the Reports section (the ribbon has its own "PDF" button).
+    let section = &reports[reports.find("data-testid=\"section-reports\"").unwrap()..];
+    for fmt in ["CSV", "XLSX", "PDF"] {
+        let at = section.find(&format!(">{fmt}<")).expect(fmt);
+        let tag = &section[section[..at].rfind("<button").unwrap()..at];
+        assert!(tag.contains("disabled") && tag.contains("M5"), "{fmt}");
+    }
+    let settings = section_html(Section::Settings, s);
+    // Imperial first: ft-in, ft-in + m, m, um, m + um.
+    let mut last = 0;
+    for unit in ["ft-in", "ft-in + m", "m", "\u{b5}m", "m + \u{b5}m"] {
+        let at = settings.find(&format!(">{unit}<")).expect(unit);
+        assert!(at > last, "{unit} out of order");
+        last = at;
+    }
+    assert!(settings.contains("d\u{e9}cid\u{e9}, moteur \u{e0} venir"));
+}
+
+#[test]
+fn dock_height_is_clamped() {
+    use cablepath_desktop_ui::takeoff::clamp_dock_height;
+    assert_eq!(clamp_dock_height(10.0, 960.0), 160.0);
+    assert_eq!(clamp_dock_height(300.0, 960.0), 300.0);
+    assert_eq!(clamp_dock_height(900.0, 960.0), 576.0);
+    assert_eq!(clamp_dock_height(50.0, 100.0), 160.0);
+}
+
+#[test]
+fn a_selected_route_that_no_longer_exists_is_cleared() {
+    // After "Retirer le dernier câble" the screen is rebuilt without the
+    // route; it must not stay selected with an empty inspector.
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let ws = Workspace::new();
+    ws.selection.set(Selection::Route("C-999".into()));
+    let _ = view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+    assert_eq!(ws.selection.get_untracked(), Selection::None);
+    ws.selection.set(Selection::Route("R-001".into()));
+    let _ = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
+    assert_eq!(
+        ws.selection.get_untracked(),
+        Selection::Route("R-001".into())
+    );
+}
+
+#[test]
+fn view_preferences_survive_a_screen_rebuild() {
+    // Units and the open dock live in the shared workspace, not the screen.
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let ws = Workspace::new();
+    ws.units.set(UnitMode::FeetInches);
+    ws.drawer.set(true);
+    let _ = view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+    let html = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
+    assert_eq!(ws.units.get_untracked(), UnitMode::FeetInches);
+    assert!(html.contains("Unit\u{e9}s : ft-in"));
+}
+
+// ---- Mock-up target layout (append only) ----
+
+use cablepath_app_dto::{ContributionSourceDto, RuleKindDto};
+use cablepath_desktop_ui::components::{RouteBadge, RouteDetails, TakeoffTable, badges_from};
+use cablepath_desktop_ui::inspector::InspectorTab;
+use cablepath_desktop_ui::takeoff::row_visible;
+use cablepath_desktop_ui::workspace_state::TakeoffFilter;
+
+fn details_html(r: CalculationResultDto, units: UnitMode) -> String {
+    let e = entry(r);
+    view! { <RouteDetails entry=e units=units margin_um=None tab=RwSignal::new(InspectorTab::Formula) /> }
+        .to_html()
+}
+
+/// Text of the element with `data-testid=id`, tags stripped, up to `close`.
+fn plain(html: &str, id: &str, close: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for c in testid_text(html, id, close).chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            c if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+#[test]
+fn default_screen_shows_ft_in() {
+    // No units chosen: imperial. 25.9 m = 84.97 ft = 84' 11 11/16" (rounded up).
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let ws = Workspace::new();
+    assert_eq!(ws.units.get_untracked(), UnitMode::FeetInches);
+    ws.selection.set(Selection::Route("R-001".into()));
+    let html = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
+    assert!(html.contains("Unit\u{e9}s : ft-in"));
+    assert_eq!(
+        plain(&html, "rd-total", "</strong>"),
+        "84' 11 11/16\"\u{2191}"
+    );
+    let measured = plain(&html, "rd-measured", "</strong>");
+    assert!(
+        measured.ends_with('"') || measured.ends_with('\u{2191}'),
+        "{measured}"
+    );
+    assert!(!measured.contains(" m"), "{measured}");
+}
+
+#[test]
+fn details_panel_rows_for_a_resolved_route() {
+    let html = details_html(resolved(), UnitMode::Metres);
+    assert_eq!(plain(&html, "rd-total", "</strong>"), "25.900 m");
+    // The measured path and the stock come from the core, in metres here.
+    assert!(plain(&html, "rd-measured", "</strong>").ends_with(" m"));
+    assert_eq!(
+        plain(&html, "rd-stock", "</span>").trim(),
+        "Touret 30.000 m (CAT-2026-01)"
+    );
+    // One row per rule contribution, with its core label.
+    assert!(html.contains("Slack") && html.contains("data-testid=\"rd-rules\""));
+    assert!(!html.contains("aucune r\u{e8}gle appliqu\u{e9}e"));
+    // Standard length box is checked (read-only), trace is all checks.
+    let at = html.find("data-testid=\"rd-std-check\"").unwrap();
+    assert!(tag_at(&html, at).contains("disabled"));
+    let trace = &html[html.find("data-testid=\"rd-trace\"").unwrap()..];
+    let trace = &trace[..trace.find("</details>").unwrap()];
+    assert_eq!(trace.matches("class=\"tr ok\"").count(), 4, "{trace}");
+    assert!(
+        trace.contains("Parcours calcul\u{e9}")
+            && trace.contains("Longueur standard v\u{e9}rifi\u{e9}e")
+    );
+    // The detailed formula stays reachable, collapsed by default.
+    assert!(html.contains("Formule d\u{e9}taill\u{e9}e (\u{b5}m)"));
+    assert!(html.contains("data-testid=\"measured-path\""));
+}
+
+#[test]
+fn details_panel_rows_for_an_unresolved_route() {
+    let html = details_html(unresolved(), UnitMode::Metres);
+    for id in ["rd-measured", "rd-total"] {
+        let t = plain(&html, id, "</strong>");
+        assert_eq!(t, "NON R\u{c9}SOLU", "{id}");
+    }
+    assert_eq!(plain(&html, "rd-stock", "</strong>"), "NON R\u{c9}SOLU");
+    let trace = &html[html.find("data-testid=\"rd-trace\"").unwrap()..];
+    let trace = &trace[..trace.find("</details>").unwrap()];
+    assert!(trace.contains("class=\"tr bad\""), "{trace}");
+    assert!(trace.matches("class=\"tr ok\"").count() < 4, "{trace}");
+    // The std checkbox is not ticked.
+    let at = html.find("data-testid=\"rd-std-check\"").unwrap();
+    assert!(!tag_at(&html, at).contains("checked"));
+}
+
+#[test]
+fn details_panel_unbuilt_fields_are_disabled_with_chips_and_no_sample_values() {
+    let html = details_html(resolved(), UnitMode::Metres);
+    assert_eq!(html.matches("data-testid=\"rd-concept\"").count(), 3);
+    for label in ["Type de c\u{e2}ble", "Connecteur", "Cheminement"] {
+        assert!(html.contains(label), "{label}");
+    }
+    // Each select is disabled and holds only a dash.
+    assert_eq!(html.matches("<select disabled").count(), 3, "selects");
+    assert!(html.matches("\u{e0} venir").count() >= 4);
+    let notes = &html[html.find("<textarea").unwrap()..];
+    assert!(notes[..notes.find('>').unwrap()].contains("disabled"));
+    assert!(html.contains("enregistrement des notes : \u{e0} venir"));
+    // No mock-up sample value leaks in.
+    for sample in ["SDI 12G", "BNC", "Ceiling", "Truss", "10%", "78%"] {
+        assert!(!html.contains(sample), "{sample}");
+    }
+    // A route without rules says so and names the milestone for the slack %.
+    let mut r = resolved();
+    r.contributions
+        .retain(|c| !matches!(c.source, ContributionSourceDto::Rule { .. }));
+    let html = details_html(r, UnitMode::Metres);
+    assert!(html.contains("aucune r\u{e8}gle appliqu\u{e9}e"));
+    assert!(html.contains("mou en % : \u{e0} venir (M2)"));
+    let _ = RuleKindDto::Slack;
+}
+
+#[test]
+fn takeoff_table_has_de_and_a_columns_from_the_core_tags() {
+    let mut a = entry(resolved());
+    a.route_id = "C-001".into();
+    a.from = Some("RACK-01".into());
+    a.to = Some("SPK-L".into());
+    let mut b = entry(unresolved());
+    b.route_id = "C-002".into();
+    let html = view! {
+        <TakeoffTable entries=vec![a, b] units=Signal::stored(UnitMode::Metres)
+            on_select=Callback::new(|_| {}) />
+    }
+    .to_html();
+    for th in [
+        "De",
+        "\u{c0}",
+        "Longueur mesur\u{e9}e",
+        "R\u{e8}gles",
+        "Longueur totale",
+        "Touret",
+        "Type de c\u{e2}ble",
+        "Notes",
+    ] {
+        assert!(html.contains(&format!(">{th}")), "{th}");
+    }
+    let row_a = &html[html.find("data-route-row=\"C-001\"").unwrap()..];
+    let row_a = &row_a[..row_a.find("</tr>").unwrap()];
+    assert!(
+        row_a.contains(">RACK-01<") && row_a.contains(">SPK-L<"),
+        "{row_a}"
+    );
+    assert!(row_a.contains("25.900 m"));
+    // No tags on the second route: dashes, and its lengths are unresolved.
+    let row_b = &html[html.find("data-route-row=\"C-002\"").unwrap()..];
+    let row_b = &row_b[..row_b.find("</tr>").unwrap()];
+    assert!(
+        row_b.contains("data-col=\"from\" class=\"mono\">\u{2014}<")
+            && row_b.contains("data-col=\"to\" class=\"mono\">\u{2014}<"),
+        "{row_b}"
+    );
+    assert!(row_b.matches("NON R\u{c9}SOLU").count() >= 2);
+}
+
+#[test]
+fn takeoff_filter_and_search_decide_the_visible_rows() {
+    assert!(row_visible(TakeoffFilter::All, "", false, "r-001"));
+    assert!(row_visible(TakeoffFilter::Resolved, "", true, "r-001"));
+    assert!(!row_visible(TakeoffFilter::Resolved, "", false, "r-001"));
+    assert!(row_visible(TakeoffFilter::Unresolved, "", false, "r-001"));
+    assert!(!row_visible(TakeoffFilter::Unresolved, "", true, "r-001"));
+    assert!(row_visible(
+        TakeoffFilter::All,
+        " RACK ",
+        true,
+        "c-001 rack-01 spk-l"
+    ));
+    assert!(!row_visible(
+        TakeoffFilter::All,
+        "pj-01",
+        true,
+        "c-001 rack-01 spk-l"
+    ));
+    // In the screen: the snapshot has 1 resolved route out of 3.
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let count = |f: TakeoffFilter| {
+        let ws = Workspace::new();
+        ws.filter.set(f);
+        let html =
+            view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+        plain(&html, "footer-count", "</span>")
+    };
+    assert_eq!(count(TakeoffFilter::All), "3 c\u{e2}bles");
+    assert_eq!(count(TakeoffFilter::Resolved), "1 c\u{e2}ble");
+    assert_eq!(count(TakeoffFilter::Unresolved), "2 c\u{e2}bles");
+    // The footer total is the core's, for resolved routes only, in the chosen unit.
+    let ws = Workspace::new();
+    ws.units.set(UnitMode::Metres);
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let html = view! { <AppView entries=entries synthetic=true error=None summary=synthetic_snapshot().summary ws=ws /> }.to_html();
+    assert_eq!(plain(&html, "footer-total", "</span>"), "25.900 m");
+    assert!(html.contains("(r\u{e9}solus)"));
+}
+
+#[test]
+fn sidebar_collapse_lives_in_the_workspace_and_survives_a_rebuild() {
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let ws = Workspace::new();
+    let open =
+        view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+    assert!(!open.contains("sb-collapsed"));
+    // Expanded: the project card and the quick actions are there.
+    assert!(open.contains("data-testid=\"project-card\"") && open.contains("Actions rapides"));
+    let at = open.find("data-testid=\"sidebar-toggle\"").unwrap();
+    assert!(tag_at(&open, at).contains("aria-expanded=\"true\""));
+    ws.sidebar_collapsed.set(true);
+    let _ = view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
+    let html = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
+    assert!(html.contains("sb-collapsed"));
+    let at = html.find("data-testid=\"sidebar-toggle\"").unwrap();
+    assert!(tag_at(&html, at).contains("aria-expanded=\"false\""));
+    assert!(ws.sidebar_collapsed.get_untracked());
+}
+
+#[test]
+fn sidebar_project_card_shows_core_counts_and_quick_actions_are_honest() {
+    let html = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
+    // 1 of 3 resolved: a warning chip with the unresolved count, and the ratio.
+    assert_eq!(plain(&html, "pc-status", "</span>"), "2 non r\u{e9}solu(s)");
+    assert_eq!(plain(&html, "pc-progress", "</span>"), "1/3");
+    assert!(
+        html.contains("c\u{e2}bles r\u{e9}solus")
+            && html.contains("Derni\u{e8}re sauvegarde : aucune")
+    );
+    // Without a drawing: the empty-plan icon, no thumbnail.
+    assert!(html.contains("pc-empty") && !html.contains("plan-thumb"));
+    // Quick actions: the import has no source here; the other two are concepts.
+    for id in ["qa-import", "qa-new", "qa-report"] {
+        let at = html.find(&format!("data-testid=\"{id}\"")).expect(id);
+        assert!(tag_at(&html, at).contains("disabled"), "{id}");
+    }
+    // Help is a disabled concept; the tabs name the five sections.
+    let at = html.find("data-testid=\"rail-help\"").unwrap();
+    assert!(tag_at(&html, at).contains("disabled"));
+    for tab in [
+        "Projet",
+        "Plans",
+        "Takeoff c\u{e2}bles",
+        "Rapports",
+        "R\u{e9}glages",
+    ] {
+        assert!(html.contains(&format!(">{tab}</button>")), "{tab}");
+    }
+    assert!(html.contains("data-testid=\"project-select\""));
+}
+
+#[test]
+fn route_badge_and_callouts_show_core_values_and_tags() {
+    let ws = Workspace::new();
+    ws.units.set(UnitMode::Metres);
+    ws.selection.set(Selection::Route("C-001".into()));
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let badge = |m: Option<i64>, r: Option<i64>| RouteBadge {
+        route_id: "C-001".into(),
+        measured_um: m,
+        required_um: r,
+        from: Some("RACK-01".into()),
+        to: Some("SPK-L".into()),
+    };
+    let render = |b: RouteBadge| {
+        let traced = traced_two();
+        view! {
+            <PlanView plan=dto.clone() picks=RwSignal::new(Vec::new()) ws=ws vb=RwSignal::new(None)
+                traced=Signal::derive(move || traced.clone()) unresolved=Signal::derive(Vec::new)
+                error=Signal::derive(|| None) badges=vec![b] />
+        }
+        .to_html()
+    };
+    // Required differs from measured: second line.
+    let html = render(badge(Some(40_000_000), Some(44_000_000)));
+    assert_eq!(plain(&html, "route-badge", "</span>"), "40.000 m");
+    assert_eq!(
+        plain(&html, "route-badge-required", "</span>"),
+        "requis 44.000 m"
+    );
+    assert!(html.contains("data-testid=\"callout-source\"") && html.contains("RACK-01"));
+    assert!(html.contains("data-testid=\"callout-destination\"") && html.contains("SPK-L"));
+    // Equal values: no second line. Unresolved: NON RESOLU and no number.
+    let html = render(badge(Some(40_000_000), Some(40_000_000)));
+    assert!(!html.contains("route-badge-required"));
+    let html = render(badge(None, None));
+    let at = html.find("data-testid=\"route-badge\"").unwrap();
+    assert!(html[at..at + 400].contains("NON R\u{c9}SOLU"));
+    // The zoom stack is part of the canvas; nothing selected: no badge.
+    assert!(html.contains("data-testid=\"zoom-stack-in\""));
+    let none = plan_html(Workspace::new(), traced_two(), Vec::new());
+    assert!(!none.contains("route-badge") && !none.contains("callout-source"));
+}
+
+#[test]
+fn badges_hold_values_only_for_resolved_routes() {
+    let mut ok = entry(resolved());
+    ok.from = Some("A".into());
+    let bad = entry(unresolved());
+    let b = badges_from(&[ok, bad]);
+    assert_eq!(b[0].required_um, Some(25_900_000));
+    assert!(b[0].measured_um.is_some());
+    assert_eq!(b[0].from.as_deref(), Some("A"));
+    assert_eq!((b[1].measured_um, b[1].required_um), (None, None));
+}
+
+#[test]
+fn view_menu_holds_units_imperial_first_and_the_tag_toggle() {
+    let html = section_html(Section::Drawings, None);
+    let pop = &html[html.find("data-testid=\"vue-popover\"").unwrap()..];
+    let pop = &pop[..pop.find("toggle-tags").unwrap()];
+    let ft = pop.find(">ft-in<").unwrap();
+    assert!(
+        ft < pop.find(">ft-in + m<").unwrap()
+            && pop.find(">ft-in + m<").unwrap() < pop.find(">m<").unwrap()
+    );
+    assert!(html.contains("\u{c9}tiquettes des \u{e9}quipements"));
+    // PDF background is a disabled concept, DXF is the active one.
+    let at = html.find(">PDF<").unwrap();
+    assert!(html[html[..at].rfind("<button").unwrap()..at].contains("disabled"));
+}
+
+#[test]
+fn no_inline_style_attribute_is_written_by_markup_literals() {
+    // CSSOM `style:` bindings only: no source file holds a `style="` literal.
+    // `style:prop=` renders as an attribute under SSR (these tests) but goes
+    // through CSSOM in the CSR build, which the Tauri CSP `style-src 'self'`
+    // allows. Every module is listed, so a new one must be added here.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut n = 0;
+    for f in std::fs::read_dir(dir).unwrap() {
+        let path = f.unwrap().path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            let src = std::fs::read_to_string(&path).unwrap();
+            assert!(!src.contains("style=\""), "{}", path.display());
+            n += 1;
+        }
+    }
+    assert!(n >= 18, "expected every module, read {n}");
+}
+
+#[test]
+fn trace_never_shows_green_checks_under_an_inconsistent_resolved_flag() {
+    let mut r = resolved();
+    r.required_length_um = None;
+    assert!(r.resolved);
+    let html = view! { <RouteDetails entry=entry(r) units=UnitMode::Metres margin_um=None tab=RwSignal::new(InspectorTab::Formula) /> }.to_html();
+    assert!(html.contains("NON RÉSOLU"));
+    // The class of the trace line that holds `text`.
+    let line_class = |text: &str| {
+        let at = html.find(text).expect(text);
+        let li = html[..at].rfind("<li class=\"").unwrap();
+        let rest = &html[li + 11..];
+        rest[..rest.find('"').unwrap()].to_string()
+    };
+    assert_eq!(line_class("Parcours calcul\u{e9}"), "tr bad");
+    assert_eq!(line_class("Longueur standard v\u{e9}rifi\u{e9}e"), "tr bad");
 }

@@ -138,6 +138,8 @@ impl ProjectSource for PlanSession {
                     t.label.clone()
                 },
                 synthetic: self.synthetic,
+                from: t.from_tag.clone(),
+                to: t.to_tag.clone(),
             })
             .collect()
     }

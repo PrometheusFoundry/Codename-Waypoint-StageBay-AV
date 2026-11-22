@@ -35,6 +35,23 @@ fn demo_plan_traces_three_routes_with_engine_totals() {
         st.snapshot.routes[0].label,
         "SYNTHETIC: RACK-01 \u{2192} SPK-L"
     );
+    // The end tags travel with the summaries (De / A columns of the takeoff).
+    let ends: Vec<_> = st
+        .snapshot
+        .routes
+        .iter()
+        .map(|r| (r.from.as_deref(), r.to.as_deref()))
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            (Some("RACK-01"), Some("SPK-L")),
+            (Some("RACK-01"), Some("SPK-R")),
+            (Some("RACK-01"), Some("PJ-01")),
+        ]
+    );
+    // Millimetre drawing: 1 000 um per unit, for the scale bar.
+    assert_eq!(st.plan.um_per_unit, Some(1_000));
     assert_eq!(st.snapshot.summary.resolved_count, 3);
     assert_eq!(
         st.snapshot.summary.total_required_resolved_um,

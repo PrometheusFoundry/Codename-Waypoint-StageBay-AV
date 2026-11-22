@@ -36,21 +36,55 @@ pub fn format_um(um: i64) -> String {
 /// integer, nothing is recalculated.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UnitMode {
-    #[default]
     Metres,
     Micrometres,
     Both,
+    /// Imperial feet-inches to 1/16 in (rounded up, see [`format_feet_inches`]).
+    /// The default: the operators work in imperial (decision 2026-11-18).
+    #[default]
+    FeetInches,
+    /// Feet-inches first, metres in brackets.
+    FeetInchesAndMetres,
 }
 
 impl UnitMode {
+    /// The modes in menu order: imperial first.
+    pub const ALL: [UnitMode; 5] = [
+        UnitMode::FeetInches,
+        UnitMode::FeetInchesAndMetres,
+        UnitMode::Metres,
+        UnitMode::Micrometres,
+        UnitMode::Both,
+    ];
+
+    /// True for the modes whose main value is imperial.
+    pub fn is_imperial(self) -> bool {
+        matches!(self, UnitMode::FeetInches | UnitMode::FeetInchesAndMetres)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             UnitMode::Metres => "m",
             UnitMode::Micrometres => "\u{b5}m",
             UnitMode::Both => "m + \u{b5}m",
+            UnitMode::FeetInches => "ft-in",
+            UnitMode::FeetInchesAndMetres => "ft-in + m",
+        }
+    }
+
+    /// One-unit form for narrow cells (stock, margin): the same system as
+    /// the main value, so a row never mixes metric and imperial.
+    pub fn compact(self) -> UnitMode {
+        match self {
+            UnitMode::Metres | UnitMode::Both => UnitMode::Metres,
+            UnitMode::Micrometres => UnitMode::Micrometres,
+            UnitMode::FeetInches | UnitMode::FeetInchesAndMetres => UnitMode::FeetInches,
         }
     }
 }
+
+/// Shown after a feet-inches value that was rounded up to the next 1/16 in.
+pub const ROUNDED_UP: &str = "\u{2191}";
 
 /// A length in the chosen unit mode.
 pub fn format_length(um: i64, mode: UnitMode) -> String {
@@ -58,6 +92,53 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
         UnitMode::Metres => format_metres(um),
         UnitMode::Micrometres => format_um(um),
         UnitMode::Both => format!("{} ({})", format_metres(um), format_um(um)),
+        UnitMode::FeetInches => feet_inches_marked(um),
+        UnitMode::FeetInchesAndMetres => {
+            format!("{} ({})", feet_inches_marked(um), format_metres(um))
+        }
+    }
+}
+
+/// Feet-inches with the [`ROUNDED_UP`] marker when the value is not an exact
+/// multiple of 1/16 in, so a rounded figure never reads as exact.
+fn feet_inches_marked(um: i64) -> String {
+    if feet_inches_exact(um) {
+        format_feet_inches(um)
+    } else {
+        format!("{}{ROUNDED_UP}", format_feet_inches(um))
+    }
+}
+
+/// True when `um` is a whole number of sixteenths of an inch.
+pub fn feet_inches_exact(um: i64) -> bool {
+    (2 * i128::from(um.unsigned_abs())) % HALF_UM_PER_SIXTEENTH == 0
+}
+
+/// Micrometres in one sixteenth of an inch, doubled to stay an integer:
+/// 1/16 in = 1 587.5 um, so 2 x 1/16 in = 3 175 half-micrometres.
+const HALF_UM_PER_SIXTEENTH: i128 = 3_175;
+
+/// Integer micrometres as feet-inches to 1/16 in, e.g. `131' 2 13/16"`.
+///
+/// Display only, integer arithmetic. The value is rounded **up** (away from
+/// zero) to the next 1/16 in, so a printed length is never shorter than the
+/// engine's exact value (decision 2026-11-18). The exact value stays
+/// available in the metric and micrometre modes.
+pub fn format_feet_inches(um: i64) -> String {
+    let half = 2 * i128::from(um.unsigned_abs());
+    let sixteenths = (half + HALF_UM_PER_SIXTEENTH - 1) / HALF_UM_PER_SIXTEENTH;
+    let (feet, rem) = (sixteenths / 192, sixteenths % 192);
+    let (inches, mut num) = (rem / 16, rem % 16);
+    let mut den = 16;
+    while num != 0 && num % 2 == 0 {
+        num /= 2;
+        den /= 2;
+    }
+    let sign = if um < 0 { "-" } else { "" };
+    if num == 0 {
+        format!("{sign}{feet}' {inches}\"")
+    } else {
+        format!("{sign}{feet}' {inches} {num}/{den}\"")
     }
 }
 

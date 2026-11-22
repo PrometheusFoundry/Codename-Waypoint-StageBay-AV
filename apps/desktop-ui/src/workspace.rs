@@ -1,0 +1,422 @@
+//! Drawing workspace pieces around the canvas: the tool bar, the context
+//! panel for a selected drawing object and the drawing information panel.
+//! Display and selection only: nothing here measures anything.
+
+use crate::canvas;
+use crate::icons;
+use crate::workspace_state::{Section, Selection, Tool, Workspace};
+use cablepath_app_dto::PlanDto;
+use leptos::prelude::*;
+
+/// Tooltip of the tools that exist only as a design concept.
+pub const CONCEPT_TIP: &str = "Concept \u{b7} non construit";
+
+/// Switch tool. Leaving the Route tool drops the clicks picked so far;
+/// entering it starts a fresh pick list.
+pub fn set_tool(ws: Workspace, picks: RwSignal<Vec<String>>, tool: Tool) {
+    if ws.tool.get_untracked() != tool {
+        picks.set(Vec::new());
+    }
+    ws.tool.set(tool);
+}
+
+/// Show or hide a layer on the canvas (display only; tracing is unaffected).
+pub fn toggle_layer(ws: Workspace, layer: &str) {
+    ws.hidden_layers.update(|h| {
+        if let Some(i) = h.iter().position(|l| l == layer) {
+            h.remove(i);
+        } else {
+            h.push(layer.to_string());
+        }
+    });
+}
+
+/// True while the key event comes from a field that takes text (checkboxes,
+/// radios and buttons do not count, so shortcuts keep working after a click).
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn typing_in_field(ev: &leptos::web_sys::KeyboardEvent) -> bool {
+    use leptos::wasm_bindgen::JsCast;
+    use leptos::web_sys::{HtmlElement, HtmlInputElement};
+    let Some(target) = ev.target() else {
+        return false;
+    };
+    if let Some(input) = target.dyn_ref::<HtmlInputElement>() {
+        return !matches!(
+            input.type_().as_str(),
+            "checkbox" | "radio" | "button" | "submit" | "reset" | "range" | "color"
+        );
+    }
+    target.dyn_ref::<HtmlElement>().is_some_and(|el| {
+        matches!(el.tag_name().as_str(), "TEXTAREA" | "SELECT") || el.is_content_editable()
+    })
+}
+
+/// Ribbon button: icon over a short label (40x52 in CSS).
+#[allow(clippy::too_many_arguments)]
+fn tool_button(
+    ws: Workspace,
+    picks: RwSignal<Vec<String>>,
+    tool: Tool,
+    label: &'static str,
+    short: &'static str,
+    key: &'static str,
+    testid: &'static str,
+    icon: AnyView,
+) -> impl IntoView {
+    view! {
+        <button type="button" class="tool" data-testid=testid aria-label=label
+            title=format!("{label} ({key})") aria-keyshortcuts=key
+            aria-pressed=move || (ws.tool.get() == tool).to_string()
+            on:click=move |_| set_tool(ws, picks, tool)>
+            {icon}
+            <span class="tl">{short}</span>
+        </button>
+    }
+}
+
+fn action_button(
+    label: &'static str,
+    short: &'static str,
+    key: &'static str,
+    testid: &'static str,
+    icon: AnyView,
+    on_click: impl Fn() + 'static,
+) -> impl IntoView {
+    view! {
+        <button type="button" class="tool" data-testid=testid aria-label=label
+            title=format!("{label} ({key})") aria-keyshortcuts=key on:click=move |_| on_click()>
+            {icon}
+            <span class="tl">{short}</span>
+        </button>
+    }
+}
+
+fn concept_button(
+    label: &'static str,
+    short: &'static str,
+    testid: &'static str,
+    icon: AnyView,
+) -> impl IntoView {
+    view! {
+        <button type="button" class="tool" data-testid=testid aria-label=label disabled
+            title=format!("{label} : {CONCEPT_TIP}")>
+            {icon}
+            <span class="tl">{short}</span>
+        </button>
+    }
+}
+
+/// Tool bar for the `tools` slot of the workspace toolbar row.
+///
+/// `vb` is the canvas view box shared with the plan view (`None` = fit).
+/// `section` (when given) limits the keyboard shortcuts to the Drawings
+/// section; shortcuts are always ignored while typing in a field.
+#[component]
+pub fn WorkspaceTools(
+    ws: Workspace,
+    picks: RwSignal<Vec<String>>,
+    vb: RwSignal<Option<canvas::ViewBox>>,
+    /// Drawing extents `[min_x, min_y, max_x, max_y]`, for zoom and fit.
+    extents: [f64; 4],
+    /// Layer names for the visibility popover.
+    layers: Vec<String>,
+    on_finish: Callback<()>,
+    #[prop(optional)] section: Option<RwSignal<Section>>,
+) -> impl IntoView {
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = section;
+    let fit = canvas::fit_view_box(extents);
+    let zoom_by = move |f: f64| {
+        let cur = vb.get_untracked().unwrap_or(fit);
+        vb.set(Some(canvas::zoom_about(fit, cur, canvas::centre(cur), f)));
+    };
+    let reset_view = move || vb.set(None);
+    let routing = move || ws.tool.get() == Tool::Route;
+    let count = move || picks.with(Vec::len);
+    let layers_open = RwSignal::new(false);
+    let layer_rows = layers
+        .into_iter()
+        .map(|l| {
+            let l2 = l.clone();
+            let name = l.clone();
+            view! {
+                <li><label>
+                    <input type="checkbox" data-layer=l.clone()
+                        prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l))
+                        on:change=move |_| toggle_layer(ws, &l2) />
+                    <span class="mono">{name}</span>
+                </label></li>
+            }
+        })
+        .collect_view();
+    let finish = move || {
+        if count() >= 2 {
+            on_finish.run(());
+        }
+    };
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        use leptos::wasm_bindgen::JsCast;
+        use leptos::web_sys::{Element, HtmlElement};
+        let key_handle = window_event_listener(leptos::ev::keydown, move |ev| {
+            if ev.ctrl_key() || ev.meta_key() || ev.alt_key() || typing_in_field(&ev) {
+                return;
+            }
+            if section.is_some_and(|s| s.get_untracked() != Section::Drawings) {
+                return;
+            }
+            let on_button = ev
+                .target()
+                .and_then(|t| t.dyn_into::<HtmlElement>().ok())
+                .is_some_and(|el| el.tag_name() == "BUTTON");
+            let routing_now = ws.tool.get_untracked() == Tool::Route;
+            match ev.key().as_str() {
+                "v" | "V" => set_tool(ws, picks, Tool::Select),
+                "h" | "H" => set_tool(ws, picks, Tool::Pan),
+                "r" | "R" => set_tool(ws, picks, Tool::Route),
+                "+" | "=" => zoom_by(canvas::ZOOM_STEP),
+                "-" | "_" => zoom_by(1.0 / canvas::ZOOM_STEP),
+                "f" | "F" => reset_view(),
+                "Backspace" if routing_now => picks.update(|p| {
+                    p.pop();
+                }),
+                "Enter" if routing_now && !on_button => finish(),
+                "Escape" => {
+                    if ev.default_prevented() || ws.view_open.get_untracked() {
+                        // Escape closes the "Vue" menu only.
+                        ws.view_open.set(false);
+                    } else if layers_open.get_untracked() {
+                        layers_open.set(false);
+                    } else if routing_now {
+                        set_tool(ws, picks, Tool::Select);
+                    } else {
+                        ws.selection.set(Selection::None);
+                    }
+                }
+                _ => return,
+            }
+            ev.prevent_default();
+        });
+        // Click outside the layers popover closes it.
+        let click_handle = window_event_listener(leptos::ev::click, move |ev| {
+            let inside = ev
+                .target()
+                .and_then(|t| t.dyn_into::<Element>().ok())
+                .is_some_and(|el| el.closest(".pop-wrap").ok().flatten().is_some());
+            if !inside {
+                layers_open.set(false);
+            }
+        });
+        on_cleanup(move || {
+            key_handle.remove();
+            click_handle.remove();
+        });
+    }
+
+    let status = move || match count() {
+        0 => "Cliquez l'\u{e9}quipement de d\u{e9}part".to_string(),
+        1 => "Cliquez l'\u{e9}quipement d'arriv\u{e9}e (ou un point de passage)".to_string(),
+        n => format!("{n} points \u{b7} Entr\u{e9}e pour terminer"),
+    };
+    view! {
+        <div class="tools" role="group" aria-label="Outils">
+            {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", "V", "tool-select", icons::select().into_any())}
+            {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", "H", "tool-pan", icons::pan().into_any())}
+            {concept_button("Mesure", "Mesure", "tool-measure", icons::ruler().into_any())}
+            <button type="button" class="tool" data-testid="start-trace" aria-label="Tracer un parcours"
+                title="Tracer un parcours (R)" aria-keyshortcuts="R"
+                aria-pressed=move || routing().to_string()
+                on:click=move |_| set_tool(ws, picks, Tool::Route)>
+                {icons::route()}
+                <span class="tl">"Parcours"</span>
+            </button>
+            {concept_button("C\u{e2}ble (type de c\u{e2}ble, M1.4)", "C\u{e2}ble", "tool-cable", icons::cable().into_any())}
+            {concept_button("Annotation", "Annoter", "tool-annotate", icons::annotate().into_any())}
+            <span class="tool-sep" aria-hidden="true"></span>
+            {action_button("Zoom +", "Zoom +", "+", "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
+            {action_button("Zoom \u{2212}", "Zoom \u{2212}", "-", "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
+            {action_button("Ajuster au dessin", "Ajuster", "F", "zoom-fit", icons::fit().into_any(), reset_view)}
+            <span class="tool-sep" aria-hidden="true"></span>
+            <div class="pop-wrap">
+                <button type="button" class="tool" data-testid="layers-toggle" aria-label="Calques"
+                    title="Calques" aria-haspopup="true"
+                    aria-expanded=move || layers_open.get().to_string()
+                    aria-pressed=move || layers_open.get().to_string()
+                    on:click=move |_| layers_open.update(|o| *o = !*o)>
+                    {icons::layers()}
+                    <span class="tl">"Calques"</span>
+                </button>
+                <div class="popover" data-testid="layers-popover" role="group" aria-label="Visibilit\u{e9} des calques"
+                    class:hidden=move || !layers_open.get()>
+                    <p class="eyebrow">"Calques affich\u{e9}s"</p>
+                    <ul>{layer_rows}</ul>
+                </div>
+            </div>
+            {move || routing().then(|| view! {
+                <span class="tool-sep" aria-hidden="true"></span>
+                <button type="button" class="tool" aria-label="Retirer le dernier point"
+                    title="Retirer le dernier point (Retour arri\u{e8}re)" disabled=move || count() == 0
+                    on:click=move |_| picks.update(|p| { p.pop(); })>{icons::undo()}<span class="tl">"Retirer"</span></button>
+                <button type="button" class="tool" aria-label="Annuler le trac\u{e9}" title="Annuler (\u{c9}chap)"
+                    on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
+                <button type="button" class="btn primary compact" data-testid="finish-trace"
+                    title="Terminer le parcours (Entr\u{e9}e)" disabled=move || count() < 2
+                    on:click=move |_| finish()>{icons::check()}"Terminer"</button>
+                <span class="route-status" role="status"
+                    title="Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. L'aper\u{e7}u en pointill\u{e9} relie seulement les clics.">
+                    {status}
+                </span>
+            })}
+        </div>
+    }
+}
+
+/// CAD handle from a snap id (`b:<handle>` or `v:<handle>:<index>`).
+fn cad_handle(snap_id: &str) -> String {
+    let rest = snap_id.split_once(':').map_or(snap_id, |(_, r)| r);
+    rest.split(':').next().unwrap_or(rest).to_string()
+}
+
+/// Context panel for a selected drawing object (`Selection::Object`).
+#[component]
+pub fn ObjectPanel(
+    plan: PlanDto,
+    snap_id: String,
+    ws: Workspace,
+    picks: RwSignal<Vec<String>>,
+) -> impl IntoView {
+    let Some(snap) = plan.snaps.iter().find(|s| s.id == snap_id).cloned() else {
+        return view! {
+            <section class="inspector obj-panel" data-testid="object-panel">
+                <p class="muted">"Objet introuvable dans ce dessin."</p>
+            </section>
+        }
+        .into_any();
+    };
+    let block = plan
+        .equipment
+        .iter()
+        .find(|b| b.snap_id == snap_id)
+        .cloned();
+    let tag = snap
+        .tag
+        .clone()
+        .or_else(|| block.as_ref().and_then(|b| b.tag.clone()));
+    let title = tag.clone().unwrap_or_else(|| {
+        if block.is_some() {
+            "(sans TAG)".to_string()
+        } else {
+            "Sommet de chemin".to_string()
+        }
+    });
+    let [x, y] = snap.at;
+    let units = plan.units_label.clone();
+    let is_equipment = block.is_some();
+    let start_id = snap_id.clone();
+    view! {
+        <section class="inspector obj-panel" data-testid="object-panel">
+            <h3 class="obj-title mono" data-testid="object-tag">{title}</h3>
+            <dl class="facts">
+                <dt>"TAG"</dt>
+                <dd class="mono">{tag.unwrap_or_else(|| "\u{2014}".into())}</dd>
+                <dt>"Bloc"</dt>
+                <dd class="mono">{block.map_or_else(|| "\u{2014}".to_string(), |b| b.block)}</dd>
+                <dt>"Calque"</dt>
+                <dd class="mono">{snap.layer}</dd>
+                <dt>"Position"</dt>
+                <dd class="mono" data-testid="object-position">{format!("X {x:.1} \u{b7} Y {y:.1}")}<br /><span class="muted">{format!("unit\u{e9}s du dessin : {units}")}</span></dd>
+                <dt>"Poign\u{e9}e CAO"</dt>
+                <dd class="mono">{cad_handle(&snap_id)}</dd>
+            </dl>
+            <p class="muted small">"Attributs : TAG uniquement pour l'instant (M2.5)"</p>
+            {is_equipment.then(|| view! {
+                <button type="button" class="btn primary" data-testid="trace-from-object"
+                    on:click=move |_| {
+                        ws.tool.set(Tool::Route);
+                        picks.set(vec![start_id.clone()]);
+                        ws.selection.set(Selection::None);
+                    }>
+                    {icons::route()}"Tracer depuis cet \u{e9}quipement"
+                </button>
+            })}
+        </section>
+    }
+    .into_any()
+}
+
+/// Context panel view for "nothing selected": the open drawing's file,
+/// units, layers (with visibility toggles) and equipment (click to select).
+#[component]
+pub fn DrawingInfo(
+    plan: PlanDto,
+    ws: Workspace,
+    /// Layers followed as cable trays.
+    #[prop(optional)]
+    route_layers: Vec<String>,
+) -> impl IntoView {
+    let layers = plan
+        .layers
+        .iter()
+        .map(|l| {
+            let l1 = l.clone();
+            let l2 = l.clone();
+            view! {
+                <li><label>
+                    <input type="checkbox" prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l1))
+                        on:change=move |_| toggle_layer(ws, &l2) />
+                    <span class="mono small">{l.clone()}</span>
+                </label></li>
+            }
+        })
+        .collect_view();
+    let blocks = plan
+        .equipment
+        .iter()
+        .map(|b| {
+            let id = b.snap_id.clone();
+            let id2 = b.snap_id.clone();
+            view! {
+                <li>
+                    <button type="button" class="inv-row"
+                        aria-current=move || matches!(ws.selection.get(), Selection::Object(ref s) if *s == id).then_some("true")
+                        on:click=move |_| ws.selection.set(Selection::Object(id2.clone()))>
+                        <span class="mono"><strong>{b.tag.clone().unwrap_or_else(|| "(sans TAG)".into())}</strong></span>
+                        <span class="muted small mono">{b.block.clone()}</span>
+                    </button>
+                </li>
+            }
+        })
+        .collect_view();
+    let unknown_units = !plan.units_known;
+    view! {
+        <section class="pane-section" data-testid="plan-info">
+            <h2 class="pane-title">"Dessin"</h2>
+            <dl class="facts">
+                <dt>"Fichier"</dt>
+                <dd class="mono" data-testid="plan-file">{plan.file_name.clone()}</dd>
+                <dt>"Version DXF"</dt>
+                <dd class="mono">{plan.dxf_version.clone()}</dd>
+                <dt>"Unit\u{e9}s"</dt>
+                <dd class=if unknown_units { "mono bad-text" } else { "mono" } data-testid="plan-units">
+                    {format!("Unit\u{e9}s : {}", plan.units_label)}
+                </dd>
+                <dt>"Chemins"</dt>
+                <dd class="mono" data-testid="plan-route-layers">{format!("Chemins suivis : {}", route_layers.join(", "))}</dd>
+            </dl>
+            {(plan.unsupported_count > 0).then(|| view! {
+                <p class="muted small" title="Entit\u{e9}s affich\u{e9}es ou ignor\u{e9}es, jamais mesur\u{e9}es">
+                    {format!("{} entit\u{e9}(s) non prise(s) en charge", plan.unsupported_count)}
+                </p>
+            })}
+        </section>
+        <section class="pane-section" data-testid="plan-layers">
+            <h2 class="pane-title">"Calques CAO (DXF)" <span class="muted">{plan.layers.len()}</span></h2>
+            <ul class="inv-list layer-list">{layers}</ul>
+        </section>
+        <section class="pane-section" data-testid="plan-equipment">
+            <h2 class="pane-title">"Blocs \u{e9}quipements (INSERT)" <span class="muted">{plan.equipment.len()}</span></h2>
+            <ul class="inv-list">{blocks}</ul>
+        </section>
+    }
+}

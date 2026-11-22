@@ -62,3 +62,162 @@ pub fn folder() -> impl IntoView {
 pub fn map() -> impl IntoView {
     icon(&["M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z", "M9 3v15", "M15 6v15"])
 }
+
+pub fn dashboard() -> impl IntoView {
+    icon(&[
+        "M3 3h7v9H3Z",
+        "M14 3h7v5h-7Z",
+        "M14 12h7v9h-7Z",
+        "M3 16h7v5H3Z",
+    ])
+}
+
+pub fn table() -> impl IntoView {
+    icon(&["M3 5h18v14H3Z", "M3 10h18", "M3 15h18", "M9 5v14"])
+}
+
+pub fn report() -> impl IntoView {
+    icon(&[
+        "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z",
+        "M14 3v6h6",
+        "M8 13h8",
+        "M8 17h5",
+    ])
+}
+
+pub fn sliders() -> impl IntoView {
+    icon(&[
+        "M4 6h10", "M18 6h2", "M4 12h4", "M12 12h8", "M4 18h12", "M20 18h0", "M14 4v4", "M8 10v4",
+        "M16 16v4",
+    ])
+}
+
+pub fn chevron_left() -> impl IntoView {
+    icon(&["m15 18-6-6 6-6"])
+}
+
+pub fn select() -> impl IntoView {
+    icon(&["m4 4 7 16 2.5-6.5L20 11Z"])
+}
+
+pub fn pan() -> impl IntoView {
+    icon(&[
+        "M12 3v18",
+        "M3 12h18",
+        "m8 7 4-4 4 4",
+        "m8 17 4 4 4-4",
+        "m7 8-4 4 4 4",
+        "m17 8 4 4-4 4",
+    ])
+}
+
+pub fn route() -> impl IntoView {
+    icon(&[
+        "M4 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+        "M16 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+        "M8 18h5a3 3 0 0 0 3-3V8",
+    ])
+}
+
+pub fn zoom_in() -> impl IntoView {
+    icon(&[
+        "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z",
+        "m21 21-4.3-4.3",
+        "M11 8v6",
+        "M8 11h6",
+    ])
+}
+
+pub fn zoom_out() -> impl IntoView {
+    icon(&[
+        "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z",
+        "m21 21-4.3-4.3",
+        "M8 11h6",
+    ])
+}
+
+pub fn fit() -> impl IntoView {
+    icon(&["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"])
+}
+
+pub fn layers() -> impl IntoView {
+    icon(&["m12 3 9 5-9 5-9-5Z", "m3 13 9 5 9-5"])
+}
+
+pub fn ruler() -> impl IntoView {
+    icon(&[
+        "M3 17 17 3l4 4L7 21Z",
+        "m7 13 2 2",
+        "m10 10 2 2",
+        "m13 7 2 2",
+    ])
+}
+
+pub fn annotate() -> impl IntoView {
+    icon(&["M5 6V4h14v2", "M12 4v16", "M9 20h6"])
+}
+
+pub fn help() -> impl IntoView {
+    icon(&[
+        "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+        "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7",
+        "M12 17h0",
+    ])
+}
+
+pub fn filter() -> impl IntoView {
+    icon(&["M3 5h18l-7 8v6l-4-2v-4Z"])
+}
+
+pub fn download() -> impl IntoView {
+    icon(&["M12 3v12", "m7 10 5 5 5-5", "M4 20h16"])
+}
+
+pub fn chevron_right() -> impl IntoView {
+    icon(&["m9 18 6-6-6-6"])
+}
+
+pub fn panel_left() -> impl IntoView {
+    icon(&["M3 4h18v16H3Z", "M9 4v16"])
+}
+
+pub fn cable() -> impl IntoView {
+    icon(&["M5 19 19 5", "M5 19h4", "M15 5h4v4"])
+}
+
+pub fn file_plus() -> impl IntoView {
+    icon(&[
+        "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z",
+        "M14 3v6h6",
+        "M12 12v6",
+        "M9 15h6",
+    ])
+}
+
+pub fn upload() -> impl IntoView {
+    icon(&["M12 15V3", "m7 8 5-5 5 5", "M4 20h16"])
+}
+
+pub fn x_circle() -> impl IntoView {
+    icon(&[
+        "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+        "m15 9-6 6",
+        "m9 9 6 6",
+    ])
+}
+
+pub fn check_circle() -> impl IntoView {
+    icon(&["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "m8 12 3 3 5-6"])
+}
+
+pub fn minus_circle() -> impl IntoView {
+    icon(&["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M8 12h8"])
+}
+
+pub fn plus() -> impl IntoView {
+    icon(&["M12 5v14", "M5 12h14"])
+}
+
+pub fn minus() -> impl IntoView {
+    icon(&["M5 12h14"])
+}

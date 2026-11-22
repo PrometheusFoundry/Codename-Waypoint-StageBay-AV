@@ -63,6 +63,8 @@ pub fn loaded(traced: &[TracedRoute]) -> Loaded {
         .map(|(t, r)| RouteEntry {
             route_id: t.route.id.clone(),
             label: format!("SYNTHETIC: {}", t.label),
+            from: t.from_tag.clone(),
+            to: t.to_tag.clone(),
             result: CalculationResultDto::from(r),
         })
         .collect();
