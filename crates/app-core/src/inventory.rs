@@ -54,12 +54,11 @@ impl InventoryState {
     pub fn preview_path(&mut self, path: &Path) -> Result<InventoryPreviewDto, AppError> {
         self.pending = None;
         let shown = path.display().to_string();
-        let text = path.to_string_lossy();
         let is_csv = path
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
-        let remote = text.starts_with(r"\\") || text.starts_with("//");
+        let remote = crate::is_remote_path(path);
         if !path.is_absolute() || !is_csv || remote {
             return Err(AppError::Inventory(format!(
                 "chemin refusé : indiquez le chemin absolu local d'un fichier .csv ({shown})"

@@ -676,12 +676,11 @@ impl ProjectWorkspace {
     ) -> Result<PullSheetPreviewDto, AppError> {
         self.pending_sheet = None;
         let shown = path.display().to_string();
-        let text = path.to_string_lossy();
         let is_csv = path
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("csv") || e.eq_ignore_ascii_case("txt"));
-        if !path.is_absolute() || !is_csv || text.starts_with(r"\\") || text.starts_with("//") {
+        if !path.is_absolute() || !is_csv || crate::is_remote_path(path) {
             return Err(AppError::Inventory(format!(
                 "chemin refusé : indiquez le chemin absolu local d'un fichier .csv ({shown})"
             )));

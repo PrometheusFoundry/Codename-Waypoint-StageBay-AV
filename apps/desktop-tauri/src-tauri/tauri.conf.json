@@ -32,7 +32,8 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "offlineInstaller", "silent": true }
+      "webviewInstallMode": { "type": "offlineInstaller", "silent": true },
+      "nsis": { "installerIcon": "icons/icon.ico" }
     }
   }
 }

@@ -54,3 +54,18 @@ Get the user's answer on merging #16→#19, then retarget PR #21 and run the Win
 - User approved and GIDEON merged #16 → #19 into main (merge commits). PR #21 retargeted to main; main merged in with no content change.
 - PR #20 (parallel ADR-0003 joins from another thread) conflicts with #21. User chose "Keep #21, port #20's extras". Ported: 10 cross-check tests (`crates/domain/tests/join_crosscheck.rs`, all agree with this engine), joint count in route details ("N tourets joints : … (rev, 1 raccord)" and a "Câbles joints" trace line, using the existing "raccord" vocabulary), joined margin wording in the inspector, engine version 0.2.0 (fixtures and render test). #20 left open until its thread confirms with the user.
 - Checks: `cargo test --workspace` 337 passed, 0 failed; clippy `-D warnings` (all targets + wasm tauri UI) clean; fmt clean. Tauri window E2E not re-run for these display-only changes (NOT RUN).
+
+## Update 2026-11-22 (Windows run on the PC, then fixes)
+Windows run at ddb4aad (Remote Control on the user's PC, worktree `C:\Users\m.ahmed\CablePath-AV-pr21`, -j 1 for memory):
+- Tests: 336 of 337 passed. FAILED: `inventory_session::preview_path_reads_a_csv_without_changing_it`. `canonicalize()` gives `\\?\C:\…` and the `starts_with(r"\\")` check refused it as a network path.
+- Build: trunk + `cargo tauri build` VERIFIED; NSIS and MSI installers produced. The release exe starts and renders (Engine 0.2.0).
+- Smoke test through `ProjectWorkspace` (not UI clicks): synthetic DXF, trace RACK-01 → SPK-L, CSV/XLSX/PDF exported. The XLSX opens in Excel with no repair prompt, and the PDF opens. VERIFIED.
+- Icon: exe and window VERIFIED. NSIS installer FAILED (default icon). Taskbar UNVERIFIED. Start menu NOT RUN (no install).
+- A second copy of the app crashed on the shared WebView2 profile (HRESULT 0x8007139F) while an older debug build was running.
+
+Fixes in this commit:
+- `app-core::is_remote_path` checks the path prefix. It allows `C:\` and `\\?\C:\`, and refuses UNC, `\\?\UNC\` and device paths. Used by the inventory and pull-sheet path checks. Tests: a cross-platform test, plus a `#[cfg(windows)]` test that has not run on Windows yet. `check_project_path` keeps refusing verbatim paths on purpose.
+- `tauri.conf.json`: `bundle.windows.nsis.installerIcon`.
+- Cargo.lock refreshed for domain 0.2.0.
+- New dependency `tauri-plugin-single-instance =2.5.5`. Purpose: a second launch focuses the running window. License Apache-2.0 OR MIT. Official Tauri plugin, works offline (local IPC only), maintained with Tauri 2.
+- Cloud: `cargo test --workspace` 338 passed, 0 failed; clippy and fmt clean. Windows re-run pending.

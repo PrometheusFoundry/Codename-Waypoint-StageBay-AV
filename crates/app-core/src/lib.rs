@@ -321,6 +321,24 @@ impl From<StoreError> for AppError {
     }
 }
 
+/// True for a network path (`\\server\share`, `//server/share`, or the
+/// verbatim `\\?\UNC\` form) or a device path. A local drive path is not
+/// remote, including the verbatim `\\?\C:\` form that `canonicalize()`
+/// returns on Windows.
+pub(crate) fn is_remote_path(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    match path.components().next() {
+        // Prefixes only exist on Windows.
+        Some(Component::Prefix(p)) => {
+            !matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+        }
+        _ => {
+            let text = path.to_string_lossy();
+            text.starts_with(r"\\") || text.starts_with("//")
+        }
+    }
+}
+
 /// Project folders are always `<name>.cablepath`; anything else is refused
 /// before the file system is touched.
 pub(crate) fn check_project_path(path: &Path) -> Result<(), AppError> {
@@ -495,4 +513,27 @@ pub fn list_sources(project: &Path) -> Result<Vec<SourceFileDto>, AppError> {
         .into_iter()
         .map(|s| source_dto(s, false))
         .collect())
+}
+
+#[cfg(test)]
+mod remote_path_tests {
+    use super::is_remote_path;
+    use std::path::Path;
+
+    #[test]
+    fn network_paths_are_remote_and_local_paths_are_not() {
+        assert!(is_remote_path(Path::new(r"\\server\share\inv.csv")));
+        assert!(is_remote_path(Path::new("//server/share/inv.csv")));
+        assert!(!is_remote_path(Path::new("/home/td/inv.csv")));
+    }
+
+    /// `canonicalize()` on Windows returns `\\?\C:\…`: still a local file.
+    #[cfg(windows)]
+    #[test]
+    fn windows_verbatim_disk_is_local_and_verbatim_unc_is_remote() {
+        assert!(!is_remote_path(Path::new(r"C:\Users\td\inv.csv")));
+        assert!(!is_remote_path(Path::new(r"\\?\C:\Users\td\inv.csv")));
+        assert!(is_remote_path(Path::new(r"\\?\UNC\server\share\inv.csv")));
+        assert!(is_remote_path(Path::new(r"\\.\COM1")));
+    }
 }
