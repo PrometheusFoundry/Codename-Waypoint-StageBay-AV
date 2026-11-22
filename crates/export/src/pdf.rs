@@ -14,11 +14,10 @@
 //!   clock: the same input gives the same bytes.
 
 use crate::{
-    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows, ft_in,
-    status_text,
+    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows, format_line,
+    len_opt, len_text, status_text,
 };
 use cablepath_app_dto::ProjectSnapshotDto;
-use cablepath_app_dto::units::format_feet_inches;
 
 const PAGE_W: i32 = 792;
 const PAGE_H: i32 = 612;
@@ -210,7 +209,7 @@ fn escape(s: &str) -> String {
 }
 
 struct Table {
-    cols: Vec<(&'static str, i32)>,
+    cols: Vec<(String, i32)>,
 }
 
 impl Table {
@@ -324,8 +323,8 @@ fn route_cells(r: &CableRow) -> Vec<String> {
         r.from.clone(),
         r.to.clone(),
         r.cable_type.clone(),
-        r.required_ft.clone(),
-        r.stock_ft.clone(),
+        r.required_txt.clone(),
+        r.stock_txt.clone(),
         status_text(r.resolved).to_string(),
     ]
 }
@@ -357,16 +356,18 @@ fn wrap_ids(ids: &[String]) -> Vec<String> {
 
 fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRow]) -> Vec<String> {
     let mut l = Layout::new(meta);
+    let fmt = &meta.length_format;
+    let u = fmt.unit_label();
 
     let routes = Table {
         cols: vec![
-            ("Câble", 90),
-            ("De", 100),
-            ("À", 100),
-            ("Type", 110),
-            ("Requise (ft-in)", 110),
-            ("Stock (ft-in)", 130),
-            ("Statut", 80),
+            ("Câble".to_string(), 90),
+            ("De".to_string(), 100),
+            ("À".to_string(), 100),
+            ("Type".to_string(), 110),
+            (format!("Requise ({u})"), 110),
+            (format!("Stock ({u})"), 130),
+            ("Statut".to_string(), 80),
         ],
     };
     l.table_header(&routes);
@@ -379,6 +380,7 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     l.y -= 10;
     l.ensure_space(5 * ROW_H, None);
     l.para(true, 11, "Résumé et stock");
+    l.para(false, 9, &format!("Longueurs : {}", format_line(fmt)));
     l.para(
         false,
         9,
@@ -390,7 +392,7 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
         ),
     );
     let total = match s.total_required_resolved_um {
-        Some(um) => format!("{} ({um} µm)", format_feet_inches(um)),
+        Some(um) => format!("{} ({um} µm)", len_text(um, fmt)),
         None => "non calculée".to_string(),
     };
     l.para(
@@ -415,10 +417,10 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     } else {
         let stock = Table {
             cols: vec![
-                ("Révision catalogue", 200),
-                ("Longueur (ft-in)", 200),
-                ("Longueur (µm)", 160),
-                ("Quantité", 100),
+                ("Révision catalogue".to_string(), 200),
+                (format!("Longueur ({u})"), 200),
+                ("Longueur (µm)".to_string(), 160),
+                ("Quantité".to_string(), 100),
             ],
         };
         l.ensure_space(3 * ROW_H, None);
@@ -428,7 +430,7 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
                 &stock,
                 &[
                     line.catalog_revision.clone(),
-                    ft_in(Some(line.length_um)),
+                    len_opt(Some(line.length_um), fmt),
                     line.length_um.to_string(),
                     line.count.to_string(),
                 ],

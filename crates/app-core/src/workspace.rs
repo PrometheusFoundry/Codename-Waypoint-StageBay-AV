@@ -922,6 +922,9 @@ impl ProjectWorkspace {
             generated_at: generated_at.to_string(),
             synthetic: false,
             approved: false,
+            // Exports use the project's display format (spec 7A); exact µm
+            // columns stay alongside.
+            length_format: *self.measurement.display(),
         };
         let (bytes, ext) = match format {
             ExportFormatDto::Csv => (cablepath_export::to_csv(&snap, &meta), "csv"),

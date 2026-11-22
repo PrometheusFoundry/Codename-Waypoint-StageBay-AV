@@ -3,10 +3,10 @@
 //!
 //! Formula-injection guard: any TEXT cell (names, ids, types, messages) whose
 //! first character is `=`, `+`, `-`, `@`, TAB or CR gets a leading `'` so a
-//! spreadsheet never evaluates it. Computed length cells (feet-inches text and
+//! spreadsheet never evaluates it. Computed length cells (display text and
 //! integer micrometres) are never prefixed.
 
-use crate::{CableRow, ExportError, ExportMeta, HEADERS, cable_rows, status_text};
+use crate::{CableRow, ExportError, ExportMeta, cable_rows, headers, status_text};
 use cablepath_app_dto::ProjectSnapshotDto;
 
 const BOM: &str = "\u{feff}";
@@ -57,9 +57,9 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3]) -> Vec<Cell<'a>> {
         Cell::Text(&r.to),
         Cell::Text(&r.cable_type),
         Cell::Text(&r.connector),
-        Cell::Raw(&r.measured_ft),
-        Cell::Raw(&r.required_ft),
-        Cell::Raw(&r.stock_ft),
+        Cell::Raw(&r.measured_txt),
+        Cell::Raw(&r.required_txt),
+        Cell::Raw(&r.stock_txt),
         Cell::Raw(&um[0]),
         Cell::Raw(&um[1]),
         Cell::Raw(&um[2]),
@@ -77,7 +77,8 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3]) -> Vec<Cell<'a>> {
 pub fn to_csv(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8>, ExportError> {
     let rows = cable_rows(snapshot, meta)?;
     let mut out = String::from(BOM);
-    let header: Vec<Cell<'_>> = HEADERS.iter().map(|h| Cell::Raw(h)).collect();
+    let names = headers(&meta.length_format);
+    let header: Vec<Cell<'_>> = names.iter().map(|h| Cell::Raw(h)).collect();
     push_record(&mut out, &header);
     for r in &rows {
         let um = [

@@ -7,11 +7,12 @@
 //! is written as text instead) next to the feet-inches text.
 
 use crate::{
-    CableRow, ExportError, ExportMeta, HEADERS, SYNTHETIC_LABEL, approval_label, cable_rows,
-    check_generated_at, ft_in, severity_text, source_parts, status_text,
+    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows,
+    check_generated_at, format_line, headers, len_opt, len_text, severity_text, source_parts,
+    status_text,
 };
 use cablepath_app_dto::ProjectSnapshotDto;
-use cablepath_app_dto::units::format_feet_inches;
+use cablepath_app_dto::units::measure::LengthFormat;
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 use std::collections::BTreeSet;
 
@@ -58,13 +59,20 @@ fn header_row(
     Ok(())
 }
 
-fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(), ExportError> {
+fn cable_sheet(
+    ws: &mut Worksheet,
+    rows: &[CableRow],
+    fmt: &LengthFormat,
+    bold: &Format,
+) -> Result<(), ExportError> {
     ws.set_name("Liste de câbles").map_err(xe)?;
     let widths = [
         14.0, 14.0, 14.0, 18.0, 14.0, 22.0, 22.0, 20.0, 18.0, 18.0, 16.0, 18.0, 12.0, 20.0, 50.0,
         14.0, 30.0, 18.0,
     ];
-    header_row(ws, &HEADERS, &widths, bold)?;
+    let names = headers(fmt);
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    header_row(ws, &names, &widths, bold)?;
     for (i, r) in rows.iter().enumerate() {
         let row = i as u32 + 1;
         write_text(ws, row, 0, &r.cable)?;
@@ -72,9 +80,9 @@ fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(
         write_text(ws, row, 2, &r.to)?;
         write_text(ws, row, 3, &r.cable_type)?;
         write_text(ws, row, 4, &r.connector)?;
-        write_text(ws, row, 5, &r.measured_ft)?;
-        write_text(ws, row, 6, &r.required_ft)?;
-        write_text(ws, row, 7, &r.stock_ft)?;
+        write_text(ws, row, 5, &r.measured_txt)?;
+        write_text(ws, row, 6, &r.required_txt)?;
+        write_text(ws, row, 7, &r.stock_txt)?;
         write_um(ws, row, 8, r.measured_um)?;
         write_um(ws, row, 9, r.required_um)?;
         write_um(ws, row, 10, r.stock_um)?;
@@ -88,7 +96,7 @@ fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(
     }
     // The autofilter must span the data rows.
     if !rows.is_empty() {
-        ws.autofilter(0, 0, rows.len() as u32, HEADERS.len() as u16 - 1)
+        ws.autofilter(0, 0, rows.len() as u32, names.len() as u16 - 1)
             .map_err(xe)?;
     }
     Ok(())
@@ -97,9 +105,11 @@ fn cable_sheet(ws: &mut Worksheet, rows: &[CableRow], bold: &Format) -> Result<(
 fn detail_sheet(
     ws: &mut Worksheet,
     snapshot: &ProjectSnapshotDto,
+    fmt: &LengthFormat,
     bold: &Format,
 ) -> Result<(), ExportError> {
     ws.set_name("Détail des parcours").map_err(xe)?;
+    let len_header = format!("Longueur ({})", fmt.unit_label());
     let headers = [
         "Câble",
         "Ordre",
@@ -107,7 +117,7 @@ fn detail_sheet(
         "Source (type)",
         "Source (identifiant)",
         "Source (détail)",
-        "Longueur (ft-in)",
+        len_header.as_str(),
         "Longueur (µm)",
     ];
     header_row(
@@ -126,7 +136,7 @@ fn detail_sheet(
             write_text(ws, row, 3, kind)?;
             write_text(ws, row, 4, &id)?;
             write_text(ws, row, 5, &detail)?;
-            write_text(ws, row, 6, &format_feet_inches(c.length_um))?;
+            write_text(ws, row, 6, &len_text(c.length_um, fmt))?;
             write_um(ws, row, 7, Some(c.length_um))?;
             row += 1;
         }
@@ -167,13 +177,15 @@ fn validation_sheet(
 fn stock_sheet(
     ws: &mut Worksheet,
     snapshot: &ProjectSnapshotDto,
+    fmt: &LengthFormat,
     bold: &Format,
 ) -> Result<(), ExportError> {
     ws.set_name("Stock").map_err(xe)?;
     let s = &snapshot.summary;
+    let len_header = format!("Longueur ({})", fmt.unit_label());
     let headers = [
         "Révision catalogue",
-        "Longueur (ft-in)",
+        len_header.as_str(),
         "Longueur (µm)",
         "Quantité",
     ];
@@ -181,7 +193,7 @@ fn stock_sheet(
     let mut row = 1u32;
     for l in &s.stock {
         write_text(ws, row, 0, &l.catalog_revision)?;
-        write_text(ws, row, 1, &format_feet_inches(l.length_um))?;
+        write_text(ws, row, 1, &len_text(l.length_um, fmt))?;
         write_um(ws, row, 2, Some(l.length_um))?;
         ws.write_number(row, 3, f64::from(l.count)).map_err(xe)?;
         row += 1;
@@ -189,7 +201,7 @@ fn stock_sheet(
     row += 1;
     ws.write_string_with_format(row, 0, "Longueur requise totale (câbles résolus)", bold)
         .map_err(xe)?;
-    write_text(ws, row, 1, &ft_in(s.total_required_resolved_um))?;
+    write_text(ws, row, 1, &len_opt(s.total_required_resolved_um, fmt))?;
     write_um(ws, row, 2, s.total_required_resolved_um)?;
     row += 1;
     ws.write_string_with_format(row, 0, "Câbles résolus", bold)
@@ -235,6 +247,7 @@ fn info_sheet(
     let mut lines: Vec<(&str, String)> = vec![
         ("Projet", meta.project_name.clone()),
         ("Généré le", meta.generated_at.clone()),
+        ("Longueurs", format_line(&meta.length_format)),
         (
             "Moteur de calcul",
             engines.into_iter().collect::<Vec<_>>().join(", "),
@@ -275,10 +288,11 @@ pub fn to_xlsx(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u
             .set_creation_datetime(&created),
     );
     let bold = Format::new().set_bold();
-    cable_sheet(wb.add_worksheet(), &rows, &bold)?;
-    detail_sheet(wb.add_worksheet(), snapshot, &bold)?;
+    let fmt = &meta.length_format;
+    cable_sheet(wb.add_worksheet(), &rows, fmt, &bold)?;
+    detail_sheet(wb.add_worksheet(), snapshot, fmt, &bold)?;
     validation_sheet(wb.add_worksheet(), snapshot, &bold)?;
-    stock_sheet(wb.add_worksheet(), snapshot, &bold)?;
+    stock_sheet(wb.add_worksheet(), snapshot, fmt, &bold)?;
     info_sheet(wb.add_worksheet(), snapshot, meta, &bold)?;
     wb.save_to_buffer().map_err(xe)
 }

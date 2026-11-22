@@ -6,8 +6,11 @@
 //! gives the same bytes. The caller supplies `generated_at`.
 //!
 //! Rules shared by the three formats:
-//! - Imperial (feet-inches to 1/16 in, rounded **up**) is the primary
-//!   display; exact integer micrometres are always alongside (CSV, XLSX).
+//! - Lengths are written in the project's display format
+//!   ([`ExportMeta::length_format`], default feet-inches to 1/16 in, rounded
+//!   **up**), through the one measurement service; the headers name the
+//!   unit and the format line states precision and rounding. Exact integer
+//!   micrometres are always alongside (CSV, XLSX). Display only.
 //! - A length the engine did not resolve is an EMPTY cell. It is never 0 and
 //!   never estimated.
 //! - The cable column holds the stable `route_id`.
@@ -22,7 +25,7 @@ pub use csv::to_csv;
 pub use pdf::to_pdf;
 pub use xlsx::to_xlsx;
 
-use cablepath_app_dto::units::format_feet_inches;
+use cablepath_app_dto::units::measure::{self, LengthFormat};
 use cablepath_app_dto::{
     CalculationResultDto, ContributionSourceDto, ProjectSnapshotDto, RouteSummary, SeverityDto,
     StockSelectionDto,
@@ -39,6 +42,9 @@ pub struct ExportMeta {
     pub synthetic: bool,
     /// True once the takeoff revision is approved; otherwise BROUILLON.
     pub approved: bool,
+    /// The project's display format for lengths (spec 7A). The exact
+    /// micrometres are exported beside it regardless.
+    pub length_format: LengthFormat,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,26 +72,41 @@ impl std::fmt::Display for ExportError {
 impl std::error::Error for ExportError {}
 
 /// French column headers of the cable list, in order (CSV and XLSX sheet 1).
-pub(crate) const HEADERS: [&str; 18] = [
-    "Câble",
-    "De",
-    "À",
-    "Type de câble",
-    "Connecteur",
-    "Parcours mesuré (ft-in)",
-    "Longueur requise (ft-in)",
-    "Stock choisi (ft-in)",
-    "Parcours mesuré (µm)",
-    "Longueur requise (µm)",
-    "Stock choisi (µm)",
-    "Révision catalogue",
-    "Statut",
-    "Segments non mesurés",
-    "Constats",
-    "Moteur",
-    "Notes",
-    "Longueur feuille (preuve seulement)",
-];
+/// The display-length columns name the project's unit, e.g. `(ft-in)`.
+pub(crate) fn headers(fmt: &LengthFormat) -> [String; 18] {
+    let u = fmt.unit_label();
+    [
+        "Câble".into(),
+        "De".into(),
+        "À".into(),
+        "Type de câble".into(),
+        "Connecteur".into(),
+        format!("Parcours mesuré ({u})"),
+        format!("Longueur requise ({u})"),
+        format!("Stock choisi ({u})"),
+        "Parcours mesuré (µm)".into(),
+        "Longueur requise (µm)".into(),
+        "Stock choisi (µm)".into(),
+        "Révision catalogue".into(),
+        "Statut".into(),
+        "Segments non mesurés".into(),
+        "Constats".into(),
+        "Moteur".into(),
+        "Notes".into(),
+        "Longueur feuille (preuve seulement)".into(),
+    ]
+}
+
+/// `Longueurs : ft-in au 1/16 po, arrondi supérieur (jamais plus court) ; µm exacts`.
+pub(crate) fn format_line(fmt: &LengthFormat) -> String {
+    format!("{} ; valeurs exactes en µm", fmt.summary_fr())
+}
+
+/// A length in the project's format (display text, no marker: the format
+/// line states the rounding).
+pub(crate) fn len_text(um: i64, fmt: &LengthFormat) -> String {
+    measure::format_length(um, fmt).text
+}
 
 pub(crate) const STATUS_RESOLVED: &str = "RÉSOLU";
 pub(crate) const STATUS_UNRESOLVED: &str = "NON RÉSOLU";
@@ -110,18 +131,18 @@ pub(crate) fn stock_total_um(stock: &StockSelectionDto) -> Option<i64> {
     lengths.iter().try_fold(0i64, |a, l| a.checked_add(*l))
 }
 
-/// Feet-inches of each stock length joined as `100' 0" + 50' 0"`.
-pub(crate) fn stock_text(stock: &StockSelectionDto) -> String {
+/// Each stock length in the project's format, joined as `100' 0" + 50' 0"`.
+pub(crate) fn stock_text(stock: &StockSelectionDto, fmt: &LengthFormat) -> String {
     stock_lengths(stock)
         .iter()
-        .map(|l| format_feet_inches(*l))
+        .map(|l| len_text(*l, fmt))
         .collect::<Vec<_>>()
         .join(" + ")
 }
 
-/// Feet-inches, or empty for an unresolved (`None`) length.
-pub(crate) fn ft_in(um: Option<i64>) -> String {
-    um.map(format_feet_inches).unwrap_or_default()
+/// A length in the project's format, or empty for an unresolved (`None`) one.
+pub(crate) fn len_opt(um: Option<i64>, fmt: &LengthFormat) -> String {
+    um.map(|v| len_text(v, fmt)).unwrap_or_default()
 }
 
 pub(crate) fn status_text(resolved: bool) -> &'static str {
@@ -179,9 +200,9 @@ pub(crate) struct CableRow {
     pub measured_um: Option<i64>,
     pub required_um: Option<i64>,
     pub stock_um: Option<i64>,
-    pub measured_ft: String,
-    pub required_ft: String,
-    pub stock_ft: String,
+    pub measured_txt: String,
+    pub required_txt: String,
+    pub stock_txt: String,
     pub revision: String,
     pub resolved: bool,
     pub unmeasured: String,
@@ -191,7 +212,7 @@ pub(crate) struct CableRow {
     pub sheet_length: String,
 }
 
-fn cable_row(route: &RouteSummary, r: &CalculationResultDto) -> CableRow {
+fn cable_row(route: &RouteSummary, r: &CalculationResultDto, fmt: &LengthFormat) -> CableRow {
     CableRow {
         cable: route.route_id.clone(),
         from: route.from.clone().unwrap_or_default(),
@@ -201,9 +222,9 @@ fn cable_row(route: &RouteSummary, r: &CalculationResultDto) -> CableRow {
         measured_um: r.measured_path_um,
         required_um: r.required_length_um,
         stock_um: stock_total_um(&r.stock),
-        measured_ft: ft_in(r.measured_path_um),
-        required_ft: ft_in(r.required_length_um),
-        stock_ft: stock_text(&r.stock),
+        measured_txt: len_opt(r.measured_path_um, fmt),
+        required_txt: len_opt(r.required_length_um, fmt),
+        stock_txt: stock_text(&r.stock, fmt),
         revision: stock_revision(&r.stock).unwrap_or_default().to_string(),
         resolved: r.resolved,
         unmeasured: unmeasured_text(r),
@@ -239,7 +260,7 @@ pub(crate) fn cable_rows(
         .routes
         .iter()
         .zip(&snapshot.results)
-        .map(|(route, r)| cable_row(route, r))
+        .map(|(route, r)| cable_row(route, r, &meta.length_format))
         .collect())
 }
 
