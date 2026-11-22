@@ -55,6 +55,16 @@ pub fn user_to_drawing(p: [f64; 2]) -> [f64; 2] {
     [p[0], -p[1]]
 }
 
+/// Orthogonal constraint (Shift): keep `at` on the horizontal or vertical
+/// through `prev`, whichever is closer. No previous point: `at` unchanged.
+pub fn ortho(prev: Option<[f64; 2]>, at: [f64; 2]) -> [f64; 2] {
+    match prev {
+        Some([px, py]) if (at[0] - px).abs() >= (at[1] - py).abs() => [at[0], py],
+        Some([px, _]) => [px, at[1]],
+        None => at,
+    }
+}
+
 /// Zoom by `factor` (> 1 zooms in) keeping the user point `at` fixed on screen.
 /// The result is clamped to [`MIN_ZOOM`], [`MAX_ZOOM`] relative to `fit`.
 pub fn zoom_about(fit: ViewBox, vb: ViewBox, at: [f64; 2], factor: f64) -> ViewBox {

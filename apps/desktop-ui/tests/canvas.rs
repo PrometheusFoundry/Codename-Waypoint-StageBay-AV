@@ -91,3 +91,13 @@ fn scale_bar_steps_are_round() {
     // 70 ft = 21 336 000 um -> 50 ft = 15 240 000 um.
     assert_eq!(scale_bar_step_um(21_336_000.0, true), 15_240_000);
 }
+
+#[test]
+fn ortho_keeps_the_leg_horizontal_or_vertical() {
+    use cablepath_desktop_ui::canvas::ortho;
+    assert_eq!(ortho(None, [3.0, 4.0]), [3.0, 4.0]);
+    // Mostly horizontal: y snaps to the previous point.
+    assert_eq!(ortho(Some([0.0, 0.0]), [10.0, 2.0]), [10.0, 0.0]);
+    // Mostly vertical: x snaps.
+    assert_eq!(ortho(Some([5.0, 5.0]), [6.0, -20.0]), [5.0, -20.0]);
+}

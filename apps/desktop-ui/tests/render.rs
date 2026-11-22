@@ -1786,3 +1786,25 @@ fn demo_cable_type_sets_the_family_catalog_in_the_result() {
     );
     assert!(!l.entries[0].result.resolved);
 }
+
+#[test]
+fn free_points_show_while_routing() {
+    use cablepath_desktop_ui::workspace_state::Tool;
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let first = dto.snaps[0].id.clone();
+    let ws = Workspace::new();
+    ws.tool.set(Tool::Route);
+    let picks = RwSignal::new(vec![
+        first,
+        "p:100,200".to_string(),
+        "p:300,200".to_string(),
+    ]);
+    let html = view! {
+        <PlanView plan=dto picks=picks ws=ws vb=RwSignal::new(None)
+            traced=Signal::derive(Vec::new) unresolved=Signal::derive(Vec::new)
+            error=Signal::derive(|| None) />
+    }
+    .to_html();
+    assert_eq!(html.matches("data-testid=\"free-pt\"").count(), 2);
+    assert!(html.contains("trace-preview"));
+}

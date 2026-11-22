@@ -472,6 +472,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .plan-svg.tool-calibrate { cursor: crosshair; }
 .plan-svg.tool-calibrate .snap { stroke: var(--warn, #f5a524); stroke-width: 2; }
 .plan-svg.tool-calibrate .route { pointer-events: none; }
+.free-pt { fill: var(--accent-2); stroke: var(--bg-0); stroke-width: 1; }
 .calib-line { fill: none; stroke: var(--warn, #f5a524); stroke-width: 2; stroke-dasharray: 6 4; }
 .calib-pt { fill: none; stroke: var(--warn, #f5a524); stroke-width: 2; }
 .canvas-warn { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 96px); z-index: 6;

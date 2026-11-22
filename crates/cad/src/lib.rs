@@ -561,12 +561,21 @@ pub fn trace_route(
         return Err(CadError::TooFewPoints);
     }
     let snaps = plan.snap_points();
-    let points: Vec<&SnapPoint> = picks
+    // A pick is a snap point, or a free point clicked anywhere on the
+    // drawing (`p:x,y`, see `cablepath_app_dto::picks`).
+    let points: Vec<SnapPoint> = picks
         .iter()
         .map(|id| {
-            snaps
-                .iter()
-                .find(|s| &s.id == id)
+            if let Some(s) = snaps.iter().find(|s| &s.id == id) {
+                return Ok(s.clone());
+            }
+            cablepath_app_dto::picks::parse_free_pick(id)
+                .map(|[x, y]| SnapPoint {
+                    id: id.clone(),
+                    at: Pt { x, y },
+                    layer: String::new(),
+                    tag: None,
+                })
                 .ok_or_else(|| CadError::UnknownSnapPoint(id.clone()))
         })
         .collect::<Result<_, _>>()?;
@@ -575,7 +584,7 @@ pub fn trace_route(
     let mut segments = Vec::new();
     let mut polyline = vec![points[0].at];
     for (n, w) in points.windows(2).enumerate() {
-        let (a, b) = (w[0], w[1]);
+        let (a, b) = (&w[0], &w[1]);
         if a.at == b.at {
             continue;
         }
@@ -623,7 +632,7 @@ pub fn trace_route(
         });
     }
     let tag = |s: &SnapPoint| s.tag.clone();
-    let (from_tag, to_tag) = (tag(points[0]), tag(points[points.len() - 1]));
+    let (from_tag, to_tag) = (tag(&points[0]), tag(&points[points.len() - 1]));
     let label = match (&from_tag, &to_tag) {
         (Some(a), Some(b)) => format!("{a} \u{2192} {b}"),
         _ => format!("Parcours {route_id}"),
