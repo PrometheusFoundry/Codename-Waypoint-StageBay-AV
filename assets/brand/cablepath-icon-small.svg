@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- CablePath AV icon, small-size variant for 16 to 32 px. Same mark as
+       cablepath-icon.svg with a fuller tile, a heavier route and bigger
+       nodes so it still reads at 16 px. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14243a"/>
+      <stop offset="1" stop-color="#0d1824"/>
+    </linearGradient>
+    <linearGradient id="sheath" x1="200" y1="240" x2="640" y2="784" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f4f9ff"/>
+      <stop offset="1" stop-color="#9cc0f0"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="url(#tile)" stroke="#3a5574" stroke-width="32"/>
+  <path d="M800 252H430A200 200 0 0 0 230 452V572A200 200 0 0 0 430 772H800"
+        fill="none" stroke="#24c2f5" stroke-width="72"/>
+  <path d="M600 252H430A200 200 0 0 0 230 452V572A200 200 0 0 0 430 772H600"
+        fill="none" stroke="url(#sheath)" stroke-width="164" stroke-linecap="round"/>
+  <circle cx="800" cy="252" r="104" fill="#24c2f5"/>
+  <circle cx="800" cy="772" r="104" fill="#24c2f5"/>
+</svg>

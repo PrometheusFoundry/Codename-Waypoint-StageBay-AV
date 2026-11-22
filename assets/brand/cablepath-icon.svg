@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- CablePath AV app icon master. A C-shaped cable route with two
+       connection nodes, ice blue on deep navy. Edit this file, then
+       regenerate the icon set (see assets/brand/README.md). -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#132132"/>
+      <stop offset="1" stop-color="#0d1824"/>
+    </linearGradient>
+    <linearGradient id="sheath" x1="256" y1="289" x2="663" y2="735" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f4f9ff"/>
+      <stop offset="1" stop-color="#8db3e8"/>
+    </linearGradient>
+  </defs>
+  <rect x="56" y="56" width="912" height="912" rx="204" fill="url(#tile)" stroke="#2c4058" stroke-width="12"/>
+  <path d="M663 289H426A170 170 0 0 0 256 459V565A170 170 0 0 0 426 735H663"
+        fill="none" stroke="url(#sheath)" stroke-width="68" stroke-linecap="round"/>
+  <path d="M774 289H426A170 170 0 0 0 256 459V565A170 170 0 0 0 426 735H774"
+        fill="none" stroke="#24c2f5" stroke-width="20"/>
+  <circle cx="774" cy="289" r="34" fill="#24c2f5"/>
+  <circle cx="774" cy="735" r="34" fill="#24c2f5"/>
+</svg>
