@@ -1012,6 +1012,39 @@ impl Code for ImperialNotation {
 }
 
 impl LengthFormat {
+    /// Short unit label for column headers: `ft-in`, `ft`, `in`, `yd`, `mm`,
+    /// `cm`, `m` or `km`.
+    pub fn unit_label(&self) -> &'static str {
+        match self.style {
+            LengthStyle::Millimetres => "mm",
+            LengthStyle::Centimetres => "cm",
+            LengthStyle::Metres => "m",
+            LengthStyle::Kilometres => "km",
+            LengthStyle::DecimalInches | LengthStyle::FractionalInches => "in",
+            LengthStyle::DecimalFeet => "ft",
+            LengthStyle::Yards => "yd",
+            LengthStyle::FeetDecimalInches | LengthStyle::FeetFractionalInches => "ft-in",
+        }
+    }
+
+    /// French one-line description of the precision and rounding, for export
+    /// headers: `ft-in au 1/16 po, arrondi supérieur`.
+    pub fn summary_fr(&self) -> String {
+        let precision = match self.style {
+            LengthStyle::FeetFractionalInches | LengthStyle::FractionalInches => {
+                format!("au 1/{} po", self.fraction_den)
+            }
+            _ if self.decimals == 0 => "à l'unité".to_string(),
+            _ => format!("à {} décimale(s)", self.decimals),
+        };
+        let rounding = match self.rounding {
+            Rounding::Up => "arrondi supérieur (jamais plus court)",
+            Rounding::Nearest => "arrondi au plus proche",
+            Rounding::Down => "arrondi inférieur",
+        };
+        format!("{} {precision}, {rounding}", self.unit_label())
+    }
+
     /// Checks a format read from a file or a form: decimals 0 to 6 and a
     /// fraction denominator of 2, 4, 8, 16, 32 or 64.
     pub fn validate(&self) -> Result<(), String> {

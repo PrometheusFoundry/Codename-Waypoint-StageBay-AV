@@ -158,3 +158,36 @@ fn measurement_settings_are_saved_and_never_change_lengths() {
     let ws = ProjectWorkspace::open(&path).unwrap();
     assert_eq!(ws.state().unwrap().measurement, dto);
 }
+
+#[test]
+fn exports_follow_the_project_length_format() {
+    let root = tmp("export-format");
+    let (_path, mut ws) = project(&root, VENUE_MM);
+    let at = "2026-11-22T17:00:00Z";
+    let csv = |ws: &ProjectWorkspace| {
+        let r = ws
+            .export(cablepath_app_dto::ExportFormatDto::Csv, at)
+            .unwrap();
+        std::fs::read_to_string(r.path).unwrap()
+    };
+    let imperial = csv(&ws);
+    assert!(imperial.contains("Parcours mesuré (ft-in)"), "{imperial}");
+
+    let mut dto = ws.state().unwrap().measurement;
+    dto.system = "metric".into();
+    dto.metric.style = "mm".into();
+    dto.metric.decimals = 0;
+    ws.set_measurement(&dto).unwrap();
+    let metric = csv(&ws);
+    assert!(metric.contains("Parcours mesuré (mm)"), "{metric}");
+    // The exact µm cells are the same in both exports.
+    let um = measured(&ws.state().unwrap()).unwrap().to_string();
+    assert!(imperial.contains(&um) && metric.contains(&um));
+    assert!(
+        metric.contains(&format!(
+            ",{} mm,",
+            (um.parse::<i64>().unwrap() + 999) / 1000
+        )),
+        "{metric}"
+    );
+}

@@ -20,6 +20,7 @@ fn meta() -> ExportMeta {
         generated_at: "2026-11-20T09:30:00Z".into(),
         synthetic: true,
         approved: false,
+        length_format: cablepath_app_dto::units::measure::LengthFormat::FEET_INCHES_16,
     }
 }
 
@@ -494,4 +495,58 @@ fn joined_cables_list_every_piece_and_the_um_cell_is_the_sum() {
     assert!(row.contains(",45720000,INV-X/XLR3,"), "{row}");
     assert!(to_xlsx(&snap, &meta()).is_ok());
     assert!(to_pdf(&snap, &meta()).is_ok());
+}
+
+// --- Project length format (spec 7A) ---
+
+fn metric_meta() -> ExportMeta {
+    use cablepath_app_dto::units::measure::LengthFormat;
+    ExportMeta {
+        length_format: LengthFormat::METRES_MM,
+        ..meta()
+    }
+}
+
+#[test]
+fn exports_use_the_project_format_and_keep_exact_micrometres() {
+    // CSV: headers name the unit, display cells use the project format,
+    // the µm cells are unchanged.
+    let text = String::from_utf8(to_csv(&sample(), &metric_meta()).unwrap()).unwrap();
+    let mut lines = text.split("\r\n");
+    let header = lines.next().unwrap();
+    assert!(
+        header.contains(
+            "Parcours mesuré (m),Longueur requise (m),Stock choisi (m),Parcours mesuré (µm)"
+        ),
+        "{header}"
+    );
+    let row = lines.next().unwrap();
+    assert!(
+        row.contains(",18.400 m,25.900 m,30.000 m,18400000,25900000,30000000,"),
+        "{row}"
+    );
+    // XLSX: same headers, and the Info sheet states the format and rounding.
+    let bytes = to_xlsx(&sample(), &metric_meta()).unwrap();
+    let ss = zip_entry(&bytes, "xl/sharedStrings.xml");
+    assert!(ss.contains("Longueur requise (m)"), "{ss}");
+    assert!(ss.contains("25.900 m"), "{ss}");
+    assert!(
+        ss.contains(
+            "m à 3 décimale(s), arrondi supérieur (jamais plus court) ; valeurs exactes en µm"
+        ),
+        "{ss}"
+    );
+    // PDF: column header and value in metres.
+    let pdf = to_pdf(&sample(), &metric_meta()).unwrap();
+    assert!(find(&pdf, b"(Requise \\(m\\))").is_some());
+    assert!(find(&pdf, b"(25.900 m)").is_some());
+    // The default (imperial) Info sheet states its format too.
+    let info = zip_entry(
+        &to_xlsx(&sample(), &meta()).unwrap(),
+        "xl/sharedStrings.xml",
+    );
+    assert!(
+        info.contains("ft-in au 1/16 po, arrondi supérieur"),
+        "{info}"
+    );
 }
