@@ -1,5 +1,9 @@
 //! Display-only formatting. Never used for arithmetic.
 
+use cablepath_app_dto::units::measure::{
+    self, LengthFormat, LengthStyle, MeasurementSettings, MeasurementSystem,
+};
+
 /// Integer micrometres to metres, exact and never rounded.
 ///
 /// Integer arithmetic only (no floats). A value that is a whole millimetre
@@ -32,70 +36,137 @@ pub fn format_um(um: i64) -> String {
     format!("{sign}{out} \u{b5}m")
 }
 
-/// How lengths are shown. Display only: every mode shows the same exact
-/// integer, nothing is recalculated.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum UnitMode {
+/// Which systems a length is shown in. Display only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UnitView {
+    /// The project's metric format.
     Metres,
+    /// Exact integer micrometres (audit view).
     Micrometres,
+    /// The project's metric format, exact micrometres in brackets.
     Both,
-    /// Imperial feet-inches to 1/16 in (rounded up, see [`format_feet_inches`]).
-    /// The default: the operators work in imperial (decision 2026-11-18).
+    /// The project's imperial format (default: ft-in to 1/16 in, rounded up).
+    /// The operators work in imperial (decision 2026-11-18).
     #[default]
     FeetInches,
-    /// Feet-inches first, metres in brackets.
+    /// The project's imperial format first, its metric format in brackets.
     FeetInchesAndMetres,
 }
 
+/// How lengths are shown: a view (which systems) plus the project's
+/// measurement settings (style, precision, rounding per system, spec 7A).
+/// Display only: every mode shows the same exact integer through the one
+/// measurement service, nothing is recalculated.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UnitMode {
+    pub view: UnitView,
+    pub settings: MeasurementSettings,
+}
+
+#[allow(non_upper_case_globals)]
 impl UnitMode {
-    /// The modes in menu order: imperial first.
-    pub const ALL: [UnitMode; 5] = [
-        UnitMode::FeetInches,
-        UnitMode::FeetInchesAndMetres,
-        UnitMode::Metres,
-        UnitMode::Micrometres,
-        UnitMode::Both,
+    // The views with the default settings, for callers and tests that do
+    // not depend on a project (imperial ft-in 1/16 up, metres to the mm up).
+    pub const Metres: UnitMode = UnitMode::of(UnitView::Metres);
+    pub const Micrometres: UnitMode = UnitMode::of(UnitView::Micrometres);
+    pub const Both: UnitMode = UnitMode::of(UnitView::Both);
+    pub const FeetInches: UnitMode = UnitMode::of(UnitView::FeetInches);
+    pub const FeetInchesAndMetres: UnitMode = UnitMode::of(UnitView::FeetInchesAndMetres);
+
+    /// The views in menu order: imperial first.
+    pub const VIEWS: [UnitView; 5] = [
+        UnitView::FeetInches,
+        UnitView::FeetInchesAndMetres,
+        UnitView::Metres,
+        UnitView::Micrometres,
+        UnitView::Both,
     ];
 
-    /// True for the modes whose main value is imperial.
-    pub fn is_imperial(self) -> bool {
-        matches!(self, UnitMode::FeetInches | UnitMode::FeetInchesAndMetres)
+    /// A view with the default (imperial) project settings.
+    pub const fn of(view: UnitView) -> UnitMode {
+        UnitMode {
+            view,
+            settings: MeasurementSettings::IMPERIAL,
+        }
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            UnitMode::Metres => "m",
-            UnitMode::Micrometres => "\u{b5}m",
-            UnitMode::Both => "m + \u{b5}m",
-            UnitMode::FeetInches => "ft-in",
-            UnitMode::FeetInchesAndMetres => "ft-in + m",
+    /// The same view with the project's settings.
+    pub fn with_settings(self, settings: MeasurementSettings) -> UnitMode {
+        UnitMode { settings, ..self }
+    }
+
+    /// Another view, keeping the project's settings.
+    pub fn with_view(self, view: UnitView) -> UnitMode {
+        UnitMode { view, ..self }
+    }
+
+    /// The view that matches a project's primary system.
+    pub fn primary(settings: MeasurementSettings) -> UnitMode {
+        let view = match settings.system {
+            MeasurementSystem::Metric => UnitView::Metres,
+            MeasurementSystem::Imperial => UnitView::FeetInches,
+        };
+        UnitMode { view, settings }
+    }
+
+    /// True for the views whose main value is imperial.
+    pub fn is_imperial(self) -> bool {
+        matches!(
+            self.view,
+            UnitView::FeetInches | UnitView::FeetInchesAndMetres
+        )
+    }
+
+    /// Short unit label of the view, from the project's styles.
+    pub fn label(self) -> String {
+        let metric = match self.settings.metric.style {
+            LengthStyle::Millimetres => "mm",
+            LengthStyle::Centimetres => "cm",
+            LengthStyle::Kilometres => "km",
+            _ => "m",
+        };
+        let imperial = match self.settings.imperial.style {
+            LengthStyle::DecimalFeet => "ft",
+            LengthStyle::DecimalInches | LengthStyle::FractionalInches => "in",
+            LengthStyle::Yards => "yd",
+            _ => "ft-in",
+        };
+        match self.view {
+            UnitView::Metres => metric.to_string(),
+            UnitView::Micrometres => "\u{b5}m".to_string(),
+            UnitView::Both => format!("{metric} + \u{b5}m"),
+            UnitView::FeetInches => imperial.to_string(),
+            UnitView::FeetInchesAndMetres => format!("{imperial} + {metric}"),
         }
     }
 
     /// One-unit form for narrow cells (stock, margin): the same system as
     /// the main value, so a row never mixes metric and imperial.
     pub fn compact(self) -> UnitMode {
-        match self {
-            UnitMode::Metres | UnitMode::Both => UnitMode::Metres,
-            UnitMode::Micrometres => UnitMode::Micrometres,
-            UnitMode::FeetInches | UnitMode::FeetInchesAndMetres => UnitMode::FeetInches,
-        }
+        let view = match self.view {
+            UnitView::Metres | UnitView::Both => UnitView::Metres,
+            UnitView::Micrometres => UnitView::Micrometres,
+            UnitView::FeetInches | UnitView::FeetInchesAndMetres => UnitView::FeetInches,
+        };
+        self.with_view(view)
     }
 }
 
-/// Shown after a feet-inches value that was rounded up to the next 1/16 in.
+/// Shown after a value rounded up by its format (never shorter than exact).
 pub const ROUNDED_UP: &str = "\u{2191}";
 
-/// A length in the chosen unit mode.
+/// A length in the chosen unit mode, through the measurement service. A
+/// value that is not exact in its format carries the rounding marker
+/// (\u{2191} up, \u{2248} nearest, \u{2193} down), so it never reads as exact.
 pub fn format_length(um: i64, mode: UnitMode) -> String {
-    match mode {
-        UnitMode::Metres => format_metres(um),
-        UnitMode::Micrometres => format_um(um),
-        UnitMode::Both => format!("{} ({})", format_metres(um), format_um(um)),
-        UnitMode::FeetInches => feet_inches_marked(um),
-        UnitMode::FeetInchesAndMetres => {
-            format!("{} ({})", feet_inches_marked(um), format_metres(um))
-        }
+    let fmt = |f: &LengthFormat| measure::format_length(um, f).marked();
+    let (metric, imperial) = (&mode.settings.metric, &mode.settings.imperial);
+    match mode.view {
+        UnitView::Metres => fmt(metric),
+        UnitView::Micrometres => format_um(um),
+        UnitView::Both => format!("{} ({})", fmt(metric), format_um(um)),
+        UnitView::FeetInches => fmt(imperial),
+        UnitView::FeetInchesAndMetres => format!("{} ({})", fmt(imperial), fmt(metric)),
     }
 }
 
@@ -105,16 +176,6 @@ pub fn joint_label(joints: usize) -> String {
         "1 raccord".to_string()
     } else {
         format!("{joints} raccords")
-    }
-}
-
-/// Feet-inches with the [`ROUNDED_UP`] marker when the value is not an exact
-/// multiple of 1/16 in, so a rounded figure never reads as exact.
-fn feet_inches_marked(um: i64) -> String {
-    if feet_inches_exact(um) {
-        format_feet_inches(um)
-    } else {
-        format!("{}{ROUNDED_UP}", format_feet_inches(um))
     }
 }
 

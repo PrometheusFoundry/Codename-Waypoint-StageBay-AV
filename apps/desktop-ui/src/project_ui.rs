@@ -1031,7 +1031,11 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
                             </select>
                         </label>
                         <label>"Format m\u{e9}trique"
-                            <select data-testid="ms-metric-style" on:change=edit(|d, v| d.metric.style = v)>
+                            <select data-testid="ms-metric-style" on:change=edit(|d, v| {
+                                // A sensible precision for the new unit: whole mm, 0.1 cm, mm in m/km.
+                                d.metric.decimals = match v.as_str() { "mm" => 0, "cm" => 1, _ => 3 };
+                                d.metric.style = v;
+                            })>
                                 {options(&METRIC_STYLES, d.metric.style.clone())}
                             </select>
                         </label>

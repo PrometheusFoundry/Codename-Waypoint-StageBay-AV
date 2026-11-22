@@ -244,14 +244,16 @@ pub fn App() -> impl IntoView {
     let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
-        // The view's unit mode follows the project's system when it changes
-        // (the Vue menu can still switch it for this session).
+        // Lengths use the project's formats (spec 7A). The view follows the
+        // project's system when it changes (the Vue menu can still switch it
+        // for this session). Invalid stored settings keep the defaults.
+        let settings =
+            cablepath_app_dto::units::measure::MeasurementSettings::try_from(&st.measurement)
+                .unwrap_or_default();
         if measurement.with_untracked(|m| m.system != st.measurement.system) {
-            ws.units.set(if st.measurement.system == "metric" {
-                crate::format::UnitMode::Metres
-            } else {
-                crate::format::UnitMode::FeetInches
-            });
+            ws.units.set(crate::format::UnitMode::primary(settings));
+        } else {
+            ws.units.update(|u| u.settings = settings);
         }
         measurement.set(st.measurement.clone());
         unrestored.set(st.unrestored.clone());

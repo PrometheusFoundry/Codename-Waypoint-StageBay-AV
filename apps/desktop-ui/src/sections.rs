@@ -3,7 +3,7 @@
 //! everything without a backend is a labelled concept, never sample numbers.
 
 use crate::components::*;
-use crate::format::{UnitMode, format_length};
+use crate::format::{UnitMode, UnitView, format_length};
 use crate::icons;
 use cablepath_app_dto::TakeoffSummaryDto;
 use leptos::prelude::*;
@@ -226,17 +226,18 @@ pub fn SettingsSection(
 /// The unit mode control (metric and imperial), bound to one signal.
 #[component]
 pub fn UnitControl(units: RwSignal<UnitMode>) -> impl IntoView {
-    let button = move |m: UnitMode| {
+    let button = move |v: UnitView| {
         view! {
-            <button type="button" aria-pressed=move || if units.get() == m { "true" } else { "false" } on:click=move |_| units.set(m)>
-                {m.label()}
+            <button type="button" aria-pressed=move || if units.get().view == v { "true" } else { "false" }
+                on:click=move |_| units.update(|u| u.view = v)>
+                {move || units.get().with_view(v).label()}
             </button>
         }
     };
     view! {
         <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
             <span class="eyebrow">"Unit\u{e9}"</span>
-            {UnitMode::ALL.map(button).collect_view()}
+            {UnitMode::VIEWS.map(button).collect_view()}
         </div>
     }
 }

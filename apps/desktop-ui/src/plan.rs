@@ -5,7 +5,7 @@
 
 use crate::canvas;
 use crate::components::{RouteBadge, UNRESOLVED};
-use crate::format::{UnitMode, format_length};
+use crate::format::format_length;
 use crate::icons;
 use crate::workspace_state::{Selection, Tool, Workspace};
 use cablepath_app_dto::{PlanDto, TracedPathDto};
@@ -542,14 +542,7 @@ pub fn PlanView(
         if width > size.get()[0] * 0.5 {
             return None;
         }
-        let label = format_length(
-            step,
-            if imperial {
-                UnitMode::FeetInches
-            } else {
-                UnitMode::Metres
-            },
-        );
+        let label = format_length(step, mode.compact());
         Some(view! {
             <div class="scale-bar" data-testid="scale-bar" aria-label="\u{c9}chelle du plan">
                 <div class="sb-line" style:width=format!("{width:.1}px")></div>
