@@ -136,7 +136,7 @@ pub fn PlanView(
     badges: Vec<RouteBadge>,
 ) -> impl IntoView {
     let badges = StoredValue::new(badges);
-    let um_per_unit = plan.um_per_unit;
+    let um_per_unit = plan.scale_um_per_unit;
     let [x0, y0, x1, y1] = plan.extents;
     let span = (x1 - x0).max(y1 - y0).max(1.0);
     let fit = canvas::fit_view_box(plan.extents);
@@ -245,6 +245,17 @@ pub fn PlanView(
         match ws.tool.get_untracked() {
             Tool::Route => picks.update(|p| p.push(id.to_string())),
             Tool::Select => ws.selection.set(Selection::Object(id.to_string())),
+            Tool::Calibrate => {
+                if let Some(at) = snaps.with_value(|s| s.iter().find(|q| q.id == id).map(|q| q.at))
+                {
+                    ws.calib.update(|c| {
+                        if c.len() >= 2 {
+                            c.clear();
+                        }
+                        c.push(at);
+                    });
+                }
+            }
             Tool::Pan => {}
         }
     };
@@ -351,6 +362,22 @@ pub fn PlanView(
         });
         (pts.len() >= 2).then(|| {
             view! { <polyline class="trace-preview" points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline> }
+        })
+    };
+    // The calibration segment and its two points (drawing units).
+    let calib_marks = move || {
+        let pts = ws.calib.get();
+        (ws.tool.get() == Tool::Calibrate && !pts.is_empty()).then(|| {
+            let line = (pts.len() == 2).then(|| {
+                view! { <polyline class="calib-line" data-testid="calib-line" points=points_attr(&pts)
+                    vector-effect="non-scaling-stroke"></polyline> }
+            });
+            let dots = pts
+                .iter()
+                .map(|p| view! { <circle class="calib-pt" cx=p[0] cy=p[1] r=move || 6.0 / scale()
+                    vector-effect="non-scaling-stroke"></circle> })
+                .collect_view();
+            view! { <g class="calib">{line}{dots}</g> }
         })
     };
     let routes = move || {
@@ -509,8 +536,8 @@ pub fn PlanView(
         let ppu = canvas::px_per_unit(cur(), size.get())?;
         let mode = ws.units.get();
         let imperial = mode.is_imperial();
-        let step = canvas::scale_bar_step_um(120.0 / ppu * f as f64, imperial);
-        let width = step as f64 / f as f64 * ppu;
+        let step = canvas::scale_bar_step_um(120.0 / ppu * f, imperial);
+        let width = step as f64 / f * ppu;
         // No step fits (deep zoom past the smallest step): no bar rather than a wrong one.
         if width > size.get()[0] * 0.5 {
             return None;
@@ -593,6 +620,7 @@ pub fn PlanView(
                 class:tool-select=move || ws.tool.get() == Tool::Select
                 class:tool-pan=move || ws.tool.get() == Tool::Pan
                 class:tool-route=routing
+                class:tool-calibrate=move || ws.tool.get() == Tool::Calibrate
                 class:panning=move || panning.get()
                 class:space=move || space.get()
                 viewBox=move || canvas::attr(cur())
@@ -612,6 +640,7 @@ pub fn PlanView(
                     {paths}
                     {routes}
                     {preview}
+                    {calib_marks}
                     {ends}
                     {equipment}
                     {snap_dots}
@@ -619,6 +648,11 @@ pub fn PlanView(
                 {texts}
                 {labels}
             </svg>
+            {(!plan.units_known).then(|| view! {
+                <div class="canvas-warn" role="alert" data-testid="canvas-uncalibrated">
+                    "Dessin non \u{e9}talonn\u{e9} : longueurs non r\u{e9}solues. Confirmez l'unit\u{e9} (panneau Dessin) ou \u{e9}talonnez (E)."
+                </div>
+            })}
             <div class="overlay">{callouts}{badge}</div>
             <div class="canvas-bl">{scale_bar}{legend}</div>
             <div class="zoom-stack" role="group" aria-label="Zoom du plan">

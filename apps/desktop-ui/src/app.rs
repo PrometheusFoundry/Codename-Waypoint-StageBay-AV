@@ -333,6 +333,10 @@ pub fn App() -> impl IntoView {
                                 planned.set(None);
                             }
                             "ws_remove_route" => ws.selection.set(Selection::None),
+                            "ws_calibrate_drawing" => {
+                                ws.calib.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                            }
                             "ws_apply_inventory" => inv_preview.set(None),
                             "ws_apply_pullsheet" => sheet_preview.set(None),
                             _ => {}
@@ -664,6 +668,19 @@ pub fn App() -> impl IntoView {
         picks.set(Vec::new());
         ws.tool.set(Tool::Select);
     });
+    let calibrate_ctl = crate::workspace::CalibrateCtl {
+        on_apply: Callback::new(move |(a, b, known): ([f64; 2], [f64; 2], String)| {
+            invoke_ws(
+                "ws_calibrate_drawing",
+                crate::api::ws_calibrate_args(a, b, &known),
+                scale_error,
+                true,
+            )
+        }),
+        measurement,
+        error: scale_error,
+        busy,
+    };
     let project_ctl = ProjectCtl {
         open: Signal::derive(move || wst.with(Option::is_some)),
         export_ready: Signal::derive(move || {
@@ -807,7 +824,8 @@ pub fn App() -> impl IntoView {
         let thumb = view! { <PlanThumb plan=p.plan.clone() /> }.into_any();
         let tools = view! {
             <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents
-                layers=p.plan.layers.clone() on_finish=on_finish section=section />
+                layers=p.plan.layers.clone() on_finish=on_finish section=section
+                calibrate=wst.with_untracked(Option::is_some).then_some(calibrate_ctl) />
         }
         .into_any();
         let inventory = view! {
