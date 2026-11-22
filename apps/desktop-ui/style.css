@@ -98,7 +98,8 @@ button:disabled { cursor: not-allowed; }
 .top-tabs button:hover { color: var(--text); }
 .chip.mini { height: 18px; padding: 0 6px; font-size: 10px; font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.logo { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r2); background: var(--accent-fill); color: var(--text); }
+.logo { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; }
+.logo .brand-mark { display: block; }
 .crumb { display: inline-flex; align-items: baseline; gap: var(--s2); min-width: 0; max-width: 26rem; padding-left: var(--s3); border-left: 1px solid var(--line); font-size: 12px; }
 .crumb .eyebrow { font-size: 10px; flex: none; }
 .crumb .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }

@@ -17,12 +17,22 @@ fn icon(paths: &'static [&'static str]) -> impl IntoView {
     }
 }
 
+/// The CablePath AV mark (same drawing as `assets/brand/cablepath-icon-small.svg`,
+/// flat colours so no gradient ids can clash). It carries its own navy tile.
 pub fn brand() -> impl IntoView {
-    icon(&[
-        "M4 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
-        "M16 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
-        "M6 16c0-6 12-2 12-8",
-    ])
+    view! {
+        <svg class="brand-mark" width="26" height="26" viewBox="0 0 1024 1024"
+            aria-hidden="true" focusable="false">
+            <rect x="16" y="16" width="992" height="992" rx="208" fill="#132131"
+                stroke="#3a5574" stroke-width="32"></rect>
+            <path d="M800 252H430A200 200 0 0 0 230 452V572A200 200 0 0 0 430 772H800"
+                fill="none" stroke="#24c2f5" stroke-width="72"></path>
+            <path d="M600 252H430A200 200 0 0 0 230 452V572A200 200 0 0 0 430 772H600"
+                fill="none" stroke="#dcebff" stroke-width="164" stroke-linecap="round"></path>
+            <circle cx="800" cy="252" r="104" fill="#24c2f5"></circle>
+            <circle cx="800" cy="772" r="104" fill="#24c2f5"></circle>
+        </svg>
+    }
 }
 
 pub fn pen() -> impl IntoView {
