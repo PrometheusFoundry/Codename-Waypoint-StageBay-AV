@@ -114,6 +114,9 @@ fn view_labels_follow_the_project_styles() {
     s.metric.style = LengthStyle::Millimetres;
     s.imperial.style = LengthStyle::DecimalFeet;
     assert_eq!(UnitMode::Metres.with_settings(s).label(), "mm");
-    assert_eq!(UnitMode::FeetInchesAndMetres.with_settings(s).label(), "ft + mm");
+    assert_eq!(
+        UnitMode::FeetInchesAndMetres.with_settings(s).label(),
+        "ft + mm"
+    );
     assert_eq!(UnitMode::FeetInches.label(), "ft-in");
 }

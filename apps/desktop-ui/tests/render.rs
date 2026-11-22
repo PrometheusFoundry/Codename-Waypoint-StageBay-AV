@@ -1399,6 +1399,7 @@ fn route_badge_and_callouts_show_core_values_and_tags() {
     let badge = |m: Option<i64>, r: Option<i64>| RouteBadge {
         route_id: "C-001".into(),
         measured_um: m,
+        resolved: r.is_some(),
         required_um: r,
         from: Some("RACK-01".into()),
         to: Some("SPK-L".into()),
@@ -1427,6 +1428,15 @@ fn route_badge_and_callouts_show_core_values_and_tags() {
     let html = render(badge(None, None));
     let at = html.find("data-testid=\"route-badge\"").unwrap();
     assert!(html[at..at + 400].contains("NON R\u{c9}SOLU"));
+    // Measured but not resolved (no cable type yet): the path shows, the
+    // total is named unresolved, and no required length appears.
+    let html = render(badge(Some(40_000_000), None));
+    assert_eq!(plain(&html, "route-badge", "</span>"), "40.000 m");
+    assert!(html.contains("partial"));
+    assert_eq!(
+        plain(&html, "route-badge-required", "</span>"),
+        "parcours \u{b7} total NON R\u{c9}SOLU"
+    );
     // The zoom stack is part of the canvas; nothing selected: no badge.
     assert!(html.contains("data-testid=\"zoom-stack-in\""));
     let none = plan_html(Workspace::new(), traced_two(), Vec::new());
@@ -1443,6 +1453,49 @@ fn badges_hold_values_only_for_resolved_routes() {
     assert!(b[0].measured_um.is_some());
     assert_eq!(b[0].from.as_deref(), Some("A"));
     assert_eq!((b[1].measured_um, b[1].required_um), (None, None));
+    assert!(b[0].resolved && !b[1].resolved);
+}
+
+/// A route whose geometry is measured but whose total is not resolved (no
+/// cable type, so no stock catalog): the measured path shows everywhere, the
+/// total and the stock stay NON RÉSOLU.
+fn measured_only() -> CalculationResultDto {
+    let mut r = resolved();
+    r.resolved = false;
+    r.stock = unresolved().stock;
+    r
+}
+
+#[test]
+fn measured_path_shows_before_the_cable_type_is_chosen() {
+    use cablepath_desktop_ui::components::measured_shown;
+    let r = measured_only();
+    assert!(!cablepath_desktop_ui::components::shows_resolved(&r));
+    let m = r.measured_path_um.unwrap();
+    assert_eq!(measured_shown(&r), Some(m));
+    assert_eq!(measured_shown(&unresolved()), None);
+    let b = badges_from(&[entry(r.clone())]);
+    assert_eq!(
+        (b[0].measured_um, b[0].required_um, b[0].resolved),
+        (Some(m), None, false)
+    );
+    // Takeoff: measured cell has the value, total stays unresolved.
+    let e = entry(r.clone());
+    let html = view! { <TakeoffTable entries=vec![e] units=Signal::stored(UnitMode::Metres) on_select=Callback::new(|_: String| ()) /> }.to_html();
+    let at = html.find("data-col=\"measured\"").unwrap();
+    assert!(
+        html[at..at + 120].contains(&format_length(m, UnitMode::Metres)),
+        "{}",
+        &html[at..at + 120]
+    );
+    assert!(html.contains("NON R\u{c9}SOLU"));
+    // Route details: measured value shown, total unresolved.
+    let html = view! { <RouteDetails entry=entry(r) units=UnitMode::Metres margin_um=None tab=RwSignal::new(Default::default()) /> }.to_html();
+    assert_eq!(
+        cell(&html, "rd-measured"),
+        format_length(m, UnitMode::Metres)
+    );
+    assert_eq!(cell(&html, "rd-total"), "NON R\u{c9}SOLU");
 }
 
 #[test]

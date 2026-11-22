@@ -545,6 +545,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .sb-labels { display: flex; justify-content: space-between; gap: var(--s3); min-width: 100%; white-space: nowrap; }
 .route-badge { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; padding: 2px var(--s2); background: var(--bg-1); border: 1px solid var(--accent-2); border-radius: var(--r2); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .route-badge .rb-extra { font-size: 11px; font-weight: 400; color: var(--text-2); }
+.route-badge.partial { border-color: var(--warn, #f5a524); }
+.route-badge.partial .rb-extra { color: var(--warn, #f5a524); }
 .route-badge.bad { border-color: var(--err); color: var(--err-text); letter-spacing: 0.04em; }
 .callout { position: absolute; transform: translate(16px, -50%); display: flex; flex-direction: column; padding: 2px var(--s2); background: var(--bg-1); border: 1px solid var(--accent-2); border-radius: var(--r1); font-size: 11px; white-space: nowrap; }
 .callout .co-kind { color: var(--accent-2); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }

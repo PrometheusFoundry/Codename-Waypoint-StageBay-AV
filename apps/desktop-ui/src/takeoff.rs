@@ -135,7 +135,7 @@ pub fn TakeoffTable(
                 e.to.clone().unwrap_or_default()
             )
             .to_lowercase();
-            let measured = e.result.measured_path_um;
+            let measured = measured_shown(&e.result);
             let required = e.result.required_length_um;
             // Joined runs list every cable: "100' 0\" + 50' 0\"".
             let stock: Vec<i64> = if ok { e.result.stock.pieces_um() } else { Vec::new() };
@@ -176,6 +176,18 @@ pub fn TakeoffTable(
                 (None, true, Some(v)) => format_length(v, units.get()),
                 _ => UNRESOLVED.to_string(),
             };
+            // The measured path shows once the geometry is measured, even while
+            // the total is unresolved (no cable type yet).
+            let measured_len = move |um: Option<i64>| match (state, um) {
+                (Some(s), _) => s.to_string(),
+                (None, Some(v)) => format_length(v, units.get()),
+                _ => UNRESOLVED.to_string(),
+            };
+            let measured_class = match (state, measured) {
+                (Some(_), _) => "mono num muted",
+                (None, Some(_)) => "mono num",
+                _ => "mono num unresolved",
+            };
             let num_class = if state.is_some() {
                 "mono num muted"
             } else if ok {
@@ -194,7 +206,7 @@ pub fn TakeoffTable(
                     <td class="mono" data-col="cable-type" title=cable_title>{cable_type}</td>
                     <td class="mono" data-col="from">{from}</td>
                     <td class="mono" data-col="to">{to}</td>
-                    <td class=num_class data-col="measured">{move || len(measured)}</td>
+                    <td class=measured_class data-col="measured">{move || measured_len(measured)}</td>
                     <td class="mono num" data-col="rules" title=rules_title>
                         {move || if rules.is_empty() {
                             dash()

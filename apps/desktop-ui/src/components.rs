@@ -33,12 +33,15 @@ pub struct RouteEntry {
     pub result: CalculationResultDto,
 }
 
-/// What the canvas overlays show for a route: core values only, `None` while
-/// the result is not shown as resolved.
+/// What the canvas overlays show for a route: core values only. The measured
+/// path shows as soon as the geometry is measured ([`measured_shown`]); the
+/// required length only while the whole result is shown as resolved.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RouteBadge {
     pub route_id: String,
     pub measured_um: Option<i64>,
+    /// The whole result is shown as resolved ([`shows_resolved`]).
+    pub resolved: bool,
     pub required_um: Option<i64>,
     pub from: Option<String>,
     pub to: Option<String>,
@@ -51,7 +54,8 @@ pub fn badges_from(entries: &[RouteEntry]) -> Vec<RouteBadge> {
             let ok = shows_resolved(&e.result);
             RouteBadge {
                 route_id: e.route_id.clone(),
-                measured_um: e.result.measured_path_um.filter(|_| ok),
+                measured_um: measured_shown(&e.result),
+                resolved: ok,
                 required_um: e.result.required_length_um.filter(|_| ok),
                 from: e.from.clone(),
                 to: e.to.clone(),
@@ -71,6 +75,15 @@ pub fn shows_resolved(r: &CalculationResultDto) -> bool {
         && !r.stock.pieces_um().is_empty()
         && r.unresolved_segments.is_empty()
         && !r.findings.iter().any(|f| f.severity == SeverityDto::Error)
+}
+
+/// The measured path length, shown on its own as soon as the core measured
+/// every segment, even while the result is unresolved for another reason
+/// (no cable type or stock catalog, a blocking rule finding). It is pure
+/// geometry from the drawing scale: never a guess, never the required length.
+pub fn measured_shown(r: &CalculationResultDto) -> Option<i64> {
+    r.measured_path_um
+        .filter(|_| r.unresolved_segments.is_empty())
 }
 
 /// The sample-data banner shows when any route summary is flagged synthetic by
