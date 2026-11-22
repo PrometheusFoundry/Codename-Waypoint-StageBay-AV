@@ -418,6 +418,16 @@ pub fn run() {
     // Starts on SYNTHETIC data; open_project switches to a saved project.
     let source: Source = Mutex::new(Box::new(SyntheticProject::new()));
     tauri::Builder::default()
+        // Must be the first plugin: a second launch hands over to the
+        // running window instead of failing on the shared WebView2 profile.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .manage(source)
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
