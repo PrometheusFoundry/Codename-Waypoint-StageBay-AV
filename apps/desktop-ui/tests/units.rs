@@ -44,8 +44,11 @@ fn unit_modes_include_imperial() {
     assert_eq!(UnitMode::FeetInchesAndMetres.label(), "ft-in + m");
     // Imperial is the default, and the menu lists it first.
     assert_eq!(UnitMode::default(), UnitMode::FeetInches);
-    assert_eq!(UnitMode::ALL[0], UnitMode::FeetInches);
-    assert_eq!(UnitMode::ALL[1], UnitMode::FeetInchesAndMetres);
+    assert_eq!(UnitMode::of(UnitMode::VIEWS[0]), UnitMode::FeetInches);
+    assert_eq!(
+        UnitMode::of(UnitMode::VIEWS[1]),
+        UnitMode::FeetInchesAndMetres
+    );
 }
 
 #[test]
@@ -68,4 +71,49 @@ fn compact_mode_never_mixes_systems() {
     );
     assert_eq!(UnitMode::FeetInches.compact(), UnitMode::FeetInches);
     assert_eq!(UnitMode::Micrometres.compact(), UnitMode::Micrometres);
+}
+
+#[test]
+fn project_formats_drive_every_view() {
+    use cablepath_app_dto::units::measure::{
+        LengthFormat, LengthStyle, MeasurementSettings, Rounding,
+    };
+    use cablepath_desktop_ui::format::UnitView;
+    // 24.6 m: exact values are 80' 8.5" = 80' 8 1/2" (ADR-0004).
+    let um = 24_600_000;
+    let mut s = MeasurementSettings::IMPERIAL;
+    s.imperial = LengthFormat {
+        fraction_den: 8,
+        ..LengthFormat::FEET_INCHES_16
+    };
+    let m = UnitMode::FeetInches.with_settings(s);
+    assert_eq!(format_length(um, m), "80' 8 5/8\"\u{2191}");
+    s.imperial.rounding = Rounding::Down;
+    assert_eq!(format_length(um, m.with_settings(s)), "80' 8 1/2\"\u{2193}");
+    s.metric = LengthFormat {
+        style: LengthStyle::Millimetres,
+        decimals: 0,
+        ..LengthFormat::METRES_MM
+    };
+    assert_eq!(
+        format_length(um, UnitMode::Metres.with_settings(s)),
+        "24600 mm"
+    );
+    // A metric project opens on the metric view, keeping its formats.
+    let p = UnitMode::primary(MeasurementSettings::METRIC);
+    assert_eq!(p.view, UnitView::Metres);
+    assert_eq!(format_length(um, p), "24.600 m");
+    // Compact keeps the settings and the system.
+    assert_eq!(m.with_view(UnitView::FeetInchesAndMetres).compact(), m);
+}
+
+#[test]
+fn view_labels_follow_the_project_styles() {
+    use cablepath_app_dto::units::measure::{LengthStyle, MeasurementSettings};
+    let mut s = MeasurementSettings::METRIC;
+    s.metric.style = LengthStyle::Millimetres;
+    s.imperial.style = LengthStyle::DecimalFeet;
+    assert_eq!(UnitMode::Metres.with_settings(s).label(), "mm");
+    assert_eq!(UnitMode::FeetInchesAndMetres.with_settings(s).label(), "ft + mm");
+    assert_eq!(UnitMode::FeetInches.label(), "ft-in");
 }

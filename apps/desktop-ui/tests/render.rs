@@ -628,9 +628,11 @@ fn blocking_count_names_the_unresolved_routes() {
 fn unit_modes_show_the_same_exact_integer() {
     assert_eq!(format_length(25_900_000, UnitMode::Metres), "25.900 m");
     assert_eq!(format_um(25_900_000), "25\u{2009}900\u{2009}000 \u{b5}m");
+    // The metric part follows the project format (default: mm, rounded up,
+    // marked); the exact micrometres stay beside it.
     assert_eq!(
         format_length(25_000_400, UnitMode::Both),
-        "25.000400 m (25\u{2009}000\u{2009}400 \u{b5}m)"
+        "25.001 m\u{2191} (25\u{2009}000\u{2009}400 \u{b5}m)"
     );
     assert_eq!(format_um(-1_000), "-1\u{2009}000 \u{b5}m");
 }
