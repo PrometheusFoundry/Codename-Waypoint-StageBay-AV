@@ -330,7 +330,7 @@ pub fn WorkspaceTools(
                     title="Terminer le parcours (Entr\u{e9}e)" disabled=move || count() < 2
                     on:click=move |_| finish()>{icons::check()}"Terminer"</button>
                 <span class="route-status" role="status"
-                    title="Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. L'aper\u{e7}u en pointill\u{e9} relie seulement les clics.">
+                    title="Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. Un clic hors d'un point d'accroche pose un point libre (Maj : horizontal ou vertical). L'aper\u{e7}u en pointill\u{e9} relie seulement les clics.">
                     {status}
                 </span>
             })}

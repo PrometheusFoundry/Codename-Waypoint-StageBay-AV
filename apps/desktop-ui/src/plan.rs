@@ -233,6 +233,12 @@ pub fn PlanView(
         });
     }
 
+    // Drawing coordinates of a pick: a snap point, or a free point `p:x,y`.
+    let pick_at = move |id: &str| -> Option<[f64; 2]> {
+        snaps
+            .with_value(|s| s.iter().find(|q| q.id == id).map(|q| q.at))
+            .or_else(|| cablepath_app_dto::picks::parse_free_pick(id))
+    };
     let hidden = move |layer: &str| ws.hidden_layers.with(|h| h.iter().any(|l| l == layer));
     let snap_hidden = move |id: &str| layer_of.with_value(|m| m.get(id).is_some_and(|l| hidden(l)));
     let routing = move || ws.tool.get() == Tool::Route;
@@ -355,14 +361,28 @@ pub fn PlanView(
         })
         .collect_view();
     let preview = move || {
-        let pts: Vec<[f64; 2]> = picks.with(|p| {
+        let pts: Vec<[f64; 2]> = picks.with(|p| p.iter().filter_map(|id| pick_at(id)).collect());
+        // Free points are marked (snap points already show as picked dots).
+        let free = picks.with(|p| {
             p.iter()
-                .filter_map(|id| snaps.with_value(|s| s.iter().find(|q| &q.id == id).map(|q| q.at)))
-                .collect()
+                .filter_map(|id| cablepath_app_dto::picks::parse_free_pick(id))
+                .collect::<Vec<_>>()
         });
-        (pts.len() >= 2).then(|| {
-            view! { <polyline class="trace-preview" points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline> }
-        })
+        let marks = (routing() && !free.is_empty()).then(|| {
+            free.into_iter()
+                .map(|q| {
+                    let h = move || 4.0 / scale();
+                    view! { <rect class="free-pt" data-testid="free-pt" x=move || q[0] - h() y=move || q[1] - h()
+                        width=move || 2.0 * h() height=move || 2.0 * h() vector-effect="non-scaling-stroke"></rect> }
+                })
+                .collect_view()
+        });
+        view! {
+            {(pts.len() >= 2).then(|| view! {
+                <polyline class="trace-preview" points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline>
+            })}
+            {marks}
+        }
     };
     // The calibration segment and its two points (drawing units).
     let calib_marks = move || {
@@ -632,9 +652,28 @@ pub fn PlanView(
                 on:pointerleave=move |_| { hover.set_value(false); ws.cursor.set(None) }
                 on:wheel=on_wheel
                 on:auxclick=move |ev| ev.prevent_default()
-                on:click=move |_| {
-                    if ws.tool.get_untracked() == Tool::Select && !moved.get_value() {
-                        ws.selection.set(Selection::None);
+                on:click=move |ev| {
+                    if moved.get_value() {
+                        return;
+                    }
+                    match ws.tool.get_untracked() {
+                        Tool::Select => ws.selection.set(Selection::None),
+                        // Parcours: a click on empty drawing adds a free point
+                        // (snap points stop the click first). Shift keeps the
+                        // leg horizontal or vertical from the previous point.
+                        Tool::Route => {
+                            measure();
+                            let at = to_user(f64::from(ev.client_x()), f64::from(ev.client_y()))
+                                .map(canvas::user_to_drawing);
+                            let prev = picks.with_untracked(|p| p.last().and_then(|id| pick_at(id)));
+                            if let Some(at) = at {
+                                let [x, y] = if ev.shift_key() { canvas::ortho(prev, at) } else { at };
+                                if let Some(id) = cablepath_app_dto::picks::free_pick_id(x, y) {
+                                    picks.update(|p| p.push(id));
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }>
                 <g transform="scale(1,-1)">

@@ -6,8 +6,10 @@
 //! and only when `$INSUNITS` names a unit with an exact micrometre factor;
 //! otherwise every traced leg is unresolved. Nothing is guessed.
 //!
-//! Not supported yet (reported, never measured): splines, arcs from bulges
-//! inside a traced span, block/OCS transforms, paper space, xrefs, DWG.
+//! Arcs from polyline bulges are measured exactly as geometry (arc length
+//! `c·θ / (2·sin(θ/2))` with `θ = 4·atan(bulge)`), then converted like any
+//! straight span. Not supported yet (reported, never measured): splines,
+//! block/OCS transforms, paper space, xrefs, DWG.
 
 use cablepath_domain::{
     DrawingScale, LinearUnit, Route, RouteSegment, ScaleError, ScaleOrigin, SegmentStatus,
@@ -380,12 +382,82 @@ fn dist(a: Pt, b: Pt) -> f64 {
     (b.x - a.x).hypot(b.y - a.y)
 }
 
+/// Length of a polyline span from `a` to `b` with DXF `bulge` (tan of a
+/// quarter of the included angle; 0 is a straight span). Pure geometry in
+/// drawing units: `θ = 4·atan(|bulge|)`, arc = `c·θ / (2·sin(θ/2))`.
+pub fn span_length(a: Pt, b: Pt, bulge: f64) -> f64 {
+    let c = dist(a, b);
+    if bulge == 0.0 || c == 0.0 {
+        return c;
+    }
+    let theta = 4.0 * bulge.abs().atan();
+    c * theta / (2.0 * (theta / 2.0).sin())
+}
+
+/// A path's vertices with its arcs drawn as short chords (display only;
+/// snap points and lengths use the real vertices and arcs).
+fn display_points(p: &PlanPath) -> Vec<Pt> {
+    let n = p.points.len();
+    if n < 2 || p.bulges.iter().all(|b| *b == 0.0) {
+        return p.points.clone();
+    }
+    let spans = if p.closed { n } else { n - 1 };
+    let mut out = vec![p.points[0]];
+    for k in 0..spans {
+        let bulge = p.bulges.get(k).copied().unwrap_or(0.0);
+        out.extend(span_points(p.points[k], p.points[(k + 1) % n], bulge));
+    }
+    if p.closed {
+        out.pop(); // the closing span ends on the first vertex; the UI closes it
+    }
+    out
+}
+
+/// Points along an arc span for drawing only (never measured): `a` excluded,
+/// `b` included. A straight span gives just `[b]`.
+pub fn span_points(a: Pt, b: Pt, bulge: f64) -> Vec<Pt> {
+    let c = dist(a, b);
+    if bulge == 0.0 || c == 0.0 {
+        return vec![b];
+    }
+    let theta = 4.0 * bulge.atan(); // signed: positive is counter-clockwise
+    let r = c / (2.0 * (theta / 2.0).sin()); // signed radius
+    // Centre: from the chord midpoint along the left normal by r·cos(θ/2).
+    let (mx, my) = ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let (ux, uy) = ((b.x - a.x) / c, (b.y - a.y) / c);
+    let h = r * (theta / 2.0).cos();
+    let (cx, cy) = (mx - uy * h, my + ux * h);
+    let start = (a.y - cy).atan2(a.x - cx);
+    let steps = ((theta.abs() / (std::f64::consts::PI / 24.0)).ceil() as usize).clamp(2, 96);
+    let rr = (a.x - cx).hypot(a.y - cy);
+    let mut out: Vec<Pt> = (1..steps)
+        .map(|i| {
+            let t = start + theta * i as f64 / steps as f64;
+            Pt {
+                x: cx + rr * t.cos(),
+                y: cy + rr * t.sin(),
+            }
+        })
+        .collect();
+    out.push(b);
+    out
+}
+
+/// A shortest walk on the network: total length in drawing units, the bulge
+/// of each step (in walking direction), the nodes and the path handles used.
+struct Walk {
+    length: f64,
+    bulges: Vec<f64>,
+    nodes: Vec<usize>,
+    handles: Vec<String>,
+}
+
 /// The tray network: every path vertex is a node (vertices at exactly the
 /// same coordinates are one node), every span an edge.
 struct Network {
     nodes: Vec<Pt>,
-    /// (to, length in drawing units, is_arc, path handle)
-    edges: Vec<Vec<(usize, f64, bool, String)>>,
+    /// (to, length in drawing units, bulge in this direction, path handle)
+    edges: Vec<Vec<(usize, f64, f64, String)>>,
 }
 
 impl Network {
@@ -400,12 +472,13 @@ impl Network {
             let spans = if p.closed { n } else { n - 1 };
             for k in 0..spans {
                 let (a, b) = (p.points[k], p.points[(k + 1) % n]);
-                let arc = p.bulges.get(k).copied().unwrap_or(0.0) != 0.0;
+                let bulge = p.bulges.get(k).copied().unwrap_or(0.0);
                 let (ia, ib) = (net.node(a), net.node(b));
                 if ia != ib {
-                    let len = dist(a, b);
-                    net.edges[ia].push((ib, len, arc, p.handle.clone()));
-                    net.edges[ib].push((ia, len, arc, p.handle.clone()));
+                    let len = span_length(a, b, bulge);
+                    // Walking the span backwards mirrors the arc.
+                    net.edges[ia].push((ib, len, bulge, p.handle.clone()));
+                    net.edges[ib].push((ia, len, -bulge, p.handle.clone()));
                 }
             }
         }
@@ -424,13 +497,13 @@ impl Network {
     }
 
     /// Shortest path (Dijkstra, deterministic ties) between two points that
-    /// are both on the network: (length, uses an arc, nodes, path handles).
-    fn shortest(&self, a: Pt, b: Pt) -> Option<(f64, bool, Vec<usize>, Vec<String>)> {
+    /// are both on the network.
+    fn shortest(&self, a: Pt, b: Pt) -> Option<Walk> {
         let start = self.nodes.iter().position(|&n| n == a)?;
         let goal = self.nodes.iter().position(|&n| n == b)?;
         let n = self.nodes.len();
         let mut best = vec![f64::INFINITY; n];
-        let mut prev: Vec<Option<(usize, bool, String)>> = vec![None; n];
+        let mut prev: Vec<Option<(usize, f64, String)>> = vec![None; n];
         let mut done = vec![false; n];
         best[start] = 0.0;
         loop {
@@ -441,20 +514,20 @@ impl Network {
                 break;
             }
             done[u] = true;
-            for (v, len, arc, handle) in &self.edges[u] {
+            for (v, len, bulge, handle) in &self.edges[u] {
                 let d = best[u] + len;
                 if d < best[*v] {
                     best[*v] = d;
-                    prev[*v] = Some((u, *arc, handle.clone()));
+                    prev[*v] = Some((u, *bulge, handle.clone()));
                 }
             }
         }
         let mut nodes = vec![goal];
         let mut handles: Vec<String> = Vec::new();
-        let mut arc = false;
+        let mut bulges = Vec::new();
         let mut cur = goal;
-        while let Some((p, is_arc, h)) = &prev[cur] {
-            arc |= *is_arc;
+        while let Some((p, bulge, h)) = &prev[cur] {
+            bulges.push(*bulge);
             if handles.last() != Some(h) {
                 handles.push(h.clone());
             }
@@ -463,7 +536,13 @@ impl Network {
         }
         nodes.reverse();
         handles.reverse();
-        Some((best[goal], arc, nodes, handles))
+        bulges.reverse();
+        Some(Walk {
+            length: best[goal],
+            bulges,
+            nodes,
+            handles,
+        })
     }
 }
 
@@ -482,12 +561,21 @@ pub fn trace_route(
         return Err(CadError::TooFewPoints);
     }
     let snaps = plan.snap_points();
-    let points: Vec<&SnapPoint> = picks
+    // A pick is a snap point, or a free point clicked anywhere on the
+    // drawing (`p:x,y`, see `cablepath_app_dto::picks`).
+    let points: Vec<SnapPoint> = picks
         .iter()
         .map(|id| {
-            snaps
-                .iter()
-                .find(|s| &s.id == id)
+            if let Some(s) = snaps.iter().find(|s| &s.id == id) {
+                return Ok(s.clone());
+            }
+            cablepath_app_dto::picks::parse_free_pick(id)
+                .map(|[x, y]| SnapPoint {
+                    id: id.clone(),
+                    at: Pt { x, y },
+                    layer: String::new(),
+                    tag: None,
+                })
                 .ok_or_else(|| CadError::UnknownSnapPoint(id.clone()))
         })
         .collect::<Result<_, _>>()?;
@@ -496,38 +584,46 @@ pub fn trace_route(
     let mut segments = Vec::new();
     let mut polyline = vec![points[0].at];
     for (n, w) in points.windows(2).enumerate() {
-        let (a, b) = (w[0], w[1]);
+        let (a, b) = (&w[0], &w[1]);
         if a.at == b.at {
             continue;
         }
-        let (du, how, arc) = match net.shortest(a.at, b.at) {
-            Some((len, arc, nodes, handles)) => {
-                polyline.extend(nodes[1..].iter().map(|&i| net.nodes[i]));
-                (len, format!("chemin {}", handles.join(" + ")), arc)
+        let (du, how) = match net.shortest(a.at, b.at) {
+            Some(Walk {
+                length: len,
+                bulges,
+                nodes,
+                handles,
+            }) => {
+                for (k, w) in nodes.windows(2).enumerate() {
+                    let (p, q) = (net.nodes[w[0]], net.nodes[w[1]]);
+                    polyline.extend(span_points(p, q, bulges[k]));
+                }
+                let arcs = bulges.iter().filter(|b| **b != 0.0).count();
+                let arc_note = match arcs {
+                    0 => String::new(),
+                    1 => " (dont 1 arc)".to_string(),
+                    n => format!(" (dont {n} arcs)"),
+                };
+                (len, format!("chemin {}{arc_note}", handles.join(" + ")))
             }
             None => {
                 polyline.push(b.at);
-                (dist(a.at, b.at), "ligne directe".to_string(), false)
+                (dist(a.at, b.at), "ligne directe".to_string())
             }
         };
         let source = SourceRef(format!(
             "{}#{} \u{2192} {} : {how}",
             plan.file_name, a.id, b.id
         ));
-        let status = if arc {
-            SegmentStatus::Unresolved {
-                reason: "arc (bulge) sur le chemin : pas encore mesuré".into(),
-            }
-        } else {
-            match plan.scale.measure(du) {
-                Ok(len) => SegmentStatus::Measured(len),
-                Err(ScaleError::Uncalibrated) => SegmentStatus::Unresolved {
-                    reason: "unités du dessin inconnues ($INSUNITS) : à confirmer".into(),
-                },
-                Err(ScaleError::Unit(_)) => SegmentStatus::Unresolved {
-                    reason: "longueur hors plage exacte".into(),
-                },
-            }
+        let status = match plan.scale.measure(du) {
+            Ok(len) => SegmentStatus::Measured(len),
+            Err(ScaleError::Uncalibrated) => SegmentStatus::Unresolved {
+                reason: "unités du dessin inconnues ($INSUNITS) : à confirmer".into(),
+            },
+            Err(ScaleError::Unit(_)) => SegmentStatus::Unresolved {
+                reason: "longueur hors plage exacte".into(),
+            },
         };
         segments.push(RouteSegment {
             id: format!("L{}", n + 1),
@@ -536,7 +632,7 @@ pub fn trace_route(
         });
     }
     let tag = |s: &SnapPoint| s.tag.clone();
-    let (from_tag, to_tag) = (tag(points[0]), tag(points[points.len() - 1]));
+    let (from_tag, to_tag) = (tag(&points[0]), tag(&points[points.len() - 1]));
     let label = match (&from_tag, &to_tag) {
         (Some(a), Some(b)) => format!("{a} \u{2192} {b}"),
         _ => format!("Parcours {route_id}"),
@@ -612,7 +708,7 @@ pub fn plan_dto(plan: &Plan) -> cablepath_app_dto::PlanDto {
             .map(|p| PlanPathDto {
                 handle: p.handle.clone(),
                 layer: p.layer.clone(),
-                points: p.points.iter().copied().map(xy).collect(),
+                points: display_points(p).into_iter().map(xy).collect(),
                 closed: p.closed,
             })
             .collect(),
