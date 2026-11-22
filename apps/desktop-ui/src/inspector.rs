@@ -93,10 +93,11 @@ pub fn Breakdown(
                 .into_any()
         }
     };
+    let joined = result.stock.pieces_um().len() > 1;
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
             <p class="margin">
-                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>" de marge (touret moins longueur requise)"
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>{if joined { " de marge (somme des tourets moins longueur requise)" } else { " de marge (touret moins longueur requise)" }}
             </p>
         }
     });

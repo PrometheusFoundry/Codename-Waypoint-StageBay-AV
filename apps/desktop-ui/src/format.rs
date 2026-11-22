@@ -99,6 +99,15 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
     }
 }
 
+/// "1 raccord" / "2 raccords" for a count of joints (a count, not a length).
+pub fn joint_label(joints: usize) -> String {
+    if joints == 1 {
+        "1 raccord".to_string()
+    } else {
+        format!("{joints} raccords")
+    }
+}
+
 /// Feet-inches with the [`ROUNDED_UP`] marker when the value is not an exact
 /// multiple of 1/16 in, so a rounded figure never reads as exact.
 fn feet_inches_marked(um: i64) -> String {

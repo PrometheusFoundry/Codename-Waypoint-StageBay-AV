@@ -402,6 +402,8 @@ fn joined_cables_show_an_amber_warning_and_the_real_slack_contribution() {
     assert!(html.contains("STOCK_JOINED") && html.contains("2 c\u{e2}bles joints (1 raccord)"));
     assert!(html.contains("Mou 10,5 %"));
     assert!(html.contains("2 tourets joints"));
+    assert!(html.contains(", 1 raccord)"));
+    assert!(html.contains("C\u{e2}bles joints : 1 raccord"));
     assert!(!html.contains("mou en %"));
     assert!(!html.contains("enregistrement des notes"));
 }

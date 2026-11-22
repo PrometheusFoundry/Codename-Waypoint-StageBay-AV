@@ -49,3 +49,8 @@
 
 ## Exact next step
 Get the user's answer on merging #16→#19, then retarget PR #21 and run the Windows build on the PC.
+
+## Update 2026-11-22
+- User approved and GIDEON merged #16 → #19 into main (merge commits). PR #21 retargeted to main; main merged in with no content change.
+- PR #20 (parallel ADR-0003 joins from another thread) conflicts with #21. User chose "Keep #21, port #20's extras". Ported: 10 cross-check tests (`crates/domain/tests/join_crosscheck.rs`, all agree with this engine), joint count in route details ("N tourets joints : … (rev, 1 raccord)" and a "Câbles joints" trace line, using the existing "raccord" vocabulary), joined margin wording in the inspector, engine version 0.2.0 (fixtures and render test). #20 left open until its thread confirms with the user.
+- Checks: `cargo test --workspace` 337 passed, 0 failed; clippy `-D warnings` (all targets + wasm tauri UI) clean; fmt clean. Tauri window E2E not re-run for these display-only changes (NOT RUN).

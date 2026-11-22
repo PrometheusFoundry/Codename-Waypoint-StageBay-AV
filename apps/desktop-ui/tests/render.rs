@@ -208,7 +208,7 @@ fn source_cells_show_ids_and_human_rule_kind() {
 fn app_shows_synthetic_banner_and_engine_version() {
     let html = view! { <App /> }.to_html();
     assert!(html.contains("SYNTHETIC SAMPLE DATA"));
-    assert!(html.contains("Moteur 0.1.0"));
+    assert!(html.contains("Moteur 0.2.0"));
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //! with an "à venir" chip. Nothing here adds or estimates a length.
 
 use crate::components::*;
-use crate::format::{UnitMode, format_length};
+use crate::format::{UnitMode, format_length, joint_label};
 use crate::icons;
 use crate::inspector::InspectorTab;
 use cablepath_app_dto::{ContributionSourceDto, SeverityDto};
@@ -162,8 +162,9 @@ pub fn RouteDetails(
                 .join(" + ");
             let text = if pieces.len() > 1 {
                 format!(
-                    "{} tourets joints : {shown} ({catalog_revision})",
-                    pieces.len()
+                    "{} tourets joints : {shown} ({catalog_revision}, {})",
+                    pieces.len(),
+                    joint_label(pieces.len() - 1)
                 )
             } else {
                 format!("Touret {shown} ({catalog_revision})")
@@ -178,6 +179,8 @@ pub fn RouteDetails(
     let consistent = ok || !r.resolved;
     let path_ok = consistent && r.measured_path_um.is_some() && r.unresolved_segments.is_empty();
     let stock_selected = ok && !pieces.is_empty();
+    let joint_line = (ok && pieces.len() > 1)
+        .then(|| format!("C\u{e2}bles joints : {}", joint_label(pieces.len() - 1)));
     let trace = [
         trace_line(Some(path_ok), "Parcours calcul\u{e9}".into()).into_any(),
         trace_line(
@@ -190,6 +193,9 @@ pub fn RouteDetails(
             "Longueur standard v\u{e9}rifi\u{e9}e".into(),
         )
         .into_any(),
+        joint_line
+            .map(|t| trace_line(Some(true), t).into_any())
+            .unwrap_or_else(|| ().into_any()),
         trace_line(
             Some(!r.findings.iter().any(|f| f.severity == SeverityDto::Error)),
             "Aucun constat bloquant".into(),
