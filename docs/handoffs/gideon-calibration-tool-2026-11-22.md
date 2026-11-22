@@ -38,8 +38,8 @@ app.rs (wiring), style.css; tests/measurement_ui.rs (+4 tests); this handoff.
   VERIFIED clean. `cargo check --target wasm32-unknown-unknown` (UI):
   VERIFIED clean.
 - Real Tauri window E2E (Linux cloud, Xvfb + tauri-driver + WebKitWebDriver,
-  synthetic unitless DXF): VERIFIED. Unit prompt shown; confirming mm
-  resolves the route; calibrating two points as "20 ft" gives
+  synthetic unitless DXF): VERIFIED. Unit prompt shown; confirming mm clears
+  the unit alerts (route still unresolved: no cable type); calibrating two points as "20 ft" gives
   "5.000 unités = 20' 0\" (6096.000 mm)" and the drawing label switches to
   "étalonné : 5.000 unités = 20 ft"; settings preview shows
   24.6 m → 80' 8 9/16"↑. Layout fixes after the first run: settings form
