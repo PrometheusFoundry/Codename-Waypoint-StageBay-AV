@@ -247,6 +247,66 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'slack_policy_history is append-only'); END;
     ",
     ),
+    (
+        6,
+        "measurement settings and per-drawing scale (ADR-0004)",
+        "
+    -- One row. Existing projects get the imperial defaults they already
+    -- displayed (feet-inches to 1/16 in, rounded up). Display only: no
+    -- stored length depends on it.
+    CREATE TABLE measurement_settings (
+        id                 INTEGER PRIMARY KEY CHECK (id = 1),
+        system             TEXT NOT NULL CHECK (system IN ('metric', 'imperial')),
+        input_unit         TEXT NOT NULL,
+        cable_length_unit  TEXT NOT NULL,
+        drawing_unit_hint  TEXT NOT NULL,
+        metric_style       TEXT NOT NULL,
+        metric_decimals    INTEGER NOT NULL CHECK (metric_decimals BETWEEN 0 AND 6),
+        metric_fraction    INTEGER NOT NULL CHECK (metric_fraction IN (2, 4, 8, 16, 32, 64)),
+        metric_rounding    TEXT NOT NULL CHECK (metric_rounding IN ('up', 'nearest', 'down')),
+        metric_notation    TEXT NOT NULL CHECK (metric_notation IN ('primes', 'words')),
+        imperial_style     TEXT NOT NULL,
+        imperial_decimals  INTEGER NOT NULL CHECK (imperial_decimals BETWEEN 0 AND 6),
+        imperial_fraction  INTEGER NOT NULL CHECK (imperial_fraction IN (2, 4, 8, 16, 32, 64)),
+        imperial_rounding  TEXT NOT NULL CHECK (imperial_rounding IN ('up', 'nearest', 'down')),
+        imperial_notation  TEXT NOT NULL CHECK (imperial_notation IN ('primes', 'words'))
+    ) STRICT;
+    INSERT INTO measurement_settings VALUES
+        (1, 'imperial', 'ft', 'ft', 'in',
+         'm', 3, 16, 'up', 'primes',
+         'ft_in_fraction', 2, 16, 'up', 'primes');
+    -- A scale a person set for a registered drawing: a confirmed unit or a
+    -- two-point calibration. No row = the file header (or unknown).
+    CREATE TABLE drawing_scales (
+        source_id        TEXT PRIMARY KEY REFERENCES source_files(id),
+        kind             TEXT NOT NULL CHECK (kind IN ('units', 'calibrated')),
+        unit             TEXT,
+        drawing_distance REAL,
+        known_um         INTEGER CHECK (known_um > 0),
+        entered          TEXT,
+        ax REAL, ay REAL, bx REAL, by REAL,
+        CHECK ((kind = 'units') = (unit IS NOT NULL)),
+        CHECK ((kind = 'calibrated') = (drawing_distance IS NOT NULL AND known_um IS NOT NULL
+               AND entered IS NOT NULL AND ax IS NOT NULL AND ay IS NOT NULL
+               AND bx IS NOT NULL AND by IS NOT NULL))
+    ) STRICT;
+    CREATE TABLE drawing_scale_history (
+        seq              INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_id        TEXT NOT NULL,
+        kind             TEXT NOT NULL CHECK (kind IN ('units', 'calibrated', 'cleared')),
+        unit             TEXT,
+        drawing_distance REAL,
+        known_um         INTEGER,
+        entered          TEXT,
+        ax REAL, ay REAL, bx REAL, by REAL,
+        recorded_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER drawing_scale_history_no_update BEFORE UPDATE ON drawing_scale_history
+        BEGIN SELECT RAISE(ABORT, 'drawing_scale_history is append-only'); END;
+    CREATE TRIGGER drawing_scale_history_no_delete BEFORE DELETE ON drawing_scale_history
+        BEGIN SELECT RAISE(ABORT, 'drawing_scale_history is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -343,6 +403,7 @@ pub struct ProjectStore {
     dir: PathBuf,
 }
 
+mod measurement;
 mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};

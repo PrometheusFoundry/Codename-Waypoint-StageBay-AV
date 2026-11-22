@@ -223,6 +223,9 @@ pub fn App() -> impl IntoView {
     let ws_error: RwSignal<Option<String>> = RwSignal::new(None);
     let slack = RwSignal::new(Vec::new());
     let slack_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let measurement = RwSignal::new(cablepath_app_dto::MeasurementSettingsDto::default());
+    let measurement_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let scale_error: RwSignal<Option<String>> = RwSignal::new(None);
     let export_result = RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
     let sheet_path = RwSignal::new(String::new());
@@ -241,6 +244,16 @@ pub fn App() -> impl IntoView {
     let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
+        // The view's unit mode follows the project's system when it changes
+        // (the Vue menu can still switch it for this session).
+        if measurement.with_untracked(|m| m.system != st.measurement.system) {
+            ws.units.set(if st.measurement.system == "metric" {
+                crate::format::UnitMode::Metres
+            } else {
+                crate::format::UnitMode::FeetInches
+            });
+        }
+        measurement.set(st.measurement.clone());
         unrestored.set(st.unrestored.clone());
         notices.set(st.notices.clone());
         drawing_name.set(st.drawing_name.clone());
@@ -264,6 +277,8 @@ pub fn App() -> impl IntoView {
         sheet_preview.set(None);
         sheet_error.set(None);
         slack_error.set(None);
+        measurement_error.set(None);
+        scale_error.set(None);
         ws_error.set(None);
         export_result.set(None);
     };
@@ -707,6 +722,33 @@ pub fn App() -> impl IntoView {
         on_sheet_preview,
         on_sheet_apply,
         on_sheet_cancel,
+        measurement,
+        measurement_error,
+        on_set_measurement: Callback::new(move |m: cablepath_app_dto::MeasurementSettingsDto| {
+            invoke_ws(
+                "ws_set_measurement",
+                crate::api::ws_measurement_args(&m),
+                measurement_error,
+                true,
+            )
+        }),
+        scale_error,
+        on_confirm_units: Callback::new(move |unit: String| {
+            invoke_ws(
+                "ws_confirm_drawing_units",
+                serde_json::json!({ "unit": unit }),
+                scale_error,
+                true,
+            )
+        }),
+        on_clear_scale: Callback::new(move |()| {
+            invoke_ws(
+                "ws_clear_drawing_scale",
+                serde_json::json!({}),
+                scale_error,
+                true,
+            )
+        }),
     };
 
     let plan_view = move || -> Option<PlanStateDto> {
@@ -769,7 +811,8 @@ pub fn App() -> impl IntoView {
         }
         .into_any();
         let inventory = view! {
-            <DrawingInfo plan=p.plan.clone() ws=ws route_layers=p.route_layers.clone() />
+            <DrawingInfo plan=p.plan.clone() ws=ws route_layers=p.route_layers.clone()
+                project=wst.with_untracked(Option::is_some).then_some(project_ctl) />
         }
         .into_any();
         let obj_plan = p.plan.clone();

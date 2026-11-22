@@ -280,6 +280,22 @@ impl PlanSession {
             .collect()
     }
 
+    /// Replace the drawing scale (confirmed unit, calibration, or the file
+    /// header) and re-measure every traced route from its saved picks.
+    /// Routes that no longer trace are returned with the reason.
+    pub fn set_scale(
+        &mut self,
+        scale: cablepath_domain::DrawingScale,
+    ) -> Vec<(cablepath_project_store::TracedRecord, String)> {
+        let records = self.records();
+        self.plan.scale = scale;
+        self.traced.clear();
+        self.cable_types.clear();
+        self.picks.clear();
+        self.notes.clear();
+        self.restore(&records)
+    }
+
     /// Re-trace saved routes on this drawing. A record that cannot be traced
     /// (the drawing changed) is returned with the reason; it is never
     /// dropped or guessed. A cable type is restored as saved, even if the

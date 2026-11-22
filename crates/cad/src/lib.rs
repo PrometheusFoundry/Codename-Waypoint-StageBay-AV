@@ -9,7 +9,10 @@
 //! Not supported yet (reported, never measured): splines, arcs from bulges
 //! inside a traced span, block/OCS transforms, paper space, xrefs, DWG.
 
-use cablepath_domain::{Length, Route, RouteSegment, SegmentStatus, SourceRef};
+use cablepath_domain::{
+    DrawingScale, LinearUnit, Route, RouteSegment, ScaleError, ScaleOrigin, SegmentStatus,
+    SourceRef,
+};
 use dxf::Drawing;
 use dxf::entities::EntityType;
 use dxf::enums::{AcadVersion, Units};
@@ -72,8 +75,12 @@ pub struct Plan {
     pub dxf_version: String,
     /// Raw `$INSUNITS`; `None` before R2000 (the header has no such value).
     pub insunits_raw: Option<i32>,
-    /// Exact micrometres per drawing unit, when the unit is known.
+    /// Exact micrometres per drawing unit declared by the file header.
     pub um_per_unit: Option<i64>,
+    /// How drawing units become lengths. Starts from the header (or
+    /// `Unknown`); the project replaces it with a unit the user confirmed
+    /// or a calibration (ADR-0004). Tracing measures with this only.
+    pub scale: DrawingScale,
     pub layers: Vec<String>,
     pub paths: Vec<PlanPath>,
     pub equipment: Vec<PlanBlock>,
@@ -126,6 +133,17 @@ fn um_per_unit(u: Units) -> Option<i64> {
         Units::Yards => 914_400,
         _ => return None,
     })
+}
+
+/// The scale the file header declares, or `Unknown`.
+pub fn header_scale(um_per_unit: Option<i64>) -> DrawingScale {
+    match um_per_unit.and_then(LinearUnit::from_um_per_unit) {
+        Some(unit) => DrawingScale::Units {
+            unit,
+            origin: ScaleOrigin::FileHeader,
+        },
+        None => DrawingScale::Unknown,
+    }
 }
 
 fn has_insunits(v: AcadVersion) -> bool {
@@ -313,6 +331,7 @@ pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
         dxf_version: format!("{version:?}"),
         insunits_raw,
         um_per_unit: um,
+        scale: header_scale(um),
         layers,
         paths,
         equipment,
@@ -359,15 +378,6 @@ pub struct TracedRoute {
 
 fn dist(a: Pt, b: Pt) -> f64 {
     (b.x - a.x).hypot(b.y - a.y)
-}
-
-/// Drawing units to micrometres, rounded to the nearest micrometre (half away
-/// from zero). DXF coordinates are binary floats, so this is the one place a
-/// rounding happens; it is recorded in each leg's source text.
-fn to_um(du: f64, um_per_unit: i64) -> Option<i64> {
-    let um = (du * um_per_unit as f64).round();
-    (um.is_finite() && um >= 0.0 && um <= cablepath_domain::MAX_EXACT_UM as f64)
-        .then_some(um as i64)
 }
 
 /// The tray network: every path vertex is a node (vertices at exactly the
@@ -504,19 +514,20 @@ pub fn trace_route(
             "{}#{} \u{2192} {} : {how}",
             plan.file_name, a.id, b.id
         ));
-        let status = match (plan.um_per_unit, arc) {
-            (_, true) => SegmentStatus::Unresolved {
+        let status = if arc {
+            SegmentStatus::Unresolved {
                 reason: "arc (bulge) sur le chemin : pas encore mesuré".into(),
-            },
-            (None, _) => SegmentStatus::Unresolved {
-                reason: "unités du dessin inconnues ($INSUNITS) : à confirmer".into(),
-            },
-            (Some(f), _) => match to_um(du, f) {
-                Some(um) => SegmentStatus::Measured(Length::from_um(um)),
-                None => SegmentStatus::Unresolved {
+            }
+        } else {
+            match plan.scale.measure(du) {
+                Ok(len) => SegmentStatus::Measured(len),
+                Err(ScaleError::Uncalibrated) => SegmentStatus::Unresolved {
+                    reason: "unités du dessin inconnues ($INSUNITS) : à confirmer".into(),
+                },
+                Err(ScaleError::Unit(_)) => SegmentStatus::Unresolved {
                     reason: "longueur hors plage exacte".into(),
                 },
-            },
+            }
         };
         segments.push(RouteSegment {
             id: format!("L{}", n + 1),
@@ -549,30 +560,51 @@ fn xy(p: Pt) -> [f64; 2] {
 /// The plan for display (no lengths in it).
 pub fn plan_dto(plan: &Plan) -> cablepath_app_dto::PlanDto {
     use cablepath_app_dto::*;
-    let units_label = match (plan.insunits_raw, plan.um_per_unit) {
+    let header_label = match (plan.insunits_raw, plan.um_per_unit) {
         (Some(raw), Some(um)) => {
-            let name = match um {
-                1_000 => "mm",
-                10_000 => "cm",
-                100_000 => "dm",
-                1_000_000 => "m",
-                25_400 => "in",
-                304_800 => "ft",
-                914_400 => "yd",
-                _ => "?",
-            };
+            let name = LinearUnit::from_um_per_unit(um).map_or("?", LinearUnit::symbol);
             format!("{name} (INSUNITS {raw})")
         }
         (Some(raw), None) => format!("inconnues (INSUNITS {raw})"),
         (None, _) => format!("inconnues ({} sans INSUNITS)", plan.dxf_version),
+    };
+    let units_label = match &plan.scale {
+        DrawingScale::Unknown
+        | DrawingScale::Units {
+            origin: ScaleOrigin::FileHeader,
+            ..
+        } => header_label,
+        DrawingScale::Units {
+            unit,
+            origin: ScaleOrigin::UserConfirmed,
+        } => format!("{} (confirmé ; fichier : {header_label})", unit.symbol()),
+        DrawingScale::Calibrated(_) => {
+            format!("{} (fichier : {header_label})", plan.scale.describe())
+        }
+    };
+    let scale_um_per_unit = match &plan.scale {
+        DrawingScale::Unknown => None,
+        DrawingScale::Units { unit, .. } => Some(unit.um_per_unit() as f64),
+        DrawingScale::Calibrated(c) => Some(c.um_per_drawing_unit()),
+    };
+    let scale_kind = match &plan.scale {
+        DrawingScale::Unknown => "unknown",
+        DrawingScale::Units {
+            origin: ScaleOrigin::FileHeader,
+            ..
+        } => "file_header",
+        DrawingScale::Units { .. } => "user_confirmed",
+        DrawingScale::Calibrated(_) => "calibrated",
     };
     let (lo, hi) = plan.extents;
     PlanDto {
         file_name: plan.file_name.clone(),
         dxf_version: plan.dxf_version.clone(),
         units_label,
-        units_known: plan.um_per_unit.is_some(),
+        units_known: plan.scale.is_known(),
         um_per_unit: plan.um_per_unit,
+        scale_um_per_unit,
+        scale_kind: scale_kind.to_string(),
         layers: plan.layers.clone(),
         paths: plan
             .paths

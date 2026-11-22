@@ -354,6 +354,9 @@ pub fn DrawingInfo(
     /// Layers followed as cable trays.
     #[prop(optional)]
     route_layers: Vec<String>,
+    /// Saved-project handles: unit confirmation is offered only with one.
+    #[prop(default = None)]
+    project: Option<crate::project_ui::ProjectCtl>,
 ) -> impl IntoView {
     let layers = plan
         .layers
@@ -404,6 +407,7 @@ pub fn DrawingInfo(
                 <dt>"Chemins"</dt>
                 <dd class="mono" data-testid="plan-route-layers">{format!("Chemins suivis : {}", route_layers.join(", "))}</dd>
             </dl>
+            {project.map(|ctl| view! { <DrawingScaleForm plan=plan.clone() ctl=ctl /> })}
             {(plan.unsupported_count > 0).then(|| view! {
                 <p class="muted small" title="Entit\u{e9}s affich\u{e9}es ou ignor\u{e9}es, jamais mesur\u{e9}es">
                     {format!("{} entit\u{e9}(s) non prise(s) en charge", plan.unsupported_count)}
@@ -418,5 +422,68 @@ pub fn DrawingInfo(
             <h2 class="pane-title">"Blocs \u{e9}quipements (INSERT)" <span class="muted">{plan.equipment.len()}</span></h2>
             <ul class="inv-list">{blocks}</ul>
         </section>
+    }
+}
+
+/// The drawing's scale: a clear warning while it is unknown (every length
+/// stays unresolved), a unit to confirm or correct, and a way back to the
+/// file header. Never assumes a unit (ADR-0004).
+#[component]
+pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> impl IntoView {
+    let hint = ctl
+        .measurement
+        .with_untracked(|m| m.drawing_unit_hint.clone());
+    let unit = RwSignal::new(hint);
+    let kind = plan.scale_kind.clone();
+    let unknown = kind == "unknown" || kind.is_empty();
+    let user_set = kind == "user_confirmed" || kind == "calibrated";
+    let choices = crate::project_ui::UNIT_CHOICES
+        .iter()
+        .map(|(code, label)| {
+            let c = *code;
+            view! { <option value=c selected=move || unit.get() == c>{*label}</option> }
+        })
+        .collect_view();
+    let form = view! {
+        <div class="scale-form">
+            <label>"1 unit\u{e9} du dessin ="
+                <select data-testid="scale-unit" on:change=move |ev| unit.set(event_target_value(&ev))>
+                    {choices}
+                </select>
+            </label>
+            <button type="button" class="btn primary" data-testid="scale-confirm"
+                disabled=move || ctl.busy.get()
+                on:click=move |_| ctl.on_confirm_units.run(unit.get_untracked())>
+                {if unknown { "Confirmer l'unit\u{e9}" } else { "Corriger l'unit\u{e9}" }}
+            </button>
+        </div>
+    };
+    view! {
+        <div class="scale-box" data-testid="drawing-scale">
+            {unknown.then(|| view! {
+                <p class="chip bad" role="alert" data-testid="scale-unknown">
+                    "Dessin non \u{e9}talonn\u{e9} : toutes les longueurs restent non r\u{e9}solues. Indiquez l'unit\u{e9} du dessin (jamais devin\u{e9}e)."
+                </p>
+            })}
+            {if unknown {
+                form.into_any()
+            } else {
+                view! {
+                    <details>
+                        <summary class="small">"L'unit\u{e9} du fichier est fausse ?"</summary>
+                        {form}
+                    </details>
+                }
+                .into_any()
+            }}
+            {user_set.then(|| view! {
+                <button type="button" class="btn small" data-testid="scale-clear"
+                    disabled=move || ctl.busy.get()
+                    on:click=move |_| ctl.on_clear_scale.run(())>
+                    "Revenir \u{e0} l'en-t\u{ea}te du fichier"
+                </button>
+            })}
+            {move || ctl.scale_error.get().map(|e| view! { <p class="alert" role="alert">{e}</p> })}
+        </div>
     }
 }
