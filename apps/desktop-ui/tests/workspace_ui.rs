@@ -133,6 +133,20 @@ fn feet_inches_refuses_anything_ambiguous_in_french() {
 }
 
 #[test]
+fn length_fields_accept_metric_and_named_units_too() {
+    // Spec 7A section 7: an imperial project still takes metric input.
+    assert_eq!(parse_feet_inches("1.5 m"), Ok(1_500_000));
+    assert_eq!(parse_feet_inches("1,5 m"), Ok(1_500_000));
+    assert_eq!(parse_feet_inches("5000 mm"), Ok(5_000_000));
+    assert_eq!(parse_feet_inches("25 ft"), Ok(7_620_000));
+    assert_eq!(parse_feet_inches("10 in"), Ok(254_000));
+    assert_eq!(parse_feet_inches("80 ft 8 3/8 in"), Ok(24_596_725));
+    let mixed = parse_feet_inches("1 m 6\"").unwrap_err();
+    assert!(mixed.contains("mélangées"), "{mixed}");
+    assert!(mixed.starts_with('U'), "{mixed}");
+}
+
+#[test]
 fn percent_parses_to_basis_points_with_a_french_comma() {
     assert_eq!(parse_percent_bp("10"), Ok(1000));
     assert_eq!(parse_percent_bp("10,5"), Ok(1050));
