@@ -9,6 +9,7 @@ pub mod findings;
 pub mod format;
 pub mod icons;
 pub mod inspector;
+pub mod inventory;
 pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;

@@ -165,7 +165,12 @@ pub fn ReportsSection(entries: Vec<RouteEntry>, units: Signal<UnitMode>) -> impl
 
 /// Settings: the unit control is live; everything else is a labelled concept.
 #[component]
-pub fn SettingsSection(units: RwSignal<UnitMode>) -> impl IntoView {
+pub fn SettingsSection(
+    units: RwSignal<UnitMode>,
+    /// Stock inventory handles (absent: the card is not shown).
+    #[prop(default = None)]
+    stock: Option<InventoryCtl>,
+) -> impl IntoView {
     let concept_row = |label: &'static str, hint: &'static str| {
         view! {
             <div class="concept-row">
@@ -182,13 +187,13 @@ pub fn SettingsSection(units: RwSignal<UnitMode>) -> impl IntoView {
                 <p class="muted small">"Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur."</p>
                 <UnitControl units=units />
             </section>
+            {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) /> })}
             <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
                 <h3>"Param\u{e8}tres du moteur" {concept_chip()}</h3>
                 <div class="concept-rows">
                     {concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir")}
-                    {concept_row("Longueurs de touret (stock)", "catalogue de c\u{e2}bles : M1.4")}
-                    {concept_row("Types de c\u{e2}ble", "catalogue de c\u{e2}bles : M1.4")}
-                    {concept_row("Connecteurs", "catalogue de c\u{e2}bles : M1.4")}
+                    {concept_row("Longueurs de touret (stock)", "inventaire ci-dessus, en m\u{e9}moire")}
+                    {concept_row("Catalogue de c\u{e2}bles enregistr\u{e9} dans le projet", "migration du magasin : \u{e0} venir")}
                 </div>
             </section>
         </div>

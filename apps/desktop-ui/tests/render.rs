@@ -120,6 +120,8 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
         label: r.route_id.clone(),
         from: None,
         to: None,
+        cable_type: None,
+        connector: None,
         result: r,
     }
 }
@@ -294,6 +296,8 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         synthetic,
         from: None,
         to: None,
+        cable_type: None,
+        connector: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -429,6 +433,8 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 synthetic: true,
                 from: None,
                 to: None,
+                cable_type: None,
+                connector: None,
             })
             .collect(),
         results: result_ids
@@ -791,6 +797,8 @@ fn unresolved_ids_come_from_the_shows_resolved_rule() {
         label: id.into(),
         from: None,
         to: None,
+        cable_type: None,
+        connector: None,
         result: r,
     };
     let ids = unresolved_ids(&[entry("A", resolved()), entry("B", unresolved())]);
@@ -901,7 +909,7 @@ fn traced_demo_routes_are_calculated_by_the_engine() {
         let picks = [equip_snap(&plan, a), equip_snap(&plan, b)];
         done.push(plan_demo::trace_next(&plan, &done, &picks).unwrap());
     }
-    let l = plan_demo::loaded(&done);
+    let l = plan_demo::loaded(&done, None, &Default::default());
     let ids: Vec<_> = l.entries.iter().map(|e| e.route_id.as_str()).collect();
     assert_eq!(ids, ["C-001", "C-002", "C-003"]);
     assert_eq!(l.summary.resolved_count, 3);
@@ -1472,4 +1480,240 @@ fn trace_never_shows_green_checks_under_an_inconsistent_resolved_flag() {
     };
     assert_eq!(line_class("Parcours calcul\u{e9}"), "tr bad");
     assert_eq!(line_class("Longueur standard v\u{e9}rifi\u{e9}e"), "tr bad");
+}
+
+// ---- Stock inventory review and cable type (append only) ----
+
+use cablepath_app_dto::{InventoryPreviewDto, InventoryStatusDto};
+use cablepath_desktop_ui::components::{InventoryCard, InventoryCtl, InventoryReview};
+
+const INV_FIXTURE: &[u8] =
+    include_bytes!("../../../crates/inventory/tests/fixtures/synthetic-inventory.csv");
+
+fn inv_csv(rows: &[(&str, &str)]) -> Vec<u8> {
+    let mut s = String::from("\"Product Id\",\"Product Name\",\"Owned\"\n");
+    for (i, (name, owned)) in rows.iter().enumerate() {
+        s.push_str(&format!("\"{}\",\"{name}\",\"{owned}\"\n", i + 1));
+    }
+    s.into_bytes()
+}
+
+/// Unescaped text: the apostrophe and quote of ft-in values may be escaped.
+fn unescaped(html: &str) -> String {
+    html.replace("&#x27;", "'")
+        .replace("&#39;", "'")
+        .replace("&quot;", "\"")
+}
+
+fn review_html(p: InventoryPreviewDto, units: UnitMode) -> String {
+    let u = RwSignal::new(units);
+    unescaped(
+        &view! { <InventoryReview preview=p units=u.into() on_apply=Callback::new(|()| ()) on_cancel=Callback::new(|()| ()) /> }
+            .to_html(),
+    )
+}
+
+#[test]
+fn inventory_review_lists_families_in_feet_inches_with_display_counts() {
+    let inv = cablepath_inventory::parse(INV_FIXTURE).unwrap();
+    let p = InventoryPreviewDto::build(None, &inv);
+    let html = review_html(p, UnitMode::FeetInches);
+    assert!(html.contains("data-testid=\"inv-table\""));
+    // One row per family, in the family-table order.
+    assert_eq!(html.matches("<tr data-family=").count(), 24);
+    let sdi = &html[html.find("data-family=\"SDI\"").unwrap()..];
+    let sdi = &sdi[..sdi.find("</tr>").unwrap()];
+    // Lengths come from the core in um, shown in ft-in (the default).
+    for len in ["10' 0\"", "25' 0\"", "50' 0\"", "100' 0\""] {
+        assert!(sdi.contains(len), "{len} in {sdi}");
+    }
+    assert!(sdi.contains("BNC"));
+    // Owned is a display sum: 6 + 8 + 5 + (3 + 1) = 23.
+    assert!(sdi.contains(">23<"), "{sdi}");
+    // First import: every family is new.
+    assert_eq!(html.matches("data-diff=\"new\"").count(), 24);
+    // The sans-longueur list and the ignored count.
+    assert!(html.contains("data-testid=\"inv-no-length\""));
+    assert!(html.contains("SDI patch") && html.contains("HDMI court"));
+    assert!(html.contains("5 produit(s) ignor"));
+    assert!(
+        html.contains("data-testid=\"inv-apply\"") && html.contains("data-testid=\"inv-cancel\"")
+    );
+    // Metric mode shows the same exact integer.
+    let p = InventoryPreviewDto::build(None, &inv);
+    assert!(review_html(p, UnitMode::Metres).contains("7.620 m"));
+}
+
+#[test]
+fn inventory_review_shows_diff_chips_against_the_applied_inventory() {
+    let old = cablepath_inventory::parse(&inv_csv(&[("XLR3 25'", "1"), ("DVI 15'", "1")])).unwrap();
+    let new = cablepath_inventory::parse(&inv_csv(&[
+        ("XLR3 50'", "1"),
+        ("XLR3 25'", "1"),
+        ("CAT6 25'", "1"),
+    ]))
+    .unwrap();
+    let html = review_html(
+        InventoryPreviewDto::build(Some(&old), &new),
+        UnitMode::FeetInches,
+    );
+    assert!(html.contains("data-diff=\"added\""), "+ ajouté");
+    assert!(html.contains("+ 50' 0\""));
+    assert!(html.contains("data-diff=\"new\""), "CAT6 is a new family");
+    assert!(html.contains("data-diff=\"removed-family\""), "DVI is gone");
+    assert!(!html.contains("data-testid=\"inv-unchanged\""));
+    // Same file again: an explicit no-change line, no chips.
+    let same = review_html(
+        InventoryPreviewDto::build(Some(&new), &new),
+        UnitMode::FeetInches,
+    );
+    assert!(same.contains("data-testid=\"inv-unchanged\""));
+    assert!(!same.contains("data-diff=\"added\"") && !same.contains("data-diff=\"new\""));
+}
+
+fn ctl_with(status: Option<InventoryStatusDto>, demo: bool) -> InventoryCtl {
+    InventoryCtl {
+        status: RwSignal::new(status),
+        preview: RwSignal::new(None),
+        error: RwSignal::new(None),
+        busy: RwSignal::new(false),
+        path: RwSignal::new(String::new()),
+        on_preview: (!demo).then(|| Callback::new(|_: String| ())),
+        on_demo: demo.then(|| Callback::new(|()| ())),
+        on_apply: Callback::new(|()| ()),
+        on_cancel: Callback::new(|()| ()),
+        on_set_type: Callback::new(|_: (String, Option<String>)| ()),
+    }
+}
+
+fn status_of(csv: &[u8]) -> InventoryStatusDto {
+    InventoryStatusDto::from_inventory(&cablepath_inventory::parse(csv).unwrap())
+}
+
+#[test]
+fn inventory_card_offers_the_demo_inventory_or_a_path_and_labels_memory() {
+    let u = RwSignal::new(UnitMode::FeetInches);
+    let demo = view! { <InventoryCard ctl=ctl_with(None, true) units=u.into() /> }.to_html();
+    assert!(demo.contains("Inventaire de d\u{e9}mo (synth\u{e9}tique)"));
+    assert!(demo.contains("Aucun inventaire appliqu\u{e9}"));
+    assert!(!demo.contains("data-testid=\"inv-path\""));
+    let desk = view! { <InventoryCard ctl=ctl_with(None, false) units=u.into() /> }.to_html();
+    assert!(desk.contains("data-testid=\"inv-path\"") && desk.contains("Pr\u{e9}visualiser"));
+    let s = status_of(INV_FIXTURE);
+    let applied =
+        view! { <InventoryCard ctl=ctl_with(Some(s.clone()), true) units=u.into() /> }.to_html();
+    assert!(applied.contains(&format!(
+        "Inventaire {} \u{b7} 24 familles \u{b7} en m\u{e9}moire",
+        s.revision
+    )));
+    assert!(!applied.contains("style=\""));
+}
+
+fn details_with(entry: RouteEntry, inventory: Option<InventoryCtl>) -> String {
+    unescaped(
+        &view! { <RouteDetails entry=entry units=UnitMode::FeetInches margin_um=None
+        tab=RwSignal::new(InspectorTab::Formula) inventory=inventory /> }
+        .to_html(),
+    )
+}
+
+#[test]
+fn route_details_cable_type_is_a_live_select_only_with_an_applied_inventory() {
+    // No inventory: the disabled "à venir" controls stay.
+    let none = details_with(entry(resolved()), None);
+    assert_eq!(none.matches("data-testid=\"rd-concept\"").count(), 3);
+    assert!(!none.contains("data-testid=\"rd-cable-type\""));
+    // With one: a live select of the families; Cheminement stays "à venir".
+    let ctl = ctl_with(Some(status_of(INV_FIXTURE)), true);
+    let mut e = entry(resolved());
+    e.cable_type = Some("SDI".into());
+    e.connector = Some("BNC".into());
+    let html = details_with(e, Some(ctl));
+    assert_eq!(html.matches("data-testid=\"rd-concept\"").count(), 1);
+    let at = html.find("data-testid=\"rd-cable-type\"").unwrap();
+    let select = &html[at..at + html[at..].find("</select>").unwrap()];
+    assert!(!tag_at(&html, at).contains("disabled"));
+    assert_eq!(select.matches("<option").count(), 1 + 24);
+    assert!(select.contains("value=\"XLR3\"") && select.contains("catalogue par d\u{e9}faut"));
+    // The chosen family is the selected option.
+    let sdi = &select[select.find("value=\"SDI\"").unwrap()..];
+    assert!(sdi[..sdi.find("</option>").unwrap()].contains("selected"));
+    // The connector is read-only text from the family.
+    assert_eq!(plain(&html, "rd-connector", "</strong>"), "BNC");
+}
+
+#[test]
+fn route_details_names_a_family_that_left_the_inventory() {
+    let ctl = ctl_with(Some(status_of(&inv_csv(&[("XLR3 25'", "1")]))), true);
+    let mut e = entry(resolved());
+    e.cable_type = Some("SDI".into());
+    let html = details_with(e, Some(ctl));
+    assert!(html.contains("SDI (absent de l'inventaire)"));
+    assert_eq!(plain(&html, "rd-connector", "</strong>"), "\u{2014}");
+}
+
+#[test]
+fn takeoff_table_shows_the_family_of_each_route() {
+    let mut a = entry(resolved());
+    a.route_id = "C-001".into();
+    a.cable_type = Some("XLR3".into());
+    a.connector = Some("XLR3".into());
+    let mut b = entry(resolved());
+    b.route_id = "C-002".into();
+    let u = RwSignal::new(UnitMode::FeetInches);
+    let html = unescaped(
+        &view! { <TakeoffTable entries=vec![a, b] units=u.into() on_select=Callback::new(|_: String| ()) /> }
+            .to_html(),
+    );
+    let col = |row: &str| {
+        let r = &html[html.find(&format!("data-route-row=\"{row}\"")).unwrap()..];
+        let r = &r[..r.find("</tr>").unwrap()];
+        let c = &r[r.find("data-col=\"cable-type\"").unwrap()..];
+        c[c.find('>').unwrap() + 1..c.find("</td>").unwrap()].to_string()
+    };
+    assert_eq!(col("C-001"), "XLR3");
+    assert_eq!(col("C-002"), "\u{2014}");
+}
+
+#[test]
+fn demo_cable_type_sets_the_family_catalog_in_the_result() {
+    use cablepath_desktop_ui::plan_demo;
+    let plan = plan_demo::venue_plan().unwrap();
+    let snap = |tag: &str| {
+        plan.equipment
+            .iter()
+            .find(|b| b.tag.as_deref() == Some(tag))
+            .unwrap()
+            .snap_id()
+    };
+    let mut done = Vec::new();
+    for to in ["SPK-L", "PJ-01"] {
+        let picks = [snap("RACK-01"), snap(to)];
+        done.push(plan_demo::trace_next(&plan, &done, &picks).unwrap());
+    }
+    let inv = cablepath_inventory::parse(plan_demo::DEMO_INVENTORY).unwrap();
+    let mut types = plan_demo::CableTypes::new();
+    types.insert("C-002".into(), "SDI".into());
+    types.insert("C-001".into(), "XLR3".into());
+    let l = plan_demo::loaded(&done, Some(&inv), &types);
+    // 7 m on SDI: the shortest fixture length >= 7 m is 25' (7.62 m).
+    let sel = |i: usize| match &l.entries[i].result.stock {
+        cablepath_app_dto::StockSelectionDto::Selected {
+            length_um,
+            catalog_revision,
+        } => Some((*length_um, catalog_revision.clone())),
+        _ => None,
+    };
+    assert_eq!(sel(1), Some((7_620_000, format!("{}/SDI", inv.revision))));
+    assert_eq!(l.entries[1].connector.as_deref(), Some("BNC"));
+    // 40 m is longer than the longest XLR3 (100'): unresolved, never filled.
+    assert_eq!(sel(0), None);
+    assert!(
+        l.entries[0]
+            .result
+            .findings
+            .iter()
+            .any(|f| f.code == "STOCK_EXCEEDS_MAX")
+    );
+    assert!(!l.entries[0].result.resolved);
 }

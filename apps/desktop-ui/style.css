@@ -578,3 +578,14 @@ input[type="checkbox"] { accent-color: var(--accent); }
 @media (max-width: 1599px) { .chip.synthetic .syn-long { display: none; } .chip.synthetic .syn-short { display: inline; } }
 @media (max-width: 1599px) { .chip.synthetic { flex: none; } }
 .canvas-bl .canvas-legend { flex-wrap: nowrap; width: max-content; }
+
+/* Stock inventory review (Réglages) */
+.inv-path { width: min(34rem, 100%); flex: 1 1 14rem; }
+.inv-review { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
+.inv-table-wrap { max-height: 22rem; }
+.table td.inv-lengths-cell { white-space: normal; }
+.inv-lengths { display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: center; }
+.inv-len { white-space: nowrap; }
+.inv-removed td { color: var(--text-2); }
+.inv-no-length ul { margin: var(--s1) 0 0; padding-left: var(--s4); }
+.inv-no-length summary { cursor: pointer; }

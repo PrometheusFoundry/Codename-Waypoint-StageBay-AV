@@ -421,6 +421,9 @@ pub fn AppView(
     /// "Importer un DXF" quick action (absent: the button is disabled).
     #[prop(optional)]
     on_import: Option<Callback<()>>,
+    /// Stock inventory handles: settings card and route cable type.
+    #[prop(optional)]
+    stock: Option<InventoryCtl>,
 ) -> impl IntoView {
     let ws = ws.unwrap_or_default();
     let section = section.unwrap_or_else(|| RwSignal::new(Section::default()));
@@ -559,7 +562,7 @@ pub fn AppView(
                 {move || match (current(), ws.selection.get()) {
                     (Some(e), _) => {
                         let m = margins.with_value(|v| v.iter().find(|m| m.route_id == e.route_id).map(|m| m.margin_um));
-                        view! { <RouteDetails entry=e units=units.get() margin_um=m tab=tab /> }.into_any()
+                        view! { <RouteDetails entry=e units=units.get() margin_um=m tab=tab inventory=stock /> }.into_any()
                     }
                     (None, Selection::Object(id)) => match object_panel {
                         Some(cb) => cb.run(id),
@@ -635,7 +638,7 @@ pub fn AppView(
             <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=select />
         }.into_any(),
         Section::Reports => view! { <ReportsSection entries=all.get_value() units=units_signal /> }.into_any(),
-        Section::Settings => view! { <SettingsSection units=units /> }.into_any(),
+        Section::Settings => view! { <SettingsSection units=units stock=stock /> }.into_any(),
     }
     };
     let main = view! {

@@ -7,5 +7,6 @@ publish = false
 
 [dependencies]
 cablepath-domain = { path = "../domain" }
+cablepath-inventory = { path = "../inventory" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

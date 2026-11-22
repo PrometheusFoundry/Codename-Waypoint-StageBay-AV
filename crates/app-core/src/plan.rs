@@ -7,6 +7,7 @@ use crate::{AppError, ProjectSource, RouteSummary, calculate_domain, calculate_d
 use cablepath_app_dto::{CalculationResultDto, PlanStateDto, TracedPathDto};
 use cablepath_cad::{Plan, TracedRoute};
 use cablepath_domain::{CalculationResult, StockCatalog};
+use cablepath_inventory::Inventory;
 use std::path::Path;
 
 /// Layers whose lines are cable trays until per-project layer mapping
@@ -25,6 +26,11 @@ pub struct PlanSession {
     route_layers: Vec<String>,
     catalog: StockCatalog,
     traced: Vec<TracedRoute>,
+    /// Cable family of each traced route (same order as `traced`); `None`
+    /// uses the default catalog.
+    cable_types: Vec<Option<String>>,
+    /// The applied stock inventory, when there is one.
+    inventory: Option<Inventory>,
 }
 
 fn plan_error(e: impl std::fmt::Display) -> AppError {
@@ -39,6 +45,8 @@ impl PlanSession {
             route_layers: DEFAULT_ROUTE_LAYERS.iter().map(|s| s.to_string()).collect(),
             catalog: crate::standard_catalog(),
             traced: Vec::new(),
+            cable_types: Vec::new(),
+            inventory: None,
         }
     }
 
@@ -91,6 +99,50 @@ impl PlanSession {
         &self.traced
     }
 
+    /// Use `inventory` (or none) for the cable families of this drawing. A
+    /// route whose family is not in it is then calculated without a catalog
+    /// and stays unresolved (`STOCK_CATALOG_MISSING`); it is never moved to
+    /// another catalog silently.
+    pub fn set_inventory(&mut self, inventory: Option<Inventory>) {
+        self.inventory = inventory;
+    }
+
+    /// Set (or clear, with `None`) the cable family of a traced route. The
+    /// family must be in the applied inventory.
+    pub fn set_route_cable_type(
+        &mut self,
+        route_id: &str,
+        family: Option<&str>,
+    ) -> Result<(), AppError> {
+        let i = self
+            .traced
+            .iter()
+            .position(|t| t.route.id == route_id)
+            .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
+        if let Some(f) = family {
+            let known = self
+                .inventory
+                .as_ref()
+                .is_some_and(|inv| inv.family(f).is_some());
+            if !known {
+                return Err(AppError::Inventory(format!(
+                    "type de câble inconnu : {f} (appliquez d'abord un inventaire qui le contient)"
+                )));
+            }
+        }
+        self.cable_types[i] = family.map(str::to_string);
+        Ok(())
+    }
+
+    /// The catalog route `i` is calculated with: the default one, or its
+    /// family's catalog from the inventory (`None` if that family is gone).
+    fn catalog_for(&self, i: usize) -> Option<StockCatalog> {
+        match &self.cable_types[i] {
+            None => Some(self.catalog.clone()),
+            Some(f) => self.inventory.as_ref().and_then(|inv| inv.catalog(f)),
+        }
+    }
+
     /// Trace the next route (`C-001`, `C-002`, ...) through the picked snap
     /// ids. On error nothing is added.
     pub fn trace(&mut self, picks: &[String]) -> Result<(), AppError> {
@@ -99,12 +151,14 @@ impl PlanSession {
         let route =
             cablepath_cad::trace_route(&self.plan, &id, picks, &layers).map_err(plan_error)?;
         self.traced.push(route);
+        self.cable_types.push(None);
         Ok(())
     }
 
     /// Remove the last traced route, if any.
     pub fn undo_last(&mut self) {
         self.traced.pop();
+        self.cable_types.pop();
     }
 
     /// Everything the plan view shows, with the engine's results and totals.
@@ -130,7 +184,8 @@ impl ProjectSource for PlanSession {
     fn list_routes(&self) -> Vec<RouteSummary> {
         self.traced
             .iter()
-            .map(|t| RouteSummary {
+            .zip(&self.cable_types)
+            .map(|(t, cable_type)| RouteSummary {
                 route_id: t.route.id.clone(),
                 label: if self.synthetic {
                     format!("SYNTHETIC: {}", t.label)
@@ -140,23 +195,35 @@ impl ProjectSource for PlanSession {
                 synthetic: self.synthetic,
                 from: t.from_tag.clone(),
                 to: t.to_tag.clone(),
+                cable_type: cable_type.clone(),
+                connector: cable_type.as_ref().and_then(|f| {
+                    self.inventory
+                        .as_ref()
+                        .and_then(|inv| inv.family(f))
+                        .map(|f| f.connector.to_string())
+                }),
             })
             .collect()
     }
 
     fn calculate_route(&self, route_id: &str) -> Result<CalculationResultDto, AppError> {
-        let t = self
+        let i = self
             .traced
             .iter()
-            .find(|t| t.route.id == route_id)
+            .position(|t| t.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        Ok(calculate_dto(&t.route, &[], Some(&self.catalog)))
+        Ok(calculate_dto(
+            &self.traced[i].route,
+            &[],
+            self.catalog_for(i).as_ref(),
+        ))
     }
 
     fn calculate_all(&self) -> Vec<CalculationResult> {
         self.traced
             .iter()
-            .map(|t| calculate_domain(&t.route, &[], Some(&self.catalog)))
+            .enumerate()
+            .map(|(i, t)| calculate_domain(&t.route, &[], self.catalog_for(i).as_ref()))
             .collect()
     }
 }

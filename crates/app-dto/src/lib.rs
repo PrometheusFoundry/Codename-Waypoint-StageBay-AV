@@ -159,6 +159,13 @@ pub struct RouteSummary {
     pub from: Option<String>,
     #[serde(default)]
     pub to: Option<String>,
+    /// Cable family chosen for the route (from the applied stock inventory);
+    /// `None` means the built-in default catalog.
+    #[serde(default)]
+    pub cable_type: Option<String>,
+    /// Connector of that family, when the inventory is applied.
+    #[serde(default)]
+    pub connector: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -383,6 +390,7 @@ mod end_tag_tests {
         let old: RouteSummary =
             serde_json::from_str(r#"{"route_id":"R","label":"L","synthetic":true}"#).unwrap();
         assert_eq!((old.from, old.to), (None, None));
+        assert_eq!((old.cable_type, old.connector), (None, None));
         let new: RouteSummary = serde_json::from_str(
             r#"{"route_id":"R","label":"L","synthetic":false,"from":"A","to":"B"}"#,
         )
@@ -392,5 +400,179 @@ mod end_tag_tests {
             (Some("A"), Some("B"))
         );
         assert!(serde_json::from_str::<RouteSummary>(r#"{"route_id":"R","label":"L"}"#).is_err());
+    }
+}
+
+// --- Stock inventory (staged import, reviewed through a diff) ---
+
+use cablepath_inventory as inv;
+
+/// How a family differs from the applied inventory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FamilyChangeDto {
+    New,
+    Changed,
+    Unchanged,
+}
+
+/// One stock length of a family in the review. `owned` is the display sum
+/// over `product_ids`; it never feeds a calculation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryLengthDto {
+    pub length_um: i64,
+    pub owned: i64,
+    pub product_ids: Vec<String>,
+    /// Added by this import (only on a `Changed` family).
+    pub added: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryFamilyDto {
+    pub name: String,
+    pub connector: String,
+    pub change: FamilyChangeDto,
+    /// Display sum of `owned` over the lengths.
+    pub owned_total: i64,
+    pub lengths: Vec<InventoryLengthDto>,
+    /// Lengths of the applied inventory that this import drops.
+    pub removed_lengths_um: Vec<i64>,
+}
+
+/// A family of the applied inventory that the new file no longer has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemovedFamilyDto {
+    pub name: String,
+    pub connector: String,
+    pub lengths_um: Vec<i64>,
+}
+
+/// A product that matched a family but has no length.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoLengthDto {
+    pub product_id: String,
+    pub name: String,
+    pub family: String,
+}
+
+/// What `preview_inventory` returns. Nothing is applied yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryPreviewDto {
+    pub revision: String,
+    pub rules_version: String,
+    pub product_count: u32,
+    pub families: Vec<InventoryFamilyDto>,
+    pub removed_families: Vec<RemovedFamilyDto>,
+    pub no_length: Vec<NoLengthDto>,
+    pub ignored_count: u32,
+    /// True when applying changes no family and no length (for example the
+    /// same file again).
+    pub unchanged: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryFamilyInfoDto {
+    pub name: String,
+    pub connector: String,
+}
+
+/// The applied inventory (held in memory only).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventoryStatusDto {
+    pub revision: String,
+    pub rules_version: String,
+    pub family_count: u32,
+    pub families: Vec<InventoryFamilyInfoDto>,
+}
+
+fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+impl InventoryStatusDto {
+    pub fn from_inventory(i: &inv::Inventory) -> Self {
+        InventoryStatusDto {
+            revision: i.revision.clone(),
+            rules_version: i.rules_version.to_string(),
+            family_count: count(i.families.len()),
+            families: i
+                .families
+                .iter()
+                .map(|f| InventoryFamilyInfoDto {
+                    name: f.name.to_string(),
+                    connector: f.connector.to_string(),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl InventoryPreviewDto {
+    /// The review of `new` against the `applied` inventory (if any).
+    pub fn build(applied: Option<&inv::Inventory>, new: &inv::Inventory) -> Self {
+        let diff = inv::diff(applied, new);
+        let find = |name: &str| diff.iter().find(|d| d.name == name);
+        let families = new
+            .families
+            .iter()
+            .map(|f| {
+                let d = find(f.name);
+                let change = match d.map(|d| d.change) {
+                    Some(inv::Change::New) => FamilyChangeDto::New,
+                    Some(inv::Change::Changed) => FamilyChangeDto::Changed,
+                    _ => FamilyChangeDto::Unchanged,
+                };
+                InventoryFamilyDto {
+                    name: f.name.to_string(),
+                    connector: f.connector.to_string(),
+                    change,
+                    owned_total: f.owned_total(),
+                    lengths: f
+                        .lengths
+                        .iter()
+                        .map(|l| InventoryLengthDto {
+                            length_um: l.length_um,
+                            owned: l.owned,
+                            product_ids: l.products.iter().map(|p| p.product_id.clone()).collect(),
+                            added: change == FamilyChangeDto::Changed
+                                && d.is_some_and(|d| d.added.contains(&l.length_um)),
+                        })
+                        .collect(),
+                    removed_lengths_um: d
+                        .filter(|_| change == FamilyChangeDto::Changed)
+                        .map(|d| d.removed.clone())
+                        .unwrap_or_default(),
+                }
+            })
+            .collect();
+        let removed_families = diff
+            .iter()
+            .filter(|d| d.change == inv::Change::Removed)
+            .map(|d| RemovedFamilyDto {
+                name: d.name.to_string(),
+                connector: applied
+                    .and_then(|a| a.family(d.name))
+                    .map(|f| f.connector.to_string())
+                    .unwrap_or_default(),
+                lengths_um: d.removed.clone(),
+            })
+            .collect();
+        InventoryPreviewDto {
+            revision: new.revision.clone(),
+            rules_version: new.rules_version.to_string(),
+            product_count: count(new.product_count),
+            families,
+            removed_families,
+            no_length: new
+                .no_length
+                .iter()
+                .map(|n| NoLengthDto {
+                    product_id: n.product_id.clone(),
+                    name: n.name.clone(),
+                    family: n.family.to_string(),
+                })
+                .collect(),
+            ignored_count: count(new.ignored),
+            unchanged: applied.is_some() && inv::is_empty_diff(&diff),
+        }
     }
 }

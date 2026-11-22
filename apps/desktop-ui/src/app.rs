@@ -20,6 +20,70 @@ pub fn App() -> impl IntoView {
     let section = RwSignal::new(Section::default());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
+    // Stock inventory: staged import, applied in memory only. The family of
+    // each route picks which catalog the core uses; the page adds no length.
+    let stock_applied: RwSignal<Option<cablepath_inventory::Inventory>> = RwSignal::new(None);
+    let stock_pending: RwSignal<Option<cablepath_inventory::Inventory>> = RwSignal::new(None);
+    let cable_types: RwSignal<plan_demo::CableTypes> = RwSignal::new(Default::default());
+    let inv_status: RwSignal<Option<cablepath_app_dto::InventoryStatusDto>> = RwSignal::new(None);
+    let inv_preview: RwSignal<Option<cablepath_app_dto::InventoryPreviewDto>> = RwSignal::new(None);
+    let inv_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let stock = InventoryCtl {
+        status: inv_status,
+        preview: inv_preview,
+        error: inv_error,
+        busy: RwSignal::new(false),
+        path: RwSignal::new(String::new()),
+        on_preview: None,
+        on_demo: Some(Callback::new(move |()| {
+            match cablepath_inventory::parse(plan_demo::DEMO_INVENTORY) {
+                Ok(parsed) => {
+                    let dto = stock_applied.with_untracked(|a| {
+                        cablepath_app_dto::InventoryPreviewDto::build(a.as_ref(), &parsed)
+                    });
+                    stock_pending.set(Some(parsed));
+                    inv_preview.set(Some(dto));
+                    inv_error.set(None);
+                }
+                Err(e) => {
+                    stock_pending.set(None);
+                    inv_preview.set(None);
+                    inv_error.set(Some(e.to_string()));
+                }
+            }
+        })),
+        on_apply: Callback::new(move |()| {
+            if let Some(p) = stock_pending.get_untracked() {
+                inv_status.set(Some(cablepath_app_dto::InventoryStatusDto::from_inventory(
+                    &p,
+                )));
+                stock_applied.set(Some(p));
+                stock_pending.set(None);
+                inv_preview.set(None);
+                inv_error.set(None);
+            }
+        }),
+        on_cancel: Callback::new(move |()| {
+            stock_pending.set(None);
+            inv_preview.set(None);
+            inv_error.set(None);
+        }),
+        on_set_type: Callback::new(move |(route, family): (String, Option<String>)| {
+            cable_types.update(|m| match family {
+                Some(f) => {
+                    m.insert(route, f);
+                }
+                None => {
+                    m.remove(&route);
+                }
+            });
+        }),
+    };
+    let loaded_now = move || {
+        stock_applied.with(|inv| {
+            cable_types.with(|ty| traced.with(|t| plan_demo::loaded(t, inv.as_ref(), ty)))
+        })
+    };
     let open_demo = move || match plan_demo::venue_plan() {
         Ok(p) => {
             plan_error.set(None);
@@ -56,8 +120,7 @@ pub fn App() -> impl IntoView {
         }
     });
     let traced_paths = Signal::derive(move || traced.with(|t| plan_demo::traced_paths(t)));
-    let unresolved =
-        Signal::derive(move || traced.with(|t| unresolved_ids(&plan_demo::loaded(t).entries)));
+    let unresolved = Signal::derive(move || unresolved_ids(&loaded_now().entries));
     move || match plan.get() {
         None => {
             let open = view! {
@@ -72,14 +135,20 @@ pub fn App() -> impl IntoView {
             }
             .into_any();
             match crate::api::fixture_snapshot().and_then(loaded_from_snapshot) {
-                Ok(l) => view! { <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary plan=open on_import=on_import section=section ws=ws /> }
+                Ok(l) => view! { <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary plan=open on_import=on_import section=section ws=ws stock=stock /> }
                     .into_any(),
-                Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) plan=open on_import=on_import section=section ws=ws /> }.into_any(),
+                Err(e) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) plan=open on_import=on_import section=section ws=ws stock=stock /> }.into_any(),
             }
         }
         Some(p) => {
-            let l = traced.with(|t| plan_demo::loaded(t));
+            let l = loaded_now();
             let last = traced.with(|t| t.last().map(|r| r.route.id.clone()));
+            // Keep the selected route when the screen is rebuilt (a cable
+            // type change), else show the newest one.
+            let kept = match ws.selection.get_untracked() {
+                Selection::Route(id) if l.entries.iter().any(|e| e.route_id == id) => Some(id),
+                _ => last,
+            };
             let dto = plan_demo::plan_dto(&p);
             let route_layers: Vec<String> = plan_demo::ROUTE_LAYERS
                 .iter()
@@ -107,9 +176,9 @@ pub fn App() -> impl IntoView {
             });
             view! {
                 <AppView entries=l.entries synthetic=true error=None summary=l.summary
-                    project=p.file_name.clone() plan=view_plan initial_selected=last.unwrap_or_default()
+                    project=p.file_name.clone() plan=view_plan initial_selected=kept.unwrap_or_default()
                     inventory=inventory ws=ws section=section tools=tools object_panel=object_panel
-                    thumb=thumb on_import=on_import />
+                    thumb=thumb on_import=on_import stock=stock />
             }
             .into_any()
         }
@@ -138,6 +207,14 @@ pub fn App() -> impl IntoView {
     let section = RwSignal::new(Section::default());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let inv_status: RwSignal<Option<cablepath_app_dto::InventoryStatusDto>> = RwSignal::new(None);
+    let inv_preview: RwSignal<Option<cablepath_app_dto::InventoryPreviewDto>> = RwSignal::new(None);
+    let inv_error: RwSignal<Option<String>> = RwSignal::new(None);
+    leptos::task::spawn_local(async move {
+        if let Ok(s) = crate::api::inventory_status().await {
+            inv_status.set(s);
+        }
+    });
     leptos::task::spawn_local(async move {
         let loaded = crate::api::project_snapshot()
             .await
@@ -199,6 +276,75 @@ pub fn App() -> impl IntoView {
             busy.set(false);
         });
     });
+    // Stock inventory: staged import (preview, then apply or cancel). The
+    // backend holds it in memory; an open drawing is refreshed after apply.
+    let on_inv_preview = Callback::new(move |p: String| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            match crate::api::preview_inventory(p.trim()).await {
+                Ok(pv) => {
+                    inv_error.set(None);
+                    inv_preview.set(Some(pv));
+                }
+                Err(e) => {
+                    inv_preview.set(None);
+                    inv_error.set(Some(e));
+                }
+            }
+            busy.set(false);
+        });
+    });
+    let on_inv_apply = Callback::new(move |()| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            match crate::api::apply_inventory().await {
+                Ok(st) => {
+                    inv_status.set(Some(st));
+                    inv_preview.set(None);
+                    inv_error.set(None);
+                    if plan_state.get_untracked().is_some() {
+                        match crate::api::plan_command("plan_state", serde_json::json!({})).await {
+                            Ok(s) => plan_state.set(Some(s)),
+                            Err(e) => inv_error.set(Some(e)),
+                        }
+                    }
+                }
+                Err(e) => inv_error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+    });
+    let on_inv_cancel = Callback::new(move |()| {
+        inv_preview.set(None);
+        inv_error.set(None);
+        leptos::task::spawn_local(async move {
+            let _ = crate::api::cancel_inventory().await;
+        });
+    });
+    let on_set_type = Callback::new(move |(route, family): (String, Option<String>)| {
+        plan_command.run((
+            "set_route_cable_type",
+            crate::api::cable_type_args(&route, family.as_deref()),
+        ))
+    });
+    let stock = InventoryCtl {
+        status: inv_status,
+        preview: inv_preview,
+        error: inv_error,
+        busy,
+        path: RwSignal::new(String::new()),
+        on_preview: Some(on_inv_preview),
+        on_demo: None,
+        on_apply: on_inv_apply,
+        on_cancel: on_inv_cancel,
+        on_set_type,
+    };
     let on_open_dxf = Callback::new(move |p: String| {
         plan_command.run(("open_dxf", crate::api::open_dxf_args(p.trim())))
     });
@@ -281,8 +427,14 @@ pub fn App() -> impl IntoView {
     view! {
         {move || match (plan_state.get(), state.get()) {
             (Some(st), _) => {
-                let last = st.traced.last().map(|t| t.route_id.clone()).unwrap_or_default();
                 let loaded = loaded_from_snapshot(st.snapshot.clone());
+                // Keep the selected route when the screen is rebuilt (a cable
+                // type change), else show the newest one.
+                let last = match ws.selection.get_untracked() {
+                    crate::workspace_state::Selection::Route(id)
+                        if st.traced.iter().any(|t| t.route_id == id) => id,
+                    _ => st.traced.last().map(|t| t.route_id.clone()).unwrap_or_default(),
+                };
                 let badges = loaded
                     .as_ref()
                     .map(|l| crate::components::badges_from(&l.entries))
@@ -311,13 +463,13 @@ pub fn App() -> impl IntoView {
                         <AppView entries=l.entries synthetic=st.synthetic || l.synthetic error=None summary=l.summary
                             project=st.plan.file_name.clone() toolbar=toolbar() plan=view_plan
                             inventory=inventory initial_selected=last ws=ws section=section
-                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import />
+                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import stock=stock />
                     }
                     .into_any(),
                     Err(e) => view! {
                         <AppView entries=Vec::new() synthetic=st.synthetic error=Some(e) toolbar=toolbar()
                             plan=view_plan inventory=inventory ws=ws section=section
-                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import />
+                            tools=tools object_panel=object_panel thumb=thumb on_import=on_import stock=stock />
                     }
                     .into_any(),
                 }
@@ -326,10 +478,10 @@ pub fn App() -> impl IntoView {
             (None, Some(Ok(l))) => view! {
                 <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary
                     project=active.get_untracked().unwrap_or_default() toolbar=toolbar()
-                    ws=ws section=section on_import=on_import />
+                    ws=ws section=section on_import=on_import stock=stock />
             }
             .into_any(),
-            (None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() ws=ws section=section on_import=on_import /> }
+            (None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() ws=ws section=section on_import=on_import stock=stock /> }
                 .into_any(),
         }}
     }
