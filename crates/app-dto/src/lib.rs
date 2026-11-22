@@ -350,3 +350,17 @@ pub struct TracedPathDto {
     pub route_id: String,
     pub points: Vec<[f64; 2]>,
 }
+
+/// An open drawing with the routes traced on it, as the desktop backend
+/// returns it after each plan command. The snapshot holds the traced routes'
+/// core results and totals; the UI draws and lists, it never measures.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanStateDto {
+    pub plan: PlanDto,
+    /// True for the drawing built into the app (SYNTHETIC banner).
+    pub synthetic: bool,
+    /// Layers followed as cable trays.
+    pub route_layers: Vec<String>,
+    pub traced: Vec<TracedPathDto>,
+    pub snapshot: ProjectSnapshotDto,
+}

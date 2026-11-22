@@ -901,15 +901,24 @@ pub fn App() -> impl IntoView {
     }
 }
 
-/// Tauri build: every value comes from the backend over `invoke`.
+/// Tauri build: every value comes from the backend over `invoke`. While a
+/// drawing is open, the screen shows its traced routes (results and totals
+/// from the core); closing it returns to the active project.
 #[cfg(feature = "tauri")]
 #[component]
 pub fn App() -> impl IntoView {
+    use crate::plan::{PlanInventory, PlanToolbar, PlanView};
+    use cablepath_app_dto::PlanStateDto;
     let state: RwSignal<Option<Result<Loaded, String>>> = RwSignal::new(None);
     let path = RwSignal::new(String::new());
     let active: RwSignal<Option<String>> = RwSignal::new(None);
     let toolbar_error: RwSignal<Option<String>> = RwSignal::new(None);
     let busy = RwSignal::new(true);
+    let plan_state: RwSignal<Option<PlanStateDto>> = RwSignal::new(None);
+    let dxf_path = RwSignal::new(String::new());
+    let picks = RwSignal::new(Vec::<String>::new());
+    let tracing = RwSignal::new(false);
+    let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
     leptos::task::spawn_local(async move {
         let loaded = crate::api::project_snapshot()
             .await
@@ -934,14 +943,70 @@ pub fn App() -> impl IntoView {
                     toolbar_error.set(None);
                     active.set(Some(typed));
                     state.set(Some(Ok(loaded)));
+                    // The project is shown again, so the drawing is closed.
+                    if plan_state.get_untracked().is_some() {
+                        let _ = crate::api::close_plan().await;
+                        plan_state.set(None);
+                    }
                 }
                 Err(e) => toolbar_error.set(Some(e)),
             }
             busy.set(false);
         });
     });
-    // The toolbar lives outside the reactive body so its input keeps the
-    // typed text when the project reloads or an error appears.
+    // Every plan command returns the whole drawing state; on failure the
+    // previous state stays and the picks are kept.
+    let plan_command = Callback::new(move |(cmd, args): (&'static str, serde_json::Value)| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            match crate::api::plan_command(cmd, args).await {
+                Ok(st) => {
+                    plan_error.set(None);
+                    picks.set(Vec::new());
+                    tracing.set(false);
+                    plan_state.set(Some(st));
+                }
+                Err(e) => plan_error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+    });
+    let on_open_dxf = Callback::new(move |p: String| {
+        plan_command.run(("open_dxf", crate::api::open_dxf_args(p.trim())))
+    });
+    let on_demo =
+        Callback::new(move |()| plan_command.run(("open_demo_plan", serde_json::json!({}))));
+    let on_undo =
+        Callback::new(move |()| plan_command.run(("undo_plan_route", serde_json::json!({}))));
+    let on_finish = Callback::new(move |()| {
+        let p = picks.get_untracked();
+        plan_command.run(("trace_plan_route", crate::api::trace_args(&p)))
+    });
+    let on_close = Callback::new(move |()| {
+        leptos::task::spawn_local(async move {
+            match crate::api::close_plan().await {
+                Ok(()) => {
+                    plan_error.set(None);
+                    picks.set(Vec::new());
+                    tracing.set(false);
+                    plan_state.set(None);
+                }
+                Err(e) => plan_error.set(Some(e)),
+            }
+        });
+    });
+    let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
+    let can_undo = Signal::derive(move || {
+        plan_state.with(|p| p.as_ref().is_some_and(|p| !p.traced.is_empty()))
+    });
+    let traced = Signal::derive(move || {
+        plan_state.with(|p| p.as_ref().map(|p| p.traced.clone()).unwrap_or_default())
+    });
+    // The toolbars live outside the reactive body so their inputs keep the
+    // typed text when the screen reloads or an error appears.
     let toolbar = move || {
         view! {
             <ProjectToolbar
@@ -952,18 +1017,43 @@ pub fn App() -> impl IntoView {
                 busy=busy.into()
                 on_action=on_action
             />
+            <PlanToolbar path=dxf_path open=plan_open can_undo=can_undo busy=busy.into()
+                error=plan_error.into() on_open_dxf=on_open_dxf on_demo=on_demo
+                on_undo=on_undo on_close=on_close />
         }
         .into_any()
     };
     view! {
-        {move || match state.get() {
-            None => view! { <p class="muted" role="status">"Chargement des c\u{e2}bles..."</p> }.into_any(),
-            Some(Ok(l)) => view! {
+        {move || match (plan_state.get(), state.get()) {
+            (Some(st), _) => {
+                let last = st.traced.last().map(|t| t.route_id.clone()).unwrap_or_default();
+                let view_plan = view! {
+                    <PlanView plan=st.plan.clone() picks=picks tracing=tracing traced=traced
+                        route_layers=st.route_layers.clone() error=plan_error.into() on_finish=on_finish />
+                }
+                .into_any();
+                let inventory = view! { <PlanInventory plan=st.plan.clone() /> }.into_any();
+                match loaded_from_snapshot(st.snapshot) {
+                    Ok(l) => view! {
+                        <AppView entries=l.entries synthetic=st.synthetic || l.synthetic error=None summary=l.summary
+                            project=st.plan.file_name.clone() toolbar=toolbar() plan=view_plan
+                            inventory=inventory initial_selected=last />
+                    }
+                    .into_any(),
+                    Err(e) => view! {
+                        <AppView entries=Vec::new() synthetic=st.synthetic error=Some(e) toolbar=toolbar()
+                            plan=view_plan inventory=inventory />
+                    }
+                    .into_any(),
+                }
+            }
+            (None, None) => view! { <p class="muted" role="status">"Chargement des c\u{e2}bles..."</p> }.into_any(),
+            (None, Some(Ok(l))) => view! {
                 <AppView entries=l.entries synthetic=l.synthetic error=None summary=l.summary
                     project=active.get_untracked().unwrap_or_default() toolbar=toolbar() />
             }
             .into_any(),
-            Some(Err(e)) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() /> }
+            (None, Some(Err(e))) => view! { <AppView entries=Vec::new() synthetic=false error=Some(e) toolbar=toolbar() /> }
                 .into_any(),
         }}
     }

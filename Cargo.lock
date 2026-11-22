@@ -290,6 +290,7 @@ name = "cablepath-app-core"
 version = "0.1.0"
 dependencies = [
  "cablepath-app-dto",
+ "cablepath-cad",
  "cablepath-domain",
  "cablepath-project-store",
  "serde",

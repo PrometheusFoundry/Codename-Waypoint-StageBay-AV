@@ -693,3 +693,53 @@ fn plan_inventory_lists_layers_and_equipment() {
     assert!(html.contains(">AV-TRAY<") && html.contains(">A-WALL<"));
     assert!(html.contains("RACK-01") && html.contains("AV_RACK"));
 }
+
+// ---- Desktop plan toolbar and IPC payloads (append only) ----
+
+use cablepath_desktop_ui::plan::PlanToolbar;
+
+fn plan_toolbar(open: bool, error: Option<&str>) -> String {
+    let error = error.map(str::to_string);
+    view! {
+        <PlanToolbar path=RwSignal::new(String::new()) open=Signal::stored(open)
+            can_undo=Signal::stored(false) busy=Signal::stored(false)
+            error=Signal::stored(error) on_open_dxf=Callback::new(|_: String| {})
+            on_demo=Callback::new(|()| {}) on_undo=Callback::new(|()| {})
+            on_close=Callback::new(|()| {}) />
+    }
+    .to_html()
+}
+
+#[test]
+fn plan_toolbar_offers_open_and_demo_then_undo_and_close() {
+    let closed = plan_toolbar(false, Some("fichier introuvable"));
+    assert!(
+        closed.contains("data-testid=\"dxf-path\"") && closed.contains("data-testid=\"open-dxf\"")
+    );
+    assert!(closed.contains("data-testid=\"open-demo-plan\""));
+    assert!(!closed.contains("close-plan"));
+    assert!(
+        closed.contains("data-testid=\"plan-error\"") && closed.contains("fichier introuvable")
+    );
+    let open = plan_toolbar(true, Some("fichier introuvable"));
+    assert!(
+        open.contains("data-testid=\"undo-route\"") && open.contains("data-testid=\"close-plan\"")
+    );
+    // While a drawing is open, its errors are shown by the plan view.
+    assert!(!open.contains("plan-error"));
+}
+
+#[test]
+fn plan_ipc_payloads_use_the_command_argument_names() {
+    use cablepath_desktop_ui::api;
+    assert_eq!(
+        api::open_dxf_args("C:\\p.dxf"),
+        serde_json::json!({ "path": "C:\\p.dxf" })
+    );
+    assert_eq!(
+        api::trace_args(&["b:1".to_string(), "b:2".to_string()]),
+        serde_json::json!({ "picks": ["b:1", "b:2"] })
+    );
+    // A reply without the snapshot is refused, never read as empty.
+    assert!(api::parse_plan_state("{\"plan\":null}").is_err());
+}

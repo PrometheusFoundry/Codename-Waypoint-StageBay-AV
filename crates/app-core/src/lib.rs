@@ -8,6 +8,9 @@ use serde::{Serialize, Serializer};
 
 pub use cablepath_app_dto::RouteSummary;
 
+pub mod plan;
+pub use plan::PlanSession;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AppError {
     UnknownRoute(String),
@@ -15,6 +18,8 @@ pub enum AppError {
     InvalidProjectPath(String),
     /// The project store refused or failed (message from the store).
     Store(String),
+    /// A drawing could not be read or a path could not be traced.
+    Plan(String),
 }
 
 /// Messages are French: they are shown as-is in the desktop UI. Operating
@@ -27,7 +32,7 @@ impl std::fmt::Display for AppError {
                 f,
                 "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
             ),
-            AppError::Store(m) => write!(f, "{m}"),
+            AppError::Store(m) | AppError::Plan(m) => write!(f, "{m}"),
         }
     }
 }
