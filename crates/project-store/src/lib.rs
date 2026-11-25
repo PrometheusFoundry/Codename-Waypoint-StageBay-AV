@@ -307,6 +307,29 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'drawing_scale_history is append-only'); END;
     ",
     ),
+    (
+        7,
+        "shared runs: a stretch of route saved once and used by several cables",
+        // A cable uses a run through a pick `s:<run id>` (or `s:<id>:r`) in
+        // traced_picks; the run's own picks never hold a run. Like routes,
+        // runs keep picks, not geometry, and are re-traced on open.
+        "
+    CREATE TABLE shared_runs (
+        position INTEGER PRIMARY KEY,
+        run_id   TEXT NOT NULL UNIQUE CHECK (run_id <> '' AND instr(run_id, ':') = 0),
+        name     TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE shared_run_picks (
+        run_position INTEGER NOT NULL REFERENCES shared_runs(position) ON DELETE CASCADE,
+        position     INTEGER NOT NULL,
+        snap_id      TEXT NOT NULL CHECK (substr(snap_id, 1, 2) <> 's:'),
+        PRIMARY KEY (run_position, position)
+    ) STRICT;
+    -- High-water mark for PC-nn ids: a deleted run id is never reused.
+    ALTER TABLE workspace ADD COLUMN next_run_number INTEGER NOT NULL DEFAULT 1
+        CHECK (next_run_number >= 1);
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -407,7 +430,7 @@ mod measurement;
 mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
-pub use workspace::{PlannedRecord, SlackRecord, TracedRecord, WorkspaceRecord};
+pub use workspace::{PlannedRecord, SharedRunRecord, SlackRecord, TracedRecord, WorkspaceRecord};
 
 fn db_path(dir: &Path) -> PathBuf {
     dir.join("data").join("project.sqlite")

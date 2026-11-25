@@ -281,6 +281,42 @@ fn ws_edit_route(
     with_ws(&ws, |w| w.edit_route(&route_id, &picks))
 }
 
+/// Make the start of a route (picks 0..=upto) a shared run.
+#[tauri::command]
+fn ws_create_run(
+    route_id: String,
+    upto: usize,
+    name: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.create_run_from_route(&route_id, upto, &name))
+}
+
+/// Edit a shared run's picks; every cable on it is re-measured.
+#[tauri::command]
+fn ws_edit_run(
+    run_id: String,
+    picks: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.edit_run(&run_id, &picks))
+}
+
+#[tauri::command]
+fn ws_rename_run(
+    run_id: String,
+    name: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.rename_run(&run_id, &name))
+}
+
+/// Remove a shared run; its cables keep its points.
+#[tauri::command]
+fn ws_remove_run(run_id: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.remove_run(&run_id))
+}
+
 #[tauri::command]
 fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.undo_last())
@@ -503,6 +539,10 @@ pub fn run() {
             ws_import_drawing,
             ws_trace,
             ws_edit_route,
+            ws_create_run,
+            ws_edit_run,
+            ws_rename_run,
+            ws_remove_run,
             ws_undo,
             ws_remove_route,
             ws_set_cable_type,

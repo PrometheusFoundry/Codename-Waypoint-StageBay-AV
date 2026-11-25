@@ -78,3 +78,44 @@ pub fn nearest<'a>(
 fn at_end(len: usize, i: usize) -> Option<usize> {
     (i < len).then_some(i)
 }
+
+// --- Shared runs (`s:<run id>` picks) ---------------------------------
+
+use cablepath_app_dto::picks::{parse_free_pick, parse_run_pick};
+use cablepath_app_dto::{SharedRunDto, SnapDto};
+
+/// Points of a shared-run pick in walking order (reversed for `:r`), from
+/// the core's polyline. `None` for any other pick or an unknown run.
+pub fn run_points(id: &str, runs: &[SharedRunDto]) -> Option<Vec<[f64; 2]>> {
+    let (run, reversed) = parse_run_pick(id)?;
+    let r = runs.iter().find(|r| r.run_id == run)?;
+    if r.points.len() < 2 {
+        return None;
+    }
+    let mut pts = r.points.clone();
+    if reversed {
+        pts.reverse();
+    }
+    Some(pts)
+}
+
+/// Where a pick sits on the drawing: a snap point, a free point, or for a
+/// shared run the end the route continues from.
+pub fn locate(id: &str, snaps: &[SnapDto], runs: &[SharedRunDto]) -> Option<[f64; 2]> {
+    snaps
+        .iter()
+        .find(|s| s.id == id)
+        .map(|s| s.at)
+        .or_else(|| parse_free_pick(id))
+        .or_else(|| run_points(id, runs).and_then(|p| p.last().copied()))
+}
+
+/// Walk a run backwards when the previous point is nearer its last point
+/// than its first (the run then starts where the cable already is).
+pub fn reversed_for(prev: Option<[f64; 2]>, points: &[[f64; 2]]) -> bool {
+    let (Some(p), Some(a), Some(b)) = (prev, points.first(), points.last()) else {
+        return false;
+    };
+    let d = |q: &[f64; 2]| (q[0] - p[0]).hypot(q[1] - p[1]);
+    d(b) < d(a)
+}

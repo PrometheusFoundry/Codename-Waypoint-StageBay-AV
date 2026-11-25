@@ -75,3 +75,28 @@ fn a_drop_snaps_to_the_nearest_point_within_tolerance() {
     assert_eq!(nearest(pts, [9.0, 0.5], 2.0), Some("s2"));
     assert_eq!(nearest(pts, [20.0, 0.0], 2.0), None);
 }
+
+#[test]
+fn a_shared_run_is_located_at_its_far_end_and_inserted_the_right_way_round() {
+    use cablepath_app_dto::SharedRunDto;
+    let runs = vec![SharedRunDto {
+        run_id: "PC-01".into(),
+        name: "FOH".into(),
+        picks: vec!["a".into(), "b".into()],
+        points: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]],
+        measured_um: Some(15_000),
+        used_by: vec![],
+    }];
+    assert_eq!(locate("s:PC-01", &[], &runs), Some([10.0, 5.0]));
+    assert_eq!(locate("s:PC-01:r", &[], &runs), Some([0.0, 0.0]));
+    assert_eq!(locate("s:PC-09", &[], &runs), None);
+    assert_eq!(locate("p:1,2", &[], &runs), Some([1.0, 2.0]));
+    assert_eq!(
+        run_points("s:PC-01:r", &runs).unwrap(),
+        [[10.0, 5.0], [10.0, 0.0], [0.0, 0.0]]
+    );
+    // From near the far end: walk it backwards. No previous point: forwards.
+    assert!(reversed_for(Some([11.0, 6.0]), &runs[0].points));
+    assert!(!reversed_for(Some([-1.0, 0.0]), &runs[0].points));
+    assert!(!reversed_for(None, &runs[0].points));
+}

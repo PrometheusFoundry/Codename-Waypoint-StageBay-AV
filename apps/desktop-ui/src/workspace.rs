@@ -183,7 +183,34 @@ pub fn WorkspaceTools(
     /// shown disabled with the reason).
     #[prop(default = None)]
     calibrate: Option<CalibrateCtl>,
+    /// Snap points of the drawing (orientation of an inserted shared run).
+    #[prop(optional)]
+    snaps: Vec<cablepath_app_dto::SnapDto>,
 ) -> impl IntoView {
+    let snaps = StoredValue::new(snaps);
+    // Insert a shared run at the cursor, walked from the end nearest the
+    // point before it.
+    let insert_run = move |run_id: String| {
+        let Some(run) = ws
+            .runs
+            .with_untracked(|r| r.iter().find(|x| x.run_id == run_id).cloned())
+        else {
+            return;
+        };
+        let cursor = ws.pick_cursor.get_untracked();
+        let prev = picks.with_untracked(|p| {
+            let i = crate::pick_edit::insertion_index(p.len(), cursor);
+            i.checked_sub(1).and_then(|j| p.get(j)).and_then(|id| {
+                snaps.with_value(|s| {
+                    ws.runs
+                        .with_untracked(|r| crate::pick_edit::locate(id, s, r))
+                })
+            })
+        });
+        let reversed = crate::pick_edit::reversed_for(prev, &run.points);
+        let id = cablepath_app_dto::picks::run_pick_id(&run.run_id, reversed);
+        picks.update(|p| ws.pick_cursor.set(crate::pick_edit::insert(p, cursor, id)));
+    };
     #[cfg(not(target_arch = "wasm32"))]
     let _ = section;
     let fit = canvas::fit_view_box(extents);
@@ -339,6 +366,38 @@ pub fn WorkspaceTools(
                     on:click=move |_| remove_before_cursor(ws, picks)>{icons::undo()}<span class="tl">"Retirer"</span></button>
                 <button type="button" class="tool" aria-label="Annuler le trac\u{e9}" title="Annuler (\u{c9}chap)"
                     on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
+                {move || {
+                    let runs = ws.runs.get();
+                    (!runs.is_empty() && ws.editing_run.get().is_none()).then(|| {
+                        let opts = runs
+                            .into_iter()
+                            .map(|r| {
+                                let label = format!("{} \u{b7} {}", r.run_id, r.name);
+                                view! { <option value=r.run_id.clone()>{label}</option> }
+                            })
+                            .collect_view();
+                        view! {
+                            <select class="field compact" data-testid="insert-run" aria-label="Ins\u{e9}rer un parcours commun"
+                                title="Ins\u{e9}rer un parcours commun au curseur (pris dans le sens du point pr\u{e9}c\u{e9}dent)"
+                                prop:value=""
+                                on:change=move |ev| {
+                                    let v = event_target_value(&ev);
+                                    if !v.is_empty() {
+                                        insert_run(v);
+                                    }
+                                    if let Some(el) = ev
+                                        .target()
+                                        .and_then(|t| leptos::wasm_bindgen::JsCast::dyn_into::<leptos::web_sys::HtmlSelectElement>(t).ok())
+                                    {
+                                        el.set_value("");
+                                    }
+                                }>
+                                <option value="">"Parcours commun\u{2026}"</option>
+                                {opts}
+                            </select>
+                        }
+                    })
+                }}
                 <button type="button" class="btn primary compact" data-testid="finish-trace"
                     title="Terminer le parcours (Entr\u{e9}e)" disabled=move || count() < 2
                     on:click=move |_| finish()>{icons::check()}"Terminer"</button>

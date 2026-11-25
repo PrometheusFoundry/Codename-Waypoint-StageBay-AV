@@ -88,6 +88,11 @@ pub struct Workspace {
     /// Route tool: index where the next pick goes (`None` = at the end).
     /// Set by a click on a pick handle (see `pick_edit`).
     pub pick_cursor: RwSignal<Option<usize>>,
+    /// Shared runs of the open project (drawn on the plan, insertable
+    /// while tracing).
+    pub runs: RwSignal<Vec<cablepath_app_dto::SharedRunDto>>,
+    /// Shared run whose picks are being edited in the Route tool.
+    pub editing_run: RwSignal<Option<String>>,
 }
 
 impl Workspace {
@@ -109,6 +114,8 @@ impl Workspace {
             show_tags: RwSignal::new(true),
             calib: RwSignal::new(Vec::new()),
             pick_cursor: RwSignal::new(None),
+            runs: RwSignal::new(Vec::new()),
+            editing_run: RwSignal::new(None),
         }
     }
 }

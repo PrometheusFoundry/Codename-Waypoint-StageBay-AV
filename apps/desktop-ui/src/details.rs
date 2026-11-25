@@ -257,7 +257,12 @@ pub fn RouteDetails(
     });
     let edit = project
         .filter(|_| untraced_state(&entry).is_none())
-        .map(|ctl| view! { <EditRoute route_id=entry.route_id.clone() ctl=ctl /> });
+        .map(|ctl| {
+            view! {
+                <EditRoute route_id=entry.route_id.clone() ctl=ctl />
+                <ShareRouteStart route_id=entry.route_id.clone() ctl=ctl />
+            }
+        });
     let delete =
         project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
     view! {

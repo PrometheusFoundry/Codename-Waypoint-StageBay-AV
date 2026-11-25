@@ -233,11 +233,13 @@ pub fn PlanView(
         });
     }
 
-    // Drawing coordinates of a pick: a snap point, or a free point `p:x,y`.
+    // Drawing coordinates of a pick: a snap point, a free point `p:x,y`, or
+    // the far end of a shared run `s:<id>` (where the route continues).
     let pick_at = move |id: &str| -> Option<[f64; 2]> {
-        snaps
-            .with_value(|s| s.iter().find(|q| q.id == id).map(|q| q.at))
-            .or_else(|| cablepath_app_dto::picks::parse_free_pick(id))
+        snaps.with_value(|s| {
+            ws.runs
+                .with_untracked(|r| crate::pick_edit::locate(id, s, r))
+        })
     };
     let hidden = move |layer: &str| ws.hidden_layers.with(|h| h.iter().any(|l| l == layer));
     let snap_hidden = move |id: &str| layer_of.with_value(|m| m.get(id).is_some_and(|l| hidden(l)));
@@ -380,13 +382,18 @@ pub fn PlanView(
     let preview = move || {
         let dragged = handle_drag.get_value().zip(drag_at.get());
         let pts: Vec<[f64; 2]> = picks.with(|p| {
-            p.iter()
-                .enumerate()
-                .filter_map(|(i, id)| match dragged {
-                    Some((j, at)) if j == i => Some(at),
-                    _ => pick_at(id),
-                })
-                .collect()
+            ws.runs.with(|runs| {
+                p.iter()
+                    .enumerate()
+                    .flat_map(|(i, id)| match dragged {
+                        Some((j, at)) if j == i => vec![at],
+                        // A shared run is drawn along its whole path.
+                        _ => crate::pick_edit::run_points(id, runs)
+                            .or_else(|| pick_at(id).map(|q| vec![q]))
+                            .unwrap_or_default(),
+                    })
+                    .collect()
+            })
         });
         // Free points are marked (snap points already show as picked dots).
         let free = picks.with(|p| {
@@ -479,15 +486,29 @@ pub fn PlanView(
                 })
                 .collect()
         });
+        let run_of = move |i: usize| {
+            picks.with_untracked(|p| {
+                p.get(i)
+                    .and_then(|id| cablepath_app_dto::picks::parse_run_pick(id))
+                    .map(|(r, _)| r.to_string())
+            })
+        };
         let dots = items
             .into_iter()
             .map(|(i, [x, y])| {
-                let title = format!(
-                    "Point {} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer",
-                    i + 1
-                );
+                let run = run_of(i);
+                let title = match &run {
+                    Some(r) => format!(
+                        "Point {} : parcours commun {r} (fin). Clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour le retirer du trac\u{e9}",
+                        i + 1
+                    ),
+                    None => format!(
+                        "Point {} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer",
+                        i + 1
+                    ),
+                };
                 view! {
-                    <circle class="pick-handle" class:active=cursor == Some(i + 1)
+                    <circle class="pick-handle" class:active=cursor == Some(i + 1) class:run-handle=run.is_some()
                         data-testid="pick-handle" data-index=i.to_string()
                         cx=x cy=y r=move || 6.0 / scale() vector-effect="non-scaling-stroke"
                         on:pointerdown=move |ev: leptos::web_sys::PointerEvent| {
@@ -510,6 +531,30 @@ pub fn PlanView(
             })
             .collect_view();
         Some(view! { <g class="pick-handles">{dots}</g> })
+    };
+    // Shared runs: drawn once, wide and translucent, under the cables.
+    let shared = move || {
+        let runs = ws.runs.get();
+        let lines = runs
+            .into_iter()
+            .filter(|r| r.points.len() >= 2)
+            .map(|r| {
+                let title = format!(
+                    "Parcours commun {} \u{b7} {} \u{b7} {} c\u{e2}ble(s)",
+                    r.run_id,
+                    r.name,
+                    r.used_by.len()
+                );
+                view! {
+                    <polyline class="shared-run" data-run=r.run_id.clone()
+                        class:editing=ws.editing_run.get().as_deref() == Some(r.run_id.as_str())
+                        points=points_attr(&r.points) vector-effect="non-scaling-stroke">
+                        <title>{title}</title>
+                    </polyline>
+                }
+            })
+            .collect_view();
+        view! { <g class="shared-runs">{lines}</g> }
     };
     // Source (ring) and destination (filled) of the selected route.
     let ends = move || {
@@ -718,7 +763,13 @@ pub fn PlanView(
             moved.set_value(true);
             return;
         }
-        if moved.get_value() {
+        let is_run = picks.with_untracked(|p| {
+            p.get(i)
+                .is_some_and(|id| id.starts_with(cablepath_app_dto::picks::RUN_PREFIX))
+        });
+        if moved.get_value() && is_run {
+            // A shared run is moved by editing the run itself.
+        } else if moved.get_value() {
             measure();
             let at = to_user(f64::from(ev.client_x()), f64::from(ev.client_y()))
                 .map(canvas::user_to_drawing);
@@ -819,6 +870,7 @@ pub fn PlanView(
                 }>
                 <g transform="scale(1,-1)">
                     {paths}
+                    {shared}
                     {routes}
                     {preview}
                     {calib_marks}

@@ -50,6 +50,18 @@ pub struct ProjectCtl {
     pub editing: RwSignal<Option<String>>,
     /// "Modifier le tracé" on a traced route: its picks load in the Route tool.
     pub on_edit_route: Callback<String>,
+    /// Traced routes of the open drawing with their picks.
+    pub traced: RwSignal<Vec<cablepath_app_dto::TracedPathDto>>,
+    /// Shared runs (same signal as the workspace's).
+    pub runs: RwSignal<Vec<cablepath_app_dto::SharedRunDto>>,
+    pub editing_run: RwSignal<Option<String>>,
+    /// Display units (same signal as the workspace's).
+    pub units: RwSignal<crate::format::UnitMode>,
+    pub run_error: RwSignal<Option<String>>,
+    /// (route id, last pick index of the run, name).
+    pub on_create_run: Callback<(String, usize, String)>,
+    pub on_edit_run: Callback<String>,
+    pub on_remove_run: Callback<String>,
     /// Pull sheet import: path field, staged review, status.
     pub sheet_path: RwSignal<String>,
     pub sheet_preview: RwSignal<Option<PullSheetPreviewDto>>,
@@ -95,6 +107,14 @@ impl ProjectCtl {
             on_cancel_trace: Callback::new(|_: ()| {}),
             editing: RwSignal::new(None),
             on_edit_route: Callback::new(|_: String| {}),
+            traced: RwSignal::new(Vec::new()),
+            runs: RwSignal::new(Vec::new()),
+            editing_run: RwSignal::new(None),
+            units: RwSignal::new(crate::format::UnitMode::default()),
+            run_error: RwSignal::new(None),
+            on_create_run: Callback::new(|_: (String, usize, String)| {}),
+            on_edit_run: Callback::new(|_: String| {}),
+            on_remove_run: Callback::new(|_: String| {}),
             sheet_path: RwSignal::new(String::new()),
             sheet_preview: RwSignal::new(None),
             sheet_error: RwSignal::new(None),
@@ -224,6 +244,17 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
             }
         })
     };
+    let editing_run = move || {
+        ctl.editing_run.get().map(|id| {
+            view! {
+                <div class="warn-note confirm-inline" role="status" data-testid="edit-run-banner">
+                    <span>{format!("Modification du parcours commun {id} : chaque c\u{e2}ble qui l'utilise sera remesur\u{e9} \u{e0} Terminer.")}</span>
+                    <button type="button" class="btn" data-testid="edit-run-cancel"
+                        on:click=move |_| ctl.on_cancel_trace.run(())>"Annuler la modification"</button>
+                </div>
+            }
+        })
+    };
     let tracing = move || {
         ctl.planned.get().map(|id| {
             view! {
@@ -239,6 +270,8 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
         <section aria-label="\u{c9}tat du projet" class="ws-notices" data-testid="ws-notices-bar">
             {tracing}
             {editing}
+            {editing_run}
+            <SharedRunsBar ctl=ctl />
             {drawing}
             {notices}
             {unrestored}
@@ -306,6 +339,156 @@ pub fn EditRoute(route_id: String, ctl: ProjectCtl) -> impl IntoView {
                 {icons::route()}"Modifier le trac\u{e9}"
             </button>
         </div>
+    }
+    .into_any()
+}
+
+/// The project's shared runs: each once, with its own length and the
+/// cables on it. Edit re-measures every cable; Supprimer keeps the cables'
+/// points (inline confirmation).
+#[component]
+pub fn SharedRunsBar(ctl: ProjectCtl) -> impl IntoView {
+    let confirming: RwSignal<Option<String>> = RwSignal::new(None);
+    move || {
+        let runs = ctl.runs.get();
+        if runs.is_empty() {
+            return None;
+        }
+        let units = ctl.units.get();
+        let rows = runs
+            .into_iter()
+            .map(|r| {
+                let id = r.run_id.clone();
+                let id_edit = id.clone();
+                let id_del = id.clone();
+                let id_yes = id.clone();
+                let length = match r.measured_um {
+                    Some(um) => crate::format::format_length(um, units),
+                    None => "NON R\u{c9}SOLU".to_string(),
+                };
+                let cables = if r.used_by.is_empty() {
+                    "aucun c\u{e2}ble".to_string()
+                } else {
+                    format!("{} c\u{e2}ble(s) : {}", r.used_by.len(), r.used_by.join(", "))
+                };
+                let asking = confirming.get().as_deref() == Some(id.as_str());
+                view! {
+                    <li class="run-row" data-testid="shared-run" data-run=id.clone()>
+                        <span class="chip mini mono">{id.clone()}</span>
+                        <span class="grow">{r.name.clone()}</span>
+                        <span class="mono" data-testid="run-length">{length}</span>
+                        <span class="muted small">{cables}</span>
+                        {if asking {
+                            view! {
+                                <span class="confirm-inline" role="alertdialog" aria-label="Confirmer">
+                                    <span class="small">"Les c\u{e2}bles gardent ses points."</span>
+                                    <button type="button" class="btn danger" data-testid="run-remove-yes"
+                                        disabled=move || ctl.busy.get()
+                                        on:click=move |_| { confirming.set(None); ctl.on_remove_run.run(id_yes.clone()); }>"Supprimer"</button>
+                                    <button type="button" class="btn" on:click=move |_| confirming.set(None)>"Annuler"</button>
+                                </span>
+                            }.into_any()
+                        } else {
+                            view! {
+                                <button type="button" class="btn" data-testid="run-edit" disabled=move || ctl.busy.get()
+                                    title="D\u{e9}placer, ins\u{e9}rer ou supprimer des points du parcours commun ; chaque c\u{e2}ble est remesur\u{e9}"
+                                    on:click=move |_| ctl.on_edit_run.run(id_edit.clone())>"Modifier"</button>
+                                <button type="button" class="btn danger" data-testid="run-remove" disabled=move || ctl.busy.get()
+                                    on:click=move |_| confirming.set(Some(id_del.clone()))>"Supprimer"</button>
+                            }.into_any()
+                        }}
+                    </li>
+                }
+            })
+            .collect_view();
+        Some(view! {
+            <div class="shared-runs-bar" data-testid="shared-runs" role="group" aria-label="Parcours communs">
+                <span class="eyebrow">"Parcours communs"</span>
+                <ul>{rows}</ul>
+                {move || ctl.run_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+            </div>
+        })
+    }
+}
+
+/// "Partager le début du tracé": the route's picks up to a chosen point
+/// become a shared run other cables can use. Shown for a traced route that
+/// does not use a run yet.
+#[component]
+pub fn ShareRouteStart(route_id: String, ctl: ProjectCtl) -> impl IntoView {
+    if !ctl.open.get_untracked() {
+        return ().into_any();
+    }
+    let rid = route_id.clone();
+    let picks = move || {
+        ctl.traced.with(|t| {
+            t.iter()
+                .find(|p| p.route_id == rid)
+                .map(|p| p.picks.clone())
+                .unwrap_or_default()
+        })
+    };
+    let open = RwSignal::new(false);
+    let upto = RwSignal::new(0_usize);
+    let name = RwSignal::new(String::new());
+    let rid2 = route_id.clone();
+    let uses = route_id.clone();
+    let used_run = move || {
+        ctl.runs.with(|r| {
+            r.iter()
+                .filter(|x| x.used_by.contains(&uses))
+                .map(|x| format!("{} \u{b7} {}", x.run_id, x.name))
+                .collect::<Vec<_>>()
+        })
+    };
+    view! {
+        {move || {
+            let used = used_run();
+            (!used.is_empty()).then(|| view! {
+                <div class="rd-row" data-testid="rd-shared-run">
+                    <span class="rd-label">"Parcours commun"</span>
+                    <span class="mono">{used.join(", ")}</span>
+                </div>
+            })
+        }}
+        {move || {
+            let p = picks();
+            let has_run = p.iter().any(|x| x.starts_with(cablepath_app_dto::picks::RUN_PREFIX));
+            if p.len() < 2 || has_run {
+                return None;
+            }
+            let n = p.len();
+            if upto.get_untracked() == 0 || upto.get_untracked() >= n {
+                upto.set(n - 1);
+            }
+            let rid3 = rid2.clone();
+            Some(if open.get() {
+                let opts = (1..n)
+                    .map(|i| view! { <option value=i.to_string() selected=move || upto.get() == i>{format!("jusqu'au point {}", i + 1)}</option> })
+                    .collect_view();
+                view! {
+                    <div class="rd-row share-run" data-testid="share-run-form">
+                        <select class="field compact" data-testid="share-run-upto" aria-label="Fin du parcours commun"
+                            on:change=move |ev| upto.set(event_target_value(&ev).parse().unwrap_or(n - 1))>{opts}</select>
+                        <input class="field compact" type="text" data-testid="share-run-name" aria-label="Nom du parcours commun"
+                            placeholder="Nom (ex. FOH \u{2192} sc\u{e8}ne)" prop:value=move || name.get()
+                            on:input=move |ev| name.set(event_target_value(&ev)) />
+                        <button type="button" class="btn primary" data-testid="share-run-create" disabled=move || ctl.busy.get()
+                            on:click=move |_| { open.set(false); ctl.on_create_run.run((rid3.clone(), upto.get_untracked(), name.get_untracked())); }>"Cr\u{e9}er"</button>
+                        <button type="button" class="btn" on:click=move |_| open.set(false)>"Annuler"</button>
+                    </div>
+                }.into_any()
+            } else {
+                view! {
+                    <div class="rd-row">
+                        <button type="button" class="btn" data-testid="share-run"
+                            disabled=move || ctl.busy.get()
+                            title="Enregistrer le d\u{e9}but de ce trac\u{e9} comme parcours commun, r\u{e9}utilisable par d'autres c\u{e2}bles"
+                            on:click=move |_| open.set(true)>"Partager le d\u{e9}but du trac\u{e9}\u{2026}"</button>
+                    </div>
+                }.into_any()
+            })
+        }}
     }
     .into_any()
 }

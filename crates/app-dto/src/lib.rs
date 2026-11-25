@@ -451,6 +451,25 @@ pub struct PlanStateDto {
     pub route_layers: Vec<String>,
     pub traced: Vec<TracedPathDto>,
     pub snapshot: ProjectSnapshotDto,
+    /// Shared runs of the project (saved once, used by several cables).
+    #[serde(default)]
+    pub shared_runs: Vec<SharedRunDto>,
+}
+
+/// A shared run: a stretch of route saved once (for example FOH to the
+/// stage box) that cables use through a `s:<run id>` pick. Each cable is
+/// measured over the whole run; the run's own length is shown once.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SharedRunDto {
+    pub run_id: String,
+    pub name: String,
+    pub picks: Vec<String>,
+    /// Polyline to draw (empty when it does not trace on this drawing).
+    pub points: Vec<[f64; 2]>,
+    /// Physical length of the run; `None` while any leg is unresolved.
+    pub measured_um: Option<i64>,
+    /// Cables (route ids) that use the run.
+    pub used_by: Vec<String>,
 }
 
 #[cfg(test)]

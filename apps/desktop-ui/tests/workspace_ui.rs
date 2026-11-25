@@ -8,8 +8,8 @@ use cablepath_app_dto::{
 use cablepath_desktop_ui::api;
 use cablepath_desktop_ui::components::{
     DeleteRoute, EditRoute, ExportBody, NotesField, ProjectCtl, PullSheetReview, RouteDetails,
-    RouteEntry, SlackCard, TakeoffTable, WorkspaceNotices, build_slack_input, export_counts,
-    format_size, slack_pending, untraced_state,
+    RouteEntry, SharedRunsBar, SlackCard, TakeoffTable, WorkspaceNotices, build_slack_input,
+    export_counts, format_size, slack_pending, untraced_state,
 };
 use cablepath_desktop_ui::format::{
     UnitMode, format_percent_bp, parse_feet_inches, parse_percent_bp,
@@ -550,6 +550,22 @@ fn ipc_arguments_use_the_command_parameter_names() {
         serde_json::json!({"routeId": "C-002", "picks": ["a", "p:1,2"]})
     );
     assert_eq!(
+        api::ws_create_run_args("C-001", 2, "FOH"),
+        serde_json::json!({"routeId": "C-001", "upto": 2, "name": "FOH"})
+    );
+    assert_eq!(
+        api::ws_edit_run_args("PC-01", &["a".to_string(), "b".to_string()]),
+        serde_json::json!({"runId": "PC-01", "picks": ["a", "b"]})
+    );
+    assert_eq!(
+        api::ws_remove_run_args("PC-01"),
+        serde_json::json!({"runId": "PC-01"})
+    );
+    assert_eq!(
+        api::ws_rename_run_args("PC-01", "N"),
+        serde_json::json!({"runId": "PC-01", "name": "N"})
+    );
+    assert_eq!(
         api::ws_preview_pullsheet_args("s.csv"),
         serde_json::json!({"path": "s.csv", "mapping": null})
     );
@@ -557,4 +573,55 @@ fn ipc_arguments_use_the_command_parameter_names() {
     let v = api::ws_slack_args(&input);
     assert_eq!(v["input"]["percent_bp"], 1000);
     assert!(v["input"]["family"].is_null());
+}
+
+#[test]
+fn shared_runs_list_their_length_once_and_a_route_can_share_its_start() {
+    let ctl = ProjectCtl::inert(true, true);
+    // No run: no bar.
+    assert!(
+        !view! { <SharedRunsBar ctl=ctl /> }
+            .to_html()
+            .contains("shared-runs")
+    );
+    ctl.runs.set(vec![cablepath_app_dto::SharedRunDto {
+        run_id: "PC-01".into(),
+        name: "FOH \u{2192} sc\u{e8}ne".into(),
+        picks: vec!["a".into(), "b".into()],
+        points: vec![[0.0, 0.0], [1.0, 0.0]],
+        measured_um: Some(6_096_000),
+        used_by: vec!["C-001".into(), "C-002".into()],
+    }]);
+    let html = view! { <SharedRunsBar ctl=ctl /> }.to_html();
+    assert!(
+        html.contains("data-testid=\"shared-run\"") && html.contains("FOH \u{2192} sc\u{e8}ne")
+    );
+    assert!(
+        html.contains("20&#x27; 0\"") || html.contains("20' 0\""),
+        "{html}"
+    );
+    assert!(html.contains("2 c\u{e2}ble(s) : C-001, C-002"));
+    assert!(
+        html.contains("data-testid=\"run-edit\"") && html.contains("data-testid=\"run-remove\"")
+    );
+    // A traced route without a run offers to share its start; one on a run
+    // shows the run instead.
+    ctl.traced.set(vec![cablepath_app_dto::TracedPathDto {
+        route_id: "C-003".into(),
+        points: vec![],
+        picks: vec!["a".into(), "b".into(), "c".into()],
+    }]);
+    let mut r = resolved();
+    r.route_id = "C-003".into();
+    let d = details(entry(r), Some(ctl));
+    assert!(d.contains("data-testid=\"share-run\""), "{d}");
+    let mut r = resolved();
+    r.route_id = "C-001".into();
+    let d = details(entry(r), Some(ctl));
+    assert!(d.contains("data-testid=\"rd-shared-run\"") && d.contains("PC-01"));
+    assert!(!d.contains("data-testid=\"share-run\""));
+    // Editing a run shows its banner.
+    ctl.editing_run.set(Some("PC-01".into()));
+    let html = view! { <WorkspaceNotices ctl=ctl /> }.to_html();
+    assert!(html.contains("data-testid=\"edit-run-banner\""));
 }

@@ -189,7 +189,7 @@ fn a_version_5_project_migrates_to_imperial_defaults() {
     drop(conn);
 
     let store = ProjectStore::open(&project).unwrap();
-    assert_eq!(store.schema_version().unwrap(), 6);
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
     assert_eq!(
         store.load_measurement().unwrap(),
         MeasurementSettings::IMPERIAL

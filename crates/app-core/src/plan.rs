@@ -38,6 +38,9 @@ pub struct PlanSession {
     inventory: Option<Inventory>,
     /// Percentage slack per cable type (ADR-0003).
     slack: SlackSettings,
+    /// Shared runs of the project (a copy kept by the workspace in sync):
+    /// a `s:<run id>` pick expands to the run's picks before tracing.
+    runs: Vec<cablepath_project_store::SharedRunRecord>,
 }
 
 fn plan_error(e: impl std::fmt::Display) -> AppError {
@@ -62,6 +65,7 @@ impl PlanSession {
             notes: Vec::new(),
             inventory: None,
             slack: SlackSettings::new(),
+            runs: Vec::new(),
         }
     }
 
@@ -220,9 +224,7 @@ impl PlanSession {
         if self.traced.iter().any(|t| t.route.id == id) {
             return Err(AppError::Plan(format!("le câble {id} existe déjà")));
         }
-        let layers: Vec<&str> = self.route_layers.iter().map(String::as_str).collect();
-        let route =
-            cablepath_cad::trace_route(&self.plan, id, picks, &layers).map_err(plan_error)?;
+        let route = self.trace_expanded(id, picks, &self.runs)?;
         self.traced.push(route);
         self.cable_types.push(None);
         self.picks.push(picks.to_vec());
@@ -235,12 +237,150 @@ impl PlanSession {
     /// re-measured from the new picks. On error the route is unchanged.
     pub fn retrace(&mut self, route_id: &str, picks: &[String]) -> Result<(), AppError> {
         let i = self.index(route_id)?;
-        let layers: Vec<&str> = self.route_layers.iter().map(String::as_str).collect();
-        let route =
-            cablepath_cad::trace_route(&self.plan, route_id, picks, &layers).map_err(plan_error)?;
+        let route = self.trace_expanded(route_id, picks, &self.runs)?;
         self.traced[i] = route;
         self.picks[i] = picks.to_vec();
         Ok(())
+    }
+
+    /// Trace `picks` after expanding shared-run picks with `runs`.
+    fn trace_expanded(
+        &self,
+        id: &str,
+        picks: &[String],
+        runs: &[cablepath_project_store::SharedRunRecord],
+    ) -> Result<TracedRoute, AppError> {
+        let expanded = cablepath_app_dto::picks::expand_runs(picks, |r| {
+            runs.iter()
+                .find(|x| x.run_id == r)
+                .map(|x| x.picks.as_slice())
+        })
+        .map_err(|p| AppError::Plan(format!("parcours commun inconnu : {p}")))?;
+        let layers: Vec<&str> = self.route_layers.iter().map(String::as_str).collect();
+        cablepath_cad::trace_route(&self.plan, id, &expanded, &layers).map_err(plan_error)
+    }
+
+    /// The shared runs this session traces with.
+    pub fn runs(&self) -> &[cablepath_project_store::SharedRunRecord] {
+        &self.runs
+    }
+
+    /// Set the shared runs before any route is traced (opening a project).
+    pub fn set_runs(&mut self, runs: Vec<cablepath_project_store::SharedRunRecord>) {
+        self.runs = runs;
+    }
+
+    /// Replace the shared runs and re-trace every route that uses one. All
+    /// or nothing: if a run does not trace on this drawing, or a route
+    /// using it no longer traces, nothing changes and the error names it.
+    pub fn replace_runs(
+        &mut self,
+        runs: Vec<cablepath_project_store::SharedRunRecord>,
+    ) -> Result<(), AppError> {
+        for r in &runs {
+            if r.picks
+                .iter()
+                .any(|p| p.starts_with(cablepath_app_dto::picks::RUN_PREFIX))
+            {
+                return Err(AppError::Plan(format!(
+                    "le parcours commun {} ne peut pas contenir un autre parcours commun",
+                    r.run_id
+                )));
+            }
+            self.trace_expanded(&r.run_id, &r.picks, &runs)
+                .map_err(|e| AppError::Plan(format!("parcours commun {} : {e}", r.run_id)))?;
+        }
+        let mut retraced = Vec::new();
+        for (i, picks) in self.picks.iter().enumerate() {
+            if cablepath_app_dto::picks::runs_used(picks).is_empty() {
+                continue;
+            }
+            let id = &self.traced[i].route.id;
+            let t = self
+                .trace_expanded(id, picks, &runs)
+                .map_err(|e| AppError::Plan(format!("câble {id} : {e}")))?;
+            retraced.push((i, t));
+        }
+        for (i, t) in retraced {
+            self.traced[i] = t;
+        }
+        self.runs = runs;
+        Ok(())
+    }
+
+    /// Traced routes that use shared run `run_id`.
+    pub fn routes_using(&self, run_id: &str) -> Vec<String> {
+        self.picks
+            .iter()
+            .zip(&self.traced)
+            .filter(|(p, _)| {
+                cablepath_app_dto::picks::runs_used(p)
+                    .iter()
+                    .any(|r| r == run_id)
+            })
+            .map(|(_, t)| t.route.id.clone())
+            .collect()
+    }
+
+    /// Replace each use of `run_id` in the routes' picks by the run's own
+    /// picks (the geometry and lengths are unchanged).
+    pub fn inline_run(&mut self, run_id: &str) {
+        let Some(run) = self.runs.iter().find(|r| r.run_id == run_id).cloned() else {
+            return;
+        };
+        for picks in &mut self.picks {
+            let mut out = Vec::with_capacity(picks.len());
+            for p in picks.drain(..) {
+                match cablepath_app_dto::picks::parse_run_pick(&p) {
+                    Some((id, rev)) if id == run_id => {
+                        if rev {
+                            out.extend(run.picks.iter().rev().cloned());
+                        } else {
+                            out.extend(run.picks.iter().cloned());
+                        }
+                    }
+                    _ => out.push(p),
+                }
+            }
+            *picks = out;
+        }
+    }
+
+    /// The picks saved for a traced route.
+    pub fn route_picks(&self, route_id: &str) -> Result<&[String], AppError> {
+        Ok(&self.picks[self.index(route_id)?])
+    }
+
+    /// Each shared run for the plan view: points to draw, measured length
+    /// (`None` while any leg is unresolved) and the cables that use it.
+    pub fn shared_run_dtos(&self) -> Vec<cablepath_app_dto::SharedRunDto> {
+        self.runs
+            .iter()
+            .map(|r| {
+                let traced = self.trace_expanded(&r.run_id, &r.picks, &self.runs).ok();
+                let measured_um = traced.as_ref().and_then(|t| {
+                    t.route
+                        .segments
+                        .iter()
+                        .try_fold(0_i64, |acc, s| match &s.status {
+                            cablepath_domain::SegmentStatus::Measured(l) => acc
+                                .checked_add(l.um())
+                                .filter(|v| *v <= cablepath_domain::MAX_EXACT_UM),
+                            cablepath_domain::SegmentStatus::Unresolved { .. } => None,
+                        })
+                });
+                cablepath_app_dto::SharedRunDto {
+                    run_id: r.run_id.clone(),
+                    name: r.name.clone(),
+                    picks: r.picks.clone(),
+                    points: traced
+                        .map(|t| t.polyline.iter().map(|p| [p.x, p.y]).collect())
+                        .unwrap_or_default(),
+                    measured_um,
+                    used_by: self.routes_using(&r.run_id),
+                }
+            })
+            .collect()
     }
 
     /// Remove the last traced route, if any.
@@ -348,6 +488,7 @@ impl PlanSession {
                 })
                 .collect(),
             snapshot: crate::snapshot(self)?,
+            shared_runs: self.shared_run_dtos(),
         })
     }
 }

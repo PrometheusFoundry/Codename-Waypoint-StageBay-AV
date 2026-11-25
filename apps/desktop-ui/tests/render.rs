@@ -1841,3 +1841,33 @@ fn pick_handles_show_while_routing_with_the_insertion_point() {
     assert_eq!(html.matches("pick-handle active").count(), 1);
     assert!(html.contains("Point 1 : glisser pour d\u{e9}placer"));
 }
+
+#[test]
+fn shared_runs_are_drawn_once_and_a_run_pick_has_its_own_handle() {
+    use cablepath_desktop_ui::workspace_state::Tool;
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let ws = Workspace::new();
+    ws.runs.set(vec![cablepath_app_dto::SharedRunDto {
+        run_id: "PC-01".into(),
+        name: "FOH \u{2192} sc\u{e8}ne".into(),
+        picks: vec!["p:0,0".into(), "p:100,0".into()],
+        points: vec![[0.0, 0.0], [100.0, 0.0]],
+        measured_um: Some(100_000),
+        used_by: vec!["C-001".into(), "C-002".into()],
+    }]);
+    ws.tool.set(Tool::Route);
+    let picks = RwSignal::new(vec!["s:PC-01".to_string(), "p:100,50".to_string()]);
+    let html = view! {
+        <PlanView plan=dto picks=picks ws=ws vb=RwSignal::new(None)
+            traced=Signal::derive(Vec::new) unresolved=Signal::derive(Vec::new)
+            error=Signal::derive(|| None) />
+    }
+    .to_html();
+    assert_eq!(html.matches("data-run=\"PC-01\"").count(), 1);
+    assert!(html.contains("Parcours commun PC-01"));
+    assert!(html.contains("2 c\u{e2}ble(s)"));
+    assert_eq!(html.matches("data-testid=\"pick-handle\"").count(), 2);
+    assert!(html.contains("run-handle"));
+    // The preview follows the run's path, then the branch.
+    assert!(html.contains("points=\"0,0 100,0 100,50\""), "{html}");
+}
