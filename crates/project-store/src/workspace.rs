@@ -18,6 +18,15 @@ pub struct TracedRecord {
     pub notes: String,
 }
 
+/// A shared run (migration 7): a stretch of route saved once, used by
+/// cables through a `s:<run_id>` pick. Picks only, never geometry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SharedRunRecord {
+    pub run_id: String,
+    pub name: String,
+    pub picks: Vec<String>,
+}
+
 /// A slack policy and the family it is for (`None` = default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlackRecord {
@@ -48,6 +57,9 @@ pub struct WorkspaceRecord {
     pub routes: Vec<TracedRecord>,
     pub planned: Vec<PlannedRecord>,
     pub slack: Vec<SlackRecord>,
+    pub runs: Vec<SharedRunRecord>,
+    /// Next `PC-nn` number; never goes down.
+    pub next_run_number: u32,
 }
 
 impl Default for WorkspaceRecord {
@@ -60,6 +72,8 @@ impl Default for WorkspaceRecord {
             routes: Vec::new(),
             planned: Vec::new(),
             slack: Vec::new(),
+            runs: Vec::new(),
+            next_run_number: 1,
         }
     }
 }
@@ -106,14 +120,30 @@ impl ProjectStore {
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE workspace SET drawing_source_id = ?1, inventory_source_id = ?2,
-                 pullsheet_source_id = ?3, next_route_number = ?4 WHERE id = 1",
+                 pullsheet_source_id = ?3, next_route_number = ?4, next_run_number = ?5
+             WHERE id = 1",
             params![
                 w.drawing_source_id,
                 w.inventory_source_id,
                 w.pullsheet_source_id,
-                w.next_route_number.max(1)
+                w.next_route_number.max(1),
+                w.next_run_number.max(1)
             ],
         )?;
+        tx.execute("DELETE FROM shared_runs", [])?;
+        for (pos, r) in w.runs.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO shared_runs (position, run_id, name) VALUES (?1, ?2, ?3)",
+                params![pos as i64, r.run_id, r.name],
+            )?;
+            for (i, pick) in r.picks.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO shared_run_picks (run_position, position, snap_id)
+                     VALUES (?1, ?2, ?3)",
+                    params![pos as i64, i as i64, pick],
+                )?;
+            }
+        }
         tx.execute("DELETE FROM planned_cables", [])?;
         for (pos, p) in w.planned.iter().enumerate() {
             tx.execute(
@@ -209,13 +239,52 @@ impl ProjectStore {
 
     /// The saved workspace (empty for a new project).
     pub fn load_workspace(&self) -> Result<WorkspaceRecord, StoreError> {
-        let (drawing_source_id, inventory_source_id, pullsheet_source_id, next_route_number) =
-            self.conn.query_row(
-                "SELECT drawing_source_id, inventory_source_id, pullsheet_source_id,
-                        next_route_number FROM workspace WHERE id = 1",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        let (
+            drawing_source_id,
+            inventory_source_id,
+            pullsheet_source_id,
+            next_route_number,
+            next_run_number,
+        ) = self.conn.query_row(
+            "SELECT drawing_source_id, inventory_source_id, pullsheet_source_id,
+                    next_route_number, next_run_number FROM workspace WHERE id = 1",
+            [],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
+        )?;
+        let mut runs = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT position, run_id, name FROM shared_runs ORDER BY position")?;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    SharedRunRecord {
+                        run_id: row.get(1)?,
+                        name: row.get(2)?,
+                        picks: Vec::new(),
+                    },
+                ))
+            })?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        {
+            let mut stmt = self.conn.prepare(
+                "SELECT snap_id FROM shared_run_picks WHERE run_position = ?1 ORDER BY position",
             )?;
+            for (pos, r) in &mut runs {
+                r.picks = stmt
+                    .query_map([*pos], |row| row.get(0))?
+                    .collect::<Result<_, _>>()?;
+            }
+        }
         let planned = {
             let mut stmt = self.conn.prepare(
                 "SELECT cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row
@@ -267,6 +336,8 @@ impl ProjectStore {
             routes: routes.into_iter().map(|(_, r)| r).collect(),
             planned,
             slack: self.load_slack()?,
+            runs: runs.into_iter().map(|(_, r)| r).collect(),
+            next_run_number,
         })
     }
 

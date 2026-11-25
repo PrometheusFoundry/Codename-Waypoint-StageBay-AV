@@ -138,6 +138,32 @@ pub fn ws_trace_planned_args(cable_id: &str, picks: &[String]) -> serde_json::Va
     serde_json::json!({ "cableId": cable_id, "picks": picks })
 }
 
+/// Arguments of `ws_edit_route`: the route id and its edited picks.
+pub fn ws_edit_route_args(route_id: &str, picks: &[String]) -> serde_json::Value {
+    serde_json::json!({ "routeId": route_id, "picks": picks })
+}
+
+/// Arguments of `ws_create_run`: the route, the last pick of the run
+/// (index) and its name.
+pub fn ws_create_run_args(route_id: &str, upto: usize, name: &str) -> serde_json::Value {
+    serde_json::json!({ "routeId": route_id, "upto": upto, "name": name })
+}
+
+/// Arguments of `ws_edit_run`: the run id and its edited picks.
+pub fn ws_edit_run_args(run_id: &str, picks: &[String]) -> serde_json::Value {
+    serde_json::json!({ "runId": run_id, "picks": picks })
+}
+
+/// Arguments of `ws_rename_run`.
+pub fn ws_rename_run_args(run_id: &str, name: &str) -> serde_json::Value {
+    serde_json::json!({ "runId": run_id, "name": name })
+}
+
+/// Arguments of `ws_remove_run`.
+pub fn ws_remove_run_args(run_id: &str) -> serde_json::Value {
+    serde_json::json!({ "runId": run_id })
+}
+
 /// Arguments of `ws_export`: `"csv"`, `"xlsx"` or `"pdf"`.
 pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })

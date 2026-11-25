@@ -473,6 +473,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .plan-svg.tool-calibrate .snap { stroke: var(--warn, #f5a524); stroke-width: 2; }
 .plan-svg.tool-calibrate .route { pointer-events: none; }
 .free-pt { fill: var(--accent-2); stroke: var(--bg-0); stroke-width: 1; }
+/* Route tool: a handle on each pick (drag = move, click = insert after,
+   Alt+click = delete). The active one is where the next point goes. */
+.pick-handle { fill: color-mix(in srgb, var(--accent-2) 25%, transparent); stroke: var(--accent-2);
+  stroke-width: 1.5; cursor: grab; }
+.pick-handle:hover { fill: var(--accent-2); }
+.pick-handle.active { fill: var(--warn, #f5a524); stroke: var(--bg-0); stroke-width: 2; }
+.panning .pick-handle, .space .pick-handle { cursor: inherit; }
 .calib-line { fill: none; stroke: var(--warn, #f5a524); stroke-width: 2; stroke-dasharray: 6 4; }
 .calib-pt { fill: none; stroke: var(--warn, #f5a524); stroke-width: 2; }
 .canvas-warn { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 96px); z-index: 6;
@@ -632,3 +639,15 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .export-body { display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; }
 .export-result { display: flex; flex-direction: column; gap: var(--s1); overflow-wrap: anywhere; }
 .takeoff-table td[data-col="notes"] { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Shared runs: drawn once under the cables; the bar lists each with its
+   own length and the cables on it. */
+.shared-run { fill: none; stroke: var(--accent-2); stroke-opacity: 0.28; stroke-width: 10;
+  stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
+.shared-run.editing { stroke: var(--warn, #f5a524); stroke-opacity: 0.35; }
+.pick-handle.run-handle { stroke-dasharray: 2 2; }
+.shared-runs-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px;
+  border: 1px solid var(--line, #26313d); border-radius: 6px; background: var(--bg-1, #111820); }
+.shared-runs-bar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.run-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.run-row .grow { flex: 1 1 auto; min-width: 0; }
+.share-run { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

@@ -30,8 +30,8 @@ use cablepath_domain::{
 };
 use cablepath_export::ExportMeta;
 use cablepath_project_store::{
-    PlannedRecord, ProjectStore, SlackRecord, SourceCheck, SourcePolicy, TracedRecord,
-    WorkspaceRecord,
+    PlannedRecord, ProjectStore, SharedRunRecord, SlackRecord, SourceCheck, SourcePolicy,
+    TracedRecord, WorkspaceRecord,
 };
 use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet};
 use std::path::{Path, PathBuf};
@@ -65,6 +65,10 @@ pub struct ProjectWorkspace {
     planned: Vec<PlannedRecord>,
     plan: Option<PlanSession>,
     unrestored: Vec<(TracedRecord, String)>,
+    /// Shared runs (saved once, used by several cables). The open plan
+    /// session keeps a copy for tracing; this is the saved list.
+    runs: Vec<SharedRunRecord>,
+    next_run_number: u32,
     notices: Vec<String>,
     /// Display and entry preferences (ADR-0004); never changes a length.
     measurement: MeasurementSettings,
@@ -180,6 +184,8 @@ impl ProjectWorkspace {
             planned: Vec::new(),
             plan: None,
             unrestored: Vec::new(),
+            runs: Vec::new(),
+            next_run_number: 1,
             notices: Vec::new(),
             measurement: MeasurementSettings::default(),
         }
@@ -202,6 +208,8 @@ impl ProjectWorkspace {
             ws.slack.restore_mark(family, rev);
         }
         ws.next_route_number = saved.next_route_number.max(1);
+        ws.runs = saved.runs.clone();
+        ws.next_run_number = saved.next_run_number.max(1);
         ws.planned = saved.planned.clone();
         ws.pullsheet_source_id = saved.pullsheet_source_id.clone();
         ws.inventory_source_id = saved.inventory_source_id.clone();
@@ -229,6 +237,7 @@ impl ProjectWorkspace {
                     let mut session = PlanSession::from_plan(plan, false);
                     session.set_inventory(ws.inventory.applied().cloned());
                     session.set_slack_settings(ws.slack.clone());
+                    session.set_runs(ws.runs.clone());
                     ws.unrestored = session.restore(&saved.routes);
                     ws.plan = Some(session);
                 }
@@ -287,6 +296,8 @@ impl ProjectWorkspace {
             pullsheet_source_id: self.pullsheet_source_id.clone(),
             next_route_number: self.next_route_number,
             routes,
+            runs: self.runs.clone(),
+            next_run_number: self.next_run_number,
             planned: self.planned.clone(),
             slack: self
                 .slack
@@ -576,6 +587,7 @@ impl ProjectWorkspace {
         let mut session = PlanSession::from_plan(plan, false);
         session.set_inventory(self.inventory.applied().cloned());
         session.set_slack_settings(self.slack.clone());
+        session.set_runs(self.runs.clone());
         self.unrestored = session.restore(&records);
         self.plan = Some(session);
         let changed = self
@@ -675,6 +687,150 @@ impl ProjectWorkspace {
         } else {
             self.plan_mut()?.remove_route(route_id)?;
         }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Edit a traced route: re-trace it through new picks (moved, inserted
+    /// or deleted points). The route keeps its id, cable type and notes and
+    /// is re-measured; on error nothing changes.
+    pub fn edit_route(
+        &mut self,
+        route_id: &str,
+        picks: &[String],
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.plan_mut()?.retrace(route_id, picks)?;
+        self.commit()?;
+        self.state()
+    }
+
+    /// Make the start of a traced route a shared run: its picks up to
+    /// `upto` (index, at least 1) become run `PC-nn` and the route uses it
+    /// through a `s:PC-nn` pick. The route's geometry and length do not
+    /// change; other cables can then use the run.
+    pub fn create_run_from_route(
+        &mut self,
+        route_id: &str,
+        upto: usize,
+        name: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let picks = self.plan_mut()?.route_picks(route_id)?.to_vec();
+        if picks
+            .iter()
+            .any(|p| p.starts_with(cablepath_app_dto::picks::RUN_PREFIX))
+        {
+            return Err(AppError::Plan(format!(
+                "le câble {route_id} utilise déjà un parcours commun"
+            )));
+        }
+        if upto < 1 || upto >= picks.len() {
+            return Err(AppError::Plan(
+                "un parcours commun va du premier point à un point suivant du tracé".to_string(),
+            ));
+        }
+        let run_id = format!("PC-{:02}", self.next_run_number);
+        let name = name.trim();
+        if name.chars().count() > 80 {
+            return Err(AppError::Plan(
+                "nom trop long (80 caractères au plus)".to_string(),
+            ));
+        }
+        let mut runs = self.runs.clone();
+        runs.push(SharedRunRecord {
+            run_id: run_id.clone(),
+            name: if name.is_empty() {
+                run_id.clone()
+            } else {
+                name.to_string()
+            },
+            picks: picks[..=upto].to_vec(),
+        });
+        let mut route = vec![cablepath_app_dto::picks::run_pick_id(&run_id, false)];
+        route.extend(picks[upto + 1..].iter().cloned());
+        let plan = self.plan_mut()?;
+        plan.replace_runs(runs.clone())?;
+        if let Err(e) = plan.retrace(route_id, &route) {
+            // Cannot happen (same points), but never leave half a change.
+            let old = self.runs.clone();
+            self.plan_mut()?.replace_runs(old)?;
+            return Err(e);
+        }
+        self.runs = runs;
+        self.next_run_number += 1;
+        self.commit()?;
+        self.state()
+    }
+
+    /// Edit a shared run's picks: every cable on it is re-measured. All or
+    /// nothing (see `PlanSession::replace_runs`).
+    pub fn edit_run(
+        &mut self,
+        run_id: &str,
+        picks: &[String],
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let mut runs = self.runs.clone();
+        let run = runs
+            .iter_mut()
+            .find(|r| r.run_id == run_id)
+            .ok_or_else(|| AppError::Plan(format!("parcours commun inconnu : {run_id}")))?;
+        run.picks = picks.to_vec();
+        self.plan_mut()?.replace_runs(runs.clone())?;
+        self.runs = runs;
+        self.commit()?;
+        self.state()
+    }
+
+    /// Rename a shared run (display only).
+    pub fn rename_run(&mut self, run_id: &str, name: &str) -> Result<WorkspaceStateDto, AppError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 80 {
+            return Err(AppError::Plan(
+                "nom requis (80 caractères au plus)".to_string(),
+            ));
+        }
+        let run = self
+            .runs
+            .iter_mut()
+            .find(|r| r.run_id == run_id)
+            .ok_or_else(|| AppError::Plan(format!("parcours commun inconnu : {run_id}")))?;
+        run.name = name.to_string();
+        if let Some(plan) = self.plan.as_mut() {
+            plan.set_runs(self.runs.clone());
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Remove a shared run. Cables that used it keep its points as their
+    /// own (same geometry, same lengths). Refused while an unrestored route
+    /// uses it, since that route could not be re-traced to check it.
+    pub fn remove_run(&mut self, run_id: &str) -> Result<WorkspaceStateDto, AppError> {
+        if !self.runs.iter().any(|r| r.run_id == run_id) {
+            return Err(AppError::Plan(format!(
+                "parcours commun inconnu : {run_id}"
+            )));
+        }
+        if let Some((r, _)) = self.unrestored.iter().find(|(r, _)| {
+            cablepath_app_dto::picks::runs_used(&r.picks)
+                .iter()
+                .any(|x| x == run_id)
+        }) {
+            return Err(AppError::Plan(format!(
+                "le câble non restauré {} utilise {run_id} : retirez-le d'abord",
+                r.route_id
+            )));
+        }
+        let runs: Vec<SharedRunRecord> = self
+            .runs
+            .iter()
+            .filter(|r| r.run_id != run_id)
+            .cloned()
+            .collect();
+        if let Some(plan) = self.plan.as_mut() {
+            plan.inline_run(run_id);
+            plan.replace_runs(runs.clone())?;
+        }
+        self.runs = runs;
         self.commit()?;
         self.state()
     }

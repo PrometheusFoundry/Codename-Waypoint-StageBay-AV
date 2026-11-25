@@ -76,6 +76,12 @@ fn record() -> WorkspaceRecord {
                 policy: policy(1, 1_500),
             },
         ],
+        runs: vec![SharedRunRecord {
+            run_id: "PC-01".into(),
+            name: "FOH \u{2192} sc\u{e8}ne".into(),
+            picks: vec!["B:1A".into(), "p:10,20".into(), "V:2".into()],
+        }],
+        next_run_number: 2,
     }
 }
 
@@ -134,4 +140,63 @@ fn an_unknown_source_id_is_refused_and_nothing_changes() {
     w.routes.clear();
     assert!(store.save_workspace(&w).is_err());
     assert_eq!(store.load_workspace().unwrap(), record());
+}
+
+#[test]
+fn shared_runs_round_trip_and_a_run_never_holds_a_run() {
+    let dir = tmp("runs").join("p.cablepath");
+    let mut store = ProjectStore::create(&dir).unwrap();
+    let mut w = record();
+    w.routes[1].picks = vec!["s:PC-01".into(), "B:30".into()];
+    store.save_workspace(&w).unwrap();
+    drop(store);
+    let mut store = ProjectStore::open(&dir).unwrap();
+    assert_eq!(store.load_workspace().unwrap(), w);
+    // The schema refuses a run inside a run and a run id with ':'.
+    let mut bad = w.clone();
+    bad.runs[0].picks.push("s:PC-01".into());
+    assert!(store.save_workspace(&bad).is_err());
+    let mut bad = w.clone();
+    bad.runs[0].run_id = "PC:01".into();
+    assert!(store.save_workspace(&bad).is_err());
+    assert_eq!(store.load_workspace().unwrap(), w);
+}
+
+#[test]
+fn a_version_6_project_migrates_to_shared_runs_with_its_routes_kept() {
+    let dir = tmp("v6");
+    let project = dir.join("old.cablepath");
+    let data = project.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let conn = rusqlite::Connection::open(data.join("project.sqlite")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+         applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;",
+    )
+    .unwrap();
+    for v in 1..=6 {
+        conn.execute_batch(migration_sql(v).unwrap()).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations (version, name) VALUES (?1, 'old')",
+            [v],
+        )
+        .unwrap();
+    }
+    conn.execute_batch(
+        "UPDATE workspace SET next_route_number = 3;
+         INSERT INTO traced_routes (position, route_id, notes) VALUES (0, 'C-002', 'n');
+         INSERT INTO traced_picks VALUES (0, 0, 'B:1A'), (0, 1, 'B:30');",
+    )
+    .unwrap();
+    conn.pragma_update(None, "application_id", APPLICATION_ID)
+        .unwrap();
+    drop(conn);
+    let store = ProjectStore::open(&project).unwrap();
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
+    let w = store.load_workspace().unwrap();
+    assert_eq!(w.next_route_number, 3);
+    assert_eq!(w.next_run_number, 1);
+    assert!(w.runs.is_empty());
+    assert_eq!(w.routes.len(), 1);
+    assert_eq!(w.routes[0].picks, ["B:1A", "B:30"]);
 }

@@ -228,6 +228,9 @@ pub fn App() -> impl IntoView {
     let scale_error: RwSignal<Option<String>> = RwSignal::new(None);
     let export_result = RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
+    let editing: RwSignal<Option<String>> = RwSignal::new(None);
+    let traced_picks: RwSignal<Vec<cablepath_app_dto::TracedPathDto>> = RwSignal::new(Vec::new());
+    let run_error: RwSignal<Option<String>> = RwSignal::new(None);
     let sheet_path = RwSignal::new(String::new());
     let sheet_preview = RwSignal::new(None);
     let sheet_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -262,6 +265,18 @@ pub fn App() -> impl IntoView {
         sheet_applied.set(st.pullsheet_source_id.is_some());
         planned_count.set(st.planned_count);
         untraced_count.set(st.untraced_count);
+        ws.runs.set(
+            st.plan
+                .as_ref()
+                .map(|p| p.shared_runs.clone())
+                .unwrap_or_default(),
+        );
+        traced_picks.set(
+            st.plan
+                .as_ref()
+                .map(|p| p.traced.clone())
+                .unwrap_or_default(),
+        );
         plan_state.set(None);
         wst.set(Some(st));
     });
@@ -270,6 +285,11 @@ pub fn App() -> impl IntoView {
         plan_error.set(None);
         picks.set(Vec::new());
         planned.set(None);
+        editing.set(None);
+        ws.editing_run.set(None);
+        ws.runs.set(Vec::new());
+        traced_picks.set(Vec::new());
+        ws.pick_cursor.set(None);
         ws.tool.set(Tool::Select);
         ws.selection.set(Selection::None);
         ws.hidden_layers.set(Vec::new());
@@ -333,6 +353,22 @@ pub fn App() -> impl IntoView {
                                     None => ws.selection.set(Selection::None),
                                 }
                                 planned.set(None);
+                            }
+                            "ws_edit_route" => {
+                                picks.set(Vec::new());
+                                ws.pick_cursor.set(None);
+                                ws.tool.set(Tool::Select);
+                                match editing.get_untracked() {
+                                    Some(id) => ws.selection.set(Selection::Route(id)),
+                                    None => ws.selection.set(Selection::None),
+                                }
+                                editing.set(None);
+                            }
+                            "ws_edit_run" => {
+                                picks.set(Vec::new());
+                                ws.pick_cursor.set(None);
+                                ws.tool.set(Tool::Select);
+                                ws.editing_run.set(None);
                             }
                             "ws_remove_route" => ws.selection.set(Selection::None),
                             "ws_calibrate_drawing" => {
@@ -536,6 +572,20 @@ pub fn App() -> impl IntoView {
         let p = picks.get_untracked();
         if !in_project() {
             plan_command.run(("trace_plan_route", crate::api::trace_args(&p)));
+        } else if let Some(id) = ws.editing_run.get_untracked() {
+            invoke_ws(
+                "ws_edit_run",
+                crate::api::ws_edit_run_args(&id, &p),
+                plan_error,
+                true,
+            );
+        } else if let Some(id) = editing.get_untracked() {
+            invoke_ws(
+                "ws_edit_route",
+                crate::api::ws_edit_route_args(&id, &p),
+                plan_error,
+                true,
+            );
         } else if let Some(id) = planned.get_untracked() {
             invoke_ws(
                 "ws_trace_planned",
@@ -661,13 +711,75 @@ pub fn App() -> impl IntoView {
         ws_error.set(None);
         plan_error.set(None);
         picks.set(Vec::new());
+        ws.pick_cursor.set(None);
+        editing.set(None);
+        ws.editing_run.set(None);
         planned.set(Some(id));
         ws.tool.set(Tool::Route);
         section.set(Section::Drawings);
     });
+    // Edit a traced route: its saved picks load in the Route tool.
+    let on_edit_route = Callback::new(move |id: String| {
+        let saved = wst.with_untracked(|w| {
+            w.as_ref()
+                .and_then(|w| w.plan.as_ref())
+                .and_then(|p| p.traced.iter().find(|t| t.route_id == id))
+                .map(|t| t.picks.clone())
+        });
+        match saved {
+            Some(p) if p.len() >= 2 => {
+                ws_error.set(None);
+                plan_error.set(None);
+                planned.set(None);
+                ws.editing_run.set(None);
+                picks.set(p);
+                ws.pick_cursor.set(None);
+                editing.set(Some(id.clone()));
+                ws.selection.set(Selection::Route(id));
+                ws.tool.set(Tool::Route);
+                section.set(Section::Drawings);
+            }
+            _ => ws_error.set(Some(format!(
+                "Le trac\u{e9} de {id} n'est pas sur le dessin ouvert : rien \u{e0} modifier."
+            ))),
+        }
+    });
+    // Leaving the Route tool (Escape, another tool) ends an edit: a later
+    // trace must never re-trace the route that was being edited.
+    Effect::new(move |_| {
+        if ws.tool.get() != Tool::Route {
+            if editing.get_untracked().is_some() {
+                editing.set(None);
+            }
+            if ws.editing_run.get_untracked().is_some() {
+                ws.editing_run.set(None);
+            }
+        }
+    });
+    // Edit a shared run: its picks load in the Route tool; Terminer saves
+    // and every cable on it is re-measured.
+    let on_edit_run = Callback::new(move |id: String| {
+        let saved = ws
+            .runs
+            .with_untracked(|r| r.iter().find(|x| x.run_id == id).map(|x| x.picks.clone()));
+        if let Some(p) = saved {
+            run_error.set(None);
+            plan_error.set(None);
+            planned.set(None);
+            editing.set(None);
+            picks.set(p);
+            ws.pick_cursor.set(None);
+            ws.editing_run.set(Some(id));
+            ws.tool.set(Tool::Route);
+            section.set(Section::Drawings);
+        }
+    });
     let on_cancel_trace = Callback::new(move |()| {
         planned.set(None);
+        editing.set(None);
+        ws.editing_run.set(None);
         picks.set(Vec::new());
+        ws.pick_cursor.set(None);
         ws.tool.set(Tool::Select);
     });
     let calibrate_ctl = crate::workspace::CalibrateCtl {
@@ -732,6 +844,30 @@ pub fn App() -> impl IntoView {
         planned,
         on_trace_planned,
         on_cancel_trace,
+        editing,
+        on_edit_route,
+        traced: traced_picks,
+        runs: ws.runs,
+        editing_run: ws.editing_run,
+        units: ws.units,
+        run_error,
+        on_edit_run,
+        on_create_run: Callback::new(move |(id, upto, name): (String, usize, String)| {
+            invoke_ws(
+                "ws_create_run",
+                crate::api::ws_create_run_args(&id, upto, &name),
+                run_error,
+                true,
+            )
+        }),
+        on_remove_run: Callback::new(move |id: String| {
+            invoke_ws(
+                "ws_remove_run",
+                crate::api::ws_remove_run_args(&id),
+                run_error,
+                true,
+            )
+        }),
         sheet_path,
         sheet_preview,
         sheet_error,
@@ -825,7 +961,7 @@ pub fn App() -> impl IntoView {
         .into_any();
         let thumb = view! { <PlanThumb plan=p.plan.clone() /> }.into_any();
         let tools = view! {
-            <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents
+            <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents snaps=p.plan.snaps.clone()
                 layers=p.plan.layers.clone() on_finish=on_finish section=section
                 calibrate=wst.with_untracked(Option::is_some).then_some(calibrate_ctl) />
         }

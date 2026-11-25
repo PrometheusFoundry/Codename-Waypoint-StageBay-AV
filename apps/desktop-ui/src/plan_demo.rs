@@ -109,6 +109,7 @@ pub fn traced_paths(traced: &[TracedRoute]) -> Vec<TracedPathDto> {
         .map(|t| TracedPathDto {
             route_id: t.route.id.clone(),
             points: t.polyline.iter().map(|p| [p.x, p.y]).collect(),
+            picks: Vec::new(),
         })
         .collect()
 }
