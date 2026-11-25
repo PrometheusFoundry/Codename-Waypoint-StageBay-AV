@@ -741,6 +741,43 @@ pub struct WorkspaceStateDto {
     /// The project's cable library (spec §8).
     #[serde(default)]
     pub library: Vec<CableTypeDto>,
+    /// The applied pull sheet's lines with their original values.
+    #[serde(default)]
+    pub sheet_lines: Vec<SheetLineDto>,
+    /// Pull sheet against routes (spec §9); read-only findings.
+    #[serde(default)]
+    pub reconciliation: Vec<ReconFindingDto>,
+}
+
+/// A pull sheet line exactly as the sheet wrote it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetLineDto {
+    pub cable_id: String,
+    pub sheet_row: u32,
+    pub description: String,
+    pub quantity: String,
+    pub from: String,
+    pub to: String,
+    pub cable_type: String,
+    pub length: String,
+    pub event: String,
+    pub room: String,
+    pub system: String,
+    pub notes: String,
+}
+
+/// One reconciliation finding. `code`: SHEET_ITEM_NO_ROUTE,
+/// ROUTE_NO_SHEET_REF, CABLE_TYPE_MISMATCH, QUANTITY_MISMATCH,
+/// QUANTITY_UNREADABLE, MISSING_ENDPOINT, DUPLICATE_RECORD,
+/// UNRESOLVED_ASSIGNMENT.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReconFindingDto {
+    pub code: String,
+    /// The sheet item it concerns, if any.
+    pub cable_id: Option<String>,
+    /// The routes it concerns.
+    pub route_ids: Vec<String>,
+    pub message: String,
 }
 
 /// A cable type of the project library, as the UI shows it.
@@ -950,7 +987,7 @@ pub struct ExportResultDto {
 // --- Pull sheet import (staged: preview, then apply or cancel) ---
 
 /// 0-based column index of each field.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColumnMappingDto {
     pub cable_id: u32,
     pub from: u32,
@@ -958,6 +995,16 @@ pub struct ColumnMappingDto {
     pub cable_type: Option<u32>,
     pub length: Option<u32>,
     pub notes: Option<u32>,
+    #[serde(default)]
+    pub description: Option<u32>,
+    #[serde(default)]
+    pub quantity: Option<u32>,
+    #[serde(default)]
+    pub event: Option<u32>,
+    #[serde(default)]
+    pub room: Option<u32>,
+    #[serde(default)]
+    pub system: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -982,4 +1029,8 @@ pub struct PullSheetPreviewDto {
     /// Traced cables whose id is not on the new sheet: they are kept.
     pub traced_not_in_sheet: Vec<String>,
     pub unchanged: bool,
+    /// Changed or removed lines that already have a route: the route, its
+    /// cable type and notes are kept; only the sheet values change.
+    #[serde(default)]
+    pub traced_changed: Vec<String>,
 }

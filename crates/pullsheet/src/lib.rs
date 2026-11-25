@@ -17,7 +17,7 @@
 use sha2::{Digest, Sha256};
 
 /// Version of the header alias table below.
-pub const MAPPING_RULES_VERSION: &str = "PS-MAP-2026-11-20";
+pub const MAPPING_RULES_VERSION: &str = "PS-MAP-2026-11-25";
 
 /// Largest sheet accepted (rows after the header).
 pub const MAX_ROWS: usize = 20_000;
@@ -64,10 +64,15 @@ pub struct ColumnMapping {
     pub cable_type: Option<usize>,
     pub length: Option<usize>,
     pub notes: Option<usize>,
+    pub description: Option<usize>,
+    pub quantity: Option<usize>,
+    pub event: Option<usize>,
+    pub room: Option<usize>,
+    pub system: Option<usize>,
 }
 
 /// One planned cable line from the sheet.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SheetRow {
     /// 1-based line number in the file (header = 1).
     pub row: usize,
@@ -78,6 +83,13 @@ pub struct SheetRow {
     /// The sheet's length cell, verbatim. Evidence only, never calculated.
     pub length_raw: String,
     pub notes: String,
+    /// Optional columns, verbatim (spec §9). The quantity stays text here;
+    /// reconciliation reads it and reports a cell that is not a count.
+    pub description: String,
+    pub quantity_raw: String,
+    pub event: String,
+    pub room: String,
+    pub system: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +124,13 @@ const CABLE_ID: &[&str] = &[
     "cable number",
     "cable #",
     "# cable",
+    "item number",
+    "item no",
+    "item #",
+    "no item",
+    "n item",
+    "numero d item",
+    "item",
     "cable",
     "id",
     "tag",
@@ -162,6 +181,12 @@ const NOTES: &[&str] = &[
     "comments",
     "comment",
 ];
+
+const DESCRIPTION: &[&str] = &["description", "designation", "libelle", "desc"];
+const QUANTITY: &[&str] = &["quantite", "qte", "qty", "quantity", "nombre", "nb"];
+const EVENT: &[&str] = &["evenement", "event", "evt"];
+const ROOM: &[&str] = &["salle", "room", "local", "piece"];
+const SYSTEM: &[&str] = &["systeme", "system", "sys"];
 
 /// Lower-case, accents removed, punctuation other than `#` turned into
 /// spaces, spaces collapsed. `N° câble` -> `n cable`.
@@ -216,6 +241,11 @@ pub fn auto_mapping(headers: &[String]) -> Result<ColumnMapping, PullSheetError>
     let to = pick(TO);
     let length = pick(LENGTH);
     let notes = pick(NOTES);
+    let description = pick(DESCRIPTION);
+    let quantity = pick(QUANTITY);
+    let event = pick(EVENT);
+    let room = pick(ROOM);
+    let system = pick(SYSTEM);
     let cable_id = pick(CABLE_ID);
     let mut missing = Vec::new();
     if cable_id.is_none() {
@@ -235,6 +265,11 @@ pub fn auto_mapping(headers: &[String]) -> Result<ColumnMapping, PullSheetError>
             cable_type,
             length,
             notes,
+            description,
+            quantity,
+            event,
+            room,
+            system,
         }),
         _ => Err(PullSheetError::MissingColumns(missing)),
     }
@@ -386,6 +421,11 @@ pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet,
                 m.cable_type,
                 m.length,
                 m.notes,
+                m.description,
+                m.quantity,
+                m.event,
+                m.room,
+                m.system,
             ];
             if let Some(bad) = all.iter().flatten().find(|i| **i >= width) {
                 return Err(PullSheetError::BadMapping(format!(
@@ -443,6 +483,11 @@ pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet,
             cable_type: get(mapping.cable_type),
             length_raw: get(mapping.length),
             notes: get(mapping.notes),
+            description: get(mapping.description),
+            quantity_raw: get(mapping.quantity),
+            event: get(mapping.event),
+            room: get(mapping.room),
+            system: get(mapping.system),
         });
     }
     let digest = Sha256::digest(bytes);
@@ -460,6 +505,8 @@ pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet,
 }
 
 /// Change of one cable line between the current sheet and a new one.
+// A diff is a short list built once per preview: boxing buys nothing.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LineChange {
     Added(SheetRow),
@@ -475,6 +522,11 @@ pub fn diff(current: &[SheetRow], new: &[SheetRow]) -> Vec<LineChange> {
             && a.cable_type == b.cable_type
             && a.length_raw == b.length_raw
             && a.notes == b.notes
+            && a.description == b.description
+            && a.quantity_raw == b.quantity_raw
+            && a.event == b.event
+            && a.room == b.room
+            && a.system == b.system
     };
     let mut out = Vec::new();
     for n in new {

@@ -24,7 +24,8 @@ fn maps_french_headers_and_keeps_rows_as_text() {
             to: 2,
             cable_type: Some(3),
             length: Some(4),
-            notes: Some(5)
+            notes: Some(5),
+            ..Default::default()
         }
     );
     let ids: Vec<_> = s.rows.iter().map(|r| r.cable_id.as_str()).collect();
@@ -114,8 +115,7 @@ fn diff_by_cable_id() {
         from: "A".into(),
         to: "B".into(),
         cable_type: String::new(),
-        length_raw: String::new(),
-        notes: String::new(),
+        ..Default::default()
     });
     let d = diff(&a, &b);
     assert_eq!(d.len(), 3);
@@ -123,4 +123,46 @@ fn diff_by_cable_id() {
     assert!(matches!(&d[1], LineChange::Added(r) if r.cable_id == "NEW"));
     assert!(matches!(&d[2], LineChange::Removed(r) if r.cable_id == "XLR-002"));
     assert!(diff(&a, &a).is_empty());
+}
+
+#[test]
+fn optional_columns_are_mapped_and_kept_verbatim() {
+    let csv = "Item #;Désignation;Qté;De;À;Type;Événement;Salle;Système;Notes\n\
+               1;Micro pupitre;2;FOH;Scène;XLR3;Gala;517A;Audio;\n\
+               2;Vidéo;deux;FOH;PJ;SDI;Gala;517A;Vidéo;x\n";
+    let s = parse(csv.as_bytes(), None).unwrap();
+    let m = &s.mapping;
+    assert_eq!(
+        (
+            m.cable_id,
+            m.description,
+            m.quantity,
+            m.from,
+            m.to,
+            m.cable_type
+        ),
+        (0, Some(1), Some(2), 3, 4, Some(5))
+    );
+    assert_eq!(
+        (m.event, m.room, m.system, m.notes),
+        (Some(6), Some(7), Some(8), Some(9))
+    );
+    let r = &s.rows[1];
+    assert_eq!(
+        (
+            r.description.as_str(),
+            r.quantity_raw.as_str(),
+            r.event.as_str(),
+            r.room.as_str(),
+            r.system.as_str()
+        ),
+        ("Vidéo", "deux", "Gala", "517A", "Vidéo")
+    );
+    // A change in an optional column is a change of the line.
+    let mut b = s.rows.clone();
+    b[0].quantity_raw = "3".into();
+    assert!(matches!(
+        &diff(&s.rows, &b)[..],
+        [LineChange::Changed { .. }]
+    ));
 }

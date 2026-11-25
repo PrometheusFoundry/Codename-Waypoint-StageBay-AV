@@ -91,15 +91,101 @@ pub fn TakeoffSection(
     units: Signal<UnitMode>,
     selected: Signal<Option<String>>,
     on_select: Callback<String>,
+    /// Saved project: the pull sheet reconciliation panel.
+    #[prop(default = None)]
+    project: Option<ProjectCtl>,
 ) -> impl IntoView {
     let n = entries.len();
+    let ids: Vec<String> = entries.iter().map(|e| e.route_id.clone()).collect();
     view! {
         <div class="page" data-testid="section-takeoff">
             <div class="page-head"><h2>"Takeoff"</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
+            {project.map(|ctl| view! { <ReconciliationPanel findings=ctl.reconciliation ids=ids on_select=on_select /> })}
             <div class="table-page" data-testid="takeoff-full">
                 <TakeoffTable entries=entries units=units on_select=on_select selected=selected />
             </div>
         </div>
+    }
+}
+
+/// Label of a reconciliation finding code.
+pub fn recon_label(code: &str) -> &'static str {
+    match code {
+        "SHEET_ITEM_NO_ROUTE" => "Lignes de la feuille sans parcours",
+        "ROUTE_NO_SHEET_REF" => "Parcours sans ligne de feuille",
+        "CABLE_TYPE_MISMATCH" => "Types de c\u{e2}ble diff\u{e9}rents",
+        "QUANTITY_MISMATCH" => "Quantit\u{e9}s diff\u{e9}rentes",
+        "QUANTITY_UNREADABLE" => "Quantit\u{e9}s illisibles",
+        "MISSING_ENDPOINT" => "Origine ou destination manquante",
+        "DUPLICATE_RECORD" => "Doublons possibles",
+        "UNRESOLVED_ASSIGNMENT" => "Types de c\u{e2}ble non r\u{e9}solus",
+        _ => "Autres",
+    }
+}
+
+const RECON_ORDER: [&str; 8] = [
+    "SHEET_ITEM_NO_ROUTE",
+    "ROUTE_NO_SHEET_REF",
+    "UNRESOLVED_ASSIGNMENT",
+    "CABLE_TYPE_MISMATCH",
+    "QUANTITY_MISMATCH",
+    "QUANTITY_UNREADABLE",
+    "MISSING_ENDPOINT",
+    "DUPLICATE_RECORD",
+];
+
+/// "Rapprochement" panel: the pull sheet against the routes, grouped by
+/// kind. Read-only: clicking an id selects that cable.
+#[component]
+pub fn ReconciliationPanel(
+    findings: RwSignal<Vec<cablepath_app_dto::ReconFindingDto>>,
+    /// Cable ids present in the takeoff (only those can be selected).
+    ids: Vec<String>,
+    on_select: Callback<String>,
+) -> impl IntoView {
+    let ids = StoredValue::new(ids);
+    let body = move || {
+        let all = findings.get();
+        if all.is_empty() {
+            return view! { <p class="chip ok" data-testid="recon-clean">"Feuille et parcours concordent : rien \u{e0} signaler"</p> }.into_any();
+        }
+        RECON_ORDER
+            .iter()
+            .map(|code| {
+                let group: Vec<_> = all.iter().filter(|f| f.code == *code).cloned().collect();
+                (!group.is_empty()).then(|| {
+                    let n = group.len();
+                    let items = group
+                        .into_iter()
+                        .map(|f| {
+                            let target = f.cable_id.clone().or_else(|| f.route_ids.first().cloned());
+                            let link = target.filter(|t| ids.with_value(|i| i.contains(t))).map(|t| {
+                                let shown = t.clone();
+                                view! { <button type="button" class="btn compact mono" data-testid="recon-go"
+                                    on:click=move |_| on_select.run(t.clone())>{shown}</button> }
+                            });
+                            view! { <li data-testid="recon-item" data-code=f.code.clone()>{link}<span>{f.message.clone()}</span></li> }
+                        })
+                        .collect_view();
+                    view! {
+                        <details class="recon-group" data-testid="recon-group" data-code=*code>
+                            <summary>{format!("{} ({n})", recon_label(code))}</summary>
+                            <ul class="recon-list">{items}</ul>
+                        </details>
+                    }
+                })
+            })
+            .collect_view()
+            .into_any()
+    };
+    let count = move || findings.with(Vec::len);
+    view! {
+        <section class="card recon" data-testid="recon" aria-label="Rapprochement feuille de tirage">
+            <h3>{icons::alert_triangle()}"Rapprochement feuille de tirage"
+                <span class="chip mini" data-testid="recon-count">{count}</span></h3>
+            <p class="muted small">"Compare la feuille appliqu\u{e9}e aux parcours. Rien n'est modifi\u{e9} automatiquement."</p>
+            {body}
+        </section>
     }
 }
 

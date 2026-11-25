@@ -479,6 +479,7 @@ fn pull_sheet_review_shows_mapping_issues_and_the_kept_cables() {
             cable_type: Some(3),
             length: Some(4),
             notes: None,
+            ..Default::default()
         },
         auto_mapped: true,
         row_count: 12,
@@ -491,6 +492,7 @@ fn pull_sheet_review_shows_mapping_issues_and_the_kept_cables() {
         changed: vec!["C-2".into()],
         traced_not_in_sheet: vec!["R-7".into()],
         unchanged: false,
+        traced_changed: vec![],
     };
     let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
     on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {}) /> }

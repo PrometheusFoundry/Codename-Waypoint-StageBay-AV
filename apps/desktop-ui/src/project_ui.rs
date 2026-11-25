@@ -83,6 +83,10 @@ pub struct ProjectCtl {
     pub on_clear_scale: Callback<()>,
     /// Cable library (spec §8).
     pub library: crate::library_ui::LibraryCtl,
+    /// The applied pull sheet's lines, as written (spec §9).
+    pub sheet_lines: RwSignal<Vec<cablepath_app_dto::SheetLineDto>>,
+    /// Pull sheet against routes (read-only findings).
+    pub reconciliation: RwSignal<Vec<cablepath_app_dto::ReconFindingDto>>,
 }
 
 impl ProjectCtl {
@@ -133,6 +137,8 @@ impl ProjectCtl {
             on_confirm_units: Callback::new(|_: String| {}),
             on_clear_scale: Callback::new(|_: ()| {}),
             library: crate::library_ui::LibraryCtl::inert(open),
+            sheet_lines: RwSignal::new(Vec::new()),
+            reconciliation: RwSignal::new(Vec::new()),
         }
     }
 }
@@ -960,6 +966,11 @@ pub fn PullSheetReview(
         ("Type de c\u{e2}ble", m.cable_type),
         ("Longueur (preuve)", m.length),
         ("Notes", m.notes),
+        ("Description", m.description),
+        ("Quantit\u{e9}", m.quantity),
+        ("\u{c9}v\u{e9}nement", m.event),
+        ("Salle", m.room),
+        ("Syst\u{e8}me", m.system),
     ];
     let rows = fields
         .into_iter()
@@ -1019,6 +1030,12 @@ pub fn PullSheetReview(
         "ok",
         "sheet-kept",
     );
+    let traced_changed = list(
+        "D\u{e9}j\u{e0} trac\u{e9}s : parcours, type et notes conserv\u{e9}s, seules les valeurs de la feuille changent",
+        preview.traced_changed.clone(),
+        "warn",
+        "sheet-traced-changed",
+    );
     let unchanged = preview.unchanged.then(|| {
         view! { <p class="chip ok" data-testid="sheet-unchanged">"Identique \u{e0} la feuille appliqu\u{e9}e : aucun changement"</p> }
     });
@@ -1040,7 +1057,7 @@ pub fn PullSheetReview(
                 </table>
             </div>
             {issues}
-            {added}{changed}{removed}{kept}
+            {added}{changed}{removed}{traced_changed}{kept}
             <div class="plan-bar">
                 <button type="button" class="btn primary" data-testid="sheet-apply"
                     disabled=move || busy.get() on:click=move |_| on_apply.run(())>"Appliquer"</button>

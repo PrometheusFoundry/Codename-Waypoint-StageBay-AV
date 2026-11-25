@@ -16,7 +16,8 @@
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_app_dto::{
-    CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto,
+    CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
+    SheetLineDto,
 };
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
@@ -161,6 +162,11 @@ fn mapping_dto(m: &ColumnMapping) -> ColumnMappingDto {
         cable_type: m.cable_type.map(u),
         length: m.length.map(u),
         notes: m.notes.map(u),
+        description: m.description.map(u),
+        quantity: m.quantity.map(u),
+        event: m.event.map(u),
+        room: m.room.map(u),
+        system: m.system.map(u),
     }
 }
 
@@ -173,6 +179,11 @@ fn mapping_from_dto(m: &ColumnMappingDto) -> ColumnMapping {
         cable_type: m.cable_type.map(u),
         length: m.length.map(u),
         notes: m.notes.map(u),
+        description: m.description.map(u),
+        quantity: m.quantity.map(u),
+        event: m.event.map(u),
+        room: m.room.map(u),
+        system: m.system.map(u),
     }
 }
 
@@ -499,7 +510,48 @@ impl ProjectWorkspace {
             library: self
                 .library
                 .dtos(self.inventory.applied(), &self.route_types()),
+            sheet_lines: self.planned.iter().map(sheet_line).collect(),
+            reconciliation: self.reconciliation(),
         })
+    }
+
+    /// The pull sheet against the routes (spec §9). Read-only.
+    pub fn reconciliation(&self) -> Vec<ReconFindingDto> {
+        let traced = self
+            .plan
+            .as_ref()
+            .map(|p| p.list_routes())
+            .unwrap_or_default();
+        let results = self
+            .plan
+            .as_ref()
+            .map(|p| p.calculate_all())
+            .unwrap_or_default();
+        let mut routes: Vec<crate::reconcile::RouteFacts> = traced
+            .iter()
+            .enumerate()
+            .map(|(i, t)| crate::reconcile::RouteFacts {
+                route_id: t.route_id.clone(),
+                traced: true,
+                cable_type: t.cable_type.clone(),
+                catalog_missing: results.get(i).is_some_and(|r| {
+                    r.findings
+                        .iter()
+                        .any(|f| f.code == cablepath_domain::codes::STOCK_CATALOG_MISSING)
+                }),
+            })
+            .collect();
+        routes.extend(
+            self.unrestored
+                .iter()
+                .map(|(r, _)| crate::reconcile::RouteFacts {
+                    route_id: r.route_id.clone(),
+                    traced: false,
+                    cable_type: r.cable_type.clone(),
+                    catalog_missing: false,
+                }),
+        );
+        crate::reconcile::reconcile(&self.planned, &routes, self.pullsheet_source_id.is_some())
     }
 
     /// The project's measurement settings.
@@ -1214,12 +1266,33 @@ impl ProjectWorkspace {
                 cable_type: p.cable_type.clone(),
                 length_raw: p.length_raw.clone(),
                 notes: p.notes.clone(),
+                description: p.description.clone(),
+                quantity_raw: p.quantity_raw.clone(),
+                event: p.event.clone(),
+                room: p.room.clone(),
+                system: p.system.clone(),
             })
             .collect();
         let changes = cablepath_pullsheet::diff(&current, &sheet.rows);
         let ids = |f: fn(&LineChange) -> Option<&str>| -> Vec<String> {
             changes.iter().filter_map(f).map(str::to_string).collect()
         };
+        let has_route = |id: &str| {
+            self.plan
+                .as_ref()
+                .is_some_and(|p| p.list_routes().iter().any(|r| r.route_id == id))
+                || self.unrestored.iter().any(|(r, _)| r.route_id == id)
+        };
+        let traced_changed: Vec<String> = changes
+            .iter()
+            .filter_map(|c| match c {
+                LineChange::Changed { after, .. } => Some(after.cable_id.as_str()),
+                LineChange::Removed(r) => Some(r.cable_id.as_str()),
+                LineChange::Added(_) => None,
+            })
+            .filter(|id| has_route(id))
+            .map(str::to_string)
+            .collect();
         let traced_not_in_sheet = self
             .plan
             .as_ref()
@@ -1262,6 +1335,7 @@ impl ProjectWorkspace {
             }),
             traced_not_in_sheet,
             unchanged: changes.is_empty(),
+            traced_changed,
         };
         self.pending_sheet = Some(PendingSheet {
             path: path.to_path_buf(),
@@ -1301,6 +1375,11 @@ impl ProjectWorkspace {
                 length_raw: r.length_raw.clone(),
                 notes: r.notes.clone(),
                 sheet_row: r.row as i64,
+                description: r.description.clone(),
+                quantity_raw: r.quantity_raw.clone(),
+                event: r.event.clone(),
+                room: r.room.clone(),
+                system: r.system.clone(),
             })
             .collect();
         self.pullsheet_source_id = Some(reg.source.id);
@@ -1460,4 +1539,21 @@ fn read_library_file(path: &Path) -> Result<Vec<u8>, AppError> {
         )));
     }
     std::fs::read(path).map_err(|e| lib_err(&format!("lecture impossible (détail : {e})")))
+}
+
+fn sheet_line(p: &PlannedRecord) -> SheetLineDto {
+    SheetLineDto {
+        cable_id: p.cable_id.clone(),
+        sheet_row: p.sheet_row.max(0) as u32,
+        description: p.description.clone(),
+        quantity: p.quantity_raw.clone(),
+        from: p.from.clone(),
+        to: p.to.clone(),
+        cable_type: p.cable_type.clone(),
+        length: p.length_raw.clone(),
+        event: p.event.clone(),
+        room: p.room.clone(),
+        system: p.system.clone(),
+        notes: p.notes.clone(),
+    }
 }
