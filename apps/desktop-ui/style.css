@@ -662,3 +662,5 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .lib-table .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; border: 1px solid var(--line); }
 .lib-table tr.archived { opacity: .55; }
 .lib-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.lib-files .field[type="text"] { flex: 1 1 22rem; width: auto; }
+.lib-review { display: flex; flex-direction: column; gap: var(--s2); }

@@ -185,11 +185,29 @@ pub fn SettingsSection(
     #[prop(default = None)]
     project: Option<ProjectCtl>,
 ) -> impl IntoView {
+    // Slack rules are per cable type: the library's active types first,
+    // then the inventory families no type shadows.
     let families = Signal::derive(move || {
-        stock
+        let mut names: Vec<String> = stock
+            .map(|c| {
+                c.library.with(|l| {
+                    l.iter()
+                        .filter(|t| !t.archived)
+                        .map(|t| t.name.clone())
+                        .collect()
+                })
+            })
+            .unwrap_or_default();
+        let inventory = stock
             .and_then(|c| c.status.get())
             .map(|s| s.families.into_iter().map(|f| f.name).collect::<Vec<_>>())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        for f in inventory {
+            if !names.iter().any(|n| n.eq_ignore_ascii_case(&f)) {
+                names.push(f);
+            }
+        }
+        names
     });
     let concept_row = |label: &'static str, hint: &'static str| {
         view! {

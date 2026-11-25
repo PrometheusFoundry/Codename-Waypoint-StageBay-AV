@@ -5,7 +5,9 @@
 
 use crate::format::{UnitMode, format_length};
 use crate::icons;
-use cablepath_app_dto::{CableTypeDto, CableTypeInputDto};
+use cablepath_app_dto::{
+    CableTypeDto, CableTypeInputDto, LibraryExportDto, LibraryPreviewDto, SlackPolicyDto,
+};
 use leptos::prelude::*;
 
 /// Handles of the library screen, created once by the app.
@@ -26,6 +28,19 @@ pub struct LibraryCtl {
     pub on_update: Callback<(String, CableTypeInputDto)>,
     pub on_duplicate: Callback<String>,
     pub on_archive: Callback<(String, bool)>,
+    /// Slack rules of the project (a type's own rule is keyed by its name).
+    pub slack: Signal<Vec<SlackPolicyDto>>,
+    /// Library file path (import, or company template to save or load).
+    pub file_path: RwSignal<String>,
+    /// Staged import under review (nothing applied yet).
+    pub preview: RwSignal<Option<LibraryPreviewDto>>,
+    /// Last file written, or why not.
+    pub exported: RwSignal<Option<Result<LibraryExportDto, String>>>,
+    pub on_preview: Callback<String>,
+    pub on_apply: Callback<()>,
+    pub on_cancel: Callback<()>,
+    /// `None`: the project's exports folder; `Some(path)`: a template file.
+    pub on_export: Callback<Option<String>>,
 }
 
 impl LibraryCtl {
@@ -43,6 +58,14 @@ impl LibraryCtl {
             on_update: Callback::new(|_: (String, CableTypeInputDto)| {}),
             on_duplicate: Callback::new(|_: String| {}),
             on_archive: Callback::new(|_: (String, bool)| {}),
+            slack: Signal::stored(Vec::new()),
+            file_path: RwSignal::new(String::new()),
+            preview: RwSignal::new(None),
+            exported: RwSignal::new(None),
+            on_preview: Callback::new(|_: String| {}),
+            on_apply: Callback::new(|_: ()| {}),
+            on_cancel: Callback::new(|_: ()| {}),
+            on_export: Callback::new(|_: Option<String>| {}),
         }
     }
 }
@@ -55,6 +78,136 @@ pub fn lengths_text(t: &CableTypeDto, units: UnitMode) -> String {
         .map(|&u| format_length(u, units.compact()))
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// The slack rule a type's cables are calculated with: its own (keyed by
+/// its name), else the default one. `None`: no slack.
+pub fn slack_text(name: &str, slack: &[SlackPolicyDto], units: UnitMode) -> Option<String> {
+    let own = slack.iter().find(|p| p.family.as_deref() == Some(name));
+    let p = own.or_else(|| slack.iter().find(|p| p.family.is_none()))?;
+    let pct = format!("{}", p.percent_bp as f64 / 100.0).replace('.', ",");
+    let mode = units.compact();
+    let text = format!(
+        "{pct} % ({} \u{2013} {})",
+        format_length(p.min_um, mode),
+        format_length(p.max_um, mode)
+    );
+    let approved = p.approved_by.is_some() && p.approved_date.is_some();
+    Some(match (own.is_some(), approved) {
+        (true, true) => text,
+        (false, true) => format!("{text} \u{b7} d\u{e9}faut"),
+        (_, false) => format!("{text} \u{b7} non approuv\u{e9}e"),
+    })
+}
+
+/// Label of an import change.
+pub fn change_label(code: &str) -> &'static str {
+    match code {
+        "added" => "nouveau",
+        "changed" => "modifi\u{e9}",
+        _ => "inchang\u{e9}",
+    }
+}
+
+#[component]
+fn FilesCard(ctl: LibraryCtl) -> impl IntoView {
+    let path_empty = move || ctl.file_path.with(|p| p.trim().is_empty());
+    let exported = move || {
+        ctl.exported.get().map(|r| match r {
+            Ok(e) => view! {
+                <p class="chip ok" role="status" data-testid="lib-export-result">
+                    {format!("{} type(s) \u{e9}crit(s) : {}", e.type_count, e.path)}
+                </p>
+            }
+            .into_any(),
+            Err(e) => {
+                view! { <p role="alert" class="blockers" data-testid="lib-export-result">{e}</p> }
+                    .into_any()
+            }
+        })
+    };
+    let review = move || {
+        ctl.preview.get().map(|p| {
+            let can = p.can_apply();
+            let count = |c: &str| p.rows.iter().filter(|r| r.change == c).count();
+            let summary = if p.errors.is_empty() {
+                format!(
+                    "{} nouveau(x) \u{b7} {} modifi\u{e9}(s) \u{b7} {} inchang\u{e9}(s) \u{b7} {} gard\u{e9}(s) tel(s) quel(s)",
+                    count("added"),
+                    count("changed"),
+                    count("unchanged"),
+                    p.kept.len()
+                )
+            } else {
+                format!("{} erreur(s) : rien ne peut \u{ea}tre appliqu\u{e9}", p.errors.len())
+            };
+            let rows = p
+                .rows
+                .iter()
+                .map(|r| {
+                    view! {
+                        <tr data-testid="lib-review-row" data-change=r.change.clone()>
+                            <td class="mono">{r.line}</td>
+                            <td class="mono">{r.type_id.clone()}</td>
+                            <td>{r.name.clone()}</td>
+                            <td><span class="chip mini">{change_label(&r.change)}</span></td>
+                            <td class="small">{r.fields.join(", ")}</td>
+                        </tr>
+                    }
+                })
+                .collect_view();
+            let errors = (!p.errors.is_empty()).then(|| {
+                let items = p.errors.iter().map(|e| view! { <li>{e.clone()}</li> }).collect_view();
+                view! { <ul role="alert" class="blockers" data-testid="lib-import-errors">{items}</ul> }
+            });
+            let kept = (!p.kept.is_empty()).then(|| {
+                view! { <p class="muted small" data-testid="lib-kept">{format!("Gard\u{e9}s tels quels (absents du fichier) : {}", p.kept.join(", "))}</p> }
+            });
+            view! {
+                <div class="lib-review" data-testid="lib-review">
+                    <p><strong>{p.file_name.clone()}</strong>" \u{b7} "<span data-testid="lib-review-summary">{summary}</span></p>
+                    {errors}
+                    {(!p.rows.is_empty()).then(|| view! {
+                        <table class="table">
+                            <thead><tr><th>"Ligne"</th><th>"ID"</th><th>"Nom"</th><th>"Changement"</th><th>"Champs"</th></tr></thead>
+                            <tbody>{rows}</tbody>
+                        </table>
+                    })}
+                    {kept}
+                    <div class="plan-bar">
+                        <button type="button" class="btn primary" data-testid="lib-import-apply"
+                            disabled=move || ctl.busy.get() || !can
+                            on:click=move |_| ctl.on_apply.run(())>{icons::check()}"Appliquer"</button>
+                        <button type="button" class="btn" data-testid="lib-import-cancel"
+                            on:click=move |_| ctl.on_cancel.run(())>"Annuler"</button>
+                    </div>
+                </div>
+            }
+        })
+    };
+    view! {
+        <section class="card lib-files" data-testid="lib-files" aria-label="Fichiers de biblioth\u{e8}que">
+            <h3>"Importer, exporter, mod\u{e8}les"</h3>
+            <p class="muted small">"Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais."</p>
+            <div class="plan-bar lib-filters">
+                <input class="field mono" type="text" data-testid="lib-file-path" aria-label="Fichier de biblioth\u{e8}que"
+                    placeholder="C:\\Mod\u{e8}les\\bibliotheque-tknl.csv"
+                    prop:value=move || ctl.file_path.get()
+                    on:input=move |ev| ctl.file_path.set(event_target_value(&ev)) />
+                <button type="button" class="btn" data-testid="lib-import-preview"
+                    disabled=move || ctl.busy.get() || path_empty()
+                    on:click=move |_| ctl.on_preview.run(ctl.file_path.get_untracked())>{icons::upload()}"Charger / importer"</button>
+                <button type="button" class="btn" data-testid="lib-save-template"
+                    disabled=move || ctl.busy.get() || path_empty() || ctl.types.with(Vec::is_empty)
+                    on:click=move |_| ctl.on_export.run(Some(ctl.file_path.get_untracked()))>"Enregistrer comme mod\u{e8}le"</button>
+                <button type="button" class="btn" data-testid="lib-export"
+                    disabled=move || ctl.busy.get() || ctl.types.with(Vec::is_empty)
+                    on:click=move |_| ctl.on_export.run(None)>"Exporter (dossier du projet)"</button>
+            </div>
+            {exported}
+            {review}
+        </section>
+    }
 }
 
 /// Does `t` match the search text (name, id, category, connector,
@@ -245,7 +398,7 @@ pub fn LibrarySection(
         });
         if list.is_empty() {
             return view! {
-                <tr><td colspan="9" class="muted" data-testid="lib-empty">
+                <tr><td colspan="10" class="muted" data-testid="lib-empty">
                     {if ctl.types.with(Vec::is_empty) { "Aucun type de c\u{e2}ble : cr\u{e9}ez le premier." } else { "Aucun type ne correspond au filtre." }}
                 </td></tr>
             }
@@ -280,6 +433,7 @@ pub fn LibrarySection(
                         <td class="mono" data-testid="lib-lengths-cell"
                             title=t.catalog_revision.clone().unwrap_or_else(|| "aucune longueur : c\u{e2}ble NON R\u{c9}SOLU".into())>
                             {lengths}<div class="muted small">{source}</div></td>
+                        <td class="small" data-testid="lib-slack-cell">{slack_text(&t.name, &ctl.slack.get(), units).unwrap_or_else(|| "\u{2014}".into())}</td>
                         <td class="mono">{t.routes}</td>
                         <td class="mono">{format!("r{}", t.revision)}</td>
                         <td><div class="lib-actions">
@@ -307,6 +461,7 @@ pub fn LibrarySection(
             </div>
             <p class="muted small">"Enregistr\u{e9}e dans le projet. Le type choisi pour un c\u{e2}ble fixe ses longueurs standard ; chaque modification cr\u{e9}e une r\u{e9}vision, not\u{e9}e dans le r\u{e9}sultat du c\u{e2}ble."</p>
             {move || ctl.form.get().map(|editing| view! { <TypeForm ctl=ctl editing=editing /> })}
+            <FilesCard ctl=ctl />
             <div class="plan-bar lib-filters">
                 <input class="field" type="search" data-testid="lib-search" aria-label="Rechercher un type"
                     placeholder="Rechercher (nom, cat\u{e9}gorie, connecteur, r\u{e9}f\u{e9}rence)"
@@ -324,7 +479,7 @@ pub fn LibrarySection(
             <table class="table lib-table" data-testid="lib-table">
                 <thead><tr>
                     <th>"ID"</th><th>"Nom"</th><th>"Cat\u{e9}gorie"</th><th>"Connecteur"</th>
-                    <th>"Fabricant \u{b7} r\u{e9}f."</th><th>"Longueurs standard"</th><th>"C\u{e2}bles"</th><th>"R\u{e9}v."</th><th></th>
+                    <th>"Fabricant \u{b7} r\u{e9}f."</th><th>"Longueurs standard"</th><th title="R\u{e8}gle de mou (R\u{e9}glages), par nom de type">"Mou"</th><th>"C\u{e2}bles"</th><th>"R\u{e9}v."</th><th></th>
                 </tr></thead>
                 <tbody>{rows}</tbody>
             </table>

@@ -14,8 +14,10 @@
 //! list (and the exports) as an unresolved line with the reason.
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
-use cablepath_app_dto::CableTypeInputDto;
 use cablepath_app_dto::MeasurementSettingsDto;
+use cablepath_app_dto::{
+    CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto,
+};
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
     ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto, SlackPolicyDto,
@@ -61,6 +63,8 @@ pub struct ProjectWorkspace {
     /// Path of the inventory file last previewed (registered on apply).
     pending_inventory_path: Option<PathBuf>,
     pending_sheet: Option<PendingSheet>,
+    /// A library file read and merged into a copy, waiting for "Appliquer".
+    pending_library: Option<PendingLibrary>,
     inventory: InventoryState,
     slack: SlackSettings,
     planned: Vec<PlannedRecord>,
@@ -82,6 +86,15 @@ fn store_err(e: cablepath_project_store::StoreError) -> AppError {
 }
 
 /// Read a registered source after checking it still matches its SHA-256.
+/// A staged library import: the exact bytes read, the library it was
+/// merged into, and the result.
+struct PendingLibrary {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    before: Vec<cablepath_project_store::CableTypeRecord>,
+    after: CableLibrary,
+}
+
 fn read_registered(store: &ProjectStore, id: &str) -> Result<(String, Vec<u8>), AppError> {
     let (source, path) = store.source_with_path(id).map_err(store_err)?;
     match store.verify_source(id).map_err(store_err)? {
@@ -182,6 +195,7 @@ impl ProjectWorkspace {
             next_route_number: 1,
             pending_inventory_path: None,
             pending_sheet: None,
+            pending_library: None,
             inventory: InventoryState::new(),
             slack: SlackSettings::new(),
             planned: Vec::new(),
@@ -884,8 +898,26 @@ impl ProjectWorkspace {
         type_id: &str,
         input: &CableTypeInputDto,
     ) -> Result<WorkspaceStateDto, AppError> {
-        let old = self.library.update(type_id, input, &self.measurement)?;
         let new = input.name.trim().to_string();
+        // A rename carries the type's own slack rule along; check first so
+        // a refusal changes nothing.
+        let mut slack = self.slack.clone();
+        if let Some(old) = self
+            .library
+            .types()
+            .iter()
+            .find(|t| t.type_id == type_id)
+            .map(|t| t.name.clone())
+        {
+            slack.rename(&old, &new)?;
+        }
+        let old = self.library.update(type_id, input, &self.measurement)?;
+        if slack != self.slack {
+            self.slack = slack;
+            if let Some(plan) = self.plan.as_mut() {
+                plan.set_slack_settings(self.slack.clone());
+            }
+        }
         if old != new {
             if let Some(plan) = self.plan.as_mut() {
                 plan.rename_cable_type(&old, &new);
@@ -915,6 +947,146 @@ impl ProjectWorkspace {
     ) -> Result<WorkspaceStateDto, AppError> {
         self.library.set_archived(type_id, archived)?;
         self.library_changed()
+    }
+
+    /// Read a library file (export or company template) and show what it
+    /// would change. Nothing is applied. A file with any bad row cannot be
+    /// applied: the preview lists every error.
+    pub fn preview_library(&mut self, path: &Path) -> Result<LibraryPreviewDto, AppError> {
+        self.pending_library = None;
+        let bytes = read_library_file(path)?;
+        let file_name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut after = self.library.clone();
+        // Every problem at once: unreadable rows, then what the merge
+        // refuses among the readable ones, in file order.
+        let (rows, errors) = match crate::library_csv::parse(&bytes, &self.measurement) {
+            Err(fatal) => (Vec::new(), fatal),
+            Ok((rows, mut errors)) => match after.import(&rows, &self.measurement) {
+                Ok(outcomes) if errors.is_empty() => (outcomes, errors),
+                Ok(_) => {
+                    crate::library_csv::sort_by_line(&mut errors);
+                    (Vec::new(), errors)
+                }
+                Err(more) => {
+                    errors.extend(more);
+                    crate::library_csv::sort_by_line(&mut errors);
+                    (Vec::new(), errors)
+                }
+            },
+        };
+        let named: Vec<String> = rows.iter().map(|r| r.type_id.clone()).collect();
+        let preview = LibraryPreviewDto {
+            file_name,
+            rows: rows
+                .iter()
+                .map(|o| LibraryImportRowDto {
+                    line: o.line,
+                    type_id: o.type_id.clone(),
+                    name: o.name.clone(),
+                    change: o.change.code().to_string(),
+                    fields: o.fields.clone(),
+                })
+                .collect(),
+            kept: if errors.is_empty() {
+                self.library
+                    .types()
+                    .iter()
+                    .filter(|t| !named.contains(&t.type_id))
+                    .map(|t| format!("{} {}", t.type_id, t.name))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            errors,
+        };
+        if preview.can_apply() {
+            self.pending_library = Some(PendingLibrary {
+                path: path.to_path_buf(),
+                bytes,
+                before: self.library.types().to_vec(),
+                after,
+            });
+        }
+        Ok(preview)
+    }
+
+    /// Apply the staged library file in one step. Refused when the file or
+    /// the project's library changed since the preview. The file is kept in
+    /// the project as a read-only source copy (unless it already is in it).
+    pub fn apply_library(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        let pending = self.pending_library.take().ok_or_else(|| {
+            lib_err("aucun aperçu à appliquer : prévisualisez d'abord un fichier")
+        })?;
+        if read_library_file(&pending.path)? != pending.bytes {
+            return Err(lib_err(
+                "le fichier a changé depuis l'aperçu ; prévisualisez-le à nouveau",
+            ));
+        }
+        if self.library.types() != pending.before.as_slice() {
+            return Err(lib_err(
+                "la bibliothèque a changé depuis l'aperçu ; prévisualisez à nouveau",
+            ));
+        }
+        let inside = std::fs::canonicalize(&pending.path)
+            .ok()
+            .zip(std::fs::canonicalize(&self.dir).ok())
+            .is_some_and(|(f, d)| f.starts_with(d));
+        if !inside {
+            self.store
+                .register_source(&pending.path, SourcePolicy::Copy)
+                .map_err(store_err)?;
+        }
+        // Renames cannot happen here (types are matched by name), so the
+        // routes keep their type names.
+        self.library = pending.after;
+        self.library_changed()
+    }
+
+    pub fn cancel_library(&mut self) {
+        self.pending_library = None;
+    }
+
+    /// Write the library as CSV: to `<project>/exports/` (`dest: None`) or
+    /// to `dest`, a `.csv` path outside the project (a company template).
+    /// Never replaces an existing file.
+    pub fn export_library(
+        &self,
+        dest: Option<&Path>,
+        generated_at: &str,
+    ) -> Result<LibraryExportDto, AppError> {
+        if self.library.types().is_empty() {
+            return Err(AppError::Export(
+                "la bibliothèque est vide : rien à exporter".into(),
+            ));
+        }
+        let csv = crate::library_csv::to_csv(self.library.types(), &self.measurement);
+        let path = match dest {
+            None => self.write_export("bibliotheque", "csv", generated_at, csv.as_bytes())?,
+            Some(p) => {
+                if !p.is_absolute() || !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+                {
+                    return Err(AppError::Export(format!(
+                        "chemin refusé : un fichier .csv avec un chemin absolu est attendu ({})",
+                        p.display()
+                    )));
+                }
+                if !p.parent().is_some_and(Path::is_dir) {
+                    return Err(AppError::Export(format!(
+                        "dossier introuvable : {}",
+                        p.parent().unwrap_or(p).display()
+                    )));
+                }
+                write_new_file(p, csv.as_bytes())?;
+                p.to_path_buf()
+            }
+        };
+        Ok(LibraryExportDto {
+            path: path.to_string_lossy().into_owned(),
+            type_count: self.library.types().len() as u32,
+        })
     }
 
     pub fn set_route_cable_type(
@@ -1140,6 +1312,45 @@ impl ProjectWorkspace {
         self.pending_sheet = None;
     }
 
+    /// Write `bytes` to `<project>/exports/<project>-<kind>-<stamp>.<ext>`,
+    /// at a free name (`-1`, `-2`... when taken): never overwrites.
+    fn write_export(
+        &self,
+        kind: &str,
+        ext: &str,
+        generated_at: &str,
+        bytes: &[u8],
+    ) -> Result<PathBuf, AppError> {
+        let stamp = stamp(generated_at);
+        let safe_name: String = self
+            .name()
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let out_dir = self.dir.join("exports");
+        std::fs::create_dir_all(&out_dir).map_err(export_io)?;
+        let mut n = 0;
+        loop {
+            let name = if n == 0 {
+                format!("{safe_name}-{kind}-{stamp}.{ext}")
+            } else {
+                format!("{safe_name}-{kind}-{stamp}-{n}.{ext}")
+            };
+            let candidate = out_dir.join(name);
+            match write_new_file(&candidate, bytes) {
+                Ok(()) => return Ok(candidate),
+                Err(_) if candidate.exists() && n < 999 => n += 1,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
     /// Write the takeoff to `<project>/exports/`. `generated_at` is the
     /// caller's clock (ISO `YYYY-MM-DDThh:mm:ss...`); the crate reads none.
     /// Every line of the cable list is exported; untraced and unrestored
@@ -1170,48 +1381,7 @@ impl ProjectWorkspace {
             ExportFormatDto::Pdf => (cablepath_export::to_pdf(&snap, &meta), "pdf"),
         };
         let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
-        let stamp: String = generated_at
-            .chars()
-            .take(19)
-            .filter(char::is_ascii_digit)
-            .collect();
-        let safe_name: String = self
-            .name()
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let out_dir = self.dir.join("exports");
-        let io =
-            |e: std::io::Error| AppError::Export(format!("écriture impossible (détail : {e})"));
-        std::fs::create_dir_all(&out_dir).map_err(io)?;
-        let tmp = out_dir.join(format!(".{safe_name}-{stamp}.{ext}.part"));
-        std::fs::write(&tmp, &bytes).map_err(io)?;
-        // Never overwrite: hard-link the finished file to a free name (fails
-        // if the name exists), then drop the temporary name.
-        let mut n = 0;
-        let path = loop {
-            let name = if n == 0 {
-                format!("{safe_name}-takeoff-{stamp}.{ext}")
-            } else {
-                format!("{safe_name}-takeoff-{stamp}-{n}.{ext}")
-            };
-            let candidate = out_dir.join(name);
-            match std::fs::hard_link(&tmp, &candidate) {
-                Ok(()) => break candidate,
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 999 => n += 1,
-                Err(e) => {
-                    let _ = std::fs::remove_file(&tmp);
-                    return Err(io(e));
-                }
-            }
-        };
-        let _ = std::fs::remove_file(&tmp);
+        let path = self.write_export("takeoff", ext, generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),
             size_bytes: bytes.len() as u64,
@@ -1219,4 +1389,75 @@ impl ProjectWorkspace {
             unresolved_count: snap.summary.unresolved_route_ids.len() as u32,
         })
     }
+}
+
+/// `generated_at` as digits only (`YYYYMMDDhhmmss`).
+fn stamp(generated_at: &str) -> String {
+    generated_at
+        .chars()
+        .take(19)
+        .filter(char::is_ascii_digit)
+        .collect()
+}
+
+fn export_io(e: std::io::Error) -> AppError {
+    AppError::Export(format!("écriture impossible (détail : {e})"))
+}
+
+/// Write `bytes` to `dest` without ever replacing a file: a temporary file
+/// next to it is hard-linked to `dest` (fails if `dest` exists).
+fn write_new_file(dest: &Path, bytes: &[u8]) -> Result<(), AppError> {
+    let dir = dest
+        .parent()
+        .ok_or_else(|| AppError::Export(format!("chemin refusé : {}", dest.display())))?;
+    let tmp = dir.join(format!(
+        ".{}.part",
+        dest.file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default()
+    ));
+    std::fs::write(&tmp, bytes).map_err(export_io)?;
+    let linked = std::fs::hard_link(&tmp, dest);
+    let _ = std::fs::remove_file(&tmp);
+    linked.map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            AppError::Export(format!(
+                "le fichier existe déjà, il n'est jamais remplacé : {}",
+                dest.display()
+            ))
+        } else {
+            export_io(e)
+        }
+    })
+}
+
+fn lib_err(m: &str) -> AppError {
+    AppError::Plan(m.to_string())
+}
+
+/// The bytes of a library file (absolute path, bounded size).
+fn read_library_file(path: &Path) -> Result<Vec<u8>, AppError> {
+    if !path.is_absolute() {
+        return Err(lib_err(&format!(
+            "chemin refusé : un chemin absolu est attendu ({})",
+            path.display()
+        )));
+    }
+    let meta = std::fs::metadata(path).map_err(|e| {
+        lib_err(&format!(
+            "fichier introuvable : {} (détail : {e})",
+            path.display()
+        ))
+    })?;
+    if !meta.is_file() {
+        return Err(lib_err(&format!("pas un fichier : {}", path.display())));
+    }
+    if meta.len() > crate::library_csv::MAX_BYTES as u64 {
+        return Err(lib_err(&format!(
+            "fichier trop gros ({} octets, limite {})",
+            meta.len(),
+            crate::library_csv::MAX_BYTES
+        )));
+    }
+    std::fs::read(path).map_err(|e| lib_err(&format!("lecture impossible (détail : {e})")))
 }

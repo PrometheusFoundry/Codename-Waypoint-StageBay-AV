@@ -353,6 +353,20 @@ fn clean(cell: &str) -> String {
         .to_string()
 }
 
+/// A delimited text table as cleaned cells, with the line each record
+/// starts on (UTF-8 with or without BOM, else Windows-1252; `,` `;` or TAB
+/// sniffed from the first line). Blank records are dropped. Shared with
+/// other CSV adapters (the cable library) so quoting rules stay identical.
+pub fn read_table(bytes: &[u8]) -> Result<Vec<(usize, Vec<String>)>, PullSheetError> {
+    let (text, _) = decode(bytes);
+    let delimiter = sniff(&text);
+    Ok(read_records(&text, delimiter)?
+        .into_iter()
+        .map(|(line, r)| (line, r.iter().map(|c| clean(c)).collect::<Vec<_>>()))
+        .filter(|(_, r)| r.iter().any(|c| !c.is_empty()))
+        .collect())
+}
+
 /// Read a pull sheet. `mapping: None` maps columns from the headers.
 pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet, PullSheetError> {
     let (text, encoding) = decode(bytes);

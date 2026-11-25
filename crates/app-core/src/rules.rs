@@ -112,6 +112,37 @@ impl SlackSettings {
         self.policies.remove(&family.map(str::to_string));
     }
 
+    /// Is there a policy of its own for `family`?
+    pub fn has(&self, family: &str) -> bool {
+        self.policies.contains_key(&Some(family.to_string()))
+    }
+
+    /// Move the policy of cable type `old` to its new name `new` (the type
+    /// was renamed): same rate, bounds and approval, next revision under
+    /// the new name. Refused when `new` already has a policy of its own.
+    pub fn rename(&mut self, old: &str, new: &str) -> Result<(), AppError> {
+        let Some(mut policy) = self.policies.get(&Some(old.to_string())).cloned() else {
+            return Ok(());
+        };
+        if old == new {
+            return Ok(());
+        }
+        if self.has(new) {
+            return Err(AppError::Rules(format!(
+                "une règle de mou existe déjà pour « {new} » : supprimez-la ou celle de « {old} » avant de renommer"
+            )));
+        }
+        let key = Some(new.to_string());
+        let revision = self.marks.get(&key).copied().unwrap_or(0) + 1;
+        self.marks.insert(key.clone(), revision);
+        policy.id = policy_id(Some(new));
+        policy.name = policy_name(Some(new));
+        policy.revision = revision;
+        self.policies.remove(&Some(old.to_string()));
+        self.policies.insert(key, policy);
+        Ok(())
+    }
+
     /// Every policy, default first, then by family name.
     pub fn list(&self) -> Vec<SlackPolicyDto> {
         self.policies.iter().map(|(k, p)| to_dto(k, p)).collect()

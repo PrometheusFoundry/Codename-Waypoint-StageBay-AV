@@ -189,6 +189,27 @@ pub fn ws_archive_cable_type_args(type_id: &str, archived: bool) -> serde_json::
     serde_json::json!({ "typeId": type_id, "archived": archived })
 }
 
+/// Arguments of `ws_preview_library`: the library file (export or template).
+pub fn ws_preview_library_args(path: &str) -> serde_json::Value {
+    serde_json::json!({ "path": path })
+}
+
+/// Arguments of `ws_export_library`: `None` writes to the project's
+/// exports, `Some(path)` to that `.csv` (company template).
+pub fn ws_export_library_args(dest: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "dest": dest.map(str::trim).filter(|d| !d.is_empty()) })
+}
+
+/// Strict parse of a library import preview.
+pub fn parse_library_preview(json: &str) -> Result<cablepath_app_dto::LibraryPreviewDto, String> {
+    serde_json::from_str(json).map_err(|e| e.to_string())
+}
+
+/// Strict parse of a written library file.
+pub fn parse_library_export(json: &str) -> Result<cablepath_app_dto::LibraryExportDto, String> {
+    serde_json::from_str(json).map_err(|e| e.to_string())
+}
+
 /// Arguments of `ws_export`: `"csv"`, `"xlsx"` or `"pdf"`.
 pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })
@@ -345,6 +366,29 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export", ws_export_args(format)).await?)
     }
 
+    pub async fn ws_preview_library(
+        path: &str,
+    ) -> Result<cablepath_app_dto::LibraryPreviewDto, String> {
+        parse_library_preview(
+            &invoke_json("ws_preview_library", ws_preview_library_args(path)).await?,
+        )
+    }
+
+    pub async fn ws_cancel_library() -> Result<(), String> {
+        tauri_invoke("ws_cancel_library", js_sys::Object::new().into())
+            .await
+            .map(|_| ())
+            .map_err(|e| js_to_string(&e))
+    }
+
+    pub async fn ws_export_library(
+        dest: Option<String>,
+    ) -> Result<cablepath_app_dto::LibraryExportDto, String> {
+        parse_library_export(
+            &invoke_json("ws_export_library", ws_export_library_args(dest.as_deref())).await?,
+        )
+    }
+
     pub async fn ws_preview_pullsheet(path: &str) -> Result<PullSheetPreviewDto, String> {
         parse_pullsheet_preview(
             &invoke_json("ws_preview_pullsheet", ws_preview_pullsheet_args(path)).await?,
@@ -382,6 +426,6 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
     plan_command, preview_inventory, project_command, project_snapshot, today_iso,
-    ws_cancel_inventory, ws_cancel_pullsheet, ws_close, ws_command, ws_export,
-    ws_preview_inventory, ws_preview_pullsheet, ws_state,
+    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command, ws_export,
+    ws_export_library, ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_state,
 };
