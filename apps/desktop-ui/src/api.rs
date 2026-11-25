@@ -138,6 +138,11 @@ pub fn ws_trace_planned_args(cable_id: &str, picks: &[String]) -> serde_json::Va
     serde_json::json!({ "cableId": cable_id, "picks": picks })
 }
 
+/// Arguments of `ws_edit_route`: the route id and its edited picks.
+pub fn ws_edit_route_args(route_id: &str, picks: &[String]) -> serde_json::Value {
+    serde_json::json!({ "routeId": route_id, "picks": picks })
+}
+
 /// Arguments of `ws_export`: `"csv"`, `"xlsx"` or `"pdf"`.
 pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })

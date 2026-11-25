@@ -7,9 +7,9 @@ use cablepath_app_dto::{
 };
 use cablepath_desktop_ui::api;
 use cablepath_desktop_ui::components::{
-    DeleteRoute, ExportBody, NotesField, ProjectCtl, PullSheetReview, RouteDetails, RouteEntry,
-    SlackCard, TakeoffTable, WorkspaceNotices, build_slack_input, export_counts, format_size,
-    slack_pending, untraced_state,
+    DeleteRoute, EditRoute, ExportBody, NotesField, ProjectCtl, PullSheetReview, RouteDetails,
+    RouteEntry, SlackCard, TakeoffTable, WorkspaceNotices, build_slack_input, export_counts,
+    format_size, slack_pending, untraced_state,
 };
 use cablepath_desktop_ui::format::{
     UnitMode, format_percent_bp, parse_feet_inches, parse_percent_bp,
@@ -254,7 +254,29 @@ fn takeoff_untraced_line_shows_a_state_and_never_a_length() {
     // A route that could not be restored has no trace action.
     e.result.findings[0].code = "ROUTE_NOT_RESTORED".into();
     assert_eq!(untraced_state(&e), Some("non restaur\u{e9}"));
-    assert!(!details(e, Some(ctl)).contains("data-testid=\"trace-planned\""));
+    assert!(!details(e.clone(), Some(ctl)).contains("data-testid=\"trace-planned\""));
+    // Neither can be edited: they have no route on the plan.
+    assert!(!details(e, Some(ctl)).contains("data-testid=\"edit-route\""));
+}
+
+#[test]
+fn a_traced_route_can_be_edited_and_the_banner_offers_a_way_out() {
+    let ctl = ProjectCtl::inert(true, true);
+    let d = details(entry(resolved()), Some(ctl));
+    assert!(
+        d.contains("data-testid=\"edit-route\"") && d.contains("Modifier le trac\u{e9}"),
+        "{d}"
+    );
+    // Without a project there is nothing to save the edit to.
+    let html =
+        view! { <EditRoute route_id="C-001".to_string() ctl=ProjectCtl::inert(false, false) /> }
+            .to_html();
+    assert!(!html.contains("edit-route"));
+    ctl.editing.set(Some("C-007".into()));
+    let html = view! { <WorkspaceNotices ctl=ctl /> }.to_html();
+    assert!(html.contains("data-testid=\"edit-route-banner\""));
+    assert!(html.contains("Modification du trac\u{e9} de C-007"));
+    assert!(html.contains("Annuler la modification"));
 }
 
 #[test]
@@ -522,6 +544,10 @@ fn ipc_arguments_use_the_command_parameter_names() {
     assert_eq!(
         api::ws_trace_planned_args("C-1", &["a".to_string()]),
         serde_json::json!({"cableId": "C-1", "picks": ["a"]})
+    );
+    assert_eq!(
+        api::ws_edit_route_args("C-002", &["a".to_string(), "p:1,2".to_string()]),
+        serde_json::json!({"routeId": "C-002", "picks": ["a", "p:1,2"]})
     );
     assert_eq!(
         api::ws_preview_pullsheet_args("s.csv"),

@@ -255,6 +255,9 @@ pub fn RouteDetails(
             </div>
         }
     });
+    let edit = project
+        .filter(|_| untraced_state(&entry).is_none())
+        .map(|ctl| view! { <EditRoute route_id=entry.route_id.clone() ctl=ctl /> });
     let delete =
         project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
     view! {
@@ -293,6 +296,7 @@ pub fn RouteDetails(
             {untraced}
             {sheet_length}
             {notes_field}
+            {edit}
             {delete}
             <details class="rd-fold" open=true data-testid="rd-trace">
                 <summary>"Trace de calcul"</summary>

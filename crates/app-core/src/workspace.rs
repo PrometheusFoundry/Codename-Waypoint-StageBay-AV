@@ -679,6 +679,19 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Edit a traced route: re-trace it through new picks (moved, inserted
+    /// or deleted points). The route keeps its id, cable type and notes and
+    /// is re-measured; on error nothing changes.
+    pub fn edit_route(
+        &mut self,
+        route_id: &str,
+        picks: &[String],
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.plan_mut()?.retrace(route_id, picks)?;
+        self.commit()?;
+        self.state()
+    }
+
     pub fn set_route_cable_type(
         &mut self,
         route_id: &str,

@@ -230,6 +230,19 @@ impl PlanSession {
         Ok(())
     }
 
+    /// Re-trace an existing route through new picks, in place: the route
+    /// keeps its id, position in the list, cable type and notes, and is
+    /// re-measured from the new picks. On error the route is unchanged.
+    pub fn retrace(&mut self, route_id: &str, picks: &[String]) -> Result<(), AppError> {
+        let i = self.index(route_id)?;
+        let layers: Vec<&str> = self.route_layers.iter().map(String::as_str).collect();
+        let route =
+            cablepath_cad::trace_route(&self.plan, route_id, picks, &layers).map_err(plan_error)?;
+        self.traced[i] = route;
+        self.picks[i] = picks.to_vec();
+        Ok(())
+    }
+
     /// Remove the last traced route, if any.
     pub fn undo_last(&mut self) {
         self.traced.pop();
@@ -327,9 +340,11 @@ impl PlanSession {
             traced: self
                 .traced
                 .iter()
-                .map(|t| TracedPathDto {
+                .zip(&self.picks)
+                .map(|(t, picks)| TracedPathDto {
                     route_id: t.route.id.clone(),
                     points: t.polyline.iter().map(|p| [p.x, p.y]).collect(),
+                    picks: picks.clone(),
                 })
                 .collect(),
             snapshot: crate::snapshot(self)?,

@@ -742,6 +742,7 @@ fn traced_two() -> Vec<cablepath_app_dto::TracedPathDto> {
     let mk = |id: &str, pts: Vec<[f64; 2]>| cablepath_app_dto::TracedPathDto {
         route_id: id.into(),
         points: pts,
+        picks: Vec::new(),
     };
     vec![
         mk("C-001", vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]),
@@ -1807,4 +1808,36 @@ fn free_points_show_while_routing() {
     .to_html();
     assert_eq!(html.matches("data-testid=\"free-pt\"").count(), 2);
     assert!(html.contains("trace-preview"));
+}
+
+#[test]
+fn pick_handles_show_while_routing_with_the_insertion_point() {
+    use cablepath_desktop_ui::workspace_state::Tool;
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let first = dto.snaps[0].id.clone();
+    let ws = Workspace::new();
+    let picks = RwSignal::new(vec![
+        first,
+        "p:100,200".to_string(),
+        "p:300,200".to_string(),
+    ]);
+    let render = || {
+        view! {
+            <PlanView plan=dto.clone() picks=picks ws=ws vb=RwSignal::new(None)
+                traced=Signal::derive(Vec::new) unresolved=Signal::derive(Vec::new)
+                error=Signal::derive(|| None) />
+        }
+        .to_html()
+    };
+    // Not routing: no handles.
+    assert!(!render().contains("data-testid=\"pick-handle\""));
+    ws.tool.set(Tool::Route);
+    let html = render();
+    assert_eq!(html.matches("data-testid=\"pick-handle\"").count(), 3);
+    assert!(!html.contains("pick-handle active"));
+    // Cursor after the first point: that handle is the active one.
+    ws.pick_cursor.set(Some(1));
+    let html = render();
+    assert_eq!(html.matches("pick-handle active").count(), 1);
+    assert!(html.contains("Point 1 : glisser pour d\u{e9}placer"));
 }

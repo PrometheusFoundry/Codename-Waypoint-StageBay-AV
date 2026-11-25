@@ -271,6 +271,16 @@ fn ws_trace(picks: Vec<String>, ws: State<'_, Workspace>) -> Result<WorkspaceSta
     with_ws(&ws, |w| w.trace(&picks))
 }
 
+/// Re-trace an existing route through edited picks (keeps id, type, notes).
+#[tauri::command]
+fn ws_edit_route(
+    route_id: String,
+    picks: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.edit_route(&route_id, &picks))
+}
+
 #[tauri::command]
 fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.undo_last())
@@ -492,6 +502,7 @@ pub fn run() {
             ws_close,
             ws_import_drawing,
             ws_trace,
+            ws_edit_route,
             ws_undo,
             ws_remove_route,
             ws_set_cable_type,

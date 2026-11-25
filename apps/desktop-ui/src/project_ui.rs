@@ -46,6 +46,10 @@ pub struct ProjectCtl {
     /// "Tracer ce c\u{e2}ble" on an untraced sheet line.
     pub on_trace_planned: Callback<String>,
     pub on_cancel_trace: Callback<()>,
+    /// Traced route being edited on the canvas (its id).
+    pub editing: RwSignal<Option<String>>,
+    /// "Modifier le tracé" on a traced route: its picks load in the Route tool.
+    pub on_edit_route: Callback<String>,
     /// Pull sheet import: path field, staged review, status.
     pub sheet_path: RwSignal<String>,
     pub sheet_preview: RwSignal<Option<PullSheetPreviewDto>>,
@@ -89,6 +93,8 @@ impl ProjectCtl {
             planned: RwSignal::new(None),
             on_trace_planned: Callback::new(|_: String| {}),
             on_cancel_trace: Callback::new(|_: ()| {}),
+            editing: RwSignal::new(None),
+            on_edit_route: Callback::new(|_: String| {}),
             sheet_path: RwSignal::new(String::new()),
             sheet_preview: RwSignal::new(None),
             sheet_error: RwSignal::new(None),
@@ -207,6 +213,17 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
             }
         })
     };
+    let editing = move || {
+        ctl.editing.get().map(|id| {
+            view! {
+                <div class="warn-note confirm-inline" role="status" data-testid="edit-route-banner">
+                    <span>{format!("Modification du trac\u{e9} de {id} : glissez un point pour le d\u{e9}placer, cliquez un point pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour le supprimer, puis Terminer. Type et notes sont conserv\u{e9}s.")}</span>
+                    <button type="button" class="btn" data-testid="edit-route-cancel"
+                        on:click=move |_| ctl.on_cancel_trace.run(())>"Annuler la modification"</button>
+                </div>
+            }
+        })
+    };
     let tracing = move || {
         ctl.planned.get().map(|id| {
             view! {
@@ -221,6 +238,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
     view! {
         <section aria-label="\u{c9}tat du projet" class="ws-notices" data-testid="ws-notices-bar">
             {tracing}
+            {editing}
             {drawing}
             {notices}
             {unrestored}
@@ -268,6 +286,26 @@ pub fn NotesField(route_id: String, notes: String, ctl: ProjectCtl) -> impl Into
                 placeholder="Note sur ce c\u{e2}ble (Entr\u{e9}e pour enregistrer)"
                 value=notes on:blur=save on:keydown=enter />
         </label>
+    }
+    .into_any()
+}
+
+/// "Modifier le tracé": load the route's picks in the Route tool to move,
+/// insert or delete points. The route keeps its id, type and notes.
+#[component]
+pub fn EditRoute(route_id: String, ctl: ProjectCtl) -> impl IntoView {
+    if !ctl.open.get_untracked() {
+        return ().into_any();
+    }
+    view! {
+        <div class="rd-row">
+            <button type="button" class="btn" data-testid="edit-route"
+                disabled=move || ctl.busy.get() || !ctl.export_ready.get()
+                title="D\u{e9}placer, ins\u{e9}rer ou supprimer des points du parcours ; le c\u{e2}ble garde son num\u{e9}ro, son type et ses notes"
+                on:click=move |_| ctl.on_edit_route.run(route_id.clone())>
+                {icons::route()}"Modifier le trac\u{e9}"
+            </button>
+        </div>
     }
     .into_any()
 }

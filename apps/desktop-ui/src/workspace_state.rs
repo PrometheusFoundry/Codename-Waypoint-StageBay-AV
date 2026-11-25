@@ -85,6 +85,9 @@ pub struct Workspace {
     pub show_tags: RwSignal<bool>,
     /// Points picked with the Calibrate tool, in drawing units (0 to 2).
     pub calib: RwSignal<Vec<[f64; 2]>>,
+    /// Route tool: index where the next pick goes (`None` = at the end).
+    /// Set by a click on a pick handle (see `pick_edit`).
+    pub pick_cursor: RwSignal<Option<usize>>,
 }
 
 impl Workspace {
@@ -105,6 +108,7 @@ impl Workspace {
             filter: RwSignal::new(TakeoffFilter::default()),
             show_tags: RwSignal::new(true),
             calib: RwSignal::new(Vec::new()),
+            pick_cursor: RwSignal::new(None),
         }
     }
 }

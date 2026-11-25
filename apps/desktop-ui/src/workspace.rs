@@ -17,8 +17,18 @@ pub fn set_tool(ws: Workspace, picks: RwSignal<Vec<String>>, tool: Tool) {
     if ws.tool.get_untracked() != tool {
         picks.set(Vec::new());
         ws.calib.set(Vec::new());
+        ws.pick_cursor.set(None);
     }
     ws.tool.set(tool);
+}
+
+/// Backspace / "Retirer": drop the pick before the insertion cursor.
+fn remove_before_cursor(ws: Workspace, picks: RwSignal<Vec<String>>) {
+    let cursor = ws.pick_cursor.get_untracked();
+    picks.update(|p| {
+        ws.pick_cursor
+            .set(crate::pick_edit::remove_before(p, cursor))
+    });
 }
 
 /// Handles for the Calibrate tool, present only with a saved project.
@@ -230,9 +240,7 @@ pub fn WorkspaceTools(
                 "+" | "=" => zoom_by(canvas::ZOOM_STEP),
                 "-" | "_" => zoom_by(1.0 / canvas::ZOOM_STEP),
                 "f" | "F" => reset_view(),
-                "Backspace" if routing_now => picks.update(|p| {
-                    p.pop();
-                }),
+                "Backspace" if routing_now => remove_before_cursor(ws, picks),
                 "Enter" if routing_now && !on_button => finish(),
                 "Escape" => {
                     if ev.default_prevented() || ws.view_open.get_untracked() {
@@ -266,10 +274,15 @@ pub fn WorkspaceTools(
         });
     }
 
-    let status = move || match count() {
-        0 => "Cliquez l'\u{e9}quipement de d\u{e9}part".to_string(),
-        1 => "Cliquez l'\u{e9}quipement d'arriv\u{e9}e (ou un point de passage)".to_string(),
-        n => format!("{n} points \u{b7} Entr\u{e9}e pour terminer"),
+    let status = move || match (count(), ws.pick_cursor.get()) {
+        (n, Some(c)) if c < n => {
+            format!(
+                "{n} points \u{b7} insertion apr\u{e8}s le point {c} \u{b7} Entr\u{e9}e pour terminer"
+            )
+        }
+        (0, _) => "Cliquez l'\u{e9}quipement de d\u{e9}part".to_string(),
+        (1, _) => "Cliquez l'\u{e9}quipement d'arriv\u{e9}e (ou un point de passage)".to_string(),
+        (n, _) => format!("{n} points \u{b7} Entr\u{e9}e pour terminer"),
     };
     view! {
         <div class="tools" role="group" aria-label="Outils">
@@ -321,16 +334,16 @@ pub fn WorkspaceTools(
             }))}
             {move || routing().then(|| view! {
                 <span class="tool-sep" aria-hidden="true"></span>
-                <button type="button" class="tool" aria-label="Retirer le dernier point"
-                    title="Retirer le dernier point (Retour arri\u{e8}re)" disabled=move || count() == 0
-                    on:click=move |_| picks.update(|p| { p.pop(); })>{icons::undo()}<span class="tl">"Retirer"</span></button>
+                <button type="button" class="tool" aria-label="Retirer le point" data-testid="remove-pick"
+                    title="Retirer le point avant le curseur, le dernier par d\u{e9}faut (Retour arri\u{e8}re)" disabled=move || count() == 0
+                    on:click=move |_| remove_before_cursor(ws, picks)>{icons::undo()}<span class="tl">"Retirer"</span></button>
                 <button type="button" class="tool" aria-label="Annuler le trac\u{e9}" title="Annuler (\u{c9}chap)"
                     on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
                 <button type="button" class="btn primary compact" data-testid="finish-trace"
                     title="Terminer le parcours (Entr\u{e9}e)" disabled=move || count() < 2
                     on:click=move |_| finish()>{icons::check()}"Terminer"</button>
                 <span class="route-status" role="status"
-                    title="Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. Un clic hors d'un point d'accroche pose un point libre (Maj : horizontal ou vertical). L'aper\u{e7}u en pointill\u{e9} relie seulement les clics.">
+                    title="Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. Un clic hors d'un point d'accroche pose un point libre (Maj : horizontal ou vertical). L'aper\u{e7}u en pointill\u{e9} relie seulement les clics. Points du trac\u{e9} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer.">
                     {status}
                 </span>
             })}

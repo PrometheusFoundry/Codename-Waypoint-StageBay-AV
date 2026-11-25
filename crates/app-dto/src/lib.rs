@@ -428,11 +428,15 @@ pub struct SnapDto {
     pub tag: Option<String>,
 }
 
-/// A traced route drawn on the plan: its id and the polyline to draw.
+/// A traced route drawn on the plan: its id, the polyline to draw, and the
+/// picks (snap ids or free points) it was traced through, so the operator
+/// can edit them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TracedPathDto {
     pub route_id: String,
     pub points: Vec<[f64; 2]>,
+    #[serde(default)]
+    pub picks: Vec<String>,
 }
 
 /// An open drawing with the routes traced on it, as the desktop backend

@@ -243,13 +243,30 @@ pub fn PlanView(
     let snap_hidden = move |id: &str| layer_of.with_value(|m| m.get(id).is_some_and(|l| hidden(l)));
     let routing = move || ws.tool.get() == Tool::Route;
 
+    // Route tool: picks go in at the insertion cursor (the end by default).
+    let insert_pick = move |id: String| {
+        let cursor = ws.pick_cursor.get_untracked();
+        picks.update(|p| ws.pick_cursor.set(crate::pick_edit::insert(p, cursor, id)));
+    };
+    // The pick before the insertion cursor (Shift ortho reference).
+    let pick_before = move |i: usize| {
+        picks.with_untracked(|p| {
+            i.checked_sub(1)
+                .and_then(|j| p.get(j))
+                .and_then(|id| pick_at(id))
+        })
+    };
+    // A pick handle being dragged: its index, and where it is now.
+    let handle_drag = StoredValue::new(None::<usize>);
+    let drag_at: RwSignal<Option<[f64; 2]>> = RwSignal::new(None);
+
     // A click on a pick target: Route tool adds a pick, Select tool selects.
     let activate = move |id: &str| {
         if moved.get_value() {
             return;
         }
         match ws.tool.get_untracked() {
-            Tool::Route => picks.update(|p| p.push(id.to_string())),
+            Tool::Route => insert_pick(id.to_string()),
             Tool::Select => ws.selection.set(Selection::Object(id.to_string())),
             Tool::Calibrate => {
                 if let Some(at) = snaps.with_value(|s| s.iter().find(|q| q.id == id).map(|q| q.at))
@@ -361,7 +378,16 @@ pub fn PlanView(
         })
         .collect_view();
     let preview = move || {
-        let pts: Vec<[f64; 2]> = picks.with(|p| p.iter().filter_map(|id| pick_at(id)).collect());
+        let dragged = handle_drag.get_value().zip(drag_at.get());
+        let pts: Vec<[f64; 2]> = picks.with(|p| {
+            p.iter()
+                .enumerate()
+                .filter_map(|(i, id)| match dragged {
+                    Some((j, at)) if j == i => Some(at),
+                    _ => pick_at(id),
+                })
+                .collect()
+        });
         // Free points are marked (snap points already show as picked dots).
         let free = picks.with(|p| {
             p.iter()
@@ -434,6 +460,56 @@ pub fn PlanView(
             })
             .collect_view();
         view! { <g class="routes">{lines}</g> }
+    };
+    // Route tool: a handle on every pick. Drag moves it (onto the nearest
+    // visible snap point, else a free point; Shift keeps the leg orthogonal),
+    // a click puts the insertion cursor after it, Alt+click deletes it.
+    let handles = move || {
+        if !routing() {
+            return None;
+        }
+        let cursor = ws.pick_cursor.get();
+        let dragged = handle_drag.get_value().zip(drag_at.get());
+        let items: Vec<(usize, [f64; 2])> = picks.with(|p| {
+            p.iter()
+                .enumerate()
+                .filter_map(|(i, id)| match dragged {
+                    Some((j, at)) if j == i => Some((i, at)),
+                    _ => pick_at(id).map(|at| (i, at)),
+                })
+                .collect()
+        });
+        let dots = items
+            .into_iter()
+            .map(|(i, [x, y])| {
+                let title = format!(
+                    "Point {} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer",
+                    i + 1
+                );
+                view! {
+                    <circle class="pick-handle" class:active=cursor == Some(i + 1)
+                        data-testid="pick-handle" data-index=i.to_string()
+                        cx=x cy=y r=move || 6.0 / scale() vector-effect="non-scaling-stroke"
+                        on:pointerdown=move |ev: leptos::web_sys::PointerEvent| {
+                            if ev.button() != 0 || space.get_untracked() {
+                                return;
+                            }
+                            ev.stop_propagation();
+                            moved.set_value(false);
+                            down.set_value([f64::from(ev.client_x()), f64::from(ev.client_y())]);
+                            handle_drag.set_value(Some(i));
+                            measure();
+                            if let Some(el) = svg_ref.get_untracked() {
+                                let _ = el.set_pointer_capture(ev.pointer_id());
+                            }
+                        }
+                        on:click=move |ev| ev.stop_propagation()>
+                        <title>{title}</title>
+                    </circle>
+                }
+            })
+            .collect_view();
+        Some(view! { <g class="pick-handles">{dots}</g> })
     };
     // Source (ring) and destination (filled) of the selected route.
     let ends = move || {
@@ -608,6 +684,15 @@ pub fn PlanView(
     let on_pointermove = move |ev: leptos::web_sys::PointerEvent| {
         measure();
         let (cx, cy) = (f64::from(ev.client_x()), f64::from(ev.client_y()));
+        if handle_drag.get_value().is_some() {
+            let [sx, sy] = down.get_value();
+            if (cx - sx).abs() + (cy - sy).abs() > 3.0 {
+                moved.set_value(true);
+            }
+            if moved.get_value() {
+                drag_at.set(to_user(cx, cy).map(canvas::user_to_drawing));
+            }
+        }
         if let Some([lx, ly]) = drag.get_value() {
             let (dx, dy) = (cx - lx, cy - ly);
             if dx.abs() + dy.abs() >= 1.0 {
@@ -621,9 +706,61 @@ pub fn PlanView(
         }
         ws.cursor.set(to_user(cx, cy).map(canvas::user_to_drawing));
     };
-    let end_drag = move |_: leptos::web_sys::PointerEvent| {
+    let end_drag = move |ev: leptos::web_sys::PointerEvent| {
         drag.set_value(None);
         panning.set(false);
+        let Some(i) = handle_drag.get_value() else {
+            return;
+        };
+        handle_drag.set_value(None);
+        drag_at.set(None);
+        if ev.type_() == "pointercancel" {
+            moved.set_value(true);
+            return;
+        }
+        if moved.get_value() {
+            measure();
+            let at = to_user(f64::from(ev.client_x()), f64::from(ev.client_y()))
+                .map(canvas::user_to_drawing);
+            if let Some(at) = at {
+                let tol = 10.0 / scale();
+                let snap = snaps.with_value(|s| {
+                    crate::pick_edit::nearest(
+                        s.iter()
+                            .filter(|q| !snap_hidden(&q.id))
+                            .map(|q| (q.id.as_str(), q.at)),
+                        at,
+                        tol,
+                    )
+                    .map(str::to_string)
+                });
+                let id = snap.or_else(|| {
+                    let [x, y] = if ev.shift_key() {
+                        canvas::ortho(pick_before(i), at)
+                    } else {
+                        at
+                    };
+                    cablepath_app_dto::picks::free_pick_id(x, y)
+                });
+                if let Some(id) = id {
+                    picks.update(|p| {
+                        crate::pick_edit::replace_at(p, i, id);
+                    });
+                }
+            }
+        } else if ev.alt_key() {
+            let cursor = ws.pick_cursor.get_untracked();
+            picks.update(|p| {
+                ws.pick_cursor
+                    .set(crate::pick_edit::remove_at(p, cursor, i))
+            });
+        } else {
+            let n = picks.with_untracked(Vec::len);
+            ws.pick_cursor
+                .update(|c| *c = crate::pick_edit::toggle_after(n, *c, i));
+        }
+        // The click that follows this release is not a new pick.
+        moved.set_value(true);
     };
     let on_wheel = move |ev: leptos::web_sys::WheelEvent| {
         ev.prevent_default();
@@ -665,11 +802,15 @@ pub fn PlanView(
                             measure();
                             let at = to_user(f64::from(ev.client_x()), f64::from(ev.client_y()))
                                 .map(canvas::user_to_drawing);
-                            let prev = picks.with_untracked(|p| p.last().and_then(|id| pick_at(id)));
+                            let i = crate::pick_edit::insertion_index(
+                                picks.with_untracked(Vec::len),
+                                ws.pick_cursor.get_untracked(),
+                            );
+                            let prev = pick_before(i);
                             if let Some(at) = at {
                                 let [x, y] = if ev.shift_key() { canvas::ortho(prev, at) } else { at };
                                 if let Some(id) = cablepath_app_dto::picks::free_pick_id(x, y) {
-                                    picks.update(|p| p.push(id));
+                                    insert_pick(id);
                                 }
                             }
                         }
@@ -684,6 +825,7 @@ pub fn PlanView(
                     {ends}
                     {equipment}
                     {snap_dots}
+                    {handles}
                 </g>
                 {texts}
                 {labels}
