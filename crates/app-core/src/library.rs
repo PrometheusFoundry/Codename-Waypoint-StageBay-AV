@@ -70,6 +70,18 @@ pub fn parse_lengths(text: &str, settings: &MeasurementSettings) -> Result<Vec<i
     Ok(out)
 }
 
+/// Lengths given exactly in micrometres (a library file's `longueurs_um`
+/// column): positive, within the exact range, sorted, duplicates removed.
+pub fn checked_lengths(um: &[i64]) -> Result<Vec<i64>, AppError> {
+    if let Some(bad) = um.iter().find(|&&u| u <= 0 || u > MAX_EXACT_UM) {
+        return Err(lib_error(format!("longueur {bad} µm hors limites")));
+    }
+    let mut out = um.to_vec();
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
+}
+
 fn check_text(label: &str, v: &str, max: usize) -> Result<String, AppError> {
     let v = v.trim();
     if v.chars().count() > max {
@@ -122,6 +134,7 @@ impl CableLibrary {
         input: &CableTypeInputDto,
         settings: &MeasurementSettings,
         except: Option<&str>,
+        exact_lengths: Option<&[i64]>,
     ) -> Result<CableTypeRecord, AppError> {
         let name = check_text("nom", &input.name, MAX_NAME)?;
         if name.is_empty() {
@@ -140,7 +153,10 @@ impl CableLibrary {
             .ok_or_else(|| lib_error(format!("source des longueurs inconnue : {}", input.stock)))?;
         let lengths_um = match stock {
             StockSource::Own => {
-                let l = parse_lengths(&input.lengths, settings)?;
+                let l = match exact_lengths {
+                    Some(um) => checked_lengths(um)?,
+                    None => parse_lengths(&input.lengths, settings)?,
+                };
                 if l.is_empty() {
                     return Err(lib_error(
                         "indiquez au moins une longueur standard (séparées par ;)",
@@ -184,7 +200,7 @@ impl CableLibrary {
         input: &CableTypeInputDto,
         settings: &MeasurementSettings,
     ) -> Result<String, AppError> {
-        let mut t = self.build(input, settings, None)?;
+        let mut t = self.build(input, settings, None, None)?;
         t.type_id = format!("CT-{:03}", self.next_number);
         let id = t.type_id.clone();
         self.types.push(t);
@@ -201,7 +217,7 @@ impl CableLibrary {
         settings: &MeasurementSettings,
     ) -> Result<String, AppError> {
         let i = self.by_id(type_id)?;
-        let mut t = self.build(input, settings, Some(type_id))?;
+        let mut t = self.build(input, settings, Some(type_id), None)?;
         let old = &self.types[i];
         t.type_id = old.type_id.clone();
         t.archived = old.archived;
@@ -244,6 +260,96 @@ impl CableLibrary {
         Ok(())
     }
 
+    /// Merge rows of a library file, matched to existing types by name
+    /// (ignoring case). A new name adds a type; a known name whose fields
+    /// differ is updated (revision + 1); an identical one is left alone.
+    /// Types absent from the file are kept: an import never deletes.
+    /// All or nothing: any row error returns every error (`ligne N : ...`)
+    /// and leaves the library unchanged.
+    pub fn import(
+        &mut self,
+        rows: &[ImportRow],
+        settings: &MeasurementSettings,
+    ) -> Result<Vec<ImportOutcome>, Vec<String>> {
+        let mut next = self.clone();
+        let mut errors = Vec::new();
+        let mut outcomes = Vec::new();
+        let mut seen: Vec<(String, u32)> = Vec::new();
+        for row in rows {
+            let key = row.input.name.trim().to_lowercase();
+            if let Some((_, first)) = seen.iter().find(|(k, _)| *k == key) {
+                errors.push(format!(
+                    "ligne {} : « {} » figure déjà à la ligne {first}",
+                    row.line,
+                    row.input.name.trim()
+                ));
+                continue;
+            }
+            seen.push((key, row.line));
+            match next.import_row(row, settings) {
+                Ok(o) => outcomes.push(o),
+                Err(e) => errors.push(format!("ligne {} : {}", row.line, e)),
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        *self = next;
+        Ok(outcomes)
+    }
+
+    fn import_row(
+        &mut self,
+        row: &ImportRow,
+        settings: &MeasurementSettings,
+    ) -> Result<ImportOutcome, AppError> {
+        let existing = self.find(&row.input.name).map(|t| t.type_id.clone());
+        let mut t = self.build(
+            &row.input,
+            settings,
+            existing.as_deref(),
+            row.lengths_um.as_deref(),
+        )?;
+        match existing {
+            None => {
+                t.type_id = format!("CT-{:03}", self.next_number);
+                t.archived = row.archived.unwrap_or(false);
+                self.next_number += 1;
+                let o = ImportOutcome {
+                    line: row.line,
+                    type_id: t.type_id.clone(),
+                    name: t.name.clone(),
+                    change: ImportChange::Added,
+                    fields: Vec::new(),
+                };
+                self.types.push(t);
+                Ok(o)
+            }
+            Some(id) => {
+                let i = self.by_id(&id)?;
+                let old = &self.types[i];
+                t.type_id = old.type_id.clone();
+                t.archived = row.archived.unwrap_or(old.archived);
+                t.revision = old.revision;
+                let fields = changed_fields(old, &t);
+                let change = if fields.is_empty() {
+                    ImportChange::Unchanged
+                } else {
+                    t.revision += 1;
+                    self.types[i] = t.clone();
+                    ImportChange::Changed
+                };
+                Ok(ImportOutcome {
+                    line: row.line,
+                    type_id: id,
+                    name: t.name,
+                    change,
+                    fields,
+                })
+            }
+        }
+    }
+
     /// The library types for the UI, with the lengths each one uses now.
     pub fn dtos(
         &self,
@@ -284,6 +390,72 @@ impl CableLibrary {
             })
             .collect()
     }
+}
+
+/// One row of a library file, ready to merge.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ImportRow {
+    /// Line of the file the row starts on (for messages).
+    pub line: u32,
+    pub input: CableTypeInputDto,
+    /// Exact lengths (`longueurs_um`); `None` parses `input.lengths`.
+    pub lengths_um: Option<Vec<i64>>,
+    /// `None` keeps an existing type's state (new types are active).
+    pub archived: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportChange {
+    Added,
+    Changed,
+    Unchanged,
+}
+
+impl ImportChange {
+    pub fn code(self) -> &'static str {
+        match self {
+            ImportChange::Added => "added",
+            ImportChange::Changed => "changed",
+            ImportChange::Unchanged => "unchanged",
+        }
+    }
+}
+
+/// What an import does to one row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportOutcome {
+    pub line: u32,
+    pub type_id: String,
+    pub name: String,
+    pub change: ImportChange,
+    /// Labels of the fields that change (`Changed` only).
+    pub fields: Vec<String>,
+}
+
+/// Labels of the fields that differ between two versions of a type.
+fn changed_fields(a: &CableTypeRecord, b: &CableTypeRecord) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut check = |label: &str, same: bool| {
+        if !same {
+            out.push(label.to_string());
+        }
+    };
+    check("nom", a.name == b.name);
+    check("catégorie", a.category == b.category);
+    check("fabricant", a.manufacturer == b.manufacturer);
+    check("référence", a.part_number == b.part_number);
+    check("description", a.description == b.description);
+    check("connecteur", a.connector == b.connector);
+    check("couleur", a.color == b.color);
+    check(
+        "quantité par défaut",
+        a.default_quantity == b.default_quantity,
+    );
+    check("notes", a.notes == b.notes);
+    check("source des longueurs", a.stock == b.stock);
+    check("longueurs", a.lengths_um == b.lengths_um);
+    check("archivé", a.archived == b.archived);
+    out
 }
 
 fn find<'a>(types: &'a [CableTypeRecord], name: &str) -> Option<&'a CableTypeRecord> {

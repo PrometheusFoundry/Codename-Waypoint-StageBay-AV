@@ -228,6 +228,9 @@ pub fn App() -> impl IntoView {
     let lib_types: RwSignal<Vec<cablepath_app_dto::CableTypeDto>> = RwSignal::new(Vec::new());
     let lib_error: RwSignal<Option<String>> = RwSignal::new(None);
     let lib_form: RwSignal<Option<Option<String>>> = RwSignal::new(None);
+    let lib_path = RwSignal::new(String::new());
+    let lib_preview: RwSignal<Option<cablepath_app_dto::LibraryPreviewDto>> = RwSignal::new(None);
+    let lib_exported = RwSignal::new(None);
     let measurement = RwSignal::new(cablepath_app_dto::MeasurementSettingsDto::default());
     let measurement_error: RwSignal<Option<String>> = RwSignal::new(None);
     let scale_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -307,6 +310,8 @@ pub fn App() -> impl IntoView {
         slack_error.set(None);
         lib_error.set(None);
         lib_form.set(None);
+        lib_preview.set(None);
+        lib_exported.set(None);
         measurement_error.set(None);
         scale_error.set(None);
         ws_error.set(None);
@@ -386,6 +391,7 @@ pub fn App() -> impl IntoView {
                             "ws_apply_inventory" => inv_preview.set(None),
                             "ws_apply_pullsheet" => sheet_preview.set(None),
                             "ws_create_cable_type" | "ws_update_cable_type" => lib_form.set(None),
+                            "ws_apply_library" => lib_preview.set(None),
                             _ => {}
                         }
                         apply_ws.run(st);
@@ -853,6 +859,49 @@ pub fn App() -> impl IntoView {
                 lib_error,
                 true,
             )
+        }),
+        slack: slack.into(),
+        file_path: lib_path,
+        preview: lib_preview,
+        exported: lib_exported,
+        on_preview: Callback::new(move |p: String| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            lib_exported.set(None);
+            leptos::task::spawn_local(async move {
+                match crate::api::ws_preview_library(p.trim()).await {
+                    Ok(pv) => {
+                        lib_error.set(None);
+                        lib_preview.set(Some(pv));
+                    }
+                    Err(e) => {
+                        lib_preview.set(None);
+                        lib_error.set(Some(e));
+                    }
+                }
+                busy.set(false);
+            });
+        }),
+        on_apply: Callback::new(move |()| {
+            invoke_ws("ws_apply_library", serde_json::json!({}), lib_error, true)
+        }),
+        on_cancel: Callback::new(move |()| {
+            lib_preview.set(None);
+            leptos::task::spawn_local(async move {
+                let _ = crate::api::ws_cancel_library().await;
+            });
+        }),
+        on_export: Callback::new(move |dest: Option<String>| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                lib_exported.set(Some(crate::api::ws_export_library(dest).await));
+                busy.set(false);
+            });
         }),
     };
     let project_ctl = ProjectCtl {

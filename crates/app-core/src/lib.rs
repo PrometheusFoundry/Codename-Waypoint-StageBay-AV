@@ -10,6 +10,7 @@ pub use cablepath_app_dto::RouteSummary;
 
 pub mod inventory;
 pub mod library;
+pub mod library_csv;
 pub mod plan;
 pub mod rules;
 pub mod workspace;

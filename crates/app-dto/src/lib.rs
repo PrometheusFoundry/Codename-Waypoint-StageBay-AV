@@ -787,6 +787,43 @@ pub struct CableTypeInputDto {
     pub lengths: String,
 }
 
+/// One row of a staged library import.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryImportRowDto {
+    pub line: u32,
+    /// The type it becomes or updates (`CT-nnn`).
+    pub type_id: String,
+    pub name: String,
+    /// `added`, `changed` or `unchanged`.
+    pub change: String,
+    /// Labels of the fields that change.
+    pub fields: Vec<String>,
+}
+
+/// A library file read and checked, nothing applied yet. With `errors`
+/// the file cannot be applied (all or nothing).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryPreviewDto {
+    pub file_name: String,
+    pub rows: Vec<LibraryImportRowDto>,
+    /// Project types the file does not name: kept as they are.
+    pub kept: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+impl LibraryPreviewDto {
+    pub fn can_apply(&self) -> bool {
+        self.errors.is_empty() && self.rows.iter().any(|r| r.change != "unchanged")
+    }
+}
+
+/// A written library file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryExportDto {
+    pub path: String,
+    pub type_count: u32,
+}
+
 // --- Measurement settings (ADR-0004) ---
 
 /// A display format, with the measurement service's stable codes.

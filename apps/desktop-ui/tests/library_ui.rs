@@ -129,3 +129,95 @@ fn library_commands_send_the_input_unchanged() {
         serde_json::json!({ "typeId": "CT-002" })
     );
 }
+
+fn policy(family: Option<&str>, approved: bool) -> cablepath_app_dto::SlackPolicyDto {
+    cablepath_app_dto::SlackPolicyDto {
+        family: family.map(str::to_string),
+        id: "SLK".into(),
+        percent_bp: 1_250,
+        min_um: FOOT_UM,
+        max_um: 10 * FOOT_UM,
+        approved_by: approved.then(|| "TD".into()),
+        approved_date: approved.then(|| "2026-11-25".into()),
+        revision: 1,
+    }
+}
+
+#[test]
+fn slack_shows_the_type_rule_else_the_default() {
+    use cablepath_desktop_ui::library_ui::slack_text;
+    let u = UnitMode::FeetInches;
+    assert_eq!(slack_text("SDI", &[], u), None);
+    let own = slack_text("SDI", &[policy(Some("SDI"), true)], u).unwrap();
+    assert!(
+        own.starts_with("12,5 % (1'") && !own.contains("d\u{e9}faut"),
+        "{own}"
+    );
+    let dflt = slack_text("SDI", &[policy(None, true), policy(Some("XLR"), true)], u).unwrap();
+    assert!(dflt.ends_with("d\u{e9}faut"), "{dflt}");
+    let pending = slack_text("SDI", &[policy(Some("SDI"), false)], u).unwrap();
+    assert!(pending.contains("non approuv"), "{pending}");
+}
+
+#[test]
+fn an_import_is_shown_for_review_before_it_is_applied() {
+    use cablepath_app_dto::{LibraryImportRowDto, LibraryPreviewDto};
+    let row = |line, id: &str, change: &str, fields: &[&str]| LibraryImportRowDto {
+        line,
+        type_id: id.into(),
+        name: format!("T{line}"),
+        change: change.into(),
+        fields: fields.iter().map(|f| f.to_string()).collect(),
+    };
+    let ctl = LibraryCtl::inert(true);
+    ctl.preview.set(Some(LibraryPreviewDto {
+        file_name: "tpl.csv".into(),
+        rows: vec![
+            row(2, "CT-003", "added", &[]),
+            row(3, "CT-001", "changed", &["longueurs"]),
+        ],
+        kept: vec!["CT-002 XLR".into()],
+        errors: vec![],
+    }));
+    let html = html_of(Some(ctl));
+    assert_eq!(html.matches("data-testid=\"lib-review-row\"").count(), 2);
+    assert!(html.contains("data-change=\"changed\""));
+    assert!(html.contains("1 nouveau(x)") && html.contains("1 modifi"));
+    assert!(html.contains("CT-002 XLR"));
+    let apply = &html[html.find("data-testid=\"lib-import-apply\"").unwrap()..];
+    assert!(!apply[..apply.find('>').unwrap()].contains("disabled"));
+    // With errors: listed, and nothing can be applied.
+    let ctl = LibraryCtl::inert(true);
+    ctl.preview.set(Some(LibraryPreviewDto {
+        file_name: "bad.csv".into(),
+        rows: vec![],
+        kept: vec![],
+        errors: vec!["ligne 3 : nom vide".into()],
+    }));
+    let html = html_of(Some(ctl));
+    assert!(html.contains("data-testid=\"lib-import-errors\""));
+    assert!(html.contains("ligne 3 : nom vide"));
+    let apply = &html[html.find("data-testid=\"lib-import-apply\"").unwrap()..];
+    assert!(apply[..apply.find('>').unwrap()].contains("disabled"));
+}
+
+#[test]
+fn library_file_commands_send_the_path() {
+    use cablepath_desktop_ui::api;
+    assert_eq!(
+        api::ws_preview_library_args("C:\\M\\tpl.csv"),
+        serde_json::json!({ "path": "C:\\M\\tpl.csv" })
+    );
+    assert_eq!(
+        api::ws_export_library_args(None),
+        serde_json::json!({ "dest": null })
+    );
+    assert_eq!(
+        api::ws_export_library_args(Some("  ")),
+        serde_json::json!({ "dest": null })
+    );
+    assert_eq!(
+        api::ws_export_library_args(Some(" /t/a.csv ")),
+        serde_json::json!({ "dest": "/t/a.csv" })
+    );
+}

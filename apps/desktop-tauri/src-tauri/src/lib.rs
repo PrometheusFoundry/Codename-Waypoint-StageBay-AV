@@ -352,6 +352,42 @@ fn ws_archive_cable_type(
     with_ws(&ws, |w| w.archive_cable_type(&type_id, archived))
 }
 
+/// Read a library file (export or company template): what it would change.
+#[tauri::command]
+fn ws_preview_library(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::LibraryPreviewDto, AppError> {
+    with_ws(&ws, |w| w.preview_library(Path::new(path.trim())))
+}
+
+#[tauri::command]
+fn ws_apply_library(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.apply_library())
+}
+
+#[tauri::command]
+fn ws_cancel_library(ws: State<'_, Workspace>) -> Result<(), AppError> {
+    with_ws(&ws, |w| {
+        w.cancel_library();
+        Ok(())
+    })
+}
+
+/// Write the library as CSV: to the project's exports (no `dest`) or to a
+/// `.csv` path (company template). Never replaces a file.
+#[tauri::command]
+fn ws_export_library(
+    dest: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::LibraryExportDto, AppError> {
+    let at = utc_now()?;
+    let dest = dest.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+    with_ws(&ws, |w| {
+        w.export_library(dest.as_deref().map(Path::new), &at)
+    })
+}
+
 #[tauri::command]
 fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.undo_last())
@@ -578,6 +614,10 @@ pub fn run() {
             ws_update_cable_type,
             ws_duplicate_cable_type,
             ws_archive_cable_type,
+            ws_preview_library,
+            ws_apply_library,
+            ws_cancel_library,
+            ws_export_library,
             ws_create_run,
             ws_edit_run,
             ws_rename_run,
