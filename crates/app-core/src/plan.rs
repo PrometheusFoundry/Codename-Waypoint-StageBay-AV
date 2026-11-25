@@ -41,6 +41,8 @@ pub struct PlanSession {
     /// Shared runs of the project (a copy kept by the workspace in sync):
     /// a `s:<run id>` pick expands to the run's picks before tracing.
     runs: Vec<cablepath_project_store::SharedRunRecord>,
+    /// The project's cable library (a copy kept in sync by the workspace).
+    library: Vec<cablepath_project_store::CableTypeRecord>,
 }
 
 fn plan_error(e: impl std::fmt::Display) -> AppError {
@@ -66,6 +68,7 @@ impl PlanSession {
             inventory: None,
             slack: SlackSettings::new(),
             runs: Vec::new(),
+            library: Vec::new(),
         }
     }
 
@@ -126,8 +129,14 @@ impl PlanSession {
         self.inventory = inventory;
     }
 
-    /// Set (or clear, with `None`) the cable family of a traced route. The
-    /// family must be in the applied inventory.
+    /// Use the project's cable library (types and their standard lengths).
+    pub fn set_library(&mut self, library: Vec<cablepath_project_store::CableTypeRecord>) {
+        self.library = library;
+    }
+
+    /// Set (or clear, with `None`) the cable type of a traced route: an
+    /// active library type, or an inventory family. The route stores the
+    /// canonical name.
     pub fn set_route_cable_type(
         &mut self,
         route_id: &str,
@@ -138,19 +147,34 @@ impl PlanSession {
             .iter()
             .position(|t| t.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        if let Some(f) = family {
-            let known = self
-                .inventory
-                .as_ref()
-                .is_some_and(|inv| inv.family(f).is_some());
-            if !known {
-                return Err(AppError::Inventory(format!(
-                    "type de câble inconnu : {f} (appliquez d'abord un inventaire qui le contient)"
-                )));
+        let name = match family {
+            None => None,
+            Some(f) => Some(
+                crate::library::assignable(&self.library, self.inventory.as_ref(), f).ok_or_else(
+                    || {
+                        AppError::Inventory(format!(
+                            "type de câble inconnu ou archivé : {f} (bibliothèque de câbles ou inventaire appliqué)"
+                        ))
+                    },
+                )?,
+            ),
+        };
+        self.cable_types[i] = name;
+        Ok(())
+    }
+
+    /// Rename a cable type on every route that uses it (library rename).
+    pub fn rename_cable_type(&mut self, old: &str, new: &str) {
+        for t in self.cable_types.iter_mut().flatten() {
+            if t.eq_ignore_ascii_case(old) {
+                *t = new.to_string();
             }
         }
-        self.cable_types[i] = family.map(str::to_string);
-        Ok(())
+    }
+
+    /// Cable type of each traced route (same order as the routes).
+    pub fn cable_types(&self) -> &[Option<String>] {
+        &self.cable_types
     }
 
     /// The catalog route `i` is calculated with: the default one, or its
@@ -163,7 +187,7 @@ impl PlanSession {
             // operator picks its type; no stock length is ever invented.
             None if self.synthetic => Some(self.catalog.clone()),
             None => None,
-            Some(f) => self.inventory.as_ref().and_then(|inv| inv.catalog(f)),
+            Some(f) => crate::library::catalog(&self.library, self.inventory.as_ref(), f),
         }
     }
 
@@ -511,10 +535,7 @@ impl ProjectSource for PlanSession {
                 to: t.to_tag.clone(),
                 cable_type: cable_type.clone(),
                 connector: cable_type.as_ref().and_then(|f| {
-                    self.inventory
-                        .as_ref()
-                        .and_then(|inv| inv.family(f))
-                        .map(|f| f.connector.to_string())
+                    crate::library::connector(&self.library, self.inventory.as_ref(), f)
                 }),
                 notes: notes.clone(),
                 traced: true,

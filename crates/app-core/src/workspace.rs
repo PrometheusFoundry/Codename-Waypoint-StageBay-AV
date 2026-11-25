@@ -13,7 +13,8 @@
 //! or a saved route that no longer traces on the drawing, stays in the cable
 //! list (and the exports) as an unresolved line with the reason.
 
-use crate::{AppError, InventoryState, PlanSession, ProjectSource, SlackSettings};
+use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
+use cablepath_app_dto::CableTypeInputDto;
 use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
@@ -69,6 +70,8 @@ pub struct ProjectWorkspace {
     /// session keeps a copy for tracing; this is the saved list.
     runs: Vec<SharedRunRecord>,
     next_run_number: u32,
+    /// The project's cable library (spec §8). The plan session keeps a copy.
+    library: CableLibrary,
     notices: Vec<String>,
     /// Display and entry preferences (ADR-0004); never changes a length.
     measurement: MeasurementSettings,
@@ -186,6 +189,7 @@ impl ProjectWorkspace {
             unrestored: Vec::new(),
             runs: Vec::new(),
             next_run_number: 1,
+            library: CableLibrary::new(),
             notices: Vec::new(),
             measurement: MeasurementSettings::default(),
         }
@@ -209,6 +213,7 @@ impl ProjectWorkspace {
         }
         ws.next_route_number = saved.next_route_number.max(1);
         ws.runs = saved.runs.clone();
+        ws.library = CableLibrary::restore(saved.cable_types.clone(), saved.next_type_number);
         ws.next_run_number = saved.next_run_number.max(1);
         ws.planned = saved.planned.clone();
         ws.pullsheet_source_id = saved.pullsheet_source_id.clone();
@@ -238,6 +243,7 @@ impl ProjectWorkspace {
                     session.set_inventory(ws.inventory.applied().cloned());
                     session.set_slack_settings(ws.slack.clone());
                     session.set_runs(ws.runs.clone());
+                    session.set_library(ws.library.types().to_vec());
                     ws.unrestored = session.restore(&saved.routes);
                     ws.plan = Some(session);
                 }
@@ -298,6 +304,8 @@ impl ProjectWorkspace {
             routes,
             runs: self.runs.clone(),
             next_run_number: self.next_run_number,
+            cable_types: self.library.types().to_vec(),
+            next_type_number: self.library.next_number(),
             planned: self.planned.clone(),
             slack: self
                 .slack
@@ -474,6 +482,9 @@ impl ProjectWorkspace {
                 .collect(),
             notices: self.notices.clone(),
             measurement: (&self.measurement).into(),
+            library: self
+                .library
+                .dtos(self.inventory.applied(), &self.route_types()),
         })
     }
 
@@ -588,6 +599,7 @@ impl ProjectWorkspace {
         session.set_inventory(self.inventory.applied().cloned());
         session.set_slack_settings(self.slack.clone());
         session.set_runs(self.runs.clone());
+        session.set_library(self.library.types().to_vec());
         self.unrestored = session.restore(&records);
         self.plan = Some(session);
         let changed = self
@@ -647,12 +659,12 @@ impl ProjectWorkspace {
                 "le câble {cable_id} a un tracé enregistré non retracé : retirez-le d'abord"
             )));
         }
-        let family = self.inventory.applied().and_then(|inv| {
-            inv.families
-                .iter()
-                .find(|f| f.name.eq_ignore_ascii_case(p.cable_type.trim()))
-                .map(|f| f.name.to_string())
-        });
+        let family = crate::library::assignable(
+            self.library.types(),
+            self.inventory.applied(),
+            &p.cable_type,
+        )
+        .filter(|_| !p.cable_type.trim().is_empty());
         let plan = self.plan_mut()?;
         plan.trace_as(cable_id, picks)?;
         if let Some(f) = &family {
@@ -661,7 +673,7 @@ impl ProjectWorkspace {
         plan.set_route_notes(cable_id, &p.notes)?;
         if family.is_none() && !p.cable_type.trim().is_empty() {
             self.notices.push(format!(
-                "{cable_id} : type « {} » de la feuille absent de l'inventaire ; choisissez le type de câble",
+                "{cable_id} : type « {} » de la feuille absent de la bibliothèque et de l'inventaire ; choisissez le type de câble",
                 p.cable_type.trim()
             ));
         }
@@ -833,6 +845,76 @@ impl ProjectWorkspace {
         self.runs = runs;
         self.commit()?;
         self.state()
+    }
+
+    /// Cable type of every route (traced and unrestored), for counts.
+    fn route_types(&self) -> Vec<Option<String>> {
+        let mut v: Vec<Option<String>> = self
+            .plan
+            .as_ref()
+            .map(|p| p.cable_types().to_vec())
+            .unwrap_or_default();
+        v.extend(self.unrestored.iter().map(|(r, _)| r.cable_type.clone()));
+        v
+    }
+
+    /// Push the library to the plan session, save, and return the state.
+    fn library_changed(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        if let Some(plan) = self.plan.as_mut() {
+            plan.set_library(self.library.types().to_vec());
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Add a cable type to the project library.
+    pub fn create_cable_type(
+        &mut self,
+        input: &CableTypeInputDto,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.library.create(input, &self.measurement)?;
+        self.library_changed()
+    }
+
+    /// Edit a cable type (revision + 1). A rename follows on every route
+    /// that uses the type; their lengths are recalculated with the new
+    /// standard lengths.
+    pub fn update_cable_type(
+        &mut self,
+        type_id: &str,
+        input: &CableTypeInputDto,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let old = self.library.update(type_id, input, &self.measurement)?;
+        let new = input.name.trim().to_string();
+        if old != new {
+            if let Some(plan) = self.plan.as_mut() {
+                plan.rename_cable_type(&old, &new);
+            }
+            for (r, _) in &mut self.unrestored {
+                if r.cable_type
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case(&old))
+                {
+                    r.cable_type = Some(new.clone());
+                }
+            }
+        }
+        self.library_changed()
+    }
+
+    pub fn duplicate_cable_type(&mut self, type_id: &str) -> Result<WorkspaceStateDto, AppError> {
+        self.library.duplicate(type_id)?;
+        self.library_changed()
+    }
+
+    /// Archive or restore a cable type. Routes keep an archived type.
+    pub fn archive_cable_type(
+        &mut self,
+        type_id: &str,
+        archived: bool,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.library.set_archived(type_id, archived)?;
+        self.library_changed()
     }
 
     pub fn set_route_cable_type(

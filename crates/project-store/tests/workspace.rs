@@ -82,6 +82,36 @@ fn record() -> WorkspaceRecord {
             picks: vec!["B:1A".into(), "p:10,20".into(), "V:2".into()],
         }],
         next_run_number: 2,
+        cable_types: vec![
+            CableTypeRecord {
+                type_id: "CT-001".into(),
+                name: "XLR3 Mogami".into(),
+                category: "Audio".into(),
+                manufacturer: "Mogami".into(),
+                part_number: "2534".into(),
+                description: "Micro, quarte".into(),
+                connector: "XLR3".into(),
+                color: "#22c3ee".into(),
+                default_quantity: 1,
+                notes: String::new(),
+                stock: StockSource::Own,
+                lengths_um: vec![3_048_000, 7_620_000, 15_240_000],
+                archived: false,
+                revision: 2,
+            },
+            CableTypeRecord {
+                type_id: "CT-002".into(),
+                name: "SDI".into(),
+                connector: "BNC".into(),
+                color: "#f5a524".into(),
+                default_quantity: 2,
+                stock: StockSource::Inventory,
+                archived: true,
+                revision: 1,
+                ..Default::default()
+            },
+        ],
+        next_type_number: 3,
     }
 }
 
@@ -199,4 +229,32 @@ fn a_version_6_project_migrates_to_shared_runs_with_its_routes_kept() {
     assert!(w.runs.is_empty());
     assert_eq!(w.routes.len(), 1);
     assert_eq!(w.routes[0].picks, ["B:1A", "B:30"]);
+}
+
+#[test]
+fn cable_types_round_trip_and_every_revision_is_kept_once() {
+    let dir = tmp("lib").join("p.cablepath");
+    let mut store = ProjectStore::create(&dir).unwrap();
+    store.save_workspace(&record()).unwrap();
+    store.save_workspace(&record()).unwrap();
+    assert_eq!(store.cable_type_history_len().unwrap(), 2);
+    let mut w = record();
+    w.cable_types[0].lengths_um.push(30_480_000);
+    w.cable_types[0].revision = 3;
+    store.save_workspace(&w).unwrap();
+    assert_eq!(store.cable_type_history_len().unwrap(), 3);
+    drop(store);
+    let mut store = ProjectStore::open(&dir).unwrap();
+    assert_eq!(store.load_workspace().unwrap(), w);
+    // Names are unique ignoring case; colours are #rrggbb; lengths > 0.
+    let mut bad = w.clone();
+    bad.cable_types[1].name = "xlr3 mogami".into();
+    assert!(store.save_workspace(&bad).is_err());
+    let mut bad = w.clone();
+    bad.cable_types[0].color = "red".into();
+    assert!(store.save_workspace(&bad).is_err());
+    let mut bad = w.clone();
+    bad.cable_types[0].lengths_um.push(0);
+    assert!(store.save_workspace(&bad).is_err());
+    assert_eq!(store.load_workspace().unwrap(), w);
 }

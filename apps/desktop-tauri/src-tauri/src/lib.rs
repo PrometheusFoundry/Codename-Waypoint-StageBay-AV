@@ -317,6 +317,41 @@ fn ws_remove_run(run_id: String, ws: State<'_, Workspace>) -> Result<WorkspaceSt
     with_ws(&ws, |w| w.remove_run(&run_id))
 }
 
+/// Cable library (spec §8): add a cable type.
+#[tauri::command]
+fn ws_create_cable_type(
+    input: cablepath_app_dto::CableTypeInputDto,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.create_cable_type(&input))
+}
+
+#[tauri::command]
+fn ws_update_cable_type(
+    type_id: String,
+    input: cablepath_app_dto::CableTypeInputDto,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.update_cable_type(&type_id, &input))
+}
+
+#[tauri::command]
+fn ws_duplicate_cable_type(
+    type_id: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.duplicate_cable_type(&type_id))
+}
+
+#[tauri::command]
+fn ws_archive_cable_type(
+    type_id: String,
+    archived: bool,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.archive_cable_type(&type_id, archived))
+}
+
 #[tauri::command]
 fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.undo_last())
@@ -539,6 +574,10 @@ pub fn run() {
             ws_import_drawing,
             ws_trace,
             ws_edit_route,
+            ws_create_cable_type,
+            ws_update_cable_type,
+            ws_duplicate_cable_type,
+            ws_archive_cable_type,
             ws_create_run,
             ws_edit_run,
             ws_rename_run,

@@ -164,6 +164,31 @@ pub fn ws_remove_run_args(run_id: &str) -> serde_json::Value {
     serde_json::json!({ "runId": run_id })
 }
 
+/// Arguments of `ws_create_cable_type`.
+pub fn ws_create_cable_type_args(
+    input: &cablepath_app_dto::CableTypeInputDto,
+) -> serde_json::Value {
+    serde_json::json!({ "input": input })
+}
+
+/// Arguments of `ws_update_cable_type`.
+pub fn ws_update_cable_type_args(
+    type_id: &str,
+    input: &cablepath_app_dto::CableTypeInputDto,
+) -> serde_json::Value {
+    serde_json::json!({ "typeId": type_id, "input": input })
+}
+
+/// Arguments of `ws_duplicate_cable_type`.
+pub fn ws_duplicate_cable_type_args(type_id: &str) -> serde_json::Value {
+    serde_json::json!({ "typeId": type_id })
+}
+
+/// Arguments of `ws_archive_cable_type`.
+pub fn ws_archive_cable_type_args(type_id: &str, archived: bool) -> serde_json::Value {
+    serde_json::json!({ "typeId": type_id, "archived": archived })
+}
+
 /// Arguments of `ws_export`: `"csv"`, `"xlsx"` or `"pdf"`.
 pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })

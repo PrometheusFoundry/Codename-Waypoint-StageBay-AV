@@ -9,10 +9,12 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod inventory;
+pub mod library;
 pub mod plan;
 pub mod rules;
 pub mod workspace;
 pub use inventory::InventoryState;
+pub use library::CableLibrary;
 pub use plan::PlanSession;
 pub use rules::SlackSettings;
 pub use workspace::ProjectWorkspace;

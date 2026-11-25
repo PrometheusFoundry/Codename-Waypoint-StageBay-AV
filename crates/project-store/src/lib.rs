@@ -330,6 +330,53 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         CHECK (next_run_number >= 1);
     ",
     ),
+    (
+        8,
+        "cable library: cable types with their own or inventory stock lengths",
+        // A route's cable_type names a library type (case-insensitive) or,
+        // as before, an inventory family. Every saved revision of a type is
+        // appended to an append-only history (audit of length changes).
+        "
+    CREATE TABLE cable_types (
+        position         INTEGER PRIMARY KEY,
+        type_id          TEXT NOT NULL UNIQUE CHECK (type_id <> ''),
+        name             TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (trim(name) <> ''),
+        category         TEXT NOT NULL,
+        manufacturer     TEXT NOT NULL,
+        part_number      TEXT NOT NULL,
+        description      TEXT NOT NULL,
+        connector        TEXT NOT NULL,
+        color            TEXT NOT NULL CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+        default_quantity INTEGER NOT NULL CHECK (default_quantity BETWEEN 1 AND 999),
+        notes            TEXT NOT NULL,
+        stock            TEXT NOT NULL CHECK (stock IN ('own', 'inventory')),
+        archived         INTEGER NOT NULL CHECK (archived IN (0, 1)),
+        revision         INTEGER NOT NULL CHECK (revision >= 1)
+    ) STRICT;
+    CREATE TABLE cable_type_lengths (
+        type_position INTEGER NOT NULL REFERENCES cable_types(position) ON DELETE CASCADE,
+        position      INTEGER NOT NULL,
+        length_um     INTEGER NOT NULL CHECK (length_um > 0 AND length_um <= 9007199254740992),
+        PRIMARY KEY (type_position, position)
+    ) STRICT;
+    CREATE TABLE cable_type_history (
+        type_id     TEXT NOT NULL,
+        revision    INTEGER NOT NULL,
+        name        TEXT NOT NULL,
+        stock       TEXT NOT NULL,
+        lengths_um  TEXT NOT NULL,
+        archived    INTEGER NOT NULL,
+        recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        PRIMARY KEY (type_id, revision)
+    ) STRICT;
+    CREATE TRIGGER cable_type_history_no_update BEFORE UPDATE ON cable_type_history
+        BEGIN SELECT RAISE(ABORT, 'cable_type_history is append-only'); END;
+    CREATE TRIGGER cable_type_history_no_delete BEFORE DELETE ON cable_type_history
+        BEGIN SELECT RAISE(ABORT, 'cable_type_history is append-only'); END;
+    ALTER TABLE workspace ADD COLUMN next_type_number INTEGER NOT NULL DEFAULT 1
+        CHECK (next_type_number >= 1);
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -430,7 +477,10 @@ mod measurement;
 mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
-pub use workspace::{PlannedRecord, SharedRunRecord, SlackRecord, TracedRecord, WorkspaceRecord};
+pub use workspace::{
+    CableTypeRecord, PlannedRecord, SharedRunRecord, SlackRecord, StockSource, TracedRecord,
+    WorkspaceRecord,
+};
 
 fn db_path(dir: &Path) -> PathBuf {
     dir.join("data").join("project.sqlite")

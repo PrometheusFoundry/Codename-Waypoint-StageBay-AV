@@ -78,6 +78,7 @@ pub fn App() -> impl IntoView {
                 }
             });
         }),
+        library: RwSignal::new(Vec::new()),
     };
     let loaded_now = move || {
         stock_applied.with(|inv| {
@@ -223,6 +224,10 @@ pub fn App() -> impl IntoView {
     let ws_error: RwSignal<Option<String>> = RwSignal::new(None);
     let slack = RwSignal::new(Vec::new());
     let slack_error: RwSignal<Option<String>> = RwSignal::new(None);
+    // Cable library (spec §8), saved in the project.
+    let lib_types: RwSignal<Vec<cablepath_app_dto::CableTypeDto>> = RwSignal::new(Vec::new());
+    let lib_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let lib_form: RwSignal<Option<Option<String>>> = RwSignal::new(None);
     let measurement = RwSignal::new(cablepath_app_dto::MeasurementSettingsDto::default());
     let measurement_error: RwSignal<Option<String>> = RwSignal::new(None);
     let scale_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -247,6 +252,7 @@ pub fn App() -> impl IntoView {
     let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
+        lib_types.set(st.library.clone());
         // Lengths use the project's formats (spec 7A). The view follows the
         // project's system when it changes (the Vue menu can still switch it
         // for this session). Invalid stored settings keep the defaults.
@@ -299,6 +305,8 @@ pub fn App() -> impl IntoView {
         sheet_preview.set(None);
         sheet_error.set(None);
         slack_error.set(None);
+        lib_error.set(None);
+        lib_form.set(None);
         measurement_error.set(None);
         scale_error.set(None);
         ws_error.set(None);
@@ -377,6 +385,7 @@ pub fn App() -> impl IntoView {
                             }
                             "ws_apply_inventory" => inv_preview.set(None),
                             "ws_apply_pullsheet" => sheet_preview.set(None),
+                            "ws_create_cable_type" | "ws_update_cable_type" => lib_form.set(None),
                             _ => {}
                         }
                         apply_ws.run(st);
@@ -555,6 +564,7 @@ pub fn App() -> impl IntoView {
         on_apply: on_inv_apply,
         on_cancel: on_inv_cancel,
         on_set_type,
+        library: lib_types,
     };
     let on_open_dxf = Callback::new(move |p: String| {
         plan_command.run(("open_dxf", crate::api::open_dxf_args(p.trim())))
@@ -617,6 +627,7 @@ pub fn App() -> impl IntoView {
                     notices.set(Vec::new());
                     unrestored.set(Vec::new());
                     slack.set(Vec::new());
+                    lib_types.set(Vec::new());
                     sheet_applied.set(false);
                     active.set(None);
                     reset_view();
@@ -795,7 +806,57 @@ pub fn App() -> impl IntoView {
         error: scale_error,
         busy,
     };
+    let library = crate::library_ui::LibraryCtl {
+        open: Signal::derive(move || wst.with(Option::is_some)),
+        types: lib_types,
+        families: Signal::derive(move || {
+            inv_status.with(|s| {
+                s.as_ref()
+                    .map(|s| s.families.iter().map(|f| f.name.clone()).collect())
+                    .unwrap_or_default()
+            })
+        }),
+        busy,
+        error: lib_error,
+        form: lib_form,
+        units: ws.units,
+        on_create: Callback::new(move |input: cablepath_app_dto::CableTypeInputDto| {
+            invoke_ws(
+                "ws_create_cable_type",
+                crate::api::ws_create_cable_type_args(&input),
+                lib_error,
+                true,
+            )
+        }),
+        on_update: Callback::new(
+            move |(id, input): (String, cablepath_app_dto::CableTypeInputDto)| {
+                invoke_ws(
+                    "ws_update_cable_type",
+                    crate::api::ws_update_cable_type_args(&id, &input),
+                    lib_error,
+                    true,
+                )
+            },
+        ),
+        on_duplicate: Callback::new(move |id: String| {
+            invoke_ws(
+                "ws_duplicate_cable_type",
+                crate::api::ws_duplicate_cable_type_args(&id),
+                lib_error,
+                true,
+            )
+        }),
+        on_archive: Callback::new(move |(id, archived): (String, bool)| {
+            invoke_ws(
+                "ws_archive_cable_type",
+                crate::api::ws_archive_cable_type_args(&id, archived),
+                lib_error,
+                true,
+            )
+        }),
+    };
     let project_ctl = ProjectCtl {
+        library,
         open: Signal::derive(move || wst.with(Option::is_some)),
         export_ready: Signal::derive(move || {
             wst.with(|w| w.as_ref().is_some_and(|w| w.plan.is_some()))
