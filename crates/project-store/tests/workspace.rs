@@ -46,6 +46,11 @@ fn record() -> WorkspaceRecord {
             length_raw: "25'".into(),
             notes: String::new(),
             sheet_row: 2,
+            description: "Projecteur salle 517".into(),
+            quantity_raw: "2".into(),
+            event: "Gala".into(),
+            room: "517A".into(),
+            system: "Vidéo".into(),
         }],
         routes: vec![
             TracedRecord {
@@ -257,4 +262,52 @@ fn cable_types_round_trip_and_every_revision_is_kept_once() {
     bad.cable_types[0].lengths_um.push(0);
     assert!(store.save_workspace(&bad).is_err());
     assert_eq!(store.load_workspace().unwrap(), w);
+}
+
+#[test]
+fn a_version_8_project_keeps_its_sheet_lines_with_empty_new_columns() {
+    let dir = tmp("v8");
+    let project = dir.join("old.cablepath");
+    let data = project.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let conn = rusqlite::Connection::open(data.join("project.sqlite")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+         applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;",
+    )
+    .unwrap();
+    for v in 1..=8 {
+        conn.execute_batch(migration_sql(v).unwrap()).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations (version, name) VALUES (?1, 'old')",
+            [v],
+        )
+        .unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO planned_cables VALUES (0, 'SDI-001', 'RACK', 'PJ', 'SDI', '25 ft', '', 2);",
+    )
+    .unwrap();
+    conn.pragma_update(None, "application_id", APPLICATION_ID)
+        .unwrap();
+    drop(conn);
+    let store = ProjectStore::open(&project).unwrap();
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
+    let w = store.load_workspace().unwrap();
+    assert_eq!(w.planned.len(), 1);
+    let p = &w.planned[0];
+    assert_eq!(
+        (p.cable_id.as_str(), p.length_raw.as_str()),
+        ("SDI-001", "25 ft")
+    );
+    assert_eq!(
+        (
+            p.description.as_str(),
+            p.quantity_raw.as_str(),
+            p.event.as_str(),
+            p.room.as_str(),
+            p.system.as_str()
+        ),
+        ("", "", "", "", "")
+    );
 }

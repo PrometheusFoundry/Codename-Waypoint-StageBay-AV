@@ -94,6 +94,12 @@ pub struct PlannedRecord {
     pub length_raw: String,
     pub notes: String,
     pub sheet_row: i64,
+    /// Optional sheet columns, verbatim (migration 9).
+    pub description: String,
+    pub quantity_raw: String,
+    pub event: String,
+    pub room: String,
+    pub system: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,8 +261,9 @@ impl ProjectStore {
         for (pos, p) in w.planned.iter().enumerate() {
             tx.execute(
                 "INSERT INTO planned_cables
-                    (position, cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    (position, cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row,
+                     description, quantity_raw, event, room, system)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     pos as i64,
                     p.cable_id,
@@ -265,7 +272,12 @@ impl ProjectStore {
                     p.cable_type,
                     p.length_raw,
                     p.notes,
-                    p.sheet_row
+                    p.sheet_row,
+                    p.description,
+                    p.quantity_raw,
+                    p.event,
+                    p.room,
+                    p.system
                 ],
             )?;
         }
@@ -398,7 +410,8 @@ impl ProjectStore {
         }
         let planned = {
             let mut stmt = self.conn.prepare(
-                "SELECT cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row
+                "SELECT cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row,
+                        description, quantity_raw, event, room, system
                  FROM planned_cables ORDER BY position",
             )?;
             let rows = stmt.query_map([], |row| {
@@ -410,6 +423,11 @@ impl ProjectStore {
                     length_raw: row.get(4)?,
                     notes: row.get(5)?,
                     sheet_row: row.get(6)?,
+                    description: row.get(7)?,
+                    quantity_raw: row.get(8)?,
+                    event: row.get(9)?,
+                    room: row.get(10)?,
+                    system: row.get(11)?,
                 })
             })?;
             rows.collect::<Result<Vec<_>, _>>()?

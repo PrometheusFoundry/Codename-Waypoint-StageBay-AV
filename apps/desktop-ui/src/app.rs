@@ -229,6 +229,9 @@ pub fn App() -> impl IntoView {
     let lib_error: RwSignal<Option<String>> = RwSignal::new(None);
     let lib_form: RwSignal<Option<Option<String>>> = RwSignal::new(None);
     let lib_path = RwSignal::new(String::new());
+    let sheet_lines: RwSignal<Vec<cablepath_app_dto::SheetLineDto>> = RwSignal::new(Vec::new());
+    let reconciliation: RwSignal<Vec<cablepath_app_dto::ReconFindingDto>> =
+        RwSignal::new(Vec::new());
     let lib_preview: RwSignal<Option<cablepath_app_dto::LibraryPreviewDto>> = RwSignal::new(None);
     let lib_exported = RwSignal::new(None);
     let measurement = RwSignal::new(cablepath_app_dto::MeasurementSettingsDto::default());
@@ -256,6 +259,8 @@ pub fn App() -> impl IntoView {
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
         lib_types.set(st.library.clone());
+        sheet_lines.set(st.sheet_lines.clone());
+        reconciliation.set(st.reconciliation.clone());
         // Lengths use the project's formats (spec 7A). The view follows the
         // project's system when it changes (the Vue menu can still switch it
         // for this session). Invalid stored settings keep the defaults.
@@ -634,6 +639,8 @@ pub fn App() -> impl IntoView {
                     unrestored.set(Vec::new());
                     slack.set(Vec::new());
                     lib_types.set(Vec::new());
+                    sheet_lines.set(Vec::new());
+                    reconciliation.set(Vec::new());
                     sheet_applied.set(false);
                     active.set(None);
                     reset_view();
@@ -906,6 +913,8 @@ pub fn App() -> impl IntoView {
     };
     let project_ctl = ProjectCtl {
         library,
+        sheet_lines,
+        reconciliation,
         open: Signal::derive(move || wst.with(Option::is_some)),
         export_ready: Signal::derive(move || {
             wst.with(|w| w.as_ref().is_some_and(|w| w.plan.is_some()))

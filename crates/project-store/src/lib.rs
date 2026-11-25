@@ -377,6 +377,19 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         CHECK (next_type_number >= 1);
     ",
     ),
+    (
+        9,
+        "pull sheet: description, quantity, event, room and system columns",
+        // Kept verbatim from the sheet (spec §9). Lines saved before keep
+        // empty values: nothing is filled in.
+        "
+    ALTER TABLE planned_cables ADD COLUMN description  TEXT NOT NULL DEFAULT '';
+    ALTER TABLE planned_cables ADD COLUMN quantity_raw TEXT NOT NULL DEFAULT '';
+    ALTER TABLE planned_cables ADD COLUMN event        TEXT NOT NULL DEFAULT '';
+    ALTER TABLE planned_cables ADD COLUMN room         TEXT NOT NULL DEFAULT '';
+    ALTER TABLE planned_cables ADD COLUMN system       TEXT NOT NULL DEFAULT '';
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

@@ -1927,3 +1927,74 @@ fn shared_runs_are_drawn_once_and_a_run_pick_has_its_own_handle() {
     // The preview follows the run's path, then the branch.
     assert!(html.contains("points=\"0,0 100,0 100,50\""), "{html}");
 }
+
+// --- Pull sheet manager 9a: reconciliation panel, original sheet values ---
+
+use cablepath_app_dto::{ReconFindingDto, SheetLineDto};
+use cablepath_desktop_ui::project_ui::ProjectCtl;
+use cablepath_desktop_ui::sections::{ReconciliationPanel, recon_label};
+
+fn recon(code: &str, id: &str) -> ReconFindingDto {
+    ReconFindingDto {
+        code: code.into(),
+        cable_id: Some(id.into()),
+        route_ids: vec![],
+        message: format!("{id} : {code}"),
+    }
+}
+
+#[test]
+fn reconciliation_groups_findings_and_links_only_known_cables() {
+    let f = RwSignal::new(vec![
+        recon("DUPLICATE_RECORD", "B"),
+        recon("SHEET_ITEM_NO_ROUTE", "A"),
+        recon("SHEET_ITEM_NO_ROUTE", "GONE"),
+    ]);
+    let html = unescaped(
+        &view! { <ReconciliationPanel findings=f ids=vec!["A".to_string(), "B".to_string()]
+        on_select=Callback::new(|_: String| ()) /> }
+        .to_html(),
+    );
+    // Groups in a fixed order, with counts.
+    let a = html.find("data-code=\"SHEET_ITEM_NO_ROUTE\"").unwrap();
+    let b = html.find("data-code=\"DUPLICATE_RECORD\"").unwrap();
+    assert!(a < b);
+    assert!(html.contains(&format!("{} (2)", recon_label("SHEET_ITEM_NO_ROUTE"))));
+    assert_eq!(html.matches("data-testid=\"recon-item\"").count(), 3);
+    // "GONE" is not in the takeoff: no button for it.
+    assert_eq!(html.matches("data-testid=\"recon-go\"").count(), 2);
+    let clean = unescaped(
+        &view! { <ReconciliationPanel findings=RwSignal::new(vec![]) ids=vec![]
+        on_select=Callback::new(|_: String| ()) /> }
+        .to_html(),
+    );
+    assert!(clean.contains("data-testid=\"recon-clean\""));
+}
+
+#[test]
+fn route_details_show_the_sheet_values_as_written() {
+    let ctl = ProjectCtl::inert(true, true);
+    let e = entry(resolved());
+    ctl.sheet_lines.set(vec![SheetLineDto {
+        cable_id: e.route_id.clone(),
+        sheet_row: 7,
+        description: "Projecteur salle 517".into(),
+        quantity: "2".into(),
+        room: "517A".into(),
+        ..Default::default()
+    }]);
+    let html = unescaped(
+        &view! { <RouteDetails entry=e units=UnitMode::FeetInches margin_um=None
+        tab=RwSignal::new(InspectorTab::Formula) project=Some(ctl) /> }
+        .to_html(),
+    );
+    let at = html.find("data-testid=\"rd-sheet\"").unwrap();
+    let block = &html[at..at + html[at..].find("</details>").unwrap()];
+    assert!(block.contains("ligne 7 (valeurs d'origine)"));
+    assert!(block.contains("Projecteur salle 517") && block.contains("517A"));
+    // Empty columns are not shown.
+    assert!(!block.contains("Syst\u{e8}me"));
+    // No sheet line: no block.
+    let html = details_with(entry(resolved()), None);
+    assert!(!html.contains("data-testid=\"rd-sheet\""));
+}

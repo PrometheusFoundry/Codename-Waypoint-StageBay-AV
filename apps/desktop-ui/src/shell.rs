@@ -660,7 +660,7 @@ pub fn AppView(
         }.into_any(),
         Section::Projects => view! { <ProjectsSection has_toolbar=has_toolbar /> }.into_any(),
         Section::Takeoff => view! {
-            <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=select />
+            <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=select project=project_ctl />
         }.into_any(),
         Section::Library => {
             let ctl = project_ctl.map(|c| c.library).filter(|c| c.open.get());

@@ -300,6 +300,33 @@ pub fn RouteDetails(
             </div>
         }
     });
+    // The sheet's own values for this cable, as written (spec §9).
+    let sheet = project.and_then(|ctl| {
+        ctl.sheet_lines
+            .with_untracked(|l| l.iter().find(|s| s.cable_id == entry.route_id).cloned())
+    });
+    let sheet_block = sheet.map(|s| {
+        let rows = [
+            ("Description", s.description.clone()),
+            ("Quantit\u{e9}", s.quantity.clone()),
+            ("De", s.from.clone()),
+            ("\u{c0}", s.to.clone()),
+            ("Type", s.cable_type.clone()),
+            ("\u{c9}v\u{e9}nement", s.event.clone()),
+            ("Salle", s.room.clone()),
+            ("Syst\u{e8}me", s.system.clone()),
+        ]
+        .into_iter()
+        .filter(|(_, v)| !v.trim().is_empty())
+        .map(|(k, v)| view! { <dt>{k}</dt><dd>{v}</dd> })
+        .collect_view();
+        view! {
+            <details class="rd-fold" data-testid="rd-sheet">
+                <summary>{format!("Feuille de tirage \u{b7} ligne {} (valeurs d'origine)", s.sheet_row)}</summary>
+                <dl class="rd-sheet">{rows}</dl>
+            </details>
+        }
+    });
     let edit = project
         .filter(|_| untraced_state(&entry).is_none())
         .map(|ctl| {
@@ -345,6 +372,7 @@ pub fn RouteDetails(
             {joined}
             {untraced}
             {sheet_length}
+            {sheet_block}
             {notes_field}
             {edit}
             {delete}
