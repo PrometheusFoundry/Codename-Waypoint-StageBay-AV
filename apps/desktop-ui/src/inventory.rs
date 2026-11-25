@@ -31,6 +31,9 @@ pub struct InventoryCtl {
     pub on_cancel: Callback<()>,
     /// (route id, family or none) from the route details.
     pub on_set_type: Callback<(String, Option<String>)>,
+    /// The project's cable library (spec §8): its active types are offered
+    /// first in the route's "Type de câble" select.
+    pub library: RwSignal<Vec<cablepath_app_dto::CableTypeDto>>,
 }
 
 /// "Inventaire INV-… · N familles · en mémoire".

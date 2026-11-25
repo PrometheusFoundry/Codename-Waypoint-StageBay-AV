@@ -81,6 +81,8 @@ pub struct ProjectCtl {
     pub scale_error: RwSignal<Option<String>>,
     pub on_confirm_units: Callback<String>,
     pub on_clear_scale: Callback<()>,
+    /// Cable library (spec §8).
+    pub library: crate::library_ui::LibraryCtl,
 }
 
 impl ProjectCtl {
@@ -130,6 +132,7 @@ impl ProjectCtl {
             scale_error: RwSignal::new(None),
             on_confirm_units: Callback::new(|_: String| {}),
             on_clear_scale: Callback::new(|_: ()| {}),
+            library: crate::library_ui::LibraryCtl::inert(open),
         }
     }
 }

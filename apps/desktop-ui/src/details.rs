@@ -22,10 +22,11 @@ fn concept_select(label: &'static str, milestone: &'static str) -> impl IntoView
     }
 }
 
-/// "Type de câble" and "Connecteur" of a route. With an applied inventory the
-/// type is a live select of its families and the connector is read-only (it
-/// comes from the family); without one, both stay disabled "à venir"
-/// controls. Choosing a type only picks which catalog the core uses.
+/// "Type de câble" and "Connecteur" of a route. The select offers the
+/// project's active library types first, then the applied inventory's
+/// families that no library type shadows. With neither, both stay disabled
+/// "à venir" controls. Choosing a type only picks which catalog the core
+/// uses; the connector is read-only (from the library type or the family).
 fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoView + use<> {
     let route_id = entry.route_id.clone();
     let current = entry.cable_type.clone();
@@ -38,32 +39,67 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
         .iter()
         .any(|f| f.code == "STOCK_CATALOG_MISSING");
     move || {
-        let Some((ctl, status)) = inventory.and_then(|c| c.status.get().map(|s| (c, s))) else {
-            return view! {
-                {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble : appliquez d'abord un inventaire (R\u{e9}glages)."</p> })}
-                {concept_select("Type de c\u{e2}ble", "inventaire des c\u{e2}bles : R\u{e9}glages")}
-                {concept_select("Connecteur", "inventaire des c\u{e2}bles : R\u{e9}glages")}
-            }
-            .into_any();
+        let Some(ctl) = inventory else {
+            return no_type_rows(missing).into_any();
         };
-        let known = current
-            .as_ref()
-            .is_none_or(|c| status.families.iter().any(|f| &f.name == c));
+        let library = ctl.library.get();
+        let families: Vec<String> = ctl
+            .status
+            .with(|s| {
+                s.as_ref()
+                    .map(|s| s.families.iter().map(|f| f.name.clone()).collect())
+            })
+            .unwrap_or_default();
+        if library.is_empty() && families.is_empty() && ctl.status.with(Option::is_none) {
+            return no_type_rows(missing).into_any();
+        }
+        let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
+        let is_current = |n: &str| current.as_deref().is_some_and(|c| same(c, n));
         let mut options = vec![view! {
             <option value="" selected=current.is_none()>"\u{2014} catalogue par d\u{e9}faut"</option>
         }
         .into_any()];
-        for f in &status.families {
-            let sel = current.as_deref() == Some(f.name.as_str());
-            let (value, label) = (f.name.clone(), f.name.clone());
+        let mut known = current.is_none();
+        for t in library.iter().filter(|t| !t.archived) {
+            let sel = is_current(&t.name);
+            known |= sel;
+            let (value, label) = (
+                t.name.clone(),
+                format!("{} \u{b7} biblioth\u{e8}que", t.name),
+            );
             options.push(view! { <option value=value selected=sel>{label}</option> }.into_any());
         }
-        if let (false, Some(c)) = (known, current.clone()) {
-            options.push(
-                view! { <option value=c.clone() selected=true>{format!("{c} (absent de l'inventaire)")}</option> }
-                    .into_any(),
-            );
+        for f in families
+            .iter()
+            .filter(|f| !library.iter().any(|t| same(&t.name, f)))
+        {
+            let sel = is_current(f);
+            known |= sel;
+            let (value, label) = (f.clone(), f.clone());
+            options.push(view! { <option value=value selected=sel>{label}</option> }.into_any());
         }
+        let from_library = current
+            .as_deref()
+            .and_then(|c| library.iter().find(|t| same(&t.name, c)));
+        if let (false, Some(c)) = (known, current.clone()) {
+            let label = if from_library.is_some_and(|t| t.archived) {
+                format!("{c} (archiv\u{e9})")
+            } else {
+                format!("{c} (absent de l'inventaire)")
+            };
+            options
+                .push(view! { <option value=c.clone() selected=true>{label}</option> }.into_any());
+        }
+        let (chip, chip_title) = match from_library {
+            Some(t) if !t.connector.is_empty() => (
+                "biblioth\u{e8}que",
+                "Le connecteur vient du type de la biblioth\u{e8}que",
+            ),
+            _ => (
+                "famille",
+                "Le connecteur vient de la famille de l'inventaire",
+            ),
+        };
         let rid = route_id.clone();
         let on_change = move |ev| {
             let v = event_target_value(&ev);
@@ -82,10 +118,19 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
             <div class="rd-row" data-testid="rd-connector-row">
                 <span class="rd-label">"Connecteur"</span>
                 <strong class="mono" data-testid="rd-connector">{connector.clone().unwrap_or_else(|| "\u{2014}".to_string())}</strong>
-                <span class="chip mini" title="Le connecteur vient de la famille de l'inventaire">"famille"</span>
+                <span class="chip mini" data-testid="rd-connector-source" title=chip_title>{chip}</span>
             </div>
         }
         .into_any()
+    }
+}
+
+/// No library type and no inventory: nothing to choose from yet.
+fn no_type_rows(missing: bool) -> impl IntoView {
+    view! {
+        {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble : cr\u{e9}ez un type (Biblioth\u{e8}que) ou appliquez un inventaire (R\u{e9}glages)."</p> })}
+        {concept_select("Type de c\u{e2}ble", "biblioth\u{e8}que ou inventaire des c\u{e2}bles")}
+        {concept_select("Connecteur", "biblioth\u{e8}que ou inventaire des c\u{e2}bles")}
     }
 }
 

@@ -738,6 +738,53 @@ pub struct WorkspaceStateDto {
     /// The project's measurement settings (ADR-0004).
     #[serde(default)]
     pub measurement: MeasurementSettingsDto,
+    /// The project's cable library (spec §8).
+    #[serde(default)]
+    pub library: Vec<CableTypeDto>,
+}
+
+/// A cable type of the project library, as the UI shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CableTypeDto {
+    pub type_id: String,
+    pub name: String,
+    pub category: String,
+    pub manufacturer: String,
+    pub part_number: String,
+    pub description: String,
+    pub connector: String,
+    /// `#rrggbb`.
+    pub color: String,
+    pub default_quantity: u32,
+    pub notes: String,
+    /// `"own"` (its own lengths) or `"inventory"` (the inventory family of
+    /// the same name).
+    pub stock: String,
+    /// Standard lengths in use now (own, or from the inventory), µm.
+    pub lengths_um: Vec<i64>,
+    /// Catalog revision results record (`None`: no lengths available).
+    pub catalog_revision: Option<String>,
+    pub archived: bool,
+    pub revision: u32,
+    /// Traced routes using this type.
+    pub routes: u32,
+}
+
+/// A cable type as typed in the library form. `lengths` is text in any
+/// unit, separated by `;` (parsed by the core).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CableTypeInputDto {
+    pub name: String,
+    pub category: String,
+    pub manufacturer: String,
+    pub part_number: String,
+    pub description: String,
+    pub connector: String,
+    pub color: String,
+    pub default_quantity: u32,
+    pub notes: String,
+    pub stock: String,
+    pub lengths: String,
 }
 
 // --- Measurement settings (ADR-0004) ---

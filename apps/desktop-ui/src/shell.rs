@@ -89,10 +89,11 @@ fn is_drawing_name(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".dxf")
 }
 
-const TABS: [(Section, &str); 5] = [
+const TABS: [(Section, &str); 6] = [
     (Section::Projects, "Projet"),
     (Section::Drawings, "Plans"),
     (Section::Takeoff, "Takeoff c\u{e2}bles"),
+    (Section::Library, "Biblioth\u{e8}que"),
     (Section::Reports, "Rapports"),
     (Section::Settings, "R\u{e9}glages"),
 ];
@@ -162,11 +163,12 @@ fn top_bar(
 const SYNTHETIC_FULL: &str =
     "SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES";
 
-const SECTIONS: [(Section, &str); 6] = [
+const SECTIONS: [(Section, &str); 7] = [
     (Section::Dashboard, "Tableau de bord"),
     (Section::Projects, "Projets"),
     (Section::Drawings, "Plans"),
     (Section::Takeoff, "Takeoff c\u{e2}bles"),
+    (Section::Library, "Biblioth\u{e8}que de c\u{e2}bles"),
     (Section::Reports, "Rapports"),
     (Section::Settings, "R\u{e9}glages"),
 ];
@@ -177,6 +179,7 @@ fn section_icon(s: Section) -> AnyView {
         Section::Projects => icons::folder().into_any(),
         Section::Drawings => icons::map().into_any(),
         Section::Takeoff => icons::table().into_any(),
+        Section::Library => icons::cable().into_any(),
         Section::Reports => icons::report().into_any(),
         Section::Settings => icons::sliders().into_any(),
     }
@@ -659,6 +662,10 @@ pub fn AppView(
         Section::Takeoff => view! {
             <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=select />
         }.into_any(),
+        Section::Library => {
+            let ctl = project_ctl.map(|c| c.library).filter(|c| c.open.get());
+            view! { <crate::library_ui::LibrarySection ctl=ctl /> }.into_any()
+        }
         Section::Reports => view! { <ReportsSection entries=all.get_value() units=units_signal project=project_ctl /> }.into_any(),
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl /> }.into_any(),
     }

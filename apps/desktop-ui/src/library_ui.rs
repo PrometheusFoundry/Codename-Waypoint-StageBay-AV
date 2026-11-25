@@ -1,0 +1,334 @@
+//! Cable library section (spec §8): the project's cable types, with search,
+//! category filter, archived toggle and an edit form. Every value shown
+//! comes from the core; lengths typed here are parsed by the core with the
+//! project's measurement settings (nothing is converted in the UI).
+
+use crate::format::{UnitMode, format_length};
+use crate::icons;
+use cablepath_app_dto::{CableTypeDto, CableTypeInputDto};
+use leptos::prelude::*;
+
+/// Handles of the library screen, created once by the app.
+#[derive(Clone, Copy)]
+pub struct LibraryCtl {
+    /// A project is open (the library is saved in it).
+    pub open: Signal<bool>,
+    pub types: RwSignal<Vec<CableTypeDto>>,
+    /// Inventory families (for "longueurs de l'inventaire").
+    pub families: Signal<Vec<String>>,
+    pub busy: RwSignal<bool>,
+    pub error: RwSignal<Option<String>>,
+    /// Form state: `None` closed, `Some(None)` new type, `Some(Some(id))`
+    /// editing that type. The app closes it after a successful save.
+    pub form: RwSignal<Option<Option<String>>>,
+    pub units: RwSignal<UnitMode>,
+    pub on_create: Callback<CableTypeInputDto>,
+    pub on_update: Callback<(String, CableTypeInputDto)>,
+    pub on_duplicate: Callback<String>,
+    pub on_archive: Callback<(String, bool)>,
+}
+
+impl LibraryCtl {
+    /// Handles that do nothing (tests).
+    pub fn inert(open: bool) -> Self {
+        LibraryCtl {
+            open: Signal::stored(open),
+            types: RwSignal::new(Vec::new()),
+            families: Signal::stored(Vec::new()),
+            busy: RwSignal::new(false),
+            error: RwSignal::new(None),
+            form: RwSignal::new(None),
+            units: RwSignal::new(UnitMode::default()),
+            on_create: Callback::new(|_: CableTypeInputDto| {}),
+            on_update: Callback::new(|_: (String, CableTypeInputDto)| {}),
+            on_duplicate: Callback::new(|_: String| {}),
+            on_archive: Callback::new(|_: (String, bool)| {}),
+        }
+    }
+}
+
+/// The lengths of a type for display, in the project format, joined by
+/// "; " (the same separator the form accepts).
+pub fn lengths_text(t: &CableTypeDto, units: UnitMode) -> String {
+    t.lengths_um
+        .iter()
+        .map(|&u| format_length(u, units.compact()))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// Does `t` match the search text (name, id, category, connector,
+/// manufacturer, part number; ignoring case)?
+pub fn matches_search(t: &CableTypeDto, q: &str) -> bool {
+    let q = q.trim().to_lowercase();
+    q.is_empty()
+        || [
+            &t.name,
+            &t.type_id,
+            &t.category,
+            &t.connector,
+            &t.manufacturer,
+            &t.part_number,
+        ]
+        .iter()
+        .any(|f| f.to_lowercase().contains(&q))
+}
+
+/// The form's starting values: a type's fields (lengths as editable text),
+/// or a blank new type.
+pub fn form_input(t: Option<&CableTypeDto>, units: UnitMode) -> CableTypeInputDto {
+    match t {
+        Some(t) => CableTypeInputDto {
+            name: t.name.clone(),
+            category: t.category.clone(),
+            manufacturer: t.manufacturer.clone(),
+            part_number: t.part_number.clone(),
+            description: t.description.clone(),
+            connector: t.connector.clone(),
+            color: t.color.clone(),
+            default_quantity: t.default_quantity,
+            notes: t.notes.clone(),
+            stock: t.stock.clone(),
+            lengths: if t.stock == "own" {
+                lengths_text(t, units)
+            } else {
+                String::new()
+            },
+        },
+        None => CableTypeInputDto {
+            color: "#22d3ee".into(),
+            default_quantity: 1,
+            stock: "own".into(),
+            ..Default::default()
+        },
+    }
+}
+
+#[component]
+fn TypeForm(ctl: LibraryCtl, editing: Option<String>) -> impl IntoView {
+    let units = ctl.units.get_untracked();
+    let start = ctl.types.with_untracked(|ts| {
+        form_input(
+            editing
+                .as_ref()
+                .and_then(|id| ts.iter().find(|t| &t.type_id == id)),
+            units,
+        )
+    });
+    let f = RwSignal::new(start);
+    let field = move |label: &'static str,
+                      testid: &'static str,
+                      get: fn(&CableTypeInputDto) -> String,
+                      set: fn(&mut CableTypeInputDto, String)| {
+        view! {
+            <label class="lib-field">
+                <span class="rd-label">{label}</span>
+                <input class="field" type="text" data-testid=testid aria-label=label
+                    prop:value=move || f.with(get)
+                    on:input=move |ev| { let v = event_target_value(&ev); f.update(|x| set(x, v)); } />
+            </label>
+        }
+    };
+    let title = match &editing {
+        Some(id) => format!("Modifier {id}"),
+        None => "Nouveau type de c\u{e2}ble".to_string(),
+    };
+    let save = move |_| {
+        let input = f.get_untracked();
+        match editing.clone() {
+            Some(id) => ctl.on_update.run((id, input)),
+            None => ctl.on_create.run(input),
+        }
+    };
+    let inventory = move || f.with(|x| x.stock == "inventory");
+    view! {
+        <section class="card lib-form" data-testid="lib-form" aria-label=title.clone()>
+            <h3>{icons::cable()}{title.clone()}</h3>
+            <div class="form-grid">
+                {field("Nom", "lib-name", |x| x.name.clone(), |x, v| x.name = v)}
+                {field("Cat\u{e9}gorie", "lib-category", |x| x.category.clone(), |x, v| x.category = v)}
+                {field("Connecteur", "lib-connector", |x| x.connector.clone(), |x, v| x.connector = v)}
+                {field("Fabricant", "lib-manufacturer", |x| x.manufacturer.clone(), |x, v| x.manufacturer = v)}
+                {field("R\u{e9}f\u{e9}rence", "lib-part", |x| x.part_number.clone(), |x, v| x.part_number = v)}
+                {field("Description", "lib-description", |x| x.description.clone(), |x, v| x.description = v)}
+                <label class="lib-field">
+                    <span class="rd-label">"Longueurs standard"</span>
+                    <select class="field" data-testid="lib-stock" aria-label="Source des longueurs"
+                        on:change=move |ev| { let v = event_target_value(&ev); f.update(|x| x.stock = v); }>
+                        <option value="own" selected=move || !inventory()>"Propres \u{e0} ce type"</option>
+                        <option value="inventory" selected=inventory>"Famille de l'inventaire (m\u{ea}me nom)"</option>
+                    </select>
+                </label>
+                <label class="lib-field">
+                    <span class="rd-label">"Longueurs (s\u{e9}par\u{e9}es par ;)"</span>
+                    <input class="field mono" type="text" data-testid="lib-lengths" aria-label="Longueurs standard"
+                        placeholder="10'; 25'; 50'; 100'" disabled=inventory
+                        prop:value=move || f.with(|x| x.lengths.clone())
+                        on:input=move |ev| { let v = event_target_value(&ev); f.update(|x| x.lengths = v); } />
+                </label>
+                <label class="lib-field">
+                    <span class="rd-label">"Couleur"</span>
+                    <input class="field" type="color" data-testid="lib-color" aria-label="Couleur"
+                        prop:value=move || f.with(|x| x.color.clone())
+                        on:input=move |ev| { let v = event_target_value(&ev); f.update(|x| x.color = v); } />
+                </label>
+                <label class="lib-field">
+                    <span class="rd-label">"Quantit\u{e9} par d\u{e9}faut"</span>
+                    <input class="field" type="number" min="1" max="999" data-testid="lib-qty" aria-label="Quantit\u{e9} par d\u{e9}faut"
+                        prop:value=move || f.with(|x| x.default_quantity.to_string())
+                        on:input=move |ev| { let v = event_target_value(&ev).parse().unwrap_or(0); f.update(|x| x.default_quantity = v); } />
+                </label>
+                {field("Notes", "lib-notes", |x| x.notes.clone(), |x, v| x.notes = v)}
+            </div>
+            {move || inventory().then(|| {
+                let name = f.with(|x| x.name.trim().to_lowercase());
+                let found = ctl.families.with(|fs| fs.iter().any(|n| n.to_lowercase() == name));
+                view! {
+                    <p class="muted small" data-testid="lib-family-hint">
+                        "Les longueurs viennent de l'inventaire appliqu\u{e9} (famille de m\u{ea}me nom). "
+                        {if found { "Famille trouv\u{e9}e." } else { "Aucune famille de ce nom pour l'instant : le c\u{e2}ble restera NON R\u{c9}SOLU." }}
+                    </p>
+                }
+            })}
+            {move || ctl.error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="lib-error">{e}</p> })}
+            <div class="plan-bar">
+                <button type="button" class="btn primary" data-testid="lib-save" disabled=move || ctl.busy.get()
+                    on:click=save>{icons::check()}"Enregistrer"</button>
+                <button type="button" class="btn" data-testid="lib-cancel"
+                    on:click=move |_| { ctl.error.set(None); ctl.form.set(None); }>"Annuler"</button>
+            </div>
+        </section>
+    }
+}
+
+/// The "Câbles" section: the project's cable library.
+#[component]
+pub fn LibrarySection(
+    /// `None`: no project open (the library is saved in a project).
+    ctl: Option<LibraryCtl>,
+) -> impl IntoView {
+    let Some(ctl) = ctl.filter(|c| c.open.get_untracked()) else {
+        return view! {
+            <div class="page" data-testid="section-library">
+                <div class="page-head"><h2>"Biblioth\u{e8}que de c\u{e2}bles"</h2></div>
+                <p class="muted">"Ouvrez ou cr\u{e9}ez un projet : la biblioth\u{e8}que est enregistr\u{e9}e dans le projet."</p>
+            </div>
+        }
+        .into_any();
+    };
+    let search = RwSignal::new(String::new());
+    let category = RwSignal::new(String::new());
+    let show_archived = RwSignal::new(false);
+    let categories = move || {
+        let mut c: Vec<String> = ctl.types.with(|ts| {
+            ts.iter()
+                .map(|t| t.category.clone())
+                .filter(|c| !c.is_empty())
+                .collect()
+        });
+        c.sort();
+        c.dedup();
+        c
+    };
+    let rows = move || {
+        let units = ctl.units.get();
+        let q = search.get();
+        let cat = category.get();
+        let archived = show_archived.get();
+        let list: Vec<CableTypeDto> = ctl.types.with(|ts| {
+            ts.iter()
+                .filter(|t| archived || !t.archived)
+                .filter(|t| cat.is_empty() || t.category == cat)
+                .filter(|t| matches_search(t, &q))
+                .cloned()
+                .collect()
+        });
+        if list.is_empty() {
+            return view! {
+                <tr><td colspan="9" class="muted" data-testid="lib-empty">
+                    {if ctl.types.with(Vec::is_empty) { "Aucun type de c\u{e2}ble : cr\u{e9}ez le premier." } else { "Aucun type ne correspond au filtre." }}
+                </td></tr>
+            }
+            .into_any();
+        }
+        list.into_iter()
+            .map(|t| {
+                let lengths = if t.lengths_um.is_empty() {
+                    "aucune longueur".to_string()
+                } else {
+                    lengths_text(&t, units)
+                };
+                let source = if t.stock == "own" { "propres" } else { "inventaire" };
+                let (id_e, id_d, id_a) = (t.type_id.clone(), t.type_id.clone(), t.type_id.clone());
+                let archived = t.archived;
+                let maker = [t.manufacturer.as_str(), t.part_number.as_str()]
+                    .iter()
+                    .filter(|s| !s.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(" \u{b7} ");
+                view! {
+                    <tr data-testid="lib-row" data-type=t.type_id.clone() class:archived=archived>
+                        <td><i class="swatch" style:background=t.color.clone() aria-hidden="true"></i>
+                            <span class="mono">{t.type_id.clone()}</span></td>
+                        <td><strong>{t.name.clone()}</strong>
+                            {archived.then(|| view! { <span class="chip mini">"archiv\u{e9}"</span> })}
+                            <div class="muted small">{t.description.clone()}</div></td>
+                        <td>{t.category.clone()}</td>
+                        <td>{t.connector.clone()}</td>
+                        <td class="small">{maker}</td>
+                        <td class="mono" data-testid="lib-lengths-cell"
+                            title=t.catalog_revision.clone().unwrap_or_else(|| "aucune longueur : c\u{e2}ble NON R\u{c9}SOLU".into())>
+                            {lengths}<div class="muted small">{source}</div></td>
+                        <td class="mono">{t.routes}</td>
+                        <td class="mono">{format!("r{}", t.revision)}</td>
+                        <td><div class="lib-actions">
+                            <button type="button" class="btn compact" data-testid="lib-edit" disabled=move || ctl.busy.get()
+                                on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(Some(id_e.clone()))); }>"Modifier"</button>
+                            <button type="button" class="btn compact" data-testid="lib-duplicate" disabled=move || ctl.busy.get()
+                                on:click=move |_| ctl.on_duplicate.run(id_d.clone())>"Dupliquer"</button>
+                            <button type="button" class="btn compact" data-testid="lib-archive" disabled=move || ctl.busy.get()
+                                title=if archived { "Rendre ce type de nouveau disponible" } else { "Masquer pour les nouveaux c\u{e2}bles ; les c\u{e2}bles qui l'utilisent le gardent" }
+                                on:click=move |_| ctl.on_archive.run((id_a.clone(), !archived))>
+                                {if archived { "Restaurer" } else { "Archiver" }}</button>
+                        </div></td>
+                    </tr>
+                }
+            })
+            .collect_view()
+            .into_any()
+    };
+    view! {
+        <div class="page" data-testid="section-library">
+            <div class="page-head">
+                <h2>"Biblioth\u{e8}que de c\u{e2}bles"</h2>
+                <button type="button" class="btn primary" data-testid="lib-new" disabled=move || ctl.busy.get()
+                    on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(None)); }>{icons::plus()}"Nouveau type"</button>
+            </div>
+            <p class="muted small">"Enregistr\u{e9}e dans le projet. Le type choisi pour un c\u{e2}ble fixe ses longueurs standard ; chaque modification cr\u{e9}e une r\u{e9}vision, not\u{e9}e dans le r\u{e9}sultat du c\u{e2}ble."</p>
+            {move || ctl.form.get().map(|editing| view! { <TypeForm ctl=ctl editing=editing /> })}
+            <div class="plan-bar lib-filters">
+                <input class="field" type="search" data-testid="lib-search" aria-label="Rechercher un type"
+                    placeholder="Rechercher (nom, cat\u{e9}gorie, connecteur, r\u{e9}f\u{e9}rence)"
+                    prop:value=move || search.get() on:input=move |ev| search.set(event_target_value(&ev)) />
+                <select class="field" data-testid="lib-category-filter" aria-label="Cat\u{e9}gorie"
+                    on:change=move |ev| category.set(event_target_value(&ev))>
+                    <option value="">"Toutes les cat\u{e9}gories"</option>
+                    {move || categories().into_iter().map(|c| view! { <option value=c.clone()>{c.clone()}</option> }).collect_view()}
+                </select>
+                <label class="small"><input type="checkbox" data-testid="lib-show-archived"
+                    prop:checked=move || show_archived.get()
+                    on:change=move |ev| show_archived.set(event_target_checked(&ev)) />" Afficher les archiv\u{e9}s"</label>
+            </div>
+            {move || (ctl.form.get().is_none()).then(|| ctl.error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> }))}
+            <table class="table lib-table" data-testid="lib-table">
+                <thead><tr>
+                    <th>"ID"</th><th>"Nom"</th><th>"Cat\u{e9}gorie"</th><th>"Connecteur"</th>
+                    <th>"Fabricant \u{b7} r\u{e9}f."</th><th>"Longueurs standard"</th><th>"C\u{e2}bles"</th><th>"R\u{e9}v."</th><th></th>
+                </tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </div>
+    }
+    .into_any()
+}

@@ -1653,6 +1653,7 @@ fn ctl_with(status: Option<InventoryStatusDto>, demo: bool) -> InventoryCtl {
         on_apply: Callback::new(|()| ()),
         on_cancel: Callback::new(|()| ()),
         on_set_type: Callback::new(|_: (String, Option<String>)| ()),
+        library: RwSignal::new(Vec::new()),
     }
 }
 
@@ -1720,6 +1721,61 @@ fn route_details_names_a_family_that_left_the_inventory() {
     let html = details_with(e, Some(ctl));
     assert!(html.contains("SDI (absent de l'inventaire)"));
     assert_eq!(plain(&html, "rd-connector", "</strong>"), "\u{2014}");
+}
+
+fn lib_type(name: &str, connector: &str, archived: bool) -> cablepath_app_dto::CableTypeDto {
+    cablepath_app_dto::CableTypeDto {
+        type_id: "CT-001".into(),
+        name: name.into(),
+        connector: connector.into(),
+        color: "#22d3ee".into(),
+        default_quantity: 1,
+        stock: "own".into(),
+        lengths_um: vec![7_620_000],
+        archived,
+        revision: 1,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn route_details_offers_library_types_before_inventory_families() {
+    // A library alone (no inventory) is enough for a live select.
+    let ctl = ctl_with(None, false);
+    ctl.library.set(vec![lib_type("SDI 12G", "BNC", false)]);
+    let mut e = entry(resolved());
+    e.cable_type = Some("sdi 12g".into());
+    e.connector = Some("BNC".into());
+    let html = details_with(e, Some(ctl));
+    let at = html.find("data-testid=\"rd-cable-type\"").unwrap();
+    let select = &html[at..at + html[at..].find("</select>").unwrap()];
+    assert_eq!(select.matches("<option").count(), 2, "{select}");
+    let sdi = &select[select.find("value=\"SDI 12G\"").unwrap()..];
+    assert!(sdi[..sdi.find("</option>").unwrap()].contains("selected"));
+    assert_eq!(
+        plain(&html, "rd-connector-source", "</span>"),
+        "biblioth\u{e8}que"
+    );
+    // With an inventory: a family of the same name is shadowed by the type.
+    let ctl = ctl_with(Some(status_of(INV_FIXTURE)), true);
+    ctl.library.set(vec![lib_type("SDI", "BNC", false)]);
+    let html = details_with(entry(resolved()), Some(ctl));
+    let at = html.find("data-testid=\"rd-cable-type\"").unwrap();
+    let select = &html[at..at + html[at..].find("</select>").unwrap()];
+    assert_eq!(select.matches("<option").count(), 1 + 24, "{select}");
+    assert_eq!(select.matches("value=\"SDI\"").count(), 1);
+    assert!(select.find("value=\"SDI\"").unwrap() < select.find("value=\"XLR3\"").unwrap());
+}
+
+#[test]
+fn route_details_keeps_an_archived_type_and_says_so() {
+    let ctl = ctl_with(None, false);
+    ctl.library.set(vec![lib_type("Ancien", "", true)]);
+    let mut e = entry(resolved());
+    e.cable_type = Some("Ancien".into());
+    let html = details_with(e, Some(ctl));
+    assert!(html.contains("Ancien (archiv\u{e9})"));
+    assert_eq!(plain(&html, "rd-connector-source", "</span>"), "famille");
 }
 
 #[test]

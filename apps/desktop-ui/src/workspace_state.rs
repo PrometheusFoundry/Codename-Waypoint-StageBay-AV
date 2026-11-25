@@ -34,6 +34,8 @@ pub enum Section {
     #[default]
     Drawings,
     Takeoff,
+    /// Cable library (spec §8).
+    Library,
     Reports,
     Settings,
 }

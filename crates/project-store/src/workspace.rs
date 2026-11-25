@@ -27,6 +27,55 @@ pub struct SharedRunRecord {
     pub picks: Vec<String>,
 }
 
+/// Where a cable type's standard lengths come from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StockSource {
+    /// The type's own list (`lengths_um`).
+    #[default]
+    Own,
+    /// The applied inventory's family of the same name.
+    Inventory,
+}
+
+impl StockSource {
+    pub fn code(self) -> &'static str {
+        match self {
+            StockSource::Own => "own",
+            StockSource::Inventory => "inventory",
+        }
+    }
+    pub fn from_code(s: &str) -> Option<Self> {
+        match s {
+            "own" => Some(StockSource::Own),
+            "inventory" => Some(StockSource::Inventory),
+            _ => None,
+        }
+    }
+}
+
+/// A cable type of the project's cable library (migration 8).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CableTypeRecord {
+    pub type_id: String,
+    /// The name routes use as their cable type (unique, ignoring case).
+    pub name: String,
+    pub category: String,
+    pub manufacturer: String,
+    pub part_number: String,
+    pub description: String,
+    pub connector: String,
+    /// `#rrggbb`.
+    pub color: String,
+    pub default_quantity: u32,
+    pub notes: String,
+    pub stock: StockSource,
+    /// Own standard lengths, shortest first (empty for `Inventory`).
+    pub lengths_um: Vec<i64>,
+    pub archived: bool,
+    /// Bumped on every saved change; part of the catalog revision.
+    pub revision: u32,
+}
+
 /// A slack policy and the family it is for (`None` = default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlackRecord {
@@ -60,6 +109,9 @@ pub struct WorkspaceRecord {
     pub runs: Vec<SharedRunRecord>,
     /// Next `PC-nn` number; never goes down.
     pub next_run_number: u32,
+    pub cable_types: Vec<CableTypeRecord>,
+    /// Next `CT-nnn` number; never goes down.
+    pub next_type_number: u32,
 }
 
 impl Default for WorkspaceRecord {
@@ -74,6 +126,8 @@ impl Default for WorkspaceRecord {
             slack: Vec::new(),
             runs: Vec::new(),
             next_run_number: 1,
+            cable_types: Vec::new(),
+            next_type_number: 1,
         }
     }
 }
@@ -120,16 +174,69 @@ impl ProjectStore {
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE workspace SET drawing_source_id = ?1, inventory_source_id = ?2,
-                 pullsheet_source_id = ?3, next_route_number = ?4, next_run_number = ?5
+                 pullsheet_source_id = ?3, next_route_number = ?4, next_run_number = ?5,
+                 next_type_number = ?6
              WHERE id = 1",
             params![
                 w.drawing_source_id,
                 w.inventory_source_id,
                 w.pullsheet_source_id,
                 w.next_route_number.max(1),
-                w.next_run_number.max(1)
+                w.next_run_number.max(1),
+                w.next_type_number.max(1)
             ],
         )?;
+        tx.execute("DELETE FROM cable_types", [])?;
+        for (pos, t) in w.cable_types.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO cable_types (position, type_id, name, category, manufacturer,
+                    part_number, description, connector, color, default_quantity, notes, stock,
+                    archived, revision)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                params![
+                    pos as i64,
+                    t.type_id,
+                    t.name,
+                    t.category,
+                    t.manufacturer,
+                    t.part_number,
+                    t.description,
+                    t.connector,
+                    t.color,
+                    t.default_quantity,
+                    t.notes,
+                    t.stock.code(),
+                    t.archived,
+                    t.revision
+                ],
+            )?;
+            for (i, l) in t.lengths_um.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO cable_type_lengths (type_position, position, length_um)
+                     VALUES (?1, ?2, ?3)",
+                    params![pos as i64, i as i64, l],
+                )?;
+            }
+            let lengths = t
+                .lengths_um
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            tx.execute(
+                "INSERT OR IGNORE INTO cable_type_history
+                    (type_id, revision, name, stock, lengths_um, archived)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    t.type_id,
+                    t.revision,
+                    t.name,
+                    t.stock.code(),
+                    lengths,
+                    t.archived
+                ],
+            )?;
+        }
         tx.execute("DELETE FROM shared_runs", [])?;
         for (pos, r) in w.runs.iter().enumerate() {
             tx.execute(
@@ -245,9 +352,11 @@ impl ProjectStore {
             pullsheet_source_id,
             next_route_number,
             next_run_number,
+            next_type_number,
         ) = self.conn.query_row(
             "SELECT drawing_source_id, inventory_source_id, pullsheet_source_id,
-                    next_route_number, next_run_number FROM workspace WHERE id = 1",
+                    next_route_number, next_run_number, next_type_number
+             FROM workspace WHERE id = 1",
             [],
             |row| {
                 Ok((
@@ -256,9 +365,11 @@ impl ProjectStore {
                     row.get(2)?,
                     row.get(3)?,
                     row.get(4)?,
+                    row.get(5)?,
                 ))
             },
         )?;
+        let cable_types = self.load_cable_types()?;
         let mut runs = {
             let mut stmt = self
                 .conn
@@ -338,7 +449,61 @@ impl ProjectStore {
             slack: self.load_slack()?,
             runs: runs.into_iter().map(|(_, r)| r).collect(),
             next_run_number,
+            cable_types,
+            next_type_number,
         })
+    }
+
+    fn load_cable_types(&self) -> Result<Vec<CableTypeRecord>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT position, type_id, name, category, manufacturer, part_number, description,
+                    connector, color, default_quantity, notes, stock, archived, revision
+             FROM cable_types ORDER BY position",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let stock: String = row.get(11)?;
+            Ok((
+                row.get::<_, i64>(0)?,
+                stock,
+                CableTypeRecord {
+                    type_id: row.get(1)?,
+                    name: row.get(2)?,
+                    category: row.get(3)?,
+                    manufacturer: row.get(4)?,
+                    part_number: row.get(5)?,
+                    description: row.get(6)?,
+                    connector: row.get(7)?,
+                    color: row.get(8)?,
+                    default_quantity: row.get(9)?,
+                    notes: row.get(10)?,
+                    stock: StockSource::Own,
+                    lengths_um: Vec::new(),
+                    archived: row.get(12)?,
+                    revision: row.get(13)?,
+                },
+            ))
+        })?;
+        let mut types = rows.collect::<Result<Vec<_>, _>>()?;
+        let mut lengths = self.conn.prepare(
+            "SELECT length_um FROM cable_type_lengths WHERE type_position = ?1 ORDER BY position",
+        )?;
+        let mut out = Vec::with_capacity(types.len());
+        for (pos, stock, mut t) in types.drain(..) {
+            t.stock = StockSource::from_code(&stock)
+                .ok_or_else(|| StoreError::Corrupt(format!("stock inconnu : {stock}")))?;
+            t.lengths_um = lengths
+                .query_map([pos], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            out.push(t);
+        }
+        Ok(out)
+    }
+
+    /// Number of cable type history rows (audit; for tests and display).
+    pub fn cable_type_history_len(&self) -> Result<i64, StoreError> {
+        Ok(self
+            .conn
+            .query_row("SELECT COUNT(*) FROM cable_type_history", [], |r| r.get(0))?)
     }
 
     /// Highest slack revision ever recorded per family (removed ones too),

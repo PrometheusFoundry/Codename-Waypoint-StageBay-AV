@@ -651,3 +651,14 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .run-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .run-row .grow { flex: 1 1 auto; min-width: 0; }
 .share-run { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+/* Cable library (spec §8) */
+.lib-form h3 { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: 14px; }
+.lib-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.lib-field input[type="color"] { width: 100%; height: 28px; padding: 0 2px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r1); }
+.lib-filters { flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.lib-filters .field[type="search"] { flex: 1 1 18rem; width: auto; }
+.lib-table td { vertical-align: top; }
+.lib-table .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; border: 1px solid var(--line); }
+.lib-table tr.archived { opacity: .55; }
+.lib-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
