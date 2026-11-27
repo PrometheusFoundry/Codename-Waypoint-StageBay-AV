@@ -300,12 +300,30 @@ pub fn RouteDetails(
             </div>
         }
     });
-    // The sheet's own values for this cable, as written (spec §9).
-    let sheet = project.and_then(|ctl| {
-        ctl.sheet_lines
-            .with_untracked(|l| l.iter().find(|s| s.cable_id == entry.route_id).cloned())
-    });
-    let sheet_block = sheet.map(|s| {
+    // The sheet's own values for this cable, as written (spec §9): every
+    // line linked to the route, or the line itself when it is not traced.
+    let placeholder = untraced_state(&entry) == Some("non trac\u{e9}");
+    let sheet: Vec<cablepath_app_dto::SheetLineDto> = project
+        .map(|ctl| {
+            let links = ctl.sheet_links.get_untracked();
+            ctl.sheet_lines.with_untracked(|l| {
+                l.iter()
+                    .filter(|s| {
+                        if placeholder {
+                            s.cable_id == entry.route_id
+                        } else {
+                            links
+                                .iter()
+                                .any(|k| k.route_id == entry.route_id && k.cable_id == s.cable_id)
+                        }
+                    })
+                    .cloned()
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
+    let several = sheet.len() > 1;
+    let sheet_block = sheet.into_iter().map(|s| {
         let rows = [
             ("Description", s.description.clone()),
             ("Quantit\u{e9}", s.quantity.clone()),
@@ -322,11 +340,18 @@ pub fn RouteDetails(
         .collect_view();
         view! {
             <details class="rd-fold" data-testid="rd-sheet">
-                <summary>{format!("Feuille de tirage \u{b7} ligne {} (valeurs d'origine)", s.sheet_row)}</summary>
+                <summary>{if several {
+                    format!("Feuille de tirage \u{b7} {} \u{b7} ligne {} (valeurs d'origine)", s.cable_id, s.sheet_row)
+                } else {
+                    format!("Feuille de tirage \u{b7} ligne {} (valeurs d'origine)", s.sheet_row)
+                }}</summary>
                 <dl class="rd-sheet">{rows}</dl>
             </details>
         }
-    });
+    }).collect_view();
+    let links = project
+        .filter(|ctl| !placeholder && !ctl.sheet_lines.with_untracked(Vec::is_empty))
+        .map(|ctl| view! { <SheetLinks route_id=entry.route_id.clone() ctl=ctl /> });
     let edit = project
         .filter(|_| untraced_state(&entry).is_none())
         .map(|ctl| {
@@ -372,6 +397,7 @@ pub fn RouteDetails(
             {joined}
             {untraced}
             {sheet_length}
+            {links}
             {sheet_block}
             {notes_field}
             {edit}
@@ -386,5 +412,82 @@ pub fn RouteDetails(
                 <Inspector entry=entry units=units margin_um=margin_um tab=tab />
             </details>
         </section>
+    }
+}
+
+/// The pull sheet lines a route serves, with link and unlink (spec §9: one
+/// line may have several routes, one route may serve several lines). The
+/// line whose id the route carries cannot be unlinked.
+#[component]
+pub fn SheetLinks(route_id: String, ctl: crate::project_ui::ProjectCtl) -> impl IntoView {
+    let rid = StoredValue::new(route_id);
+    let split = Memo::new(move |_| {
+        let r = rid.get_value();
+        let links = ctl.sheet_links.get();
+        ctl.sheet_lines.with(|lines| {
+            lines
+                .iter()
+                .map(|s| s.cable_id.clone())
+                .partition::<Vec<_>, _>(|c| {
+                    links.iter().any(|l| l.route_id == r && &l.cable_id == c)
+                })
+        })
+    });
+    let choice = RwSignal::new(String::new());
+    let chips = move || {
+        let (linked, _) = split.get();
+        if linked.is_empty() {
+            return view! { <span class="muted small" data-testid="rd-links-none">"Aucune : ce parcours ne sert aucune ligne."</span> }.into_any();
+        }
+        linked
+            .into_iter()
+            .map(|c| {
+                let own = c == rid.get_value();
+                let pair = (c.clone(), rid.get_value());
+                let unlink = (!own).then(|| view! {
+                    <button type="button" class="chip-x" data-testid="rd-unlink"
+                        title=format!("D\u{e9}lier de la ligne {c}")
+                        aria-label=format!("D\u{e9}lier de la ligne {c}")
+                        disabled=move || ctl.busy.get()
+                        on:click=move |_| ctl.on_unlink.run(pair.clone())>"\u{d7}"</button>
+                });
+                view! {
+                    <span class="chip mini mono link-chip" data-testid="rd-link-chip" data-cable=c.clone()
+                        title=if own { "Trac\u{e9} depuis cette ligne : retirez le parcours pour d\u{e9}faire" } else { "" }>
+                        {c.clone()}{unlink}
+                    </span>
+                }
+            })
+            .collect_view()
+            .into_any()
+    };
+    let options = move || {
+        split
+            .get()
+            .1
+            .into_iter()
+            .map(|c| view! { <option value=c.clone()>{c.clone()}</option> })
+            .collect_view()
+    };
+    view! {
+        <div class="rd-links" data-testid="rd-links">
+            <span class="rd-label">"Lignes de la feuille"</span>
+            <div class="rd-link-chips">{chips}</div>
+            <div class="rd-link-add">
+                <select class="field" aria-label="Ligne de la feuille \u{e0} lier" data-testid="rd-link-select"
+                    prop:value=move || choice.get()
+                    on:change=move |ev| choice.set(event_target_value(&ev))>
+                    <option value="">"Lier \u{e0} une ligne\u{2026}"</option>
+                    {options}
+                </select>
+                <button type="button" class="btn compact" data-testid="rd-link"
+                    disabled=move || ctl.busy.get() || choice.with(String::is_empty)
+                    on:click=move |_| {
+                        let c = choice.get_untracked();
+                        choice.set(String::new());
+                        ctl.on_link.run((c, rid.get_value()));
+                    }>"Lier"</button>
+            </div>
+        </div>
     }
 }

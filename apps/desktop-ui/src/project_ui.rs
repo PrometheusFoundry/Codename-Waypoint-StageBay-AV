@@ -32,6 +32,9 @@ pub struct ProjectCtl {
     /// Last command error of the project bar.
     pub error: RwSignal<Option<String>>,
     pub on_remove_route: Callback<String>,
+    /// (sheet line id, route id).
+    pub on_link: Callback<(String, String)>,
+    pub on_unlink: Callback<(String, String)>,
     /// (route id, notes), saved on blur or Enter.
     pub on_set_notes: Callback<(String, String)>,
     pub slack: RwSignal<Vec<SlackPolicyDto>>,
@@ -87,6 +90,8 @@ pub struct ProjectCtl {
     pub sheet_lines: RwSignal<Vec<cablepath_app_dto::SheetLineDto>>,
     /// Pull sheet against routes (read-only findings).
     pub reconciliation: RwSignal<Vec<cablepath_app_dto::ReconFindingDto>>,
+    /// Sheet line ↔ route links.
+    pub sheet_links: RwSignal<Vec<cablepath_app_dto::SheetLinkDto>>,
 }
 
 impl ProjectCtl {
@@ -101,6 +106,8 @@ impl ProjectCtl {
             unrestored: RwSignal::new(Vec::new()),
             error: RwSignal::new(None),
             on_remove_route: Callback::new(|_: String| {}),
+            on_link: Callback::new(|_: (String, String)| {}),
+            on_unlink: Callback::new(|_: (String, String)| {}),
             on_set_notes: Callback::new(|_: (String, String)| {}),
             slack: RwSignal::new(Vec::new()),
             slack_error: RwSignal::new(None),
@@ -139,6 +146,7 @@ impl ProjectCtl {
             library: crate::library_ui::LibraryCtl::inert(open),
             sheet_lines: RwSignal::new(Vec::new()),
             reconciliation: RwSignal::new(Vec::new()),
+            sheet_links: RwSignal::new(Vec::new()),
         }
     }
 }

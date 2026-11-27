@@ -747,6 +747,16 @@ pub struct WorkspaceStateDto {
     /// Pull sheet against routes (spec §9); read-only findings.
     #[serde(default)]
     pub reconciliation: Vec<ReconFindingDto>,
+    /// Sheet line ↔ route links (spec §9), in the order they were made.
+    #[serde(default)]
+    pub sheet_links: Vec<SheetLinkDto>,
+}
+
+/// A pull sheet line linked to a route.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetLinkDto {
+    pub cable_id: String,
+    pub route_id: String,
 }
 
 /// A pull sheet line exactly as the sheet wrote it.

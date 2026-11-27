@@ -52,6 +52,17 @@ fn record() -> WorkspaceRecord {
             room: "517A".into(),
             system: "Vidéo".into(),
         }],
+        // One sheet line served by two routes.
+        links: vec![
+            SheetLinkRecord {
+                cable_id: "SDI-001".into(),
+                route_id: "C-001".into(),
+            },
+            SheetLinkRecord {
+                cable_id: "SDI-001".into(),
+                route_id: "C-002".into(),
+            },
+        ],
         routes: vec![
             TracedRecord {
                 route_id: "C-001".into(),
@@ -309,5 +320,47 @@ fn a_version_8_project_keeps_its_sheet_lines_with_empty_new_columns() {
             p.system.as_str()
         ),
         ("", "", "", "", "")
+    );
+}
+
+#[test]
+fn a_version_9_project_links_each_route_to_the_line_with_its_id() {
+    let dir = tmp("v9");
+    let project = dir.join("old.cablepath");
+    let data = project.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let conn = rusqlite::Connection::open(data.join("project.sqlite")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+         applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;",
+    )
+    .unwrap();
+    for v in 1..=9 {
+        conn.execute_batch(migration_sql(v).unwrap()).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations (version, name) VALUES (?1, 'old')",
+            [v],
+        )
+        .unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO planned_cables (position, cable_id, from_tag, to_tag, cable_type, length_raw, notes, sheet_row)
+             VALUES (0, 'SPK-01', 'RACK', 'SPK', 'XLR3', '', '', 2),
+                    (1, 'PJ-01', 'RACK', 'PJ', 'SDI', '', '', 3);
+         INSERT INTO traced_routes (position, route_id) VALUES (0, 'C-001'), (1, 'PJ-01');",
+    )
+    .unwrap();
+    conn.pragma_update(None, "application_id", APPLICATION_ID)
+        .unwrap();
+    drop(conn);
+    let store = ProjectStore::open(&project).unwrap();
+    let w = store.load_workspace().unwrap();
+    // Only the same-id pair: C-001 was never linked to anything.
+    assert_eq!(
+        w.links,
+        [SheetLinkRecord {
+            cable_id: "PJ-01".into(),
+            route_id: "PJ-01".into()
+        }]
     );
 }

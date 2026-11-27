@@ -232,6 +232,7 @@ pub fn App() -> impl IntoView {
     let sheet_lines: RwSignal<Vec<cablepath_app_dto::SheetLineDto>> = RwSignal::new(Vec::new());
     let reconciliation: RwSignal<Vec<cablepath_app_dto::ReconFindingDto>> =
         RwSignal::new(Vec::new());
+    let sheet_links: RwSignal<Vec<cablepath_app_dto::SheetLinkDto>> = RwSignal::new(Vec::new());
     let lib_preview: RwSignal<Option<cablepath_app_dto::LibraryPreviewDto>> = RwSignal::new(None);
     let lib_exported = RwSignal::new(None);
     let measurement = RwSignal::new(cablepath_app_dto::MeasurementSettingsDto::default());
@@ -261,6 +262,7 @@ pub fn App() -> impl IntoView {
         lib_types.set(st.library.clone());
         sheet_lines.set(st.sheet_lines.clone());
         reconciliation.set(st.reconciliation.clone());
+        sheet_links.set(st.sheet_links.clone());
         // Lengths use the project's formats (spec 7A). The view follows the
         // project's system when it changes (the Vue menu can still switch it
         // for this session). Invalid stored settings keep the defaults.
@@ -641,6 +643,7 @@ pub fn App() -> impl IntoView {
                     lib_types.set(Vec::new());
                     sheet_lines.set(Vec::new());
                     reconciliation.set(Vec::new());
+                    sheet_links.set(Vec::new());
                     sheet_applied.set(false);
                     active.set(None);
                     reset_view();
@@ -915,6 +918,7 @@ pub fn App() -> impl IntoView {
         library,
         sheet_lines,
         reconciliation,
+        sheet_links,
         open: Signal::derive(move || wst.with(Option::is_some)),
         export_ready: Signal::derive(move || {
             wst.with(|w| w.as_ref().is_some_and(|w| w.plan.is_some()))
@@ -928,6 +932,22 @@ pub fn App() -> impl IntoView {
             invoke_ws(
                 "ws_remove_route",
                 crate::api::ws_remove_route_args(&id),
+                ws_error,
+                true,
+            )
+        }),
+        on_link: Callback::new(move |(cable, route): (String, String)| {
+            invoke_ws(
+                "ws_link_route",
+                crate::api::ws_link_args(&cable, &route),
+                ws_error,
+                true,
+            )
+        }),
+        on_unlink: Callback::new(move |(cable, route): (String, String)| {
+            invoke_ws(
+                "ws_unlink_route",
+                crate::api::ws_link_args(&cable, &route),
                 ws_error,
                 true,
             )

@@ -102,6 +102,14 @@ pub struct PlannedRecord {
     pub system: String,
 }
 
+/// A pull sheet line linked to a route (migration 10). One line may have
+/// several routes and one route may serve several lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetLinkRecord {
+    pub cable_id: String,
+    pub route_id: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceRecord {
     pub drawing_source_id: Option<String>,
@@ -111,6 +119,8 @@ pub struct WorkspaceRecord {
     pub next_route_number: u32,
     pub routes: Vec<TracedRecord>,
     pub planned: Vec<PlannedRecord>,
+    /// Sheet line ↔ route links, in the order they were made.
+    pub links: Vec<SheetLinkRecord>,
     pub slack: Vec<SlackRecord>,
     pub runs: Vec<SharedRunRecord>,
     /// Next `PC-nn` number; never goes down.
@@ -129,6 +139,7 @@ impl Default for WorkspaceRecord {
             next_route_number: 1,
             routes: Vec::new(),
             planned: Vec::new(),
+            links: Vec::new(),
             slack: Vec::new(),
             runs: Vec::new(),
             next_run_number: 1,
@@ -279,6 +290,13 @@ impl ProjectStore {
                     p.room,
                     p.system
                 ],
+            )?;
+        }
+        tx.execute("DELETE FROM sheet_links", [])?;
+        for (pos, l) in w.links.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO sheet_links (position, cable_id, route_id) VALUES (?1, ?2, ?3)",
+                params![pos as i64, l.cable_id, l.route_id],
             )?;
         }
         tx.execute("DELETE FROM traced_routes", [])?;
@@ -464,12 +482,26 @@ impl ProjectStore {
             next_route_number,
             routes: routes.into_iter().map(|(_, r)| r).collect(),
             planned,
+            links: self.load_links()?,
             slack: self.load_slack()?,
             runs: runs.into_iter().map(|(_, r)| r).collect(),
             next_run_number,
             cable_types,
             next_type_number,
         })
+    }
+
+    fn load_links(&self) -> Result<Vec<SheetLinkRecord>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT cable_id, route_id FROM sheet_links ORDER BY position")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(SheetLinkRecord {
+                cable_id: row.get(0)?,
+                route_id: row.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
     fn load_cable_types(&self) -> Result<Vec<CableTypeRecord>, StoreError> {

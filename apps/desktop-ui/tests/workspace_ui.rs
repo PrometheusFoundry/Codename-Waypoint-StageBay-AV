@@ -627,3 +627,12 @@ fn shared_runs_list_their_length_once_and_a_route_can_share_its_start() {
     let html = view! { <WorkspaceNotices ctl=ctl /> }.to_html();
     assert!(html.contains("data-testid=\"edit-run-banner\""));
 }
+
+#[test]
+fn link_commands_name_the_line_and_the_route() {
+    let a = cablepath_desktop_ui::api::ws_link_args("SPK-L", "C-001");
+    assert_eq!(
+        a,
+        serde_json::json!({ "cableId": "SPK-L", "routeId": "C-001" })
+    );
+}

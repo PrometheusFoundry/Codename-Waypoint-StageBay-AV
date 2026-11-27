@@ -390,6 +390,25 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE planned_cables ADD COLUMN system       TEXT NOT NULL DEFAULT '';
     ",
     ),
+    (
+        10,
+        "pull sheet: explicit links between sheet lines and routes",
+        // Until now a route was linked to the sheet line carrying the same
+        // id. Those pairs become explicit links, so nothing changes for an
+        // existing project; afterwards links are only what the operator set.
+        "
+    CREATE TABLE sheet_links (
+        position INTEGER PRIMARY KEY,
+        cable_id TEXT NOT NULL,
+        route_id TEXT NOT NULL,
+        UNIQUE (cable_id, route_id)
+    ) STRICT;
+    INSERT INTO sheet_links (cable_id, route_id)
+        SELECT p.cable_id, r.route_id
+        FROM planned_cables p JOIN traced_routes r ON r.route_id = p.cable_id
+        ORDER BY p.position;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -491,8 +510,8 @@ mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use workspace::{
-    CableTypeRecord, PlannedRecord, SharedRunRecord, SlackRecord, StockSource, TracedRecord,
-    WorkspaceRecord,
+    CableTypeRecord, PlannedRecord, SharedRunRecord, SheetLinkRecord, SlackRecord, StockSource,
+    TracedRecord, WorkspaceRecord,
 };
 
 fn db_path(dir: &Path) -> PathBuf {

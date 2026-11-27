@@ -394,6 +394,24 @@ fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
 }
 
 #[tauri::command]
+fn ws_link_route(
+    cable_id: String,
+    route_id: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.link_route(&cable_id, &route_id))
+}
+
+#[tauri::command]
+fn ws_unlink_route(
+    cable_id: String,
+    route_id: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.unlink_route(&cable_id, &route_id))
+}
+
+#[tauri::command]
 fn ws_remove_route(
     route_id: String,
     ws: State<'_, Workspace>,
@@ -624,6 +642,8 @@ pub fn run() {
             ws_remove_run,
             ws_undo,
             ws_remove_route,
+            ws_link_route,
+            ws_unlink_route,
             ws_set_cable_type,
             ws_set_notes,
             ws_preview_inventory,

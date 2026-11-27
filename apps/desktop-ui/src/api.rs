@@ -96,6 +96,11 @@ pub fn ws_remove_route_args(route_id: &str) -> serde_json::Value {
     serde_json::json!({ "routeId": route_id })
 }
 
+/// Arguments of `ws_link_route` / `ws_unlink_route`.
+pub fn ws_link_args(cable_id: &str, route_id: &str) -> serde_json::Value {
+    serde_json::json!({ "cableId": cable_id, "routeId": route_id })
+}
+
 /// Arguments of `ws_set_notes`.
 pub fn ws_notes_args(route_id: &str, notes: &str) -> serde_json::Value {
     serde_json::json!({ "routeId": route_id, "notes": notes })

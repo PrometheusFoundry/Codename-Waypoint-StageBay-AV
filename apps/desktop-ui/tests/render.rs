@@ -1930,7 +1930,7 @@ fn shared_runs_are_drawn_once_and_a_run_pick_has_its_own_handle() {
 
 // --- Pull sheet manager 9a: reconciliation panel, original sheet values ---
 
-use cablepath_app_dto::{ReconFindingDto, SheetLineDto};
+use cablepath_app_dto::{ReconFindingDto, SheetLineDto, SheetLinkDto};
 use cablepath_desktop_ui::project_ui::ProjectCtl;
 use cablepath_desktop_ui::sections::{ReconciliationPanel, recon_label};
 
@@ -1983,6 +1983,10 @@ fn route_details_show_the_sheet_values_as_written() {
         room: "517A".into(),
         ..Default::default()
     }]);
+    ctl.sheet_links.set(vec![SheetLinkDto {
+        cable_id: e.route_id.clone(),
+        route_id: e.route_id.clone(),
+    }]);
     let html = unescaped(
         &view! { <RouteDetails entry=e units=UnitMode::FeetInches margin_um=None
         tab=RwSignal::new(InspectorTab::Formula) project=Some(ctl) /> }
@@ -1997,4 +2001,55 @@ fn route_details_show_the_sheet_values_as_written() {
     // No sheet line: no block.
     let html = details_with(entry(resolved()), None);
     assert!(!html.contains("data-testid=\"rd-sheet\""));
+}
+
+#[test]
+fn route_details_list_the_linked_lines_and_offer_the_others() {
+    let ctl = ProjectCtl::inert(true, true);
+    let e = entry(resolved());
+    let line = |id: &str, row: u32| SheetLineDto {
+        cable_id: id.into(),
+        sheet_row: row,
+        description: format!("desc {id}"),
+        ..Default::default()
+    };
+    let rid = e.route_id.clone();
+    ctl.sheet_lines
+        .set(vec![line(&rid, 2), line("SPK-L", 3), line("SPK-R", 4)]);
+    ctl.sheet_links.set(vec![
+        SheetLinkDto {
+            cable_id: rid.clone(),
+            route_id: rid.clone(),
+        },
+        SheetLinkDto {
+            cable_id: "SPK-R".into(),
+            route_id: rid.clone(),
+        },
+    ]);
+    let html = unescaped(
+        &view! { <RouteDetails entry=e units=UnitMode::FeetInches margin_um=None
+        tab=RwSignal::new(InspectorTab::Formula) project=Some(ctl) /> }
+        .to_html(),
+    );
+    let at = html.find("data-testid=\"rd-links\"").unwrap();
+    let block = &html[at..];
+    let chips: Vec<_> = block
+        .match_indices("data-cable=\"")
+        .map(|(i, m)| {
+            let s = &block[i + m.len()..];
+            &s[..s.find('"').unwrap()]
+        })
+        .collect();
+    assert_eq!(chips, [rid.as_str(), "SPK-R"]);
+    // Only the other link can be undone; only the unlinked line is offered.
+    assert_eq!(block.matches("data-testid=\"rd-unlink\"").count(), 1);
+    assert!(block.contains("D\u{e9}lier de la ligne SPK-R"));
+    let select = &block[block.find("rd-link-select").unwrap()..];
+    let select = &select[..select.find("</select>").unwrap()];
+    assert!(select.contains("value=\"SPK-L\"") && !select.contains("value=\"SPK-R\""));
+    // Both linked lines' sheet values are shown, named by line.
+    assert_eq!(html.matches("data-testid=\"rd-sheet\"").count(), 2);
+    assert!(html.contains("SPK-R \u{b7} ligne 4 (valeurs d'origine)"));
+    // No sheet applied: no links block.
+    assert!(!details_with(entry(resolved()), None).contains("rd-links"));
 }
