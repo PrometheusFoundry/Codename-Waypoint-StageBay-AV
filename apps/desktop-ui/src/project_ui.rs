@@ -10,8 +10,8 @@ use crate::format::{
 };
 use crate::icons;
 use cablepath_app_dto::{
-    ExportResultDto, MeasurementSettingsDto, PullSheetPreviewDto, SlackPolicyDto,
-    SlackPolicyInputDto, UnrestoredRouteDto,
+    ColumnMappingDto, ExportResultDto, MeasurementSettingsDto, PullSheetPreviewDto, SheetReadDto,
+    SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
 };
 use leptos::prelude::*;
 
@@ -73,8 +73,8 @@ pub struct ProjectCtl {
     pub planned_count: RwSignal<u32>,
     pub untraced_count: RwSignal<u32>,
     pub on_sheet_preview: Callback<String>,
-    /// Re-preview the same workbook on another worksheet.
-    pub on_sheet_worksheet: Callback<String>,
+    /// Re-preview the same file: worksheet, header line or columns.
+    pub on_sheet_read: Callback<SheetReadDto>,
     pub on_sheet_apply: Callback<()>,
     pub on_sheet_cancel: Callback<()>,
     /// Project measurement settings (ADR-0004) and their save.
@@ -137,7 +137,7 @@ impl ProjectCtl {
             planned_count: RwSignal::new(0),
             untraced_count: RwSignal::new(0),
             on_sheet_preview: Callback::new(|_: String| {}),
-            on_sheet_worksheet: Callback::new(|_: String| {}),
+            on_sheet_read: Callback::new(|_: SheetReadDto| {}),
             on_sheet_apply: Callback::new(|_: ()| {}),
             on_sheet_cancel: Callback::new(|_: ()| {}),
             measurement: RwSignal::new(MeasurementSettingsDto::default()),
@@ -952,28 +952,103 @@ fn id_chips(ids: Vec<String>, class: &'static str) -> impl IntoView {
         .collect_view()
 }
 
-/// The staged pull sheet: encoding, delimiter, detected column mapping with
-/// the header names, issues, added / changed / removed ids and the traced
-/// cables kept although they are not on the sheet.
+/// Column letters of a 0-based column, as in the spreadsheet (A, B... AA).
+fn column_letters(mut c: usize) -> String {
+    let mut out = Vec::new();
+    loop {
+        out.push((b'A' + (c % 26) as u8) as char);
+        if c < 26 {
+            break;
+        }
+        c = c / 26 - 1;
+    }
+    out.iter().rev().collect()
+}
+
+/// Fields of a pull sheet mapping, in display order (required first).
+const SHEET_FIELDS: [&str; 11] = [
+    "C\u{e2}ble",
+    "De",
+    "\u{c0}",
+    "Type de c\u{e2}ble",
+    "Longueur (preuve)",
+    "Notes",
+    "Description",
+    "Quantit\u{e9}",
+    "\u{c9}v\u{e9}nement",
+    "Salle",
+    "Syst\u{e8}me",
+];
+
+fn mapping_cols(m: &ColumnMappingDto) -> [Option<u32>; 11] {
+    [
+        Some(m.cable_id),
+        Some(m.from),
+        Some(m.to),
+        m.cable_type,
+        m.length,
+        m.notes,
+        m.description,
+        m.quantity,
+        m.event,
+        m.room,
+        m.system,
+    ]
+}
+
+/// The mapping the selects give, when the three required fields are set.
+fn cols_mapping(c: &[Option<u32>; 11]) -> Option<ColumnMappingDto> {
+    Some(ColumnMappingDto {
+        cable_id: c[0]?,
+        from: c[1]?,
+        to: c[2]?,
+        cable_type: c[3],
+        length: c[4],
+        notes: c[5],
+        description: c[6],
+        quantity: c[7],
+        event: c[8],
+        room: c[9],
+        system: c[10],
+    })
+}
+
+/// The staged pull sheet: source, header line, column mapping (editable:
+/// one select per field, with a sample value), issues, added / changed /
+/// removed ids and the traced cables kept although they are not on the
+/// sheet. Nothing is guessed silently: columns the names do not give are
+/// mapped by hand, and an automatic match with another candidate column is
+/// confirmed before "Appliquer".
 #[component]
 pub fn PullSheetReview(
     preview: PullSheetPreviewDto,
     busy: Signal<bool>,
     on_apply: Callback<()>,
     on_cancel: Callback<()>,
-    /// Workbooks with several worksheets: pick another one.
+    /// Read the same file again: another worksheet, header line or mapping.
     #[prop(optional)]
-    on_worksheet: Option<Callback<String>>,
+    on_read: Option<Callback<SheetReadDto>>,
 ) -> impl IntoView {
+    let missing = !preview.missing.is_empty();
+    let rows_word = if missing {
+        "colonnes \u{e0} choisir".to_string()
+    } else {
+        format!("{} ligne(s)", preview.row_count)
+    };
     let source = match &preview.sheet {
         Some(s) => format!(
-            " \u{b7} {} \u{b7} feuille \u{ab} {s} \u{bb} \u{b7} {} ligne(s)",
-            preview.encoding, preview.row_count
+            " \u{b7} {} \u{b7} feuille \u{ab} {s} \u{bb} \u{b7} {rows_word}",
+            preview.encoding
         ),
         None => format!(
-            " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {} ligne(s)",
-            preview.encoding, preview.delimiter, preview.row_count
+            " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {rows_word}",
+            preview.encoding, preview.delimiter
         ),
+    };
+    let read = move |r: SheetReadDto| {
+        if let Some(cb) = on_read {
+            cb.run(r);
+        }
     };
     let worksheets = (preview.sheets.len() > 1).then(|| {
         let current = preview.sheet.clone().unwrap_or_default();
@@ -987,53 +1062,174 @@ pub fn PullSheetReview(
                 <span>"Feuille de calcul"</span>
                 <select class="field" data-testid="sheet-worksheet" aria-label="Feuille de calcul \u{e0} lire"
                     disabled=move || busy.get()
-                    on:change=move |ev| {
-                        if let Some(cb) = on_worksheet {
-                            cb.run(event_target_value(&ev));
-                        }
-                    }>
+                    on:change=move |ev| read(SheetReadDto {
+                        sheet: Some(event_target_value(&ev)),
+                        ..Default::default()
+                    })>
                     {options}
                 </select>
             </label>
         }
         .into_any()
     });
-    let header = |i: u32| {
-        preview
-            .headers
-            .get(i as usize)
-            .cloned()
-            .unwrap_or_else(|| "\u{2014}".to_string())
+    // Header line: any of the first lines; the columns are then found again
+    // from that line's names.
+    let header_line = preview.header_line;
+    let sheet_name = preview.sheet.clone();
+    let above = preview.head.iter().filter(|l| l.line < header_line).count();
+    let header_pick = (!preview.head.is_empty()).then(|| {
+        let options = preview
+            .head
+            .iter()
+            .map(|l| {
+                let cells: Vec<&str> = l
+                    .cells
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|c| !c.is_empty())
+                    .take(4)
+                    .collect();
+                let label = format!("ligne {} \u{b7} {}", l.line, cells.join(" | "));
+                view! { <option value=l.line.to_string() selected=l.line == header_line>{label}</option> }
+            })
+            .collect_view();
+        let sheet = sheet_name.clone();
+        let skipped = (above > 0).then(|| {
+            view! { <span class="muted" data-testid="sheet-skipped">{format!("{above} ligne(s) au-dessus ignor\u{e9}e(s)")}</span> }
+        });
+        view! {
+            <label class="plan-bar small" data-testid="sheet-header">
+                <span>"Ligne d'en-t\u{ea}te"</span>
+                <select class="field sheet-pick" data-testid="sheet-header-line" aria-label="Ligne d'en-t\u{ea}te"
+                    disabled=move || busy.get()
+                    on:change=move |ev| {
+                        if let Ok(n) = event_target_value(&ev).parse::<u32>() {
+                            read(SheetReadDto {
+                                sheet: sheet.clone(),
+                                header_line: Some(n),
+                                mapping: None,
+                            });
+                        }
+                    }>
+                    {options}
+                </select>
+                {skipped}
+            </label>
+        }
+        .into_any()
+    });
+    // Editable mapping: local until "Relire avec ces colonnes".
+    let initial = if missing {
+        [None; 11]
+    } else {
+        mapping_cols(&preview.mapping)
     };
-    let m = &preview.mapping;
-    let fields: Vec<(&'static str, Option<u32>)> = vec![
-        ("C\u{e2}ble", Some(m.cable_id)),
-        ("De", Some(m.from)),
-        ("\u{c0}", Some(m.to)),
-        ("Type de c\u{e2}ble", m.cable_type),
-        ("Longueur (preuve)", m.length),
-        ("Notes", m.notes),
-        ("Description", m.description),
-        ("Quantit\u{e9}", m.quantity),
-        ("\u{c9}v\u{e9}nement", m.event),
-        ("Salle", m.room),
-        ("Syst\u{e8}me", m.system),
-    ];
-    let rows = fields
-        .into_iter()
-        .map(|(name, col)| {
-            let (n, h) = match col {
-                Some(i) => (format!("colonne {}", i + 1), header(i)),
-                None => ("\u{2014}".to_string(), "non mapp\u{e9}".to_string()),
+    let cols = RwSignal::new(initial);
+    let dirty = Signal::derive(move || cols.with(|c| *c != initial));
+    let sample_line = preview
+        .head
+        .iter()
+        .find(|l| l.line > header_line)
+        .map(|l| l.cells.clone())
+        .unwrap_or_default();
+    let headers = preview.headers.clone();
+    let rows = SHEET_FIELDS
+        .iter()
+        .enumerate()
+        .map(|(k, name)| {
+            let required = k < 3;
+            let options = headers
+                .iter()
+                .enumerate()
+                .map(|(i, h)| {
+                    let h = if h.is_empty() { "(sans en-t\u{ea}te)" } else { h.as_str() };
+                    let label = format!("colonne {} ({}) \u{b7} {h}", i + 1, column_letters(i));
+                    view! { <option value=i.to_string() selected=initial[k] == Some(i as u32)>{label}</option> }
+                })
+                .collect_view();
+            let none = if required { "\u{2014} \u{e0} choisir \u{2014}" } else { "\u{2014} non mapp\u{e9} \u{2014}" };
+            let sample = sample_line.clone();
+            let value = move || {
+                cols.with(|c| c[k])
+                    .and_then(|i| sample.get(i as usize).cloned())
+                    .filter(|v| !v.is_empty())
+                    .unwrap_or_else(|| "\u{2014}".into())
             };
-            view! { <tr><td>{name}</td><td class="mono">{n}</td><td class="mono">{h}</td></tr> }
+            let unset = move || required && cols.with(|c| c[k].is_none());
+            view! {
+                <tr class:sheet-unset=unset>
+                    <td>{*name}{required.then_some(" *")}</td>
+                    <td>
+                        <select class="field sheet-pick" data-testid="sheet-col" data-field=k.to_string()
+                            aria-label=format!("Colonne pour {name}")
+                            disabled=move || busy.get()
+                            on:change=move |ev| {
+                                let v = event_target_value(&ev).parse::<u32>().ok();
+                                cols.update(|c| c[k] = v);
+                            }>
+                            <option value="" selected=initial[k].is_none()>{none}</option>
+                            {options}
+                        </select>
+                    </td>
+                    <td class="mono muted">{value}</td>
+                </tr>
+            }
         })
         .collect_view();
-    let auto = if preview.auto_mapped {
+    let needs_confirm = preview.auto_mapped && !preview.ambiguous.is_empty();
+    let sheet = preview.sheet.clone();
+    let remap = move |_| {
+        if let Some(m) = cols.with_untracked(cols_mapping) {
+            read(SheetReadDto {
+                sheet: sheet.clone(),
+                header_line: (header_line > 0).then_some(header_line),
+                mapping: Some(m),
+            });
+        }
+    };
+    let can_remap = move || {
+        !busy.get()
+            && cols.with(|c| cols_mapping(c).is_some())
+            && (dirty.get() || missing || needs_confirm)
+    };
+    let remap_label = if needs_confirm && !missing {
+        "Confirmer ces colonnes"
+    } else {
+        "Relire avec ces colonnes"
+    };
+    let auto = if missing {
+        view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes non reconnues : choisissez-les ci-dessous"</span> }.into_any()
+    } else if needs_confirm {
+        view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes reconnues automatiquement, \u{e0} confirmer"</span> }.into_any()
+    } else if preview.auto_mapped {
         view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes reconnues automatiquement"</span> }.into_any()
     } else {
-        view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes non reconnues automatiquement : v\u{e9}rifiez le mappage"</span> }.into_any()
+        view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes choisies \u{e0} la main"</span> }.into_any()
     };
+    let note = |title: String, items: Vec<String>, id: &'static str| {
+        (!items.is_empty()).then(|| {
+            let items = items
+                .into_iter()
+                .map(|m| view! { <li>{m}</li> })
+                .collect_view();
+            view! {
+                <div class="warn-note" role="status" data-testid=id>
+                    <p class="warn-title">{icons::alert_triangle()}{title}</p>
+                    <ul>{items}</ul>
+                </div>
+            }
+        })
+    };
+    let missing_note = note(
+        format!("En-t\u{ea}te ligne {header_line} : colonnes introuvables"),
+        preview.missing.clone(),
+        "sheet-missing",
+    );
+    let ambiguous_note = note(
+        "Plusieurs colonnes possibles : v\u{e9}rifiez puis confirmez".to_string(),
+        preview.ambiguous.clone(),
+        "sheet-ambiguous",
+    );
     let issues = (!preview.issues.is_empty()).then(|| {
         let n = preview.issues.len();
         let items = preview
@@ -1083,9 +1279,21 @@ pub fn PullSheetReview(
         "warn",
         "sheet-traced-changed",
     );
-    let unchanged = preview.unchanged.then(|| {
+    let unchanged = (preview.unchanged && !missing).then(|| {
         view! { <p class="chip ok" data-testid="sheet-unchanged">"Identique \u{e0} la feuille appliqu\u{e9}e : aucun changement"</p> }
     });
+    let blocked = move || busy.get() || missing || needs_confirm || dirty.get();
+    let why_blocked = move || {
+        if missing {
+            Some("Choisissez les colonnes requises (*), puis relisez la feuille.")
+        } else if dirty.get() {
+            Some("Colonnes modifi\u{e9}es : relisez la feuille avant d'appliquer.")
+        } else if needs_confirm {
+            Some("Confirmez les colonnes avant d'appliquer.")
+        } else {
+            None
+        }
+    };
     view! {
         <div class="inv-review" data-testid="sheet-review">
             <p class="small">
@@ -1093,19 +1301,27 @@ pub fn PullSheetReview(
                 {source}
             </p>
             {worksheets}
+            {header_pick}
             {auto}
             {unchanged}
+            {missing_note}
+            {ambiguous_note}
             <div class="table-page">
                 <table class="table" data-testid="sheet-mapping">
-                    <thead><tr><th>"Champ"</th><th>"Colonne"</th><th>"En-t\u{ea}te"</th></tr></thead>
+                    <thead><tr><th>"Champ"</th><th>"Colonne"</th><th>"Valeur (1re ligne)"</th></tr></thead>
                     <tbody>{rows}</tbody>
                 </table>
             </div>
+            <div class="plan-bar">
+                <button type="button" class="btn" data-testid="sheet-remap"
+                    disabled=move || !can_remap() on:click=remap>{remap_label}</button>
+            </div>
             {issues}
             {added}{changed}{removed}{traced_changed}{kept}
+            <p class="muted small" data-testid="sheet-blocked">{why_blocked}</p>
             <div class="plan-bar">
                 <button type="button" class="btn primary" data-testid="sheet-apply"
-                    disabled=move || busy.get() on:click=move |_| on_apply.run(())>"Appliquer"</button>
+                    disabled=blocked on:click=move |_| on_apply.run(())>"Appliquer"</button>
                 <button type="button" class="btn" data-testid="sheet-cancel"
                     on:click=move |_| on_cancel.run(())>"Annuler"</button>
             </div>
@@ -1148,7 +1364,7 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
     };
     let review = move || {
         ctl.sheet_preview.get().map(|p| {
-            view! { <PullSheetReview preview=p busy=Signal::from(ctl.busy) on_apply=ctl.on_sheet_apply on_cancel=ctl.on_sheet_cancel on_worksheet=ctl.on_sheet_worksheet /> }
+            view! { <PullSheetReview preview=p busy=Signal::from(ctl.busy) on_apply=ctl.on_sheet_apply on_cancel=ctl.on_sheet_cancel on_read=ctl.on_sheet_read /> }
         })
     };
     view! {

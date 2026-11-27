@@ -10,7 +10,7 @@ use cablepath_app_core::{
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
     InventoryStatusDto, PlanStateDto, ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary,
-    SlackPolicyInputDto, WorkspaceStateDto,
+    SheetReadDto, SlackPolicyInputDto, WorkspaceStateDto,
 };
 use std::path::Path;
 use std::sync::Mutex;
@@ -560,16 +560,23 @@ fn ws_trace_planned(
     with_ws(&ws, |w| w.trace_planned(&cable_id, &picks))
 }
 
-/// Stage a pull sheet CSV; `mapping` null maps columns from the headers.
+/// Stage a pull sheet (CSV or workbook). `null` everywhere: first visible
+/// worksheet, header found among the first lines, columns from the names.
 #[tauri::command]
 fn ws_preview_pullsheet(
     path: String,
     mapping: Option<ColumnMappingDto>,
     sheet: Option<String>,
+    header_line: Option<u32>,
     ws: State<'_, Workspace>,
 ) -> Result<PullSheetPreviewDto, AppError> {
+    let read = SheetReadDto {
+        sheet,
+        header_line,
+        mapping,
+    };
     with_ws(&ws, |w| {
-        w.preview_pullsheet_sheet(Path::new(path.trim()), mapping.as_ref(), sheet.as_deref())
+        w.preview_pullsheet_with(Path::new(path.trim()), &read)
     })
 }
 

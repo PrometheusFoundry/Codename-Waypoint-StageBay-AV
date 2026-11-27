@@ -4,7 +4,7 @@
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ContributionDto, ContributionSourceDto,
     ExportResultDto, FindingDto, PullSheetPreviewDto, RuleKindDto, SeverityDto, SheetIssueDto,
-    SlackPolicyDto, StockSelectionDto, UnrestoredRouteDto,
+    SheetRawLineDto, SheetReadDto, SlackPolicyDto, StockSelectionDto, UnrestoredRouteDto,
 };
 use cablepath_desktop_ui::api;
 use cablepath_desktop_ui::components::{
@@ -570,13 +570,24 @@ fn ipc_arguments_use_the_command_parameter_names() {
         serde_json::json!({"runId": "PC-01", "name": "N"})
     );
     assert_eq!(
-        api::ws_preview_pullsheet_args("s.csv", None),
-        serde_json::json!({"path": "s.csv", "mapping": null, "sheet": null})
+        api::ws_preview_pullsheet_args("s.csv", &SheetReadDto::default()),
+        serde_json::json!({"path": "s.csv", "mapping": null, "sheet": null, "headerLine": null})
     );
-    assert_eq!(
-        api::ws_preview_pullsheet_args("s.xlsx", Some("Résumé")),
-        serde_json::json!({"path": "s.xlsx", "mapping": null, "sheet": "Résumé"})
-    );
+    let read = SheetReadDto {
+        sheet: Some("Résumé".into()),
+        header_line: Some(3),
+        mapping: Some(ColumnMappingDto {
+            cable_id: 0,
+            from: 1,
+            to: 2,
+            ..Default::default()
+        }),
+    };
+    let v = api::ws_preview_pullsheet_args("s.xlsx", &read);
+    assert_eq!(v["sheet"], "Résumé");
+    assert_eq!(v["headerLine"], 3);
+    assert_eq!(v["mapping"]["to"], 2);
+    assert!(v["mapping"]["notes"].is_null());
     let input = build_slack_input("", "10", "3'", "10'", "", "").unwrap();
     let v = api::ws_slack_args(&input);
     assert_eq!(v["input"]["percent_bp"], 1000);
@@ -663,7 +674,7 @@ fn a_workbook_review_names_its_worksheet_and_offers_the_others() {
     };
     let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
     on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {})
-    on_worksheet=Callback::new(|_: String| {}) /> }
+    on_read=Callback::new(|_: SheetReadDto| {}) /> }
     .to_html();
     assert!(html.contains("Excel (.xlsx)"), "{html}");
     assert!(html.contains("feuille \u{ab} Tirage \u{bb}"), "{html}");
@@ -681,4 +692,88 @@ fn a_workbook_review_names_its_worksheet_and_offers_the_others() {
     on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {}) /> }
     .to_html();
     assert!(!html.contains("sheet-worksheet") && html.contains("s\u{e9}parateur ;"));
+}
+
+#[test]
+fn a_sheet_without_known_columns_offers_the_header_line_and_a_select_per_field() {
+    let line = |n: u32, cells: &[&str]| SheetRawLineDto {
+        line: n,
+        cells: cells.iter().map(|c| c.to_string()).collect(),
+    };
+    let p = PullSheetPreviewDto {
+        revision: "PS-ef56".into(),
+        encoding: "UTF-8".into(),
+        delimiter: ";".into(),
+        headers: vec!["Ref".into(), "Start".into(), "End".into()],
+        auto_mapped: true,
+        header_line: 2,
+        head: vec![
+            line(1, &["Gala 2026", "", ""]),
+            line(2, &["Ref", "Start", "End"]),
+            line(3, &["X-1", "RACK-01", "PJ-01"]),
+        ],
+        missing: vec!["origine (De, From, Source, D\u{e9}part)".into()],
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {})
+    on_read=Callback::new(|_: SheetReadDto| {}) /> }
+    .to_html();
+    // The header line is chosen from the first lines; the title is skipped.
+    let at = html.find("data-testid=\"sheet-header-line\"").unwrap();
+    let select = &html[at..at + html[at..].find("</select>").unwrap()];
+    assert_eq!(select.matches("<option").count(), 3, "{select}");
+    assert!(select.contains("ligne 1 \u{b7} Gala 2026"), "{select}");
+    assert!(
+        html.contains("1 ligne(s) au-dessus ignor\u{e9}e(s)"),
+        "{html}"
+    );
+    // What is missing, one select per field (header names offered), and
+    // nothing to apply until the columns are chosen.
+    assert!(html.contains("data-testid=\"sheet-missing\""), "{html}");
+    assert!(html.contains("colonnes \u{e0} choisir"), "{html}");
+    assert_eq!(html.matches("data-testid=\"sheet-col\"").count(), 11);
+    assert!(html.contains("colonne 2 (B) \u{b7} Start"), "{html}");
+    let apply = html.find("data-testid=\"sheet-apply\"").unwrap();
+    assert!(html[apply..apply + 80].contains("disabled"), "{html}");
+    assert!(html.contains("Choisissez les colonnes requises"), "{html}");
+}
+
+#[test]
+fn an_ambiguous_automatic_match_is_confirmed_before_applying() {
+    let p = PullSheetPreviewDto {
+        encoding: "UTF-8".into(),
+        delimiter: ",".into(),
+        headers: vec![
+            "C\u{e2}ble".into(),
+            "Item #".into(),
+            "De".into(),
+            "\u{c0}".into(),
+        ],
+        mapping: ColumnMappingDto {
+            cable_id: 1,
+            from: 2,
+            to: 3,
+            ..Default::default()
+        },
+        auto_mapped: true,
+        header_line: 1,
+        head: vec![SheetRawLineDto {
+            line: 2,
+            cells: vec!["C-1".into(), "X-1".into(), "RACK-01".into(), "PJ-01".into()],
+        }],
+        row_count: 1,
+        ambiguous: vec!["n\u{b0} de c\u{e2}ble : \u{ab} Item # \u{bb} (colonne B) retenue".into()],
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {})
+    on_read=Callback::new(|_: SheetReadDto| {}) /> }
+    .to_html();
+    assert!(html.contains("data-testid=\"sheet-ambiguous\""), "{html}");
+    assert!(html.contains("Confirmer ces colonnes"), "{html}");
+    // The sample value under the chosen cable id column.
+    assert!(html.contains(">X-1<"), "{html}");
+    let apply = html.find("data-testid=\"sheet-apply\"").unwrap();
+    assert!(html[apply..apply + 80].contains("disabled"), "{html}");
 }

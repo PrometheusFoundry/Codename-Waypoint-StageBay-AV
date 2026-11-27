@@ -3,7 +3,8 @@
 
 use cablepath_app_dto::{
     CalculationResultDto, ExportResultDto, InventoryPreviewDto, InventoryStatusDto, PlanStateDto,
-    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SlackPolicyInputDto, WorkspaceStateDto,
+    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetReadDto, SlackPolicyInputDto,
+    WorkspaceStateDto,
 };
 
 /// Strict parse of a `calculate_route` payload (explicit `null` required for
@@ -132,11 +133,16 @@ pub fn parse_pullsheet_preview(json: &str) -> Result<PullSheetPreviewDto, String
     serde_json::from_str(json).map_err(|e| e.to_string())
 }
 
-/// Arguments of `ws_preview_pullsheet`: the file path; `mapping: null` lets
-/// the core detect the columns from the headers; `sheet` names a workbook's
-/// worksheet (`null`: the first visible one).
-pub fn ws_preview_pullsheet_args(path: &str, sheet: Option<&str>) -> serde_json::Value {
-    serde_json::json!({ "path": path, "mapping": null, "sheet": sheet })
+/// Arguments of `ws_preview_pullsheet`: the file path and how to read it
+/// (`null`: the first visible worksheet, the header found among the first
+/// lines, the columns detected from the header names).
+pub fn ws_preview_pullsheet_args(path: &str, read: &SheetReadDto) -> serde_json::Value {
+    serde_json::json!({
+        "path": path,
+        "mapping": read.mapping,
+        "sheet": read.sheet,
+        "headerLine": read.header_line,
+    })
 }
 
 /// Arguments of `ws_trace_planned`: the sheet's cable id and the snap ids.
@@ -397,12 +403,12 @@ mod tauri_ipc {
 
     pub async fn ws_preview_pullsheet(
         path: &str,
-        sheet: Option<&str>,
+        read: &SheetReadDto,
     ) -> Result<PullSheetPreviewDto, String> {
         parse_pullsheet_preview(
             &invoke_json(
                 "ws_preview_pullsheet",
-                ws_preview_pullsheet_args(path, sheet),
+                ws_preview_pullsheet_args(path, read),
             )
             .await?,
         )

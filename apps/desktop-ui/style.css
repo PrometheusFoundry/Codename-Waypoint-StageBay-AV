@@ -611,6 +611,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .inv-path { width: min(34rem, 100%); flex: 1 1 14rem; }
 .inv-review { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
 .inv-table-wrap { max-height: 22rem; }
+/* Pull sheet mapping (stage 9d): selects wide enough for "colonne 12 (L) · Désignation". */
+.inv-review .field.sheet-pick { width: auto; min-width: 16rem; max-width: 100%; }
+.inv-review > .chip { align-self: flex-start; }
+.table tr.sheet-unset td:first-child { color: var(--warn); }
 .table td.inv-lengths-cell { white-space: normal; }
 .inv-lengths { display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: center; }
 .inv-len { white-space: nowrap; }

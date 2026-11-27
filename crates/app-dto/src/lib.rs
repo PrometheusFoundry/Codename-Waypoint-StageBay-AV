@@ -1017,6 +1017,26 @@ pub struct ColumnMappingDto {
     pub system: Option<u32>,
 }
 
+/// How to read a pull sheet (all `None`: first visible worksheet, header
+/// found among the first lines, columns mapped from the header names).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetReadDto {
+    #[serde(default)]
+    pub sheet: Option<String>,
+    /// 1-based line (worksheet row) of the header.
+    #[serde(default)]
+    pub header_line: Option<u32>,
+    #[serde(default)]
+    pub mapping: Option<ColumnMappingDto>,
+}
+
+/// One line of the sheet as read (cells shortened for display).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetRawLineDto {
+    pub line: u32,
+    pub cells: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SheetIssueDto {
     pub row: u32,
@@ -1048,4 +1068,17 @@ pub struct PullSheetPreviewDto {
     pub sheet: Option<String>,
     #[serde(default)]
     pub sheets: Vec<String>,
+    /// Line of the header row (lines above it are skipped).
+    #[serde(default)]
+    pub header_line: u32,
+    /// The first lines of the sheet, to choose the header and see values.
+    #[serde(default)]
+    pub head: Vec<SheetRawLineDto>,
+    /// Required columns not found: map them by hand (nothing to apply).
+    #[serde(default)]
+    pub missing: Vec<String>,
+    /// Automatic matches with another candidate column: confirm the
+    /// mapping (read it again as given) before applying.
+    #[serde(default)]
+    pub ambiguous: Vec<String>,
 }
