@@ -17,7 +17,7 @@ use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, 
 use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
-    SheetLineDto,
+    SheetLineDto, SheetLinkDto,
 };
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
@@ -34,8 +34,8 @@ use cablepath_domain::{
 };
 use cablepath_export::ExportMeta;
 use cablepath_project_store::{
-    PlannedRecord, ProjectStore, SharedRunRecord, SlackRecord, SourceCheck, SourcePolicy,
-    TracedRecord, WorkspaceRecord,
+    PlannedRecord, ProjectStore, SharedRunRecord, SheetLinkRecord, SlackRecord, SourceCheck,
+    SourcePolicy, TracedRecord, WorkspaceRecord,
 };
 use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet};
 use std::path::{Path, PathBuf};
@@ -69,6 +69,8 @@ pub struct ProjectWorkspace {
     inventory: InventoryState,
     slack: SlackSettings,
     planned: Vec<PlannedRecord>,
+    /// Sheet line ↔ route links (spec §9), in the order they were made.
+    links: Vec<SheetLinkRecord>,
     plan: Option<PlanSession>,
     unrestored: Vec<(TracedRecord, String)>,
     /// Shared runs (saved once, used by several cables). The open plan
@@ -210,6 +212,7 @@ impl ProjectWorkspace {
             inventory: InventoryState::new(),
             slack: SlackSettings::new(),
             planned: Vec::new(),
+            links: Vec::new(),
             plan: None,
             unrestored: Vec::new(),
             runs: Vec::new(),
@@ -241,6 +244,7 @@ impl ProjectWorkspace {
         ws.library = CableLibrary::restore(saved.cable_types.clone(), saved.next_type_number);
         ws.next_run_number = saved.next_run_number.max(1);
         ws.planned = saved.planned.clone();
+        ws.links = saved.links.clone();
         ws.pullsheet_source_id = saved.pullsheet_source_id.clone();
         ws.inventory_source_id = saved.inventory_source_id.clone();
         if let Some(id) = &saved.inventory_source_id {
@@ -332,6 +336,7 @@ impl ProjectWorkspace {
             cable_types: self.library.types().to_vec(),
             next_type_number: self.library.next_number(),
             planned: self.planned.clone(),
+            links: self.links.clone(),
             slack: self
                 .slack
                 .iter()
@@ -411,24 +416,37 @@ impl ProjectWorkspace {
             )
         };
         for p in &self.planned {
-            if let Some(i) = traced.iter().position(|t| t.route_id == p.cable_id) {
-                used[i] = true;
-                let mut line = traced[i].clone();
-                line.from = line.from.or_else(|| non_empty(&p.from));
-                line.to = line.to.or_else(|| non_empty(&p.to));
-                line.sheet_length = non_empty(&p.length_raw);
-                routes.push(line);
-                core.push(traced_core[i].clone());
-            } else if let Some(j) = self
-                .unrestored
-                .iter()
-                .position(|(r, _)| r.route_id == p.cable_id)
-            {
-                unrestored_used[j] = true;
-                let (line, result) = unrestored_line(&self.unrestored[j], Some(p));
-                routes.push(line);
-                core.push(result);
-            } else {
+            // Each linked route once, under the first line that links it.
+            let mut linked = false;
+            for l in self.links.iter().filter(|l| l.cable_id == p.cable_id) {
+                if let Some(i) = traced.iter().position(|t| t.route_id == l.route_id) {
+                    linked = true;
+                    if used[i] {
+                        continue;
+                    }
+                    used[i] = true;
+                    let mut line = traced[i].clone();
+                    line.from = line.from.or_else(|| non_empty(&p.from));
+                    line.to = line.to.or_else(|| non_empty(&p.to));
+                    line.sheet_length = non_empty(&p.length_raw);
+                    routes.push(line);
+                    core.push(traced_core[i].clone());
+                } else if let Some(j) = self
+                    .unrestored
+                    .iter()
+                    .position(|(r, _)| r.route_id == l.route_id)
+                {
+                    linked = true;
+                    if unrestored_used[j] {
+                        continue;
+                    }
+                    unrestored_used[j] = true;
+                    let (line, result) = unrestored_line(&self.unrestored[j], Some(p));
+                    routes.push(line);
+                    core.push(result);
+                }
+            }
+            if !linked {
                 routes.push(RouteSummary {
                     route_id: p.cable_id.clone(),
                     label: format!("feuille de tirage, ligne {}", p.sheet_row),
@@ -511,6 +529,14 @@ impl ProjectWorkspace {
                 .library
                 .dtos(self.inventory.applied(), &self.route_types()),
             sheet_lines: self.planned.iter().map(sheet_line).collect(),
+            sheet_links: self
+                .links
+                .iter()
+                .map(|l| SheetLinkDto {
+                    cable_id: l.cable_id.clone(),
+                    route_id: l.route_id.clone(),
+                })
+                .collect(),
             reconciliation: self.reconciliation(),
         })
     }
@@ -551,7 +577,12 @@ impl ProjectWorkspace {
                     catalog_missing: false,
                 }),
         );
-        crate::reconcile::reconcile(&self.planned, &routes, self.pullsheet_source_id.is_some())
+        crate::reconcile::reconcile(
+            &self.planned,
+            &routes,
+            &self.links,
+            self.pullsheet_source_id.is_some(),
+        )
     }
 
     /// The project's measurement settings.
@@ -737,6 +768,7 @@ impl ProjectWorkspace {
             plan.set_route_cable_type(cable_id, Some(f))?;
         }
         plan.set_route_notes(cable_id, &p.notes)?;
+        self.add_link(cable_id, cable_id);
         if family.is_none() && !p.cable_type.trim().is_empty() {
             self.notices.push(format!(
                 "{cable_id} : type « {} » de la feuille absent de la bibliothèque et de l'inventaire ; choisissez le type de câble",
@@ -748,7 +780,88 @@ impl ProjectWorkspace {
     }
 
     pub fn undo_last(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        let before = self.route_ids();
         self.plan_mut()?.undo_last();
+        let after = self.route_ids();
+        self.links
+            .retain(|l| !before.contains(&l.route_id) || after.contains(&l.route_id));
+        self.commit()?;
+        self.state()
+    }
+
+    /// Every route id: traced, then saved but not restored.
+    fn route_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self
+            .plan
+            .as_ref()
+            .map(|p| p.list_routes().into_iter().map(|r| r.route_id).collect())
+            .unwrap_or_default();
+        ids.extend(self.unrestored.iter().map(|(r, _)| r.route_id.clone()));
+        ids
+    }
+
+    fn add_link(&mut self, cable_id: &str, route_id: &str) {
+        if !self
+            .links
+            .iter()
+            .any(|l| l.cable_id == cable_id && l.route_id == route_id)
+        {
+            self.links.push(SheetLinkRecord {
+                cable_id: cable_id.to_string(),
+                route_id: route_id.to_string(),
+            });
+        }
+    }
+
+    /// Link a pull sheet line to a route (spec §9: one line may have
+    /// several routes, one route may serve several lines).
+    pub fn link_route(
+        &mut self,
+        cable_id: &str,
+        route_id: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if !self.planned.iter().any(|p| p.cable_id == cable_id) {
+            return Err(AppError::Plan(format!(
+                "ligne {cable_id} absente de la feuille de tirage"
+            )));
+        }
+        if !self.route_ids().iter().any(|r| r == route_id) {
+            return Err(AppError::UnknownRoute(route_id.to_string()));
+        }
+        if self
+            .links
+            .iter()
+            .any(|l| l.cable_id == cable_id && l.route_id == route_id)
+        {
+            return Err(AppError::Plan(format!(
+                "{route_id} est déjà lié à la ligne {cable_id}"
+            )));
+        }
+        self.add_link(cable_id, route_id);
+        self.commit()?;
+        self.state()
+    }
+
+    /// Remove one link. The route and the line stay. A route traced from a
+    /// line keeps that line (it carries its id): remove the route instead.
+    pub fn unlink_route(
+        &mut self,
+        cable_id: &str,
+        route_id: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if cable_id == route_id {
+            return Err(AppError::Plan(format!(
+                "{route_id} porte l'identifiant de la ligne : retirez le parcours plutôt que le lien"
+            )));
+        }
+        let before = self.links.len();
+        self.links
+            .retain(|l| !(l.cable_id == cable_id && l.route_id == route_id));
+        if self.links.len() == before {
+            return Err(AppError::Plan(format!(
+                "{route_id} n'est pas lié à la ligne {cable_id}"
+            )));
+        }
         self.commit()?;
         self.state()
     }
@@ -765,6 +878,8 @@ impl ProjectWorkspace {
         } else {
             self.plan_mut()?.remove_route(route_id)?;
         }
+        // The route is gone, so are its own links (lines stay).
+        self.links.retain(|l| l.route_id != route_id);
         self.commit()?;
         self.state()
     }
@@ -1277,11 +1392,11 @@ impl ProjectWorkspace {
         let ids = |f: fn(&LineChange) -> Option<&str>| -> Vec<String> {
             changes.iter().filter_map(f).map(str::to_string).collect()
         };
+        let route_ids = self.route_ids();
         let has_route = |id: &str| {
-            self.plan
-                .as_ref()
-                .is_some_and(|p| p.list_routes().iter().any(|r| r.route_id == id))
-                || self.unrestored.iter().any(|(r, _)| r.route_id == id)
+            self.links
+                .iter()
+                .any(|l| l.cable_id == id && route_ids.contains(&l.route_id))
         };
         let traced_changed: Vec<String> = changes
             .iter()
@@ -1300,7 +1415,14 @@ impl ProjectWorkspace {
             .unwrap_or_default()
             .into_iter()
             .map(|r| r.route_id)
-            .filter(|id| !sheet.rows.iter().any(|r| &r.cable_id == id))
+            .filter(|id| {
+                let in_sheet = |c: &str| sheet.rows.iter().any(|r| r.cable_id == c);
+                !in_sheet(id)
+                    && !self
+                        .links
+                        .iter()
+                        .any(|l| &l.route_id == id && in_sheet(&l.cable_id))
+            })
             .collect();
         let dto = PullSheetPreviewDto {
             revision: sheet.revision.clone(),
@@ -1382,6 +1504,18 @@ impl ProjectWorkspace {
                 system: r.system.clone(),
             })
             .collect();
+        // A line carrying a route's id is that route's line (as before
+        // links were explicit). Links are only added here, never removed.
+        let ids = self.route_ids();
+        let same: Vec<String> = self
+            .planned
+            .iter()
+            .filter(|p| ids.contains(&p.cable_id))
+            .map(|p| p.cable_id.clone())
+            .collect();
+        for id in same {
+            self.add_link(&id, &id);
+        }
         self.pullsheet_source_id = Some(reg.source.id);
         self.commit()?;
         self.state()

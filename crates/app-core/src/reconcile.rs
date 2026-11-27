@@ -2,15 +2,17 @@
 //! traced. Pure and read-only: it reports, it never changes a route, a
 //! link or a cable type. Every finding names the sheet item and/or route.
 //!
-//! Links today: a route traced from a sheet line carries that line's cable
-//! id as its route id (one route per item). The checks go through
-//! [`Links`] so several routes per item can be added without changing them.
+//! Links are explicit (spec §9): one sheet item may have several routes and
+//! one route may serve several items. A route traced from a sheet line is
+//! linked to it; others are linked by the operator. A link whose item left
+//! the sheet is kept (a sheet update never removes an assignment) and
+//! reported here.
 
 use cablepath_app_dto::ReconFindingDto;
-use cablepath_project_store::PlannedRecord;
+use cablepath_project_store::{PlannedRecord, SheetLinkRecord};
 
 /// Version of the checks below (recorded with the findings).
-pub const RECONCILE_RULES_VERSION: &str = "PS-RECON-2026-11-25";
+pub const RECONCILE_RULES_VERSION: &str = "PS-RECON-2026-11-25b";
 
 /// A route as reconciliation sees it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,24 +29,45 @@ pub struct RouteFacts {
 /// Which routes each sheet item refers to.
 pub struct Links<'a> {
     routes: &'a [RouteFacts],
+    links: &'a [SheetLinkRecord],
 }
 
 impl<'a> Links<'a> {
-    pub fn new(routes: &'a [RouteFacts]) -> Self {
-        Links { routes }
+    pub fn new(routes: &'a [RouteFacts], links: &'a [SheetLinkRecord]) -> Self {
+        Links { routes, links }
     }
 
-    /// Routes of sheet item `cable_id`.
+    fn linked(&self, cable_id: &str, route_id: &str) -> bool {
+        self.links
+            .iter()
+            .any(|l| l.cable_id == cable_id && l.route_id == route_id)
+    }
+
+    /// Routes of sheet item `cable_id`, in route order.
     pub fn routes_of(&self, cable_id: &str) -> Vec<&'a RouteFacts> {
         self.routes
             .iter()
-            .filter(|r| r.route_id == cable_id)
+            .filter(|r| self.linked(cable_id, &r.route_id))
             .collect()
     }
 
-    /// Does a route refer to any sheet item?
-    pub fn has_item(&self, route_id: &str, planned: &[PlannedRecord]) -> bool {
-        planned.iter().any(|p| p.cable_id == route_id)
+    /// Sheet items a route serves, in sheet order.
+    pub fn items_of<'p>(&self, route_id: &str, planned: &'p [PlannedRecord]) -> Vec<&'p str> {
+        planned
+            .iter()
+            .filter(|p| self.linked(&p.cable_id, route_id))
+            .map(|p| p.cable_id.as_str())
+            .collect()
+    }
+
+    /// Items a route is linked to that are no longer on the sheet.
+    pub fn stale_items(&self, route_id: &str, planned: &[PlannedRecord]) -> Vec<&'a str> {
+        self.links
+            .iter()
+            .filter(|l| l.route_id == route_id)
+            .filter(|l| !planned.iter().any(|p| p.cable_id == l.cable_id))
+            .map(|l| l.cable_id.as_str())
+            .collect()
     }
 }
 
@@ -69,9 +92,10 @@ fn key(s: &str) -> String {
 pub fn reconcile(
     planned: &[PlannedRecord],
     routes: &[RouteFacts],
+    links: &[SheetLinkRecord],
     sheet_applied: bool,
 ) -> Vec<ReconFindingDto> {
-    let links = Links::new(routes);
+    let links = Links::new(routes, links);
     let mut out = Vec::new();
     for (i, p) in planned.iter().enumerate() {
         let id = p.cable_id.as_str();
@@ -160,13 +184,20 @@ pub fn reconcile(
         }
     }
     for r in routes {
-        if sheet_applied && !links.has_item(&r.route_id, planned) {
+        let items = links.items_of(&r.route_id, planned);
+        if sheet_applied && items.is_empty() {
+            let stale = links.stale_items(&r.route_id, planned);
+            let why = if stale.is_empty() {
+                String::new()
+            } else {
+                format!(" (lié à {}, absent de la feuille)", stale.join(", "))
+            };
             out.push(finding(
                 "ROUTE_NO_SHEET_REF",
                 "",
                 &[&r.route_id],
                 format!(
-                    "{} : parcours sans ligne dans la feuille de tirage",
+                    "{} : parcours sans ligne dans la feuille de tirage{why}",
                     r.route_id
                 ),
             ));
@@ -178,11 +209,7 @@ pub fn reconcile(
                     format!("type « {t} » sans longueurs standard (bibliothèque ou inventaire)")
                 }
             };
-            let item = if links.has_item(&r.route_id, planned) {
-                r.route_id.as_str()
-            } else {
-                ""
-            };
+            let item = items.first().copied().unwrap_or("");
             out.push(finding(
                 "UNRESOLVED_ASSIGNMENT",
                 item,

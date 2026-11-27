@@ -1,11 +1,12 @@
-//! Pull sheet manager stage 9a (spec §9): optional sheet columns kept
-//! verbatim, and reconciliation of the sheet against the routes. The checks
-//! only report: no route, link or cable type is changed. SYNTHETIC data.
+//! Pull sheet manager stages 9a and 9b (spec §9): optional sheet columns
+//! kept verbatim, reconciliation of the sheet against the routes, and
+//! explicit line ↔ route links (many to many). The checks only report: no
+//! route, link or cable type is changed. SYNTHETIC data.
 
 use cablepath_app_core::ProjectWorkspace;
 use cablepath_app_core::reconcile::{RouteFacts, reconcile};
 use cablepath_app_dto::ReconFindingDto;
-use cablepath_project_store::PlannedRecord;
+use cablepath_project_store::{PlannedRecord, SheetLinkRecord};
 use std::path::{Path, PathBuf};
 
 const DXF: &[u8] = include_bytes!("../../../fixtures/synthetic/dxf/synthetic-venue-mm-r2018.dxf");
@@ -45,6 +46,22 @@ fn route(id: &str, ty: Option<&str>, missing: bool) -> RouteFacts {
     }
 }
 
+fn link(item: &str, route: &str) -> SheetLinkRecord {
+    SheetLinkRecord {
+        cable_id: item.into(),
+        route_id: route.into(),
+    }
+}
+
+/// Each route linked to the line with its id (what tracing a line does).
+fn same_id(planned: &[PlannedRecord], routes: &[RouteFacts]) -> Vec<SheetLinkRecord> {
+    planned
+        .iter()
+        .filter(|p| routes.iter().any(|r| r.route_id == p.cable_id))
+        .map(|p| link(&p.cable_id, &p.cable_id))
+        .collect()
+}
+
 fn codes(f: &[ReconFindingDto]) -> Vec<(String, String)> {
     f.iter()
         .map(|f| {
@@ -72,7 +89,8 @@ fn every_kind_of_mismatch_is_reported_once_and_nothing_is_guessed() {
         route("C-001", None, false),
         route("C-002", Some("Fibre"), true),
     ];
-    let f = reconcile(&planned, &routes, true);
+    let links = same_id(&planned, &routes);
+    let f = reconcile(&planned, &routes, &links, true);
     let got = codes(&f);
     let expect: Vec<(String, String)> = [
         ("DUPLICATE_RECORD", "B"),
@@ -102,10 +120,44 @@ fn every_kind_of_mismatch_is_reported_once_and_nothing_is_guessed() {
     let d = f.iter().find(|f| f.code == "DUPLICATE_RECORD").unwrap();
     assert!(d.message.contains("que A"), "{}", d.message);
     // Without an applied sheet, drawing routes are not "without reference".
-    let none = reconcile(&[], &routes, false);
+    let none = reconcile(&[], &routes, &[], false);
     assert!(none.iter().all(|f| f.code == "UNRESOLVED_ASSIGNMENT"));
     // Clean data: no finding.
-    assert!(reconcile(&planned[..1], &routes[..1], true).is_empty());
+    assert!(reconcile(&planned[..1], &routes[..1], &links[..1], true).is_empty());
+}
+
+#[test]
+fn links_go_both_ways_and_stale_links_are_reported_not_dropped() {
+    let planned = [
+        line("SPK-L", "RACK", "SPK-L", "XLR3", "2"),
+        line("SPK-R", "RACK", "SPK-R", "XLR3", "1"),
+    ];
+    let routes = [
+        route("C-001", Some("XLR3"), false),
+        route("C-002", Some("XLR3"), false),
+        route("C-003", Some("XLR3"), false),
+    ];
+    // SPK-L has two routes; C-002 also serves SPK-R; C-003 is linked to a
+    // line that left the sheet.
+    let links = [
+        link("SPK-L", "C-001"),
+        link("SPK-L", "C-002"),
+        link("SPK-R", "C-002"),
+        link("OLD-9", "C-003"),
+    ];
+    let f = reconcile(&planned, &routes, &links, true);
+    assert_eq!(codes(&f), [("ROUTE_NO_SHEET_REF".into(), "C-003".into())]);
+    assert_eq!(
+        f[0].message,
+        "C-003 : parcours sans ligne dans la feuille de tirage (lié à OLD-9, absent de la feuille)"
+    );
+    // One route fewer: SPK-L's quantity no longer matches.
+    let f = reconcile(&planned, &routes, &links[1..], true);
+    assert_eq!(codes(&f)[0], ("QUANTITY_MISMATCH".into(), "SPK-L".into()));
+    assert!(
+        f[0].message
+            .contains("quantité 2 sur la feuille, 1 parcours")
+    );
 }
 
 fn snap(ws: &ProjectWorkspace, tag: &str) -> String {
@@ -206,4 +258,124 @@ fn the_workspace_reports_the_sheet_against_its_routes_and_keeps_the_originals() 
     let again = ws.state().unwrap();
     assert_eq!(again.sheet_lines, after.sheet_lines);
     assert_eq!(again.reconciliation, after.reconciliation);
+}
+
+#[test]
+fn the_operator_links_and_unlinks_and_a_sheet_update_keeps_every_link() {
+    let root = tmp("links");
+    let mut ws = project(&root);
+    let sheet = root.join("originals/pull.csv");
+    std::fs::write(&sheet, SHEET).unwrap();
+    ws.preview_pullsheet(&sheet, None).unwrap();
+    ws.apply_pullsheet().unwrap();
+    // PJ-01 (quantity 2): one route traced from the line, one drawn freely.
+    ws.trace_planned("PJ-01", &[snap(&ws, "RACK-01"), snap(&ws, "PJ-01")])
+        .unwrap();
+    ws.trace(&[snap(&ws, "RACK-01"), snap(&ws, "PJ-01")])
+        .unwrap();
+    let st = ws.link_route("PJ-01", "C-001").unwrap();
+    let pairs = |st: &cablepath_app_dto::WorkspaceStateDto| -> Vec<(String, String)> {
+        st.sheet_links
+            .iter()
+            .map(|l| (l.cable_id.clone(), l.route_id.clone()))
+            .collect()
+    };
+    assert_eq!(
+        pairs(&st),
+        [
+            ("PJ-01".to_string(), "PJ-01".to_string()),
+            ("PJ-01".to_string(), "C-001".to_string())
+        ]
+    );
+    assert!(
+        !codes(&st.reconciliation)
+            .iter()
+            .any(|(c, _)| c == "QUANTITY_MISMATCH" || c == "ROUTE_NO_SHEET_REF")
+    );
+    // Both routes sit under the line in the cable list; no "not traced" row.
+    let ids: Vec<_> = st
+        .cable_list
+        .routes
+        .iter()
+        .map(|r| (r.route_id.as_str(), r.traced))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            ("SPK-L-01", false),
+            ("PJ-01", true),
+            ("C-001", true),
+            ("MON-09", false)
+        ]
+    );
+    // C-001 also serves SPK-L-01: that line is no longer "not traced".
+    let st = ws.link_route("SPK-L-01", "C-001").unwrap();
+    assert!(
+        !st.cable_list
+            .routes
+            .iter()
+            .any(|r| r.route_id == "SPK-L-01")
+    );
+    // Refusals change nothing.
+    assert!(ws.link_route("SPK-L-01", "C-001").is_err());
+    assert!(ws.link_route("NOPE", "C-001").is_err());
+    assert!(ws.link_route("MON-09", "C-999").is_err());
+    let e = ws.unlink_route("PJ-01", "PJ-01").unwrap_err().to_string();
+    assert!(e.contains("retirez le parcours"), "{e}");
+    assert!(ws.unlink_route("MON-09", "C-001").is_err());
+    let st = ws.unlink_route("SPK-L-01", "C-001").unwrap();
+    assert_eq!(pairs(&st).len(), 2);
+    // A sheet without PJ-01: the preview names it, applying keeps both
+    // routes and both links; the routes are reported, not unlinked.
+    std::fs::write(
+        &sheet,
+        SHEET
+            .lines()
+            .filter(|l| !l.starts_with("PJ-01"))
+            .collect::<Vec<_>>()
+            .join("\r\n"),
+    )
+    .unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert_eq!(pre.removed, ["PJ-01"]);
+    assert_eq!(pre.traced_changed, ["PJ-01"]);
+    assert_eq!(pre.traced_not_in_sheet, ["PJ-01", "C-001"]);
+    let st = ws.apply_pullsheet().unwrap();
+    assert_eq!(pairs(&st).len(), 2);
+    let stale: Vec<_> = st
+        .reconciliation
+        .iter()
+        .filter(|f| f.code == "ROUTE_NO_SHEET_REF")
+        .map(|f| f.message.as_str())
+        .collect();
+    assert_eq!(
+        stale,
+        [
+            "PJ-01 : parcours sans ligne dans la feuille de tirage (lié à PJ-01, absent de la feuille)",
+            "C-001 : parcours sans ligne dans la feuille de tirage (lié à PJ-01, absent de la feuille)"
+        ]
+    );
+    // The line comes back: its links work again.
+    std::fs::write(&sheet, SHEET).unwrap();
+    ws.preview_pullsheet(&sheet, None).unwrap();
+    let st = ws.apply_pullsheet().unwrap();
+    assert!(
+        !codes(&st.reconciliation)
+            .iter()
+            .any(|(c, _)| c == "ROUTE_NO_SHEET_REF")
+    );
+    // Removing a route removes its own links only; saved with the project.
+    let st = ws.remove_route("C-001").unwrap();
+    assert_eq!(pairs(&st), [("PJ-01".to_string(), "PJ-01".to_string())]);
+    ws.trace(&[snap(&ws, "RACK-01"), snap(&ws, "SPK-L")])
+        .unwrap();
+    ws.link_route("SPK-L-01", "C-002").unwrap();
+    let st = ws.undo_last().unwrap();
+    assert_eq!(pairs(&st).len(), 1);
+    ws.trace(&[snap(&ws, "RACK-01"), snap(&ws, "SPK-L")])
+        .unwrap();
+    let st = ws.link_route("SPK-L-01", "C-003").unwrap();
+    drop(ws);
+    let ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
+    assert_eq!(pairs(&ws.state().unwrap()), pairs(&st));
 }

@@ -673,3 +673,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .rd-sheet { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--s3); margin: var(--s2) 0 0; font-size: 12px; }
 .rd-sheet dt { color: var(--text-2); }
 .rd-sheet dd { margin: 0; }
+
+/* Sheet line ↔ route links (route details). */
+.rd-links{display:flex;flex-direction:column;gap:.35rem;padding:.4rem 0}
+.rd-link-chips{display:flex;flex-wrap:wrap;gap:.3rem}
+.link-chip{display:inline-flex;align-items:center;gap:.25rem}
+.chip-x{background:none;border:0;color:inherit;cursor:pointer;padding:0 .1rem;font-size:.9em;line-height:1;opacity:.7}
+.chip-x:hover{opacity:1}
+.chip-x:disabled{cursor:default;opacity:.3}
+.rd-link-add{display:flex;gap:.35rem}
+.rd-link-add select{flex:1 1 auto;min-width:0}
