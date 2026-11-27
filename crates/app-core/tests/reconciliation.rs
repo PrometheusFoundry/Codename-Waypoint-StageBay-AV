@@ -379,3 +379,71 @@ fn the_operator_links_and_unlinks_and_a_sheet_update_keeps_every_link() {
     let ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
     assert_eq!(pairs(&ws.state().unwrap()), pairs(&st));
 }
+
+const XLSX: &[u8] = include_bytes!("../../pullsheet/tests/fixtures/synthetic-pull.xlsx");
+
+#[test]
+fn an_excel_sheet_is_staged_reviewed_and_applied_like_a_csv() {
+    let root = tmp("xlsx");
+    let mut ws = project(&root);
+    let book = root.join("originals/pull.xlsx");
+    std::fs::write(&book, XLSX).unwrap();
+    let pre = ws.preview_pullsheet(&book, None).unwrap();
+    assert_eq!(pre.encoding, "Excel (.xlsx)");
+    assert_eq!(pre.delimiter, "");
+    assert_eq!(pre.sheet.as_deref(), Some("Tirage"));
+    assert_eq!(pre.sheets, ["Tirage", "Notes", "Résumé"]);
+    assert_eq!(pre.added, ["SPK-L-01", "PJ-01", "MON-09", "1001", "ERR-1"]);
+    assert_eq!(pre.issues.len(), 3, "{:?}", pre.issues);
+    // Nothing applied yet; another worksheet replaces the staged preview.
+    assert!(ws.state().unwrap().sheet_lines.is_empty());
+    let other = ws
+        .preview_pullsheet_sheet(&book, None, Some("Résumé"))
+        .unwrap();
+    assert_eq!(other.added, ["SUM-1"]);
+    assert_ne!(other.revision, pre.revision);
+    // Back to the first worksheet, then apply: lines keep their Excel rows.
+    ws.preview_pullsheet_sheet(&book, None, Some("Tirage"))
+        .unwrap();
+    let st = ws.apply_pullsheet().unwrap();
+    let rows: Vec<_> = st
+        .sheet_lines
+        .iter()
+        .map(|l| (l.cable_id.as_str(), l.sheet_row, l.quantity.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("SPK-L-01", 2, "1"),
+            ("PJ-01", 3, "2"),
+            ("MON-09", 4, "1.5"),
+            ("1001", 6, "1"),
+            ("ERR-1", 7, "#DIV/0!")
+        ]
+    );
+    // Reconciliation reads the cells as text: no guessing at "1.5" or an
+    // error value.
+    let got = codes(&st.reconciliation);
+    assert!(
+        got.contains(&("QUANTITY_UNREADABLE".into(), "MON-09".into())),
+        "{got:?}"
+    );
+    assert!(
+        got.contains(&("QUANTITY_UNREADABLE".into(), "ERR-1".into())),
+        "{got:?}"
+    );
+    // The same file again: unchanged. A changed file after the preview is
+    // refused, as for CSV.
+    assert!(ws.preview_pullsheet(&book, None).unwrap().unchanged);
+    let mut changed = XLSX.to_vec();
+    changed.extend_from_slice(b"trailing");
+    ws.preview_pullsheet(&book, None).unwrap();
+    std::fs::write(&book, &changed).unwrap();
+    assert!(ws.apply_pullsheet().is_err());
+    // Not a spreadsheet extension: refused before reading.
+    let e = ws
+        .preview_pullsheet(&root.join("originals/pull.pdf"), None)
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains(".xlsx"), "{e}");
+}

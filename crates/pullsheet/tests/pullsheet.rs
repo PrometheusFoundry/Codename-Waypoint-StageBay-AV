@@ -14,7 +14,7 @@ HDMI-003,\"RACK-01, baie 2\",MON-01,HDMI,,\"note \"\"citée\"\"\"\r\n";
 fn maps_french_headers_and_keeps_rows_as_text() {
     let s = parse(SHEET.as_bytes(), None).unwrap();
     assert!(s.auto_mapped);
-    assert_eq!(s.delimiter, ',');
+    assert_eq!(s.delimiter, Some(','));
     assert_eq!(s.encoding, "UTF-8");
     assert_eq!(
         s.mapping,
@@ -52,7 +52,7 @@ fn reads_semicolon_windows_1252_from_french_excel() {
     bytes.extend_from_slice(b"C1;R\xe9gie;Sc\xe8ne;XLR3\r\n");
     let s = parse(&bytes, None).unwrap();
     assert_eq!(s.encoding, "Windows-1252");
-    assert_eq!(s.delimiter, ';');
+    assert_eq!(s.delimiter, Some(';'));
     assert_eq!(s.rows[0].from, "Régie");
     assert_eq!(s.rows[0].to, "Scène");
     assert_eq!(s.rows[0].cable_type, "XLR3");
@@ -61,7 +61,7 @@ fn reads_semicolon_windows_1252_from_french_excel() {
 #[test]
 fn tab_separated_and_english_headers() {
     let s = parse(b"Cable ID\tFrom\tTo\tComments\nA1\tX\tY\thello\n", None).unwrap();
-    assert_eq!(s.delimiter, '\t');
+    assert_eq!(s.delimiter, Some('\t'));
     assert_eq!(s.rows[0].notes, "hello");
     assert_eq!(s.mapping.cable_type, None);
 }

@@ -1023,7 +1023,7 @@ pub struct SheetIssueDto {
     pub message: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullSheetPreviewDto {
     pub revision: String,
     pub encoding: String,
@@ -1043,4 +1043,9 @@ pub struct PullSheetPreviewDto {
     /// cable type and notes are kept; only the sheet values change.
     #[serde(default)]
     pub traced_changed: Vec<String>,
+    /// Workbooks: the worksheet read and every worksheet of the file.
+    #[serde(default)]
+    pub sheet: Option<String>,
+    #[serde(default)]
+    pub sheets: Vec<String>,
 }

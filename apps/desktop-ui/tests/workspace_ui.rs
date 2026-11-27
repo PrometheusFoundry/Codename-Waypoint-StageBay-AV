@@ -1,5 +1,6 @@
 //! Saved-project screens: notes, slack, export, unrestored cables, joined
 //! cables, pull sheet and the feet-inches / percent parsers. Native SSR.
+#![recursion_limit = "512"]
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ContributionDto, ContributionSourceDto,
     ExportResultDto, FindingDto, PullSheetPreviewDto, RuleKindDto, SeverityDto, SheetIssueDto,
@@ -493,6 +494,7 @@ fn pull_sheet_review_shows_mapping_issues_and_the_kept_cables() {
         traced_not_in_sheet: vec!["R-7".into()],
         unchanged: false,
         traced_changed: vec![],
+        ..Default::default()
     };
     let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
     on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {}) /> }
@@ -568,8 +570,12 @@ fn ipc_arguments_use_the_command_parameter_names() {
         serde_json::json!({"runId": "PC-01", "name": "N"})
     );
     assert_eq!(
-        api::ws_preview_pullsheet_args("s.csv"),
-        serde_json::json!({"path": "s.csv", "mapping": null})
+        api::ws_preview_pullsheet_args("s.csv", None),
+        serde_json::json!({"path": "s.csv", "mapping": null, "sheet": null})
+    );
+    assert_eq!(
+        api::ws_preview_pullsheet_args("s.xlsx", Some("Résumé")),
+        serde_json::json!({"path": "s.xlsx", "mapping": null, "sheet": "Résumé"})
     );
     let input = build_slack_input("", "10", "3'", "10'", "", "").unwrap();
     let v = api::ws_slack_args(&input);
@@ -635,4 +641,44 @@ fn link_commands_name_the_line_and_the_route() {
         a,
         serde_json::json!({ "cableId": "SPK-L", "routeId": "C-001" })
     );
+}
+
+#[test]
+fn a_workbook_review_names_its_worksheet_and_offers_the_others() {
+    let p = PullSheetPreviewDto {
+        revision: "PS-cd34".into(),
+        encoding: "Excel (.xlsx)".into(),
+        headers: vec!["Item #".into(), "D\u{e9}part".into(), "Arriv\u{e9}e".into()],
+        mapping: ColumnMappingDto {
+            cable_id: 0,
+            from: 1,
+            to: 2,
+            ..Default::default()
+        },
+        auto_mapped: true,
+        row_count: 5,
+        sheet: Some("Tirage".into()),
+        sheets: vec!["Tirage".into(), "Notes".into(), "R\u{e9}sum\u{e9}".into()],
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {})
+    on_worksheet=Callback::new(|_: String| {}) /> }
+    .to_html();
+    assert!(html.contains("Excel (.xlsx)"), "{html}");
+    assert!(html.contains("feuille \u{ab} Tirage \u{bb}"), "{html}");
+    assert!(!html.contains("s\u{e9}parateur"), "{html}");
+    let at = html.find("data-testid=\"sheet-worksheet\"").unwrap();
+    let select = &html[at..at + html[at..].find("</select>").unwrap()];
+    assert_eq!(select.matches("<option").count(), 3);
+    // A CSV or a one-sheet workbook offers no choice.
+    let csv = PullSheetPreviewDto {
+        encoding: "UTF-8".into(),
+        delimiter: ";".into(),
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=csv busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {}) /> }
+    .to_html();
+    assert!(!html.contains("sheet-worksheet") && html.contains("s\u{e9}parateur ;"));
 }

@@ -1,4 +1,5 @@
 //! Hand-calculated checks of the canvas view geometry (display only).
+#![recursion_limit = "512"]
 use cablepath_desktop_ui::canvas::*;
 
 #[test]

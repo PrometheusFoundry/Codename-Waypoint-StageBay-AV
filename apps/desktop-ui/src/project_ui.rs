@@ -73,6 +73,8 @@ pub struct ProjectCtl {
     pub planned_count: RwSignal<u32>,
     pub untraced_count: RwSignal<u32>,
     pub on_sheet_preview: Callback<String>,
+    /// Re-preview the same workbook on another worksheet.
+    pub on_sheet_worksheet: Callback<String>,
     pub on_sheet_apply: Callback<()>,
     pub on_sheet_cancel: Callback<()>,
     /// Project measurement settings (ADR-0004) and their save.
@@ -135,6 +137,7 @@ impl ProjectCtl {
             planned_count: RwSignal::new(0),
             untraced_count: RwSignal::new(0),
             on_sheet_preview: Callback::new(|_: String| {}),
+            on_sheet_worksheet: Callback::new(|_: String| {}),
             on_sheet_apply: Callback::new(|_: ()| {}),
             on_sheet_cancel: Callback::new(|_: ()| {}),
             measurement: RwSignal::new(MeasurementSettingsDto::default()),
@@ -958,7 +961,43 @@ pub fn PullSheetReview(
     busy: Signal<bool>,
     on_apply: Callback<()>,
     on_cancel: Callback<()>,
+    /// Workbooks with several worksheets: pick another one.
+    #[prop(optional)]
+    on_worksheet: Option<Callback<String>>,
 ) -> impl IntoView {
+    let source = match &preview.sheet {
+        Some(s) => format!(
+            " \u{b7} {} \u{b7} feuille \u{ab} {s} \u{bb} \u{b7} {} ligne(s)",
+            preview.encoding, preview.row_count
+        ),
+        None => format!(
+            " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {} ligne(s)",
+            preview.encoding, preview.delimiter, preview.row_count
+        ),
+    };
+    let worksheets = (preview.sheets.len() > 1).then(|| {
+        let current = preview.sheet.clone().unwrap_or_default();
+        let options = preview
+            .sheets
+            .iter()
+            .map(|s| view! { <option value=s.clone() selected=*s == current>{s.clone()}</option> })
+            .collect_view();
+        view! {
+            <label class="plan-bar small" data-testid="sheet-worksheets">
+                <span>"Feuille de calcul"</span>
+                <select class="field" data-testid="sheet-worksheet" aria-label="Feuille de calcul \u{e0} lire"
+                    disabled=move || busy.get()
+                    on:change=move |ev| {
+                        if let Some(cb) = on_worksheet {
+                            cb.run(event_target_value(&ev));
+                        }
+                    }>
+                    {options}
+                </select>
+            </label>
+        }
+        .into_any()
+    });
     let header = |i: u32| {
         preview
             .headers
@@ -1051,11 +1090,9 @@ pub fn PullSheetReview(
         <div class="inv-review" data-testid="sheet-review">
             <p class="small">
                 <span class="mono" data-testid="sheet-revision">{preview.revision.clone()}</span>
-                {format!(
-                    " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {} ligne(s)",
-                    preview.encoding, preview.delimiter, preview.row_count
-                )}
+                {source}
             </p>
+            {worksheets}
             {auto}
             {unchanged}
             <div class="table-page">
@@ -1099,7 +1136,7 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
         view! {
             <div class="plan-bar">
                 <input class="field inv-path" type="text" data-testid="sheet-path"
-                    placeholder="Chemin absolu du fichier .csv" aria-label="Chemin de la feuille de tirage"
+                    placeholder="Chemin absolu du fichier .csv, .xlsx, .xls ou .ods" aria-label="Chemin de la feuille de tirage"
                     prop:value=move || ctl.sheet_path.get()
                     on:input=move |ev| ctl.sheet_path.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="sheet-preview"
@@ -1111,7 +1148,7 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
     };
     let review = move || {
         ctl.sheet_preview.get().map(|p| {
-            view! { <PullSheetReview preview=p busy=Signal::from(ctl.busy) on_apply=ctl.on_sheet_apply on_cancel=ctl.on_sheet_cancel /> }
+            view! { <PullSheetReview preview=p busy=Signal::from(ctl.busy) on_apply=ctl.on_sheet_apply on_cancel=ctl.on_sheet_cancel on_worksheet=ctl.on_sheet_worksheet /> }
         })
     };
     view! {
