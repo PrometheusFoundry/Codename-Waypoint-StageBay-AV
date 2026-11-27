@@ -1,5 +1,6 @@
 //! Revamp stage 2 screens (ADR-0004): project measurement settings and the
 //! drawing-scale prompt. Native SSR, synthetic drawings only.
+#![recursion_limit = "512"]
 use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_desktop_ui::plan_demo;
 use cablepath_desktop_ui::project_ui::{MeasurementCard, ProjectCtl, measurement_preview};

@@ -694,13 +694,13 @@ pub fn App() -> impl IntoView {
         });
     });
     // Pull sheet (staged like the inventory) and "Tracer ce câble".
-    let on_sheet_preview = Callback::new(move |p: String| {
+    let preview_sheet = move |p: String, worksheet: Option<String>| {
         if busy.get_untracked() {
             return;
         }
         busy.set(true);
         leptos::task::spawn_local(async move {
-            match crate::api::ws_preview_pullsheet(p.trim()).await {
+            match crate::api::ws_preview_pullsheet(p.trim(), worksheet.as_deref()).await {
                 Ok(pv) => {
                     sheet_error.set(None);
                     sheet_preview.set(Some(pv));
@@ -712,7 +712,10 @@ pub fn App() -> impl IntoView {
             }
             busy.set(false);
         });
-    });
+    };
+    let on_sheet_preview = Callback::new(move |p: String| preview_sheet(p, None));
+    let on_sheet_worksheet =
+        Callback::new(move |name: String| preview_sheet(sheet_path.get_untracked(), Some(name)));
     let on_sheet_apply = Callback::new(move |()| {
         invoke_ws(
             "ws_apply_pullsheet",
@@ -1014,6 +1017,7 @@ pub fn App() -> impl IntoView {
         planned_count,
         untraced_count,
         on_sheet_preview,
+        on_sheet_worksheet,
         on_sheet_apply,
         on_sheet_cancel,
         measurement,

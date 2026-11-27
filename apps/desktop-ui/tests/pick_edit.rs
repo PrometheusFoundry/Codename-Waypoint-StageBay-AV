@@ -1,5 +1,6 @@
 //! Stage 6b: the pick list editing behind route editing (insertion cursor,
 //! insert, delete, move, snap on drop). Pure list operations.
+#![recursion_limit = "512"]
 
 use cablepath_desktop_ui::pick_edit::*;
 

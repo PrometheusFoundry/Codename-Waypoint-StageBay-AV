@@ -565,10 +565,11 @@ fn ws_trace_planned(
 fn ws_preview_pullsheet(
     path: String,
     mapping: Option<ColumnMappingDto>,
+    sheet: Option<String>,
     ws: State<'_, Workspace>,
 ) -> Result<PullSheetPreviewDto, AppError> {
     with_ws(&ws, |w| {
-        w.preview_pullsheet(Path::new(path.trim()), mapping.as_ref())
+        w.preview_pullsheet_sheet(Path::new(path.trim()), mapping.as_ref(), sheet.as_deref())
     })
 }
 

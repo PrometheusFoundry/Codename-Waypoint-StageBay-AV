@@ -50,6 +50,8 @@ pub mod codes {
 struct PendingSheet {
     path: PathBuf,
     mapping: ColumnMapping,
+    /// Worksheet read (workbooks only).
+    worksheet: Option<String>,
     sheet: PullSheet,
 }
 
@@ -149,6 +151,20 @@ fn no_route_result(id: &str, code: &'static str, message: String) -> Calculation
         },
     );
     r
+}
+
+/// A pull sheet from its bytes: a workbook (by content) or CSV text.
+fn read_sheet(
+    bytes: &[u8],
+    worksheet: Option<&str>,
+    mapping: Option<&ColumnMapping>,
+) -> Result<PullSheet, AppError> {
+    let sheet = if cablepath_pullsheet::is_workbook(bytes) {
+        cablepath_pullsheet::parse_workbook(bytes, worksheet, mapping)
+    } else {
+        cablepath_pullsheet::parse(bytes, mapping)
+    };
+    sheet.map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))
 }
 
 fn non_empty(s: &str) -> Option<String> {
@@ -1338,22 +1354,35 @@ impl ProjectWorkspace {
         self.inventory.cancel();
     }
 
-    /// Stage a pull sheet (CSV). `mapping: None` maps the columns from the
-    /// headers. Nothing changes until `apply_pullsheet`.
+    /// Stage a pull sheet (CSV, or the first visible worksheet of a
+    /// workbook). `mapping: None` maps the columns from the headers.
+    /// Nothing changes until `apply_pullsheet`.
     pub fn preview_pullsheet(
         &mut self,
         path: &Path,
         mapping: Option<&ColumnMappingDto>,
     ) -> Result<PullSheetPreviewDto, AppError> {
+        self.preview_pullsheet_sheet(path, mapping, None)
+    }
+
+    /// As [`Self::preview_pullsheet`], reading worksheet `sheet` of a
+    /// workbook (.xlsx, .xlsm, .xlsb, .xls, .ods; ADR-0005).
+    pub fn preview_pullsheet_sheet(
+        &mut self,
+        path: &Path,
+        mapping: Option<&ColumnMappingDto>,
+        worksheet: Option<&str>,
+    ) -> Result<PullSheetPreviewDto, AppError> {
         self.pending_sheet = None;
         let shown = path.display().to_string();
-        let is_csv = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("csv") || e.eq_ignore_ascii_case("txt"));
+        let is_csv = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+            ["csv", "txt", "xlsx", "xlsm", "xlsb", "xls", "ods"]
+                .iter()
+                .any(|k| e.eq_ignore_ascii_case(k))
+        });
         if !path.is_absolute() || !is_csv || crate::is_remote_path(path) {
             return Err(AppError::Inventory(format!(
-                "chemin refusé : indiquez le chemin absolu local d'un fichier .csv ({shown})"
+                "chemin refusé : indiquez le chemin absolu local d'un fichier .csv, .xlsx, .xls ou .ods ({shown})"
             )));
         }
         let meta = std::fs::metadata(path).map_err(|e| {
@@ -1361,15 +1390,14 @@ impl ProjectWorkspace {
         })?;
         if !meta.is_file() || meta.len() > 16 * 1024 * 1024 {
             return Err(AppError::Inventory(format!(
-                "ce n'est pas un fichier CSV de 16 Mo au plus : {shown}"
+                "ce n'est pas un fichier de 16 Mo au plus : {shown}"
             )));
         }
         let bytes = std::fs::read(path).map_err(|e| {
             AppError::Inventory(format!("lecture impossible : {shown} (détail : {e})"))
         })?;
         let given = mapping.map(mapping_from_dto);
-        let sheet = cablepath_pullsheet::parse(&bytes, given.as_ref())
-            .map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))?;
+        let sheet = read_sheet(&bytes, worksheet, given.as_ref())?;
         let current: Vec<cablepath_pullsheet::SheetRow> = self
             .planned
             .iter()
@@ -1428,9 +1456,12 @@ impl ProjectWorkspace {
             revision: sheet.revision.clone(),
             encoding: sheet.encoding.to_string(),
             delimiter: match sheet.delimiter {
-                '\t' => "tabulation".to_string(),
-                c => c.to_string(),
+                Some('\t') => "tabulation".to_string(),
+                Some(c) => c.to_string(),
+                None => String::new(),
             },
+            sheet: sheet.sheet.clone(),
+            sheets: sheet.sheets.clone(),
             headers: sheet.headers.clone(),
             mapping: mapping_dto(&sheet.mapping),
             auto_mapped: sheet.auto_mapped,
@@ -1462,6 +1493,7 @@ impl ProjectWorkspace {
         self.pending_sheet = Some(PendingSheet {
             path: path.to_path_buf(),
             mapping: sheet.mapping.clone(),
+            worksheet: sheet.sheet.clone(),
             sheet,
         });
         Ok(dto)
@@ -1478,8 +1510,7 @@ impl ProjectWorkspace {
             .store
             .register_source(&pending.path, SourcePolicy::Copy)?;
         let (_, bytes) = read_registered(&self.store, &reg.source.id)?;
-        let sheet = cablepath_pullsheet::parse(&bytes, Some(&pending.mapping))
-            .map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))?;
+        let sheet = read_sheet(&bytes, pending.worksheet.as_deref(), Some(&pending.mapping))?;
         if sheet.revision != pending.sheet.revision {
             return Err(AppError::Inventory(
                 "le fichier a changé entre l'aperçu et l'application ; prévisualisez-le à nouveau"

@@ -1,4 +1,5 @@
 //! Native tests: components are rendered to HTML strings via Leptos SSR.
+#![recursion_limit = "512"]
 use cablepath_app_dto::{CalculationResultDto, FindingDto, SeverityDto};
 use cablepath_desktop_ui::components::{Breakdown, FindingsPanel};
 use cablepath_desktop_ui::format::{UnitMode, format_metres};

@@ -1,5 +1,6 @@
 //! Imperial display (decision 2026-11-18: feet-inches to 1/16 in, rounded up).
 //! Hand-calculated expectations; the engine value stays exact in micrometres.
+#![recursion_limit = "512"]
 use cablepath_desktop_ui::format::{UnitMode, format_feet_inches, format_length};
 
 #[test]

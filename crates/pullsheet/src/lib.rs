@@ -13,6 +13,10 @@
 //! - Excel in French saves "CSV (séparateur : point-virgule)" in
 //!   Windows-1252. Both that and UTF-8 (with or without BOM), and the comma,
 //!   semicolon and tab delimiters, are read; the preview says which.
+//! - Workbooks (.xlsx, .xlsm, .xlsb, .xls, .ods; ADR-0005) are read with
+//!   `calamine`: one worksheet, each cell turned into text exactly (see
+//!   [`parse_workbook`]). Formulas are never evaluated: the value the file
+//!   saved is read. Dates and error cells are kept as written and flagged.
 
 use sha2::{Digest, Sha256};
 
@@ -33,6 +37,8 @@ pub enum PullSheetError {
     /// An explicit mapping points past the last column.
     BadMapping(String),
     TooManyRows(usize),
+    /// The workbook cannot be opened or has no such worksheet.
+    Workbook(String),
 }
 
 impl std::fmt::Display for PullSheetError {
@@ -49,6 +55,7 @@ impl std::fmt::Display for PullSheetError {
             PullSheetError::TooManyRows(n) => {
                 write!(f, "trop de lignes ({n}, limite {MAX_ROWS})")
             }
+            PullSheetError::Workbook(m) => write!(f, "classeur : {m}"),
         }
     }
 }
@@ -102,8 +109,13 @@ pub struct RowIssue {
 pub struct PullSheet {
     /// `PS-` + first 12 hex of the file's SHA-256.
     pub revision: String,
+    /// Text encoding of a CSV, or the workbook format (`Excel (.xlsx)`...).
     pub encoding: &'static str,
-    pub delimiter: char,
+    /// CSV delimiter; `None` for a workbook.
+    pub delimiter: Option<char>,
+    /// Worksheet read (workbooks only) and every worksheet of the file.
+    pub sheet: Option<String>,
+    pub sheets: Vec<String>,
     pub headers: Vec<String>,
     pub mapping: ColumnMapping,
     /// Whether the mapping was found from the headers (else given).
@@ -402,15 +414,216 @@ pub fn read_table(bytes: &[u8]) -> Result<Vec<(usize, Vec<String>)>, PullSheetEr
         .collect())
 }
 
-/// Read a pull sheet. `mapping: None` maps columns from the headers.
+/// Read a CSV pull sheet. `mapping: None` maps columns from the headers.
 pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet, PullSheetError> {
     let (text, encoding) = decode(bytes);
     let delimiter = sniff(&text);
-    let mut records = read_records(&text, delimiter)?
+    let records = read_records(&text, delimiter)?
         .into_iter()
-        .filter(|(_, r)| r.iter().any(|c| !clean(c).is_empty()));
-    let (_, header) = records.next().ok_or(PullSheetError::Empty)?;
-    let headers: Vec<String> = header.iter().map(|h| clean(h)).collect();
+        .map(|(line, r)| (line, r.iter().map(|c| clean(c)).collect::<Vec<_>>()))
+        .filter(|(_, r)| r.iter().any(|c| !c.is_empty()));
+    let body = parse_records(records, mapping)?;
+    Ok(PullSheet {
+        revision: revision(bytes, None),
+        encoding,
+        delimiter: Some(delimiter),
+        sheet: None,
+        sheets: Vec::new(),
+        headers: body.headers,
+        mapping: body.mapping,
+        auto_mapped: body.auto_mapped,
+        rows: body.rows,
+        issues: body.issues,
+    })
+}
+
+/// Largest worksheet width read (a pull sheet has a dozen columns).
+pub const MAX_COLUMNS: usize = 256;
+
+/// Does this look like a workbook rather than text? (ZIP or OLE header.)
+pub fn is_workbook(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0])
+}
+
+/// Spreadsheet error values, as Excel and LibreOffice write them.
+const ERROR_CODES: [&str; 8] = [
+    "#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "#DATA!",
+];
+
+/// One cell as text, exactly. Whole numbers have no decimal; other numbers
+/// use Rust's shortest exact form. A date or an error cell is kept as
+/// written and returns a note for the preview.
+fn cell_text(cell: &calamine::Data) -> (String, Option<String>) {
+    use calamine::Data;
+    match cell {
+        Data::Empty => (String::new(), None),
+        // OpenDocument saves an error cell as its text: flag it the same.
+        Data::String(s) if ERROR_CODES.contains(&s.trim()) => {
+            (clean(s), Some(format!("cellule en erreur {}", s.trim())))
+        }
+        Data::String(s) => (clean(s), None),
+        Data::Int(i) => (i.to_string(), None),
+        Data::Float(f) => {
+            if f.fract() == 0.0 && f.abs() < 9_007_199_254_740_992.0 {
+                (format!("{}", *f as i64), None)
+            } else {
+                (format!("{f}"), None)
+            }
+        }
+        Data::Bool(b) => ((if *b { "VRAI" } else { "FAUX" }).to_string(), None),
+        Data::DateTime(d) => {
+            let serial = format!("{}", d.as_f64());
+            let note = format!("date Excel gardée en nombre de série {serial} (non convertie)");
+            (serial, Some(note))
+        }
+        Data::DateTimeIso(s) | Data::DurationIso(s) => {
+            (s.clone(), Some(format!("date « {s} » gardée telle quelle")))
+        }
+        Data::Error(e) => (e.to_string(), Some(format!("cellule en erreur {e}"))),
+    }
+}
+
+/// A1-style column letters for a 0-based column.
+fn column_letters(mut c: usize) -> String {
+    let mut out = Vec::new();
+    loop {
+        out.push((b'A' + (c % 26) as u8) as char);
+        if c < 26 {
+            break;
+        }
+        c = c / 26 - 1;
+    }
+    out.iter().rev().collect()
+}
+
+/// Read one worksheet of an Excel or OpenDocument pull sheet. `sheet:
+/// None` reads the first visible worksheet. Rows keep their worksheet row
+/// number, so findings point at the same row in Excel.
+pub fn parse_workbook(
+    bytes: &[u8],
+    sheet: Option<&str>,
+    mapping: Option<&ColumnMapping>,
+) -> Result<PullSheet, PullSheetError> {
+    use calamine::{Reader, SheetType, SheetVisible, Sheets};
+    let mut book = calamine::open_workbook_auto_from_rs(std::io::Cursor::new(bytes))
+        .map_err(|e| PullSheetError::Workbook(format!("lecture impossible ({e})")))?;
+    let format = match &book {
+        Sheets::Xls(_) => "Excel 97-2003 (.xls)",
+        Sheets::Xlsx(_) => "Excel (.xlsx)",
+        Sheets::Xlsb(_) => "Excel binaire (.xlsb)",
+        Sheets::Ods(_) => "OpenDocument (.ods)",
+    };
+    let worksheets: Vec<(String, bool)> = book
+        .sheets_metadata()
+        .iter()
+        .filter(|s| s.typ == SheetType::WorkSheet)
+        .map(|s| (s.name.clone(), s.visible == SheetVisible::Visible))
+        .collect();
+    let names: Vec<String> = worksheets.iter().map(|(n, _)| n.clone()).collect();
+    let chosen = match sheet {
+        Some(s) => names
+            .iter()
+            .find(|n| n.as_str() == s)
+            .cloned()
+            .ok_or_else(|| {
+                PullSheetError::Workbook(format!(
+                    "feuille « {s} » introuvable (feuilles : {})",
+                    names.join(", ")
+                ))
+            })?,
+        None => worksheets
+            .iter()
+            .find(|(_, v)| *v)
+            .or(worksheets.first())
+            .map(|(n, _)| n.clone())
+            .ok_or_else(|| PullSheetError::Workbook("aucune feuille de calcul".into()))?,
+    };
+    let range = book
+        .worksheet_range(&chosen)
+        .map_err(|e| PullSheetError::Workbook(format!("feuille « {chosen} » illisible ({e})")))?;
+    let (height, width) = range.get_size();
+    if width > MAX_COLUMNS {
+        return Err(PullSheetError::Workbook(format!(
+            "trop de colonnes ({width}, limite {MAX_COLUMNS})"
+        )));
+    }
+    if height > MAX_ROWS + 1 {
+        return Err(PullSheetError::TooManyRows(height - 1));
+    }
+    let (row0, col0) = range.start().unwrap_or((0, 0));
+    let mut notes: Vec<RowIssue> = Vec::new();
+    let mut records = Vec::new();
+    for (i, cells) in range.rows().enumerate() {
+        let line = row0 as usize + i + 1;
+        let mut texts = Vec::with_capacity(cells.len());
+        for (j, c) in cells.iter().enumerate() {
+            let (text, note) = cell_text(c);
+            if let Some(n) = note {
+                notes.push(RowIssue {
+                    row: line,
+                    message: format!("cellule {}{line} : {n}", column_letters(col0 as usize + j)),
+                });
+            }
+            texts.push(text);
+        }
+        if texts.iter().any(|c| !c.is_empty()) {
+            records.push((line, texts));
+        }
+    }
+    let header_line = records.first().map(|(l, _)| *l).unwrap_or(0);
+    let body = parse_records(records.into_iter(), mapping)?;
+    let mut issues: Vec<RowIssue> = notes
+        .into_iter()
+        .filter(|n| n.row != header_line)
+        .chain(body.issues)
+        .collect();
+    issues.sort_by_key(|i| i.row);
+    Ok(PullSheet {
+        revision: revision(bytes, Some(&chosen)),
+        encoding: format,
+        delimiter: None,
+        sheet: Some(chosen),
+        sheets: names,
+        headers: body.headers,
+        mapping: body.mapping,
+        auto_mapped: body.auto_mapped,
+        rows: body.rows,
+        issues,
+    })
+}
+
+/// `PS-` + first 12 hex of SHA-256 of the file (and the worksheet read, so
+/// another worksheet of the same file is another revision).
+fn revision(bytes: &[u8], sheet: Option<&str>) -> String {
+    let mut h = Sha256::new();
+    h.update(bytes);
+    if let Some(s) = sheet {
+        h.update(b"\0sheet\0");
+        h.update(s.as_bytes());
+    }
+    let hex: String = h
+        .finalize()
+        .iter()
+        .take(6)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    format!("PS-{hex}")
+}
+
+struct Body {
+    headers: Vec<String>,
+    mapping: ColumnMapping,
+    auto_mapped: bool,
+    rows: Vec<SheetRow>,
+    issues: Vec<RowIssue>,
+}
+
+/// Header, mapping and lines from cleaned, non-blank records (any source).
+fn parse_records(
+    mut records: impl Iterator<Item = (usize, Vec<String>)>,
+    mapping: Option<&ColumnMapping>,
+) -> Result<Body, PullSheetError> {
+    let (_, headers) = records.next().ok_or(PullSheetError::Empty)?;
     let (mapping, auto_mapped) = match mapping {
         Some(m) => {
             let width = headers.len();
@@ -490,12 +703,7 @@ pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet,
             system: get(mapping.system),
         });
     }
-    let digest = Sha256::digest(bytes);
-    let hex: String = digest.iter().take(6).map(|b| format!("{b:02x}")).collect();
-    Ok(PullSheet {
-        revision: format!("PS-{hex}"),
-        encoding,
-        delimiter,
+    Ok(Body {
         headers,
         mapping,
         auto_mapped,

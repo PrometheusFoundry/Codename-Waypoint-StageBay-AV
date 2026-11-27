@@ -1,5 +1,6 @@
 //! Cable library screen (spec §8): rows, filters and form values come from
 //! the core's DTOs; the UI converts no length.
+#![recursion_limit = "512"]
 use cablepath_app_dto::CableTypeDto;
 use cablepath_desktop_ui::format::UnitMode;
 use cablepath_desktop_ui::library_ui::{

@@ -132,10 +132,11 @@ pub fn parse_pullsheet_preview(json: &str) -> Result<PullSheetPreviewDto, String
     serde_json::from_str(json).map_err(|e| e.to_string())
 }
 
-/// Arguments of `ws_preview_pullsheet`: the CSV path; `mapping: null` lets
-/// the core detect the columns from the headers.
-pub fn ws_preview_pullsheet_args(path: &str) -> serde_json::Value {
-    serde_json::json!({ "path": path, "mapping": null })
+/// Arguments of `ws_preview_pullsheet`: the file path; `mapping: null` lets
+/// the core detect the columns from the headers; `sheet` names a workbook's
+/// worksheet (`null`: the first visible one).
+pub fn ws_preview_pullsheet_args(path: &str, sheet: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "path": path, "mapping": null, "sheet": sheet })
 }
 
 /// Arguments of `ws_trace_planned`: the sheet's cable id and the snap ids.
@@ -394,9 +395,16 @@ mod tauri_ipc {
         )
     }
 
-    pub async fn ws_preview_pullsheet(path: &str) -> Result<PullSheetPreviewDto, String> {
+    pub async fn ws_preview_pullsheet(
+        path: &str,
+        sheet: Option<&str>,
+    ) -> Result<PullSheetPreviewDto, String> {
         parse_pullsheet_preview(
-            &invoke_json("ws_preview_pullsheet", ws_preview_pullsheet_args(path)).await?,
+            &invoke_json(
+                "ws_preview_pullsheet",
+                ws_preview_pullsheet_args(path, sheet),
+            )
+            .await?,
         )
     }
 
