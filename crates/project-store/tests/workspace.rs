@@ -153,6 +153,7 @@ fn record() -> WorkspaceRecord {
                 None,
             ],
         }),
+        sheet_edits: Vec::new(),
     }
 }
 
@@ -431,4 +432,55 @@ fn the_sheet_reading_is_saved_replaced_and_cleared() {
     bad.sheet_reading.as_mut().unwrap().columns[1] = None;
     assert!(store.save_workspace(&bad).is_err());
     assert_eq!(store.load_workspace().unwrap(), w);
+}
+
+#[test]
+fn sheet_edits_are_saved_beside_the_sheet_and_every_change_is_in_the_history() {
+    let dir = tmp("edits");
+    let mut store = ProjectStore::create(&dir.join("e.cablepath")).unwrap();
+    let mut w = record();
+    let edit = |field: &str, value: &str, original: &str| SheetEditRecord {
+        cable_id: "SDI-001".into(),
+        field: field.into(),
+        value: value.into(),
+        original: original.into(),
+    };
+    w.sheet_edits = vec![edit("quantity", "1", "2"), edit("to", "PJ-02", "PJ-01")];
+    store.save_workspace(&w).unwrap();
+    let back = store.load_workspace().unwrap();
+    assert_eq!(back.sheet_edits, w.sheet_edits);
+    // The sheet's own values are untouched.
+    assert_eq!(back.planned[0].quantity_raw, "2");
+    assert_eq!(back.planned[0].to, "PJ-01");
+    // Saving the same edits again adds nothing to the history.
+    store.save_workspace(&w).unwrap();
+    // Change one, remove the other.
+    w.sheet_edits = vec![edit("quantity", "3", "2")];
+    store.save_workspace(&w).unwrap();
+    let h: Vec<_> = store
+        .sheet_edit_history()
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.field, e.value, e.original))
+        .collect();
+    let s = |v: &str| v.to_string();
+    assert_eq!(
+        h,
+        [
+            (s("quantity"), Some(s("1")), s("2")),
+            (s("to"), Some(s("PJ-02")), s("PJ-01")),
+            (s("quantity"), Some(s("3")), s("2")),
+            (s("to"), None, s("PJ-01")),
+        ]
+    );
+    // The history cannot be changed.
+    let conn = rusqlite::Connection::open(dir.join("e.cablepath/data/project.sqlite")).unwrap();
+    assert!(conn.execute("DELETE FROM sheet_edit_history", []).is_err());
+    assert!(
+        conn.execute("UPDATE sheet_edit_history SET value = 'x'", [])
+            .is_err()
+    );
+    // A field that is not editable is refused by the schema.
+    w.sheet_edits = vec![edit("length", "9", "")];
+    assert!(store.save_workspace(&w).is_err());
 }

@@ -323,32 +323,10 @@ pub fn RouteDetails(
         })
         .unwrap_or_default();
     let several = sheet.len() > 1;
-    let sheet_block = sheet.into_iter().map(|s| {
-        let rows = [
-            ("Description", s.description.clone()),
-            ("Quantit\u{e9}", s.quantity.clone()),
-            ("De", s.from.clone()),
-            ("\u{c0}", s.to.clone()),
-            ("Type", s.cable_type.clone()),
-            ("\u{c9}v\u{e9}nement", s.event.clone()),
-            ("Salle", s.room.clone()),
-            ("Syst\u{e8}me", s.system.clone()),
-        ]
+    let sheet_block = sheet
         .into_iter()
-        .filter(|(_, v)| !v.trim().is_empty())
-        .map(|(k, v)| view! { <dt>{k}</dt><dd>{v}</dd> })
+        .map(|s| view! { <SheetValues line=s several=several ctl=project /> })
         .collect_view();
-        view! {
-            <details class="rd-fold" data-testid="rd-sheet">
-                <summary>{if several {
-                    format!("Feuille de tirage \u{b7} {} \u{b7} ligne {} (valeurs d'origine)", s.cable_id, s.sheet_row)
-                } else {
-                    format!("Feuille de tirage \u{b7} ligne {} (valeurs d'origine)", s.sheet_row)
-                }}</summary>
-                <dl class="rd-sheet">{rows}</dl>
-            </details>
-        }
-    }).collect_view();
     let links = project
         .filter(|ctl| !placeholder && !ctl.sheet_lines.with_untracked(Vec::is_empty))
         .map(|ctl| view! { <SheetLinks route_id=entry.route_id.clone() ctl=ctl /> });
@@ -489,5 +467,149 @@ pub fn SheetLinks(route_id: String, ctl: crate::project_ui::ProjectCtl) -> impl 
                     }>"Lier"</button>
             </div>
         </div>
+    }
+}
+
+/// Sheet fields shown and editable in route details: (field, label).
+const SHEET_VALUE_FIELDS: [(&str, &str); 9] = [
+    ("description", "Description"),
+    ("quantity", "Quantit\u{e9}"),
+    ("from", "De"),
+    ("to", "\u{c0}"),
+    ("cable_type", "Type"),
+    ("event", "\u{c9}v\u{e9}nement"),
+    ("room", "Salle"),
+    ("system", "Syst\u{e8}me"),
+    ("notes", "Notes"),
+];
+
+fn sheet_value(s: &cablepath_app_dto::SheetLineDto, field: &str) -> String {
+    match field {
+        "description" => &s.description,
+        "quantity" => &s.quantity,
+        "from" => &s.from,
+        "to" => &s.to,
+        "cable_type" => &s.cable_type,
+        "event" => &s.event,
+        "room" => &s.room,
+        "system" => &s.system,
+        "notes" => &s.notes,
+        _ => "",
+    }
+    .to_string()
+}
+
+/// One sheet line's values (spec §9): the sheet's value as written and,
+/// beside it, the operator's edit, marked "modifié" with "rétablir". An
+/// edit never replaces the sheet's value; the form saves one field.
+#[component]
+pub fn SheetValues(
+    line: cablepath_app_dto::SheetLineDto,
+    several: bool,
+    ctl: Option<ProjectCtl>,
+) -> impl IntoView {
+    let cable_id = line.cable_id.clone();
+    let edit_of = |f: &str| line.edits.iter().find(|e| e.field == f).cloned();
+    let rows = SHEET_VALUE_FIELDS
+        .iter()
+        .filter_map(|(field, label)| {
+            let sheet = sheet_value(&line, field);
+            let edit = edit_of(field);
+            if sheet.trim().is_empty() && edit.is_none() {
+                return None;
+            }
+            let shown = match edit {
+                None => view! { <dd>{sheet}</dd> }.into_any(),
+                Some(e) => {
+                    let then = (e.original != sheet).then(|| {
+                        format!(" (\u{ab} {} \u{bb} lors de la modification)", e.original)
+                    });
+                    let was = if sheet.is_empty() { "\u{2014}".to_string() } else { sheet.clone() };
+                    let revert = ctl.map(|ctl| {
+                        let (id, f) = (cable_id.clone(), field.to_string());
+                        view! {
+                            <button type="button" class="chip-x" data-testid="rd-sheet-revert" data-field=*field
+                                title="R\u{e9}tablir la valeur de la feuille"
+                                aria-label=format!("R\u{e9}tablir {label} de la feuille")
+                                disabled=move || ctl.busy.get()
+                                on:click=move |_| ctl.on_sheet_edit.run((id.clone(), f.clone(), None))>"\u{d7}"</button>
+                        }
+                    });
+                    view! {
+                        <dd class="rd-edited" data-testid="rd-sheet-edited" data-field=*field>
+                            <span class="mono">{e.value.clone()}</span>
+                            " "<span class="chip warn mini">"modifi\u{e9}"</span>
+                            <span class="muted small">{format!(" feuille : {was}")}{then}</span>
+                            {revert}
+                        </dd>
+                    }
+                    .into_any()
+                }
+            };
+            Some(view! { <dt>{*label}</dt>{shown} })
+        })
+        .collect_view();
+    let n = line.edits.len();
+    let title = {
+        let base = if several {
+            format!(
+                "Feuille de tirage \u{b7} {} \u{b7} ligne {}",
+                line.cable_id, line.sheet_row
+            )
+        } else {
+            format!("Feuille de tirage \u{b7} ligne {}", line.sheet_row)
+        };
+        if n == 0 {
+            format!("{base} (valeurs d'origine)")
+        } else {
+            format!("{base} (valeurs d'origine \u{b7} {n} modification(s))")
+        }
+    };
+    // Edit form: a field, its current value, save.
+    let form = ctl.map(|ctl| {
+        let current = {
+            let line = line.clone();
+            move |f: &str| {
+                line.edits
+                    .iter()
+                    .find(|e| e.field == f)
+                    .map(|e| e.value.clone())
+                    .unwrap_or_else(|| sheet_value(&line, f))
+            }
+        };
+        let field = RwSignal::new("description".to_string());
+        let value = RwSignal::new(current("description"));
+        let options = SHEET_VALUE_FIELDS
+            .iter()
+            .map(|(f, l)| view! { <option value=*f>{*l}</option> })
+            .collect_view();
+        let id = cable_id.clone();
+        view! {
+            <div class="plan-bar small rd-sheet-edit" data-testid="rd-sheet-edit">
+                <select class="field" data-testid="rd-sheet-field" aria-label="Champ \u{e0} modifier"
+                    on:change=move |ev| {
+                        let f = event_target_value(&ev);
+                        value.set(current(&f));
+                        field.set(f);
+                    }>
+                    {options}
+                </select>
+                <input class="field rd-sheet-input" data-testid="rd-sheet-value" aria-label="Nouvelle valeur"
+                    prop:value=move || value.get()
+                    on:input=move |ev| value.set(event_target_value(&ev)) />
+                <button type="button" class="btn small" data-testid="rd-sheet-save"
+                    disabled=move || ctl.busy.get()
+                    on:click=move |_| ctl.on_sheet_edit.run((id.clone(), field.get_untracked(), Some(value.get_untracked())))>"Modifier"</button>
+            </div>
+        }
+    });
+    let open = n > 0;
+    view! {
+        <details class="rd-fold" data-testid="rd-sheet" open=open>
+            <summary>{title}</summary>
+            <dl class="rd-sheet">{rows}</dl>
+            {form}
+            <p class="muted small">"La valeur de la feuille est conserv\u{e9}e ; une modification s'affiche \u{e0} c\u{f4}t\u{e9} et une mise \u{e0} jour de la feuille ne l'\u{e9}crase pas."</p>
+        </details>
     }
 }

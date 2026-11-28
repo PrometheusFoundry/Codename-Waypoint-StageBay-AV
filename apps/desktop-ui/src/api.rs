@@ -97,6 +97,14 @@ pub fn ws_remove_route_args(route_id: &str) -> serde_json::Value {
     serde_json::json!({ "routeId": route_id })
 }
 
+/// Arguments of `ws_edit_sheet_value` (`value: None`: `ws_revert_sheet_value`).
+pub fn ws_sheet_edit_args(cable_id: &str, field: &str, value: Option<&str>) -> serde_json::Value {
+    match value {
+        Some(v) => serde_json::json!({ "cableId": cable_id, "field": field, "value": v }),
+        None => serde_json::json!({ "cableId": cable_id, "field": field }),
+    }
+}
+
 /// Arguments of `ws_link_route` / `ws_unlink_route`.
 pub fn ws_link_args(cable_id: &str, route_id: &str) -> serde_json::Value {
     serde_json::json!({ "cableId": cable_id, "routeId": route_id })

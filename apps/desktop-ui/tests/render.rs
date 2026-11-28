@@ -1997,8 +1997,10 @@ fn route_details_show_the_sheet_values_as_written() {
     let block = &html[at..at + html[at..].find("</details>").unwrap()];
     assert!(block.contains("ligne 7 (valeurs d'origine)"));
     assert!(block.contains("Projecteur salle 517") && block.contains("517A"));
-    // Empty columns are not shown.
-    assert!(!block.contains("Syst\u{e8}me"));
+    // Empty columns are not shown (the edit form below lists every field).
+    let values = &block[..block.find("</dl>").unwrap()];
+    assert!(!values.contains("Syst\u{e8}me"));
+    assert!(block.contains("data-testid=\"rd-sheet-edit\""));
     // No sheet line: no block.
     let html = details_with(entry(resolved()), None);
     assert!(!html.contains("data-testid=\"rd-sheet\""));

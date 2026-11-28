@@ -35,6 +35,8 @@ pub struct ProjectCtl {
     /// (sheet line id, route id).
     pub on_link: Callback<(String, String)>,
     pub on_unlink: Callback<(String, String)>,
+    /// (sheet line id, field, value): edit; value `None` reverts.
+    pub on_sheet_edit: Callback<(String, String, Option<String>)>,
     /// (route id, notes), saved on blur or Enter.
     pub on_set_notes: Callback<(String, String)>,
     pub slack: RwSignal<Vec<SlackPolicyDto>>,
@@ -109,6 +111,7 @@ impl ProjectCtl {
             error: RwSignal::new(None),
             on_remove_route: Callback::new(|_: String| {}),
             on_link: Callback::new(|_: (String, String)| {}),
+            on_sheet_edit: Callback::new(|_: (String, String, Option<String>)| {}),
             on_unlink: Callback::new(|_: (String, String)| {}),
             on_set_notes: Callback::new(|_: (String, String)| {}),
             slack: RwSignal::new(Vec::new()),
@@ -1261,6 +1264,11 @@ pub fn PullSheetReview(
         preview.ambiguous.clone(),
         "sheet-ambiguous",
     );
+    let edits_note = note(
+        "Modifications \u{e0} la main conserv\u{e9}es, la feuille change sous elles".to_string(),
+        preview.edits_affected.clone(),
+        "sheet-edits-affected",
+    );
     let issues = (!preview.issues.is_empty()).then(|| {
         let n = preview.issues.len();
         let items = preview
@@ -1350,6 +1358,7 @@ pub fn PullSheetReview(
             </div>
             {issues}
             {added}{changed}{removed}{traced_changed}{kept}
+            {edits_note}
             <p class="muted small" data-testid="sheet-blocked">{why_blocked}</p>
             <div class="plan-bar">
                 <button type="button" class="btn primary" data-testid="sheet-apply"

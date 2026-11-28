@@ -584,6 +584,14 @@ fn ipc_arguments_use_the_command_parameter_names() {
         }),
         ignore_saved: true,
     };
+    assert_eq!(
+        api::ws_sheet_edit_args("PJ-01", "quantity", Some("1")),
+        serde_json::json!({"cableId": "PJ-01", "field": "quantity", "value": "1"})
+    );
+    assert_eq!(
+        api::ws_sheet_edit_args("PJ-01", "quantity", None),
+        serde_json::json!({"cableId": "PJ-01", "field": "quantity"})
+    );
     let v = api::ws_preview_pullsheet_args("s.xlsx", &read);
     assert_eq!(v["ignoreSaved"], true);
     assert_eq!(v["sheet"], "Résumé");
@@ -795,6 +803,7 @@ fn a_reused_reading_is_named_and_can_be_detected_again() {
         header_line: 2,
         row_count: 2,
         reused: true,
+        edits_affected: vec!["PJ-01 \u{b7} quantit\u{e9} : modifi\u{e9} \u{e0} la main".into()],
         reading_note: Some(
             "lecture de la feuille appliqu\u{e9}e reprise : en-t\u{ea}te ligne 2".into(),
         ),
@@ -829,4 +838,52 @@ fn a_reused_reading_is_named_and_can_be_detected_again() {
         html.contains("non reprise") && !html.contains("sheet-redetect"),
         "{html}"
     );
+}
+
+#[test]
+fn an_edited_sheet_value_shows_beside_the_sheet_value_with_revert() {
+    use cablepath_app_dto::{SheetEditDto, SheetLineDto};
+    use cablepath_desktop_ui::details::SheetValues;
+    let line = SheetLineDto {
+        cable_id: "PJ-01".into(),
+        sheet_row: 3,
+        description: "Projecteur".into(),
+        quantity: "4".into(),
+        from: "RACK-01".into(),
+        to: "PJ-01".into(),
+        edits: vec![SheetEditDto {
+            field: "quantity".into(),
+            value: "1".into(),
+            original: "2".into(),
+        }],
+        ..Default::default()
+    };
+    let ctl = ProjectCtl::inert(true, true);
+    let html = view! { <SheetValues line=line.clone() several=false ctl=Some(ctl) /> }.to_html();
+    assert!(
+        html.contains("ligne 3 (valeurs d'origine \u{b7} 1 modification(s))"),
+        "{html}"
+    );
+    let at = html.find("data-testid=\"rd-sheet-edited\"").unwrap();
+    let dd = &html[at..at + html[at..].find("</dd>").unwrap()];
+    // The edit, marked, beside the sheet's value now and when edited.
+    assert!(dd.contains(">1<") && dd.contains("modifi\u{e9}"), "{dd}");
+    assert!(dd.contains("feuille : 4"), "{dd}");
+    assert!(
+        dd.contains("\u{ab} 2 \u{bb} lors de la modification"),
+        "{dd}"
+    );
+    assert!(dd.contains("data-testid=\"rd-sheet-revert\""), "{dd}");
+    // Unedited values are the sheet's; the form offers every field.
+    assert!(html.contains("<dd>Projecteur</dd>"), "{html}");
+    let at = html.find("data-testid=\"rd-sheet-field\"").unwrap();
+    let select = &html[at..at + html[at..].find("</select>").unwrap()];
+    assert_eq!(select.matches("<option").count(), 9);
+    // Read-only (no project): no form, no revert.
+    let html = view! { <SheetValues line=line several=true ctl=None /> }.to_html();
+    assert!(
+        !html.contains("data-testid=\"rd-sheet-edit\"") && !html.contains("rd-sheet-revert"),
+        "{html}"
+    );
+    assert!(html.contains("PJ-01 \u{b7} ligne 3"), "{html}");
 }

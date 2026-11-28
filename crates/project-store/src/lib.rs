@@ -436,6 +436,37 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        12,
+        "pull sheet: manual edits kept beside the sheet's original values",
+        // The sheet's values stay in planned_cables as written; an edit is
+        // stored apart (by line id and field), so a sheet update never
+        // overwrites it. Every change is appended to a history that cannot
+        // be edited (reviewer override history).
+        "
+    CREATE TABLE sheet_edits (
+        position INTEGER PRIMARY KEY,
+        cable_id TEXT NOT NULL CHECK (cable_id <> ''),
+        field    TEXT NOT NULL CHECK (field IN ('description', 'quantity', 'from', 'to',
+                     'cable_type', 'event', 'room', 'system', 'notes')),
+        value    TEXT NOT NULL,
+        original TEXT NOT NULL,
+        UNIQUE (cable_id, field)
+    ) STRICT;
+    CREATE TABLE sheet_edit_history (
+        seq         INTEGER PRIMARY KEY,
+        cable_id    TEXT NOT NULL,
+        field       TEXT NOT NULL,
+        value       TEXT,
+        original    TEXT NOT NULL,
+        recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER sheet_edit_history_no_update BEFORE UPDATE ON sheet_edit_history
+        BEGIN SELECT RAISE(ABORT, 'sheet_edit_history is append-only'); END;
+    CREATE TRIGGER sheet_edit_history_no_delete BEFORE DELETE ON sheet_edit_history
+        BEGIN SELECT RAISE(ABORT, 'sheet_edit_history is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -537,8 +568,8 @@ mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use workspace::{
-    CableTypeRecord, PlannedRecord, SharedRunRecord, SheetLinkRecord, SheetReadingRecord,
-    SlackRecord, StockSource, TracedRecord, WorkspaceRecord,
+    CableTypeRecord, PlannedRecord, SharedRunRecord, SheetEditHistoryRecord, SheetEditRecord,
+    SheetLinkRecord, SheetReadingRecord, SlackRecord, StockSource, TracedRecord, WorkspaceRecord,
 };
 
 fn db_path(dir: &Path) -> PathBuf {
