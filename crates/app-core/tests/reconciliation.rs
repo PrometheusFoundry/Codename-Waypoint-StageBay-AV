@@ -479,6 +479,7 @@ fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
             cable_type: Some(3),
             ..Default::default()
         }),
+        ..Default::default()
     };
     let pre = ws.preview_pullsheet_with(&sheet, &read).unwrap();
     assert!(pre.missing.is_empty() && !pre.auto_mapped);
@@ -517,4 +518,76 @@ fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
     let st = ws.apply_pullsheet().unwrap();
     let ids: Vec<_> = st.sheet_lines.iter().map(|l| l.cable_id.as_str()).collect();
     assert_eq!(ids, ["C-1", "C-2"]);
+}
+
+/// Stage 9e: the reading of the applied sheet (header line, columns) is
+/// saved with the project and offered again for the same header only.
+#[test]
+fn the_reading_of_the_applied_sheet_is_reused_for_the_same_header() {
+    use cablepath_app_dto::{ColumnMappingDto, SheetReadDto};
+    let root = tmp("reading");
+    let mut ws = project(&root);
+    let sheet = root.join("originals/pull.csv");
+    std::fs::write(
+        &sheet,
+        "Gala 2026;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\n",
+    )
+    .unwrap();
+    let mapped = SheetReadDto {
+        header_line: Some(2),
+        mapping: Some(ColumnMappingDto {
+            cable_id: 0,
+            from: 1,
+            to: 2,
+            cable_type: Some(3),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pre = ws.preview_pullsheet_with(&sheet, &mapped).unwrap();
+    assert!(!pre.reused && pre.reading_note.is_none());
+    ws.apply_pullsheet().unwrap();
+    // Reopened, the next revision of the same template: read the same way.
+    drop(ws);
+    let mut ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
+    std::fs::write(
+        &sheet,
+        "Gala 2026 rév. 2;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
+    )
+    .unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert!(pre.reused, "{pre:?}");
+    assert!(pre.missing.is_empty() && pre.ambiguous.is_empty());
+    assert_eq!(pre.header_line, 2);
+    assert_eq!(pre.added, ["X-2"]);
+    let note = pre.reading_note.clone().unwrap();
+    assert!(
+        note.contains("reprise") && note.contains("choisies à la main"),
+        "{note}"
+    );
+    let st = ws.apply_pullsheet().unwrap();
+    assert_eq!(st.sheet_lines.len(), 2);
+    // Still "chosen by hand" after applying the reused reading.
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert!(pre.reused && pre.unchanged);
+    assert!(pre.reading_note.unwrap().contains("à la main"));
+    // The operator can ask for detection: nothing reused.
+    let fresh = ws
+        .preview_pullsheet_with(
+            &sheet,
+            &SheetReadDto {
+                ignore_saved: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(!fresh.reused && fresh.reading_note.is_none());
+    assert_eq!(fresh.missing.len(), 3);
+    // Another header: not reused, said so, columns detected again.
+    std::fs::write(&sheet, "Câble;De;À\nX-1;RACK-01;PJ-01\n").unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert!(!pre.reused);
+    assert!(pre.reading_note.unwrap().contains("non reprise"));
+    assert!(pre.auto_mapped && pre.missing.is_empty());
+    assert_eq!(pre.header_line, 1);
 }

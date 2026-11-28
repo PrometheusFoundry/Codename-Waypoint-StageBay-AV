@@ -34,8 +34,8 @@ use cablepath_domain::{
 };
 use cablepath_export::ExportMeta;
 use cablepath_project_store::{
-    PlannedRecord, ProjectStore, SharedRunRecord, SheetLinkRecord, SlackRecord, SourceCheck,
-    SourcePolicy, TracedRecord, WorkspaceRecord,
+    PlannedRecord, ProjectStore, SharedRunRecord, SheetLinkRecord, SheetReadingRecord, SlackRecord,
+    SourceCheck, SourcePolicy, TracedRecord, WorkspaceRecord,
 };
 use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet, ReadOptions};
 use std::path::{Path, PathBuf};
@@ -51,6 +51,8 @@ struct PendingSheet {
     path: PathBuf,
     /// Worksheet, header line and mapping read (applied the same way).
     options: ReadOptions,
+    /// Columns chosen by the operator (now or for the reused reading).
+    manual: bool,
     sheet: PullSheet,
 }
 
@@ -72,6 +74,8 @@ pub struct ProjectWorkspace {
     planned: Vec<PlannedRecord>,
     /// Sheet line ↔ route links (spec §9), in the order they were made.
     links: Vec<SheetLinkRecord>,
+    /// How the applied sheet was read; offered again for the same header.
+    sheet_reading: Option<SheetReadingRecord>,
     plan: Option<PlanSession>,
     unrestored: Vec<(TracedRecord, String)>,
     /// Shared runs (saved once, used by several cables). The open plan
@@ -187,6 +191,28 @@ fn mapping_dto(m: &ColumnMapping) -> ColumnMappingDto {
     }
 }
 
+/// Columns in the stored order (see [`SheetReadingRecord`]).
+fn cols_from_mapping(m: &ColumnMapping) -> [Option<u32>; 11] {
+    m.fields().map(|(_, c)| c.map(|c| c as u32))
+}
+
+fn mapping_from_cols(c: &[Option<u32>; 11]) -> Option<ColumnMapping> {
+    let u = |i: Option<u32>| i.map(|i| i as usize);
+    Some(ColumnMapping {
+        cable_id: c[0]? as usize,
+        from: c[1]? as usize,
+        to: c[2]? as usize,
+        cable_type: u(c[3]),
+        length: u(c[4]),
+        notes: u(c[5]),
+        description: u(c[6]),
+        quantity: u(c[7]),
+        event: u(c[8]),
+        room: u(c[9]),
+        system: u(c[10]),
+    })
+}
+
 fn mapping_from_dto(m: &ColumnMappingDto) -> ColumnMapping {
     let u = |i: u32| i as usize;
     ColumnMapping {
@@ -228,6 +254,7 @@ impl ProjectWorkspace {
             slack: SlackSettings::new(),
             planned: Vec::new(),
             links: Vec::new(),
+            sheet_reading: None,
             plan: None,
             unrestored: Vec::new(),
             runs: Vec::new(),
@@ -260,6 +287,7 @@ impl ProjectWorkspace {
         ws.next_run_number = saved.next_run_number.max(1);
         ws.planned = saved.planned.clone();
         ws.links = saved.links.clone();
+        ws.sheet_reading = saved.sheet_reading.clone();
         ws.pullsheet_source_id = saved.pullsheet_source_id.clone();
         ws.inventory_source_id = saved.inventory_source_id.clone();
         if let Some(id) = &saved.inventory_source_id {
@@ -352,6 +380,7 @@ impl ProjectWorkspace {
             next_type_number: self.library.next_number(),
             planned: self.planned.clone(),
             links: self.links.clone(),
+            sheet_reading: self.sheet_reading.clone(),
             slack: self
                 .slack
                 .iter()
@@ -1378,6 +1407,7 @@ impl ProjectWorkspace {
                 sheet: worksheet.map(str::to_string),
                 header_line: None,
                 mapping: mapping.cloned(),
+                ..Default::default()
             },
         )
     }
@@ -1420,7 +1450,51 @@ impl ProjectWorkspace {
             header_line: read.header_line.map(|l| l as usize),
             mapping: read.mapping.as_ref().map(mapping_from_dto),
         };
-        let sheet = read_sheet(&bytes, &options)?;
+        // The last applied sheet's reading, offered again only when the
+        // operator chose nothing and the header line reads the same names.
+        let saved = self
+            .sheet_reading
+            .as_ref()
+            .filter(|_| read.header_line.is_none() && read.mapping.is_none() && !read.ignore_saved);
+        let mut reading_note = None;
+        let mut reused = false;
+        let mut manual = None;
+        let reused_sheet = saved.and_then(|r| {
+            let mapping = mapping_from_cols(&r.columns)?;
+            let opts = ReadOptions {
+                sheet: read.sheet.clone().or_else(|| r.worksheet.clone()),
+                header_line: Some(r.header_line as usize),
+                mapping: Some(mapping),
+            };
+            match cablepath_pullsheet::read(&bytes, &opts) {
+                Ok(s) if s.headers == r.headers => Some(s),
+                _ => None,
+            }
+        });
+        let sheet = match (saved, reused_sheet) {
+            (Some(r), Some(s)) => {
+                reused = true;
+                manual = Some(r.manual);
+                reading_note = Some(format!(
+                    "lecture de la feuille appliquée reprise : en-tête ligne {}, colonnes {} (mêmes noms de colonnes)",
+                    r.header_line,
+                    if r.manual {
+                        "choisies à la main"
+                    } else {
+                        "reconnues"
+                    }
+                ));
+                s
+            }
+            (Some(r), None) => {
+                reading_note = Some(format!(
+                    "lecture de la feuille appliquée non reprise : l'en-tête ligne {} n'a plus les mêmes noms ; colonnes détectées à nouveau",
+                    r.header_line
+                ));
+                read_sheet(&bytes, &options)?
+            }
+            (None, _) => read_sheet(&bytes, &options)?,
+        };
         let current: Vec<cablepath_pullsheet::SheetRow> = self
             .planned
             .iter()
@@ -1496,6 +1570,8 @@ impl ProjectWorkspace {
                 .collect(),
             missing: sheet.missing.clone(),
             ambiguous: sheet.ambiguous.clone(),
+            reused,
+            reading_note,
             headers: sheet.headers.clone(),
             mapping: mapping_dto(&sheet.mapping),
             auto_mapped: sheet.auto_mapped,
@@ -1534,6 +1610,7 @@ impl ProjectWorkspace {
                     header_line: Some(sheet.header_line),
                     mapping: Some(sheet.mapping.clone()),
                 },
+                manual: manual.unwrap_or(!sheet.auto_mapped),
                 sheet,
             });
         }
@@ -1562,6 +1639,13 @@ impl ProjectWorkspace {
             .register_source(&pending.path, SourcePolicy::Copy)?;
         let (_, bytes) = read_registered(&self.store, &reg.source.id)?;
         let sheet = read_sheet(&bytes, &pending.options)?;
+        let reading = SheetReadingRecord {
+            worksheet: sheet.sheet.clone(),
+            header_line: sheet.header_line as u32,
+            headers: sheet.headers.clone(),
+            manual: pending.manual,
+            columns: cols_from_mapping(&sheet.mapping),
+        };
         if sheet.revision != pending.sheet.revision {
             return Err(AppError::Inventory(
                 "le fichier a changé entre l'aperçu et l'application ; prévisualisez-le à nouveau"
@@ -1599,6 +1683,7 @@ impl ProjectWorkspace {
             self.add_link(&id, &id);
         }
         self.pullsheet_source_id = Some(reg.source.id);
+        self.sheet_reading = Some(reading);
         self.commit()?;
         self.state()
     }

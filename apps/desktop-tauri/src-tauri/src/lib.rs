@@ -568,12 +568,14 @@ fn ws_preview_pullsheet(
     mapping: Option<ColumnMappingDto>,
     sheet: Option<String>,
     header_line: Option<u32>,
+    ignore_saved: Option<bool>,
     ws: State<'_, Workspace>,
 ) -> Result<PullSheetPreviewDto, AppError> {
     let read = SheetReadDto {
         sheet,
         header_line,
         mapping,
+        ignore_saved: ignore_saved.unwrap_or(false),
     };
     with_ws(&ws, |w| {
         w.preview_pullsheet_with(Path::new(path.trim()), &read)

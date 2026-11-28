@@ -409,6 +409,33 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         ORDER BY p.position;
     ",
     ),
+    (
+        11,
+        "pull sheet: how the applied sheet was read (worksheet, header line, columns)",
+        // One row once a sheet is applied. The header names are kept so the
+        // same reading is offered again only for a sheet with the same
+        // header (an update of the same template), never applied blindly.
+        "
+    CREATE TABLE sheet_reading (
+        id          INTEGER PRIMARY KEY CHECK (id = 1),
+        worksheet   TEXT,
+        header_line INTEGER NOT NULL CHECK (header_line >= 1),
+        headers     TEXT NOT NULL,
+        manual      INTEGER NOT NULL CHECK (manual IN (0, 1)),
+        cable_id    INTEGER NOT NULL CHECK (cable_id >= 0),
+        from_col    INTEGER NOT NULL CHECK (from_col >= 0),
+        to_col      INTEGER NOT NULL CHECK (to_col >= 0),
+        cable_type  INTEGER CHECK (cable_type >= 0),
+        length      INTEGER CHECK (length >= 0),
+        notes       INTEGER CHECK (notes >= 0),
+        description INTEGER CHECK (description >= 0),
+        quantity    INTEGER CHECK (quantity >= 0),
+        event       INTEGER CHECK (event >= 0),
+        room        INTEGER CHECK (room >= 0),
+        system      INTEGER CHECK (system >= 0)
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -510,8 +537,8 @@ mod sources;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use workspace::{
-    CableTypeRecord, PlannedRecord, SharedRunRecord, SheetLinkRecord, SlackRecord, StockSource,
-    TracedRecord, WorkspaceRecord,
+    CableTypeRecord, PlannedRecord, SharedRunRecord, SheetLinkRecord, SheetReadingRecord,
+    SlackRecord, StockSource, TracedRecord, WorkspaceRecord,
 };
 
 fn db_path(dir: &Path) -> PathBuf {

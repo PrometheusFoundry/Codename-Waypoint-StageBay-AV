@@ -571,7 +571,7 @@ fn ipc_arguments_use_the_command_parameter_names() {
     );
     assert_eq!(
         api::ws_preview_pullsheet_args("s.csv", &SheetReadDto::default()),
-        serde_json::json!({"path": "s.csv", "mapping": null, "sheet": null, "headerLine": null})
+        serde_json::json!({"path": "s.csv", "mapping": null, "sheet": null, "headerLine": null, "ignoreSaved": false})
     );
     let read = SheetReadDto {
         sheet: Some("Résumé".into()),
@@ -582,8 +582,10 @@ fn ipc_arguments_use_the_command_parameter_names() {
             to: 2,
             ..Default::default()
         }),
+        ignore_saved: true,
     };
     let v = api::ws_preview_pullsheet_args("s.xlsx", &read);
+    assert_eq!(v["ignoreSaved"], true);
     assert_eq!(v["sheet"], "Résumé");
     assert_eq!(v["headerLine"], 3);
     assert_eq!(v["mapping"]["to"], 2);
@@ -776,4 +778,55 @@ fn an_ambiguous_automatic_match_is_confirmed_before_applying() {
     assert!(html.contains(">X-1<"), "{html}");
     let apply = html.find("data-testid=\"sheet-apply\"").unwrap();
     assert!(html[apply..apply + 80].contains("disabled"), "{html}");
+}
+
+#[test]
+fn a_reused_reading_is_named_and_can_be_detected_again() {
+    let p = PullSheetPreviewDto {
+        encoding: "UTF-8".into(),
+        delimiter: ";".into(),
+        headers: vec!["Ref".into(), "Start".into(), "End".into()],
+        mapping: ColumnMappingDto {
+            cable_id: 0,
+            from: 1,
+            to: 2,
+            ..Default::default()
+        },
+        header_line: 2,
+        row_count: 2,
+        reused: true,
+        reading_note: Some(
+            "lecture de la feuille appliqu\u{e9}e reprise : en-t\u{ea}te ligne 2".into(),
+        ),
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {})
+    on_read=Callback::new(|_: SheetReadDto| {}) /> }
+    .to_html();
+    assert!(html.contains("data-testid=\"sheet-reading\""), "{html}");
+    assert!(html.contains("reprise : en-t\u{ea}te ligne 2"), "{html}");
+    assert!(html.contains("data-testid=\"sheet-redetect\""), "{html}");
+    assert!(
+        html.contains("colonnes de la feuille appliqu\u{e9}e"),
+        "{html}"
+    );
+    // Nothing to confirm: Apply is available.
+    let apply = html.find("data-testid=\"sheet-apply\"").unwrap();
+    assert!(!html[apply..apply + 60].contains("disabled"), "{html}");
+    // Not reused: the note is a warning, with no "detect again".
+    let p = PullSheetPreviewDto {
+        headers: vec!["C\u{e2}ble".into(), "De".into(), "\u{c0}".into()],
+        auto_mapped: true,
+        header_line: 1,
+        reading_note: Some("lecture de la feuille appliqu\u{e9}e non reprise".into()),
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {}) /> }
+    .to_html();
+    assert!(
+        html.contains("non reprise") && !html.contains("sheet-redetect"),
+        "{html}"
+    );
 }

@@ -1028,6 +1028,9 @@ pub struct SheetReadDto {
     pub header_line: Option<u32>,
     #[serde(default)]
     pub mapping: Option<ColumnMappingDto>,
+    /// Do not reuse the reading saved with the last applied sheet.
+    #[serde(default)]
+    pub ignore_saved: bool,
 }
 
 /// One line of the sheet as read (cells shortened for display).
@@ -1081,4 +1084,12 @@ pub struct PullSheetPreviewDto {
     /// mapping (read it again as given) before applying.
     #[serde(default)]
     pub ambiguous: Vec<String>,
+    /// The worksheet, header line and columns of the last applied sheet
+    /// were reused (same header names).
+    #[serde(default)]
+    pub reused: bool,
+    /// Why the saved reading was or was not reused (`None`: no saved one,
+    /// or the operator chose the reading).
+    #[serde(default)]
+    pub reading_note: Option<String>,
 }

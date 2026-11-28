@@ -1107,7 +1107,7 @@ pub fn PullSheetReview(
                             read(SheetReadDto {
                                 sheet: sheet.clone(),
                                 header_line: Some(n),
-                                mapping: None,
+                                ..Default::default()
                             });
                         }
                     }>
@@ -1184,6 +1184,7 @@ pub fn PullSheetReview(
                 sheet: sheet.clone(),
                 header_line: (header_line > 0).then_some(header_line),
                 mapping: Some(m),
+                ..Default::default()
             });
         }
     };
@@ -1201,11 +1202,41 @@ pub fn PullSheetReview(
         view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes non reconnues : choisissez-les ci-dessous"</span> }.into_any()
     } else if needs_confirm {
         view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes reconnues automatiquement, \u{e0} confirmer"</span> }.into_any()
+    } else if preview.reused {
+        view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes de la feuille appliqu\u{e9}e"</span> }.into_any()
     } else if preview.auto_mapped {
         view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes reconnues automatiquement"</span> }.into_any()
     } else {
         view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes choisies \u{e0} la main"</span> }.into_any()
     };
+    // The last applied sheet's reading: reused (same header names) or not.
+    let redetect_sheet = preview.sheet.clone();
+    let reading = preview.reading_note.clone().map(|n| {
+        let reused = preview.reused;
+        let class = if reused {
+            "chip ok mini"
+        } else {
+            "chip warn mini"
+        };
+        let again = reused.then(|| {
+            let sheet = redetect_sheet.clone();
+            view! {
+                <button type="button" class="btn small" data-testid="sheet-redetect"
+                    disabled=move || busy.get()
+                    on:click=move |_| read(SheetReadDto {
+                        sheet: sheet.clone(),
+                        ignore_saved: true,
+                        ..Default::default()
+                    })>"D\u{e9}tecter \u{e0} nouveau"</button>
+            }
+        });
+        view! {
+            <div class="plan-bar small" data-testid="sheet-reading">
+                <span class=class>{n}</span>
+                {again}
+            </div>
+        }
+    });
     let note = |title: String, items: Vec<String>, id: &'static str| {
         (!items.is_empty()).then(|| {
             let items = items
@@ -1302,6 +1333,7 @@ pub fn PullSheetReview(
             </p>
             {worksheets}
             {header_pick}
+            {reading}
             {auto}
             {unchanged}
             {missing_note}

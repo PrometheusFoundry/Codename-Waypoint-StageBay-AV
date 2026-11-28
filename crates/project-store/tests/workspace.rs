@@ -128,6 +128,31 @@ fn record() -> WorkspaceRecord {
             },
         ],
         next_type_number: 3,
+        // Header line 3 under a title; columns chosen by hand.
+        sheet_reading: Some(SheetReadingRecord {
+            worksheet: Some("Tirage".into()),
+            header_line: 3,
+            headers: vec![
+                "Ref".into(),
+                String::new(),
+                "Départ".into(),
+                "Arrivée".into(),
+            ],
+            manual: true,
+            columns: [
+                Some(0),
+                Some(2),
+                Some(3),
+                None,
+                None,
+                None,
+                Some(1),
+                None,
+                None,
+                None,
+                None,
+            ],
+        }),
     }
 }
 
@@ -363,4 +388,47 @@ fn a_version_9_project_links_each_route_to_the_line_with_its_id() {
             route_id: "PJ-01".into()
         }]
     );
+}
+
+#[test]
+fn the_sheet_reading_is_saved_replaced_and_cleared() {
+    let dir = tmp("reading");
+    let mut store = ProjectStore::create(&dir.join("r.cablepath")).unwrap();
+    let mut w = record();
+    store.save_workspace(&w).unwrap();
+    assert_eq!(
+        store.load_workspace().unwrap().sheet_reading,
+        w.sheet_reading
+    );
+    // A CSV (no worksheet), columns found from the names.
+    w.sheet_reading = Some(SheetReadingRecord {
+        worksheet: None,
+        header_line: 1,
+        headers: vec!["Câble".into(), "De".into(), "À".into()],
+        manual: false,
+        columns: [
+            Some(0),
+            Some(1),
+            Some(2),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ],
+    });
+    store.save_workspace(&w).unwrap();
+    assert_eq!(store.load_workspace().unwrap(), w);
+    w.sheet_reading = None;
+    store.save_workspace(&w).unwrap();
+    assert_eq!(store.load_workspace().unwrap().sheet_reading, None);
+    // A reading without the three required columns is refused, and the
+    // saved workspace is untouched (one transaction).
+    let mut bad = record();
+    bad.sheet_reading.as_mut().unwrap().columns[1] = None;
+    assert!(store.save_workspace(&bad).is_err());
+    assert_eq!(store.load_workspace().unwrap(), w);
 }

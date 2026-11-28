@@ -110,6 +110,26 @@ pub struct SheetLinkRecord {
     pub route_id: String,
 }
 
+/// How the applied pull sheet was read (migration 11). Columns are 0-based;
+/// `columns` follows the pull sheet's field order: cable id, from, to (all
+/// three set), then cable type, length, notes, description, quantity,
+/// event, room, system.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SheetReadingRecord {
+    pub worksheet: Option<String>,
+    /// 1-based line (worksheet row) of the header.
+    pub header_line: u32,
+    /// The header names as read, to recognise the same template.
+    pub headers: Vec<String>,
+    /// Columns chosen by the operator (else found from the names).
+    pub manual: bool,
+    pub columns: [Option<u32>; 11],
+}
+
+/// Separator of the stored header names (a control character that cleaned
+/// cells never contain).
+const HEADER_SEP: char = '\u{1f}';
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceRecord {
     pub drawing_source_id: Option<String>,
@@ -128,6 +148,8 @@ pub struct WorkspaceRecord {
     pub cable_types: Vec<CableTypeRecord>,
     /// Next `CT-nnn` number; never goes down.
     pub next_type_number: u32,
+    /// How the applied sheet was read (`None` before any sheet).
+    pub sheet_reading: Option<SheetReadingRecord>,
 }
 
 impl Default for WorkspaceRecord {
@@ -145,6 +167,7 @@ impl Default for WorkspaceRecord {
             next_run_number: 1,
             cable_types: Vec::new(),
             next_type_number: 1,
+            sheet_reading: None,
         }
     }
 }
@@ -289,6 +312,44 @@ impl ProjectStore {
                     p.event,
                     p.room,
                     p.system
+                ],
+            )?;
+        }
+        tx.execute("DELETE FROM sheet_reading", [])?;
+        if let Some(r) = &w.sheet_reading {
+            let c = &r.columns;
+            let (Some(cable_id), Some(from), Some(to)) = (c[0], c[1], c[2]) else {
+                return Err(StoreError::Corrupt(
+                    "lecture de feuille sans colonnes n° de câble, origine et destination".into(),
+                ));
+            };
+            let headers: String = r
+                .headers
+                .iter()
+                .map(|h| h.replace(HEADER_SEP, " "))
+                .collect::<Vec<_>>()
+                .join(&HEADER_SEP.to_string());
+            tx.execute(
+                "INSERT INTO sheet_reading (id, worksheet, header_line, headers, manual,
+                    cable_id, from_col, to_col, cable_type, length, notes, description,
+                    quantity, event, room, system)
+                 VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                params![
+                    r.worksheet,
+                    r.header_line.max(1),
+                    headers,
+                    r.manual as i64,
+                    cable_id,
+                    from,
+                    to,
+                    c[3],
+                    c[4],
+                    c[5],
+                    c[6],
+                    c[7],
+                    c[8],
+                    c[9],
+                    c[10]
                 ],
             )?;
         }
@@ -488,7 +549,35 @@ impl ProjectStore {
             next_run_number,
             cable_types,
             next_type_number,
+            sheet_reading: self.load_sheet_reading()?,
         })
+    }
+
+    fn load_sheet_reading(&self) -> Result<Option<SheetReadingRecord>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT worksheet, header_line, headers, manual, cable_id, from_col, to_col,
+                    cable_type, length, notes, description, quantity, event, room, system
+             FROM sheet_reading WHERE id = 1",
+        )?;
+        let mut rows = stmt.query_map([], |row| {
+            let headers: String = row.get(2)?;
+            let mut columns = [None; 11];
+            for (k, c) in columns.iter_mut().enumerate() {
+                *c = row.get::<_, Option<u32>>(4 + k)?;
+            }
+            Ok(SheetReadingRecord {
+                worksheet: row.get(0)?,
+                header_line: row.get(1)?,
+                headers: if headers.is_empty() {
+                    Vec::new()
+                } else {
+                    headers.split(HEADER_SEP).map(str::to_string).collect()
+                },
+                manual: row.get::<_, i64>(3)? != 0,
+                columns,
+            })
+        })?;
+        Ok(rows.next().transpose()?)
     }
 
     fn load_links(&self) -> Result<Vec<SheetLinkRecord>, StoreError> {

@@ -142,6 +142,7 @@ pub fn ws_preview_pullsheet_args(path: &str, read: &SheetReadDto) -> serde_json:
         "mapping": read.mapping,
         "sheet": read.sheet,
         "headerLine": read.header_line,
+        "ignoreSaved": read.ignore_saved,
     })
 }
 
