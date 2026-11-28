@@ -17,6 +17,12 @@
 //!   `calamine`: one worksheet, each cell turned into text exactly (see
 //!   [`parse_workbook`]). Formulas are never evaluated: the value the file
 //!   saved is read. Dates and error cells are kept as written and flagged.
+//! - The header is the first of the first [`HEAD_LINES`] lines whose names
+//!   map the required columns (a title above it is skipped), unless the
+//!   operator names the header line. When no line maps, [`read`] still
+//!   returns the sheet's first lines with what is missing, so the columns
+//!   can be mapped by hand. An automatic match with another candidate
+//!   column is reported in [`PullSheet::ambiguous`] for confirmation.
 
 use sha2::{Digest, Sha256};
 
@@ -122,6 +128,50 @@ pub struct PullSheet {
     pub auto_mapped: bool,
     pub rows: Vec<SheetRow>,
     pub issues: Vec<RowIssue>,
+    /// Line of the header row; non-blank lines above it are skipped.
+    pub header_line: usize,
+    /// The first non-blank lines as read (at least up to three lines past
+    /// the header), to choose the header line and see sample values.
+    pub head: Vec<(usize, Vec<String>)>,
+    /// Required columns the header names do not give. When not empty the
+    /// sheet has no rows: the columns must be mapped by hand.
+    pub missing: Vec<String>,
+    /// Automatic matches where another unused column has a name for the
+    /// same field. The operator confirms the mapping before applying.
+    pub ambiguous: Vec<String>,
+}
+
+/// How to read a pull sheet. All `None`: first visible worksheet, header
+/// found among the first lines, columns mapped from the header names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReadOptions {
+    /// Worksheet to read (workbooks only).
+    pub sheet: Option<String>,
+    /// 1-based line (worksheet row) of the header.
+    pub header_line: Option<usize>,
+    pub mapping: Option<ColumnMapping>,
+}
+
+/// Lines searched for the header (and offered when choosing it).
+pub const HEAD_LINES: usize = 10;
+
+impl ColumnMapping {
+    /// Every field with its French name and column, in display order.
+    pub fn fields(&self) -> [(&'static str, Option<usize>); 11] {
+        [
+            ("n° de câble", Some(self.cable_id)),
+            ("origine", Some(self.from)),
+            ("destination", Some(self.to)),
+            ("type de câble", self.cable_type),
+            ("longueur", self.length),
+            ("notes", self.notes),
+            ("désignation", self.description),
+            ("quantité", self.quantity),
+            ("événement", self.event),
+            ("salle", self.room),
+            ("système", self.system),
+        ]
+    }
 }
 
 /// Header names (after [`normalize`]) for each field, in priority order.
@@ -414,26 +464,66 @@ pub fn read_table(bytes: &[u8]) -> Result<Vec<(usize, Vec<String>)>, PullSheetEr
         .collect())
 }
 
-/// Read a CSV pull sheet. `mapping: None` maps columns from the headers.
+/// Read a CSV pull sheet. `mapping: None` maps columns from the headers;
+/// a sheet whose required columns cannot be found is an error.
 pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet, PullSheetError> {
+    strict(build(
+        text_source(bytes)?,
+        &ReadOptions {
+            mapping: mapping.cloned(),
+            ..Default::default()
+        },
+    )?)
+}
+
+/// Read a pull sheet, CSV or workbook (by content), with the operator's
+/// choices. Unlike [`parse`], required columns that cannot be found are
+/// not an error: the result lists them in `missing` and has no rows.
+pub fn read(bytes: &[u8], options: &ReadOptions) -> Result<PullSheet, PullSheetError> {
+    let source = if is_workbook(bytes) {
+        workbook_source(bytes, options.sheet.as_deref())?
+    } else {
+        text_source(bytes)?
+    };
+    build(source, options)
+}
+
+fn strict(sheet: PullSheet) -> Result<PullSheet, PullSheetError> {
+    if sheet.missing.is_empty() {
+        Ok(sheet)
+    } else {
+        Err(PullSheetError::MissingColumns(sheet.missing))
+    }
+}
+
+/// A sheet's non-blank lines as text, before the header is chosen.
+struct Source {
+    revision: String,
+    encoding: &'static str,
+    delimiter: Option<char>,
+    sheet: Option<String>,
+    sheets: Vec<String>,
+    records: Vec<(usize, Vec<String>)>,
+    /// Notes on single cells (dates, errors), by line.
+    notes: Vec<RowIssue>,
+}
+
+fn text_source(bytes: &[u8]) -> Result<Source, PullSheetError> {
     let (text, encoding) = decode(bytes);
     let delimiter = sniff(&text);
     let records = read_records(&text, delimiter)?
         .into_iter()
         .map(|(line, r)| (line, r.iter().map(|c| clean(c)).collect::<Vec<_>>()))
-        .filter(|(_, r)| r.iter().any(|c| !c.is_empty()));
-    let body = parse_records(records, mapping)?;
-    Ok(PullSheet {
+        .filter(|(_, r)| r.iter().any(|c| !c.is_empty()))
+        .collect();
+    Ok(Source {
         revision: revision(bytes, None),
         encoding,
         delimiter: Some(delimiter),
         sheet: None,
         sheets: Vec::new(),
-        headers: body.headers,
-        mapping: body.mapping,
-        auto_mapped: body.auto_mapped,
-        rows: body.rows,
-        issues: body.issues,
+        records,
+        notes: Vec::new(),
     })
 }
 
@@ -498,12 +588,23 @@ fn column_letters(mut c: usize) -> String {
 
 /// Read one worksheet of an Excel or OpenDocument pull sheet. `sheet:
 /// None` reads the first visible worksheet. Rows keep their worksheet row
-/// number, so findings point at the same row in Excel.
+/// number, so findings point at the same row in Excel. Required columns
+/// that cannot be found are an error (see [`read`]).
 pub fn parse_workbook(
     bytes: &[u8],
     sheet: Option<&str>,
     mapping: Option<&ColumnMapping>,
 ) -> Result<PullSheet, PullSheetError> {
+    strict(build(
+        workbook_source(bytes, sheet)?,
+        &ReadOptions {
+            mapping: mapping.cloned(),
+            ..Default::default()
+        },
+    )?)
+}
+
+fn workbook_source(bytes: &[u8], sheet: Option<&str>) -> Result<Source, PullSheetError> {
     use calamine::{Reader, SheetType, SheetVisible, Sheets};
     let mut book = calamine::open_workbook_auto_from_rs(std::io::Cursor::new(bytes))
         .map_err(|e| PullSheetError::Workbook(format!("lecture impossible ({e})")))?;
@@ -570,25 +671,14 @@ pub fn parse_workbook(
             records.push((line, texts));
         }
     }
-    let header_line = records.first().map(|(l, _)| *l).unwrap_or(0);
-    let body = parse_records(records.into_iter(), mapping)?;
-    let mut issues: Vec<RowIssue> = notes
-        .into_iter()
-        .filter(|n| n.row != header_line)
-        .chain(body.issues)
-        .collect();
-    issues.sort_by_key(|i| i.row);
-    Ok(PullSheet {
+    Ok(Source {
         revision: revision(bytes, Some(&chosen)),
         encoding: format,
         delimiter: None,
         sheet: Some(chosen),
         sheets: names,
-        headers: body.headers,
-        mapping: body.mapping,
-        auto_mapped: body.auto_mapped,
-        rows: body.rows,
-        issues,
+        records,
+        notes,
     })
 }
 
@@ -610,46 +700,154 @@ fn revision(bytes: &[u8], sheet: Option<&str>) -> String {
     format!("PS-{hex}")
 }
 
-struct Body {
-    headers: Vec<String>,
-    mapping: ColumnMapping,
-    auto_mapped: bool,
-    rows: Vec<SheetRow>,
-    issues: Vec<RowIssue>,
+/// Header line, mapping and lines of a source, with the operator's choices.
+fn build(source: Source, options: &ReadOptions) -> Result<PullSheet, PullSheetError> {
+    let Source {
+        revision,
+        encoding,
+        delimiter,
+        sheet,
+        sheets,
+        records,
+        notes,
+    } = source;
+    if records.is_empty() {
+        return Err(PullSheetError::Empty);
+    }
+    let at = match options.header_line {
+        Some(line) => records
+            .iter()
+            .position(|(l, _)| *l == line)
+            .ok_or_else(|| {
+                PullSheetError::BadMapping(format!(
+                    "ligne d'en-tête {line} introuvable (ligne vide ou hors de la feuille)"
+                ))
+            })?,
+        None if options.mapping.is_some() => 0,
+        None => records
+            .iter()
+            .take(HEAD_LINES)
+            .position(|(_, r)| auto_mapping(r).is_ok())
+            .unwrap_or(0),
+    };
+    let header_line = records[at].0;
+    let headers = records[at].1.clone();
+    let head_end = (at + 4).max(HEAD_LINES).min(records.len());
+    let head = records[..head_end].to_vec();
+    let (mapping, auto_mapped, missing, ambiguous) = match &options.mapping {
+        Some(m) => {
+            check_mapping(m, headers.len())?;
+            (m.clone(), false, Vec::new(), Vec::new())
+        }
+        None => match auto_mapping(&headers) {
+            Ok(m) => {
+                let ambiguous = ambiguities(&headers, &m);
+                (m, true, Vec::new(), ambiguous)
+            }
+            Err(PullSheetError::MissingColumns(missing)) => {
+                (ColumnMapping::default(), true, missing, Vec::new())
+            }
+            Err(e) => return Err(e),
+        },
+    };
+    let (rows, line_issues) = if missing.is_empty() {
+        lines(records.into_iter().skip(at + 1), &mapping)?
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let mut issues: Vec<RowIssue> = notes
+        .into_iter()
+        .filter(|n| n.row > header_line)
+        .chain(line_issues)
+        .collect();
+    issues.sort_by_key(|i| i.row);
+    Ok(PullSheet {
+        revision,
+        encoding,
+        delimiter,
+        sheet,
+        sheets,
+        headers,
+        mapping,
+        auto_mapped,
+        rows,
+        issues,
+        header_line,
+        head,
+        missing,
+        ambiguous,
+    })
 }
 
-/// Header, mapping and lines from cleaned, non-blank records (any source).
-fn parse_records(
-    mut records: impl Iterator<Item = (usize, Vec<String>)>,
-    mapping: Option<&ColumnMapping>,
-) -> Result<Body, PullSheetError> {
-    let (_, headers) = records.next().ok_or(PullSheetError::Empty)?;
-    let (mapping, auto_mapped) = match mapping {
-        Some(m) => {
-            let width = headers.len();
-            let all = [
-                Some(m.cable_id),
-                Some(m.from),
-                Some(m.to),
-                m.cable_type,
-                m.length,
-                m.notes,
-                m.description,
-                m.quantity,
-                m.event,
-                m.room,
-                m.system,
-            ];
-            if let Some(bad) = all.iter().flatten().find(|i| **i >= width) {
-                return Err(PullSheetError::BadMapping(format!(
-                    "colonne {} (le fichier en a {width})",
-                    bad + 1
-                )));
-            }
-            (m.clone(), false)
+/// An explicit mapping: every column exists and none is used twice.
+fn check_mapping(m: &ColumnMapping, width: usize) -> Result<(), PullSheetError> {
+    let used: Vec<(&str, usize)> = m
+        .fields()
+        .into_iter()
+        .filter_map(|(name, i)| i.map(|i| (name, i)))
+        .collect();
+    if let Some((_, bad)) = used.iter().find(|(_, i)| *i >= width) {
+        return Err(PullSheetError::BadMapping(format!(
+            "colonne {} (le fichier en a {width})",
+            bad + 1
+        )));
+    }
+    for (k, (a, i)) in used.iter().enumerate() {
+        if let Some((b, _)) = used[k + 1..].iter().find(|(_, j)| j == i) {
+            return Err(PullSheetError::BadMapping(format!(
+                "colonne {} choisie pour {a} et pour {b}",
+                column_letters(*i)
+            )));
         }
-        None => (auto_mapping(&headers)?, true),
-    };
+    }
+    Ok(())
+}
+
+/// Fields whose names also match another column that no field uses.
+fn ambiguities(headers: &[String], m: &ColumnMapping) -> Vec<String> {
+    let names: [&[&str]; 11] = [
+        CABLE_ID,
+        FROM,
+        TO,
+        CABLE_TYPE,
+        LENGTH,
+        NOTES,
+        DESCRIPTION,
+        QUANTITY,
+        EVENT,
+        ROOM,
+        SYSTEM,
+    ];
+    let fields = m.fields();
+    let used: Vec<usize> = fields.iter().filter_map(|(_, i)| *i).collect();
+    fields
+        .iter()
+        .zip(names)
+        .filter_map(|((field, chosen), names)| {
+            let c = (*chosen)?;
+            let others: Vec<String> = headers
+                .iter()
+                .enumerate()
+                .filter(|(i, h)| !used.contains(i) && names.contains(&normalize(h).as_str()))
+                .map(|(i, h)| format!("« {h} » (colonne {})", column_letters(i)))
+                .collect();
+            (!others.is_empty()).then(|| {
+                format!(
+                    "{field} : « {} » (colonne {}) retenue ; {} possible aussi",
+                    headers[c],
+                    column_letters(c),
+                    others.join(", ")
+                )
+            })
+        })
+        .collect()
+}
+
+/// Cable lines after the header, with the lines left out and why.
+fn lines(
+    records: impl Iterator<Item = (usize, Vec<String>)>,
+    mapping: &ColumnMapping,
+) -> Result<(Vec<SheetRow>, Vec<RowIssue>), PullSheetError> {
     let mut rows = Vec::new();
     let mut issues = Vec::new();
     let mut seen = std::collections::BTreeMap::new();
@@ -703,13 +901,7 @@ fn parse_records(
             system: get(mapping.system),
         });
     }
-    Ok(Body {
-        headers,
-        mapping,
-        auto_mapped,
-        rows,
-        issues,
-    })
+    Ok((rows, issues))
 }
 
 /// Change of one cable line between the current sheet and a new one.

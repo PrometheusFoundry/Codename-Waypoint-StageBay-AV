@@ -447,3 +447,74 @@ fn an_excel_sheet_is_staged_reviewed_and_applied_like_a_csv() {
         .to_string();
     assert!(e.contains(".xlsx"), "{e}");
 }
+
+/// Stage 9d: a title above the header, columns the names do not give, and
+/// an automatic match that must be confirmed.
+#[test]
+fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
+    use cablepath_app_dto::{ColumnMappingDto, SheetReadDto};
+    let root = tmp("mapping");
+    let mut ws = project(&root);
+    // Unknown names under a title: previewed, nothing staged.
+    let sheet = root.join("originals/pull.csv");
+    std::fs::write(
+        &sheet,
+        "Gala 2026 · tirage;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
+    )
+    .unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert_eq!(pre.missing.len(), 3, "{:?}", pre.missing);
+    assert_eq!(pre.row_count, 0);
+    let lines: Vec<u32> = pre.head.iter().map(|l| l.line).collect();
+    assert_eq!(lines, [1, 2, 3, 4]);
+    assert!(ws.apply_pullsheet().is_err());
+    // Header line 2, columns by hand.
+    let read = SheetReadDto {
+        sheet: None,
+        header_line: Some(2),
+        mapping: Some(ColumnMappingDto {
+            cable_id: 0,
+            from: 1,
+            to: 2,
+            cable_type: Some(3),
+            ..Default::default()
+        }),
+    };
+    let pre = ws.preview_pullsheet_with(&sheet, &read).unwrap();
+    assert!(pre.missing.is_empty() && !pre.auto_mapped);
+    assert_eq!(pre.header_line, 2);
+    assert_eq!(pre.headers, ["Ref", "Start", "End", "Kind"]);
+    assert_eq!(pre.added, ["X-1", "X-2"]);
+    let st = ws.apply_pullsheet().unwrap();
+    let rows: Vec<_> = st
+        .sheet_lines
+        .iter()
+        .map(|l| (l.cable_id.as_str(), l.sheet_row, l.cable_type.as_str()))
+        .collect();
+    assert_eq!(rows, [("X-1", 3, "SDI"), ("X-2", 4, "XLR")]);
+
+    // Two columns could be the cable id: shown, and applying waits for the
+    // operator to confirm a mapping.
+    std::fs::write(
+        &sheet,
+        "Câble;Item #;De;À\nC-1;X-1;RACK-01;PJ-01\nC-2;X-2;RACK-01;SPK-L\n",
+    )
+    .unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert_eq!(pre.ambiguous.len(), 1, "{:?}", pre.ambiguous);
+    let e = ws.apply_pullsheet().unwrap_err().to_string();
+    assert!(e.contains("à confirmer"), "{e}");
+    let confirmed = SheetReadDto {
+        header_line: Some(pre.header_line),
+        mapping: Some(ColumnMappingDto {
+            cable_id: 0,
+            ..pre.mapping.clone()
+        }),
+        ..Default::default()
+    };
+    let pre = ws.preview_pullsheet_with(&sheet, &confirmed).unwrap();
+    assert!(pre.ambiguous.is_empty());
+    let st = ws.apply_pullsheet().unwrap();
+    let ids: Vec<_> = st.sheet_lines.iter().map(|l| l.cable_id.as_str()).collect();
+    assert_eq!(ids, ["C-1", "C-2"]);
+}

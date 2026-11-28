@@ -21,8 +21,8 @@ use cablepath_app_dto::{
 };
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
-    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto, SlackPolicyDto,
-    SlackPolicyInputDto, UnrestoredRouteDto, WorkspaceStateDto,
+    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto, SheetRawLineDto,
+    SheetReadDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto, WorkspaceStateDto,
 };
 use cablepath_domain::LinearUnit;
 use cablepath_domain::measure::{
@@ -37,7 +37,7 @@ use cablepath_project_store::{
     PlannedRecord, ProjectStore, SharedRunRecord, SheetLinkRecord, SlackRecord, SourceCheck,
     SourcePolicy, TracedRecord, WorkspaceRecord,
 };
-use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet};
+use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet, ReadOptions};
 use std::path::{Path, PathBuf};
 
 /// Finding codes added by the workspace for lines that have no route.
@@ -49,9 +49,8 @@ pub mod codes {
 /// A staged pull sheet: parsed from the file the operator chose.
 struct PendingSheet {
     path: PathBuf,
-    mapping: ColumnMapping,
-    /// Worksheet read (workbooks only).
-    worksheet: Option<String>,
+    /// Worksheet, header line and mapping read (applied the same way).
+    options: ReadOptions,
     sheet: PullSheet,
 }
 
@@ -154,17 +153,17 @@ fn no_route_result(id: &str, code: &'static str, message: String) -> Calculation
 }
 
 /// A pull sheet from its bytes: a workbook (by content) or CSV text.
-fn read_sheet(
-    bytes: &[u8],
-    worksheet: Option<&str>,
-    mapping: Option<&ColumnMapping>,
-) -> Result<PullSheet, AppError> {
-    let sheet = if cablepath_pullsheet::is_workbook(bytes) {
-        cablepath_pullsheet::parse_workbook(bytes, worksheet, mapping)
-    } else {
-        cablepath_pullsheet::parse(bytes, mapping)
-    };
-    sheet.map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))
+fn read_sheet(bytes: &[u8], options: &ReadOptions) -> Result<PullSheet, AppError> {
+    cablepath_pullsheet::read(bytes, options)
+        .map_err(|e| AppError::Inventory(format!("feuille de tirage : {e}")))
+}
+
+/// A cell as shown in the review: at most 60 characters.
+fn shown_cell(c: &str) -> String {
+    match c.char_indices().nth(60) {
+        Some((i, _)) => format!("{}\u{2026}", &c[..i]),
+        None => c.to_string(),
+    }
 }
 
 fn non_empty(s: &str) -> Option<String> {
@@ -1373,6 +1372,26 @@ impl ProjectWorkspace {
         mapping: Option<&ColumnMappingDto>,
         worksheet: Option<&str>,
     ) -> Result<PullSheetPreviewDto, AppError> {
+        self.preview_pullsheet_with(
+            path,
+            &SheetReadDto {
+                sheet: worksheet.map(str::to_string),
+                header_line: None,
+                mapping: mapping.cloned(),
+            },
+        )
+    }
+
+    /// Stage a pull sheet read with the operator's choices: worksheet,
+    /// header line (a title above it is skipped) and column mapping. When
+    /// the required columns cannot be found, the preview lists them with
+    /// the sheet's first lines and nothing is staged: the operator maps
+    /// the columns and previews again.
+    pub fn preview_pullsheet_with(
+        &mut self,
+        path: &Path,
+        read: &SheetReadDto,
+    ) -> Result<PullSheetPreviewDto, AppError> {
         self.pending_sheet = None;
         let shown = path.display().to_string();
         let is_csv = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
@@ -1396,8 +1415,12 @@ impl ProjectWorkspace {
         let bytes = std::fs::read(path).map_err(|e| {
             AppError::Inventory(format!("lecture impossible : {shown} (détail : {e})"))
         })?;
-        let given = mapping.map(mapping_from_dto);
-        let sheet = read_sheet(&bytes, worksheet, given.as_ref())?;
+        let options = ReadOptions {
+            sheet: read.sheet.clone(),
+            header_line: read.header_line.map(|l| l as usize),
+            mapping: read.mapping.as_ref().map(mapping_from_dto),
+        };
+        let sheet = read_sheet(&bytes, &options)?;
         let current: Vec<cablepath_pullsheet::SheetRow> = self
             .planned
             .iter()
@@ -1462,6 +1485,17 @@ impl ProjectWorkspace {
             },
             sheet: sheet.sheet.clone(),
             sheets: sheet.sheets.clone(),
+            header_line: sheet.header_line as u32,
+            head: sheet
+                .head
+                .iter()
+                .map(|(line, cells)| SheetRawLineDto {
+                    line: *line as u32,
+                    cells: cells.iter().map(|c| shown_cell(c)).collect(),
+                })
+                .collect(),
+            missing: sheet.missing.clone(),
+            ambiguous: sheet.ambiguous.clone(),
             headers: sheet.headers.clone(),
             mapping: mapping_dto(&sheet.mapping),
             auto_mapped: sheet.auto_mapped,
@@ -1490,12 +1524,19 @@ impl ProjectWorkspace {
             unchanged: changes.is_empty(),
             traced_changed,
         };
-        self.pending_sheet = Some(PendingSheet {
-            path: path.to_path_buf(),
-            mapping: sheet.mapping.clone(),
-            worksheet: sheet.sheet.clone(),
-            sheet,
-        });
+        if sheet.missing.is_empty() {
+            // Applied exactly as previewed: same worksheet, header line and
+            // columns (re-read from the registered copy).
+            self.pending_sheet = Some(PendingSheet {
+                path: path.to_path_buf(),
+                options: ReadOptions {
+                    sheet: sheet.sheet.clone(),
+                    header_line: Some(sheet.header_line),
+                    mapping: Some(sheet.mapping.clone()),
+                },
+                sheet,
+            });
+        }
         Ok(dto)
     }
 
@@ -1503,6 +1544,16 @@ impl ProjectWorkspace {
     /// from the copy with the same mapping, and its lines replace the
     /// planned list. Traced routes are never removed by a new sheet.
     pub fn apply_pullsheet(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        let unconfirmed = self
+            .pending_sheet
+            .as_ref()
+            .filter(|p| p.sheet.auto_mapped && !p.sheet.ambiguous.is_empty())
+            .map(|p| p.sheet.ambiguous.join(" ; "));
+        if let Some(why) = unconfirmed {
+            return Err(AppError::Inventory(format!(
+                "correspondance des colonnes à confirmer avant d'appliquer ({why})"
+            )));
+        }
         let pending = self.pending_sheet.take().ok_or_else(|| {
             AppError::Inventory("aucun aperçu de feuille de tirage à appliquer".into())
         })?;
@@ -1510,7 +1561,7 @@ impl ProjectWorkspace {
             .store
             .register_source(&pending.path, SourcePolicy::Copy)?;
         let (_, bytes) = read_registered(&self.store, &reg.source.id)?;
-        let sheet = read_sheet(&bytes, pending.worksheet.as_deref(), Some(&pending.mapping))?;
+        let sheet = read_sheet(&bytes, &pending.options)?;
         if sheet.revision != pending.sheet.revision {
             return Err(AppError::Inventory(
                 "le fichier a changé entre l'aperçu et l'application ; prévisualisez-le à nouveau"

@@ -29,7 +29,7 @@
 | Format | Local option | License | Status | Notes | Manual fallback |
 |---|---|---|---|---|---|
 | CSV | Rust `csv` | MIT/Unlicense | **Candidate** | Encoding (UTF-8 vs Windows-1252) and delimiter must be detected and shown | Column mapping preview |
-| XLSX / XLSM / XLS / ODS | Rust `calamine` =0.38.0 (read; ADR-0005) | MIT | **Demonstrated** on synthetic fixtures only (`crates/pullsheet/tests/fixtures/synthetic-pull.*`, saved by LibreOffice) | One worksheet (operator can pick); formulas read as saved, never evaluated; dates and error cells kept as written and flagged with the cell ref. Merged cells and a title row above the header NOT tested. XLSB accepted but NOT tested | Save as CSV; column mapping preview |
+| XLSX / XLSM / XLS / ODS | Rust `calamine` =0.38.0 (read; ADR-0005) | MIT | **Demonstrated** on synthetic fixtures only (`crates/pullsheet/tests/fixtures/synthetic-pull.*`, saved by LibreOffice) | One worksheet (operator can pick); formulas read as saved, never evaluated; dates and error cells kept as written and flagged with the cell ref. A title above the header is skipped (header line detected or chosen, stage 9d; tested on CSV and in unit tests). Merged cells NOT tested. XLSB accepted but NOT tested | Save as CSV; column mapping preview |
 | PDF pull sheet (text) | pdfium text extraction | Permissive | **Candidate** | Table reconstruction is fragile; require review | Manual entry with page/bbox reference |
 | PDF pull sheet (scan) | none (OCR out of scope for v1) | — | **Manual fallback** | | Manual entry |
 
