@@ -30,7 +30,7 @@
 - crates/app-core/src/workspace.rs, crates/app-core/tests/reconciliation.rs
 - apps/desktop-ui/src/project_ui.rs, apps/desktop-ui/tests/workspace_ui.rs
 - docs/decisions/ADR-0006-pdf-pull-sheets.md (Accepted), docs/format-support-matrix.md (Experimental)
-- Cargo.lock
+- Cargo.lock, .gitignore (synthetic fixture exceptions)
 
 ## Verification
 - `cargo test --workspace --exclude cablepath-desktop-tauri`: VERIFIED, 476 passed, 0 failed. New tests:
@@ -48,6 +48,7 @@
   - 2-page sheet → header line 2 (1 line above ignored), columns recognised, 4 page-named issues, 5 added; applied: 5 planned cables, MISSING_ENDPOINT MON-09 (ligne 5);
   - same PDF again → "lecture de la feuille appliquée reprise : en-tête ligne 2", "aucun changement". No alerts.
   - Screenshots: project files `cablepath/e2e-2026-11-28-pullsheet-pdf/`.
+- Fresh-clone check: `.gitignore` (`*.pdf`, `*.xlsx`, `*.xls`) had kept the synthetic fixtures out of git, including the Excel ones from ADR-0005, so a fresh clone could not compile `workbook.rs` or the core xlsx test. Narrow exceptions added for `crates/pullsheet/tests/fixtures/synthetic-pull*`; a `git archive` export of the commit then passed `cargo test -p cablepath-pullsheet -p cablepath-app-core`.
 - Windows: NOT RUN. Real client PDF: NOT RUN (needs an authorised, sanitised sample on the PC; never committed).
 
 ## Known issues
