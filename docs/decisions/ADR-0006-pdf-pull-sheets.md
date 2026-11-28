@@ -1,6 +1,6 @@
 # ADR-0006: Reading PDF pull sheets
 
-- Status: **PROPOSED**, awaiting Mubeen's approval
+- Status: **ACCEPTED** by Mubeen on 2026-11-28 (decision card: "Use pdf-extract"), as experimental support
 - Date: 2026-11-28
 - Deciders: Mubeen (approval); GIDEON (proposal and checks)
 
@@ -44,7 +44,7 @@ cost to be documented, and nothing to be guessed silently.
 - **`pdf-extract` code:** no `unsafe`, but about 100 `unwrap`/`panic!` sites. A malformed PDF can panic, so the reader must run behind `catch_unwind` and turn a panic into a refusal.
 - **PDFium:** NOT prototyped. Loading a downloaded native library was blocked in the cloud sandbox. It needs explicit approval, and its binary would have to be pinned and checked.
 
-## Proposed decision
+## Decision
 
 Option 1, as **experimental** support for text PDFs, always through the
 staged review.
@@ -54,20 +54,26 @@ staged review.
 - **Offline behaviour:** a pure file parser. No network, no telemetry, no external process.
 - **Maintenance cost:** a small crate with a pinned exact version (`=0.12.1`), plus 26 crates new to the workspace (`lopdf` among them, which a PDF drawing adapter could reuse). Upgrades are explicit.
 
-## How it would be used (rules)
+## Rules
 
-- **Data, never instructions.** No JavaScript, forms or links are acted on. An encrypted PDF is refused.
+- **Data, never instructions.** No JavaScript, forms or links are acted on. An encrypted PDF that opens without a password (empty user password, permissions only) is read; any other password is refused.
 - **Text PDFs only.** A page with no text (a scan) is refused with "PDF sans texte (scan) : saisissez les lignes ou demandez le fichier Excel". No OCR.
-- **Lines:** characters with the same baseline (within half the font size) form a line, in page order. A line's reference is its page and line number, for example "page 1, ligne 4". It is kept as the source reference and shown in findings.
+- **Lines:** characters with the same baseline (within half the font size) form a line, in page order. Lines are numbered from 1 through the whole document, and every issue starts with its page, for example "ligne 5 : page 1 : câble MON-09 : origine ou destination vide". The line number is kept as the sheet row (source reference) and shown in findings.
 - **Columns:** they start at the header words (the header line is found or chosen as in 9d). Each character goes to the column whose start is at or left of it. The mapping, ambiguity confirmation and saved reading work as for CSV.
 - **Not guessed:**
   - Lines without a cable id (page headers, footers, a wrapped second line of a cell) are reported and left out.
   - A wrapped cell is fixed with a manual edit (9f).
-  - A table split across pages horizontally is refused when a page has no header with the mapped columns.
+  - A table split across pages horizontally: a page after the header's page where no line gives a cable id, an origin and a destination together is left out whole and named ("page 2 : aucune ligne avec n° de câble, origine et destination (tableau coupé en largeur ?) : page ignorée"). Its text is never read as cable ids.
   - Header lines repeated on later pages are recognised and skipped.
 - **Limits:** 16 MB, 50 pages, 20 000 lines. A panic inside the reader becomes "PDF illisible" and nothing is staged.
 - **Provenance:** the original file is registered as a read-only copy, as for CSV. The revision hash covers the bytes.
 - **Status:** `docs/format-support-matrix.md` moves to **Experimental**, demonstrated on synthetic fixtures only, until an authorised real pull sheet PDF is tested on the PC.
+
+## Implementation (stage 9g)
+
+- `crates/pullsheet/src/pdf.rs` (reader), `read()` dispatches on `%PDF-`; fixtures from `scripts/fixtures/make_pullsheet_pdf.py` (reportlab, synthetic).
+- The 20 000-line limit is the existing `MAX_ROWS`; the 16 MB limit is the existing file check in the core.
+- Handoff: `docs/handoffs/gideon-pullsheet-pdf-2026-11-28.md`.
 
 ## Consequences
 

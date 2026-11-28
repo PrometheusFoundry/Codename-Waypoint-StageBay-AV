@@ -2,7 +2,7 @@
 name = "cablepath-pullsheet"
 version = "0.1.0"
 edition = "2024"
-description = "Pull sheet adapter: reads a cable pull sheet (CSV from Excel, comma/semicolon/tab, UTF-8 or Windows-1252; or an Excel/OpenDocument workbook) into planned cable lines (pure, no I/O)"
+description = "Pull sheet adapter: reads a cable pull sheet (CSV from Excel, comma/semicolon/tab, UTF-8 or Windows-1252; an Excel/OpenDocument workbook, or a text PDF) into planned cable lines (pure, no I/O)"
 publish = false
 
 [dependencies]
@@ -13,3 +13,8 @@ sha2 = "0.10.9"
 # MIT, pure Rust, no network; pinned exactly. ADR-0005 (accepted
 # 2026-11-27) records license, offline behaviour and maintenance cost.
 calamine = "=0.38.0"
+# Text PDF reader (characters with their positions), pure Rust, MIT, no
+# network; pinned exactly. ADR-0006 (accepted 2026-11-28) records license,
+# offline behaviour and maintenance cost. It can panic on a damaged file:
+# every call is behind catch_unwind (src/pdf.rs).
+pdf-extract = "=0.12.1"

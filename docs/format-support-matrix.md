@@ -30,8 +30,8 @@
 |---|---|---|---|---|---|
 | CSV | Rust `csv` | MIT/Unlicense | **Candidate** | Encoding (UTF-8 vs Windows-1252) and delimiter must be detected and shown | Column mapping preview |
 | XLSX / XLSM / XLS / ODS | Rust `calamine` =0.38.0 (read; ADR-0005) | MIT | **Demonstrated** on synthetic fixtures only (`crates/pullsheet/tests/fixtures/synthetic-pull.*`, saved by LibreOffice) | One worksheet (operator can pick); formulas read as saved, never evaluated; dates and error cells kept as written and flagged with the cell ref. A title above the header is skipped (header line detected or chosen, stage 9d; tested on CSV and in unit tests). Merged cells NOT tested. XLSB accepted but NOT tested | Save as CSV; column mapping preview |
-| PDF pull sheet (text) | pdfium text extraction | Permissive | **Candidate** | Table reconstruction is fragile; require review | Manual entry with page/bbox reference |
-| PDF pull sheet (scan) | none (OCR out of scope for v1) | — | **Manual fallback** | | Manual entry |
+| PDF pull sheet (text) | `pdf-extract` =0.12.1 (MIT, on `lopdf`), ADR-0006 | Permissive | **Experimental** (synthetic fixtures only; no real client PDF tested yet) | Rows rebuilt from character positions, always through the staged review; footers, repeated headers, pages cut in width and scans reported; passwords refused | Excel/CSV version or manual entry; wrapped cells fixed by manual edit |
+| PDF pull sheet (scan) | none (OCR out of scope for v1) | — | **Manual fallback** | Refused with "PDF sans texte (scan ?)" | Manual entry |
 
 ## Exports (for later phases)
 

@@ -442,10 +442,80 @@ fn an_excel_sheet_is_staged_reviewed_and_applied_like_a_csv() {
     assert!(ws.apply_pullsheet().is_err());
     // Not a spreadsheet extension: refused before reading.
     let e = ws
-        .preview_pullsheet(&root.join("originals/pull.pdf"), None)
+        .preview_pullsheet(&root.join("originals/pull.docx"), None)
         .unwrap_err()
         .to_string();
     assert!(e.contains(".xlsx"), "{e}");
+}
+
+const PDF: &[u8] = include_bytes!("../../pullsheet/tests/fixtures/synthetic-pull.pdf");
+
+/// Stage 9g (ADR-0006): a text PDF goes through the same review as Excel:
+/// staged preview, page-named issues, apply, saved reading, manual edits.
+#[test]
+fn a_text_pdf_is_staged_reviewed_and_applied_like_excel() {
+    let root = tmp("pdf");
+    let mut ws = project(&root);
+    let pdf = root.join("originals/pull.pdf");
+    std::fs::write(&pdf, PDF).unwrap();
+    let pre = ws.preview_pullsheet(&pdf, None).unwrap();
+    assert_eq!(pre.encoding, "PDF (texte)");
+    assert_eq!((pre.delimiter.as_str(), pre.sheet.as_deref()), ("", None));
+    assert_eq!(pre.header_line, 2);
+    assert_eq!(
+        pre.added,
+        ["SPK-L-01", "PJ-01", "MON-09", "SPK-R-01", "NET-04"]
+    );
+    let issues: Vec<_> = pre.issues.iter().map(|i| i.message.as_str()).collect();
+    assert!(
+        issues.contains(&"page 2 : en-tête répété, ignoré"),
+        "{issues:?}"
+    );
+    assert!(issues.iter().all(|m| m.starts_with("page ")), "{issues:?}");
+    // Nothing applied before review.
+    assert!(ws.state().unwrap().sheet_lines.is_empty());
+    let st = ws.apply_pullsheet().unwrap();
+    let rows: Vec<_> = st
+        .sheet_lines
+        .iter()
+        .map(|l| (l.cable_id.as_str(), l.sheet_row, l.quantity.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("SPK-L-01", 3, "1"),
+            ("PJ-01", 4, "2"),
+            ("MON-09", 5, "12"),
+            ("SPK-R-01", 8, "1"),
+            ("NET-04", 9, "3"),
+        ]
+    );
+    // MON-09 has no destination in the PDF: reported, never filled.
+    assert!(
+        codes(&st.reconciliation).contains(&("MISSING_ENDPOINT".into(), "MON-09".into())),
+        "{:?}",
+        codes(&st.reconciliation)
+    );
+    // A manual edit sits beside the PDF's value.
+    let st = ws.edit_sheet_value("MON-09", "to", "MON-09").unwrap();
+    let line = st
+        .sheet_lines
+        .iter()
+        .find(|l| l.cable_id == "MON-09")
+        .unwrap();
+    assert_eq!(line.to, "");
+    assert_eq!(line.edits[0].value, "MON-09");
+    // Reopened, the same PDF again: unchanged, and the saved reading is
+    // reused (same header names on line 2).
+    drop(ws);
+    let mut ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
+    let again = ws.preview_pullsheet(&pdf, None).unwrap();
+    assert!(again.unchanged && again.reused, "{again:?}");
+    // A broken PDF is refused and nothing is staged.
+    std::fs::write(&pdf, &PDF[..PDF.len() / 2]).unwrap();
+    let e = ws.preview_pullsheet(&pdf, None).unwrap_err().to_string();
+    assert!(e.contains("PDF illisible"), "{e}");
+    assert!(ws.apply_pullsheet().is_err());
 }
 
 /// Stage 9d: a title above the header, columns the names do not give, and

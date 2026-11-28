@@ -1043,6 +1043,10 @@ pub fn PullSheetReview(
             " \u{b7} {} \u{b7} feuille \u{ab} {s} \u{bb} \u{b7} {rows_word}",
             preview.encoding
         ),
+        // A PDF has no delimiter: its format alone ("PDF (texte)").
+        None if preview.delimiter.is_empty() => {
+            format!(" \u{b7} {} \u{b7} {rows_word}", preview.encoding)
+        }
         None => format!(
             " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {rows_word}",
             preview.encoding, preview.delimiter
@@ -1393,7 +1397,7 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
         view! {
             <div class="plan-bar">
                 <input class="field inv-path" type="text" data-testid="sheet-path"
-                    placeholder="Chemin absolu du fichier .csv, .xlsx, .xls ou .ods" aria-label="Chemin de la feuille de tirage"
+                    placeholder="Chemin absolu du fichier .csv, .xlsx, .xls, .ods ou .pdf" aria-label="Chemin de la feuille de tirage"
                     prop:value=move || ctl.sheet_path.get()
                     on:input=move |ev| ctl.sheet_path.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="sheet-preview"
