@@ -887,3 +887,24 @@ fn an_edited_sheet_value_shows_beside_the_sheet_value_with_revert() {
     );
     assert!(html.contains("PJ-01 \u{b7} ligne 3"), "{html}");
 }
+
+#[test]
+fn a_pdf_review_names_its_format_without_a_delimiter() {
+    let p = PullSheetPreviewDto {
+        revision: "PS-pdf1".into(),
+        encoding: "PDF (texte)".into(),
+        row_count: 5,
+        auto_mapped: true,
+        ..Default::default()
+    };
+    let html = view! { <PullSheetReview preview=p busy=Signal::stored(false)
+    on_apply=Callback::new(|_| {}) on_cancel=Callback::new(|_| {}) /> }
+    .to_html();
+    assert!(html.contains("PDF (texte)"), "{html}");
+    assert!(html.contains("5 ligne(s)"), "{html}");
+    assert!(
+        !html.contains("s\u{e9}parateur") && !html.contains("encodage"),
+        "{html}"
+    );
+    assert!(!html.contains("sheet-worksheet"), "{html}");
+}

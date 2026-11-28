@@ -17,6 +17,9 @@
 //!   `calamine`: one worksheet, each cell turned into text exactly (see
 //!   [`parse_workbook`]). Formulas are never evaluated: the value the file
 //!   saved is read. Dates and error cells are kept as written and flagged.
+//! - Text PDFs (ADR-0006, experimental) are rebuilt from character
+//!   positions by [`pdf`]: lines by baseline, columns from the header words.
+//!   Scans and password-protected files are refused.
 //! - The header is the first of the first [`HEAD_LINES`] lines whose names
 //!   map the required columns (a title above it is skipped), unless the
 //!   operator names the header line. When no line maps, [`read`] still
@@ -25,6 +28,8 @@
 //!   column is reported in [`PullSheet::ambiguous`] for confirmation.
 
 use sha2::{Digest, Sha256};
+
+pub mod pdf;
 
 /// Version of the header alias table below.
 pub const MAPPING_RULES_VERSION: &str = "PS-MAP-2026-11-25";
@@ -45,6 +50,8 @@ pub enum PullSheetError {
     TooManyRows(usize),
     /// The workbook cannot be opened or has no such worksheet.
     Workbook(String),
+    /// The PDF cannot be read as a text table (scan, password, damage).
+    Pdf(String),
 }
 
 impl std::fmt::Display for PullSheetError {
@@ -62,6 +69,7 @@ impl std::fmt::Display for PullSheetError {
                 write!(f, "trop de lignes ({n}, limite {MAX_ROWS})")
             }
             PullSheetError::Workbook(m) => write!(f, "classeur : {m}"),
+            PullSheetError::Pdf(m) => write!(f, "PDF : {m}"),
         }
     }
 }
@@ -480,12 +488,99 @@ pub fn parse(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<PullSheet,
 /// choices. Unlike [`parse`], required columns that cannot be found are
 /// not an error: the result lists them in `missing` and has no rows.
 pub fn read(bytes: &[u8], options: &ReadOptions) -> Result<PullSheet, PullSheetError> {
+    if is_pdf(bytes) {
+        return read_pdf(bytes, options);
+    }
     let source = if is_workbook(bytes) {
         workbook_source(bytes, options.sheet.as_deref())?
     } else {
         text_source(bytes)?
     };
     build(source, options)
+}
+
+/// Does this look like a PDF? (`%PDF-` within the first 1024 bytes.)
+pub fn is_pdf(bytes: &[u8]) -> bool {
+    bytes[..bytes.len().min(1024)]
+        .windows(5)
+        .any(|w| w == b"%PDF-")
+}
+
+/// A text PDF pull sheet (ADR-0006): the table rebuilt from positions,
+/// then the same header, mapping and line rules as CSV. Issues name the
+/// page; a later page that gives no cable id is noted, never merged.
+fn read_pdf(bytes: &[u8], options: &ReadOptions) -> Result<PullSheet, PullSheetError> {
+    let chars = pdf::pdf_chars(bytes)?;
+    let lines = pdf::pdf_lines(&chars);
+    if lines.len() > MAX_ROWS + 1 {
+        return Err(PullSheetError::TooManyRows(lines.len() - 1));
+    }
+    let table = pdf::pdf_table(&lines, options.header_line, options.mapping.is_none())?;
+    let source = Source {
+        revision: revision(bytes, None),
+        encoding: "PDF (texte)",
+        delimiter: None,
+        sheet: None,
+        sheets: Vec::new(),
+        records: table.records,
+        notes: table.notes,
+    };
+    let mut sheet = build(
+        source,
+        &ReadOptions {
+            sheet: None,
+            header_line: Some(table.header_line),
+            mapping: options.mapping.clone(),
+        },
+    )?;
+    let page_of = |row: usize| table.pages.get(row.wrapping_sub(1)).copied();
+    for i in &mut sheet.issues {
+        if let Some(p) = page_of(i.row)
+            && !i.message.starts_with("page ")
+        {
+            i.message = format!("page {p} : {}", i.message);
+        }
+    }
+    if sheet.missing.is_empty() {
+        // A later page whose lines never give a cable id, an origin and a
+        // destination together is not a continuation of the table (a table
+        // cut across pages in width, a notes page): its lines are left out
+        // and the page is named, never read as cables.
+        let header_page = page_of(table.header_line).unwrap_or(1);
+        let mut pages: Vec<u32> = table.pages.clone();
+        pages.dedup();
+        for p in pages.into_iter().filter(|p| *p > header_page) {
+            let on_page = |r: &SheetRow| page_of(r.row) == Some(p);
+            let complete = sheet
+                .rows
+                .iter()
+                .any(|r| on_page(r) && !r.from.is_empty() && !r.to.is_empty());
+            if complete {
+                continue;
+            }
+            let dropped: Vec<usize> = sheet
+                .rows
+                .iter()
+                .filter(|r| on_page(r))
+                .map(|r| r.row)
+                .collect();
+            sheet.rows.retain(|r| !on_page(r));
+            sheet
+                .issues
+                .retain(|i| !(dropped.contains(&i.row) || page_of(i.row) == Some(p)));
+            if let Some(first) = table.pages.iter().position(|q| *q == p) {
+                sheet.issues.push(RowIssue {
+                    row: first + 1,
+                    message: format!(
+                        "page {p} : aucune ligne avec n° de câble, origine et destination \
+                         (tableau coupé en largeur ?) : page ignorée"
+                    ),
+                });
+            }
+        }
+        sheet.issues.sort_by_key(|i| i.row);
+    }
+    Ok(sheet)
 }
 
 fn strict(sheet: PullSheet) -> Result<PullSheet, PullSheetError> {

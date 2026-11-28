@@ -1522,13 +1522,13 @@ impl ProjectWorkspace {
         self.pending_sheet = None;
         let shown = path.display().to_string();
         let is_csv = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            ["csv", "txt", "xlsx", "xlsm", "xlsb", "xls", "ods"]
+            ["csv", "txt", "xlsx", "xlsm", "xlsb", "xls", "ods", "pdf"]
                 .iter()
                 .any(|k| e.eq_ignore_ascii_case(k))
         });
         if !path.is_absolute() || !is_csv || crate::is_remote_path(path) {
             return Err(AppError::Inventory(format!(
-                "chemin refusé : indiquez le chemin absolu local d'un fichier .csv, .xlsx, .xls ou .ods ({shown})"
+                "chemin refusé : indiquez le chemin absolu local d'un fichier .csv, .xlsx, .xls, .ods ou .pdf ({shown})"
             )));
         }
         let meta = std::fs::metadata(path).map_err(|e| {
