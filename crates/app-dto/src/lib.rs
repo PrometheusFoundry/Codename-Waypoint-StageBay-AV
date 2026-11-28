@@ -759,9 +759,23 @@ pub struct SheetLinkDto {
     pub route_id: String,
 }
 
-/// A pull sheet line exactly as the sheet wrote it.
+/// A manual edit of one sheet value. `field`: description, quantity, from,
+/// to, cable_type, event, room, system or notes. `original`: the sheet's
+/// value when the edit was made (the line's own field is the sheet's
+/// value now).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetEditDto {
+    pub field: String,
+    pub value: String,
+    pub original: String,
+}
+
+/// A pull sheet line exactly as the sheet wrote it, with the operator's
+/// edits beside it (never mixed into the sheet's values).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SheetLineDto {
+    #[serde(default)]
+    pub edits: Vec<SheetEditDto>,
     pub cable_id: String,
     pub sheet_row: u32,
     pub description: String,
@@ -1028,6 +1042,9 @@ pub struct SheetReadDto {
     pub header_line: Option<u32>,
     #[serde(default)]
     pub mapping: Option<ColumnMappingDto>,
+    /// Do not reuse the reading saved with the last applied sheet.
+    #[serde(default)]
+    pub ignore_saved: bool,
 }
 
 /// One line of the sheet as read (cells shortened for display).
@@ -1063,6 +1080,10 @@ pub struct PullSheetPreviewDto {
     /// cable type and notes are kept; only the sheet values change.
     #[serde(default)]
     pub traced_changed: Vec<String>,
+    /// Manual edits whose sheet value the new sheet changes: kept, and
+    /// named here (line, field, edited value, sheet before and after).
+    #[serde(default)]
+    pub edits_affected: Vec<String>,
     /// Workbooks: the worksheet read and every worksheet of the file.
     #[serde(default)]
     pub sheet: Option<String>,
@@ -1081,4 +1102,12 @@ pub struct PullSheetPreviewDto {
     /// mapping (read it again as given) before applying.
     #[serde(default)]
     pub ambiguous: Vec<String>,
+    /// The worksheet, header line and columns of the last applied sheet
+    /// were reused (same header names).
+    #[serde(default)]
+    pub reused: bool,
+    /// Why the saved reading was or was not reused (`None`: no saved one,
+    /// or the operator chose the reading).
+    #[serde(default)]
+    pub reading_note: Option<String>,
 }

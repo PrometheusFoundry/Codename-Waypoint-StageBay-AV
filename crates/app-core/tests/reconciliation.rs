@@ -479,6 +479,7 @@ fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
             cable_type: Some(3),
             ..Default::default()
         }),
+        ..Default::default()
     };
     let pre = ws.preview_pullsheet_with(&sheet, &read).unwrap();
     assert!(pre.missing.is_empty() && !pre.auto_mapped);
@@ -517,4 +518,210 @@ fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
     let st = ws.apply_pullsheet().unwrap();
     let ids: Vec<_> = st.sheet_lines.iter().map(|l| l.cable_id.as_str()).collect();
     assert_eq!(ids, ["C-1", "C-2"]);
+}
+
+/// Stage 9e: the reading of the applied sheet (header line, columns) is
+/// saved with the project and offered again for the same header only.
+#[test]
+fn the_reading_of_the_applied_sheet_is_reused_for_the_same_header() {
+    use cablepath_app_dto::{ColumnMappingDto, SheetReadDto};
+    let root = tmp("reading");
+    let mut ws = project(&root);
+    let sheet = root.join("originals/pull.csv");
+    std::fs::write(
+        &sheet,
+        "Gala 2026;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\n",
+    )
+    .unwrap();
+    let mapped = SheetReadDto {
+        header_line: Some(2),
+        mapping: Some(ColumnMappingDto {
+            cable_id: 0,
+            from: 1,
+            to: 2,
+            cable_type: Some(3),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let pre = ws.preview_pullsheet_with(&sheet, &mapped).unwrap();
+    assert!(!pre.reused && pre.reading_note.is_none());
+    ws.apply_pullsheet().unwrap();
+    // Reopened, the next revision of the same template: read the same way.
+    drop(ws);
+    let mut ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
+    std::fs::write(
+        &sheet,
+        "Gala 2026 rév. 2;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
+    )
+    .unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert!(pre.reused, "{pre:?}");
+    assert!(pre.missing.is_empty() && pre.ambiguous.is_empty());
+    assert_eq!(pre.header_line, 2);
+    assert_eq!(pre.added, ["X-2"]);
+    let note = pre.reading_note.clone().unwrap();
+    assert!(
+        note.contains("reprise") && note.contains("choisies à la main"),
+        "{note}"
+    );
+    let st = ws.apply_pullsheet().unwrap();
+    assert_eq!(st.sheet_lines.len(), 2);
+    // Still "chosen by hand" after applying the reused reading.
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert!(pre.reused && pre.unchanged);
+    assert!(pre.reading_note.unwrap().contains("à la main"));
+    // The operator can ask for detection: nothing reused.
+    let fresh = ws
+        .preview_pullsheet_with(
+            &sheet,
+            &SheetReadDto {
+                ignore_saved: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(!fresh.reused && fresh.reading_note.is_none());
+    assert_eq!(fresh.missing.len(), 3);
+    // Another header: not reused, said so, columns detected again.
+    std::fs::write(&sheet, "Câble;De;À\nX-1;RACK-01;PJ-01\n").unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert!(!pre.reused);
+    assert!(pre.reading_note.unwrap().contains("non reprise"));
+    assert!(pre.auto_mapped && pre.missing.is_empty());
+    assert_eq!(pre.header_line, 1);
+}
+
+/// Stage 9f: an edited value sits beside the sheet's value, the checks
+/// read the edit, and a sheet update keeps it and says what changed.
+#[test]
+fn a_manual_edit_is_kept_beside_the_sheet_value_and_survives_an_update() {
+    let root = tmp("edits");
+    let mut ws = project(&root);
+    let sheet = root.join("originals/pull.csv");
+    std::fs::write(&sheet, SHEET).unwrap();
+    ws.preview_pullsheet(&sheet, None).unwrap();
+    ws.apply_pullsheet().unwrap();
+    let st = ws
+        .trace_planned("PJ-01", &[snap(&ws, "RACK-01"), snap(&ws, "PJ-01")])
+        .unwrap();
+    let got = codes(&st.reconciliation);
+    assert!(got.contains(&("QUANTITY_MISMATCH".into(), "PJ-01".into())));
+    assert!(got.contains(&("MISSING_ENDPOINT".into(), "MON-09".into())));
+    // Edits: the checks read them; the sheet's values stay as written.
+    ws.edit_sheet_value("PJ-01", "quantity", "1").unwrap();
+    let st = ws.edit_sheet_value("MON-09", "to", " MON-09 ").unwrap();
+    let got = codes(&st.reconciliation);
+    assert!(
+        !got.contains(&("QUANTITY_MISMATCH".into(), "PJ-01".into())),
+        "{got:?}"
+    );
+    assert!(
+        !got.contains(&("MISSING_ENDPOINT".into(), "MON-09".into())),
+        "{got:?}"
+    );
+    let mon = st
+        .sheet_lines
+        .iter()
+        .find(|l| l.cable_id == "MON-09")
+        .unwrap();
+    assert_eq!(mon.to, "");
+    assert_eq!(mon.edits.len(), 1);
+    assert_eq!(
+        (mon.edits[0].field.as_str(), mon.edits[0].value.as_str()),
+        ("to", "MON-09")
+    );
+    // The cable list shows the edited destination.
+    let row = st
+        .cable_list
+        .routes
+        .iter()
+        .find(|r| r.route_id == "MON-09")
+        .unwrap();
+    assert_eq!(row.to.as_deref(), Some("MON-09"));
+    // Refused: unknown field or line, the id or length, nothing to change,
+    // nothing to revert.
+    for (id, field, value) in [
+        ("PJ-01", "length", "9"),
+        ("PJ-01", "cable_id", "X"),
+        ("NOPE", "to", "X"),
+        ("SPK-L-01", "room", "517A"),
+    ] {
+        assert!(
+            ws.edit_sheet_value(id, field, value).is_err(),
+            "{id} {field}"
+        );
+    }
+    let e = ws
+        .revert_sheet_value("SPK-L-01", "room")
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("aucune modification"), "{e}");
+    // A sheet update that changes the edited quantity: named in the
+    // preview, the edit is kept.
+    std::fs::write(
+        &sheet,
+        SHEET.replace("PJ-01;Projecteur;2;", "PJ-01;Projecteur;4;"),
+    )
+    .unwrap();
+    let pre = ws.preview_pullsheet(&sheet, None).unwrap();
+    assert_eq!(pre.edits_affected.len(), 1, "{:?}", pre.edits_affected);
+    assert!(
+        pre.edits_affected[0].contains("PJ-01 · quantité"),
+        "{:?}",
+        pre.edits_affected
+    );
+    assert!(pre.edits_affected[0].contains("de « 2 » à « 4 »"));
+    let st = ws.apply_pullsheet().unwrap();
+    let pj = st
+        .sheet_lines
+        .iter()
+        .find(|l| l.cable_id == "PJ-01")
+        .unwrap();
+    assert_eq!(pj.quantity, "4");
+    assert_eq!(pj.edits[0].value, "1");
+    assert_eq!(pj.edits[0].original, "2");
+    assert!(!codes(&st.reconciliation).contains(&("QUANTITY_MISMATCH".into(), "PJ-01".into())));
+    // Editing back to the sheet's value removes the edit; revert too.
+    let st = ws.edit_sheet_value("PJ-01", "quantity", "4").unwrap();
+    let pj = st
+        .sheet_lines
+        .iter()
+        .find(|l| l.cable_id == "PJ-01")
+        .unwrap();
+    assert!(pj.edits.is_empty());
+    assert!(codes(&st.reconciliation).contains(&("QUANTITY_MISMATCH".into(), "PJ-01".into())));
+    ws.revert_sheet_value("MON-09", "to").unwrap();
+    ws.edit_sheet_value("SPK-L-01", "notes", "côté jardin")
+        .unwrap();
+    // Reopened: the edit is there; the history has every change.
+    drop(ws);
+    let ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
+    let st = ws.state().unwrap();
+    let spk = st
+        .sheet_lines
+        .iter()
+        .find(|l| l.cable_id == "SPK-L-01")
+        .unwrap();
+    assert_eq!(spk.notes, "gauche");
+    assert_eq!(spk.edits[0].value, "côté jardin");
+    drop(ws);
+    let store = cablepath_project_store::ProjectStore::open(&root.join("P.cablepath")).unwrap();
+    let h: Vec<_> = store
+        .sheet_edit_history()
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.cable_id, e.field, e.value))
+        .collect();
+    let s = |v: &str| v.to_string();
+    assert_eq!(
+        h,
+        [
+            (s("PJ-01"), s("quantity"), Some(s("1"))),
+            (s("MON-09"), s("to"), Some(s("MON-09"))),
+            (s("PJ-01"), s("quantity"), None),
+            (s("MON-09"), s("to"), None),
+            (s("SPK-L-01"), s("notes"), Some(s("côté jardin"))),
+        ]
+    );
 }

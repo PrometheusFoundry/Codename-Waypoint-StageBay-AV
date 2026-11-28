@@ -35,6 +35,8 @@ pub struct ProjectCtl {
     /// (sheet line id, route id).
     pub on_link: Callback<(String, String)>,
     pub on_unlink: Callback<(String, String)>,
+    /// (sheet line id, field, value): edit; value `None` reverts.
+    pub on_sheet_edit: Callback<(String, String, Option<String>)>,
     /// (route id, notes), saved on blur or Enter.
     pub on_set_notes: Callback<(String, String)>,
     pub slack: RwSignal<Vec<SlackPolicyDto>>,
@@ -109,6 +111,7 @@ impl ProjectCtl {
             error: RwSignal::new(None),
             on_remove_route: Callback::new(|_: String| {}),
             on_link: Callback::new(|_: (String, String)| {}),
+            on_sheet_edit: Callback::new(|_: (String, String, Option<String>)| {}),
             on_unlink: Callback::new(|_: (String, String)| {}),
             on_set_notes: Callback::new(|_: (String, String)| {}),
             slack: RwSignal::new(Vec::new()),
@@ -1107,7 +1110,7 @@ pub fn PullSheetReview(
                             read(SheetReadDto {
                                 sheet: sheet.clone(),
                                 header_line: Some(n),
-                                mapping: None,
+                                ..Default::default()
                             });
                         }
                     }>
@@ -1184,6 +1187,7 @@ pub fn PullSheetReview(
                 sheet: sheet.clone(),
                 header_line: (header_line > 0).then_some(header_line),
                 mapping: Some(m),
+                ..Default::default()
             });
         }
     };
@@ -1201,11 +1205,41 @@ pub fn PullSheetReview(
         view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes non reconnues : choisissez-les ci-dessous"</span> }.into_any()
     } else if needs_confirm {
         view! { <span class="chip warn mini" data-testid="sheet-auto">"colonnes reconnues automatiquement, \u{e0} confirmer"</span> }.into_any()
+    } else if preview.reused {
+        view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes de la feuille appliqu\u{e9}e"</span> }.into_any()
     } else if preview.auto_mapped {
         view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes reconnues automatiquement"</span> }.into_any()
     } else {
         view! { <span class="chip ok mini" data-testid="sheet-auto">"colonnes choisies \u{e0} la main"</span> }.into_any()
     };
+    // The last applied sheet's reading: reused (same header names) or not.
+    let redetect_sheet = preview.sheet.clone();
+    let reading = preview.reading_note.clone().map(|n| {
+        let reused = preview.reused;
+        let class = if reused {
+            "chip ok mini"
+        } else {
+            "chip warn mini"
+        };
+        let again = reused.then(|| {
+            let sheet = redetect_sheet.clone();
+            view! {
+                <button type="button" class="btn small" data-testid="sheet-redetect"
+                    disabled=move || busy.get()
+                    on:click=move |_| read(SheetReadDto {
+                        sheet: sheet.clone(),
+                        ignore_saved: true,
+                        ..Default::default()
+                    })>"D\u{e9}tecter \u{e0} nouveau"</button>
+            }
+        });
+        view! {
+            <div class="plan-bar small" data-testid="sheet-reading">
+                <span class=class>{n}</span>
+                {again}
+            </div>
+        }
+    });
     let note = |title: String, items: Vec<String>, id: &'static str| {
         (!items.is_empty()).then(|| {
             let items = items
@@ -1229,6 +1263,11 @@ pub fn PullSheetReview(
         "Plusieurs colonnes possibles : v\u{e9}rifiez puis confirmez".to_string(),
         preview.ambiguous.clone(),
         "sheet-ambiguous",
+    );
+    let edits_note = note(
+        "Modifications \u{e0} la main conserv\u{e9}es, la feuille change sous elles".to_string(),
+        preview.edits_affected.clone(),
+        "sheet-edits-affected",
     );
     let issues = (!preview.issues.is_empty()).then(|| {
         let n = preview.issues.len();
@@ -1302,6 +1341,7 @@ pub fn PullSheetReview(
             </p>
             {worksheets}
             {header_pick}
+            {reading}
             {auto}
             {unchanged}
             {missing_note}
@@ -1318,6 +1358,7 @@ pub fn PullSheetReview(
             </div>
             {issues}
             {added}{changed}{removed}{traced_changed}{kept}
+            {edits_note}
             <p class="muted small" data-testid="sheet-blocked">{why_blocked}</p>
             <div class="plan-bar">
                 <button type="button" class="btn primary" data-testid="sheet-apply"

@@ -687,3 +687,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .chip-x:disabled{cursor:default;opacity:.3}
 .rd-link-add{display:flex;gap:.35rem}
 .rd-link-add select{flex:1 1 auto;min-width:0}
+/* Sheet values edited by hand (stage 9f): the edit beside the sheet's value. */
+.rd-sheet dd.rd-edited { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rd-sheet-edit { margin-top: var(--s2); flex-wrap: wrap; }
+.rd-sheet-edit .field { width: auto; min-width: 9rem; }
+.rd-sheet-edit .rd-sheet-input { flex: 1; min-width: 10rem; }

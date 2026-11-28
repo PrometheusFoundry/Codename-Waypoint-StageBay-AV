@@ -393,6 +393,27 @@ fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.undo_last())
 }
 
+/// Edit one sheet value (kept beside the sheet's own value).
+#[tauri::command]
+fn ws_edit_sheet_value(
+    cable_id: String,
+    field: String,
+    value: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.edit_sheet_value(&cable_id, &field, &value))
+}
+
+/// Remove an edit: back to the sheet's value.
+#[tauri::command]
+fn ws_revert_sheet_value(
+    cable_id: String,
+    field: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.revert_sheet_value(&cable_id, &field))
+}
+
 #[tauri::command]
 fn ws_link_route(
     cable_id: String,
@@ -568,12 +589,14 @@ fn ws_preview_pullsheet(
     mapping: Option<ColumnMappingDto>,
     sheet: Option<String>,
     header_line: Option<u32>,
+    ignore_saved: Option<bool>,
     ws: State<'_, Workspace>,
 ) -> Result<PullSheetPreviewDto, AppError> {
     let read = SheetReadDto {
         sheet,
         header_line,
         mapping,
+        ignore_saved: ignore_saved.unwrap_or(false),
     };
     with_ws(&ws, |w| {
         w.preview_pullsheet_with(Path::new(path.trim()), &read)
@@ -652,6 +675,8 @@ pub fn run() {
             ws_remove_route,
             ws_link_route,
             ws_unlink_route,
+            ws_edit_sheet_value,
+            ws_revert_sheet_value,
             ws_set_cable_type,
             ws_set_notes,
             ws_preview_inventory,

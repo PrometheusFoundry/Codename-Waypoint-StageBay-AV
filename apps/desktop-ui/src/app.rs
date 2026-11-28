@@ -948,6 +948,21 @@ pub fn App() -> impl IntoView {
                 true,
             )
         }),
+        on_sheet_edit: Callback::new(
+            move |(cable, field, value): (String, String, Option<String>)| {
+                let cmd = if value.is_some() {
+                    "ws_edit_sheet_value"
+                } else {
+                    "ws_revert_sheet_value"
+                };
+                invoke_ws(
+                    cmd,
+                    crate::api::ws_sheet_edit_args(&cable, &field, value.as_deref()),
+                    ws_error,
+                    true,
+                )
+            },
+        ),
         on_unlink: Callback::new(move |(cable, route): (String, String)| {
             invoke_ws(
                 "ws_unlink_route",

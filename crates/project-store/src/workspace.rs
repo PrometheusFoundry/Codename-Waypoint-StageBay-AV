@@ -110,6 +110,49 @@ pub struct SheetLinkRecord {
     pub route_id: String,
 }
 
+/// How the applied pull sheet was read (migration 11). Columns are 0-based;
+/// `columns` follows the pull sheet's field order: cable id, from, to (all
+/// three set), then cable type, length, notes, description, quantity,
+/// event, room, system.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SheetReadingRecord {
+    pub worksheet: Option<String>,
+    /// 1-based line (worksheet row) of the header.
+    pub header_line: u32,
+    /// The header names as read, to recognise the same template.
+    pub headers: Vec<String>,
+    /// Columns chosen by the operator (else found from the names).
+    pub manual: bool,
+    pub columns: [Option<u32>; 11],
+}
+
+/// A manual edit of one sheet value (migration 12). The sheet's own value
+/// stays in [`PlannedRecord`]; `original` is the sheet value when the edit
+/// was made. Fields: description, quantity, from, to, cable_type, event,
+/// room, system, notes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetEditRecord {
+    pub cable_id: String,
+    pub field: String,
+    pub value: String,
+    pub original: String,
+}
+
+/// One entry of the append-only edit history: `value: None` is an edit
+/// removed (back to the sheet's value).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetEditHistoryRecord {
+    pub cable_id: String,
+    pub field: String,
+    pub value: Option<String>,
+    pub original: String,
+    pub recorded_at: String,
+}
+
+/// Separator of the stored header names (a control character that cleaned
+/// cells never contain).
+const HEADER_SEP: char = '\u{1f}';
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceRecord {
     pub drawing_source_id: Option<String>,
@@ -128,6 +171,10 @@ pub struct WorkspaceRecord {
     pub cable_types: Vec<CableTypeRecord>,
     /// Next `CT-nnn` number; never goes down.
     pub next_type_number: u32,
+    /// How the applied sheet was read (`None` before any sheet).
+    pub sheet_reading: Option<SheetReadingRecord>,
+    /// Manual edits of sheet values, in the order they were made.
+    pub sheet_edits: Vec<SheetEditRecord>,
 }
 
 impl Default for WorkspaceRecord {
@@ -145,6 +192,8 @@ impl Default for WorkspaceRecord {
             next_run_number: 1,
             cable_types: Vec::new(),
             next_type_number: 1,
+            sheet_reading: None,
+            sheet_edits: Vec::new(),
         }
     }
 }
@@ -188,6 +237,7 @@ impl ProjectStore {
     /// Replace the whole workspace in one transaction (all or nothing).
     pub fn save_workspace(&mut self, w: &WorkspaceRecord) -> Result<(), StoreError> {
         let before = self.load_slack()?;
+        let edits_before = self.load_sheet_edits()?;
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE workspace SET drawing_source_id = ?1, inventory_source_id = ?2,
@@ -289,6 +339,76 @@ impl ProjectStore {
                     p.event,
                     p.room,
                     p.system
+                ],
+            )?;
+        }
+        // Edit history: each edit made, changed or removed since the last
+        // save, appended (the history table refuses updates and deletes).
+        let key = |e: &SheetEditRecord| (e.cable_id.clone(), e.field.clone());
+        for e in &w.sheet_edits {
+            if !edits_before
+                .iter()
+                .any(|b| key(b) == key(e) && b.value == e.value && b.original == e.original)
+            {
+                tx.execute(
+                    "INSERT INTO sheet_edit_history (cable_id, field, value, original)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![e.cable_id, e.field, e.value, e.original],
+                )?;
+            }
+        }
+        for b in &edits_before {
+            if !w.sheet_edits.iter().any(|e| key(e) == key(b)) {
+                tx.execute(
+                    "INSERT INTO sheet_edit_history (cable_id, field, value, original)
+                     VALUES (?1, ?2, NULL, ?3)",
+                    params![b.cable_id, b.field, b.original],
+                )?;
+            }
+        }
+        tx.execute("DELETE FROM sheet_edits", [])?;
+        for (pos, e) in w.sheet_edits.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO sheet_edits (position, cable_id, field, value, original)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![pos as i64, e.cable_id, e.field, e.value, e.original],
+            )?;
+        }
+        tx.execute("DELETE FROM sheet_reading", [])?;
+        if let Some(r) = &w.sheet_reading {
+            let c = &r.columns;
+            let (Some(cable_id), Some(from), Some(to)) = (c[0], c[1], c[2]) else {
+                return Err(StoreError::Corrupt(
+                    "lecture de feuille sans colonnes n° de câble, origine et destination".into(),
+                ));
+            };
+            let headers: String = r
+                .headers
+                .iter()
+                .map(|h| h.replace(HEADER_SEP, " "))
+                .collect::<Vec<_>>()
+                .join(&HEADER_SEP.to_string());
+            tx.execute(
+                "INSERT INTO sheet_reading (id, worksheet, header_line, headers, manual,
+                    cable_id, from_col, to_col, cable_type, length, notes, description,
+                    quantity, event, room, system)
+                 VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                params![
+                    r.worksheet,
+                    r.header_line.max(1),
+                    headers,
+                    r.manual as i64,
+                    cable_id,
+                    from,
+                    to,
+                    c[3],
+                    c[4],
+                    c[5],
+                    c[6],
+                    c[7],
+                    c[8],
+                    c[9],
+                    c[10]
                 ],
             )?;
         }
@@ -488,7 +608,51 @@ impl ProjectStore {
             next_run_number,
             cable_types,
             next_type_number,
+            sheet_reading: self.load_sheet_reading()?,
+            sheet_edits: self.load_sheet_edits()?,
         })
+    }
+
+    fn load_sheet_edits(&self) -> Result<Vec<SheetEditRecord>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT cable_id, field, value, original FROM sheet_edits ORDER BY position",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(SheetEditRecord {
+                cable_id: row.get(0)?,
+                field: row.get(1)?,
+                value: row.get(2)?,
+                original: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn load_sheet_reading(&self) -> Result<Option<SheetReadingRecord>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT worksheet, header_line, headers, manual, cable_id, from_col, to_col,
+                    cable_type, length, notes, description, quantity, event, room, system
+             FROM sheet_reading WHERE id = 1",
+        )?;
+        let mut rows = stmt.query_map([], |row| {
+            let headers: String = row.get(2)?;
+            let mut columns = [None; 11];
+            for (k, c) in columns.iter_mut().enumerate() {
+                *c = row.get::<_, Option<u32>>(4 + k)?;
+            }
+            Ok(SheetReadingRecord {
+                worksheet: row.get(0)?,
+                header_line: row.get(1)?,
+                headers: if headers.is_empty() {
+                    Vec::new()
+                } else {
+                    headers.split(HEADER_SEP).map(str::to_string).collect()
+                },
+                manual: row.get::<_, i64>(3)? != 0,
+                columns,
+            })
+        })?;
+        Ok(rows.next().transpose()?)
     }
 
     fn load_links(&self) -> Result<Vec<SheetLinkRecord>, StoreError> {
@@ -550,6 +714,24 @@ impl ProjectStore {
     }
 
     /// Number of cable type history rows (audit; for tests and display).
+    /// Every manual edit of a sheet value, oldest first (append-only).
+    pub fn sheet_edit_history(&self) -> Result<Vec<SheetEditHistoryRecord>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT cable_id, field, value, original, recorded_at
+             FROM sheet_edit_history ORDER BY seq",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(SheetEditHistoryRecord {
+                cable_id: row.get(0)?,
+                field: row.get(1)?,
+                value: row.get(2)?,
+                original: row.get(3)?,
+                recorded_at: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     pub fn cable_type_history_len(&self) -> Result<i64, StoreError> {
         Ok(self
             .conn

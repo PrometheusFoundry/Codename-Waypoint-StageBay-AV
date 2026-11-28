@@ -17,7 +17,7 @@ use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, 
 use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
-    SheetLineDto, SheetLinkDto,
+    SheetEditDto, SheetLineDto, SheetLinkDto,
 };
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
@@ -34,8 +34,8 @@ use cablepath_domain::{
 };
 use cablepath_export::ExportMeta;
 use cablepath_project_store::{
-    PlannedRecord, ProjectStore, SharedRunRecord, SheetLinkRecord, SlackRecord, SourceCheck,
-    SourcePolicy, TracedRecord, WorkspaceRecord,
+    PlannedRecord, ProjectStore, SharedRunRecord, SheetEditRecord, SheetLinkRecord,
+    SheetReadingRecord, SlackRecord, SourceCheck, SourcePolicy, TracedRecord, WorkspaceRecord,
 };
 use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet, ReadOptions};
 use std::path::{Path, PathBuf};
@@ -51,6 +51,8 @@ struct PendingSheet {
     path: PathBuf,
     /// Worksheet, header line and mapping read (applied the same way).
     options: ReadOptions,
+    /// Columns chosen by the operator (now or for the reused reading).
+    manual: bool,
     sheet: PullSheet,
 }
 
@@ -72,6 +74,10 @@ pub struct ProjectWorkspace {
     planned: Vec<PlannedRecord>,
     /// Sheet line ↔ route links (spec §9), in the order they were made.
     links: Vec<SheetLinkRecord>,
+    /// How the applied sheet was read; offered again for the same header.
+    sheet_reading: Option<SheetReadingRecord>,
+    /// Manual edits of sheet values (kept apart; a sheet update keeps them).
+    sheet_edits: Vec<SheetEditRecord>,
     plan: Option<PlanSession>,
     unrestored: Vec<(TracedRecord, String)>,
     /// Shared runs (saved once, used by several cables). The open plan
@@ -187,6 +193,28 @@ fn mapping_dto(m: &ColumnMapping) -> ColumnMappingDto {
     }
 }
 
+/// Columns in the stored order (see [`SheetReadingRecord`]).
+fn cols_from_mapping(m: &ColumnMapping) -> [Option<u32>; 11] {
+    m.fields().map(|(_, c)| c.map(|c| c as u32))
+}
+
+fn mapping_from_cols(c: &[Option<u32>; 11]) -> Option<ColumnMapping> {
+    let u = |i: Option<u32>| i.map(|i| i as usize);
+    Some(ColumnMapping {
+        cable_id: c[0]? as usize,
+        from: c[1]? as usize,
+        to: c[2]? as usize,
+        cable_type: u(c[3]),
+        length: u(c[4]),
+        notes: u(c[5]),
+        description: u(c[6]),
+        quantity: u(c[7]),
+        event: u(c[8]),
+        room: u(c[9]),
+        system: u(c[10]),
+    })
+}
+
 fn mapping_from_dto(m: &ColumnMappingDto) -> ColumnMapping {
     let u = |i: u32| i as usize;
     ColumnMapping {
@@ -228,6 +256,8 @@ impl ProjectWorkspace {
             slack: SlackSettings::new(),
             planned: Vec::new(),
             links: Vec::new(),
+            sheet_reading: None,
+            sheet_edits: Vec::new(),
             plan: None,
             unrestored: Vec::new(),
             runs: Vec::new(),
@@ -260,6 +290,8 @@ impl ProjectWorkspace {
         ws.next_run_number = saved.next_run_number.max(1);
         ws.planned = saved.planned.clone();
         ws.links = saved.links.clone();
+        ws.sheet_reading = saved.sheet_reading.clone();
+        ws.sheet_edits = saved.sheet_edits.clone();
         ws.pullsheet_source_id = saved.pullsheet_source_id.clone();
         ws.inventory_source_id = saved.inventory_source_id.clone();
         if let Some(id) = &saved.inventory_source_id {
@@ -352,6 +384,8 @@ impl ProjectWorkspace {
             next_type_number: self.library.next_number(),
             planned: self.planned.clone(),
             links: self.links.clone(),
+            sheet_reading: self.sheet_reading.clone(),
+            sheet_edits: self.sheet_edits.clone(),
             slack: self
                 .slack
                 .iter()
@@ -430,7 +464,7 @@ impl ProjectWorkspace {
                 ),
             )
         };
-        for p in &self.planned {
+        for p in &self.effective_planned() {
             // Each linked route once, under the first line that links it.
             let mut linked = false;
             for l in self.links.iter().filter(|l| l.cable_id == p.cable_id) {
@@ -543,7 +577,11 @@ impl ProjectWorkspace {
             library: self
                 .library
                 .dtos(self.inventory.applied(), &self.route_types()),
-            sheet_lines: self.planned.iter().map(sheet_line).collect(),
+            sheet_lines: self
+                .planned
+                .iter()
+                .map(|p| sheet_line(p, &self.sheet_edits))
+                .collect(),
             sheet_links: self
                 .links
                 .iter()
@@ -593,7 +631,7 @@ impl ProjectWorkspace {
                 }),
         );
         crate::reconcile::reconcile(
-            &self.planned,
+            &self.effective_planned(),
             &routes,
             &self.links,
             self.pullsheet_source_id.is_some(),
@@ -761,10 +799,9 @@ impl ProjectWorkspace {
         picks: &[String],
     ) -> Result<WorkspaceStateDto, AppError> {
         let p = self
-            .planned
-            .iter()
+            .effective_planned()
+            .into_iter()
             .find(|p| p.cable_id == cable_id)
-            .cloned()
             .ok_or_else(|| AppError::UnknownRoute(cable_id.to_string()))?;
         if self.unrestored.iter().any(|(r, _)| r.route_id == cable_id) {
             return Err(AppError::Plan(format!(
@@ -826,6 +863,95 @@ impl ProjectWorkspace {
                 route_id: route_id.to_string(),
             });
         }
+    }
+
+    /// The sheet lines with the operator's edits applied: what tracing,
+    /// the cable list and reconciliation read. The sheet's own values stay
+    /// untouched in `planned`.
+    fn effective_planned(&self) -> Vec<PlannedRecord> {
+        let mut out = self.planned.clone();
+        for e in &self.sheet_edits {
+            if let Some(p) = out.iter_mut().find(|p| p.cable_id == e.cable_id)
+                && let Some(v) = sheet_field_mut(p, &e.field)
+            {
+                *v = e.value.clone();
+            }
+        }
+        out
+    }
+
+    /// Edit one value of a sheet line (spec §9: original and edited values
+    /// stay apart). The sheet's value is kept; the edit is saved beside it
+    /// and recorded in the edit history. Editing back to the sheet's value
+    /// removes the edit. The cable id and the sheet's length (evidence
+    /// only) cannot be edited.
+    pub fn edit_sheet_value(
+        &mut self,
+        cable_id: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let label = sheet_field_label(field).ok_or_else(|| {
+            AppError::Plan(format!("champ « {field} » non modifiable sur la feuille"))
+        })?;
+        let mut line = self
+            .planned
+            .iter()
+            .find(|p| p.cable_id == cable_id)
+            .cloned()
+            .ok_or_else(|| AppError::Plan(format!("ligne {cable_id} absente de la feuille")))?;
+        let value = value.trim().to_string();
+        let original = sheet_field_mut(&mut line, field)
+            .map(|v| v.clone())
+            .unwrap_or_default();
+        let at = self
+            .sheet_edits
+            .iter()
+            .position(|e| e.cable_id == cable_id && e.field == field);
+        match at {
+            _ if value == original && at.is_none() => {
+                return Err(AppError::Plan(format!(
+                    "{cable_id} · {label} : valeur identique à la feuille, rien à modifier"
+                )));
+            }
+            Some(i) if value == original => {
+                self.sheet_edits.remove(i);
+            }
+            Some(i) => {
+                self.sheet_edits[i].value = value;
+                self.sheet_edits[i].original = original;
+            }
+            None => self.sheet_edits.push(SheetEditRecord {
+                cable_id: cable_id.to_string(),
+                field: field.to_string(),
+                value,
+                original,
+            }),
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Remove an edit: the value is the sheet's again (recorded in the
+    /// edit history).
+    pub fn revert_sheet_value(
+        &mut self,
+        cable_id: &str,
+        field: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let i = self
+            .sheet_edits
+            .iter()
+            .position(|e| e.cable_id == cable_id && e.field == field)
+            .ok_or_else(|| {
+                AppError::Plan(format!(
+                    "{cable_id} · {} : aucune modification à annuler",
+                    sheet_field_label(field).unwrap_or(field)
+                ))
+            })?;
+        self.sheet_edits.remove(i);
+        self.commit()?;
+        self.state()
     }
 
     /// Link a pull sheet line to a route (spec §9: one line may have
@@ -1378,6 +1504,7 @@ impl ProjectWorkspace {
                 sheet: worksheet.map(str::to_string),
                 header_line: None,
                 mapping: mapping.cloned(),
+                ..Default::default()
             },
         )
     }
@@ -1420,7 +1547,51 @@ impl ProjectWorkspace {
             header_line: read.header_line.map(|l| l as usize),
             mapping: read.mapping.as_ref().map(mapping_from_dto),
         };
-        let sheet = read_sheet(&bytes, &options)?;
+        // The last applied sheet's reading, offered again only when the
+        // operator chose nothing and the header line reads the same names.
+        let saved = self
+            .sheet_reading
+            .as_ref()
+            .filter(|_| read.header_line.is_none() && read.mapping.is_none() && !read.ignore_saved);
+        let mut reading_note = None;
+        let mut reused = false;
+        let mut manual = None;
+        let reused_sheet = saved.and_then(|r| {
+            let mapping = mapping_from_cols(&r.columns)?;
+            let opts = ReadOptions {
+                sheet: read.sheet.clone().or_else(|| r.worksheet.clone()),
+                header_line: Some(r.header_line as usize),
+                mapping: Some(mapping),
+            };
+            match cablepath_pullsheet::read(&bytes, &opts) {
+                Ok(s) if s.headers == r.headers => Some(s),
+                _ => None,
+            }
+        });
+        let sheet = match (saved, reused_sheet) {
+            (Some(r), Some(s)) => {
+                reused = true;
+                manual = Some(r.manual);
+                reading_note = Some(format!(
+                    "lecture de la feuille appliquée reprise : en-tête ligne {}, colonnes {} (mêmes noms de colonnes)",
+                    r.header_line,
+                    if r.manual {
+                        "choisies à la main"
+                    } else {
+                        "reconnues"
+                    }
+                ));
+                s
+            }
+            (Some(r), None) => {
+                reading_note = Some(format!(
+                    "lecture de la feuille appliquée non reprise : l'en-tête ligne {} n'a plus les mêmes noms ; colonnes détectées à nouveau",
+                    r.header_line
+                ));
+                read_sheet(&bytes, &options)?
+            }
+            (None, _) => read_sheet(&bytes, &options)?,
+        };
         let current: Vec<cablepath_pullsheet::SheetRow> = self
             .planned
             .iter()
@@ -1475,6 +1646,28 @@ impl ProjectWorkspace {
                         .any(|l| &l.route_id == id && in_sheet(&l.cable_id))
             })
             .collect();
+        let edits_affected: Vec<String> = self
+            .sheet_edits
+            .iter()
+            .filter_map(|e| {
+                let mut new = sheet
+                    .rows
+                    .iter()
+                    .find(|r| r.cable_id == e.cable_id)
+                    .map(planned_from_row)?;
+                let now = sheet_field_mut(&mut new, &e.field)?.clone();
+                (now != e.original).then(|| {
+                    format!(
+                        "{} · {} : modifié à la main en « {} » ; la feuille passe de « {} » à « {} » (la modification est conservée)",
+                        e.cable_id,
+                        sheet_field_label(&e.field).unwrap_or(&e.field),
+                        e.value,
+                        e.original,
+                        now
+                    )
+                })
+            })
+            .collect();
         let dto = PullSheetPreviewDto {
             revision: sheet.revision.clone(),
             encoding: sheet.encoding.to_string(),
@@ -1496,6 +1689,8 @@ impl ProjectWorkspace {
                 .collect(),
             missing: sheet.missing.clone(),
             ambiguous: sheet.ambiguous.clone(),
+            reused,
+            reading_note,
             headers: sheet.headers.clone(),
             mapping: mapping_dto(&sheet.mapping),
             auto_mapped: sheet.auto_mapped,
@@ -1523,6 +1718,7 @@ impl ProjectWorkspace {
             traced_not_in_sheet,
             unchanged: changes.is_empty(),
             traced_changed,
+            edits_affected,
         };
         if sheet.missing.is_empty() {
             // Applied exactly as previewed: same worksheet, header line and
@@ -1534,6 +1730,7 @@ impl ProjectWorkspace {
                     header_line: Some(sheet.header_line),
                     mapping: Some(sheet.mapping.clone()),
                 },
+                manual: manual.unwrap_or(!sheet.auto_mapped),
                 sheet,
             });
         }
@@ -1562,30 +1759,22 @@ impl ProjectWorkspace {
             .register_source(&pending.path, SourcePolicy::Copy)?;
         let (_, bytes) = read_registered(&self.store, &reg.source.id)?;
         let sheet = read_sheet(&bytes, &pending.options)?;
+        let reading = SheetReadingRecord {
+            worksheet: sheet.sheet.clone(),
+            header_line: sheet.header_line as u32,
+            headers: sheet.headers.clone(),
+            manual: pending.manual,
+            columns: cols_from_mapping(&sheet.mapping),
+        };
         if sheet.revision != pending.sheet.revision {
             return Err(AppError::Inventory(
                 "le fichier a changé entre l'aperçu et l'application ; prévisualisez-le à nouveau"
                     .into(),
             ));
         }
-        self.planned = sheet
-            .rows
-            .iter()
-            .map(|r| PlannedRecord {
-                cable_id: r.cable_id.clone(),
-                from: r.from.clone(),
-                to: r.to.clone(),
-                cable_type: r.cable_type.clone(),
-                length_raw: r.length_raw.clone(),
-                notes: r.notes.clone(),
-                sheet_row: r.row as i64,
-                description: r.description.clone(),
-                quantity_raw: r.quantity_raw.clone(),
-                event: r.event.clone(),
-                room: r.room.clone(),
-                system: r.system.clone(),
-            })
-            .collect();
+        // The sheet's values replace the lines; manual edits are kept apart
+        // and still apply (never overwritten by an update).
+        self.planned = sheet.rows.iter().map(planned_from_row).collect();
         // A line carrying a route's id is that route's line (as before
         // links were explicit). Links are only added here, never removed.
         let ids = self.route_ids();
@@ -1599,6 +1788,7 @@ impl ProjectWorkspace {
             self.add_link(&id, &id);
         }
         self.pullsheet_source_id = Some(reg.source.id);
+        self.sheet_reading = Some(reading);
         self.commit()?;
         self.state()
     }
@@ -1757,8 +1947,71 @@ fn read_library_file(path: &Path) -> Result<Vec<u8>, AppError> {
     std::fs::read(path).map_err(|e| lib_err(&format!("lecture impossible (détail : {e})")))
 }
 
-fn sheet_line(p: &PlannedRecord) -> SheetLineDto {
+/// A sheet row as a planned line, values as written.
+fn planned_from_row(r: &cablepath_pullsheet::SheetRow) -> PlannedRecord {
+    PlannedRecord {
+        cable_id: r.cable_id.clone(),
+        from: r.from.clone(),
+        to: r.to.clone(),
+        cable_type: r.cable_type.clone(),
+        length_raw: r.length_raw.clone(),
+        notes: r.notes.clone(),
+        sheet_row: r.row as i64,
+        description: r.description.clone(),
+        quantity_raw: r.quantity_raw.clone(),
+        event: r.event.clone(),
+        room: r.room.clone(),
+        system: r.system.clone(),
+    }
+}
+
+/// Sheet fields an operator may edit, with their French names. Not the
+/// cable id (the line's identity) nor the length (evidence only).
+const EDITABLE_SHEET_FIELDS: [(&str, &str); 9] = [
+    ("description", "désignation"),
+    ("quantity", "quantité"),
+    ("from", "origine"),
+    ("to", "destination"),
+    ("cable_type", "type de câble"),
+    ("event", "événement"),
+    ("room", "salle"),
+    ("system", "système"),
+    ("notes", "notes"),
+];
+
+fn sheet_field_label(field: &str) -> Option<&'static str> {
+    EDITABLE_SHEET_FIELDS
+        .iter()
+        .find(|(k, _)| *k == field)
+        .map(|(_, l)| *l)
+}
+
+fn sheet_field_mut<'a>(p: &'a mut PlannedRecord, field: &str) -> Option<&'a mut String> {
+    Some(match field {
+        "description" => &mut p.description,
+        "quantity" => &mut p.quantity_raw,
+        "from" => &mut p.from,
+        "to" => &mut p.to,
+        "cable_type" => &mut p.cable_type,
+        "event" => &mut p.event,
+        "room" => &mut p.room,
+        "system" => &mut p.system,
+        "notes" => &mut p.notes,
+        _ => return None,
+    })
+}
+
+fn sheet_line(p: &PlannedRecord, edits: &[SheetEditRecord]) -> SheetLineDto {
     SheetLineDto {
+        edits: edits
+            .iter()
+            .filter(|e| e.cable_id == p.cable_id)
+            .map(|e| SheetEditDto {
+                field: e.field.clone(),
+                value: e.value.clone(),
+                original: e.original.clone(),
+            })
+            .collect(),
         cable_id: p.cable_id.clone(),
         sheet_row: p.sheet_row.max(0) as u32,
         description: p.description.clone(),
