@@ -29,7 +29,7 @@ measured routes on the drawing, a clean cable list for the crew, and a receipt f
 - [🧾 A length with receipts](#-a-length-with-receipts)
 - [🖥️ What it looks like today](#️-what-it-looks-like-today)
 - [🧭 At a glance](#-at-a-glance)
-- [🛠️ Features: shipped vs on the bench](#️-features-shipped-vs-on-the-bench)
+- [🛠️ Features: built vs on the bench](#️-features-built-vs-on-the-bench)
 - [🧱 Architecture](#-architecture)
 - [📜 The rules we don't break](#-the-rules-we-dont-break)
 - [📍 Where we are right now](#-where-we-are-right-now)
@@ -76,35 +76,49 @@ Route R-001                                   source                     length
   ➜ selected stock                            catalogue CAT-2026-01      30.000 m
 ```
 
-<sub>Numbers from the synthetic `R-001` fixture, the same one shown in the screenshot below.</sub>
+<sub>Numbers from the synthetic `R-001` fixture of the calculation core's tests.</sub>
 
 Under the hood:
 
 - 📏 **Lengths are integer micrometres**, not floats. No rounding drift, no `0.1 + 0.2` surprises.
+- 📐 **Imperial is the team's primary display:** feet and inches to 1/16 in, rounded up. Metric is supported everywhere ([ADR-0004](docs/decisions/ADR-0004-measurement-service.md)).
 - 🧮 **Units are explicit.** A drawing with no declared units does not get silently treated as millimetres.
-- ✅ **Rules only count when approved.** A slack rule with no approver and date is excluded and flagged.
+- ✅ **Rules only count when approved.** A slack rule with no approver and date is excluded and flagged. Slack is a percentage with a min and max per cable family, and needs approval ([ADR-0003](docs/decisions/ADR-0003-slack-percent-and-cable-joins.md)).
 - 🧷 **Every contribution carries a source reference**, so a reviewer can walk back to the evidence.
 
 ---
 
 ## 🖥️ What it looks like today
 
-The first screen, rendered from synthetic fixtures. Left: routes. Middle: the breakdown. Right: findings.
+The current workspace, captured in a real Tauri window on Linux with synthetic files only.
 
 <table>
 <tr>
-<td width="50%" align="center"><b>✅ Resolved route</b></td>
-<td width="50%" align="center"><b>🚨 Unresolved route</b></td>
+<td width="50%" align="center"><b>📐 Plan view and route tracing</b></td>
+<td width="50%" align="center"><b>🧾 Takeoff and pull sheet reconciliation</b></td>
 </tr>
 <tr>
-<td><img src="docs/screens/ui-resolved.png" alt="Resolved route R-001: segments, vertical rise and slack add to 25.9 m, 30 m stock selected"></td>
-<td><img src="docs/screens/ui-unresolved.png" alt="Unresolved route R-002: a spline segment cannot be measured, so the length stays UNRESOLVED with a blocking finding"></td>
+<td><img src="docs/screenshots/plan-workspace-synthetic.png" alt="Plans: synthetic arc-tray DXF with cable C-001 traced along a measured arc, shared run PC-01, route details with the length NON RÉSOLU until a cable type is chosen, takeoff table below"></td>
+<td><img src="docs/screenshots/takeoff-reconciliation-synthetic.png" alt="Takeoff: five cables from a synthetic PDF pull sheet, reconciliation listing lines without a traced route and MON-09 missing its destination"></td>
 </tr>
 <tr>
-<td>Two measured segments, an approved vertical rise and slack. Stock picked from the catalogue. No findings.</td>
-<td>A spline segment can't be measured yet, so the app refuses to invent a number. An unapproved rule is excluded with a warning.</td>
+<td>A route traced on the drawing and measured in ft-in (arc included), reused through shared run <code>PC-01</code>. No cable type yet, so the total stays <b>NON RÉSOLU</b>.</td>
+<td>A pull sheet applied after review. Reconciliation reports what doesn't match (no route yet, a missing destination) and changes nothing on its own.</td>
 </tr>
 </table>
+
+<details>
+<summary><b>More screens</b></summary>
+<br>
+<img src="docs/screenshots/pullsheet-review-synthetic.png" alt="Pull sheet review for a synthetic two-page PDF: header line, column mapping with sample values, page-named issues, lines to add, Apply and Cancel">
+<br><sub>Pull sheet review (synthetic PDF): header line, column mapping, issues named by page, then Apply.</sub>
+<br><br>
+Earlier screens:
+<a href="docs/screenshots/command-center-synthetic.png">command centre</a> and
+<a href="docs/screenshots/plan-tracing-synthetic.png">first plan tracing</a> (2026-11-17), and the first prototype,
+<a href="docs/screens/ui-resolved.png">resolved route R-001</a> and
+<a href="docs/screens/ui-unresolved.png">unresolved route R-002</a>.
+</details>
 
 ---
 
@@ -114,36 +128,44 @@ The first screen, rendered from synthetic fixtures. Left: routes. Middle: the br
 |---|---|
 | 🎯 **What** | Local-first desktop app for AV cable route takeoffs and cable lists |
 | 👷 **Who** | AV system designers, technical directors, production crew, and whoever signs off the takeoff |
-| 📥 **Inputs** *(planned)* | DWG/DXF drawings, PDF drawings, pull sheets in CSV, Excel or PDF |
-| 📤 **Outputs** *(planned)* | Reviewed cable list + route takeoff, exported to CSV, XLSX and PDF |
-| 🦀 **Stack** | Rust everywhere: pure domain crate, Leptos UI compiled to WASM, Tauri 2 desktop shell |
+| 📥 **Inputs** | DXF plans (import, plan view, route tracing). Pull sheets as CSV/TXT, Excel/OpenDocument, and text PDF (experimental). Rental-house stock CSV. Cable library CSV. DWG and PDF drawings are not supported yet |
+| 📤 **Outputs** | Cable list and route takeoff exported to CSV, XLSX and PDF, in the project's units. Frozen, approved revisions are planned |
+| 🦀 **Stack** | Rust everywhere: pure domain and adapter crates, Leptos UI compiled to WASM, Tauri 2 desktop shell |
 | 🔌 **Network** | None at runtime. No hosted AI, no telemetry, no account, no API keys |
-| 🧪 **Data in this repo** | Synthetic fixtures only. Real client drawings never go in git |
+| 🧪 **Data in this repo** | Synthetic fixtures only. Real client drawings and pull sheets never go in git |
 
 ---
 
-## 🛠️ Features: shipped vs on the bench
+## 🛠️ Features: built vs on the bench
 
-Honest labels only. If it's not built and tested, it says so.
+Honest labels only. Built means automated tests and cloud runs on synthetic data. Nothing is claimed beyond that.
 
 | | Feature | Status |
 |---|---|---|
-| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, service loops, allowances | ✅ Built · 33 tests |
-| 📦 | Stock-length selection from a versioned catalogue | ✅ Built |
-| 🚩 | Findings (errors block, warnings explain), unresolved lengths stay unresolved | ✅ Built |
+| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, measured-before-stock, integer µm | ✅ Built · 476 workspace tests pass |
+| 📦 | Stock-length selection from a versioned catalogue, plus rental-house stock import | ✅ Built · synthetic data |
+| 🚩 | Findings (errors block, warnings explain); unresolved lengths stay unresolved | ✅ Built |
 | 🧷 | Provenance on every contribution (source ref, rule ID, catalogue revision) | ✅ Built |
-| 🖥️ | Leptos calculation screen (routes · breakdown · findings) + project toolbar | ✅ Built · 28 render tests |
-| 📐 | DXF reading spike: polylines, bulge arcs, 3D lines, `$INSUNITS` | ✅ Spike on synthetic DXF |
-| 🪟 | Tauri 2 Windows shell with NSIS/MSI installers | ✅ Built · installers on synthetic data |
-| 💾 | Project store: SQLite, migrations, save/load, New/Open/Save in the app | 🟡 First increments built · hardening in progress |
-| 🕰️ | Immutable takeoff revisions + audit trail of every override | 📋 Planned |
-| 📊 | CSV/XLSX pull-sheet import with column mapping and re-import diff | 📋 Planned |
-| 🗺️ | DXF import in the app, layer/block/attribute mapping | 📋 Planned |
-| 🔒 | DXF acceptance on a real drawing | ⛔ Blocked: needs an authorised, sanitised sample |
-| ✏️ | Drawing review + route editor (waypoints, endpoints, evidence viewer) | 📋 Planned |
-| 📝 | Editable cable list, approval of a frozen revision | 📋 Planned |
+| 📐 | DXF import in the app, plan view, route tracing on the drawing | ✅ Built · synthetic DXF |
+| 📏 | Bulge arcs measured, free points, drawing-unit confirmation and calibration (*Étalonner*) | ✅ Built · synthetic DXF |
+| ✏️ | Route editing: retrace, drag, insert and delete handles | ✅ Built · synthetic data |
+| 🔗 | Shared runs (`PC-nn`) reused by several cables | ✅ Built · synthetic data |
+| 📚 | Cable library: own types and lengths, archive, history, CSV import/export | ✅ Built · synthetic data |
+| 💾 | Project store: `*.cablepath` folder, SQLite, migrations 1–12, backup before migrating, save/reopen, undo | ✅ Built · synthetic data |
+| 🧾 | Pull sheets: staged preview and diff before apply, header choice, manual column mapping, saved reading per template | ✅ Built · CSV/TXT, XLSX/XLS/ODS (ADR-0005) |
+| 🔗 | Pull sheet ↔ route links, reconciliation findings (missing endpoint, quantity mismatch, no route) | ✅ Built · synthetic data |
+| ✍️ | Manual edits kept beside original values, with append-only history | ✅ Built · synthetic data |
+| 📄 | Text PDF pull sheets | 🧪 Experimental (ADR-0006). Scans refused. No real client PDF tested |
+| 📤 | Exports: CSV, XLSX, PDF in the project's units | ✅ Built · synthetic data. Exports of edited values NOT RUN |
+| 🖥️ | Desktop UI in French: dashboard, projects, plans, takeoff, library, reports, settings | ✅ Built · synthetic data |
+| 🪟 | Tauri 2 shell with about 58 thin commands over the application core | ✅ Built · checked in a real Linux window. Windows run of latest stages NOT RUN |
+| 🕰️ | Immutable takeoff revisions and approval workflow | 📋 Planned |
+| 📜 | Edit-history display in the UI | 📋 Planned |
+| 📄 | PDF drawings (import, calibration, tracing) | 📋 Planned |
+| 🧱 | DWG direct reading | ⛔ Deferred ([ADR-0001](docs/decisions/ADR-0001-cad-ingestion.md), still proposed) |
 | 📈 | Historical list comparison (evidence only, never changes a length) | 📋 Planned |
-| 📤 | Exports: CSV, XLSX, PDF (draft vs approved labels) | 📋 Planned |
+| 🎛️ | Live takeoff (revamp spec §10) | 📋 Planned · next stage |
+| 🔒 | Acceptance on a real AutoCAD drawing and a real pull sheet | ⛔ Blocked: needs an authorised, sanitised sample |
 | 🏟️ | Shared rule and catalogue packs per venue for multi-TD teams | 💡 Proposed |
 
 ---
@@ -155,19 +177,23 @@ Clean layers, one direction of dependency. The maths never knows a UI, a databas
 ```mermaid
 flowchart LR
     subgraph Inputs["📥 Inputs"]
-        DXF["DWG / DXF"]
-        PDF["PDF drawings"]
-        PULL["Pull sheets<br/>CSV · XLSX · PDF"]
+        DXF["DXF plans"]
+        PDFD["PDF drawings"]
+        PULL["Pull sheets<br/>CSV · XLSX · text PDF"]
+        STOCK["Rental stock CSV<br/>library CSV"]
     end
 
     subgraph Adapters["🔌 Adapters"]
-        IMP["Import adapters<br/>staged · diffed · reviewed"]
-        EXP["Export adapters<br/>CSV · XLSX · PDF"]
-        DB[("SQLite<br/>project store")]
+        CAD["crates/cad<br/>DXF plan adapter"]
+        PS["crates/pullsheet<br/>pull sheet reader"]
+        INV["crates/inventory<br/>stock families"]
+        EXP["crates/export<br/>CSV · XLSX · PDF"]
+        DB[("crates/project-store<br/>SQLite *.cablepath")]
     end
 
     subgraph Core["🧠 Core"]
-        DOM["crates/domain<br/>pure calculation"]
+        APP["crates/app-core<br/>application layer"]
+        DOM["crates/domain<br/>pure calculation, integer µm"]
         DTO["crates/app-dto<br/>UI contract"]
     end
 
@@ -176,27 +202,31 @@ flowchart LR
         SHELL["Tauri 2 shell"]
     end
 
-    DXF --> IMP
-    PDF --> IMP
-    PULL --> IMP
-    IMP --> DB
-    DB --> DOM
+    DXF --> CAD
+    PDFD -.-> CAD
+    PULL --> PS
+    STOCK --> INV
+    CAD --> APP
+    PS --> APP
+    INV --> APP
+    APP <--> DB
+    APP --> DOM
     DOM --> DTO --> UI --> SHELL
-    DOM --> EXP
+    APP --> EXP
 
     classDef built fill:#14532d,stroke:#22c55e,color:#fff
-    classDef review fill:#1e3a8a,stroke:#60a5fa,color:#fff
     classDef planned fill:#3f3f46,stroke:#a1a1aa,color:#fff,stroke-dasharray: 5 5
-    class DOM,DTO,UI,SHELL,DB built
-    class DXF,PDF,PULL,IMP,EXP planned
+    class DOM,DTO,APP,UI,SHELL,DB,CAD,PS,INV,EXP,DXF,PULL,STOCK built
+    class PDFD planned
 ```
 
-<sub>🟩 built · ⬜ dashed = planned</sub>
+<sub>🟩 built (synthetic data, tested) · ⬜ dashed = planned. PDF drawings are the only planned input.</sub>
 
 Why this stack? It's all in [ADR-0002](docs/decisions/ADR-0002-desktop-stack.md): a small installer,
 a Rust core that reuses the proven DXF spike, and UI types shared with the core (`app-dto`) so the screen
 can't drift from the maths. CAD strategy
-(DXF R2000+ first, direct DWG deferred) lives in [ADR-0001](docs/decisions/ADR-0001-cad-ingestion.md).
+(DXF R2000+ first, direct DWG deferred) is in [ADR-0001](docs/decisions/ADR-0001-cad-ingestion.md), which is still marked proposed.
+Spreadsheets and PDF pull sheets are covered by [ADR-0005](docs/decisions/ADR-0005-xlsx-pull-sheets.md) and [ADR-0006](docs/decisions/ADR-0006-pdf-pull-sheets.md).
 
 ---
 
@@ -209,7 +239,7 @@ These are the non-negotiables. They're in [`CLAUDE.md`](CLAUDE.md) and enforced 
 | 🛜 | **Runs offline.** No hosted AI, cloud service, paid API, telemetry or required network call. Ever. |
 | 🎲 | **No guessing.** Missing evidence stays `UNRESOLVED`. A length is never invented or silently filled. |
 | 🧾 | **Every result is traceable:** units, method, sources, rule and catalogue versions, engine version, override history. |
-| ✍️ | **Humans review before approval.** Editable takeoff, then a frozen revision, then export. |
+| ✍️ | **Humans review before approval.** Editable takeoff, then a frozen revision, then export. The frozen-revision step is still planned. |
 | 🗄️ | **Originals are sacred.** Raw parsed values kept; imports are staged, transactional, repeatable, and diffed. |
 | 📚 | **History is evidence, not a model.** Past cable lists can be compared, never used to quietly change lengths. |
 | 🧱 | **Pure domain.** Calculations don't depend on UI, persistence or parsers. Formats live behind adapters. |
@@ -218,37 +248,39 @@ These are the non-negotiables. They're in [`CLAUDE.md`](CLAUDE.md) and enforced 
 
 ## 📍 Where we are right now
 
-> **TL;DR:** the brain works, the face works, the body works, and the memory is arriving.
+> **TL;DR:** the calculation core, project store, DXF tracing, libraries, exports and pull sheets are
+> built and tested on synthetic data. Revisions and approval come next. Real client files are still blocked.
 
-- 🧠 **Calculation core:** done and reviewed. 30 golden scenarios + 3 unit tests. Every length is exact: sums above 2^53 µm are refused, never rounded.
-- 🎨 **First screen in Leptos:** done. The React prototype was retired in favour of all-Rust.
-- 🪟 **Tauri 2 Windows build:** exe, NSIS and MSI built on Windows; the silent install/uninstall
-  path passed.
-- 💾 **Project store:** a versioned SQLite project folder (`*.cablepath`) with New, Open and Save demo
-  in the app, checked end to end in the real window. Review hardening is in progress, then revisions
-  and the audit trail.
-- ⛔ **Blocker:** real DXF import needs one authorised, sanitised sample drawing. Everything that
-  doesn't need it goes first.
+- 🧠 **Calculation core:** pure Rust, integer micrometres, measured before stock. Sums above 2^53 µm are refused, never rounded.
+- 📐 **Plan view and tracing:** DXF import in the app, routes traced on the drawing, bulge arcs measured, unit confirmation and calibration. Demonstrated on synthetic DXF only.
+- 💾 **Project store:** `*.cablepath` folder with SQLite, migrations 1–12, a backup before any migration, save, reopen and undo.
+- 📚 **Libraries and stock:** cable library with CSV import and export, and rental-house stock import.
+- 🧾 **Pull sheets:** staged reading with a diff before apply, column mapping, reconciliation findings, and manual edits kept beside the original values.
+- 📤 **Exports:** CSV, XLSX and PDF in the project's units. PDF pull sheets are experimental.
+- 🧪 **Checks:** `cargo test --workspace --exclude cablepath-desktop-tauri` gives 476 passed, 0 failed (2026-11-28, cloud Linux). The latest handoffs also report clippy, a wasm32 build and a real Tauri window driven on Linux with synthetic inputs.
+- ⚠️ **Not run:** the latest stages on Windows (NOT RUN). Any real client file (NOT RUN).
+- 📋 **Still open:** immutable revisions and approval, edit-history display, PDF drawings, DWG, historical comparison, live takeoff (revamp spec §10).
+- ⛔ **Blocker:** real acceptance needs one authorised, sanitised sample drawing and pull sheet on the PC. Nothing from a client is ever committed.
 
 Everything here runs on **synthetic data**. No real venue or client drawing has been imported yet,
-and we don't claim support for anything we haven't demonstrated.
+and we don't claim support for anything we haven't demonstrated. The evidence for each stage is in the
+[handoffs](docs/handoffs/), for example [pull sheet PDF reading](docs/handoffs/gideon-pullsheet-pdf-2026-11-28.md)
+and [route editing](docs/handoffs/gideon-route-editing-2026-11-25.md).
 
 ---
 
 ## 🗺️ Roadmap
 
-```text
- Phase 0  Discovery ............... 🟡 done on synthetic data
- Phase 1  Domain + project store .. 🟡 core done · store in progress
- Phase 2  Import + mapping ........ ⚪ planned (real DXF blocked on a sample)
- Phase 3  Drawing + route editor .. ⚪ planned
- Phase 4  Editable takeoff ........ ⚪ planned
- Phase 5  Export + offline install  🟡 installer silent path only
- Phase 6  Team rollout ............ 💡 proposed
-```
+Next, in order of dependency:
 
-The full milestone-by-milestone plan, with dependencies, evidence and blockers, is in
-[`docs/roadmap.md`](docs/roadmap.md). The original plan is
+1. **Revisions and approval:** immutable takeoff revisions, a frozen revision that a person approves, and export of approved output.
+2. **Edit history in the UI:** show the override trail that the store already keeps.
+3. **Live takeoff** (revamp spec §10) and the remaining milestones.
+4. **Later:** PDF drawings, direct DWG (only after the licensing decision), historical list comparison, a Windows run of the latest stages, and acceptance on real samples.
+
+The milestone-by-milestone plan, with dependencies, evidence and blockers, is in
+[`docs/roadmap.md`](docs/roadmap.md). Its own status labels are older than this summary, so check the
+handoffs for the latest evidence. The original plan is
 [`docs/av-cable-calculator-implementation-plan.md`](docs/av-cable-calculator-implementation-plan.md).
 
 ---
@@ -259,11 +291,11 @@ The full milestone-by-milestone plan, with dependencies, evidence and blockers, 
 [`trunk`](https://trunkrs.dev/) 0.22 and the `wasm32-unknown-unknown` target.
 
 ```sh
-# 🧪 Run the test suite (domain, DTOs, app core, project store, UI render tests).
-# The Tauri crate embeds apps/desktop-ui/dist, which a clean clone doesn't have yet.
+# 🧪 Run the test suite (domain, DTOs, app core, project store, pull sheets, export, UI tests).
+# The Tauri crate is excluded here because it embeds apps/desktop-ui/dist, which is not in git.
 cargo test --workspace --exclude cablepath-desktop-tauri
 
-# 🎨 Build the Leptos UI to WASM
+# 🎨 Build the Leptos UI to WASM (browser demo build)
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.22.0
 cd apps/desktop-ui
@@ -276,12 +308,17 @@ cargo run -- ../../fixtures/synthetic/dxf/synthetic-ballroom-mm-r2018.dxf AV-CAB
 ```
 
 ```sh
-# 🪟 Build the desktop app and its NSIS/MSI installers (needs tauri-cli 2;
-# beforeBuildCommand runs trunk with the tauri feature first)
+# 🪟 Build the desktop app and its NSIS/MSI installers (needs tauri-cli 2).
+# dist/ must exist first: build the UI with the tauri feature, then the shell.
 cargo install tauri-cli --locked --version "^2"
-cd apps/desktop-tauri
+cd apps/desktop-ui
+trunk build --release --no-default-features --features tauri --config Trunk.toml
+cd ../desktop-tauri
 cargo tauri build
 ```
+
+The synthetic test fixtures are tracked in git: DXF drawings under `fixtures/synthetic/dxf/` and the
+pull sheet files under `crates/pullsheet/tests/fixtures/`. Real drawings and sheets stay out of git.
 
 In VS Code, `.vscode/tasks.json` has these as one-click tasks.
 
@@ -291,22 +328,29 @@ In VS Code, `.vscode/tasks.json` has these as one-click tasks.
 
 ```text
 CablePath-AV/
-├─ 🧠 crates/domain/            pure, deterministic length calculation
+├─ 🧠 crates/domain/            pure, deterministic length calculation (integer µm, units)
+├─ 📐 crates/cad/               DXF plan adapter: geometry for display and traced routes (pure)
 ├─ 🔗 crates/app-dto/           the contract between core and UI
-├─ ⚙️ crates/app-core/          application layer: project sources, no I/O in the maths
-├─ 💾 crates/project-store/     versioned SQLite project folder (*.cablepath)
-├─ 🖥️ apps/desktop-ui/          Leptos screen (CSR → WASM) + render tests
-├─ 🪟 apps/desktop-tauri/       Tauri 2 shell, commands, installers
-├─ 📐 spikes/cad-ingest-spike/  throwaway offline DXF reader (Phase 0)
+├─ ⚙️ crates/app-core/          application layer: ProjectWorkspace, reconciliation, library, inventory, pull sheet flow
+├─ 💾 crates/project-store/     versioned SQLite project folder (*.cablepath), 12 migrations
+├─ 🧾 crates/pullsheet/         pull sheet reader: CSV/TXT, Excel/OpenDocument, text PDF (pure)
+├─ 📦 crates/inventory/         rental-house product list → cable families with stock lengths (pure)
+├─ 📤 crates/export/            CSV, XLSX and PDF export (pure, deterministic)
+├─ 🖥️ apps/desktop-ui/          Leptos 0.8 UI (CSR → WASM), French labels, render tests
+├─ 🪟 apps/desktop-tauri/       Tauri 2 shell (src-tauri): thin commands, installers
+├─ 📐 spikes/cad-ingest-spike/  throwaway offline DXF reader (Phase 0, not in the workspace)
 ├─ 🧪 fixtures/synthetic/       fabricated drawings with hand-checked answers
-├─ 📚 docs/
-│  ├─ cablepath-av-claude-code-starter-brief.md   product brief (source of truth)
-│  ├─ av-cable-calculator-implementation-plan.md  implementation plan
-│  ├─ decisions/                ADRs
-│  ├─ handoffs/                 every worker's status report
-│  ├─ format-support-matrix.md  what we can read, and how sure we are
-│  └─ screens/                  screenshots in this README
-└─ 🛠️ scripts/                  dev-time helpers (never shipped)
+├─ 🧪 scripts/                  dev-time helpers: fixture generators and WebDriver e2e (never shipped)
+├─ 🎨 assets/                   brand assets
+└─ 📚 docs/
+   ├─ cablepath-av-claude-code-starter-brief.md   product brief (source of truth)
+   ├─ av-cable-calculator-implementation-plan.md  implementation plan
+   ├─ roadmap.md                milestones and dependencies
+   ├─ decisions/                ADRs 0001–0006
+   ├─ handoffs/                 every worker's status report
+   ├─ format-support-matrix.md  what we can read, and how sure we are
+   ├─ screenshots/              synthetic screenshots used in this README
+   └─ screens/                  first prototype screenshots
 ```
 
 ---
@@ -318,8 +362,9 @@ CablePath AV is built with an AI-assisted crew, under a strict contract:
 - **GIDEON** (lead orchestrator) plans, verifies and integrates.
 - **FORGE** implements against golden tests GIDEON writes first.
 - **CRITIC** reviews read-only and files findings.
+- **ORACLE** (Haiku) researches sources and reports what it could and could not confirm.
 - Every worker leaves a handoff in [`docs/handoffs/`](docs/handoffs/), and every claim carries a status:
-  `VERIFIED`, `PARTIALLY VERIFIED`, `NOT RUN`, `BLOCKED`…
+  `VERIFIED`, `PARTIALLY VERIFIED`, `UNVERIFIED`, `BLOCKED`, `NOT RUN`…
 
 AI helps **write** the code. It is **never** a runtime dependency of the app you install.
 Roles are in [`AGENTS.md`](AGENTS.md), models in [`docs/model-registry.md`](docs/model-registry.md).
@@ -331,7 +376,7 @@ Roles are in [`AGENTS.md`](AGENTS.md), models in [`docs/model-registry.md`](docs
 <details>
 <summary><b>Will it guess a length if the drawing is incomplete?</b></summary>
 <br>
-No. That's the point. An unmeasurable segment (a spline today, a missing waypoint tomorrow) makes the
+No. That's the point. An unmeasurable segment (a spline or an unsupported entity today, a missing waypoint tomorrow) makes the
 whole route <code>UNRESOLVED</code>, with a finding that says exactly why. Approval is blocked until a
 person resolves it.
 </details>
@@ -339,8 +384,15 @@ person resolves it.
 <details>
 <summary><b>Does it read DWG?</b></summary>
 <br>
-Not directly, not yet. The plan is DXF (R2000+) first, exported from your CAD tool. Direct DWG is
+Not directly. DXF is what works today, exported from your CAD tool; the DXF import is tested on synthetic R12 and R2018 files only. Direct DWG is
 deferred until the licensing question is answered. See <a href="docs/decisions/ADR-0001-cad-ingestion.md">ADR-0001</a>.
+</details>
+
+<details>
+<summary><b>Can it read our pull sheets?</b></summary>
+<br>
+CSV/TXT and Excel or OpenDocument workbooks are read, always through a staged preview and diff. Text PDF pull sheets are
+experimental (<a href="docs/decisions/ADR-0006-pdf-pull-sheets.md">ADR-0006</a>): tested on synthetic PDFs only. Scanned PDFs are refused. Real client files have not been tested.
 </details>
 
 <details>
@@ -354,14 +406,14 @@ never leave your machine.
 <summary><b>Can I use our old cable lists to "teach" it?</b></summary>
 <br>
 Historical lists are comparison evidence. The app can show where a new takeoff differs from a past one
-and help you write an explicit rule, but nothing silently adjusts a calculated length.
+and help you write an explicit rule, but nothing silently adjusts a calculated length. Historical comparison itself is still planned.
 </details>
 
 <details>
 <summary><b>Mac or Linux?</b></summary>
 <br>
-Windows first. The stack (Rust + Tauri 2) is cross-platform, but nothing else has been tested, so we
-don't claim it.
+Windows first. The automated tests and the cloud checks run on Linux, but the latest stages have not been run on Windows yet,
+so we don't claim Windows support for them, and we don't claim Mac support at all.
 </details>
 
 ---
