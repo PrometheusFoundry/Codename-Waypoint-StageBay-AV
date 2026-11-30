@@ -1,5 +1,8 @@
 <div align="center">
 
+[![English](https://img.shields.io/badge/🌐_English-0055A4?style=for-the-badge)](README.md)
+[![Français](https://img.shields.io/badge/🌐_Français-4B5563?style=for-the-badge)](README.fr.md)
+
 # 🎛️ CablePath AV
 
 ### *Every metre of cable, explained.*
