@@ -451,6 +451,19 @@ fn ws_set_cable_type(
     })
 }
 
+/// Takeoff bulk assignment: one type (or none) on every listed cable, all
+/// or nothing.
+#[tauri::command]
+fn ws_set_cable_type_many(
+    route_ids: Vec<String>,
+    family: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_cable_type_many(&route_ids, family.as_deref())
+    })
+}
+
 #[tauri::command]
 fn ws_set_notes(
     route_id: String,
@@ -572,6 +585,17 @@ fn ws_export(
     with_ws(&ws, |w| w.export(format, &at))
 }
 
+/// Export only the selected cables of the takeoff.
+#[tauri::command]
+fn ws_export_selection(
+    format: ExportFormatDto,
+    route_ids: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_selection(format, &at, &route_ids))
+}
+
 #[tauri::command]
 fn ws_trace_planned(
     cable_id: String,
@@ -678,6 +702,7 @@ pub fn run() {
             ws_edit_sheet_value,
             ws_revert_sheet_value,
             ws_set_cable_type,
+            ws_set_cable_type_many,
             ws_set_notes,
             ws_preview_inventory,
             ws_apply_inventory,
@@ -689,6 +714,7 @@ pub fn run() {
             ws_clear_drawing_scale,
             ws_set_measurement,
             ws_export,
+            ws_export_selection,
             ws_trace_planned,
             ws_preview_pullsheet,
             ws_apply_pullsheet,

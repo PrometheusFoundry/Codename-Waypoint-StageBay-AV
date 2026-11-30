@@ -479,6 +479,12 @@ pub fn AppView(
         all.with_value(|v| v.iter().find(|e| e.route_id == sel).cloned())
     };
     let select = Callback::new(move |id| ws.selection.set(Selection::Route(id)));
+    // From the takeoff page: the cable opens on the plan, framed.
+    let focus = Callback::new(move |id: String| {
+        ws.selection.set(Selection::Route(id.clone()));
+        ws.focus_route.set(Some(id));
+        section.set(Section::Drawings);
+    });
 
     #[cfg(target_arch = "wasm32")]
     {
@@ -660,7 +666,8 @@ pub fn AppView(
         }.into_any(),
         Section::Projects => view! { <ProjectsSection has_toolbar=has_toolbar /> }.into_any(),
         Section::Takeoff => view! {
-            <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=select project=project_ctl />
+            <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=focus project=project_ctl
+                search=search filter=ws.filter selection=ws.takeoff_selection types=stock.map(|s| s.choices()).unwrap_or_default() />
         }.into_any(),
         Section::Library => {
             let ctl = project_ctl.map(|c| c.library).filter(|c| c.open.get());

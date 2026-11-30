@@ -163,6 +163,40 @@ impl PlanSession {
         Ok(())
     }
 
+    /// Set (or clear) the cable type of several traced routes at once. Every
+    /// id and the type are checked first: on any refusal nothing changes.
+    pub fn set_cable_type_many(
+        &mut self,
+        route_ids: &[String],
+        family: Option<&str>,
+    ) -> Result<(), AppError> {
+        let mut at = Vec::with_capacity(route_ids.len());
+        for id in route_ids {
+            let i = self
+                .traced
+                .iter()
+                .position(|t| &t.route.id == id)
+                .ok_or_else(|| AppError::UnknownRoute(id.clone()))?;
+            at.push(i);
+        }
+        let name = match family {
+            None => None,
+            Some(f) => Some(
+                crate::library::assignable(&self.library, self.inventory.as_ref(), f).ok_or_else(
+                    || {
+                        AppError::Inventory(format!(
+                            "type de câble inconnu ou archivé : {f} (bibliothèque de câbles ou inventaire appliqué)"
+                        ))
+                    },
+                )?,
+            ),
+        };
+        for i in at {
+            self.cable_types[i] = name.clone();
+        }
+        Ok(())
+    }
+
     /// Rename a cable type on every route that uses it (library rename).
     pub fn rename_cable_type(&mut self, old: &str, new: &str) {
         for t in self.cable_types.iter_mut().flatten() {

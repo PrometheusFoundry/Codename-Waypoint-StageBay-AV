@@ -46,6 +46,8 @@ pub struct ProjectCtl {
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
     /// `"csv"`, `"xlsx"` or `"pdf"`.
     pub on_export: Callback<&'static str>,
+    /// Takeoff bulk actions (spec §10).
+    pub takeoff: crate::takeoff::TakeoffCtl,
     /// Pull sheet line being traced on the canvas (its cable id).
     pub planned: RwSignal<Option<String>>,
     /// "Tracer ce c\u{e2}ble" on an untraced sheet line.
@@ -120,6 +122,7 @@ impl ProjectCtl {
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             export_result: RwSignal::new(None),
             on_export: Callback::new(|_: &'static str| {}),
+            takeoff: crate::takeoff::TakeoffCtl::inert(),
             planned: RwSignal::new(None),
             on_trace_planned: Callback::new(|_: String| {}),
             on_cancel_trace: Callback::new(|_: ()| {}),

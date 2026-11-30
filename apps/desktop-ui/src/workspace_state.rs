@@ -95,6 +95,11 @@ pub struct Workspace {
     pub runs: RwSignal<Vec<cablepath_app_dto::SharedRunDto>>,
     /// Shared run whose picks are being edited in the Route tool.
     pub editing_run: RwSignal<Option<String>>,
+    /// Cables ticked in the takeoff (spec §10), kept across screen rebuilds.
+    pub takeoff_selection: RwSignal<Vec<String>>,
+    /// Route the plan should frame next (set from a takeoff row, cleared by
+    /// the plan once done).
+    pub focus_route: RwSignal<Option<String>>,
 }
 
 impl Workspace {
@@ -118,6 +123,8 @@ impl Workspace {
             pick_cursor: RwSignal::new(None),
             runs: RwSignal::new(Vec::new()),
             editing_run: RwSignal::new(None),
+            takeoff_selection: RwSignal::new(Vec::new()),
+            focus_route: RwSignal::new(None),
         }
     }
 }
