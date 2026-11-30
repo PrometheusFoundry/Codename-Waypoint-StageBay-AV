@@ -4,7 +4,7 @@ use crate::components::*;
 use crate::format::{UnitMode, format_length};
 use crate::icons;
 use crate::workspace_state::TakeoffFilter;
-use cablepath_app_dto::{ContributionSourceDto, TakeoffSummaryDto};
+use cablepath_app_dto::{ContributionSourceDto, ExportResultDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
 /// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
@@ -109,9 +109,275 @@ fn dash() -> String {
     "\u{2014}".to_string()
 }
 
+/// Column the takeoff is sorted on (display order only; the core's list
+/// order is the default).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SortKey {
+    Id,
+    CableType,
+    From,
+    To,
+    Measured,
+    Total,
+}
+
+impl SortKey {
+    fn attr(self) -> &'static str {
+        match self {
+            SortKey::Id => "id",
+            SortKey::CableType => "cable-type",
+            SortKey::From => "from",
+            SortKey::To => "to",
+            SortKey::Measured => "measured",
+            SortKey::Total => "total",
+        }
+    }
+}
+
+/// Text order with digit runs compared as numbers ("C-2" before "C-10"),
+/// case-insensitive.
+pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+    let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        match (x.peek().copied(), y.peek().copied()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(c), Some(d)) if c.is_ascii_digit() && d.is_ascii_digit() => {
+                let mut na = String::new();
+                while let Some(c) = x.peek().copied().filter(char::is_ascii_digit) {
+                    na.push(c);
+                    x.next();
+                }
+                let mut nb = String::new();
+                while let Some(d) = y.peek().copied().filter(char::is_ascii_digit) {
+                    nb.push(d);
+                    y.next();
+                }
+                let (ta, tb) = (na.trim_start_matches('0'), nb.trim_start_matches('0'));
+                let o = ta.len().cmp(&tb.len()).then_with(|| ta.cmp(tb));
+                if o != Ordering::Equal {
+                    return o;
+                }
+            }
+            (Some(c), Some(d)) => {
+                if c != d {
+                    return c.cmp(&d);
+                }
+                x.next();
+                y.next();
+            }
+        }
+    }
+}
+
+/// Sort takeoff rows for display. Lines without a value (no type, no
+/// endpoint, not measured, unresolved total) always go last, in either
+/// direction; ties keep the core's order (stable sort). Lengths compare as
+/// the core's integer micrometres.
+pub fn sort_entries(entries: &mut [RouteEntry], key: SortKey, descending: bool) {
+    use std::cmp::Ordering;
+    fn text(e: &RouteEntry, key: SortKey) -> Option<String> {
+        match key {
+            SortKey::Id => Some(e.route_id.clone()),
+            SortKey::CableType => e.cable_type.clone(),
+            SortKey::From => e.from.clone(),
+            SortKey::To => e.to.clone(),
+            _ => None,
+        }
+    }
+    fn length(e: &RouteEntry, key: SortKey) -> Option<i64> {
+        if !e.traced {
+            return None;
+        }
+        match key {
+            SortKey::Measured => measured_shown(&e.result),
+            SortKey::Total => e
+                .result
+                .required_length_um
+                .filter(|_| shows_resolved(&e.result)),
+            _ => None,
+        }
+    }
+    entries.sort_by(|a, b| {
+        let o = match key {
+            SortKey::Measured | SortKey::Total => match (length(a, key), length(b, key)) {
+                (Some(x), Some(y)) => x.cmp(&y),
+                (Some(_), None) => return Ordering::Less,
+                (None, Some(_)) => return Ordering::Greater,
+                (None, None) => Ordering::Equal,
+            },
+            _ => match (text(a, key), text(b, key)) {
+                (Some(x), Some(y)) => natural_cmp(&x, &y),
+                (Some(_), None) => return Ordering::Less,
+                (None, Some(_)) => return Ordering::Greater,
+                (None, None) => Ordering::Equal,
+            },
+        };
+        if descending { o.reverse() } else { o }
+    });
+}
+
+fn haystack(e: &RouteEntry) -> String {
+    format!(
+        "{} {} {} {} {}",
+        e.route_id,
+        e.label,
+        e.from.clone().unwrap_or_default(),
+        e.to.clone().unwrap_or_default(),
+        e.cable_type.clone().unwrap_or_default()
+    )
+    .to_lowercase()
+}
+
+/// Ids of the rows shown under the filter and the search text, in order.
+pub fn visible_ids(entries: &[RouteEntry], filter: TakeoffFilter, query: &str) -> Vec<String> {
+    entries
+        .iter()
+        .filter(|e| row_visible(filter, query, shows_resolved(&e.result), &haystack(e)))
+        .map(|e| e.route_id.clone())
+        .collect()
+}
+
+/// One row of the takeoff table.
+fn takeoff_row(
+    e: RouteEntry,
+    units: Signal<UnitMode>,
+    on_select: Callback<String>,
+    selected: Option<Signal<Option<String>>>,
+    filter: Option<Signal<TakeoffFilter>>,
+    query: Option<Signal<String>>,
+    selection: Option<RwSignal<Vec<String>>>,
+) -> impl IntoView {
+    let id = e.route_id.clone();
+    let id_sel = e.route_id.clone();
+    let ok = shows_resolved(&e.result);
+    let haystack = haystack(&e);
+    let measured = measured_shown(&e.result);
+    let required = e.result.required_length_um;
+    // Joined runs list every cable: "100' 0\" + 50' 0\"".
+    let stock: Vec<i64> = if ok {
+        e.result.stock.pieces_um()
+    } else {
+        Vec::new()
+    };
+    let rules: Vec<(String, i64)> = e
+        .result
+        .contributions
+        .iter()
+        .filter(|c| matches!(c.source, ContributionSourceDto::Rule { .. }))
+        .map(|c| (c.label.clone(), c.length_um))
+        .collect();
+    let rules_title = rules
+        .iter()
+        .map(|(l, _)| l.as_str())
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ");
+    let is_sel =
+        move || selected.is_some_and(|s| s.with(|v| v.as_deref() == Some(id_sel.as_str())));
+    let hidden = move || {
+        let f = filter.map(|f| f.get()).unwrap_or_default();
+        let q = query.map(|q| q.get()).unwrap_or_default();
+        !row_visible(f, &q, ok, &haystack)
+    };
+    let click_id = id.clone();
+    let tick_id = id.clone();
+    let checked_id = id.clone();
+    let checked_id2 = checked_id.clone();
+    let ticked = move || selection.is_some_and(|s| s.with(|v| v.contains(&checked_id)));
+    let ticked_row = move || selection.is_some_and(|s| s.with(|v| v.contains(&checked_id2)));
+    let tick = move |ev: leptos::ev::Event| {
+        if let Some(s) = selection {
+            let on = event_target_checked(&ev);
+            s.update(|v| {
+                v.retain(|x| x != &tick_id);
+                if on {
+                    v.push(tick_id.clone());
+                }
+            });
+        }
+    };
+    let cable_type = e.cable_type.clone().unwrap_or_else(dash);
+    let cable_title = match (&e.cable_type, &e.connector) {
+        (Some(t), Some(c)) => format!("{t} \u{b7} connecteur {c}"),
+        (Some(t), None) => t.clone(),
+        _ => "Type de c\u{e2}ble : non choisi (catalogue par d\u{e9}faut)".to_string(),
+    };
+    let notes_text = if e.notes.is_empty() {
+        dash()
+    } else {
+        e.notes.clone()
+    };
+    let notes_title = e.notes.clone();
+    let from = e.from.clone().unwrap_or_else(dash);
+    let to = e.to.clone().unwrap_or_else(dash);
+    let state = untraced_state(&e);
+    let len = move |um: Option<i64>| match (state, ok, um) {
+        (Some(s), _, _) => s.to_string(),
+        (None, true, Some(v)) => format_length(v, units.get()),
+        _ => UNRESOLVED.to_string(),
+    };
+    // The measured path shows once the geometry is measured, even while
+    // the total is unresolved (no cable type yet).
+    let measured_len = move |um: Option<i64>| match (state, um) {
+        (Some(s), _) => s.to_string(),
+        (None, Some(v)) => format_length(v, units.get()),
+        _ => UNRESOLVED.to_string(),
+    };
+    let measured_class = match (state, measured) {
+        (Some(_), _) => "mono num muted",
+        (None, Some(_)) => "mono num",
+        _ => "mono num unresolved",
+    };
+    let num_class = if state.is_some() {
+        "mono num muted"
+    } else if ok {
+        "mono num"
+    } else {
+        "mono num unresolved"
+    };
+    let sheet_length = e.sheet_length.clone().unwrap_or_else(dash);
+    let label = format!("S\u{e9}lectionner {}", e.route_id);
+    view! {
+        <tr class:sel=is_sel class:hidden=hidden class:ticked=ticked_row data-route-row=e.route_id.clone()
+            on:click=move |_| on_select.run(id.clone())>
+            <td class="chk" on:click=|ev| ev.stop_propagation()>
+                <input type="checkbox" disabled=selection.is_none() aria-label=label data-testid="tk-row-check"
+                    prop:checked=ticked on:change=tick />
+            </td>
+            <td class="mono">
+                <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
+            </td>
+            <td class="mono" data-col="cable-type" title=cable_title>{cable_type}</td>
+            <td class="mono" data-col="from">{from}</td>
+            <td class="mono" data-col="to">{to}</td>
+            <td class=measured_class data-col="measured">{move || measured_len(measured)}</td>
+            <td class="mono num" data-col="rules" title=rules_title>
+                {move || if rules.is_empty() {
+                    dash()
+                } else {
+                    rules.iter().map(|(_, l)| format_length(*l, units.get().compact())).collect::<Vec<_>>().join(" \u{b7} ")
+                }}
+            </td>
+            <td class=num_class data-col="total">{move || len(required)}</td>
+            <td class="mono num" data-col="stock">{move || if stock.is_empty() {
+                dash()
+            } else {
+                stock.iter().map(|v| format_length(*v, units.get().compact())).collect::<Vec<_>>().join(" + ")
+            }}</td>
+            <td class="mono num muted" data-col="sheet-length">{sheet_length}</td>
+            <td class="muted" data-col="notes" title=notes_title>{notes_text}</td>
+        </tr>
+    }
+}
+
 /// The per-cable bordereau table: core values only. Used by the panel and
 /// the Takeoff section, so they always agree. Every length follows the
-/// selected unit; the stock column uses the compact one-system form.
+/// selected unit; the stock column uses the compact one-system form. A click
+/// on a sortable header sorts the rows for display (again: reverse, a third
+/// time: back to the core's order). With `selection`, rows can be ticked.
 #[component]
 pub fn TakeoffTable(
     entries: Vec<RouteEntry>,
@@ -120,123 +386,83 @@ pub fn TakeoffTable(
     #[prop(optional)] selected: Option<Signal<Option<String>>>,
     #[prop(optional)] filter: Option<Signal<TakeoffFilter>>,
     #[prop(optional)] query: Option<Signal<String>>,
+    /// Ticked cables (multi-selection); absent: the boxes stay disabled.
+    #[prop(optional)]
+    selection: Option<RwSignal<Vec<String>>>,
 ) -> impl IntoView {
-    let rows = entries
-        .into_iter()
-        .map(|e| {
-            let id = e.route_id.clone();
-            let id_sel = e.route_id.clone();
-            let ok = shows_resolved(&e.result);
-            let haystack = format!(
-                "{} {} {} {}",
-                e.route_id,
-                e.label,
-                e.from.clone().unwrap_or_default(),
-                e.to.clone().unwrap_or_default()
-            )
-            .to_lowercase();
-            let measured = measured_shown(&e.result);
-            let required = e.result.required_length_um;
-            // Joined runs list every cable: "100' 0\" + 50' 0\"".
-            let stock: Vec<i64> = if ok { e.result.stock.pieces_um() } else { Vec::new() };
-            let rules: Vec<(String, i64)> = e
-                .result
-                .contributions
-                .iter()
-                .filter(|c| matches!(c.source, ContributionSourceDto::Rule { .. }))
-                .map(|c| (c.label.clone(), c.length_um))
-                .collect();
-            let rules_title = rules
-                .iter()
-                .map(|(l, _)| l.as_str())
-                .collect::<Vec<_>>()
-                .join(" \u{b7} ");
-            let is_sel = move || {
-                selected.is_some_and(|s| s.with(|v| v.as_deref() == Some(id_sel.as_str())))
-            };
-            let hidden = move || {
-                let f = filter.map(|f| f.get()).unwrap_or_default();
-                let q = query.map(|q| q.get()).unwrap_or_default();
-                !row_visible(f, &q, ok, &haystack)
-            };
-            let click_id = id.clone();
-            let cable_type = e.cable_type.clone().unwrap_or_else(dash);
-            let cable_title = match (&e.cable_type, &e.connector) {
-                (Some(t), Some(c)) => format!("{t} \u{b7} connecteur {c}"),
-                (Some(t), None) => t.clone(),
-                _ => "Type de c\u{e2}ble : non choisi (catalogue par d\u{e9}faut)".to_string(),
-            };
-            let notes_text = if e.notes.is_empty() { dash() } else { e.notes.clone() };
-            let notes_title = e.notes.clone();
-            let from = e.from.clone().unwrap_or_else(dash);
-            let to = e.to.clone().unwrap_or_else(dash);
-            let state = untraced_state(&e);
-            let len = move |um: Option<i64>| match (state, ok, um) {
-                (Some(s), _, _) => s.to_string(),
-                (None, true, Some(v)) => format_length(v, units.get()),
-                _ => UNRESOLVED.to_string(),
-            };
-            // The measured path shows once the geometry is measured, even while
-            // the total is unresolved (no cable type yet).
-            let measured_len = move |um: Option<i64>| match (state, um) {
-                (Some(s), _) => s.to_string(),
-                (None, Some(v)) => format_length(v, units.get()),
-                _ => UNRESOLVED.to_string(),
-            };
-            let measured_class = match (state, measured) {
-                (Some(_), _) => "mono num muted",
-                (None, Some(_)) => "mono num",
-                _ => "mono num unresolved",
-            };
-            let num_class = if state.is_some() {
-                "mono num muted"
-            } else if ok {
-                "mono num"
-            } else {
-                "mono num unresolved"
-            };
-            let sheet_length = e.sheet_length.clone().unwrap_or_else(dash);
-            view! {
-                <tr class:sel=is_sel class:hidden=hidden data-route-row=e.route_id.clone()
-                    on:click=move |_| on_select.run(id.clone())>
-                    <td class="chk"><input type="checkbox" disabled=true aria-label="S\u{e9}lectionner la ligne" /></td>
-                    <td class="mono">
-                        <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
-                    </td>
-                    <td class="mono" data-col="cable-type" title=cable_title>{cable_type}</td>
-                    <td class="mono" data-col="from">{from}</td>
-                    <td class="mono" data-col="to">{to}</td>
-                    <td class=measured_class data-col="measured">{move || measured_len(measured)}</td>
-                    <td class="mono num" data-col="rules" title=rules_title>
-                        {move || if rules.is_empty() {
-                            dash()
-                        } else {
-                            rules.iter().map(|(_, l)| format_length(*l, units.get().compact())).collect::<Vec<_>>().join(" \u{b7} ")
-                        }}
-                    </td>
-                    <td class=num_class data-col="total">{move || len(required)}</td>
-                    <td class="mono num" data-col="stock">{move || if stock.is_empty() {
-                        dash()
-                    } else {
-                        stock.iter().map(|v| format_length(*v, units.get().compact())).collect::<Vec<_>>().join(" + ")
-                    }}</td>
-                    <td class="mono num muted" data-col="sheet-length">{sheet_length}</td>
-                    <td class="muted" data-col="notes" title=notes_title>{notes_text}</td>
-                </tr>
-            }
-        })
-        .collect_view();
+    let sort: RwSignal<Option<(SortKey, bool)>> = RwSignal::new(None);
+    let entries = StoredValue::new(entries);
+    let rows = move || {
+        let mut v = entries.get_value();
+        if let Some((k, desc)) = sort.get() {
+            sort_entries(&mut v, k, desc);
+        }
+        v.into_iter()
+            .map(|e| takeoff_row(e, units, on_select, selected, filter, query, selection))
+            .collect_view()
+    };
+    let head = move |text: &'static str, key: SortKey, num: bool| {
+        let aria = move || match sort.get() {
+            Some((k, false)) if k == key => "ascending",
+            Some((k, true)) if k == key => "descending",
+            _ => "none",
+        };
+        let arrow = move || match sort.get() {
+            Some((k, false)) if k == key => " \u{25b2}",
+            Some((k, true)) if k == key => " \u{25bc}",
+            _ => "",
+        };
+        let click = move |_| {
+            sort.update(|s| {
+                *s = match *s {
+                    Some((k, false)) if k == key => Some((key, true)),
+                    Some((k, true)) if k == key => None,
+                    _ => Some((key, false)),
+                }
+            })
+        };
+        view! {
+            <th class:num=num aria-sort=aria>
+                <button type="button" class="th-sort" data-sort=key.attr() on:click=click
+                    title="Trier (encore : inverser, puis ordre de la liste)">{text}{arrow}</button>
+            </th>
+        }
+    };
+    // Header box: ticks every row shown (filter and search), or clears them.
+    let all_shown = move || {
+        let f = filter.map(|f| f.get()).unwrap_or_default();
+        let q = query.map(|q| q.get()).unwrap_or_default();
+        entries.with_value(|v| visible_ids(v, f, &q))
+    };
+    let all_ticked = move || {
+        let shown = all_shown();
+        !shown.is_empty()
+            && selection.is_some_and(|s| s.with(|v| shown.iter().all(|id| v.contains(id))))
+    };
+    let tick_all = move |ev: leptos::ev::Event| {
+        if let Some(s) = selection {
+            let shown = all_shown();
+            let on = event_target_checked(&ev);
+            s.update(|v| {
+                v.retain(|x| !shown.contains(x));
+                if on {
+                    v.extend(shown);
+                }
+            });
+        }
+    };
     view! {
         <table class="table takeoff-table">
             <thead><tr>
-                <th class="chk"><input type="checkbox" disabled=true aria-label="Tout s\u{e9}lectionner" /></th>
-                <th>"#"</th>
-                <th>"Type de c\u{e2}ble"</th>
-                <th>"De"</th>
-                <th>"\u{c0}"</th>
-                <th class="num">"Longueur mesur\u{e9}e"</th>
+                <th class="chk"><input type="checkbox" disabled=selection.is_none() aria-label="Tout s\u{e9}lectionner (lignes affich\u{e9}es)"
+                    data-testid="tk-check-all" prop:checked=all_ticked on:change=tick_all /></th>
+                {head("#", SortKey::Id, false)}
+                {head("Type de c\u{e2}ble", SortKey::CableType, false)}
+                {head("De", SortKey::From, false)}
+                {head("\u{c0}", SortKey::To, false)}
+                {head("Longueur mesur\u{e9}e", SortKey::Measured, true)}
                 <th class="num">"R\u{e8}gles"</th>
-                <th class="num">"Longueur totale"</th>
+                {head("Longueur totale", SortKey::Total, true)}
                 <th class="num">"Touret"</th>
                 <th class="num" title="Texte de la feuille de tirage : preuve seulement, jamais utilis\u{e9} dans un calcul">"Longueur feuille"</th>
                 <th>"Notes"</th>
@@ -306,19 +532,7 @@ pub fn TakeoffPanel(
     // Rows shown (a count, not a length) and the core total of resolved routes.
     let meta: Vec<(String, bool)> = entries
         .iter()
-        .map(|e| {
-            (
-                format!(
-                    "{} {} {} {}",
-                    e.route_id,
-                    e.label,
-                    e.from.clone().unwrap_or_default(),
-                    e.to.clone().unwrap_or_default()
-                )
-                .to_lowercase(),
-                shows_resolved(&e.result),
-            )
-        })
+        .map(|e| (haystack(e), shows_resolved(&e.result)))
         .collect();
     let shown = move || {
         let (f, q) = (filter.get(), search.get());
@@ -420,5 +634,145 @@ pub fn ExportOptions() -> impl IntoView {
                 <span class="chip concept mini">"M3 : exports \u{e0} venir"</span>
             </div>
         </aside>
+    }
+}
+
+/// Takeoff bulk actions of an open project (spec §10). `Copy`.
+#[derive(Clone, Copy)]
+pub struct TakeoffCtl {
+    pub busy: Signal<bool>,
+    /// Last refusal of a bulk action.
+    pub error: RwSignal<Option<String>>,
+    /// Last export of the selection.
+    pub exported: RwSignal<Option<Result<ExportResultDto, String>>>,
+    /// (cable ids, type or `None` to clear): one save, all or nothing.
+    pub on_assign: Callback<(Vec<String>, Option<String>)>,
+    /// (`"csv"`, `"xlsx"` or `"pdf"`, cable ids in list order).
+    pub on_export: Callback<(&'static str, Vec<String>)>,
+}
+
+impl TakeoffCtl {
+    /// Handles that do nothing (tests and the build without a backend).
+    pub fn inert() -> Self {
+        TakeoffCtl {
+            busy: Signal::stored(false),
+            error: RwSignal::new(None),
+            exported: RwSignal::new(None),
+            on_assign: Callback::new(|_: (Vec<String>, Option<String>)| {}),
+            on_export: Callback::new(|_: (&'static str, Vec<String>)| {}),
+        }
+    }
+}
+
+/// Value of the "remove the type" choice in the bulk select.
+const CLEAR_TYPE: &str = "\u{1f}aucun";
+
+/// The bulk bar above the takeoff: how many cables are ticked, assign one
+/// cable type to all of them (traced cables only; the core refuses the rest
+/// and changes nothing), export just them, or clear the selection.
+#[component]
+pub fn BulkBar(
+    entries: Vec<RouteEntry>,
+    selection: RwSignal<Vec<String>>,
+    ctl: TakeoffCtl,
+    /// Type names offered: library types first, then inventory families.
+    types: Vec<String>,
+) -> impl IntoView {
+    let order: Vec<(String, bool)> = entries
+        .iter()
+        .map(|e| (e.route_id.clone(), e.traced))
+        .collect();
+    let order = StoredValue::new(order);
+    // Ticked ids that are in the current list, in list order.
+    let picked = move || {
+        let sel = selection.get();
+        order.with_value(|o| {
+            o.iter()
+                .filter(|(id, _)| sel.contains(id))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
+    let count = move || picked().len();
+    let untraced = move || {
+        picked()
+            .into_iter()
+            .filter(|(_, t)| !t)
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>()
+    };
+    let ids = move || picked().into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    let choice = RwSignal::new(String::new());
+    let has_types = !types.is_empty();
+    let options = types
+        .into_iter()
+        .map(|t| view! { <option value=t.clone()>{t.clone()}</option> })
+        .collect_view();
+    let assign = move |_| {
+        let c = choice.get_untracked();
+        let family = (c != CLEAR_TYPE).then_some(c);
+        ctl.on_assign.run((ids(), family));
+    };
+    let blocked = move || {
+        ctl.busy.get() || count() == 0 || choice.with(String::is_empty) || !untraced().is_empty()
+    };
+    let export_button = move |format: &'static str, text: &'static str| {
+        view! {
+            <button type="button" class="btn" data-testid=format!("tk-export-sel-{format}")
+                disabled=move || ctl.busy.get() || count() == 0
+                on:click=move |_| ctl.on_export.run((format, ids()))>{text}</button>
+        }
+    };
+    let exported = move || {
+        ctl.exported.get().map(|r| match r {
+            Ok(x) => view! {
+                <p class="chip ok" role="status" data-testid="tk-export-sel-done">
+                    {format!("{} c\u{e2}ble(s) export\u{e9}(s) \u{b7} {} non r\u{e9}solu(s) : {}", x.route_count, x.unresolved_count, x.path)}
+                </p>
+            }.into_any(),
+            Err(e) => view! { <p class="chip warn" role="alert" data-testid="tk-bulk-error">{e}</p> }.into_any(),
+        })
+    };
+    view! {
+        <section class="bulk-bar" aria-label="Actions sur la s\u{e9}lection" data-testid="tk-bulk">
+            <div class="bulk-row">
+                <strong data-testid="tk-selected-count">{move || match count() {
+                    0 => "Aucun c\u{e2}ble s\u{e9}lectionn\u{e9}".to_string(),
+                    1 => "1 c\u{e2}ble s\u{e9}lectionn\u{e9}".to_string(),
+                    n => format!("{n} c\u{e2}bles s\u{e9}lectionn\u{e9}s"),
+                }}</strong>
+                <button type="button" class="btn" data-testid="tk-clear"
+                    disabled=move || count() == 0 on:click=move |_| selection.set(Vec::new())>"D\u{e9}s\u{e9}lectionner"</button>
+                <span class="sep" aria-hidden="true"></span>
+                <label class="bulk-field">
+                    <span>"Type de c\u{e2}ble"</span>
+                    <select data-testid="tk-bulk-type" aria-label="Type de c\u{e2}ble \u{e0} attribuer"
+                        disabled=move || !has_types || ctl.busy.get()
+                        prop:value=move || choice.get()
+                        on:change=move |ev| choice.set(event_target_value(&ev))>
+                        <option value="">{if has_types { "\u{2014} choisir \u{2014}" } else { "aucun type (biblioth\u{e8}que ou inventaire)" }}</option>
+                        <option value=CLEAR_TYPE>"Retirer le type"</option>
+                        {options}
+                    </select>
+                </label>
+                <button type="button" class="btn primary" data-testid="tk-bulk-assign"
+                    disabled=blocked on:click=assign>"Attribuer \u{e0} la s\u{e9}lection"</button>
+                <span class="sep" aria-hidden="true"></span>
+                <span class="eyebrow">"Exporter la s\u{e9}lection"</span>
+                {export_button("csv", "CSV")}
+                {export_button("xlsx", "Excel")}
+                {export_button("pdf", "PDF")}
+            </div>
+            {move || {
+                let u = untraced();
+                (!u.is_empty()).then(|| view! {
+                    <p class="chip warn" role="note" data-testid="tk-bulk-untraced">
+                        {format!("Non trac\u{e9}(s) dans la s\u{e9}lection : {}. Le type s'attribue aux parcours trac\u{e9}s seulement : tracez-les ou retirez-les de la s\u{e9}lection.", u.join(", "))}
+                    </p>
+                })
+            }}
+            {move || ctl.error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="tk-bulk-error">{e}</p> })}
+            {exported}
+        </section>
     }
 }

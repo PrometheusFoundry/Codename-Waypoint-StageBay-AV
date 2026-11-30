@@ -421,6 +421,16 @@ impl ProjectWorkspace {
     /// unrestored, or not traced yet), then traced cables not on the sheet,
     /// then unrestored routes not on the sheet. Same data as the exports.
     pub fn cable_list(&self) -> Result<ProjectSnapshotDto, AppError> {
+        let (routes, core) = self.cable_list_parts()?;
+        Ok(ProjectSnapshotDto {
+            routes,
+            results: core.iter().map(CalculationResultDto::from).collect(),
+            summary: (&summarize(&core)).into(),
+        })
+    }
+
+    /// The cable list's lines and their core results, in list order.
+    fn cable_list_parts(&self) -> Result<(Vec<RouteSummary>, Vec<CalculationResult>), AppError> {
         let traced: Vec<RouteSummary> = self
             .plan
             .as_ref()
@@ -528,11 +538,7 @@ impl ProjectWorkspace {
                 core.push(result);
             }
         }
-        Ok(ProjectSnapshotDto {
-            routes,
-            results: core.iter().map(CalculationResultDto::from).collect(),
-            summary: (&summarize(&core)).into(),
-        })
+        Ok((routes, core))
     }
 
     /// Everything the project screen shows.
@@ -1407,6 +1413,45 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Bulk assignment from the takeoff (spec §10): the same cable type (or
+    /// none) on every listed cable, in one save. All or nothing: an empty
+    /// selection, a cable not traced on the drawing, an unknown id or an
+    /// unknown type is refused and nothing changes.
+    pub fn set_cable_type_many(
+        &mut self,
+        route_ids: &[String],
+        family: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if route_ids.is_empty() {
+            return Err(AppError::Inventory("aucun câble sélectionné".into()));
+        }
+        let traced: Vec<String> = self
+            .plan
+            .as_ref()
+            .map(|p| p.list_routes().into_iter().map(|r| r.route_id).collect())
+            .unwrap_or_default();
+        let listed: Vec<String> = self
+            .cable_list()?
+            .routes
+            .into_iter()
+            .map(|r| r.route_id)
+            .collect();
+        let untraced: Vec<&str> = route_ids
+            .iter()
+            .filter(|id| !traced.contains(id) && listed.contains(id))
+            .map(String::as_str)
+            .collect();
+        if !untraced.is_empty() {
+            return Err(AppError::Inventory(format!(
+                "type non attribué : câble(s) sans parcours tracé ({}). Tracez-les d'abord ou retirez-les de la sélection",
+                untraced.join(", ")
+            )));
+        }
+        self.plan_mut()?.set_cable_type_many(route_ids, family)?;
+        self.commit()?;
+        self.state()
+    }
+
     pub fn set_route_notes(
         &mut self,
         route_id: &str,
@@ -1851,6 +1896,54 @@ impl ProjectWorkspace {
                 "rien à exporter : importez un plan et tracez des câbles, ou importez une feuille de tirage".into(),
             ));
         }
+        self.write_takeoff(&snap, format, generated_at, "takeoff")
+    }
+
+    /// Export only the listed cables (takeoff selection, spec §10), in cable
+    /// list order, with totals computed by the core for those cables only.
+    /// Written as `takeoff-selection-…`. An empty selection or an id not in
+    /// the cable list is refused; nothing is written.
+    pub fn export_selection(
+        &self,
+        format: ExportFormatDto,
+        generated_at: &str,
+        route_ids: &[String],
+    ) -> Result<ExportResultDto, AppError> {
+        if route_ids.is_empty() {
+            return Err(AppError::Export("aucun câble sélectionné".into()));
+        }
+        let (routes, core) = self.cable_list_parts()?;
+        let unknown: Vec<&str> = route_ids
+            .iter()
+            .filter(|id| !routes.iter().any(|r| &r.route_id == *id))
+            .map(String::as_str)
+            .collect();
+        if !unknown.is_empty() {
+            return Err(AppError::Export(format!(
+                "câble(s) absent(s) de la liste : {}",
+                unknown.join(", ")
+            )));
+        }
+        let (routes, core): (Vec<_>, Vec<_>) = routes
+            .into_iter()
+            .zip(core)
+            .filter(|(r, _)| route_ids.contains(&r.route_id))
+            .unzip();
+        let snap = ProjectSnapshotDto {
+            routes,
+            results: core.iter().map(CalculationResultDto::from).collect(),
+            summary: (&summarize(&core)).into(),
+        };
+        self.write_takeoff(&snap, format, generated_at, "takeoff-selection")
+    }
+
+    fn write_takeoff(
+        &self,
+        snap: &ProjectSnapshotDto,
+        format: ExportFormatDto,
+        generated_at: &str,
+        kind: &str,
+    ) -> Result<ExportResultDto, AppError> {
         let meta = ExportMeta {
             project_name: self.name(),
             generated_at: generated_at.to_string(),
@@ -1861,12 +1954,12 @@ impl ProjectWorkspace {
             length_format: *self.measurement.display(),
         };
         let (bytes, ext) = match format {
-            ExportFormatDto::Csv => (cablepath_export::to_csv(&snap, &meta), "csv"),
-            ExportFormatDto::Xlsx => (cablepath_export::to_xlsx(&snap, &meta), "xlsx"),
-            ExportFormatDto::Pdf => (cablepath_export::to_pdf(&snap, &meta), "pdf"),
+            ExportFormatDto::Csv => (cablepath_export::to_csv(snap, &meta), "csv"),
+            ExportFormatDto::Xlsx => (cablepath_export::to_xlsx(snap, &meta), "xlsx"),
+            ExportFormatDto::Pdf => (cablepath_export::to_pdf(snap, &meta), "pdf"),
         };
         let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
-        let path = self.write_export("takeoff", ext, generated_at, &bytes)?;
+        let path = self.write_export(kind, ext, generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),
             size_bytes: bytes.len() as u64,

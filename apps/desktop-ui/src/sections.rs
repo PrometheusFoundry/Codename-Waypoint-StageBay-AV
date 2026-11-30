@@ -5,6 +5,8 @@
 use crate::components::*;
 use crate::format::{UnitMode, UnitView, format_length};
 use crate::icons;
+use crate::takeoff::{BulkBar, TakeoffTable};
+use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::TakeoffSummaryDto;
 use leptos::prelude::*;
 
@@ -84,25 +86,74 @@ pub fn ProjectsSection(
     }
 }
 
-/// Takeoff: the dock's table at full height, same data.
+/// Takeoff manager (spec §10): the cable list derived by the core from the
+/// routes and the pull sheet, never a copy. Search, filter and sort; tick
+/// cables to assign a cable type to all of them or export just them. A
+/// click on a cable opens it on the plan.
 #[component]
 pub fn TakeoffSection(
     entries: Vec<RouteEntry>,
     units: Signal<UnitMode>,
     selected: Signal<Option<String>>,
     on_select: Callback<String>,
-    /// Saved project: the pull sheet reconciliation panel.
+    /// Saved project: the pull sheet reconciliation panel and bulk actions.
     #[prop(default = None)]
     project: Option<ProjectCtl>,
+    /// Search text and filter, shared with the dock under the plan.
+    #[prop(optional)]
+    search: Option<RwSignal<String>>,
+    #[prop(optional)] filter: Option<RwSignal<TakeoffFilter>>,
+    /// Ticked cables (kept across screen rebuilds).
+    #[prop(optional)]
+    selection: Option<RwSignal<Vec<String>>>,
+    /// Cable type names for the bulk select.
+    #[prop(optional)]
+    types: Vec<String>,
 ) -> impl IntoView {
     let n = entries.len();
     let ids: Vec<String> = entries.iter().map(|e| e.route_id.clone()).collect();
+    let search = search.unwrap_or_else(|| RwSignal::new(String::new()));
+    let filter = filter.unwrap_or_else(|| RwSignal::new(TakeoffFilter::default()));
+    let bulk = match (project, selection) {
+        (Some(ctl), Some(sel)) if ctl.open.get_untracked() => Some(view! {
+            <BulkBar entries=entries.clone() selection=sel ctl=ctl.takeoff types=types />
+        }),
+        _ => None,
+    };
+    let selection = bulk.as_ref().and(selection);
+    let filter_button = move |f: TakeoffFilter, text: &'static str| {
+        view! {
+            <button type="button" aria-pressed=move || (filter.get() == f).to_string()
+                on:click=move |_| filter.set(f)>{text}</button>
+        }
+    };
     view! {
         <div class="page" data-testid="section-takeoff">
             <div class="page-head"><h2>"Takeoff"</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
             {project.map(|ctl| view! { <ReconciliationPanel findings=ctl.reconciliation ids=ids on_select=on_select /> })}
+            <div class="tk-tools">
+                <label class="search">
+                    {crate::icons::search()}
+                    <input type="search" class="mono" aria-label="Rechercher un c\u{e2}ble" data-testid="tk-search"
+                        placeholder="ID, De, \u{c0}, type ou libell\u{e9}"
+                        prop:value=move || search.get()
+                        on:input=move |ev| search.set(event_target_value(&ev)) />
+                </label>
+                <div class="seg-control" role="group" aria-label="Filtre" data-testid="tk-filter">
+                    {filter_button(TakeoffFilter::All, "Tous")}
+                    {filter_button(TakeoffFilter::Resolved, "R\u{e9}solus")}
+                    {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
+                </div>
+                <span class="muted small">"Cliquez un c\u{e2}ble pour l'ouvrir sur le plan."</span>
+            </div>
+            {bulk}
             <div class="table-page" data-testid="takeoff-full">
-                <TakeoffTable entries=entries units=units on_select=on_select selected=selected />
+                {match selection {
+                    Some(sel) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
+                        filter=Signal::from(filter) query=Signal::from(search) selection=sel /> }.into_any(),
+                    None => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
+                        filter=Signal::from(filter) query=Signal::from(search) /> }.into_any(),
+                }}
             </div>
         </div>
     }

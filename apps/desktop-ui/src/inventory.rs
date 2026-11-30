@@ -36,6 +36,41 @@ pub struct InventoryCtl {
     pub library: RwSignal<Vec<cablepath_app_dto::CableTypeDto>>,
 }
 
+/// Cable type names a route can take, as the route's select offers them:
+/// the active library types, then the inventory families no library type
+/// shadows (same name, any case).
+pub fn type_choices(
+    library: &[cablepath_app_dto::CableTypeDto],
+    families: &[String],
+) -> Vec<String> {
+    let mut out: Vec<String> = library
+        .iter()
+        .filter(|t| !t.archived)
+        .map(|t| t.name.clone())
+        .collect();
+    out.extend(
+        families
+            .iter()
+            .filter(|f| !library.iter().any(|t| t.name.eq_ignore_ascii_case(f)))
+            .cloned(),
+    );
+    out
+}
+
+impl InventoryCtl {
+    /// [`type_choices`] from this control's library and applied inventory.
+    pub fn choices(&self) -> Vec<String> {
+        let families: Vec<String> = self
+            .status
+            .with_untracked(|s| {
+                s.as_ref()
+                    .map(|s| s.families.iter().map(|f| f.name.clone()).collect())
+            })
+            .unwrap_or_default();
+        self.library.with_untracked(|l| type_choices(l, &families))
+    }
+}
+
 /// "Inventaire INV-… · N familles · en mémoire".
 pub fn applied_label(s: &InventoryStatusDto) -> String {
     let n = s.family_count;

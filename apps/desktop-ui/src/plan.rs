@@ -185,6 +185,20 @@ pub fn PlanView(
     {
         // Effects need the browser executor (not available in SSR tests).
         Effect::new(move |_| ws.zoom.set(canvas::zoom_factor(fit, cur())));
+        // A takeoff row asked to see its route: frame it, then clear the request.
+        Effect::new(move |_| {
+            if let Some(id) = ws.focus_route.get() {
+                let pts = traced.with_untracked(|t| {
+                    t.iter()
+                        .find(|p| p.route_id == id)
+                        .map(|p| p.points.clone())
+                });
+                if let Some(v) = pts.and_then(|p| canvas::route_view_box(&p, fit)) {
+                    vb.set(Some(v));
+                }
+                ws.focus_route.set(None);
+            }
+        });
         let resize = window_event_listener(leptos::ev::resize, move |_| measure());
         let space_on = window_event_listener(leptos::ev::keydown, move |ev| {
             let over_canvas = hover.get_value() && !crate::workspace::typing_in_field(&ev);

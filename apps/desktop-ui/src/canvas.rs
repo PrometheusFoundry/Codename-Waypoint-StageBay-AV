@@ -79,6 +79,27 @@ pub fn zoom_about(fit: ViewBox, vb: ViewBox, at: [f64; 2], factor: f64) -> ViewB
     ]
 }
 
+/// View box framing a traced route (`points` in drawing units), with a 15 %
+/// margin, never zoomed in past [`MAX_ZOOM`] nor out past "fit drawing".
+/// `None` without points.
+pub fn route_view_box(points: &[[f64; 2]], fit: ViewBox) -> Option<ViewBox> {
+    let first = points.first()?;
+    let (mut x0, mut y0, mut x1, mut y1) = (first[0], first[1], first[0], first[1]);
+    for p in points {
+        x0 = x0.min(p[0]);
+        y0 = y0.min(p[1]);
+        x1 = x1.max(p[0]);
+        y1 = y1.max(p[1]);
+    }
+    let min_side = fit[2].max(fit[3]) / MAX_ZOOM;
+    let side = ((x1 - x0).max(y1 - y0) * 1.3).max(min_side);
+    if side >= fit[2].max(fit[3]) {
+        return Some(fit);
+    }
+    let (cx, cy) = ((x0 + x1) / 2.0, -(y0 + y1) / 2.0);
+    Some([cx - side / 2.0, cy - side / 2.0, side, side])
+}
+
 /// Centre of the visible area, in user space.
 pub fn centre(vb: ViewBox) -> [f64; 2] {
     [vb[0] + vb[2] / 2.0, vb[1] + vb[3] / 2.0]

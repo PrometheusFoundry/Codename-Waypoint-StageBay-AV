@@ -236,6 +236,16 @@ pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })
 }
 
+/// Arguments of `ws_export_selection`.
+pub fn ws_export_selection_args(format: &str, route_ids: &[String]) -> serde_json::Value {
+    serde_json::json!({ "format": format, "routeIds": route_ids })
+}
+
+/// Arguments of `ws_set_cable_type_many` (`family` null clears the type).
+pub fn ws_cable_type_many_args(route_ids: &[String], family: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "routeIds": route_ids, "family": family })
+}
+
 /// Today as `YYYY-MM-DD` from the browser clock (local time), to prefill the
 /// approval date. Empty outside the desktop build (the form then asks).
 #[cfg(not(feature = "tauri"))]
@@ -387,6 +397,19 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export", ws_export_args(format)).await?)
     }
 
+    pub async fn ws_export_selection(
+        format: &str,
+        route_ids: &[String],
+    ) -> Result<ExportResultDto, String> {
+        parse_export_result(
+            &invoke_json(
+                "ws_export_selection",
+                ws_export_selection_args(format, route_ids),
+            )
+            .await?,
+        )
+    }
+
     pub async fn ws_preview_library(
         path: &str,
     ) -> Result<cablepath_app_dto::LibraryPreviewDto, String> {
@@ -455,5 +478,6 @@ pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
     plan_command, preview_inventory, project_command, project_snapshot, today_iso,
     ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command, ws_export,
-    ws_export_library, ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_state,
+    ws_export_library, ws_export_selection, ws_preview_inventory, ws_preview_library,
+    ws_preview_pullsheet, ws_state,
 };

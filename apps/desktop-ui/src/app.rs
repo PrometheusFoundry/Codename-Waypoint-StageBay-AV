@@ -239,6 +239,9 @@ pub fn App() -> impl IntoView {
     let measurement_error: RwSignal<Option<String>> = RwSignal::new(None);
     let scale_error: RwSignal<Option<String>> = RwSignal::new(None);
     let export_result = RwSignal::new(None);
+    let tk_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let tk_exported: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
     let editing: RwSignal<Option<String>> = RwSignal::new(None);
     let traced_picks: RwSignal<Vec<cablepath_app_dto::TracedPathDto>> = RwSignal::new(Vec::new());
@@ -999,6 +1002,31 @@ pub fn App() -> impl IntoView {
         }),
         export_result,
         on_export,
+        takeoff: crate::takeoff::TakeoffCtl {
+            busy: busy.into(),
+            error: tk_error,
+            exported: tk_exported,
+            on_assign: Callback::new(move |(ids, family): (Vec<String>, Option<String>)| {
+                tk_exported.set(None);
+                invoke_ws(
+                    "ws_set_cable_type_many",
+                    crate::api::ws_cable_type_many_args(&ids, family.as_deref()),
+                    tk_error,
+                    true,
+                )
+            }),
+            on_export: Callback::new(move |(format, ids): (&'static str, Vec<String>)| {
+                if busy.get_untracked() {
+                    return;
+                }
+                busy.set(true);
+                tk_error.set(None);
+                leptos::task::spawn_local(async move {
+                    tk_exported.set(Some(crate::api::ws_export_selection(format, &ids).await));
+                    busy.set(false);
+                });
+            }),
+        },
         planned,
         on_trace_planned,
         on_cancel_trace,
