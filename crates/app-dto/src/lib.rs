@@ -750,6 +750,21 @@ pub struct WorkspaceStateDto {
     /// Sheet line ↔ route links (spec §9), in the order they were made.
     #[serde(default)]
     pub sheet_links: Vec<SheetLinkDto>,
+    /// The cable list grouped by type, De, À and status (spec §10), each
+    /// group with totals computed by the core for its cables only.
+    #[serde(default)]
+    pub takeoff_groups: Vec<TakeoffGroupDto>,
+}
+
+/// One takeoff group (spec §10). `by`: "type", "from", "to" or "status".
+/// `key`: the shared value, `null` for lines without one; for "status":
+/// "unresolved", "untraced" or "resolved". `route_ids` in cable list order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeoffGroupDto {
+    pub by: String,
+    pub key: Option<String>,
+    pub route_ids: Vec<String>,
+    pub summary: TakeoffSummaryDto,
 }
 
 /// A pull sheet line linked to a route.

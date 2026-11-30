@@ -543,7 +543,13 @@ impl ProjectWorkspace {
 
     /// Everything the project screen shows.
     pub fn state(&self) -> Result<WorkspaceStateDto, AppError> {
-        let cable_list = self.cable_list()?;
+        let (routes, core) = self.cable_list_parts()?;
+        let takeoff_groups = crate::grouping::takeoff_groups(&routes, &core);
+        let cable_list = ProjectSnapshotDto {
+            routes,
+            results: core.iter().map(CalculationResultDto::from).collect(),
+            summary: (&summarize(&core)).into(),
+        };
         let untraced_count = cable_list.routes.iter().filter(|r| !r.traced).count() as u32;
         let plan = match &self.plan {
             Some(p) => {
@@ -597,6 +603,7 @@ impl ProjectWorkspace {
                 })
                 .collect(),
             reconciliation: self.reconciliation(),
+            takeoff_groups,
         })
     }
 

@@ -4,7 +4,9 @@ use crate::components::*;
 use crate::format::{UnitMode, format_length};
 use crate::icons;
 use crate::workspace_state::TakeoffFilter;
-use cablepath_app_dto::{ContributionSourceDto, ExportResultDto, TakeoffSummaryDto};
+use cablepath_app_dto::{
+    ContributionSourceDto, ExportResultDto, TakeoffGroupDto, TakeoffSummaryDto,
+};
 use leptos::prelude::*;
 
 /// Canvas-style KPI ribbon: the core's project totals. Only resolved routes
@@ -241,7 +243,169 @@ pub fn visible_ids(entries: &[RouteEntry], filter: TakeoffFilter, query: &str) -
         .collect()
 }
 
+/// What the takeoff table is grouped by (display; the groups and their
+/// totals come from the core).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GroupBy {
+    #[default]
+    None,
+    CableType,
+    From,
+    To,
+    Status,
+}
+
+impl GroupBy {
+    pub const ALL: [GroupBy; 5] = [
+        GroupBy::None,
+        GroupBy::CableType,
+        GroupBy::From,
+        GroupBy::To,
+        GroupBy::Status,
+    ];
+
+    /// The core's `TakeoffGroupDto::by` value (`""` for no grouping).
+    pub fn attr(self) -> &'static str {
+        match self {
+            GroupBy::None => "",
+            GroupBy::CableType => "type",
+            GroupBy::From => "from",
+            GroupBy::To => "to",
+            GroupBy::Status => "status",
+        }
+    }
+
+    pub fn from_attr(v: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|g| g.attr() == v)
+            .unwrap_or_default()
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            GroupBy::None => "Aucun",
+            GroupBy::CableType => "Type de c\u{e2}ble",
+            GroupBy::From => "De",
+            GroupBy::To => "\u{c0}",
+            GroupBy::Status => "Statut",
+        }
+    }
+}
+
+/// Heading of one group: its value, or what the lines lack.
+pub fn group_title(by: GroupBy, key: Option<&str>) -> String {
+    match (by, key) {
+        (GroupBy::Status, Some("resolved")) => "R\u{e9}solus".into(),
+        (GroupBy::Status, Some("unresolved")) => "Non r\u{e9}solus".into(),
+        (GroupBy::Status, Some("untraced")) => "Non trac\u{e9}s".into(),
+        (_, Some(k)) => k.to_string(),
+        (GroupBy::CableType, None) => "Sans type".into(),
+        (GroupBy::From, None) => "Sans origine (De)".into(),
+        (GroupBy::To, None) => "Sans destination (\u{c0})".into(),
+        _ => dash(),
+    }
+}
+
+/// Key of a collapsed group in [`TakeoffGrouping::collapsed`].
+fn collapse_key(by: GroupBy, key: Option<&str>) -> String {
+    format!("{}\u{1f}{}", by.attr(), key.unwrap_or("\u{1f}"))
+}
+
+/// The core's groups for `by`, in display order: status groups as the core
+/// lists them (problems first); value groups in natural order of their
+/// value, lines without one last.
+pub fn groups_for(groups: &[TakeoffGroupDto], by: GroupBy) -> Vec<TakeoffGroupDto> {
+    let mut v: Vec<TakeoffGroupDto> = groups
+        .iter()
+        .filter(|g| by != GroupBy::None && g.by == by.attr())
+        .cloned()
+        .collect();
+    if by != GroupBy::Status {
+        v.sort_by(|a, b| match (&a.key, &b.key) {
+            (Some(x), Some(y)) => natural_cmp(x, y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        });
+    }
+    v
+}
+
+/// Grouping of the Takeoff page: the choice and the collapsed groups live in
+/// the workspace (they survive the screen rebuild after an edit); the groups
+/// come from the core with each state. `Copy`.
+#[derive(Clone, Copy)]
+pub struct TakeoffGrouping {
+    pub by: RwSignal<GroupBy>,
+    pub collapsed: RwSignal<Vec<String>>,
+    pub groups: Signal<Vec<TakeoffGroupDto>>,
+}
+
+impl TakeoffGrouping {
+    /// Ids of the cables inside collapsed groups (under the current grouping).
+    fn folded_ids(self) -> Vec<String> {
+        let by = self.by.get();
+        let collapsed = self.collapsed.get();
+        self.groups.with(|g| {
+            groups_for(g, by)
+                .into_iter()
+                .filter(|g| collapsed.contains(&collapse_key(by, g.key.as_deref())))
+                .flat_map(|g| g.route_ids)
+                .collect()
+        })
+    }
+}
+
+/// Text of a core summary's resolved total ("—" when nothing is resolved).
+pub fn summary_total(s: &TakeoffSummaryDto, units: UnitMode) -> String {
+    match (s.resolved_count, s.total_required_resolved_um) {
+        (0, _) => dash(),
+        (_, Some(t)) => format_length(t, units),
+        (_, None) => "D\u{c9}PASSEMENT 2^53 \u{b5}m".to_string(),
+    }
+}
+
+/// Text of a core summary's stock pick list ("2 × 50' · 1 × 100'"); the
+/// catalog revisions go in [`summary_stock_sources`].
+pub fn summary_stock(s: &TakeoffSummaryDto, units: UnitMode) -> String {
+    if s.stock.is_empty() {
+        return dash();
+    }
+    let mode = units.compact();
+    s.stock
+        .iter()
+        .map(|l| format!("{} \u{d7} {}", l.count, format_length(l.length_um, mode)))
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
+}
+
+/// Catalog revisions behind a summary's stock lines, once each.
+pub fn summary_stock_sources(s: &TakeoffSummaryDto) -> String {
+    let mut revs: Vec<&str> = Vec::new();
+    for l in &s.stock {
+        if !revs.contains(&l.catalog_revision.as_str()) {
+            revs.push(&l.catalog_revision);
+        }
+    }
+    if revs.is_empty() {
+        String::new()
+    } else {
+        format!("Catalogue : {}", revs.join(", "))
+    }
+}
+
+/// Inline editing of traced rows on the Takeoff page: cable type (through
+/// the same all-or-nothing core command as the bulk bar, one cable) and
+/// notes. `Copy`.
+#[derive(Clone, Copy)]
+pub struct RowEdit {
+    pub ctl: TakeoffCtl,
+    pub types: StoredValue<Vec<String>>,
+}
+
 /// One row of the takeoff table.
+#[allow(clippy::too_many_arguments)]
 fn takeoff_row(
     e: RouteEntry,
     units: Signal<UnitMode>,
@@ -250,6 +414,8 @@ fn takeoff_row(
     filter: Option<Signal<TakeoffFilter>>,
     query: Option<Signal<String>>,
     selection: Option<RwSignal<Vec<String>>>,
+    folded: Signal<bool>,
+    edit: Option<RowEdit>,
 ) -> impl IntoView {
     let id = e.route_id.clone();
     let id_sel = e.route_id.clone();
@@ -280,7 +446,7 @@ fn takeoff_row(
     let hidden = move || {
         let f = filter.map(|f| f.get()).unwrap_or_default();
         let q = query.map(|q| q.get()).unwrap_or_default();
-        !row_visible(f, &q, ok, &haystack)
+        folded.get() || !row_visible(f, &q, ok, &haystack)
     };
     let click_id = id.clone();
     let tick_id = id.clone();
@@ -350,7 +516,10 @@ fn takeoff_row(
             <td class="mono">
                 <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
             </td>
-            <td class="mono" data-col="cable-type" title=cable_title>{cable_type}</td>
+            {match edit.filter(|_| e.traced) {
+                Some(ed) => type_cell(ed, e.route_id.clone(), e.cable_type.clone(), cable_title).into_any(),
+                None => view! { <td class="mono" data-col="cable-type" title=cable_title>{cable_type}</td> }.into_any(),
+            }}
             <td class="mono" data-col="from">{from}</td>
             <td class="mono" data-col="to">{to}</td>
             <td class=measured_class data-col="measured">{move || measured_len(measured)}</td>
@@ -368,8 +537,73 @@ fn takeoff_row(
                 stock.iter().map(|v| format_length(*v, units.get().compact())).collect::<Vec<_>>().join(" + ")
             }}</td>
             <td class="mono num muted" data-col="sheet-length">{sheet_length}</td>
-            <td class="muted" data-col="notes" title=notes_title>{notes_text}</td>
+            {match edit.filter(|_| e.traced) {
+                Some(ed) => notes_cell(ed, e.route_id.clone(), e.notes.clone()).into_any(),
+                None => view! { <td class="muted" data-col="notes" title=notes_title>{notes_text}</td> }.into_any(),
+            }}
         </tr>
+    }
+}
+
+/// Inline cable type of a traced row: a choice saves at once (one cable,
+/// same core command as the bulk bar).
+fn type_cell(ed: RowEdit, id: String, current: Option<String>, title: String) -> impl IntoView {
+    let mut names = ed.types.get_value();
+    if let Some(c) = current.as_ref().filter(|c| !names.contains(c)) {
+        names.insert(0, c.clone());
+    }
+    let now = current.clone().unwrap_or_default();
+    let options = names
+        .into_iter()
+        .map(|t| {
+            let on = Some(&t) == current.as_ref();
+            view! { <option value=t.clone() selected=on>{t.clone()}</option> }
+        })
+        .collect_view();
+    let label = format!("Type de c\u{e2}ble de {id}");
+    let change = move |ev: leptos::ev::Event| {
+        let v = event_target_value(&ev);
+        if v != now {
+            let family = (!v.is_empty()).then_some(v);
+            ed.ctl.on_assign.run((vec![id.clone()], family));
+        }
+    };
+    view! {
+        <td class="mono edit" data-col="cable-type" title=title on:click=|ev| ev.stop_propagation()>
+            <select class="cell-input" data-testid="tk-row-type" aria-label=label
+                disabled=move || ed.ctl.busy.get() on:change=change>
+                <option value="" selected=current.is_none()>"\u{2014}"</option>
+                {options}
+            </select>
+        </td>
+    }
+}
+
+/// Inline notes of a traced row: saved when the field loses focus (Enter
+/// too), only when the text changed.
+fn notes_cell(ed: RowEdit, id: String, notes: String) -> impl IntoView {
+    let label = format!("Notes de {id}");
+    let original = notes.clone();
+    let save = move |ev: leptos::ev::FocusEvent| {
+        let typed = event_target_value(&ev);
+        let typed = typed.trim();
+        if typed != original.trim() {
+            ed.ctl.on_set_notes.run((id.clone(), typed.to_string()));
+        }
+    };
+    let enter = move |ev: leptos::ev::KeyboardEvent| {
+        if ev.key() == "Enter" {
+            ev.prevent_default();
+            // The blur handler does the save, once.
+            let _ = event_target::<leptos::web_sys::HtmlInputElement>(&ev).blur();
+        }
+    };
+    view! {
+        <td class="edit" data-col="notes" on:click=|ev| ev.stop_propagation()>
+            <input type="text" class="cell-input" data-testid="tk-row-notes" aria-label=label
+                placeholder="\u{2014}" value=notes.clone() title=notes
+                disabled=move || ed.ctl.busy.get() on:blur=save on:keydown=enter />
+        </td>
     }
 }
 
@@ -389,17 +623,113 @@ pub fn TakeoffTable(
     /// Ticked cables (multi-selection); absent: the boxes stay disabled.
     #[prop(optional)]
     selection: Option<RwSignal<Vec<String>>>,
+    /// Groups from the core (Takeoff page); absent: one flat list.
+    #[prop(optional)]
+    grouping: Option<TakeoffGrouping>,
+    /// Inline type and notes on traced rows (open project only).
+    #[prop(optional)]
+    edit: Option<RowEdit>,
 ) -> impl IntoView {
     let sort: RwSignal<Option<(SortKey, bool)>> = RwSignal::new(None);
     let entries = StoredValue::new(entries);
+    let shown_in = move |ids: &[String]| {
+        let f = filter.map(|f| f.get()).unwrap_or_default();
+        let q = query.map(|q| q.get()).unwrap_or_default();
+        entries.with_value(|v| {
+            v.iter()
+                .filter(|e| ids.contains(&e.route_id))
+                .filter(|e| row_visible(f, &q, shows_resolved(&e.result), &haystack(e)))
+                .count()
+        })
+    };
+    let row = move |e: RouteEntry, folded: Signal<bool>| {
+        takeoff_row(
+            e, units, on_select, selected, filter, query, selection, folded, edit,
+        )
+    };
     let rows = move || {
         let mut v = entries.get_value();
         if let Some((k, desc)) = sort.get() {
             sort_entries(&mut v, k, desc);
         }
-        v.into_iter()
-            .map(|e| takeoff_row(e, units, on_select, selected, filter, query, selection))
-            .collect_view()
+        let groups = grouping
+            .map(|g| g.groups.with(|all| groups_for(all, g.by.get())))
+            .unwrap_or_default();
+        let (Some(gr), false) = (grouping, groups.is_empty()) else {
+            return v
+                .into_iter()
+                .map(|e| row(e, Signal::stored(false)))
+                .collect_view()
+                .into_any();
+        };
+        let by = gr.by.get_untracked();
+        let mut out = Vec::new();
+        for g in groups {
+            let ck = collapse_key(by, g.key.as_deref());
+            let ck2 = ck.clone();
+            let is_folded = Signal::derive(move || gr.collapsed.with(|c| c.contains(&ck)));
+            let (mine, rest): (Vec<RouteEntry>, Vec<RouteEntry>) = v
+                .into_iter()
+                .partition(|e| g.route_ids.contains(&e.route_id));
+            v = rest;
+            let n = g.route_ids.len();
+            let ids = g.route_ids.clone();
+            let ids2 = g.route_ids.clone();
+            let shown = move || shown_in(&ids);
+            let empty = move || shown_in(&ids2) == 0;
+            let summary = g.summary.clone();
+            let summary2 = g.summary.clone();
+            let stock_title = summary_stock_sources(&g.summary);
+            let unresolved = g.summary.unresolved_route_ids.len();
+            let title = group_title(by, g.key.as_deref());
+            let toggle = move |_| {
+                gr.collapsed.update(|c| {
+                    if let Some(i) = c.iter().position(|x| *x == ck2) {
+                        c.remove(i);
+                    } else {
+                        c.push(ck2.clone());
+                    }
+                })
+            };
+            out.push(view! {
+                <tr class="group-row" class:hidden=empty data-group=g.key.clone().unwrap_or_default() data-testid="tk-group">
+                    <td class="chk">
+                        <button type="button" class="th-sort" data-testid="tk-group-toggle"
+                            aria-expanded=move || (!is_folded.get()).to_string()
+                            aria-label=format!("Replier ou d\u{e9}plier : {title}")
+                            on:click=toggle>{move || if is_folded.get() { "\u{25b8}" } else { "\u{25be}" }}</button>
+                    </td>
+                    <td colspan="4">
+                        <strong data-testid="tk-group-title">{title.clone()}</strong>
+                        <span class="muted small" data-testid="tk-group-count">{move || {
+                            let s = shown();
+                            let base = if n == 1 { "1 c\u{e2}ble".to_string() } else { format!("{n} c\u{e2}bles") };
+                            if s == n { format!(" \u{b7} {base}") } else { format!(" \u{b7} {s} affich\u{e9}(s) sur {base}") }
+                        }}</span>
+                    </td>
+                    <td></td>
+                    <td></td>
+                    <td class="mono num" data-testid="tk-group-total"
+                        title="Total du groupe calcul\u{e9} par le moteur (c\u{e2}bles r\u{e9}solus du groupe, ind\u{e9}pendant du filtre)">
+                        {move || summary_total(&summary, units.get())}
+                    </td>
+                    <td class="mono num" colspan="2" data-testid="tk-group-stock" title=stock_title>{move || summary_stock(&summary2, units.get())}</td>
+                    <td class="muted small" data-testid="tk-group-unresolved">{match unresolved {
+                        0 => String::new(),
+                        1 => "1 non r\u{e9}solu".to_string(),
+                        k => format!("{k} non r\u{e9}solus"),
+                    }}</td>
+                </tr>
+            }.into_any());
+            for e in mine {
+                out.push(row(e, is_folded).into_any());
+            }
+        }
+        // Lines the groups do not list yet (never expected): shown, ungrouped.
+        for e in v {
+            out.push(row(e, Signal::stored(false)).into_any());
+        }
+        out.collect_view().into_any()
     };
     let head = move |text: &'static str, key: SortKey, num: bool| {
         let aria = move || match sort.get() {
@@ -432,7 +762,12 @@ pub fn TakeoffTable(
     let all_shown = move || {
         let f = filter.map(|f| f.get()).unwrap_or_default();
         let q = query.map(|q| q.get()).unwrap_or_default();
-        entries.with_value(|v| visible_ids(v, f, &q))
+        let folded = grouping.map(|g| g.folded_ids()).unwrap_or_default();
+        entries.with_value(|v| {
+            let mut ids = visible_ids(v, f, &q);
+            ids.retain(|id| !folded.contains(id));
+            ids
+        })
     };
     let all_ticked = move || {
         let shown = all_shown();
@@ -649,6 +984,10 @@ pub struct TakeoffCtl {
     pub on_assign: Callback<(Vec<String>, Option<String>)>,
     /// (`"csv"`, `"xlsx"` or `"pdf"`, cable ids in list order).
     pub on_export: Callback<(&'static str, Vec<String>)>,
+    /// (cable id, notes): inline notes of a traced row.
+    pub on_set_notes: Callback<(String, String)>,
+    /// The cable list grouped by the core, from each saved state.
+    pub groups: RwSignal<Vec<TakeoffGroupDto>>,
 }
 
 impl TakeoffCtl {
@@ -660,6 +999,8 @@ impl TakeoffCtl {
             exported: RwSignal::new(None),
             on_assign: Callback::new(|_: (Vec<String>, Option<String>)| {}),
             on_export: Callback::new(|_: (&'static str, Vec<String>)| {}),
+            on_set_notes: Callback::new(|_: (String, String)| {}),
+            groups: RwSignal::new(Vec::new()),
         }
     }
 }

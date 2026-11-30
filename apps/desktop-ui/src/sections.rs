@@ -5,7 +5,7 @@
 use crate::components::*;
 use crate::format::{UnitMode, UnitView, format_length};
 use crate::icons;
-use crate::takeoff::{BulkBar, TakeoffTable};
+use crate::takeoff::{BulkBar, GroupBy, RowEdit, TakeoffGrouping, TakeoffTable};
 use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::TakeoffSummaryDto;
 use leptos::prelude::*;
@@ -106,21 +106,54 @@ pub fn TakeoffSection(
     /// Ticked cables (kept across screen rebuilds).
     #[prop(optional)]
     selection: Option<RwSignal<Vec<String>>>,
-    /// Cable type names for the bulk select.
+    /// Cable type names for the bulk select and the inline type.
     #[prop(optional)]
     types: Vec<String>,
+    /// Grouping choice and collapsed groups (kept across screen rebuilds).
+    #[prop(optional)]
+    group_by: Option<RwSignal<GroupBy>>,
+    #[prop(optional)] collapsed: Option<RwSignal<Vec<String>>>,
 ) -> impl IntoView {
     let n = entries.len();
     let ids: Vec<String> = entries.iter().map(|e| e.route_id.clone()).collect();
     let search = search.unwrap_or_else(|| RwSignal::new(String::new()));
     let filter = filter.unwrap_or_else(|| RwSignal::new(TakeoffFilter::default()));
-    let bulk = match (project, selection) {
-        (Some(ctl), Some(sel)) if ctl.open.get_untracked() => Some(view! {
-            <BulkBar entries=entries.clone() selection=sel ctl=ctl.takeoff types=types />
+    let open_ctl = project
+        .filter(|c| c.open.get_untracked())
+        .map(|c| c.takeoff);
+    let edit = open_ctl.map(|ctl| RowEdit {
+        ctl,
+        types: StoredValue::new(types.clone()),
+    });
+    let bulk = match (open_ctl, selection) {
+        (Some(ctl), Some(sel)) => Some(view! {
+            <BulkBar entries=entries.clone() selection=sel ctl=ctl types=types />
         }),
         _ => None,
     };
     let selection = bulk.as_ref().and(selection);
+    // Groups come from the core: only with an open project.
+    let grouping = open_ctl.map(|ctl| TakeoffGrouping {
+        by: group_by.unwrap_or_else(|| RwSignal::new(GroupBy::None)),
+        collapsed: collapsed.unwrap_or_else(|| RwSignal::new(Vec::new())),
+        groups: ctl.groups.into(),
+    });
+    let group_select = grouping.map(|g| {
+        let options = GroupBy::ALL
+            .into_iter()
+            .map(|b| view! { <option value=b.attr() selected=move || g.by.get() == b>{b.label()}</option> })
+            .collect_view();
+        view! {
+            <label class="bulk-field">
+                <span>"Grouper par"</span>
+                <select data-testid="tk-group-by" aria-label="Grouper le takeoff par"
+                    prop:value=move || g.by.get().attr()
+                    on:change=move |ev| g.by.set(GroupBy::from_attr(&event_target_value(&ev)))>
+                    {options}
+                </select>
+            </label>
+        }
+    });
     let filter_button = move |f: TakeoffFilter, text: &'static str| {
         view! {
             <button type="button" aria-pressed=move || (filter.get() == f).to_string()
@@ -144,14 +177,17 @@ pub fn TakeoffSection(
                     {filter_button(TakeoffFilter::Resolved, "R\u{e9}solus")}
                     {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
                 </div>
+                {group_select}
                 <span class="muted small">"Cliquez un c\u{e2}ble pour l'ouvrir sur le plan."</span>
             </div>
             {bulk}
             <div class="table-page" data-testid="takeoff-full">
-                {match selection {
-                    Some(sel) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
+                {match (selection, grouping, edit) {
+                    (Some(sel), Some(gr), Some(ed)) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
+                        filter=Signal::from(filter) query=Signal::from(search) selection=sel grouping=gr edit=ed /> }.into_any(),
+                    (Some(sel), _, _) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
                         filter=Signal::from(filter) query=Signal::from(search) selection=sel /> }.into_any(),
-                    None => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
+                    _ => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
                         filter=Signal::from(filter) query=Signal::from(search) /> }.into_any(),
                 }}
             </div>
