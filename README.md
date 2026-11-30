@@ -1,5 +1,7 @@
 <div align="center">
 
+**English** · [Français](docs/readme/README.fr.md)
+
 # 🎛️ CablePath AV
 
 ### *Every metre of cable, explained.*
