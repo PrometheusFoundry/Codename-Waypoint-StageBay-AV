@@ -243,6 +243,11 @@ pub fn App() -> impl IntoView {
     let tk_groups: RwSignal<Vec<cablepath_app_dto::TakeoffGroupDto>> = RwSignal::new(Vec::new());
     let validation: RwSignal<Vec<cablepath_app_dto::ValidationIssueDto>> =
         RwSignal::new(Vec::new());
+    let validation_history: RwSignal<Vec<cablepath_app_dto::ValidationHistoryDto>> =
+        RwSignal::new(Vec::new());
+    let review_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let review_open: RwSignal<Option<String>> = RwSignal::new(None);
+    let reviewer = RwSignal::new(String::new());
     let tk_exported: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
@@ -271,6 +276,7 @@ pub fn App() -> impl IntoView {
         sheet_links.set(st.sheet_links.clone());
         tk_groups.set(st.takeoff_groups.clone());
         validation.set(st.validation.clone());
+        validation_history.set(st.validation_history.clone());
         // Lengths use the project's formats (spec 7A). The view follows the
         // project's system when it changes (the Vue menu can still switch it
         // for this session). Invalid stored settings keep the defaults.
@@ -361,6 +367,7 @@ pub fn App() -> impl IntoView {
                     Ok(st) => {
                         err.set(None);
                         match cmd {
+                            "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
                             "ws_import_drawing" => {
                                 vb.set(None);
                                 picks.set(Vec::new());
@@ -654,6 +661,9 @@ pub fn App() -> impl IntoView {
                     sheet_links.set(Vec::new());
                     tk_groups.set(Vec::new());
                     validation.set(Vec::new());
+                    validation_history.set(Vec::new());
+                    review_open.set(None);
+                    review_error.set(None);
                     sheet_applied.set(false);
                     active.set(None);
                     reset_view();
@@ -928,11 +938,34 @@ pub fn App() -> impl IntoView {
             });
         }),
     };
+    let review = crate::validation_ui::ValidationReview {
+        on_accept: Callback::new(move |(id, who, why): (String, String, String)| {
+            invoke_ws(
+                "ws_accept_issue",
+                crate::api::ws_accept_issue_args(&id, &who, &why),
+                review_error,
+                true,
+            )
+        }),
+        on_withdraw: Callback::new(move |(id, who): (String, String)| {
+            invoke_ws(
+                "ws_withdraw_issue",
+                crate::api::ws_withdraw_issue_args(&id, &who),
+                review_error,
+                true,
+            )
+        }),
+        reviewer,
+        error: review_error,
+        history: validation_history.into(),
+        open: review_open,
+    };
     let project_ctl = ProjectCtl {
         library,
         sheet_lines,
         reconciliation,
         validation,
+        review,
         sheet_links,
         open: Signal::derive(move || wst.with(Option::is_some)),
         export_ready: Signal::derive(move || {

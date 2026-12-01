@@ -14,8 +14,9 @@
 //!   clock: the same input gives the same bytes.
 
 use crate::{
-    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows, format_line,
-    len_opt, len_text, status_text,
+    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows,
+    disposition_text, format_line, len_opt, len_text, object_text, severity_text, status_text,
+    validation_summary,
 };
 use cablepath_app_dto::ProjectSnapshotDto;
 
@@ -326,6 +327,7 @@ fn route_cells(r: &CableRow) -> Vec<String> {
         r.required_txt.clone(),
         r.stock_txt.clone(),
         status_text(r.resolved).to_string(),
+        r.validation.to_string(),
     ]
 }
 
@@ -361,13 +363,14 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
 
     let routes = Table {
         cols: vec![
-            ("Câble".to_string(), 90),
-            ("De".to_string(), 100),
-            ("À".to_string(), 100),
-            ("Type".to_string(), 110),
-            (format!("Requise ({u})"), 110),
-            (format!("Stock ({u})"), 130),
-            ("Statut".to_string(), 80),
+            ("Câble".to_string(), 80),
+            ("De".to_string(), 90),
+            ("À".to_string(), 90),
+            ("Type".to_string(), 100),
+            (format!("Requise ({u})"), 100),
+            (format!("Stock ({u})"), 110),
+            ("Statut".to_string(), 70),
+            ("Validation".to_string(), 80),
         ],
     };
     l.table_header(&routes);
@@ -433,6 +436,44 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
                     len_opt(Some(line.length_um), fmt),
                     line.length_um.to_string(),
                     line.count.to_string(),
+                ],
+            );
+        }
+    }
+
+    // Validation report (spec §14): the project's issues when exporting,
+    // errors first, with what the reviewer did.
+    l.y -= 10;
+    l.ensure_space(4 * ROW_H, None);
+    l.para(true, 11, "Rapport de validation");
+    l.para(
+        false,
+        9,
+        &format!("Validation : {}", validation_summary(&meta.validation)),
+    );
+    if meta.validation.is_empty() {
+        l.para(false, 9, "Aucun problème de validation.");
+    } else {
+        let report = Table {
+            cols: vec![
+                ("Gravité".to_string(), 70),
+                ("Code".to_string(), 120),
+                ("Objet".to_string(), 100),
+                ("Message".to_string(), 250),
+                ("Disposition".to_string(), 180),
+            ],
+        };
+        l.ensure_space(3 * ROW_H, None);
+        l.table_header(&report);
+        for i in &meta.validation {
+            l.row(
+                &report,
+                &[
+                    severity_text(i.severity).to_string(),
+                    i.code.clone(),
+                    object_text(i),
+                    i.message.clone(),
+                    disposition_text(i),
                 ],
             );
         }

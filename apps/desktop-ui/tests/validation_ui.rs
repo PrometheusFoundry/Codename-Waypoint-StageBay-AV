@@ -23,6 +23,7 @@ fn issue(
         message: format!("message {code}"),
         action: format!("action {code}"),
         fix: fix.into(),
+        disposition: None,
     }
 }
 

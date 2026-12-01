@@ -744,6 +744,19 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .v-badge.error { color: var(--err-text); }
 .v-badge.warning { color: var(--warn); }
 .v-badge.info { color: var(--accent-2); }
+.v-badge.accepted { color: var(--ok); }
+.v-issue.accepted { border-left-color: var(--ok); }
+.v-issue.accepted .v-sev { color: var(--ok); }
+.v-review { margin-top: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.v-accepted { margin: 0; display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); }
+.v-accepted svg { width: 13px; height: 13px; color: var(--ok); }
+.v-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-end; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r1); background: var(--bg-2); }
+.v-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-2); }
+.v-field.grow { flex: 1 1 260px; }
+.v-field input { min-width: 140px; }
+.v-history { margin-top: var(--s3); font-size: 12px; }
+.v-history summary { cursor: pointer; color: var(--text-2); }
+.v-history ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .bulk-validate { font-size: 12px; }
 .bulk-validate ul { margin: var(--s1) 0 0; padding-left: var(--s4, 18px); }
 .bulk-validate li.error { color: var(--err-text); }
