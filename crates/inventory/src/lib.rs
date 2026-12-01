@@ -19,6 +19,9 @@
 //! The family table is versioned in code ([`FAMILY_RULES_VERSION`]); a rule
 //! change is a new version, never a silent edit.
 
+mod pull;
+pub use pull::*;
+
 use cablepath_domain::{Length, StockCatalog};
 use sha2::{Digest, Sha256};
 

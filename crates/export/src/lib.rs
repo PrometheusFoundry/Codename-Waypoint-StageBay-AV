@@ -21,7 +21,7 @@ mod csv;
 mod pdf;
 mod xlsx;
 
-pub use csv::to_csv;
+pub use csv::{pull_list_to_csv, to_csv};
 pub use pdf::to_pdf;
 pub use xlsx::to_xlsx;
 

@@ -757,6 +757,98 @@ pub struct WorkspaceStateDto {
     /// Project validation (spec §12), computed from this state.
     #[serde(default)]
     pub validation: Vec<ValidationIssueDto>,
+    /// The cables to pull from the applied inventory, per product, with
+    /// the shortfall against `Owned` (computed by the core).
+    #[serde(default)]
+    pub pull_list: PullListDto,
+}
+
+/// One product of a pull list line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullProductDto {
+    pub product_id: String,
+    pub name: String,
+    pub owned: i64,
+}
+
+/// One family and length of the applied inventory that the takeoff uses.
+/// `needed`: pieces (each piece of a joined cable counts). `owned`: sum of
+/// the export's `Owned` over `products`. `shortfall`: needed minus owned
+/// (negative owned counts as 0), never below 0.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullLineDto {
+    pub family: String,
+    pub connector: String,
+    pub length_um: i64,
+    pub needed: u32,
+    pub owned: i64,
+    pub shortfall: i64,
+    pub products: Vec<PullProductDto>,
+}
+
+/// A stock line of the takeoff that is not from the applied inventory.
+/// `reason`: "no_inventory", "library", "other_inventory",
+/// "not_in_inventory" or "other_catalog".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullOutsideDto {
+    pub catalog_revision: String,
+    pub length_um: i64,
+    pub count: u32,
+    pub reason: String,
+}
+
+/// The pull list ("liste de sortie") of the whole cable list. Only
+/// resolved cables count; `unresolved_count` cables are not in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullListDto {
+    pub rules_version: String,
+    pub inventory_revision: Option<String>,
+    pub lines: Vec<PullLineDto>,
+    pub outside: Vec<PullOutsideDto>,
+    pub short_count: u32,
+    pub unresolved_count: u32,
+}
+
+impl PullListDto {
+    pub fn build(p: &inv::PullList, unresolved_count: u32) -> Self {
+        PullListDto {
+            rules_version: inv::PULL_RULES_VERSION.to_string(),
+            inventory_revision: p.inventory_revision.clone(),
+            lines: p
+                .lines
+                .iter()
+                .map(|l| PullLineDto {
+                    family: l.family.to_string(),
+                    connector: l.connector.to_string(),
+                    length_um: l.length_um,
+                    needed: l.needed,
+                    owned: l.owned,
+                    shortfall: l.shortfall,
+                    products: l
+                        .products
+                        .iter()
+                        .map(|p| PullProductDto {
+                            product_id: p.product_id.clone(),
+                            name: p.name.clone(),
+                            owned: p.owned,
+                        })
+                        .collect(),
+                })
+                .collect(),
+            outside: p
+                .outside
+                .iter()
+                .map(|o| PullOutsideDto {
+                    catalog_revision: o.catalog_revision.clone(),
+                    length_um: o.length_um,
+                    count: o.count,
+                    reason: o.reason.code().to_string(),
+                })
+                .collect(),
+            short_count: count(p.short_count()),
+            unresolved_count,
+        }
+    }
 }
 
 /// One validation issue (spec §12). `object_kind`: "drawing", "route",

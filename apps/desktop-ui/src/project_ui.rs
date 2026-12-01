@@ -100,6 +100,10 @@ pub struct ProjectCtl {
     pub sheet_links: RwSignal<Vec<cablepath_app_dto::SheetLinkDto>>,
     /// Project validation (spec §12), from each saved state.
     pub validation: RwSignal<Vec<cablepath_app_dto::ValidationIssueDto>>,
+    /// Pull list from the applied inventory (computed by the core).
+    pub pull_list: RwSignal<cablepath_app_dto::PullListDto>,
+    pub pull_export: RwSignal<Option<Result<ExportResultDto, String>>>,
+    pub on_export_pull: Callback<()>,
 }
 
 impl ProjectCtl {
@@ -159,6 +163,9 @@ impl ProjectCtl {
             reconciliation: RwSignal::new(Vec::new()),
             sheet_links: RwSignal::new(Vec::new()),
             validation: RwSignal::new(Vec::new()),
+            pull_list: RwSignal::new(Default::default()),
+            pull_export: RwSignal::new(None),
+            on_export_pull: Callback::new(|_: ()| {}),
         }
     }
 }

@@ -21,8 +21,9 @@ use cablepath_app_dto::{
 };
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
-    ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto, SheetRawLineDto,
-    SheetReadDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto, WorkspaceStateDto,
+    ProjectSnapshotDto, PullListDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto,
+    SheetRawLineDto, SheetReadDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
+    WorkspaceStateDto,
 };
 use cablepath_domain::LinearUnit;
 use cablepath_domain::measure::{
@@ -605,9 +606,26 @@ impl ProjectWorkspace {
             reconciliation: self.reconciliation(),
             takeoff_groups,
             validation: Vec::new(),
+            pull_list: Default::default(),
         };
+        st.pull_list = self.pull_list_of(&st.cable_list.summary);
         st.validation = crate::validation::validate(&st);
         Ok(st)
+    }
+
+    /// The pull list of a takeoff summary against the applied inventory.
+    fn pull_list_of(&self, summary: &cablepath_app_dto::TakeoffSummaryDto) -> PullListDto {
+        let needed: Vec<cablepath_inventory::NeededLine> = summary
+            .stock
+            .iter()
+            .map(|l| cablepath_inventory::NeededLine {
+                catalog_revision: l.catalog_revision.clone(),
+                length_um: l.length_um,
+                count: l.count,
+            })
+            .collect();
+        let p = cablepath_inventory::pull_list(self.inventory.applied(), &needed);
+        PullListDto::build(&p, summary.unresolved_route_ids.len() as u32)
     }
 
     /// The pull sheet against the routes (spec §9). Read-only.
@@ -2041,6 +2059,35 @@ impl ProjectWorkspace {
             summary: (&summarize(&core)).into(),
         };
         self.write_takeoff(&snap, format, generated_at, "takeoff-selection")
+    }
+
+    /// Write the pull list ("liste de sortie") as CSV to
+    /// `<project>/exports/liste-de-sortie-<stamp>.csv`. Refused when the
+    /// takeoff has no resolved cable; never replaces a file.
+    pub fn export_pull_list(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        let snap = self.cable_list()?;
+        let list = self.pull_list_of(&snap.summary);
+        if list.lines.is_empty() && list.outside.is_empty() {
+            return Err(AppError::Export(
+                "liste de sortie vide : aucun câble résolu dans la liste".into(),
+            ));
+        }
+        let meta = ExportMeta {
+            project_name: self.name(),
+            generated_at: generated_at.to_string(),
+            synthetic: false,
+            approved: false,
+            length_format: *self.measurement.display(),
+        };
+        let bytes = cablepath_export::pull_list_to_csv(&list, &meta)
+            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let path = self.write_export("liste-de-sortie", "csv", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: snap.summary.route_count,
+            unresolved_count: snap.summary.unresolved_route_ids.len() as u32,
+        })
     }
 
     fn write_takeoff(

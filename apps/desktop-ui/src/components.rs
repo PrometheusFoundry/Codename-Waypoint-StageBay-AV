@@ -242,5 +242,6 @@ pub use crate::details::*;
 pub use crate::inspector::*;
 pub use crate::inventory::*;
 pub use crate::project_ui::*;
+pub use crate::pull_ui::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;
