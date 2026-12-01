@@ -15,6 +15,7 @@ pub mod library_csv;
 pub mod plan;
 pub mod reconcile;
 pub mod rules;
+pub mod validation;
 pub mod workspace;
 pub use inventory::InventoryState;
 pub use library::CableLibrary;

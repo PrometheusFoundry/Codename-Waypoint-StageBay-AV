@@ -37,6 +37,8 @@ pub enum Section {
     /// Cable library (spec §8).
     Library,
     Reports,
+    /// Project validation (spec §12).
+    Validation,
     Settings,
 }
 

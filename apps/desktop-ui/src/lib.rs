@@ -19,5 +19,6 @@ pub mod project_ui;
 pub mod sections;
 pub mod shell;
 pub mod takeoff;
+pub mod validation_ui;
 pub mod workspace;
 pub mod workspace_state;

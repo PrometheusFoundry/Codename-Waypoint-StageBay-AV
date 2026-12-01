@@ -51,10 +51,21 @@ fn an_unitless_drawing_stays_unresolved_until_units_are_confirmed() {
     let plan = &st.plan.as_ref().unwrap().plan;
     assert!(!plan.units_known);
     assert_eq!(plan.scale_kind, "unknown");
+    // Validation (spec §12): an uncalibrated drawing is an error, and its
+    // route's measurement is reported as invalid.
+    let err = |st: &WorkspaceStateDto, code: &str| {
+        st.validation
+            .iter()
+            .any(|i| i.code == code && i.severity == cablepath_app_dto::SeverityDto::Error)
+    };
+    assert!(err(&st, "DRAWING_UNCALIBRATED"));
+    assert!(err(&st, "MEASUREMENT_INVALID"));
 
     let st = ws.confirm_drawing_units("mm").unwrap();
     let mm = measured(&st).expect("measured after confirming mm");
     assert_eq!(st.plan.as_ref().unwrap().plan.scale_kind, "user_confirmed");
+    assert!(!err(&st, "DRAWING_UNCALIBRATED") && !err(&st, "MEASUREMENT_INVALID"));
+    assert!(!st.validation.iter().any(|i| i.code == "SCALE_FROM_HEADER"));
 
     // Changing the confirmed unit re-measures the same picks.
     let st = ws.confirm_drawing_units("cm").unwrap();

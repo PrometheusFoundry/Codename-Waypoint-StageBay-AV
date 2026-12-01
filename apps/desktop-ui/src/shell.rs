@@ -107,6 +107,7 @@ fn top_bar(
     engine: Option<String>,
     section: RwSignal<Section>,
     saved: bool,
+    issues: Option<Signal<Vec<cablepath_app_dto::ValidationIssueDto>>>,
 ) -> impl IntoView {
     let drawing_title = drawing.clone();
     let drawing_class = if drawing.is_some() {
@@ -153,6 +154,16 @@ fn top_bar(
             } else {
                 view! { <span class="chip warn" data-testid="save-state" title="Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite">"Non enregistr\u{e9} \u{b7} en m\u{e9}moire"</span> }.into_any()
             }}
+            {issues.map(|v| {
+                let status = move || v.with(|l| crate::validation_ui::status_text(l));
+                view! {
+                    <button type="button" class=move || format!("chip v-status {}", status().1) data-testid="validation-status"
+                        title=move || { let (e, w, i) = v.with(|l| crate::validation_ui::counts(l)); format!("Validation du projet : {e} erreur(s), {w} avertissement(s), {i} info(s). Ouvrir le panneau.") }
+                        on:click=move |_| section.set(Section::Validation)>
+                        {move || status().0}
+                    </button>
+                }
+            })}
             <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
             <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
         </header>
@@ -163,13 +174,14 @@ fn top_bar(
 const SYNTHETIC_FULL: &str =
     "SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES";
 
-const SECTIONS: [(Section, &str); 7] = [
+const SECTIONS: [(Section, &str); 8] = [
     (Section::Dashboard, "Tableau de bord"),
     (Section::Projects, "Projets"),
     (Section::Drawings, "Plans"),
     (Section::Takeoff, "Takeoff c\u{e2}bles"),
     (Section::Library, "Biblioth\u{e8}que de c\u{e2}bles"),
     (Section::Reports, "Rapports"),
+    (Section::Validation, "Validation"),
     (Section::Settings, "R\u{e9}glages"),
 ];
 
@@ -181,6 +193,7 @@ fn section_icon(s: Section) -> AnyView {
         Section::Takeoff => icons::table().into_any(),
         Section::Library => icons::cable().into_any(),
         Section::Reports => icons::report().into_any(),
+        Section::Validation => icons::check_circle().into_any(),
         Section::Settings => icons::sliders().into_any(),
     }
 }
@@ -485,6 +498,24 @@ pub fn AppView(
         ws.focus_route.set(Some(id));
         section.set(Section::Drawings);
     });
+    // Validation panel: take the operator where the issue is fixed.
+    let on_fix = Callback::new(move |i: cablepath_app_dto::ValidationIssueDto| {
+        let id = i.object_id.clone().unwrap_or_default();
+        match i.fix.as_str() {
+            "open_route" if !id.is_empty() => focus.run(id),
+            "trace_line" if !id.is_empty() => match project_ctl {
+                Some(c) => c.on_trace_planned.run(id),
+                None => section.set(Section::Drawings),
+            },
+            "open_takeoff" => {
+                search.set(id);
+                section.set(Section::Takeoff);
+            }
+            "open_settings" => section.set(Section::Settings),
+            "open_drawing" | "open_route" | "trace_line" => section.set(Section::Drawings),
+            _ => {}
+        }
+    });
 
     #[cfg(target_arch = "wasm32")]
     {
@@ -649,7 +680,19 @@ pub fn AppView(
         go_reports,
     )
     .into_any();
-    let top = top_bar(bar_project, bar_drawing, synthetic, engine, section, saved).into_any();
+    let issues = project_ctl
+        .filter(|c| c.open.get_untracked())
+        .map(|c| Signal::from(c.validation));
+    let top = top_bar(
+        bar_project,
+        bar_drawing,
+        synthetic,
+        engine,
+        section,
+        saved,
+        issues,
+    )
+    .into_any();
     let status = status_bar(
         ws,
         units_signal,
@@ -675,6 +718,10 @@ pub fn AppView(
             view! { <crate::library_ui::LibrarySection ctl=ctl /> }.into_any()
         }
         Section::Reports => view! { <ReportsSection entries=all.get_value() units=units_signal project=project_ctl /> }.into_any(),
+        Section::Validation => {
+            let issues = project_ctl.filter(|c| c.open.get()).map(|c| Signal::from(c.validation));
+            view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any()
+        }
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl /> }.into_any(),
     }
     };

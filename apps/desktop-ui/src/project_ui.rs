@@ -98,6 +98,8 @@ pub struct ProjectCtl {
     pub reconciliation: RwSignal<Vec<cablepath_app_dto::ReconFindingDto>>,
     /// Sheet line ↔ route links.
     pub sheet_links: RwSignal<Vec<cablepath_app_dto::SheetLinkDto>>,
+    /// Project validation (spec §12), from each saved state.
+    pub validation: RwSignal<Vec<cablepath_app_dto::ValidationIssueDto>>,
 }
 
 impl ProjectCtl {
@@ -156,6 +158,7 @@ impl ProjectCtl {
             sheet_lines: RwSignal::new(Vec::new()),
             reconciliation: RwSignal::new(Vec::new()),
             sheet_links: RwSignal::new(Vec::new()),
+            validation: RwSignal::new(Vec::new()),
         }
     }
 }
