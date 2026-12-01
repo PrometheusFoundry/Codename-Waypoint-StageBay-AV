@@ -986,6 +986,15 @@ pub struct TakeoffCtl {
     pub on_export: Callback<(&'static str, Vec<String>)>,
     /// (cable id, notes): inline notes of a traced row.
     pub on_set_notes: Callback<(String, String)>,
+    /// Ids of the applied pull sheet's lines (only these take a bulk De/À).
+    pub sheet_ids: Signal<Vec<String>>,
+    /// (sheet line ids, `"from"` or `"to"`, value or `None` to put the
+    /// sheet's value back): manual edits, one save, all or nothing.
+    pub on_edit_ends: Callback<(Vec<String>, &'static str, Option<String>)>,
+    /// Bulk De/À field (`"from"` or `"to"`) and value typed, kept across
+    /// the screen rebuild after each save.
+    pub end_field: RwSignal<&'static str>,
+    pub end_value: RwSignal<String>,
     /// The cable list grouped by the core, from each saved state.
     pub groups: RwSignal<Vec<TakeoffGroupDto>>,
 }
@@ -1000,6 +1009,10 @@ impl TakeoffCtl {
             on_assign: Callback::new(|_: (Vec<String>, Option<String>)| {}),
             on_export: Callback::new(|_: (&'static str, Vec<String>)| {}),
             on_set_notes: Callback::new(|_: (String, String)| {}),
+            sheet_ids: Signal::stored(Vec::new()),
+            on_edit_ends: Callback::new(|_: (Vec<String>, &'static str, Option<String>)| {}),
+            end_field: RwSignal::new("from"),
+            end_value: RwSignal::new(String::new()),
             groups: RwSignal::new(Vec::new()),
         }
     }
@@ -1057,6 +1070,16 @@ pub fn BulkBar(
     let blocked = move || {
         ctl.busy.get() || count() == 0 || choice.with(String::is_empty) || !untraced().is_empty()
     };
+    // Bulk De/À: sheet lines only.
+    let (end_field, end_value) = (ctl.end_field, ctl.end_value);
+    let not_sheet = move || {
+        let sheet = ctl.sheet_ids.get();
+        ids()
+            .into_iter()
+            .filter(|id| !sheet.contains(id))
+            .collect::<Vec<_>>()
+    };
+    let ends_blocked = move || ctl.busy.get() || count() == 0 || !not_sheet().is_empty();
     let export_button = move |format: &'static str, text: &'static str| {
         view! {
             <button type="button" class="btn" data-testid=format!("tk-export-sel-{format}")
@@ -1104,6 +1127,44 @@ pub fn BulkBar(
                 {export_button("xlsx", "Excel")}
                 {export_button("pdf", "PDF")}
             </div>
+            {move || ctl.sheet_ids.with(|v| !v.is_empty()).then(|| {
+                let field_attr = move || end_field.get();
+                view! {
+                    <div class="bulk-row" data-testid="tk-bulk-ends">
+                        <span class="eyebrow">"Feuille de tirage"</span>
+                        <label class="bulk-field">
+                            <select data-testid="tk-bulk-end-field" aria-label="Champ \u{e0} modifier"
+                                prop:value=field_attr
+                                on:change=move |ev| end_field.set(if event_target_value(&ev) == "to" { "to" } else { "from" })>
+                                <option value="from">"De"</option>
+                                <option value="to">"\u{c0}"</option>
+                            </select>
+                        </label>
+                        <input type="text" class="mono" data-testid="tk-bulk-end-value"
+                            aria-label="Nouvelle valeur" placeholder="ex. RACK-02"
+                            prop:value=move || end_value.get()
+                            on:input=move |ev| end_value.set(event_target_value(&ev)) />
+                        <button type="button" class="btn primary" data-testid="tk-bulk-end-apply"
+                            disabled=move || ends_blocked() || end_value.with(|v| v.trim().is_empty())
+                            on:click=move |_| ctl.on_edit_ends.run((ids(), end_field.get_untracked(), Some(end_value.get_untracked())))>
+                            "Appliquer aux lignes"</button>
+                        <button type="button" class="btn" data-testid="tk-bulk-end-revert"
+                            title="Remettre la valeur de la feuille sur les lignes s\u{e9}lectionn\u{e9}es"
+                            disabled=ends_blocked
+                            on:click=move |_| ctl.on_edit_ends.run((ids(), end_field.get_untracked(), None))>
+                            "R\u{e9}tablir la feuille"</button>
+                        <span class="muted small">"Modification manuelle : la valeur de la feuille est conserv\u{e9}e."</span>
+                    </div>
+                }
+            })}
+            {move || {
+                let n = not_sheet();
+                (count() > 0 && !n.is_empty() && ctl.sheet_ids.with(|v| !v.is_empty())).then(|| view! {
+                    <p class="chip warn" role="note" data-testid="tk-bulk-not-sheet">
+                        {format!("Pas des lignes de la feuille : {}. De et \u{c0} d'un parcours trac\u{e9} viennent du plan : retirez-les de la s\u{e9}lection pour modifier De ou \u{c0}.", n.join(", "))}
+                    </p>
+                })
+            }}
             {move || {
                 let u = untraced();
                 (!u.is_empty()).then(|| view! {

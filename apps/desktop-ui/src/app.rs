@@ -1037,6 +1037,22 @@ pub fn App() -> impl IntoView {
                     false,
                 )
             }),
+            sheet_ids: Signal::derive(move || {
+                sheet_lines.with(|v| v.iter().map(|l| l.cable_id.clone()).collect())
+            }),
+            on_edit_ends: Callback::new(
+                move |(ids, field, value): (Vec<String>, &'static str, Option<String>)| {
+                    tk_exported.set(None);
+                    invoke_ws(
+                        "ws_edit_sheet_values_many",
+                        crate::api::ws_sheet_edit_many_args(&ids, field, value.as_deref()),
+                        tk_error,
+                        true,
+                    )
+                },
+            ),
+            end_field: RwSignal::new("from"),
+            end_value: RwSignal::new(String::new()),
             groups: tk_groups,
         },
         planned,

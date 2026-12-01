@@ -404,6 +404,20 @@ fn ws_edit_sheet_value(
     with_ws(&ws, |w| w.edit_sheet_value(&cable_id, &field, &value))
 }
 
+/// Set De or À on many sheet lines (manual edits), or `value: null` to put
+/// the sheet's values back. All or nothing.
+#[tauri::command]
+fn ws_edit_sheet_values_many(
+    cable_ids: Vec<String>,
+    field: String,
+    value: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.edit_sheet_values_many(&cable_ids, &field, value.as_deref())
+    })
+}
+
 /// Remove an edit: back to the sheet's value.
 #[tauri::command]
 fn ws_revert_sheet_value(
@@ -700,6 +714,7 @@ pub fn run() {
             ws_link_route,
             ws_unlink_route,
             ws_edit_sheet_value,
+            ws_edit_sheet_values_many,
             ws_revert_sheet_value,
             ws_set_cable_type,
             ws_set_cable_type_many,

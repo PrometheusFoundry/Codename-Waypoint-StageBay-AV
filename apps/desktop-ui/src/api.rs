@@ -236,6 +236,16 @@ pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })
 }
 
+/// Arguments of `ws_edit_sheet_values_many` (`value: null` puts the
+/// sheet's values back).
+pub fn ws_sheet_edit_many_args(
+    cable_ids: &[String],
+    field: &str,
+    value: Option<&str>,
+) -> serde_json::Value {
+    serde_json::json!({ "cableIds": cable_ids, "field": field, "value": value })
+}
+
 /// Arguments of `ws_export_selection`.
 pub fn ws_export_selection_args(format: &str, route_ids: &[String]) -> serde_json::Value {
     serde_json::json!({ "format": format, "routeIds": route_ids })

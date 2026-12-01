@@ -945,6 +945,102 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Set De or À on many pull sheet lines in one save (spec §10 bulk
+    /// source/destination editing). Each change is a manual edit (9f): the
+    /// sheet's own value is kept and the edit history records it.
+    /// `value: None` puts the sheet's value back on the listed lines.
+    /// All or nothing: refused for an empty selection, a field other than
+    /// `from`/`to`, or an id that is not a pull sheet line (a traced
+    /// route's De/À come from the drawing; named in the message). Lines
+    /// already at that value are left as they are; refused when no line
+    /// would change.
+    pub fn edit_sheet_values_many(
+        &mut self,
+        cable_ids: &[String],
+        field: &str,
+        value: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if cable_ids.is_empty() {
+            return Err(AppError::Plan("aucun câble sélectionné".into()));
+        }
+        if field != "from" && field != "to" {
+            return Err(AppError::Plan(format!(
+                "champ « {field} » : seuls De et À se modifient en lot"
+            )));
+        }
+        let label = if field == "from" { "De" } else { "À" };
+        let not_sheet: Vec<&str> = cable_ids
+            .iter()
+            .filter(|id| !self.planned.iter().any(|p| &p.cable_id == *id))
+            .map(String::as_str)
+            .collect();
+        if !not_sheet.is_empty() {
+            return Err(AppError::Plan(format!(
+                "{label} non modifié : pas des lignes de la feuille de tirage ({}). Pour un parcours tracé, De et À viennent du plan",
+                not_sheet.join(", ")
+            )));
+        }
+        let value = value.map(|v| v.trim().to_string());
+        let mut edits = self.sheet_edits.clone();
+        let mut changed = 0usize;
+        let mut seen: Vec<&str> = Vec::new();
+        for id in cable_ids {
+            if seen.contains(&id.as_str()) {
+                continue;
+            }
+            seen.push(id);
+            let mut line = self
+                .planned
+                .iter()
+                .find(|p| &p.cable_id == id)
+                .cloned()
+                .expect("checked above");
+            let original = sheet_field_mut(&mut line, field)
+                .map(|v| v.clone())
+                .unwrap_or_default();
+            let at = edits
+                .iter()
+                .position(|e| &e.cable_id == id && e.field == field);
+            match (value.as_ref(), at) {
+                (None, Some(i)) => {
+                    edits.remove(i);
+                    changed += 1;
+                }
+                (None, None) => {}
+                (Some(v), Some(i)) if *v == original => {
+                    edits.remove(i);
+                    changed += 1;
+                }
+                (Some(v), None) if *v == original => {}
+                (Some(v), Some(i)) => {
+                    if edits[i].value != *v {
+                        edits[i].value = v.clone();
+                        edits[i].original = original;
+                        changed += 1;
+                    }
+                }
+                (Some(v), None) => {
+                    edits.push(SheetEditRecord {
+                        cable_id: id.clone(),
+                        field: field.to_string(),
+                        value: v.clone(),
+                        original,
+                    });
+                    changed += 1;
+                }
+            }
+        }
+        if changed == 0 {
+            return Err(AppError::Plan(match value {
+                Some(_) => format!("{label} : déjà cette valeur sur chaque ligne, rien à modifier"),
+                None => format!("{label} : aucune modification à annuler sur ces lignes"),
+            }));
+        }
+        self.sheet_edits = edits;
+        self.commit()?;
+        self.state()
+    }
+
     /// Remove an edit: the value is the sheet's again (recorded in the
     /// edit history).
     pub fn revert_sheet_value(
