@@ -709,3 +709,14 @@ th.num .th-sort { display: block; text-align: right; }
 .bulk-row .bulk-field { display: inline-flex; flex-direction: row; align-items: center; gap: var(--s2); font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .bulk-row select { min-width: 12rem; background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r1); font: inherit; height: 28px; }
 .bulk-bar .chip { align-self: flex-start; white-space: normal; }
+.takeoff-table tr.group-row td { background: var(--bg-2); border-top: 1px solid var(--line); padding-top: var(--s2); padding-bottom: var(--s2); }
+.takeoff-table tr.group-row strong { color: var(--text); }
+.takeoff-table tr.group-row td[data-testid="tk-group-stock"] { white-space: normal; }
+.takeoff-table td.edit { padding-top: 2px; padding-bottom: 2px; }
+.takeoff-table .cell-input { width: 100%; min-width: 7rem; height: 24px; background: transparent; color: var(--text); border: 1px solid transparent; border-radius: var(--r1); font: inherit; padding: 0 var(--s1); }
+.takeoff-table .cell-input:hover:not(:disabled) { border-color: var(--line); }
+.takeoff-table .cell-input:focus-visible { outline: none; border-color: var(--accent-2); background: var(--bg-0); }
+.takeoff-table select.cell-input { cursor: pointer; }
+.takeoff-table td[data-col="notes"].edit { max-width: none; min-width: 12rem; }
+.tk-tools select { min-width: 10rem; background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r1); font: inherit; height: 28px; }
+.tk-tools .bulk-field { display: inline-flex; align-items: center; gap: var(--s2); font-size: 12px; color: var(--text-2); white-space: nowrap; }

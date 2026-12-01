@@ -100,6 +100,9 @@ pub struct Workspace {
     /// Route the plan should frame next (set from a takeoff row, cleared by
     /// the plan once done).
     pub focus_route: RwSignal<Option<String>>,
+    /// Takeoff page grouping and its collapsed groups (spec §10).
+    pub takeoff_group: RwSignal<crate::takeoff::GroupBy>,
+    pub takeoff_collapsed: RwSignal<Vec<String>>,
 }
 
 impl Workspace {
@@ -125,6 +128,8 @@ impl Workspace {
             editing_run: RwSignal::new(None),
             takeoff_selection: RwSignal::new(Vec::new()),
             focus_route: RwSignal::new(None),
+            takeoff_group: RwSignal::new(crate::takeoff::GroupBy::None),
+            takeoff_collapsed: RwSignal::new(Vec::new()),
         }
     }
 }
