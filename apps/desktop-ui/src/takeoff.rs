@@ -5,7 +5,8 @@ use crate::format::{UnitMode, format_length};
 use crate::icons;
 use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::{
-    ContributionSourceDto, ExportResultDto, TakeoffGroupDto, TakeoffSummaryDto,
+    ContributionSourceDto, ExportResultDto, SeverityDto, TakeoffGroupDto, TakeoffSummaryDto,
+    ValidationIssueDto,
 };
 use leptos::prelude::*;
 
@@ -404,6 +405,51 @@ pub struct RowEdit {
     pub types: StoredValue<Vec<String>>,
 }
 
+/// The validation issues about one cable (route or sheet line id), in the
+/// engine's order (errors first).
+pub fn issues_for(issues: &[ValidationIssueDto], id: &str) -> Vec<ValidationIssueDto> {
+    issues
+        .iter()
+        .filter(|i| i.object_id.as_deref() == Some(id))
+        .cloned()
+        .collect()
+}
+
+/// Worst severity among issues (`None`: no issue).
+pub fn worst(issues: &[ValidationIssueDto]) -> Option<SeverityDto> {
+    issues.iter().map(|i| i.severity).min_by_key(|s| match s {
+        SeverityDto::Error => 0,
+        SeverityDto::Warning => 1,
+        SeverityDto::Info => 2,
+    })
+}
+
+/// Badge beside a cable id: worst severity and count, every message in the
+/// tooltip. Nothing when the cable has no issue.
+fn validation_badge(issues: Signal<Vec<ValidationIssueDto>>, id: String) -> impl IntoView {
+    move || {
+        let mine = issues.with(|v| issues_for(v, &id));
+        let sev = worst(&mine)?;
+        let (class, icon) = match sev {
+            SeverityDto::Error => ("v-badge error", icons::x_circle().into_any()),
+            SeverityDto::Warning => ("v-badge warning", icons::alert_triangle().into_any()),
+            SeverityDto::Info => ("v-badge info", icons::minus_circle().into_any()),
+        };
+        let title = mine
+            .iter()
+            .map(|i| format!("{} \u{2014} {}", i.message, i.action))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let n = mine.len();
+        Some(view! {
+            <span class=class data-testid="tk-row-validation" data-severity=format!("{sev:?}").to_lowercase()
+                title=title aria-label=format!("{n} probl\u{e8}me(s) de validation")>
+                {icon}{(n > 1).then(|| n.to_string())}
+            </span>
+        })
+    }
+}
+
 /// One row of the takeoff table.
 #[allow(clippy::too_many_arguments)]
 fn takeoff_row(
@@ -416,6 +462,7 @@ fn takeoff_row(
     selection: Option<RwSignal<Vec<String>>>,
     folded: Signal<bool>,
     edit: Option<RowEdit>,
+    issues: Option<Signal<Vec<ValidationIssueDto>>>,
 ) -> impl IntoView {
     let id = e.route_id.clone();
     let id_sel = e.route_id.clone();
@@ -515,6 +562,7 @@ fn takeoff_row(
             </td>
             <td class="mono">
                 <button type="button" class="linklike" on:click=move |ev| { ev.stop_propagation(); on_select.run(click_id.clone()); }>{e.route_id.clone()}</button>
+                {issues.map(|v| validation_badge(v, e.route_id.clone()))}
             </td>
             {match edit.filter(|_| e.traced) {
                 Some(ed) => type_cell(ed, e.route_id.clone(), e.cable_type.clone(), cable_title).into_any(),
@@ -629,6 +677,9 @@ pub fn TakeoffTable(
     /// Inline type and notes on traced rows (open project only).
     #[prop(optional)]
     edit: Option<RowEdit>,
+    /// Validation issues (badge beside each cable id).
+    #[prop(optional)]
+    issues: Option<Signal<Vec<ValidationIssueDto>>>,
 ) -> impl IntoView {
     let sort: RwSignal<Option<(SortKey, bool)>> = RwSignal::new(None);
     let entries = StoredValue::new(entries);
@@ -644,7 +695,7 @@ pub fn TakeoffTable(
     };
     let row = move |e: RouteEntry, folded: Signal<bool>| {
         takeoff_row(
-            e, units, on_select, selected, filter, query, selection, folded, edit,
+            e, units, on_select, selected, filter, query, selection, folded, edit, issues,
         )
     };
     let rows = move || {
@@ -828,6 +879,9 @@ pub fn TakeoffPanel(
     /// Opens the export card (absent: the button stays disabled).
     #[prop(default = None)]
     on_export: Option<Callback<()>>,
+    /// Validation issues of the open project (badge beside each id).
+    #[prop(default = None)]
+    issues: Option<Signal<Vec<ValidationIssueDto>>>,
 ) -> impl IntoView {
     let height = height.unwrap_or_else(|| RwSignal::new(180.0_f64));
     // (pointer y, table height) when the drag started.
@@ -934,9 +988,14 @@ pub fn TakeoffPanel(
             <div class="drawer-body" data-testid="takeoff-table">
                 <div class="drawer-clip">
                     <div class="tk-scroll" style:max-height=move || format!("{:.0}px", height.get())>
-                        <TakeoffTable entries=entries units=units on_select=on_select
-                            selected=selected.unwrap_or_else(|| Signal::stored(None))
-                            filter=Signal::from(filter) query=Signal::from(search) />
+                        {match issues {
+                            Some(v) => view! { <TakeoffTable entries=entries units=units on_select=on_select
+                                selected=selected.unwrap_or_else(|| Signal::stored(None))
+                                filter=Signal::from(filter) query=Signal::from(search) issues=v /> }.into_any(),
+                            None => view! { <TakeoffTable entries=entries units=units on_select=on_select
+                                selected=selected.unwrap_or_else(|| Signal::stored(None))
+                                filter=Signal::from(filter) query=Signal::from(search) /> }.into_any(),
+                        }}
                     </div>
                     <footer class="tk-foot" data-testid="takeoff-footer">
                         <span data-testid="footer-count">{move || match shown() { 1 => "1 c\u{e2}ble".to_string(), n => format!("{n} c\u{e2}bles") }}</span>
@@ -997,6 +1056,8 @@ pub struct TakeoffCtl {
     pub end_value: RwSignal<String>,
     /// The cable list grouped by the core, from each saved state.
     pub groups: RwSignal<Vec<TakeoffGroupDto>>,
+    /// Project validation issues (spec §12), from each saved state.
+    pub issues: Signal<Vec<ValidationIssueDto>>,
 }
 
 impl TakeoffCtl {
@@ -1014,6 +1075,7 @@ impl TakeoffCtl {
             end_field: RwSignal::new("from"),
             end_value: RwSignal::new(String::new()),
             groups: RwSignal::new(Vec::new()),
+            issues: Signal::stored(Vec::new()),
         }
     }
 }
@@ -1070,6 +1132,8 @@ pub fn BulkBar(
     let blocked = move || {
         ctl.busy.get() || count() == 0 || choice.with(String::is_empty) || !untraced().is_empty()
     };
+    // "Valider la sélection": show the ticked cables' issues (live).
+    let checked = RwSignal::new(false);
     // Bulk De/À: sheet lines only.
     let (end_field, end_value) = (ctl.end_field, ctl.end_value);
     let not_sheet = move || {
@@ -1121,12 +1185,53 @@ pub fn BulkBar(
                 </label>
                 <button type="button" class="btn primary" data-testid="tk-bulk-assign"
                     disabled=blocked on:click=assign>"Attribuer \u{e0} la s\u{e9}lection"</button>
+                <button type="button" class="btn" data-testid="tk-validate"
+                    aria-pressed=move || checked.get().to_string()
+                    disabled=move || count() == 0
+                    title="Afficher les probl\u{e8}mes de validation des c\u{e2}bles coch\u{e9}s"
+                    on:click=move |_| checked.update(|c| *c = !*c)>"Valider la s\u{e9}lection"</button>
                 <span class="sep" aria-hidden="true"></span>
                 <span class="eyebrow">"Exporter la s\u{e9}lection"</span>
                 {export_button("csv", "CSV")}
                 {export_button("xlsx", "Excel")}
                 {export_button("pdf", "PDF")}
             </div>
+            {move || checked.get().then(|| {
+                let ids = ids();
+                let mine: Vec<ValidationIssueDto> = ctl.issues.with(|v| {
+                    v.iter()
+                        .filter(|i| i.object_id.as_ref().is_some_and(|o| ids.contains(o)))
+                        .cloned()
+                        .collect()
+                });
+                let (e, w, n) = crate::validation_ui::counts(&mine);
+                if mine.is_empty() {
+                    return view! {
+                        <p class="chip ok" role="status" data-testid="tk-validate-clean">
+                            {format!("Aucun probl\u{e8}me de validation sur les {} c\u{e2}ble(s) s\u{e9}lectionn\u{e9}(s).", ids.len())}
+                        </p>
+                    }.into_any();
+                }
+                let rows = mine.into_iter().map(|i| {
+                    let class = match i.severity {
+                        SeverityDto::Error => "v-mini error",
+                        SeverityDto::Warning => "v-mini warning",
+                        SeverityDto::Info => "v-mini info",
+                    };
+                    view! {
+                        <li class=class data-testid="tk-validate-issue">
+                            <span class="mono">{i.object_id.clone().unwrap_or_default()}</span>" "{i.message.clone()}
+                            <span class="muted">{format!(" \u{2014} {}", i.action)}</span>
+                        </li>
+                    }
+                }).collect_view();
+                view! {
+                    <div class="bulk-validate" data-testid="tk-validate-result" role="status">
+                        <strong>{format!("S\u{e9}lection : {e} erreur(s) \u{b7} {w} avertissement(s) \u{b7} {n} info(s)")}</strong>
+                        <ul>{rows}</ul>
+                    </div>
+                }.into_any()
+            })}
             {move || ctl.sheet_ids.with(|v| !v.is_empty()).then(|| {
                 let field_attr = move || end_field.get();
                 view! {

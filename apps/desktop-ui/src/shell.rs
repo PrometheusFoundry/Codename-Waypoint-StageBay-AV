@@ -656,7 +656,8 @@ pub fn AppView(
                 {context}
                 <TakeoffPanel summary=summary entries=table units=units_signal open=drawer height=ws.dock_height
                     on_select=select selected=selected filter=ws.filter search=search search_ref=search_ref
-                    on_export=go_reports />
+                    on_export=go_reports
+                    issues=project_ctl.filter(|c| c.open.get_untracked()).map(|c| c.takeoff.issues) />
                 {match project_ctl {
                     Some(ctl) => view! { <ExportAside ctl=ctl /> }.into_any(),
                     None => view! { <ExportOptions /> }.into_any(),

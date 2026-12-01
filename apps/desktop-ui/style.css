@@ -739,3 +739,13 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .v-action { margin: 0; font-size: 12px; }
 .v-action strong { color: var(--text-2); font-weight: 600; }
 .v-issue .btn { align-self: center; white-space: nowrap; }
+.v-badge { display: inline-flex; align-items: center; gap: 2px; margin-left: var(--s1); font-size: 10px; vertical-align: middle; cursor: help; }
+.v-badge svg { width: 13px; height: 13px; }
+.v-badge.error { color: var(--err-text); }
+.v-badge.warning { color: var(--warn); }
+.v-badge.info { color: var(--accent-2); }
+.bulk-validate { font-size: 12px; }
+.bulk-validate ul { margin: var(--s1) 0 0; padding-left: var(--s4, 18px); }
+.bulk-validate li.error { color: var(--err-text); }
+.bulk-validate li.warning { color: var(--warn); }
+.bulk-validate li .muted { color: var(--text-2); }
