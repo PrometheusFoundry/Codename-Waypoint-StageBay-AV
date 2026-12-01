@@ -4,7 +4,7 @@ use cablepath_app_core::{SyntheticProject, snapshot};
 use cablepath_app_dto::{
     CalculationResultDto, ContributionDto, ContributionSourceDto, FindingDto, ProjectSnapshotDto,
     RouteSummary, SeverityDto, StockLineDto, StockSelectionDto, TakeoffSummaryDto,
-    UnresolvedSegmentDto,
+    UnresolvedSegmentDto, ValidationDispositionDto, ValidationIssueDto,
 };
 use cablepath_export::{ExportError, ExportMeta, to_csv, to_pdf, to_xlsx};
 use std::io::Read;
@@ -12,7 +12,7 @@ use std::io::Read;
 const HEADER: &str = "Câble,De,À,Type de câble,Connecteur,Parcours mesuré (ft-in),\
 Longueur requise (ft-in),Stock choisi (ft-in),Parcours mesuré (µm),Longueur requise (µm),\
 Stock choisi (µm),Révision catalogue,Statut,Segments non mesurés,Constats,Moteur,Notes,\
-Longueur feuille (preuve seulement)";
+Longueur feuille (preuve seulement),Validation,Problèmes de validation";
 
 fn meta() -> ExportMeta {
     ExportMeta {
@@ -21,6 +21,7 @@ fn meta() -> ExportMeta {
         synthetic: true,
         approved: false,
         length_format: cablepath_app_dto::units::measure::LengthFormat::FEET_INCHES_16,
+        validation: Vec::new(),
     }
 }
 
@@ -275,7 +276,7 @@ fn zip_entry(bytes: &[u8], name: &str) -> String {
 }
 
 #[test]
-fn xlsx_is_a_zip_with_the_five_sheets_in_order() {
+fn xlsx_is_a_zip_with_the_six_sheets_in_order() {
     let bytes = to_xlsx(&sample(), &meta()).unwrap();
     assert_eq!(&bytes[..2], b"PK");
     let wb = zip_entry(&bytes, "xl/workbook.xml");
@@ -283,6 +284,7 @@ fn xlsx_is_a_zip_with_the_five_sheets_in_order() {
         "Liste de câbles",
         "Détail des parcours",
         "Validation",
+        "Constats du moteur",
         "Stock",
         "Info",
     ];
@@ -296,7 +298,7 @@ fn xlsx_is_a_zip_with_the_five_sheets_in_order() {
     // Frozen header and autofilter on sheet 1.
     let s1 = zip_entry(&bytes, "xl/worksheets/sheet1.xml");
     assert!(s1.contains("state=\"frozen\""));
-    assert!(s1.contains("<autoFilter ref=\"A1:R4\""), "{s1}");
+    assert!(s1.contains("<autoFilter ref=\"A1:T4\""), "{s1}");
     // Creation time comes from meta, not the clock.
     let core = zip_entry(&bytes, "docProps/core.xml");
     assert!(core.contains("2026-11-20T09:30:00Z"), "{core}");
@@ -503,6 +505,7 @@ fn metric_meta() -> ExportMeta {
     use cablepath_app_dto::units::measure::LengthFormat;
     ExportMeta {
         length_format: LengthFormat::METRES_MM,
+        validation: Vec::new(),
         ..meta()
     }
 }
@@ -549,4 +552,125 @@ fn exports_use_the_project_format_and_keep_exact_micrometres() {
         info.contains("ft-in au 1/16 po, arrondi supérieur"),
         "{info}"
     );
+}
+
+// --- Validation (spec §12, §14) ---
+
+fn v_issue(
+    sev: SeverityDto,
+    code: &str,
+    object: Option<&str>,
+    accepted: bool,
+) -> ValidationIssueDto {
+    ValidationIssueDto {
+        id: format!("{code}:{}", object.unwrap_or("project")),
+        severity: sev,
+        code: code.into(),
+        object_kind: if object.is_some() { "route" } else { "project" }.into(),
+        object_id: object.map(str::to_string),
+        message: format!("{code} message"),
+        action: format!("{code} correction"),
+        fix: "none".into(),
+        disposition: accepted.then(|| ValidationDispositionDto {
+            reviewer: "Revue A".into(),
+            reason: "Type confirmé sur place".into(),
+            accepted_at: "2026-12-01T04:00:00Z".into(),
+        }),
+    }
+}
+
+fn validated_meta(ids: &[String]) -> ExportMeta {
+    ExportMeta {
+        validation: vec![
+            v_issue(
+                SeverityDto::Error,
+                "MEASUREMENT_INVALID",
+                Some(&ids[1]),
+                false,
+            ),
+            v_issue(
+                SeverityDto::Warning,
+                "CABLE_TYPE_MISSING",
+                Some(&ids[0]),
+                true,
+            ),
+            v_issue(
+                SeverityDto::Warning,
+                "ROUTE_ENDPOINT_MISSING",
+                Some(&ids[1]),
+                false,
+            ),
+            v_issue(SeverityDto::Info, "DRAWING_MISSING", None, false),
+        ],
+        ..meta()
+    }
+}
+
+#[test]
+fn csv_has_a_validation_status_per_cable() {
+    let snap = sample();
+    let ids: Vec<String> = snap.routes.iter().map(|r| r.route_id.clone()).collect();
+    assert!(ids.len() >= 3);
+    let text = String::from_utf8(to_csv(&snap, &validated_meta(&ids)).unwrap()).unwrap();
+    let rows: Vec<&str> = text.split("\r\n").collect();
+    // Accepted warning only: "Accepté", with who and why.
+    assert!(
+        rows[1].ends_with(",Accepté,CABLE_TYPE_MISSING: CABLE_TYPE_MISSING message [accepté par Revue A : Type confirmé sur place]"),
+        "{}",
+        rows[1]
+    );
+    // An open error wins over an open warning; both listed.
+    assert!(
+        rows[2].ends_with(",Erreur,MEASUREMENT_INVALID: MEASUREMENT_INVALID message | ROUTE_ENDPOINT_MISSING: ROUTE_ENDPOINT_MISSING message"),
+        "{}",
+        rows[2]
+    );
+    // No issue: OK, empty list. A project-level issue is on no cable.
+    assert!(rows[3].ends_with(",OK,"), "{}", rows[3]);
+    // Without validation every cable is OK.
+    let plain = csv_text(&snap);
+    assert!(plain.split("\r\n").nth(1).unwrap().ends_with(",OK,"));
+}
+
+#[test]
+fn xlsx_validation_sheet_lists_every_issue_with_its_disposition() {
+    let snap = sample();
+    let ids: Vec<String> = snap.routes.iter().map(|r| r.route_id.clone()).collect();
+    let bytes = to_xlsx(&snap, &validated_meta(&ids)).unwrap();
+    let ss = zip_entry(&bytes, "xl/sharedStrings.xml");
+    for s in [
+        "Sévérité",
+        "Disposition",
+        "MEASUREMENT_INVALID correction",
+        "À corriger",
+        "Accepté par Revue A le 2026-12-01T04:00:00Z : Type confirmé sur place",
+        "Ouvert",
+        "Projet",
+        "1 erreur(s) · 2 avertissement(s) dont 1 accepté(s) · 1 info(s)",
+    ] {
+        assert!(ss.contains(s), "{s} in shared strings");
+    }
+    // Sheet 3 is the project's validation: header + 4 issues.
+    let s3 = zip_entry(&bytes, "xl/worksheets/sheet3.xml");
+    assert!(s3.contains("<autoFilter ref=\"A1:F5\""), "{s3}");
+    // Deterministic.
+    assert_eq!(bytes, to_xlsx(&snap, &validated_meta(&ids)).unwrap());
+    // Clean project: the sheet says so.
+    let clean = zip_entry(&to_xlsx(&snap, &meta()).unwrap(), "xl/sharedStrings.xml");
+    assert!(clean.contains("Aucun problème de validation."));
+}
+
+#[test]
+fn pdf_has_a_validation_report() {
+    let snap = sample();
+    let ids: Vec<String> = snap.routes.iter().map(|r| r.route_id.clone()).collect();
+    let pdf = to_pdf(&snap, &validated_meta(&ids)).unwrap();
+    check_pdf_structure(&pdf);
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("(Rapport de validation)"));
+    assert!(text.contains("(MEASUREMENT_INVALID)"));
+    assert!(text.contains("(Validation)"));
+    assert_eq!(pdf, to_pdf(&snap, &validated_meta(&ids)).unwrap());
+    let clean = String::from_utf8_lossy(&to_pdf(&snap, &meta()).unwrap()).into_owned();
+    assert!(clean.contains("(Rapport de validation)"));
 }

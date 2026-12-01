@@ -418,6 +418,32 @@ fn ws_edit_sheet_values_many(
     })
 }
 
+/// Accept a validation warning (reviewer and reason required; saved with
+/// history).
+#[tauri::command]
+fn ws_accept_issue(
+    issue_id: String,
+    reviewer: String,
+    reason: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.accept_validation_issue(&issue_id, &reviewer, &reason)
+    })
+}
+
+/// Withdraw a warning's acceptance (the history keeps who withdrew it).
+#[tauri::command]
+fn ws_withdraw_issue(
+    issue_id: String,
+    reviewer: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.withdraw_validation_acceptance(&issue_id, &reviewer)
+    })
+}
+
 /// Remove an edit: back to the sheet's value.
 #[tauri::command]
 fn ws_revert_sheet_value(
@@ -715,6 +741,8 @@ pub fn run() {
             ws_unlink_route,
             ws_edit_sheet_value,
             ws_edit_sheet_values_many,
+            ws_accept_issue,
+            ws_withdraw_issue,
             ws_revert_sheet_value,
             ws_set_cable_type,
             ws_set_cable_type_many,

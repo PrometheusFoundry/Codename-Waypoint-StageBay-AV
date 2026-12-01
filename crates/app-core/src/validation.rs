@@ -58,6 +58,7 @@ fn issue(
         message,
         action: action.to_string(),
         fix: fix.to_string(),
+        disposition: None,
     }
 }
 
@@ -421,4 +422,23 @@ pub fn validate(st: &WorkspaceStateDto) -> Vec<ValidationIssueDto> {
 
     out.sort_by_key(|i| rank(i.severity));
     out
+}
+
+/// Mark the warnings a reviewer accepted. An acceptance applies only to a
+/// warning whose id and message are unchanged since it was given; a changed
+/// or new warning stays open. Errors and info are never marked.
+pub fn apply_dispositions(
+    issues: &mut [ValidationIssueDto],
+    accepted: &[(String, String, cablepath_app_dto::ValidationDispositionDto)],
+) {
+    for i in issues.iter_mut() {
+        i.disposition = (i.severity == SeverityDto::Warning)
+            .then(|| {
+                accepted
+                    .iter()
+                    .find(|(id, msg, _)| *id == i.id && *msg == i.message)
+                    .map(|(_, _, d)| d.clone())
+            })
+            .flatten();
+    }
 }

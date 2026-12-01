@@ -38,6 +38,7 @@ fn issue(sev: SeverityDto, code: &str, id: &str) -> ValidationIssueDto {
         message: format!("{id} : {code}"),
         action: "corriger".into(),
         fix: "open_route".into(),
+        disposition: None,
     }
 }
 

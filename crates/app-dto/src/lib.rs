@@ -757,6 +757,9 @@ pub struct WorkspaceStateDto {
     /// Project validation (spec §12), computed from this state.
     #[serde(default)]
     pub validation: Vec<ValidationIssueDto>,
+    /// Every warning acceptance and withdrawal, oldest first (append-only).
+    #[serde(default)]
+    pub validation_history: Vec<ValidationHistoryDto>,
 }
 
 /// One validation issue (spec §12). `object_kind`: "drawing", "route",
@@ -775,6 +778,44 @@ pub struct ValidationIssueDto {
     pub message: String,
     pub action: String,
     pub fix: String,
+    /// The reviewer's acceptance of this warning, when there is one and it
+    /// was given for this exact message (a changed warning is open again).
+    #[serde(default)]
+    pub disposition: Option<ValidationDispositionDto>,
+}
+
+impl ValidationIssueDto {
+    /// True for a warning a reviewer accepted (errors are never accepted).
+    pub fn accepted(&self) -> bool {
+        self.disposition.is_some()
+    }
+
+    /// True when the issue is about this cable (route or sheet line id).
+    pub fn concerns(&self, cable_id: &str) -> bool {
+        self.object_id.as_deref() == Some(cable_id)
+    }
+}
+
+/// A reviewer's acceptance of a warning (implementation plan §7): who,
+/// why, when (UTC, set when saved).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValidationDispositionDto {
+    pub reviewer: String,
+    pub reason: String,
+    pub accepted_at: String,
+}
+
+/// One entry of the acceptance history. `action`: "accepted" or
+/// "withdrawn"; `message`: the warning as it read then.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValidationHistoryDto {
+    pub issue_id: String,
+    pub code: String,
+    pub message: String,
+    pub action: String,
+    pub reviewer: String,
+    pub reason: String,
+    pub recorded_at: String,
 }
 
 /// One takeoff group (spec §10). `by`: "type", "from", "to" or "status".
