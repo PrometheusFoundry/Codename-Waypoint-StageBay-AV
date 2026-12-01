@@ -1059,6 +1059,7 @@ pub fn App() -> impl IntoView {
             end_field: RwSignal::new("from"),
             end_value: RwSignal::new(String::new()),
             groups: tk_groups,
+            issues: validation.into(),
         },
         planned,
         on_trace_planned,

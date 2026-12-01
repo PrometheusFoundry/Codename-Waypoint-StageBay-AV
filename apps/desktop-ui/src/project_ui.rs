@@ -856,7 +856,14 @@ pub fn export_counts(r: &ExportResultDto) -> String {
 /// the reason, when no project or no drawing is open.
 #[component]
 pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
-    let disabled = move || !ctl.export_ready.get() || ctl.busy.get();
+    // Before exporting (spec §12, §14): the project's validation. Warnings
+    // never block; errors need an explicit go-ahead, and the file stays a
+    // draft.
+    let errors = move || ctl.validation.with(|v| crate::validation_ui::counts(v).0);
+    let warnings = move || ctl.validation.with(|v| crate::validation_ui::counts(v).1);
+    let accepted = RwSignal::new(false);
+    let disabled =
+        move || !ctl.export_ready.get() || ctl.busy.get() || (errors() > 0 && !accepted.get());
     let button = move |format: &'static str, text: &'static str, id: &'static str| {
         view! {
             <button type="button" class="btn" data-testid=id disabled=disabled
@@ -904,6 +911,35 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
                 {button("pdf", "PDF", "export-pdf")}
             </div>
             {move || why().map(|w| view! { <p class="muted small" data-testid="export-why">{w}</p> })}
+            {move || ctl.export_ready.get().then(|| {
+                let (e, w) = (errors(), warnings());
+                let line = format!("Validation avant export : {e} erreur(s) \u{b7} {w} avertissement(s)");
+                if e == 0 {
+                    let note = if w == 0 { "" } else { " Les avertissements ne bloquent pas l'export." };
+                    return view! {
+                        <p class=if w == 0 { "chip ok" } else { "chip warn" } data-testid="export-validation">{format!("{line}.{note}")}</p>
+                    }.into_any();
+                }
+                let first: Vec<String> = ctl.validation.with(|v| {
+                    v.iter()
+                        .filter(|i| i.severity == cablepath_app_dto::SeverityDto::Error)
+                        .take(5)
+                        .map(|i| i.message.clone())
+                        .collect()
+                });
+                view! {
+                    <div class="blockers" role="alert" data-testid="export-validation">
+                        <p><strong>{line}</strong></p>
+                        <ul>{first.into_iter().map(|m| view! { <li>{m}</li> }).collect_view()}</ul>
+                        <label class="small">
+                            <input type="checkbox" data-testid="export-accept-errors"
+                                prop:checked=move || accepted.get()
+                                on:change=move |ev| accepted.set(event_target_checked(&ev)) />
+                            {format!(" Exporter malgr\u{e9} {e} erreur(s) : le fichier reste un brouillon, les c\u{e2}bles en erreur gardent une longueur vide.")}
+                        </label>
+                    </div>
+                }.into_any()
+            })}
             {result}
         </div>
     }

@@ -184,7 +184,8 @@ pub fn TakeoffSection(
             <div class="table-page" data-testid="takeoff-full">
                 {match (selection, grouping, edit) {
                     (Some(sel), Some(gr), Some(ed)) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
-                        filter=Signal::from(filter) query=Signal::from(search) selection=sel grouping=gr edit=ed /> }.into_any(),
+                        filter=Signal::from(filter) query=Signal::from(search) selection=sel grouping=gr edit=ed
+                        issues=ed.ctl.issues /> }.into_any(),
                     (Some(sel), _, _) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
                         filter=Signal::from(filter) query=Signal::from(search) selection=sel /> }.into_any(),
                     _ => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
