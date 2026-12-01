@@ -25,6 +25,7 @@ use cablepath_app_dto::{
     SheetRawLineDto, SheetReadDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
     WorkspaceStateDto,
 };
+use cablepath_app_dto::{SeverityDto, ValidationDispositionDto, ValidationHistoryDto};
 use cablepath_domain::LinearUnit;
 use cablepath_domain::measure::{
     Calibration, Code, DrawingScale, MeasurementSettings, ScaleOrigin,
@@ -607,9 +608,41 @@ impl ProjectWorkspace {
             takeoff_groups,
             validation: Vec::new(),
             pull_list: Default::default(),
+            validation_history: Vec::new(),
         };
         st.pull_list = self.pull_list_of(&st.cable_list.summary);
         st.validation = crate::validation::validate(&st);
+        let accepted: Vec<_> = self
+            .store
+            .load_dispositions()?
+            .into_iter()
+            .map(|d| {
+                (
+                    d.issue_id,
+                    d.message,
+                    ValidationDispositionDto {
+                        reviewer: d.reviewer,
+                        reason: d.reason,
+                        accepted_at: d.accepted_at,
+                    },
+                )
+            })
+            .collect();
+        crate::validation::apply_dispositions(&mut st.validation, &accepted);
+        st.validation_history = self
+            .store
+            .disposition_history()?
+            .into_iter()
+            .map(|h| ValidationHistoryDto {
+                issue_id: h.issue_id,
+                code: h.code,
+                message: h.message,
+                action: h.action,
+                reviewer: h.reviewer,
+                reason: h.reason,
+                recorded_at: h.recorded_at,
+            })
+            .collect();
         Ok(st)
     }
 
@@ -626,6 +659,79 @@ impl ProjectWorkspace {
             .collect();
         let p = cablepath_inventory::pull_list(self.inventory.applied(), &needed);
         PullListDto::build(&p, summary.unresolved_route_ids.len() as u32)
+    }
+
+    /// Accept a warning (implementation plan §7): reviewer and reason are
+    /// required, the store stamps the time, and the acceptance is appended
+    /// to the history. Only a warning shown now can be accepted: an error is
+    /// corrected, never accepted; an info needs nothing. The acceptance holds
+    /// for this exact message: if the warning changes, it is open again.
+    pub fn accept_validation_issue(
+        &mut self,
+        issue_id: &str,
+        reviewer: &str,
+        reason: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let (reviewer, reason) = (reviewer.trim(), reason.trim());
+        if reviewer.is_empty() {
+            return Err(AppError::Rules(
+                "acceptation refusée : indiquez le nom du réviseur".into(),
+            ));
+        }
+        if reason.is_empty() {
+            return Err(AppError::Rules(
+                "acceptation refusée : indiquez la raison".into(),
+            ));
+        }
+        let st = self.state()?;
+        let issue = st
+            .validation
+            .iter()
+            .find(|i| i.id == issue_id)
+            .ok_or_else(|| {
+                AppError::Rules(format!(
+                    "acceptation refusée : {issue_id} n'est plus signalé (déjà corrigé ?)"
+                ))
+            })?;
+        match issue.severity {
+            SeverityDto::Warning => {}
+            SeverityDto::Error => {
+                return Err(AppError::Rules(format!(
+                    "acceptation refusée : {} est une erreur ; corrigez-la (une erreur ne s'accepte pas)",
+                    issue.code
+                )));
+            }
+            SeverityDto::Info => {
+                return Err(AppError::Rules(format!(
+                    "acceptation refusée : {} est une information, rien à accepter",
+                    issue.code
+                )));
+            }
+        }
+        self.store
+            .accept_issue(&issue.id, &issue.code, &issue.message, reviewer, reason)?;
+        self.state()
+    }
+
+    /// Withdraw an acceptance: the warning is open again; the history keeps
+    /// who withdrew it. Works even when the warning is no longer shown.
+    pub fn withdraw_validation_acceptance(
+        &mut self,
+        issue_id: &str,
+        reviewer: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let reviewer = reviewer.trim();
+        if reviewer.is_empty() {
+            return Err(AppError::Rules(
+                "retrait refusé : indiquez le nom du réviseur".into(),
+            ));
+        }
+        if !self.store.withdraw_issue(issue_id, reviewer)? {
+            return Err(AppError::Rules(format!(
+                "retrait refusé : aucune acceptation pour {issue_id}"
+            )));
+        }
+        self.state()
     }
 
     /// The pull sheet against the routes (spec §9). Read-only.
@@ -2078,6 +2184,8 @@ impl ProjectWorkspace {
             synthetic: false,
             approved: false,
             length_format: *self.measurement.display(),
+            // The pull list carries no validation column.
+            validation: Vec::new(),
         };
         let bytes = cablepath_export::pull_list_to_csv(&list, &meta)
             .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
@@ -2105,6 +2213,9 @@ impl ProjectWorkspace {
             // Exports use the project's display format (spec 7A); exact µm
             // columns stay alongside.
             length_format: *self.measurement.display(),
+            // The project's validation with the reviewer acceptances (spec
+            // §12, §14): each cable's status and the validation report.
+            validation: self.state()?.validation,
         };
         let (bytes, ext) = match format {
             ExportFormatDto::Csv => (cablepath_export::to_csv(snap, &meta), "csv"),

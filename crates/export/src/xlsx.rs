@@ -8,8 +8,8 @@
 
 use crate::{
     CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows,
-    check_generated_at, format_line, headers, len_opt, len_text, severity_text, source_parts,
-    status_text,
+    check_generated_at, disposition_text, format_line, headers, len_opt, len_text, object_text,
+    severity_text, source_parts, status_text, validation_summary,
 };
 use cablepath_app_dto::ProjectSnapshotDto;
 use cablepath_app_dto::units::measure::LengthFormat;
@@ -68,7 +68,7 @@ fn cable_sheet(
     ws.set_name("Liste de câbles").map_err(xe)?;
     let widths = [
         14.0, 14.0, 14.0, 18.0, 14.0, 22.0, 22.0, 20.0, 18.0, 18.0, 16.0, 18.0, 12.0, 20.0, 50.0,
-        14.0, 30.0, 18.0,
+        14.0, 30.0, 18.0, 16.0, 60.0,
     ];
     let names = headers(fmt);
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -93,6 +93,8 @@ fn cable_sheet(
         write_text(ws, row, 15, &r.engine)?;
         write_text(ws, row, 16, &r.notes)?;
         write_text(ws, row, 17, &r.sheet_length)?;
+        write_text(ws, row, 18, r.validation)?;
+        write_text(ws, row, 19, &r.validation_issues)?;
     }
     // The autofilter must span the data rows.
     if !rows.is_empty() {
@@ -148,12 +150,50 @@ fn detail_sheet(
     Ok(())
 }
 
+/// The project's validation when exporting (spec §12, §14): one row per
+/// issue, errors first, with the suggested correction and what the reviewer
+/// did (accepted warnings name who, when and why).
 fn validation_sheet(
+    ws: &mut Worksheet,
+    meta: &ExportMeta,
+    bold: &Format,
+) -> Result<(), ExportError> {
+    ws.set_name("Validation").map_err(xe)?;
+    let headers = [
+        "Sévérité",
+        "Code",
+        "Objet",
+        "Message",
+        "Correction",
+        "Disposition",
+    ];
+    header_row(ws, &headers, &[14.0, 24.0, 22.0, 60.0, 50.0, 50.0], bold)?;
+    let mut row = 1u32;
+    for i in &meta.validation {
+        write_text(ws, row, 0, severity_text(i.severity))?;
+        write_text(ws, row, 1, &i.code)?;
+        write_text(ws, row, 2, &object_text(i))?;
+        write_text(ws, row, 3, &i.message)?;
+        write_text(ws, row, 4, &i.action)?;
+        write_text(ws, row, 5, &disposition_text(i))?;
+        row += 1;
+    }
+    if row > 1 {
+        ws.autofilter(0, 0, row - 1, headers.len() as u16 - 1)
+            .map_err(xe)?;
+    } else {
+        write_text(ws, 1, 0, "Aucun problème de validation.")?;
+    }
+    Ok(())
+}
+
+/// The engine's findings per cable (calculation evidence).
+fn findings_sheet(
     ws: &mut Worksheet,
     snapshot: &ProjectSnapshotDto,
     bold: &Format,
 ) -> Result<(), ExportError> {
-    ws.set_name("Validation").map_err(xe)?;
+    ws.set_name("Constats du moteur").map_err(xe)?;
     let headers = ["Câble", "Sévérité", "Code", "Sujet", "Message"];
     header_row(ws, &headers, &[14.0, 14.0, 24.0, 24.0, 80.0], bold)?;
     let mut row = 1u32;
@@ -257,6 +297,7 @@ fn info_sheet(
             revisions.into_iter().collect::<Vec<_>>().join(", "),
         ),
         ("Statut", approval_label(meta).to_string()),
+        ("Validation", validation_summary(&meta.validation)),
     ];
     if meta.synthetic {
         lines.push(("Données", SYNTHETIC_LABEL.to_string()));
@@ -273,8 +314,8 @@ fn info_sheet(
     Ok(())
 }
 
-/// Five sheets: `Liste de câbles`, `Détail des parcours`, `Validation`,
-/// `Stock`, `Info`.
+/// Six sheets: `Liste de câbles`, `Détail des parcours`, `Validation`
+/// (the project's validation), `Constats du moteur`, `Stock`, `Info`.
 pub fn to_xlsx(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8>, ExportError> {
     let rows = cable_rows(snapshot, meta)?;
     let (y, mo, d, h, mi, s) = check_generated_at(&meta.generated_at)?;
@@ -291,7 +332,8 @@ pub fn to_xlsx(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u
     let fmt = &meta.length_format;
     cable_sheet(wb.add_worksheet(), &rows, fmt, &bold)?;
     detail_sheet(wb.add_worksheet(), snapshot, fmt, &bold)?;
-    validation_sheet(wb.add_worksheet(), snapshot, &bold)?;
+    validation_sheet(wb.add_worksheet(), meta, &bold)?;
+    findings_sheet(wb.add_worksheet(), snapshot, &bold)?;
     stock_sheet(wb.add_worksheet(), snapshot, fmt, &bold)?;
     info_sheet(wb.add_worksheet(), snapshot, meta, &bold)?;
     wb.save_to_buffer().map_err(xe)

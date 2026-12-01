@@ -33,6 +33,7 @@ Option "Both, pull list first": build the pull list now from data the app alread
 - `cargo test --workspace --exclude cablepath-desktop-tauri`: VERIFIED, 518 passed, 0 failed (504 before + 14 new: inventory pull 8, app-core 2, export 2, UI 2). Tests were written with the code, not strictly before it.
 - `cargo clippy --workspace --all-targets --exclude cablepath-desktop-tauri -D warnings`, wasm32 `--features tauri` clippy, `cargo fmt --check`: VERIFIED clean. The Tauri crate itself was built (debug, custom-protocol), not clippy-checked.
 - Real Tauri window (trunk release UI + tauri-driver, Xvfb), synthetic venue DXF and synthetic inventory: 3 routes traced; Rapports before inventory: "Aucun inventaire appliqué · 3 câble(s) non résolu(s)", export disabled. After inventory INV-d6269f10038a and XLR3/XLR3/SDI: 5 pieces, 3 lines (SDI 25' ×1, XLR3 50' ×2, XLR3 100' ×2 from the two joined 131' runs), all OK; CSV written to `exports/Salle_710-liste-de-sortie-20261201043341.csv` with product ids and revisions. Screenshots + CSV: project files `cablepath/e2e-2026-12-01-pull-list/`.
+- After merging main (stage 12c, PR #48) into this branch: 530 passed, 0 failed; clippy (workspace + wasm32) and fmt clean. `ExportMeta.validation` is empty for the pull list (no validation column).
 - Shortage display ("Manque N", "N en manque") checked by SSR and unit tests only; the synthetic inventory owns enough for the E2E.
 
 ## Known issues / not run

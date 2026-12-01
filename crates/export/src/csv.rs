@@ -70,6 +70,8 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3]) -> Vec<Cell<'a>> {
         Cell::Text(&r.engine),
         Cell::Text(&r.notes),
         Cell::Text(&r.sheet_length),
+        Cell::Raw(r.validation),
+        Cell::Text(&r.validation_issues),
     ]
 }
 

@@ -246,6 +246,16 @@ pub fn ws_sheet_edit_many_args(
     serde_json::json!({ "cableIds": cable_ids, "field": field, "value": value })
 }
 
+/// Arguments of `ws_accept_issue`.
+pub fn ws_accept_issue_args(issue_id: &str, reviewer: &str, reason: &str) -> serde_json::Value {
+    serde_json::json!({ "issueId": issue_id, "reviewer": reviewer, "reason": reason })
+}
+
+/// Arguments of `ws_withdraw_issue`.
+pub fn ws_withdraw_issue_args(issue_id: &str, reviewer: &str) -> serde_json::Value {
+    serde_json::json!({ "issueId": issue_id, "reviewer": reviewer })
+}
+
 /// Arguments of `ws_export_selection`.
 pub fn ws_export_selection_args(format: &str, route_ids: &[String]) -> serde_json::Value {
     serde_json::json!({ "format": format, "routeIds": route_ids })

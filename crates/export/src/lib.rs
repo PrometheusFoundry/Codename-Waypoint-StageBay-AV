@@ -28,7 +28,7 @@ pub use xlsx::to_xlsx;
 use cablepath_app_dto::units::measure::{self, LengthFormat};
 use cablepath_app_dto::{
     CalculationResultDto, ContributionSourceDto, ProjectSnapshotDto, RouteSummary, SeverityDto,
-    StockSelectionDto,
+    StockSelectionDto, ValidationIssueDto,
 };
 
 /// Caller-supplied context. The crate never reads the clock.
@@ -45,6 +45,10 @@ pub struct ExportMeta {
     /// The project's display format for lengths (spec 7A). The exact
     /// micrometres are exported beside it regardless.
     pub length_format: LengthFormat,
+    /// The project's validation when exporting (spec §12, §14), with the
+    /// reviewer acceptances. Gives each cable its validation status and the
+    /// validation report (XLSX sheet, PDF section). Empty: every cable "OK".
+    pub validation: Vec<ValidationIssueDto>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,7 +77,7 @@ impl std::error::Error for ExportError {}
 
 /// French column headers of the cable list, in order (CSV and XLSX sheet 1).
 /// The display-length columns name the project's unit, e.g. `(ft-in)`.
-pub(crate) fn headers(fmt: &LengthFormat) -> [String; 18] {
+pub(crate) fn headers(fmt: &LengthFormat) -> [String; 20] {
     let u = fmt.unit_label();
     [
         "Câble".into(),
@@ -94,7 +98,97 @@ pub(crate) fn headers(fmt: &LengthFormat) -> [String; 18] {
         "Moteur".into(),
         "Notes".into(),
         "Longueur feuille (preuve seulement)".into(),
+        "Validation".into(),
+        "Problèmes de validation".into(),
     ]
+}
+
+pub(crate) const VALIDATION_OK: &str = "OK";
+pub(crate) const VALIDATION_ACCEPTED: &str = "Accepté";
+
+/// A cable's validation status: the worst severity among its open issues
+/// (`Erreur`, `Avertissement`, `Info`), `Accepté` when its only warnings
+/// were accepted, `OK` when it has none.
+pub(crate) fn validation_status(issues: &[ValidationIssueDto], cable: &str) -> &'static str {
+    let mine: Vec<&ValidationIssueDto> = issues.iter().filter(|i| i.concerns(cable)).collect();
+    let open = mine.iter().filter(|i| !i.accepted());
+    match open.map(|i| i.severity).min_by_key(|s| severity_rank(*s)) {
+        Some(s) => severity_text(s),
+        None if mine.is_empty() => VALIDATION_OK,
+        None => VALIDATION_ACCEPTED,
+    }
+}
+
+/// `CODE: message` per issue of the cable (an acceptance after it), joined
+/// with ` | `.
+pub(crate) fn validation_issues_text(issues: &[ValidationIssueDto], cable: &str) -> String {
+    issues
+        .iter()
+        .filter(|i| i.concerns(cable))
+        .map(|i| match &i.disposition {
+            Some(d) => format!(
+                "{}: {} [accepté par {} : {}]",
+                i.code, i.message, d.reviewer, d.reason
+            ),
+            None => format!("{}: {}", i.code, i.message),
+        })
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// `1 erreur(s) · 3 avertissement(s) dont 1 accepté(s) · 2 info(s)`.
+pub(crate) fn validation_summary(issues: &[ValidationIssueDto]) -> String {
+    let n = |s: SeverityDto| issues.iter().filter(|i| i.severity == s).count();
+    let accepted = issues.iter().filter(|i| i.accepted()).count();
+    let w = match accepted {
+        0 => format!("{} avertissement(s)", n(SeverityDto::Warning)),
+        a => format!(
+            "{} avertissement(s) dont {a} accepté(s)",
+            n(SeverityDto::Warning)
+        ),
+    };
+    format!(
+        "{} erreur(s) · {w} · {} info(s)",
+        n(SeverityDto::Error),
+        n(SeverityDto::Info)
+    )
+}
+
+/// What the reviewer did with an issue: an error is to correct, an open
+/// warning is open, an accepted one names who, when and why.
+pub(crate) fn disposition_text(i: &ValidationIssueDto) -> String {
+    match (&i.disposition, i.severity) {
+        (Some(d), _) => format!(
+            "Accepté par {} le {} : {}",
+            d.reviewer, d.accepted_at, d.reason
+        ),
+        (None, SeverityDto::Error) => "À corriger".into(),
+        (None, SeverityDto::Warning) => "Ouvert".into(),
+        (None, SeverityDto::Info) => String::new(),
+    }
+}
+
+/// The object an issue is about, e.g. `Câble C-001`.
+pub(crate) fn object_text(i: &ValidationIssueDto) -> String {
+    let kind = match i.object_kind.as_str() {
+        "drawing" => "Plan",
+        "route" => "Câble",
+        "sheet_line" => "Ligne de feuille",
+        "rule" => "Règle",
+        _ => "Projet",
+    };
+    match &i.object_id {
+        Some(id) => format!("{kind} {id}"),
+        None => kind.to_string(),
+    }
+}
+
+fn severity_rank(s: SeverityDto) -> u8 {
+    match s {
+        SeverityDto::Error => 0,
+        SeverityDto::Warning => 1,
+        SeverityDto::Info => 2,
+    }
 }
 
 /// `Longueurs : ft-in au 1/16 po, arrondi supérieur (jamais plus court) ; µm exacts`.
@@ -210,9 +304,16 @@ pub(crate) struct CableRow {
     pub engine: String,
     pub notes: String,
     pub sheet_length: String,
+    pub validation: &'static str,
+    pub validation_issues: String,
 }
 
-fn cable_row(route: &RouteSummary, r: &CalculationResultDto, fmt: &LengthFormat) -> CableRow {
+fn cable_row(
+    route: &RouteSummary,
+    r: &CalculationResultDto,
+    fmt: &LengthFormat,
+    issues: &[ValidationIssueDto],
+) -> CableRow {
     CableRow {
         cable: route.route_id.clone(),
         from: route.from.clone().unwrap_or_default(),
@@ -232,6 +333,8 @@ fn cable_row(route: &RouteSummary, r: &CalculationResultDto, fmt: &LengthFormat)
         engine: r.engine_version.clone(),
         notes: route.notes.clone(),
         sheet_length: route.sheet_length.clone().unwrap_or_default(),
+        validation: validation_status(issues, &route.route_id),
+        validation_issues: validation_issues_text(issues, &route.route_id),
     }
 }
 
@@ -260,7 +363,7 @@ pub(crate) fn cable_rows(
         .routes
         .iter()
         .zip(&snapshot.results)
-        .map(|(route, r)| cable_row(route, r, &meta.length_format))
+        .map(|(route, r)| cable_row(route, r, &meta.length_format, &meta.validation))
         .collect())
 }
 

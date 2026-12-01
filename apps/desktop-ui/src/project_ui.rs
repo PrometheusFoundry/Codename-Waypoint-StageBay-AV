@@ -104,6 +104,8 @@ pub struct ProjectCtl {
     pub pull_list: RwSignal<cablepath_app_dto::PullListDto>,
     pub pull_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_pull: Callback<()>,
+    /// Accepting warnings (reviewer, reason) and their history.
+    pub review: crate::validation_ui::ValidationReview,
 }
 
 impl ProjectCtl {
@@ -166,6 +168,7 @@ impl ProjectCtl {
             pull_list: RwSignal::new(Default::default()),
             pull_export: RwSignal::new(None),
             on_export_pull: Callback::new(|_: ()| {}),
+            review: crate::validation_ui::ValidationReview::inert(),
         }
     }
 }
@@ -867,7 +870,14 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
     // never block; errors need an explicit go-ahead, and the file stays a
     // draft.
     let errors = move || ctl.validation.with(|v| crate::validation_ui::counts(v).0);
-    let warnings = move || ctl.validation.with(|v| crate::validation_ui::counts(v).1);
+    let warnings = move || {
+        ctl.validation
+            .with(|v| crate::validation_ui::open_counts(v).1)
+    };
+    let warnings_text = move || {
+        ctl.validation
+            .with(|v| crate::validation_ui::warnings_text(v))
+    };
     let accepted = RwSignal::new(false);
     let disabled =
         move || !ctl.export_ready.get() || ctl.busy.get() || (errors() > 0 && !accepted.get());
@@ -920,7 +930,7 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
             {move || why().map(|w| view! { <p class="muted small" data-testid="export-why">{w}</p> })}
             {move || ctl.export_ready.get().then(|| {
                 let (e, w) = (errors(), warnings());
-                let line = format!("Validation avant export : {e} erreur(s) \u{b7} {w} avertissement(s)");
+                let line = format!("Validation avant export : {e} erreur(s) \u{b7} {}", warnings_text());
                 if e == 0 {
                     let note = if w == 0 { "" } else { " Les avertissements ne bloquent pas l'export." };
                     return view! {

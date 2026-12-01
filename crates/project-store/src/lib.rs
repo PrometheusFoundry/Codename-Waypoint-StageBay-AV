@@ -467,6 +467,41 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'sheet_edit_history is append-only'); END;
     ",
     ),
+    (
+        13,
+        "validation: reviewer acceptance of warnings, with an append-only history",
+        // One acceptance per validation issue id (stable per code and
+        // object). `message` is the warning as it read when accepted: a
+        // changed warning is open again. Every acceptance and withdrawal is
+        // appended to a history that cannot be edited (implementation plan
+        // §7: warnings need a disposition with reviewer and reason).
+        "
+    CREATE TABLE validation_dispositions (
+        issue_id    TEXT PRIMARY KEY CHECK (issue_id <> ''),
+        code        TEXT NOT NULL,
+        message     TEXT NOT NULL,
+        reviewer    TEXT NOT NULL CHECK (trim(reviewer) <> ''),
+        reason      TEXT NOT NULL CHECK (trim(reason) <> ''),
+        accepted_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE validation_disposition_history (
+        seq         INTEGER PRIMARY KEY,
+        issue_id    TEXT NOT NULL,
+        code        TEXT NOT NULL,
+        message     TEXT NOT NULL,
+        action      TEXT NOT NULL CHECK (action IN ('accepted', 'withdrawn')),
+        reviewer    TEXT NOT NULL CHECK (trim(reviewer) <> ''),
+        reason      TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TRIGGER validation_disposition_history_no_update
+        BEFORE UPDATE ON validation_disposition_history
+        BEGIN SELECT RAISE(ABORT, 'validation_disposition_history is append-only'); END;
+    CREATE TRIGGER validation_disposition_history_no_delete
+        BEFORE DELETE ON validation_disposition_history
+        BEGIN SELECT RAISE(ABORT, 'validation_disposition_history is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -565,8 +600,10 @@ pub struct ProjectStore {
 
 mod measurement;
 mod sources;
+mod validation;
 mod workspace;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{
     CableTypeRecord, PlannedRecord, SharedRunRecord, SheetEditHistoryRecord, SheetEditRecord,
     SheetLinkRecord, SheetReadingRecord, SlackRecord, StockSource, TracedRecord, WorkspaceRecord,

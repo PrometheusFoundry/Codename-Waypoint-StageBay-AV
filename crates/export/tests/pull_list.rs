@@ -13,6 +13,7 @@ fn meta() -> ExportMeta {
         synthetic: true,
         approved: false,
         length_format: LengthFormat::FEET_INCHES_16,
+        validation: Vec::new(),
     }
 }
 

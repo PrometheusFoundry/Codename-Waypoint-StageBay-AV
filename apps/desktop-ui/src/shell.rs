@@ -720,8 +720,12 @@ pub fn AppView(
         }
         Section::Reports => view! { <ReportsSection entries=all.get_value() units=units_signal project=project_ctl /> }.into_any(),
         Section::Validation => {
-            let issues = project_ctl.filter(|c| c.open.get()).map(|c| Signal::from(c.validation));
-            view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any()
+            let open = project_ctl.filter(|c| c.open.get());
+            let issues = open.map(|c| Signal::from(c.validation));
+            match open.map(|c| c.review) {
+                Some(review) => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix review=review /> }.into_any(),
+                None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
+            }
         }
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl /> }.into_any(),
     }

@@ -408,11 +408,7 @@ pub struct RowEdit {
 /// The validation issues about one cable (route or sheet line id), in the
 /// engine's order (errors first).
 pub fn issues_for(issues: &[ValidationIssueDto], id: &str) -> Vec<ValidationIssueDto> {
-    issues
-        .iter()
-        .filter(|i| i.object_id.as_deref() == Some(id))
-        .cloned()
-        .collect()
+    issues.iter().filter(|i| i.concerns(id)).cloned().collect()
 }
 
 /// Worst severity among issues (`None`: no issue).
@@ -424,25 +420,47 @@ pub fn worst(issues: &[ValidationIssueDto]) -> Option<SeverityDto> {
     })
 }
 
-/// Badge beside a cable id: worst severity and count, every message in the
-/// tooltip. Nothing when the cable has no issue.
+/// Badge beside a cable id: worst severity among its open issues and their
+/// count, every message in the tooltip. A cable whose only warnings were
+/// accepted shows an "accepted" badge. Nothing when the cable has no issue.
 fn validation_badge(issues: Signal<Vec<ValidationIssueDto>>, id: String) -> impl IntoView {
     move || {
         let mine = issues.with(|v| issues_for(v, &id));
-        let sev = worst(&mine)?;
-        let (class, icon) = match sev {
-            SeverityDto::Error => ("v-badge error", icons::x_circle().into_any()),
-            SeverityDto::Warning => ("v-badge warning", icons::alert_triangle().into_any()),
-            SeverityDto::Info => ("v-badge info", icons::minus_circle().into_any()),
+        let open: Vec<ValidationIssueDto> =
+            mine.iter().filter(|i| !i.accepted()).cloned().collect();
+        let (class, icon, sev) = match worst(&open) {
+            Some(SeverityDto::Error) => ("v-badge error", icons::x_circle().into_any(), "error"),
+            Some(SeverityDto::Warning) => (
+                "v-badge warning",
+                icons::alert_triangle().into_any(),
+                "warning",
+            ),
+            Some(SeverityDto::Info) => ("v-badge info", icons::minus_circle().into_any(), "info"),
+            None if !mine.is_empty() => (
+                "v-badge accepted",
+                icons::check_circle().into_any(),
+                "accepted",
+            ),
+            None => return None,
         };
         let title = mine
             .iter()
-            .map(|i| format!("{} \u{2014} {}", i.message, i.action))
+            .map(|i| match &i.disposition {
+                Some(d) => format!(
+                    "{} \u{2014} accept\u{e9} par {} : {}",
+                    i.message, d.reviewer, d.reason
+                ),
+                None => format!("{} \u{2014} {}", i.message, i.action),
+            })
             .collect::<Vec<_>>()
             .join("\n");
-        let n = mine.len();
+        let n = if open.is_empty() {
+            mine.len()
+        } else {
+            open.len()
+        };
         Some(view! {
-            <span class=class data-testid="tk-row-validation" data-severity=format!("{sev:?}").to_lowercase()
+            <span class=class data-testid="tk-row-validation" data-severity=sev
                 title=title aria-label=format!("{n} probl\u{e8}me(s) de validation")>
                 {icon}{(n > 1).then(|| n.to_string())}
             </span>
@@ -1200,11 +1218,12 @@ pub fn BulkBar(
                 let ids = ids();
                 let mine: Vec<ValidationIssueDto> = ctl.issues.with(|v| {
                     v.iter()
-                        .filter(|i| i.object_id.as_ref().is_some_and(|o| ids.contains(o)))
+                        .filter(|i| ids.iter().any(|id| i.concerns(id)))
                         .cloned()
                         .collect()
                 });
-                let (e, w, n) = crate::validation_ui::counts(&mine);
+                let (e, _, n) = crate::validation_ui::counts(&mine);
+                let w = crate::validation_ui::warnings_text(&mine);
                 if mine.is_empty() {
                     return view! {
                         <p class="chip ok" role="status" data-testid="tk-validate-clean">
@@ -1215,19 +1234,24 @@ pub fn BulkBar(
                 let rows = mine.into_iter().map(|i| {
                     let class = match i.severity {
                         SeverityDto::Error => "v-mini error",
+                        SeverityDto::Warning if i.accepted() => "v-mini accepted",
                         SeverityDto::Warning => "v-mini warning",
                         SeverityDto::Info => "v-mini info",
                     };
+                    let after = match &i.disposition {
+                        Some(d) => format!(" \u{2014} accept\u{e9} par {} : {}", d.reviewer, d.reason),
+                        None => format!(" \u{2014} {}", i.action),
+                    };
                     view! {
-                        <li class=class data-testid="tk-validate-issue">
+                        <li class=class data-testid="tk-validate-issue" data-accepted=i.accepted().to_string()>
                             <span class="mono">{i.object_id.clone().unwrap_or_default()}</span>" "{i.message.clone()}
-                            <span class="muted">{format!(" \u{2014} {}", i.action)}</span>
+                            <span class="muted">{after}</span>
                         </li>
                     }
                 }).collect_view();
                 view! {
                     <div class="bulk-validate" data-testid="tk-validate-result" role="status">
-                        <strong>{format!("S\u{e9}lection : {e} erreur(s) \u{b7} {w} avertissement(s) \u{b7} {n} info(s)")}</strong>
+                        <strong>{format!("S\u{e9}lection : {e} erreur(s) \u{b7} {w} \u{b7} {n} info(s)")}</strong>
                         <ul>{rows}</ul>
                     </div>
                 }.into_any()
