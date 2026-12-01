@@ -754,6 +754,27 @@ pub struct WorkspaceStateDto {
     /// group with totals computed by the core for its cables only.
     #[serde(default)]
     pub takeoff_groups: Vec<TakeoffGroupDto>,
+    /// Project validation (spec §12), computed from this state.
+    #[serde(default)]
+    pub validation: Vec<ValidationIssueDto>,
+}
+
+/// One validation issue (spec §12). `object_kind`: "drawing", "route",
+/// "sheet_line", "rule" or "project"; `object_id` the route id, sheet cable
+/// id, rule id or drawing file. `action`: suggested correction. `fix`: what
+/// the panel's button does ("open_drawing", "open_route", "trace_line",
+/// "open_takeoff", "open_settings" or "none"). `id` is stable for one code
+/// and object.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValidationIssueDto {
+    pub id: String,
+    pub severity: SeverityDto,
+    pub code: String,
+    pub object_kind: String,
+    pub object_id: Option<String>,
+    pub message: String,
+    pub action: String,
+    pub fix: String,
 }
 
 /// One takeoff group (spec §10). `by`: "type", "from", "to" or "status".

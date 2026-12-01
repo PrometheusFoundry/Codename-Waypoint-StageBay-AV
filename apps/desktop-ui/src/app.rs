@@ -241,6 +241,8 @@ pub fn App() -> impl IntoView {
     let export_result = RwSignal::new(None);
     let tk_error: RwSignal<Option<String>> = RwSignal::new(None);
     let tk_groups: RwSignal<Vec<cablepath_app_dto::TakeoffGroupDto>> = RwSignal::new(Vec::new());
+    let validation: RwSignal<Vec<cablepath_app_dto::ValidationIssueDto>> =
+        RwSignal::new(Vec::new());
     let tk_exported: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
@@ -268,6 +270,7 @@ pub fn App() -> impl IntoView {
         reconciliation.set(st.reconciliation.clone());
         sheet_links.set(st.sheet_links.clone());
         tk_groups.set(st.takeoff_groups.clone());
+        validation.set(st.validation.clone());
         // Lengths use the project's formats (spec 7A). The view follows the
         // project's system when it changes (the Vue menu can still switch it
         // for this session). Invalid stored settings keep the defaults.
@@ -650,6 +653,7 @@ pub fn App() -> impl IntoView {
                     reconciliation.set(Vec::new());
                     sheet_links.set(Vec::new());
                     tk_groups.set(Vec::new());
+                    validation.set(Vec::new());
                     sheet_applied.set(false);
                     active.set(None);
                     reset_view();
@@ -928,6 +932,7 @@ pub fn App() -> impl IntoView {
         library,
         sheet_lines,
         reconciliation,
+        validation,
         sheet_links,
         open: Signal::derive(move || wst.with(Option::is_some)),
         export_ready: Signal::derive(move || {

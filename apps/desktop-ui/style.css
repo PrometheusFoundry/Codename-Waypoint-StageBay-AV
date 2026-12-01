@@ -720,3 +720,22 @@ th.num .th-sort { display: block; text-align: right; }
 .takeoff-table td[data-col="notes"].edit { max-width: none; min-width: 12rem; }
 .tk-tools select { min-width: 10rem; background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r1); font: inherit; height: 28px; }
 .tk-tools .bulk-field { display: inline-flex; align-items: center; gap: var(--s2); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+/* Validation (spec §12) */
+button.chip.v-status { cursor: pointer; font: inherit; font-size: 11px; }
+button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.v-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.v-issue { display: grid; grid-template-columns: 20px 1fr auto; gap: var(--s3); align-items: start; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r1); background: var(--bg-1); }
+.v-issue.error { border-left-color: var(--err-text); }
+.v-issue.warning { border-left-color: var(--warn); }
+.v-issue.info { border-left-color: var(--accent-2); }
+.v-issue .v-sev { display: inline-flex; padding-top: 2px; }
+.v-issue.error .v-sev { color: var(--err-text); }
+.v-issue.warning .v-sev { color: var(--warn); }
+.v-issue.info .v-sev { color: var(--accent-2); }
+.v-line { display: flex; gap: var(--s3); align-items: baseline; }
+.v-object { color: var(--text); font-weight: 600; }
+.v-code { font-size: 11px; }
+.v-message { margin: 2px 0; color: var(--text); }
+.v-action { margin: 0; font-size: 12px; }
+.v-action strong { color: var(--text-2); font-weight: 600; }
+.v-issue .btn { align-self: center; white-space: nowrap; }

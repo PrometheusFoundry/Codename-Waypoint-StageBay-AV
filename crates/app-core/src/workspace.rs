@@ -561,7 +561,7 @@ impl ProjectWorkspace {
             }
             None => None,
         };
-        Ok(WorkspaceStateDto {
+        let mut st = WorkspaceStateDto {
             project_name: self.name(),
             project_path: self.dir.to_string_lossy().into_owned(),
             drawing_source_id: self.drawing_source_id.clone(),
@@ -604,7 +604,10 @@ impl ProjectWorkspace {
                 .collect(),
             reconciliation: self.reconciliation(),
             takeoff_groups,
-        })
+            validation: Vec::new(),
+        };
+        st.validation = crate::validation::validate(&st);
+        Ok(st)
     }
 
     /// The pull sheet against the routes (spec §9). Read-only.
