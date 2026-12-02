@@ -219,6 +219,14 @@ pub fn WorkspaceTools(
         vb.set(Some(canvas::zoom_about(fit, cur, canvas::centre(cur), f)));
     };
     let reset_view = move || vb.set(None);
+    // "Ajuster au dessin" from the command palette.
+    #[cfg(target_arch = "wasm32")]
+    Effect::new(move |_| {
+        if ws.fit_request.get() {
+            vb.set(None);
+            ws.fit_request.set(false);
+        }
+    });
     let routing = move || ws.tool.get() == Tool::Route;
     let count = move || picks.with(Vec::len);
     let layers_open = RwSignal::new(false);

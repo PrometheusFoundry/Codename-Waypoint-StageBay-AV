@@ -4,7 +4,7 @@ use crate::components::*;
 use crate::format::UnitMode;
 use crate::icons;
 use crate::sections::*;
-use crate::workspace_state::{Section, Selection, Workspace};
+use crate::workspace_state::{Section, Selection, Tool, Workspace};
 use cablepath_app_dto::TakeoffSummaryDto;
 use leptos::prelude::*;
 
@@ -324,6 +324,11 @@ fn sidebar(
                 <section class="quick" aria-label="Actions rapides">
                     <h2 class="eyebrow">"Actions rapides"</h2>
                     <div class="qa-grid">
+                        <button type="button" class="qa" data-testid="qa-palette" data-tip="Commandes (Ctrl+K)"
+                            title="Palette de commandes (Ctrl+K)" aria-keyshortcuts="Control+K"
+                            on:click=move |_| ws.palette_open.set(true)>
+                            {icons::search()}<span class="nav-label">"Commandes"</span><kbd class="pal-key nav-label">"Ctrl+K"</kbd>
+                        </button>
                         {import}
                         <button type="button" class="qa" disabled=true data-tip="Nouveau projet" data-testid="qa-new"
                             title="Nouveau projet : concept, magasin de projets \u{e0} venir">
@@ -456,6 +461,7 @@ pub fn AppView(
     drawing_name: Option<String>,
 ) -> impl IntoView {
     let ws = ws.unwrap_or_default();
+    let has_plan = plan.is_some();
     let section = section.unwrap_or_else(|| RwSignal::new(Section::default()));
     if let Some(id) = initial_selected.filter(|id| entries.iter().any(|e| &e.route_id == id)) {
         ws.selection.set(Selection::Route(id));
@@ -517,24 +523,114 @@ pub fn AppView(
         }
     });
 
+    // Command palette (spec §11): what it knows and what each item does.
+    let palette_ctx = Signal::derive(move || crate::palette::PaletteContext {
+        project_open: project_ctl.is_some_and(|c| c.open.get()),
+        drawing_open: match project_ctl {
+            Some(c) => c.export_ready.get(),
+            None => has_plan,
+        },
+        selected_route: selected.get(),
+        ticked: ws.takeoff_selection.with(Vec::len),
+        can_import: on_import.is_some(),
+    });
+    let palette_cables = Signal::stored(all.with_value(|v| {
+        v.iter()
+            .map(|e| crate::palette::CableHit {
+                route_id: e.route_id.clone(),
+                from: e.from.clone(),
+                to: e.to.clone(),
+                cable_type: e.cable_type.clone(),
+                traced: e.traced,
+            })
+            .collect::<Vec<_>>()
+    }));
+    let open_search = move || {
+        section.set(Section::Drawings);
+        drawer.set(true);
+        #[cfg(target_arch = "wasm32")]
+        set_timeout(
+            move || {
+                if let Some(input) = search_ref.get() {
+                    let _ = input.focus();
+                }
+            },
+            std::time::Duration::ZERO,
+        );
+    };
+    let start_tool = move |tool: Tool| {
+        section.set(Section::Drawings);
+        if ws.tool.get_untracked() != tool {
+            ws.calib.set(Vec::new());
+            ws.pick_cursor.set(None);
+        }
+        ws.tool.set(tool);
+    };
+    let on_palette = Callback::new(move |item: crate::palette::PaletteItem| {
+        use crate::palette::{CommandId as C, PaletteItem};
+        match item {
+            PaletteItem::Cable(h) if h.traced => focus.run(h.route_id),
+            PaletteItem::Cable(h) => {
+                search.set(h.route_id);
+                section.set(Section::Takeoff);
+            }
+            PaletteItem::Command { id, .. } => match id {
+                C::NewRoute => start_tool(Tool::Route),
+                C::Calibrate => start_tool(Tool::Calibrate),
+                C::FitDrawing => {
+                    section.set(Section::Drawings);
+                    ws.fit_request.set(true);
+                }
+                C::FrameRoute => {
+                    if let Some(id) = selected.get_untracked() {
+                        focus.run(id);
+                    }
+                }
+                C::AssignCable => match selected.get_untracked() {
+                    Some(id) => focus.run(id),
+                    None => section.set(Section::Takeoff),
+                },
+                C::FindCable => open_search(),
+                C::OpenPlans => section.set(Section::Drawings),
+                C::OpenTakeoff => section.set(Section::Takeoff),
+                C::OpenLibrary => section.set(Section::Library),
+                C::OpenReports | C::ExportSchedule => section.set(Section::Reports),
+                C::OpenSettings | C::ImportPullSheet => section.set(Section::Settings),
+                C::OpenProjects => section.set(Section::Projects),
+                C::ValidateProject => section.set(Section::Validation),
+                C::ImportDrawing => {
+                    section.set(Section::Drawings);
+                    if let Some(f) = on_import {
+                        f.run(());
+                    }
+                }
+                C::Measure
+                | C::DuplicateRoute
+                | C::SplitRoute
+                | C::MergeRoutes
+                | C::SaveProject => {}
+            },
+        }
+    });
+    let palette = view! {
+        <crate::palette::CommandPalette open=ws.palette_open ctx=palette_ctx cables=palette_cables
+            recent=ws.palette_recent on_run=on_palette />
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = open_search;
+
     #[cfg(target_arch = "wasm32")]
     {
         use leptos::wasm_bindgen::JsCast;
-        // Ctrl+K: search cables. `[`: fold the sidebar. Escape: close the
-        // "Vue" menu.
+        // Ctrl+K: command palette (spec §11). `[`: fold the sidebar.
+        // Escape: close the "Vue" menu.
         let handle = window_event_listener(leptos::ev::keydown, move |ev| {
             if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("k") {
                 ev.prevent_default();
-                section.set(Section::Drawings);
-                drawer.set(true);
-                set_timeout(
-                    move || {
-                        if let Some(input) = search_ref.get() {
-                            let _ = input.focus();
-                        }
-                    },
-                    std::time::Duration::ZERO,
-                );
+                ws.view_open.set(false);
+                ws.palette_open.update(|o| *o = !*o);
+            } else if ws.palette_open.get_untracked() {
+                // The palette handles its own keys.
             } else if ev.key() == "["
                 && !ev.ctrl_key()
                 && !ev.meta_key()
@@ -746,6 +842,7 @@ pub fn AppView(
             {top}
             {main}
             {status}
+            {palette}
         </div>
     }
 }

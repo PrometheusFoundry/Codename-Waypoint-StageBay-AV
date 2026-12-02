@@ -105,6 +105,12 @@ pub struct Workspace {
     /// Takeoff page grouping and its collapsed groups (spec §10).
     pub takeoff_group: RwSignal<crate::takeoff::GroupBy>,
     pub takeoff_collapsed: RwSignal<Vec<String>>,
+    /// Command palette (spec §11): open, its recent commands (this
+    /// session), and a request for the plan to fit the drawing (cleared by
+    /// the plan once done).
+    pub palette_open: RwSignal<bool>,
+    pub palette_recent: RwSignal<Vec<crate::palette::CommandId>>,
+    pub fit_request: RwSignal<bool>,
 }
 
 impl Workspace {
@@ -132,6 +138,9 @@ impl Workspace {
             focus_route: RwSignal::new(None),
             takeoff_group: RwSignal::new(crate::takeoff::GroupBy::None),
             takeoff_collapsed: RwSignal::new(Vec::new()),
+            palette_open: RwSignal::new(false),
+            palette_recent: RwSignal::new(Vec::new()),
+            fit_request: RwSignal::new(false),
         }
     }
 }

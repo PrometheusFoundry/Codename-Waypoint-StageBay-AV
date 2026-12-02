@@ -11,6 +11,7 @@ pub mod icons;
 pub mod inspector;
 pub mod inventory;
 pub mod library_ui;
+pub mod palette;
 pub mod pick_edit;
 pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
