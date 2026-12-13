@@ -358,6 +358,9 @@ pub fn SettingsSection(
     /// Saved-project handles (absent: no slack card, inventory stays in memory).
     #[prop(default = None)]
     project: Option<ProjectCtl>,
+    /// Workspace whose keymap the shortcuts card edits (absent: no card).
+    #[prop(default = None)]
+    keys: Option<crate::workspace_state::Workspace>,
 ) -> impl IntoView {
     // Slack rules are per cable type: the library's active types first,
     // then the inventory families no type shadows.
@@ -403,6 +406,7 @@ pub fn SettingsSection(
             {project.map(|ctl| view! { <crate::project_ui::MeasurementCard ctl=ctl /> })}
             {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
             {project.map(|ctl| view! { <SlackCard ctl=ctl families=families units=Signal::from(units) /> })}
+            {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
             <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
                 <h3>"Param\u{e8}tres du moteur" {concept_chip()}</h3>
                 <div class="concept-rows">

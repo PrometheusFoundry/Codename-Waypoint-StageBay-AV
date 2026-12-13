@@ -1,0 +1,339 @@
+//! Configurable shortcuts (spec §11, stage 11b): chords, defaults, conflicts,
+//! reserved keys, the saved file and dispatch rules. Pure, no browser.
+use cablepath_desktop_ui::keymap::{
+    Action, BindError, Chord, FILE_HEADER, Keymap, Scope, default_chords, dispatch,
+};
+use cablepath_desktop_ui::palette::CommandId;
+
+fn ev(key: &str, ctrl: bool, alt: bool, shift: bool) -> Chord {
+    Chord::from_event(key, ctrl, alt, shift).expect("a key")
+}
+
+#[test]
+fn defaults_match_the_keys_of_stage_11a() {
+    let km = Keymap::default();
+    let r = |k: &str| km.resolve(&Chord::plain(k));
+    assert_eq!(r("v"), Some(Action::Select));
+    assert_eq!(r("H"), Some(Action::Pan));
+    assert_eq!(r("r"), Some(Action::Command(CommandId::NewRoute)));
+    assert_eq!(r("e"), Some(Action::Command(CommandId::Calibrate)));
+    assert_eq!(r("f"), Some(Action::Command(CommandId::FitDrawing)));
+    assert_eq!(r("+"), Some(Action::ZoomIn));
+    assert_eq!(r("="), Some(Action::ZoomIn));
+    assert_eq!(r("-"), Some(Action::ZoomOut));
+    assert_eq!(r("["), Some(Action::ToggleSidebar));
+    assert_eq!(km.resolve(&Chord::ctrl("k")), Some(Action::Palette));
+    assert_eq!(km.labels(Action::ZoomIn), "+ / =");
+    assert_eq!(km.label(Action::Command(CommandId::OpenTakeoff)), None);
+    // No default key is used twice.
+    let mut seen = Vec::new();
+    for a in Action::all() {
+        for c in default_chords(a) {
+            assert!(!seen.contains(&c), "{c:?} twice");
+            seen.push(c);
+        }
+    }
+}
+
+#[test]
+fn chords_normalise_case_shift_symbols_cmd_and_altgr() {
+    // Letters: upper case, Shift kept.
+    assert_eq!(ev("t", true, false, true), ev("T", true, false, true));
+    assert_ne!(ev("t", true, false, true), ev("t", true, false, false));
+    assert_eq!(ev("t", true, false, true).display(), "Ctrl+Maj+T");
+    // Symbols: Shift is part of the character.
+    assert_eq!(ev("+", false, false, true), Chord::plain("+"));
+    assert_eq!(ev("_", false, false, true), Chord::plain("_"));
+    // AltGr (Ctrl+Alt) on a symbol is the symbol itself (French `[`).
+    assert_eq!(ev("[", true, true, false), Chord::plain("["));
+    // Modifiers alone and dead keys are not keys.
+    for k in [
+        "Control",
+        "Shift",
+        "Alt",
+        "AltGraph",
+        "Meta",
+        "Dead",
+        "Unidentified",
+        "",
+    ] {
+        assert!(Chord::from_event(k, false, false, false).is_none(), "{k}");
+    }
+    // Unknown named keys are not accepted.
+    assert!(Chord::from_event("MediaPlayPause", false, false, false).is_none());
+    assert_eq!(ev("F2", false, false, false).display(), "F2");
+    assert_eq!(ev("Delete", true, false, false).display(), "Ctrl+Suppr");
+}
+
+#[test]
+fn fixed_and_reserved_keys_are_refused_with_a_reason() {
+    let mut km = Keymap::default();
+    let a = Action::Command(CommandId::OpenTakeoff);
+    for c in [
+        Chord::plain("Escape"),
+        Chord::plain("Enter"),
+        Chord::plain("Tab"),
+        Chord::plain("Backspace"),
+        Chord::plain("ArrowUp"),
+        Chord::plain(" "),
+        ev("Enter", true, false, false),
+        Chord::ctrl("c"),
+        Chord::ctrl("v"),
+        Chord::ctrl("z"),
+        Chord::ctrl("y"),
+        Chord::ctrl("a"),
+        Chord::ctrl("x"),
+        ev("F4", false, true, false),
+    ] {
+        match km.bind(a, c.clone()) {
+            Err(BindError::Refused(why)) => assert!(!why.is_empty()),
+            other => panic!("{c:?}: {other:?}"),
+        }
+    }
+    assert_eq!(km, Keymap::default(), "nothing changed");
+    // Ctrl+Shift+Z is not a text-field chord.
+    assert!(km.bind(a, ev("z", true, false, true)).is_ok());
+}
+
+#[test]
+fn a_taken_key_is_a_conflict_until_replaced() {
+    let mut km = Keymap::default();
+    let takeoff = Action::Command(CommandId::OpenTakeoff);
+    let err = km.bind(takeoff, Chord::plain("v")).unwrap_err();
+    match &err {
+        BindError::Conflict(c) => assert_eq!(c.other, Action::Select),
+        e => panic!("{e:?}"),
+    }
+    assert_eq!(
+        err.message(),
+        "V est d\u{e9}j\u{e0} utilis\u{e9} par \u{ab} Outil S\u{e9}lection \u{bb}."
+    );
+    assert_eq!(km.resolve(&Chord::plain("v")), Some(Action::Select));
+    km.bind_replacing(takeoff, Chord::plain("v")).unwrap();
+    assert_eq!(km.resolve(&Chord::plain("v")), Some(takeoff));
+    assert!(km.chords(Action::Select).is_empty());
+    // Rebinding an action to its own key is not a conflict.
+    km.bind(takeoff, Chord::plain("v")).unwrap();
+    // Reset is refused while its default key belongs to someone else.
+    assert!(matches!(
+        km.reset(Action::Select),
+        Err(BindError::Conflict(_))
+    ));
+    km.bind(takeoff, ev("t", true, false, true)).unwrap();
+    km.reset(Action::Select).unwrap();
+    assert!(km.is_default(Action::Select));
+}
+
+#[test]
+fn the_palette_always_keeps_a_key() {
+    let mut km = Keymap::default();
+    assert!(km.clear(Action::Palette).is_err());
+    assert!(km.bind_replacing(Action::Select, Chord::ctrl("k")).is_err());
+    assert_eq!(km.resolve(&Chord::ctrl("k")), Some(Action::Palette));
+    km.bind(Action::Palette, ev("p", true, false, true))
+        .unwrap();
+    km.bind(Action::Select, Chord::ctrl("k")).unwrap();
+    km.clear(Action::Pan).unwrap();
+    assert!(km.chords(Action::Pan).is_empty());
+}
+
+#[test]
+fn the_saved_file_keeps_only_changes_and_round_trips() {
+    let km = Keymap::default();
+    assert_eq!(km.to_text(), format!("{FILE_HEADER}\n"));
+    let mut km = Keymap::default();
+    km.bind(
+        Action::Command(CommandId::OpenTakeoff),
+        ev("t", true, false, true),
+    )
+    .unwrap();
+    km.clear(Action::Pan).unwrap();
+    km.bind(Action::ZoomIn, Chord::plain("+")).unwrap();
+    km.bind_replacing(Action::ToggleSidebar, Chord::plain("v"))
+        .unwrap();
+    let text = km.to_text();
+    assert!(text.contains("cmd.open_takeoff=Ctrl+Shift+T\n"), "{text}");
+    assert!(text.contains("plan.pan=\n"), "{text}");
+    assert!(text.contains("plan.zoom_in=Plus\n"), "{text}");
+    assert!(text.contains("plan.select=\n"), "{text}");
+    assert!(text.contains("sidebar=V\n"), "{text}");
+    assert!(!text.contains("palette="), "{text}");
+    let (back, warnings) = Keymap::from_text(&text);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(back, km);
+}
+
+#[test]
+fn a_moved_key_reloads_without_colliding_with_its_old_owner() {
+    // `sidebar=V` before `plan.select=` in the file still works.
+    let text = format!("{FILE_HEADER}\nsidebar=V\nplan.select=\n");
+    let (km, warnings) = Keymap::from_text(&text);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(km.resolve(&Chord::plain("v")), Some(Action::ToggleSidebar));
+}
+
+#[test]
+fn bad_lines_are_skipped_and_reported() {
+    let text = format!(
+        "{FILE_HEADER}\n\
+         # a comment\n\
+         nonsense\n\
+         cmd.unknown=F2\n\
+         cmd.open_takeoff=Ctrl+t\n\
+         cmd.open_library=Ctrl+C\n\
+         cmd.open_reports=F3\n\
+         cmd.open_settings=F3\n\
+         palette=\n\
+         plan.pan=Escape\n"
+    );
+    let (km, warnings) = Keymap::from_text(&text);
+    assert_eq!(warnings.len(), 7, "{warnings:#?}");
+    assert_eq!(
+        km.resolve(&Chord::plain("F3")),
+        Some(Action::Command(CommandId::OpenReports))
+    );
+    assert!(
+        km.chords(Action::Command(CommandId::OpenSettings))
+            .is_empty()
+    );
+    assert!(km.is_default(Action::Command(CommandId::OpenTakeoff)));
+    assert!(km.is_default(Action::Command(CommandId::OpenLibrary)));
+    assert!(km.is_default(Action::Palette));
+    assert!(km.is_default(Action::Pan));
+    // Another format: defaults, one warning.
+    let (km, warnings) = Keymap::from_text("{\"palette\": \"Ctrl+P\"}");
+    assert_eq!(km, Keymap::default());
+    assert_eq!(warnings.len(), 1);
+    // Taking Ctrl+K away from the palette in the file gives it back.
+    let (km, _) = Keymap::from_text(&format!("{FILE_HEADER}\nplan.select=Ctrl+K\n"));
+    assert_eq!(km.resolve(&Chord::ctrl("k")), Some(Action::Palette));
+}
+
+#[test]
+fn every_action_has_a_stable_unique_id_label_and_scope() {
+    let all = Action::all();
+    let mut ids: Vec<String> = all.iter().map(|a| a.id()).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), all.len());
+    for a in &all {
+        assert_eq!(Action::from_id(&a.id()), Some(*a));
+        assert!(!a.label().is_empty());
+    }
+    // Commands that are not built take no key.
+    for c in [
+        CommandId::Measure,
+        CommandId::DuplicateRoute,
+        CommandId::SplitRoute,
+        CommandId::MergeRoutes,
+        CommandId::SaveProject,
+    ] {
+        assert!(!all.contains(&Action::Command(c)), "{c:?}");
+    }
+    assert_eq!(Action::Command(CommandId::NewRoute).scope(), Scope::Plan);
+    assert_eq!(
+        Action::Command(CommandId::OpenTakeoff).scope(),
+        Scope::Global
+    );
+    assert_eq!(
+        Action::Command(CommandId::OpenTakeoff).id(),
+        "cmd.open_takeoff"
+    );
+}
+
+#[test]
+fn dispatch_respects_typing_plan_scope_and_the_open_palette() {
+    let mut km = Keymap::default();
+    let takeoff = Action::Command(CommandId::OpenTakeoff);
+    km.bind(takeoff, ev("t", true, false, true)).unwrap();
+    km.bind(Action::Command(CommandId::OpenLibrary), Chord::plain("F2"))
+        .unwrap();
+    let v = Chord::plain("v");
+    let ct = ev("t", true, false, true);
+    assert_eq!(dispatch(&km, &v, false, true, false), Some(Action::Select));
+    // Plan keys only on the plan.
+    assert_eq!(dispatch(&km, &v, false, false, false), None);
+    // Plain keys never fire while typing; chords with Ctrl do.
+    assert_eq!(dispatch(&km, &v, true, true, false), None);
+    assert_eq!(dispatch(&km, &Chord::plain("F2"), true, false, false), None);
+    assert_eq!(dispatch(&km, &ct, true, false, false), Some(takeoff));
+    // Open palette: only its own toggle.
+    assert_eq!(dispatch(&km, &ct, false, false, true), None);
+    assert_eq!(
+        dispatch(&km, &Chord::ctrl("k"), true, false, true),
+        Some(Action::Palette)
+    );
+    assert_eq!(dispatch(&km, &Chord::plain("q"), false, true, false), None);
+}
+
+mod rendered {
+    use super::ev;
+    use cablepath_desktop_ui::keymap::{Action, Chord, Keymap};
+    use cablepath_desktop_ui::palette::{
+        CableHit, CommandId, CommandPalette, PaletteContext, shortcut_list,
+    };
+    use cablepath_desktop_ui::shortcuts_ui::ShortcutsCard;
+    use cablepath_desktop_ui::workspace_state::Workspace;
+    use leptos::prelude::*;
+
+    #[test]
+    fn the_settings_card_lists_every_action_with_its_keys() {
+        let ws = Workspace::new();
+        let html = view! { <ShortcutsCard ws=ws /> }.to_html();
+        assert_eq!(
+            html.matches("data-testid=\"sc-row\"").count(),
+            Action::all().len()
+        );
+        assert!(html.contains("data-action=\"cmd.open_takeoff\""));
+        assert!(html.contains("Ctrl+K"));
+        assert!(html.contains("+ / ="));
+        assert!(html.contains("Raccourcis par d\u{e9}faut"));
+        // Changed keys show and are counted.
+        let ws = Workspace::new();
+        ws.keymap.update(|km| {
+            km.bind(
+                Action::Command(CommandId::OpenTakeoff),
+                ev("t", true, false, true),
+            )
+            .unwrap();
+            km.clear(Action::Pan).unwrap();
+        });
+        ws.keymap_notes
+            .set(vec!["Ligne 3 : action inconnue".to_string()]);
+        let html = view! { <ShortcutsCard ws=ws /> }.to_html();
+        assert!(html.contains("Ctrl+Maj+T"), "{html}");
+        assert!(html.contains("2 raccourcis modifi\u{e9}s"));
+        assert!(html.contains("data-testid=\"sc-notes\""));
+        assert!(html.contains("Ligne 3 : action inconnue"));
+    }
+
+    #[test]
+    fn palette_chips_and_reference_follow_the_keymap() {
+        let mut km = Keymap::default();
+        km.bind(Action::Command(CommandId::OpenTakeoff), Chord::plain("F2"))
+            .unwrap();
+        km.bind(Action::Command(CommandId::NewRoute), Chord::plain("t"))
+            .unwrap();
+        let list = shortcut_list(&km);
+        assert!(list.contains(&("F2".into(), "Ouvrir Takeoff".into())));
+        assert!(list.contains(&("T".into(), "Nouveau parcours".into())));
+        assert!(
+            list.iter().any(|(k, _)| k == "\u{c9}chap"),
+            "fixed keys listed"
+        );
+        let html = view! {
+            <CommandPalette open=RwSignal::new(true)
+                ctx=Signal::stored(PaletteContext { project_open: true, drawing_open: true, ..Default::default() })
+                cables=Signal::stored(Vec::<CableHit>::new())
+                recent=RwSignal::new(Vec::new()) on_run=Callback::new(|_| {})
+                keymap=Signal::stored(km) />
+        }
+        .to_html();
+        assert!(html.contains("<kbd class=\"pal-key\">F2</kbd>"), "{html}");
+        assert!(html.contains("<kbd class=\"pal-key\">T</kbd>"));
+        assert!(
+            !html.contains("<kbd class=\"pal-key\">R</kbd>"),
+            "old key gone"
+        );
+    }
+}

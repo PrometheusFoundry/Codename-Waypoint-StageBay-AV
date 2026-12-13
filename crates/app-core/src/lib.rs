@@ -13,6 +13,7 @@ pub mod inventory;
 pub mod library;
 pub mod library_csv;
 pub mod plan;
+pub mod prefs;
 pub mod reconcile;
 pub mod rules;
 pub mod validation;
@@ -38,6 +39,8 @@ pub enum AppError {
     Rules(String),
     /// An export could not be built or written.
     Export(String),
+    /// An operator preference file (shortcuts) could not be read or saved.
+    Prefs(String),
 }
 
 /// Messages are French: they are shown as-is in the desktop UI. Operating
@@ -54,7 +57,8 @@ impl std::fmt::Display for AppError {
             | AppError::Plan(m)
             | AppError::Inventory(m)
             | AppError::Rules(m)
-            | AppError::Export(m) => write!(f, "{m}"),
+            | AppError::Export(m)
+            | AppError::Prefs(m) => write!(f, "{m}"),
         }
     }
 }
