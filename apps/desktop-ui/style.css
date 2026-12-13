@@ -784,3 +784,12 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .pal-keys ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--s3); }
 .pal-foot { margin: 0; padding: 4px var(--s3) var(--s2); }
 .qa .pal-key { margin-left: auto; }
+
+/* Réglages: keyboard shortcuts (stage 11b) */
+.sc-table td { vertical-align: middle; }
+.sc-actions { display: flex; gap: var(--s1, 4px); justify-content: flex-end; }
+.pal-key.capturing { color: var(--accent, #4aa3ff); border-color: currentColor; animation: sc-pulse 1.2s ease-in-out infinite; }
+@keyframes sc-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .pal-key.capturing { animation: none; } }
+.sc-pending { display: flex; align-items: center; gap: var(--s2, 8px); }
+.sc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--s2, 8px); }

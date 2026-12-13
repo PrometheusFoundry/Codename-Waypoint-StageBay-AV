@@ -7,6 +7,7 @@
 //! browser); the shell runs the chosen item.
 
 use crate::icons;
+use crate::keymap::{Action, Keymap};
 use leptos::prelude::*;
 
 /// Every palette command. Stable ids (`as_str`) are what the recent list
@@ -36,15 +37,14 @@ pub enum CommandId {
     SaveProject,
 }
 
-/// A command as listed: what it does, where it belongs, its shortcut.
+/// A command as listed: what it does and where it belongs. Its key, if
+/// any, comes from the keymap (`crate::keymap`), never from here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Command {
     pub id: CommandId,
     pub label: &'static str,
     pub description: &'static str,
     pub group: &'static str,
-    /// The shortcut that already does the same thing, if any.
-    pub shortcut: Option<&'static str>,
     /// Extra search words (English names, synonyms).
     pub keywords: &'static str,
 }
@@ -57,7 +57,6 @@ const CATALOG: &[Command] = &[
         label: "Nouveau parcours",
         description: "Outil Tracer sur le plan : cliquez l'\u{e9}quipement de d\u{e9}part puis l'arriv\u{e9}e.",
         group: "Plan",
-        shortcut: Some("R"),
         keywords: "new route tracer trace dessiner",
     },
     Command {
@@ -65,7 +64,6 @@ const CATALOG: &[Command] = &[
         label: "\u{c9}talonner le dessin",
         description: "Deux points et une distance connue fixent l'\u{e9}chelle du plan.",
         group: "Plan",
-        shortcut: Some("E"),
         keywords: "calibrate echelle scale",
     },
     Command {
@@ -73,7 +71,6 @@ const CATALOG: &[Command] = &[
         label: "Mesurer une distance",
         description: "Mesure libre sur le plan, hors parcours.",
         group: "Plan",
-        shortcut: None,
         keywords: "measure distance mesure",
     },
     Command {
@@ -81,7 +78,6 @@ const CATALOG: &[Command] = &[
         label: "Ajuster au dessin",
         description: "Recadre la vue sur tout le plan.",
         group: "Plan",
-        shortcut: Some("F"),
         keywords: "fit zoom vue reset",
     },
     Command {
@@ -89,7 +85,6 @@ const CATALOG: &[Command] = &[
         label: "Cadrer le parcours s\u{e9}lectionn\u{e9}",
         description: "Ouvre le plan sur le parcours et affiche ses d\u{e9}tails.",
         group: "Parcours",
-        shortcut: None,
         keywords: "zoom route selection focus",
     },
     Command {
@@ -97,7 +92,6 @@ const CATALOG: &[Command] = &[
         label: "Attribuer un c\u{e2}ble",
         description: "Type de c\u{e2}ble du parcours s\u{e9}lectionn\u{e9} (d\u{e9}tails), ou des c\u{e2}bles coch\u{e9}s (Takeoff, en lot).",
         group: "Parcours",
-        shortcut: None,
         keywords: "assign cable type attribuer",
     },
     Command {
@@ -105,7 +99,6 @@ const CATALOG: &[Command] = &[
         label: "Dupliquer le parcours",
         description: "Copie du parcours s\u{e9}lectionn\u{e9}.",
         group: "Parcours",
-        shortcut: None,
         keywords: "duplicate copy copier",
     },
     Command {
@@ -113,7 +106,6 @@ const CATALOG: &[Command] = &[
         label: "Scinder le parcours",
         description: "Coupe un parcours en deux.",
         group: "Parcours",
-        shortcut: None,
         keywords: "split couper diviser",
     },
     Command {
@@ -121,7 +113,6 @@ const CATALOG: &[Command] = &[
         label: "Fusionner des parcours",
         description: "Joint deux parcours bout \u{e0} bout.",
         group: "Parcours",
-        shortcut: None,
         keywords: "merge joindre fusion",
     },
     Command {
@@ -129,7 +120,6 @@ const CATALOG: &[Command] = &[
         label: "Rechercher dans la liste des c\u{e2}bles",
         description: "Ouvre la liste sous le plan avec sa recherche. Tapez aussi un n\u{b0} de c\u{e2}ble ici.",
         group: "Rechercher",
-        shortcut: None,
         keywords: "find route cable chercher trouver search",
     },
     Command {
@@ -137,7 +127,6 @@ const CATALOG: &[Command] = &[
         label: "Ouvrir Plans",
         description: "L'espace de travail du dessin.",
         group: "Aller \u{e0}",
-        shortcut: None,
         keywords: "drawing plan dessin workspace",
     },
     Command {
@@ -145,7 +134,6 @@ const CATALOG: &[Command] = &[
         label: "Ouvrir Takeoff",
         description: "La liste de c\u{e2}bles compl\u{e8}te : tri, groupes, actions en lot.",
         group: "Aller \u{e0}",
-        shortcut: None,
         keywords: "takeoff liste cables schedule",
     },
     Command {
@@ -153,7 +141,6 @@ const CATALOG: &[Command] = &[
         label: "Ouvrir la biblioth\u{e8}que de c\u{e2}bles",
         description: "Types de c\u{e2}bles, longueurs standard, mod\u{e8}les.",
         group: "Aller \u{e0}",
-        shortcut: None,
         keywords: "library bibliotheque types",
     },
     Command {
@@ -161,7 +148,6 @@ const CATALOG: &[Command] = &[
         label: "Ouvrir Rapports",
         description: "Exports et r\u{e9}sum\u{e9} du projet.",
         group: "Aller \u{e0}",
-        shortcut: None,
         keywords: "reports rapports",
     },
     Command {
@@ -169,7 +155,6 @@ const CATALOG: &[Command] = &[
         label: "Ouvrir R\u{e9}glages",
         description: "Unit\u{e9}s, inventaire, r\u{e8}gles de mou, feuille de tirage.",
         group: "Aller \u{e0}",
-        shortcut: None,
         keywords: "settings reglages preferences",
     },
     Command {
@@ -177,7 +162,6 @@ const CATALOG: &[Command] = &[
         label: "Ouvrir Projets",
         description: "Cr\u{e9}er, ouvrir ou fermer un projet.",
         group: "Aller \u{e0}",
-        shortcut: None,
         keywords: "projects projet open ouvrir",
     },
     Command {
@@ -185,7 +169,6 @@ const CATALOG: &[Command] = &[
         label: "Importer un dessin",
         description: "DXF export\u{e9} d'AutoCAD LT ; l'original est conserv\u{e9}.",
         group: "Fichiers",
-        shortcut: None,
         keywords: "import drawing dxf dessin",
     },
     Command {
@@ -193,7 +176,6 @@ const CATALOG: &[Command] = &[
         label: "Importer une feuille de tirage",
         description: "CSV, Excel ou PDF, avec revue avant application (R\u{e9}glages).",
         group: "Fichiers",
-        shortcut: None,
         keywords: "import pull sheet feuille tirage csv xlsx",
     },
     Command {
@@ -201,7 +183,6 @@ const CATALOG: &[Command] = &[
         label: "Exporter la liste de c\u{e2}bles",
         description: "CSV, Excel ou PDF apr\u{e8}s le r\u{e9}sum\u{e9} de validation (Rapports).",
         group: "Fichiers",
-        shortcut: None,
         keywords: "export schedule cable csv excel pdf",
     },
     Command {
@@ -209,7 +190,6 @@ const CATALOG: &[Command] = &[
         label: "Valider le projet",
         description: "Erreurs, avertissements et infos du projet enregistr\u{e9}, avec leurs corrections.",
         group: "Projet",
-        shortcut: None,
         keywords: "validate verify verifier validation",
     },
     Command {
@@ -217,7 +197,6 @@ const CATALOG: &[Command] = &[
         label: "Enregistrer le projet",
         description: "Le projet s'enregistre \u{e0} chaque modification.",
         group: "Projet",
-        shortcut: None,
         keywords: "save enregistrer sauvegarder",
     },
 ];
@@ -517,26 +496,36 @@ pub fn push_recent(recent: &[CommandId], id: CommandId) -> Vec<CommandId> {
     out
 }
 
-/// Shortcuts that work today, for the palette's reference list.
-pub const SHORTCUTS: &[(&str, &str)] = &[
-    ("Ctrl+K", "Palette de commandes"),
-    ("R", "Tracer un parcours"),
-    ("E", "\u{c9}talonner"),
-    ("V", "S\u{e9}lection"),
-    ("H", "Panoramique"),
-    ("F", "Ajuster au dessin"),
-    ("+ / \u{2212}", "Zoom"),
+/// Keys with a fixed meaning, listed after the keymap's in the palette's
+/// reference list.
+pub const FIXED_SHORTCUTS: &[(&str, &str)] = &[
     ("Entr\u{e9}e", "Terminer le parcours"),
     ("Retour arri\u{e8}re", "Retirer le dernier point"),
     ("\u{c9}chap", "Annuler l'outil, d\u{e9}s\u{e9}lectionner"),
-    ("[", "Replier la barre lat\u{e9}rale"),
 ];
+
+/// The palette's "Raccourcis clavier" list: every bound action (current
+/// keys), then the fixed keys.
+pub fn shortcut_list(km: &Keymap) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = Action::all()
+        .into_iter()
+        .filter(|a| !km.chords(*a).is_empty())
+        .map(|a| (km.labels(a), a.label().to_string()))
+        .collect();
+    v.extend(
+        FIXED_SHORTCUTS
+            .iter()
+            .map(|(k, w)| (k.to_string(), w.to_string())),
+    );
+    v
+}
 
 fn item_view(
     it: &PaletteItem,
     idx: usize,
     active: RwSignal<usize>,
     run: Callback<usize>,
+    km: &Keymap,
 ) -> AnyView {
     let is_active = move || active.get() == idx;
     match it {
@@ -550,7 +539,9 @@ fn item_view(
                 Ok(()) => (c.description.to_string(), false),
                 Err(why) => (why.clone(), true),
             };
-            let shortcut = c.shortcut.map(|k| view! { <kbd class="pal-key">{k}</kbd> });
+            let shortcut = km
+                .label(Action::Command(*id))
+                .map(|k| view! { <kbd class="pal-key">{k}</kbd> });
             let tag = recent.then(|| view! { <span class="pal-tag">"r\u{e9}cent"</span> });
             view! {
                 <li role="option" id=format!("pal-opt-{idx}") class="pal-item" class:active=is_active
@@ -611,7 +602,12 @@ pub fn CommandPalette(
     /// Text typed so far (kept while open; cleared on close).
     #[prop(optional)]
     query: Option<RwSignal<String>>,
+    /// Current shortcuts (chips and the reference list). Defaults to the
+    /// built-in keys.
+    #[prop(optional)]
+    keymap: Option<Signal<Keymap>>,
 ) -> impl IntoView {
+    let keymap = keymap.unwrap_or_else(|| Signal::stored(Keymap::default()));
     let query = query.unwrap_or_else(|| RwSignal::new(String::new()));
     let active = RwSignal::new(0usize);
     let input_ref = NodeRef::<leptos::html::Input>::new();
@@ -683,14 +679,18 @@ pub fn CommandPalette(
         }
         v.iter()
             .enumerate()
-            .map(|(i, it)| item_view(it, i, active, run))
+            .map(|(i, it)| keymap.with(|km| item_view(it, i, active, run, km)))
             .collect_view()
             .into_any()
     };
-    let keys = SHORTCUTS
-        .iter()
-        .map(|(k, what)| view! { <li><kbd class="pal-key">{*k}</kbd>" "{*what}</li> })
-        .collect_view();
+    let keys = move || {
+        keymap.with(|km| {
+            shortcut_list(km)
+                .into_iter()
+                .map(|(k, what)| view! { <li><kbd class="pal-key">{k}</kbd>" "{what}</li> })
+                .collect_view()
+        })
+    };
     view! {
         <div class="pal-backdrop" class:hidden=move || !open.get() data-testid="palette"
             on:mousedown=move |_| close()>

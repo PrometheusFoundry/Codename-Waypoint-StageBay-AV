@@ -566,6 +566,9 @@ pub fn AppView(
         }
         ws.tool.set(tool);
     };
+    // Text in the palette's search box (also set when a key runs a command
+    // that cannot run now, so the palette shows why).
+    let palette_query = RwSignal::new(String::new());
     let on_palette = Callback::new(move |item: crate::palette::PaletteItem| {
         use crate::palette::{CommandId as C, PaletteItem};
         match item {
@@ -614,7 +617,8 @@ pub fn AppView(
     });
     let palette = view! {
         <crate::palette::CommandPalette open=ws.palette_open ctx=palette_ctx cables=palette_cables
-            recent=ws.palette_recent on_run=on_palette />
+            recent=ws.palette_recent on_run=on_palette keymap=Signal::from(ws.keymap)
+            query=palette_query />
     };
     #[cfg(not(target_arch = "wasm32"))]
     let _ = open_search;
@@ -622,27 +626,62 @@ pub fn AppView(
     #[cfg(target_arch = "wasm32")]
     {
         use leptos::wasm_bindgen::JsCast;
-        // Ctrl+K: command palette (spec §11). `[`: fold the sidebar.
-        // Escape: close the "Vue" menu.
+        // Global keys from the keymap (stage 11b): the palette, the sidebar
+        // and any palette command given a key. Plan keys live in the plan.
+        // Escape closes the "Vue" menu.
         let handle = window_event_listener(leptos::ev::keydown, move |ev| {
-            if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("k") {
-                ev.prevent_default();
-                ws.view_open.set(false);
-                ws.palette_open.update(|o| *o = !*o);
-            } else if ws.palette_open.get_untracked() {
-                // The palette handles its own keys.
-            } else if ev.key() == "["
-                && !ev.ctrl_key()
-                && !ev.meta_key()
-                && !ev.alt_key()
-                && !crate::workspace::typing_in_field(&ev)
-            {
-                ev.prevent_default();
-                ws.sidebar_collapsed.update(|c| *c = !*c);
-            } else if ev.key() == "Escape" && view_open.get_untracked() {
+            use crate::keymap::{Action, Chord, Scope, dispatch};
+            use crate::palette::{PaletteItem, availability};
+            // `default_prevented`: the key was already used (the Réglages
+            // card took it as a new shortcut).
+            if ws.key_capture.get_untracked() || ev.default_prevented() {
+                return;
+            }
+            let open = ws.palette_open.get_untracked();
+            if !open && ev.key() == "Escape" && view_open.get_untracked() {
                 // Consumed: the workspace handler must not also deselect.
                 ev.prevent_default();
                 view_open.set(false);
+                return;
+            }
+            let ctrl = ev.ctrl_key() || ev.meta_key();
+            let Some(chord) = Chord::from_event(&ev.key(), ctrl, ev.alt_key(), ev.shift_key())
+            else {
+                return;
+            };
+            let typing = crate::workspace::typing_in_field(&ev);
+            let Some(action) = ws
+                .keymap
+                .with_untracked(|km| dispatch(km, &chord, typing, true, open))
+                .filter(|a| a.scope() == Scope::Global)
+            else {
+                return;
+            };
+            ev.prevent_default();
+            match action {
+                Action::Palette => {
+                    ws.view_open.set(false);
+                    ws.palette_open.update(|o| *o = !*o);
+                }
+                Action::ToggleSidebar => ws.sidebar_collapsed.update(|c| *c = !*c),
+                Action::Command(id) => match availability(id, &palette_ctx.get_untracked()) {
+                    Ok(()) => {
+                        ws.palette_recent
+                            .update(|r| *r = crate::palette::push_recent(r, id));
+                        on_palette.run(PaletteItem::Command {
+                            id,
+                            available: Ok(()),
+                            recent: false,
+                        });
+                    }
+                    // Cannot run here: open the palette on it, with its reason.
+                    Err(_) => {
+                        palette_query.set(id.command().label.to_string());
+                        ws.view_open.set(false);
+                        ws.palette_open.set(true);
+                    }
+                },
+                _ => {}
             }
         });
         // A click outside the "Vue" menu closes it.
@@ -823,7 +862,7 @@ pub fn AppView(
                 None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
             }
         }
-        Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl /> }.into_any(),
+        Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl keys=Some(ws) /> }.into_any(),
     }
     };
     let main = view! {
