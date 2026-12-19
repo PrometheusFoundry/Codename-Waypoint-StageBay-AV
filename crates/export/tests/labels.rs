@@ -37,3 +37,21 @@ fn one_record_per_cable_with_the_takeoff_fields() {
     let text = fill("{cable}: {from} > {to} {length}", &recs[0]);
     assert!(!text.contains('{'), "{text}");
 }
+
+#[test]
+fn label_sheet_pdf_is_a_valid_deterministic_pdf_with_the_cables() {
+    use cablepath_export::label_sheet_pdf;
+    let snap = snapshot(&SyntheticProject::new()).unwrap();
+    let recs = label_records(&snap, &meta(), 1).unwrap();
+    let sheet = preset("avery-5160").unwrap();
+    let a = label_sheet_pdf(&recs, sheet, 4, "Étiquettes");
+    assert_eq!(a, label_sheet_pdf(&recs, sheet, 4, "Étiquettes"));
+    let text = String::from_utf8_lossy(&a);
+    assert!(text.starts_with("%PDF-1.4"));
+    assert!(text.trim_end().ends_with("%%EOF"));
+    assert!(text.contains("/MediaBox [0 0 612 792]"));
+    assert!(text.contains(&format!("({})", recs[0].values["cable"])), "first cable id on the page");
+    // Start slot 4 on Avery 5160 (3 columns): first label is row 2, column 2.
+    let f = sheet.frame(4);
+    assert!(f.y > sheet.frame(0).y);
+}

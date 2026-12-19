@@ -499,14 +499,19 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
         ));
     }
 
+    Ok(assemble(&pages, PAGE_W, PAGE_H, &meta.project_name))
+}
+
+/// Wrap page content streams in a PDF 1.4 file (catalog, pages, two fonts, info).
+fn assemble(pages: &[String], page_w: i32, page_h: i32, title: &str) -> Vec<u8> {
     // Objects: 1 catalog, 2 pages, 3 F1, 4 F2, 5 info, then page/content pairs.
     let mut objs: Vec<Vec<u8>> = Vec::new();
     objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
-    let kids = (0..total)
+    let kids = (0..pages.len())
         .map(|i| format!("{} 0 R", 6 + 2 * i))
         .collect::<Vec<_>>()
         .join(" ");
-    objs.push(format!("<< /Type /Pages /Kids [{kids}] /Count {total} >>").into_bytes());
+    objs.push(format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", pages.len()).into_bytes());
     for font in ["Helvetica", "Helvetica-Bold"] {
         objs.push(
             format!(
@@ -518,14 +523,14 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
     objs.push(
         format!(
             "<< /Title ({}) /Producer (StageBay) >>",
-            escape(&meta.project_name)
+            escape(title)
         )
         .into_bytes(),
     );
     for (i, content) in pages.iter().enumerate() {
         objs.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] \
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_w} {page_h}] \
                  /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
                 7 + 2 * i
             )
@@ -558,7 +563,50 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
         )
         .as_bytes(),
     );
-    Ok(out)
+    out
+}
+
+/// A PDF of cable labels on `sheet` (inches converted to points), one page per
+/// sheet, starting at slot `start_slot`. Each label has three lines: the cable
+/// in bold, `from > to`, then `length` and `type`. Text is cut with `...` to
+/// the label width. Only the built-in fonts are used.
+pub fn label_sheet_pdf(
+    records: &[cablepath_labels::LabelRecord],
+    sheet: &cablepath_labels::LabelSheet,
+    start_slot: u32,
+    title: &str,
+) -> Vec<u8> {
+    let pt = |inches: f64| (inches * 72.0).round() as i32;
+    let (pw, ph) = (pt(sheet.page_w), pt(sheet.page_h));
+    let placed = cablepath_labels::layout(records, sheet, start_slot);
+    let pages_n = placed.iter().map(|p| p.page + 1).max().unwrap_or(1) as usize;
+    let mut pages = vec![String::new(); pages_n];
+    let pad = 4;
+    for pl in &placed {
+        let rec = &records[pl.record];
+        let lines = [
+            ("{cable}", true, 10),
+            ("{from} > {to}", false, 8),
+            ("{length}  {type}", false, 8),
+        ];
+        let (x, w, h) = (pt(pl.frame.x), pt(pl.frame.w), pt(pl.frame.h));
+        let top = ph - pt(pl.frame.y);
+        let mut y = top - pad - 10;
+        for (tpl, bold, size) in lines {
+            if y < top - h {
+                break; // a short label (e.g. 5167) keeps only the lines that fit
+            }
+            let text = fit(&cablepath_labels::fill(tpl, rec), bold, size, w - 2 * pad);
+            pages[pl.page as usize].push_str(&format!(
+                "BT /F{} {size} Tf {} {y} Td ({}) Tj ET\n",
+                if bold { 2 } else { 1 },
+                x + pad,
+                escape(&text)
+            ));
+            y -= size + 2;
+        }
+    }
+    assemble(&pages, pw, ph, title)
 }
 
 #[cfg(test)]
