@@ -801,3 +801,15 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .kv:last-child { border-bottom-left-radius: var(--r1); border-bottom-right-radius: var(--r1); }
 .kv-label { color: var(--text-2); font-size: 12px; flex: none; }
 .kv-value { color: var(--text); font-size: 12px; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+/* Sidebar object lists (drawing, cables). Hidden when the sidebar folds to the rail. */
+.objects { display: flex; flex-direction: column; gap: var(--s1); }
+.obj-head { display: flex; align-items: baseline; justify-content: space-between; padding: var(--s2) var(--s2) 0; }
+.obj-count { color: var(--text-2); font-size: 11px; }
+.obj-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.obj-row { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 28px; padding: 0 var(--s2); background: transparent; border: 0; border-radius: var(--r1); color: var(--text); text-align: left; }
+.obj-row:hover { background: var(--bg-2); }
+.obj-row[aria-current="true"] { background: var(--accent-fill); }
+.obj-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.obj-empty { padding: 0 var(--s2); }
+.cc.sb-collapsed .objects { display: none; }
