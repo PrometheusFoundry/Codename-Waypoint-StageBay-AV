@@ -16,6 +16,7 @@ tauri = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
 
 [dependencies]
 cablepath-app-dto = { path = "../../crates/app-dto" }
+cablepath-labels = { path = "../../crates/labels" }
 # Demo build only: read and trace the SYNTHETIC venue drawing in the page.
 cablepath-cad = { path = "../../crates/cad", optional = true }
 cablepath-domain = { path = "../../crates/domain", optional = true }

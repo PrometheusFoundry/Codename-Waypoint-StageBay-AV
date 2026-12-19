@@ -174,6 +174,20 @@ pub fn layout(records: &[LabelRecord], sheet: &LabelSheet, start_slot: u32) -> V
     out
 }
 
+/// How `labels` labels fill the sheet from `start_slot`: the page count and
+/// which slots of the first page are used. Drives the preview in the UI.
+pub fn first_page_usage(sheet: &LabelSheet, labels: u32, start_slot: u32) -> (u32, Vec<bool>) {
+    let per = sheet.per_page().max(1);
+    let start = start_slot % per;
+    let pages = if labels == 0 {
+        1
+    } else {
+        (start + labels).div_ceil(per)
+    };
+    let used = (0..per).map(|i| i >= start && i - start < labels).collect();
+    (pages, used)
+}
+
 fn guard(s: &str) -> String {
     // Same formula-injection guard as cablepath-export's CSV.
     if matches!(s.chars().next(), Some('=' | '+' | '-' | '@' | '\t' | '\r')) {
@@ -258,6 +272,18 @@ mod tests {
         assert_eq!((p[2].page, p[2].slot), (1, 0));
         assert_eq!(p[3].record, 1);
         assert_eq!(p[2].frame, s.frame(0));
+    }
+
+    #[test]
+    fn first_page_usage_counts_pages_and_used_slots() {
+        let s = preset("avery-5163").unwrap(); // 10 per page
+        let (pages, used) = first_page_usage(s, 5, 8);
+        assert_eq!(pages, 2);
+        assert_eq!(used.iter().filter(|u| **u).count(), 2); // slots 8 and 9
+        assert!(used[8] && used[9] && !used[0]);
+        assert_eq!(first_page_usage(s, 0, 3).0, 1);
+        assert_eq!(first_page_usage(s, 10, 0).0, 1);
+        assert_eq!(first_page_usage(s, 11, 0).0, 2);
     }
 
     #[test]

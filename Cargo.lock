@@ -500,6 +500,7 @@ dependencies = [
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-inventory",
+ "cablepath-labels",
  "js-sys",
  "leptos",
  "serde_json",
