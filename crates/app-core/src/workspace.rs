@@ -27,6 +27,7 @@ use cablepath_app_dto::{
     WorkspaceStateDto,
 };
 use cablepath_app_dto::{SeverityDto, ValidationDispositionDto, ValidationHistoryDto};
+use cablepath_app_dto::{SignalDeviceDto, SignalFlowDto, SignalLimitDto, SignalLinkDto};
 use cablepath_domain::LinearUnit;
 use cablepath_domain::measure::{
     Calibration, Code, DrawingScale, MeasurementSettings, ScaleOrigin,
@@ -544,6 +545,62 @@ impl ProjectWorkspace {
         Ok((routes, core))
     }
 
+    fn signal_flow_dto(&self) -> Result<SignalFlowDto, AppError> {
+        let r = self.store.load_signal_flow().map_err(store_err)?;
+        Ok(SignalFlowDto {
+            devices: r
+                .devices
+                .into_iter()
+                .map(|(id, name)| SignalDeviceDto { id, name })
+                .collect(),
+            links: r
+                .links
+                .into_iter()
+                .map(|(cable_id, from, to, signal)| SignalLinkDto {
+                    cable_id,
+                    from,
+                    to,
+                    signal,
+                })
+                .collect(),
+            limits: r
+                .limits_um
+                .into_iter()
+                .map(|(signal, max_um)| SignalLimitDto { signal, max_um })
+                .collect(),
+        })
+    }
+
+    /// Replace the signal flow (all or nothing) and return the new state.
+    pub fn set_signal_flow(&mut self, f: &SignalFlowDto) -> Result<WorkspaceStateDto, AppError> {
+        let rec = cablepath_project_store::SignalFlowRecord {
+            devices: f
+                .devices
+                .iter()
+                .map(|d| (d.id.clone(), d.name.clone()))
+                .collect(),
+            links: f
+                .links
+                .iter()
+                .map(|l| {
+                    (
+                        l.cable_id.clone(),
+                        l.from.clone(),
+                        l.to.clone(),
+                        l.signal.clone(),
+                    )
+                })
+                .collect(),
+            limits_um: f
+                .limits
+                .iter()
+                .map(|l| (l.signal.clone(), l.max_um))
+                .collect(),
+        };
+        self.store.save_signal_flow(&rec).map_err(store_err)?;
+        self.state()
+    }
+
     /// Everything the project screen shows.
     pub fn state(&self) -> Result<WorkspaceStateDto, AppError> {
         let (routes, core) = self.cable_list_parts()?;
@@ -610,6 +667,7 @@ impl ProjectWorkspace {
             validation: Vec::new(),
             pull_list: Default::default(),
             validation_history: Vec::new(),
+            signal_flow: self.signal_flow_dto()?,
         };
         st.pull_list = self.pull_list_of(&st.cable_list.summary);
         st.validation = crate::validation::validate(&st);

@@ -1,0 +1,5 @@
+# Handoff: Signal flow findings in Validation — 2026-12-19
+`WorkspaceStateDto.signal_flow` (serde default, so old payloads still read) carries devices, links and user-entered limits. `ProjectWorkspace::set_signal_flow` saves the whole set (all or nothing) and returns the new state. `validate()` adds SIGNAL_OVER_LIMIT and SIGNAL_DEVICE_UNKNOWN (errors) and SIGNAL_UNMEASURED and SIGNAL_NO_LIMIT (info). Lengths come only from traced, resolved cables; a link whose cable has none is reported unmeasured, never guessed. `cable_id` of a link = the cable's route id.
+Checks: new test `signal_flow_findings_use_measured_lengths_and_entered_limits` passes (also reopen keeps it, a duplicate link id is refused whole); app-core and app-dto tests pass except the known `a_text_pdf_is_staged_reviewed_and_applied_like_excel` (fails on plain main too); clippy `-D warnings` and the tauri-feature check pass.
+NOT DONE: Tauri command and screen to enter devices, links and limits. NOT RUN: desktop-ui tests (rustc crashes here).
+Next: `ws_set_signal_flow` command, api wrapper and a "Flux de signal" panel.
