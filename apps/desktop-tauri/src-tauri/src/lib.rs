@@ -816,6 +816,13 @@ pub fn run() {
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
+        .setup(|app| {
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.set_title(&window_title());
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             list_routes,
             calculate_route,
@@ -895,8 +902,24 @@ pub fn run() {
         .expect("error while running the StageBay desktop shell");
 }
 
+/// `StageBay <version> · <commit> <date>`: which build is running.
+fn window_title() -> String {
+    format!(
+        "StageBay {} \u{b7} {}",
+        env!("CARGO_PKG_VERSION"),
+        env!("STAGEBAY_BUILD")
+    )
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn window_title_names_the_version_and_the_build() {
+        let t = super::window_title();
+        assert!(t.starts_with("StageBay 0.1.0 \u{b7} "), "{t}");
+        assert!(t.len() > "StageBay 0.1.0 \u{b7} ".len(), "{t}");
+    }
+
     #[test]
     fn utc_now_is_iso_seconds() {
         let t = super::utc_now().unwrap();
