@@ -1,4 +1,4 @@
-/* CablePath AV "Waypoint": dark CAD-style engineering shell (spec
+/* StageBay "Waypoint": dark CAD-style engineering shell (spec
    docs/design/waypoint-workspace-spec-2026-11-18.md). The drawing workspace
    is the centrepiece; rail, bars and the dock frame it. No inline styles: the
    Tauri CSP is `style-src 'self'`. Data-driven values (route strip widths,

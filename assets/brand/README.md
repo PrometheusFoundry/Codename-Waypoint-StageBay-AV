@@ -1,4 +1,4 @@
-# CablePath AV brand assets
+# StageBay brand assets
 
 The app icon is a C-shaped cable route with two connection nodes, ice blue on
 deep navy. Recreated as SVG from the concept Mubeen sent on 2026-11-22 (the

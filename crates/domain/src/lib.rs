@@ -1,4 +1,4 @@
-//! CablePath AV domain core: units, routes, explicit rules, and stock-length
+//! StageBay domain core: units, routes, explicit rules, and stock-length
 //! selection. Pure and deterministic: no I/O, no UI, no parser types, no
 //! floating-point accumulation. Lengths are integer micrometres.
 //!

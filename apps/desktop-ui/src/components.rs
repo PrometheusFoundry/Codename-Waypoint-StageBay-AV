@@ -1,4 +1,4 @@
-//! CablePath AV Command Center (layout from Mubeen's "Waypoint Project
+//! StageBay Command Center (layout from Mubeen's "Waypoint Project
 //! Dashboard" mock-up): title bar, toolbar, left panel (cables, CAD layers),
 //! centre (route schematic, plan), right inspector (formula, physical/AV,
 //! rules & audit) and the bottom takeoff drawer.
@@ -242,5 +242,6 @@ pub use crate::details::*;
 pub use crate::inspector::*;
 pub use crate::inventory::*;
 pub use crate::project_ui::*;
+pub use crate::pull_ui::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;

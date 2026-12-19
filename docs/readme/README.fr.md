@@ -2,7 +2,7 @@
 
 [English](../../README.md) · **Français**
 
-# 🎛️ CablePath AV
+# 🎛️ StageBay
 
 ### *Chaque mètre de câble, expliqué.*
 
@@ -49,7 +49,7 @@ Imaginez le jour du montage. Salle de bal, trois salles, quarante départs d'enc
 Quelqu'un demande : *« Pourquoi ce tirage fait 30 mètres et pas 25 ? »*
 
 La réponse habituelle, c'est un haussement d'épaules, un tableur que personne d'autre ne comprend, et le pif d'un technicien.
-**La réponse de CablePath AV, c'est une ventilation :**
+**La réponse de StageBay, c'est une ventilation :**
 
 > La route fait **18,4 m** mesurés sur le plan, plus **6 m** de montée verticale et **1,5 m** de
 > mou approuvé. Ça fait **25,9 m** requis, donc on tire un câble de stock de **30 m** du catalogue
@@ -359,7 +359,7 @@ CablePath-AV/
 
 ## 🤖 Comment c'est construit
 
-CablePath AV est construit avec une équipe assistée par IA, sous un contrat strict :
+StageBay est construit avec une équipe assistée par IA, sous un contrat strict :
 
 - **GIDEON** (orchestrateur en chef) planifie, vérifie et intègre.
 - **FORGE** implémente contre des tests de référence que GIDEON écrit en premier.
@@ -418,12 +418,45 @@ Windows d'abord. Les tests automatisés et les vérifications dans le nuage tour
 donc nous ne revendiquons pas la prise en charge de Windows pour elles, et nous ne revendiquons pas du tout la prise en charge de Mac.
 </details>
 
+## Crédits et références
+
+Les licences ci-dessous viennent de GitHub ou des métadonnées des crates, lues le 2026-12-19. Ce n'est pas un avis juridique. Les dimensions des planches Avery dans `crates/labels` ne sont pas vérifiées sur une planche imprimée.
+
+### Dépôts de référence
+
+| Dépôt | Licence | Usage |
+|---|---|---|
+| [samandrsn/ledwalltool](https://github.com/samandrsn/ledwalltool) | MIT (© 2026 Sam Anderson) | Idées seulement : modèle d'étiquettes de câble, logique des cases de planche, libellés des vérifications. Code Rust indépendant, aucun code copié (`crates/labels`). |
+| [samandrsn/StreamingTimerSync](https://github.com/samandrsn/StreamingTimerSync) | MIT | Examiné, pas encore utilisé. Prévu pour le module chronométrage et synchro. |
+| [larszu/cable-planner](https://github.com/larszu/cable-planner) | Propriétaire, tous droits réservés | Liste publique des fonctions seulement, comme étude de marché. Aucun code, ressource ni design utilisé. |
+| [FedyaLight/align](https://github.com/FedyaLight/align) | GPL-3.0 | Examiné pour les idées seulement. Aucun code utilisé. |
+| [GearConnect](https://gearconnect.ca/) | Application web propriétaire | Pages publiques d'accueil et de prix seulement. Aucune connexion, aucune extraction de données, aucune ressource. Idées de fonctions seulement. |
+| [Dhi13man/avsync](https://github.com/Dhi13man/avsync), [HuxerUI/Lib-Media](https://github.com/HuxerUI/Lib-Media), [TristonYoder/macAdminTools](https://github.com/TristonYoder/macAdminTools) | MIT | Examinés, non utilisés. |
+| [n1m21n/Infinite](https://github.com/n1m21n/Infinite), [BlazeWild/Hav-Cocap](https://github.com/BlazeWild/Hav-Cocap) | Autre / aucune trouvée | Examinés, non utilisés. Sans rapport avec le relevé de câbles. |
+| [stingalleman/awesome-audiovisual](https://github.com/stingalleman/awesome-audiovisual), [awelist/awesome-audiovisual](https://github.com/awelist/awesome-audiovisual) | CC0 / aucune trouvée | Sources de liens seulement. Aucun texte copié. |
+
+### Crates tierces
+
+| Crate | Licence | Usage |
+|---|---|---|
+| calamine | MIT | lecture des feuilles Excel |
+| pdf-extract | MIT | lecture des feuilles PDF texte |
+| dxf | MIT | lecture des dessins DXF |
+| rust_xlsxwriter | MIT OR Apache-2.0 | écriture des exports Excel |
+| rusqlite | MIT | fichiers de projet |
+| zip | MIT | archives et tests |
+| leptos | MIT | interface |
+| tauri | Apache-2.0 OR MIT | coque de bureau |
+| serde, serde_json, uuid, wasm-bindgen | MIT OR Apache-2.0 | données et liaison |
+
+Avis de droit d'auteur conservé pour ledwalltool : Copyright (c) 2026 Sam Anderson, licence MIT.
+
 ---
 
 <div align="center">
 
 **🎚️ Mesurer deux fois. Tirer une seule. Tout expliquer.**
 
-<sub>CablePath AV · nom de code <i>Waypoint</i> · fait à Montréal 🍁</sub>
+<sub>StageBay · ex-CablePath AV · nom de code <i>Waypoint</i> · fait à Montréal 🍁</sub>
 
 </div>

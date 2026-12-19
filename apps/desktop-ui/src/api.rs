@@ -430,6 +430,10 @@ mod tauri_ipc {
         )
     }
 
+    pub async fn ws_export_pull_list() -> Result<ExportResultDto, String> {
+        parse_export_result(&invoke_json("ws_export_pull_list", serde_json::json!({})).await?)
+    }
+
     pub async fn ws_preview_library(
         path: &str,
     ) -> Result<cablepath_app_dto::LibraryPreviewDto, String> {
@@ -549,6 +553,6 @@ pub use tauri_ipc::{
     load_shortcuts, plan_command, preview_inventory, project_command, project_snapshot,
     save_shortcuts, today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet,
     ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export, ws_export_library,
-    ws_export_selection, ws_list_backups, ws_preview_inventory, ws_preview_library,
-    ws_preview_pullsheet, ws_restore_backup, ws_state,
+    ws_export_pull_list, ws_export_selection, ws_list_backups, ws_preview_inventory,
+    ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

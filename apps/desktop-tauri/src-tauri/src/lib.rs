@@ -688,6 +688,13 @@ fn ws_export_selection(
     with_ws(&ws, |w| w.export_selection(format, &at, &route_ids))
 }
 
+/// Export the pull list ("liste de sortie") as CSV.
+#[tauri::command]
+fn ws_export_pull_list(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_pull_list(&at))
+}
+
 #[tauri::command]
 fn ws_trace_planned(
     cable_id: String,
@@ -841,6 +848,7 @@ pub fn run() {
             ws_set_measurement,
             ws_export,
             ws_export_selection,
+            ws_export_pull_list,
             ws_trace_planned,
             ws_preview_pullsheet,
             ws_apply_pullsheet,
@@ -853,7 +861,7 @@ pub fn run() {
             save_shortcuts
         ])
         .run(tauri::generate_context!())
-        .expect("error while running the CablePath AV desktop shell");
+        .expect("error while running the StageBay desktop shell");
 }
 
 #[cfg(test)]

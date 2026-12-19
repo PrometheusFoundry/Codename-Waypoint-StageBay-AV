@@ -17,7 +17,7 @@ fn icon(paths: &'static [&'static str]) -> impl IntoView {
     }
 }
 
-/// The CablePath AV mark (same drawing as `assets/brand/cablepath-icon-small.svg`,
+/// The StageBay mark (same drawing as `assets/brand/cablepath-icon-small.svg`,
 /// flat colours so no gradient ids can clash). It carries its own navy tile.
 pub fn brand() -> impl IntoView {
     view! {

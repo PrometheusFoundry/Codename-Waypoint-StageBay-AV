@@ -1,5 +1,5 @@
 {
-  "folders": [{ "name": "CablePath AV", "path": "." }],
+  "folders": [{ "name": "StageBay", "path": "." }],
   "settings": {
     "rust-analyzer.cargo.features": "all",
     "files.exclude": { "**/target": true, "**/dist": true }
