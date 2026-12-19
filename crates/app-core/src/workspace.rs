@@ -2205,19 +2205,9 @@ impl ProjectWorkspace {
         self.write_takeoff(&snap, format, generated_at, "takeoff")
     }
 
-    /// Export only the listed cables (takeoff selection, spec §10), in cable
-    /// list order, with totals computed by the core for those cables only.
-    /// Written as `takeoff-selection-…`. An empty selection or an id not in
-    /// the cable list is refused; nothing is written.
-    pub fn export_selection(
-        &self,
-        format: ExportFormatDto,
-        generated_at: &str,
-        route_ids: &[String],
-    ) -> Result<ExportResultDto, AppError> {
-        if route_ids.is_empty() {
-            return Err(AppError::Export("aucun câble sélectionné".into()));
-        }
+    /// The takeoff reduced to `route_ids`, in list order. An id that is not in
+    /// the cable list is refused.
+    fn selection_snapshot(&self, route_ids: &[String]) -> Result<ProjectSnapshotDto, AppError> {
         let (routes, core) = self.cable_list_parts()?;
         let unknown: Vec<&str> = route_ids
             .iter()
@@ -2235,11 +2225,70 @@ impl ProjectWorkspace {
             .zip(core)
             .filter(|(r, _)| route_ids.contains(&r.route_id))
             .unzip();
-        let snap = ProjectSnapshotDto {
+        Ok(ProjectSnapshotDto {
             routes,
             results: core.iter().map(CalculationResultDto::from).collect(),
             summary: (&summarize(&core)).into(),
+        })
+    }
+
+    /// Write cable labels as a PDF on an Avery sheet to
+    /// `<project>/exports/etiquettes-<stamp>.pdf`. `route_ids` empty means every
+    /// cable. A cable the takeoff cannot resolve is labelled `?`, never with a
+    /// length. Unknown sheet or zero copies is refused; nothing is written.
+    pub fn export_labels(
+        &self,
+        generated_at: &str,
+        route_ids: &[String],
+        sheet_id: &str,
+        copies: u32,
+        start_slot: u32,
+    ) -> Result<ExportResultDto, AppError> {
+        let sheet = cablepath_labels::preset(sheet_id)
+            .ok_or_else(|| AppError::Export(format!("planche inconnue : {sheet_id}")))?;
+        if copies == 0 {
+            return Err(AppError::Export("zéro étiquette demandée".into()));
+        }
+        let snap = if route_ids.is_empty() {
+            self.cable_list()?
+        } else {
+            self.selection_snapshot(route_ids)?
         };
+        let meta = ExportMeta {
+            project_name: self.name(),
+            generated_at: generated_at.to_string(),
+            synthetic: false,
+            approved: false,
+            length_format: *self.measurement.display(),
+            validation: Vec::new(),
+        };
+        let records = cablepath_export::label_records(&snap, &meta, copies)
+            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let bytes =
+            cablepath_export::label_sheet_pdf(&records, sheet, start_slot, &meta.project_name);
+        let path = self.write_export("etiquettes", "pdf", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: snap.summary.route_count,
+            unresolved_count: snap.summary.unresolved_route_ids.len() as u32,
+        })
+    }
+
+    /// Export only the listed cables (takeoff selection, spec §10), in cable
+    /// list order, with totals computed by the core for those cables only.
+    /// Written as `takeoff-selection-…`. An empty selection or an id not in
+    /// the cable list is refused; nothing is written.
+    pub fn export_selection(
+        &self,
+        format: ExportFormatDto,
+        generated_at: &str,
+        route_ids: &[String],
+    ) -> Result<ExportResultDto, AppError> {
+        if route_ids.is_empty() {
+            return Err(AppError::Export("aucun câble sélectionné".into()));
+        }
+        let snap = self.selection_snapshot(route_ids)?;
         self.write_takeoff(&snap, format, generated_at, "takeoff-selection")
     }
 

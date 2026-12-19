@@ -107,6 +107,9 @@ pub struct ProjectCtl {
     /// DXF copy of the drawing with the traced cables drawn on it (§14).
     pub annot_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_annot: Callback<()>,
+    /// Cable labels on an Avery sheet (PDF).
+    pub labels_export: RwSignal<Option<Result<ExportResultDto, String>>>,
+    pub on_export_labels: Callback<()>,
     /// Accepting warnings (reviewer, reason) and their history.
     pub review: crate::validation_ui::ValidationReview,
 }
@@ -173,6 +176,8 @@ impl ProjectCtl {
             on_export_pull: Callback::new(|_: ()| {}),
             annot_export: RwSignal::new(None),
             on_export_annot: Callback::new(|_: ()| {}),
+            labels_export: RwSignal::new(None),
+            on_export_labels: Callback::new(|_: ()| {}),
             review: crate::validation_ui::ValidationReview::inert(),
         }
     }
@@ -975,6 +980,22 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
             <h3>{icons::download()}"Exporter le takeoff"</h3>
             <p class="muted small">"Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide."</p>
             <ExportBody ctl=ctl />
+            <h4>"\u{c9}tiquettes de c\u{e2}ble (PDF)"</h4>
+            <p class="muted small">"Une \u{e9}tiquette par c\u{e2}ble sur une planche Avery 5160 : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur. Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai."</p>
+            <div class="plan-bar">
+                <button type="button" class="btn" data-testid="export-labels"
+                    disabled=move || ctl.busy.get() || !ctl.export_ready.get()
+                    on:click=move |_| ctl.on_export_labels.run(())>"Exporter les \u{e9}tiquettes (PDF)"</button>
+            </div>
+            {move || ctl.labels_export.get().map(|r| match r {
+                Ok(r) => view! {
+                    <div class="export-result" data-testid="labels-export-result">
+                        <p class="chip ok">{format!("\u{c9}tiquettes \u{e9}crites : {} c\u{e2}ble(s)", r.route_count)}</p>
+                        <p class="mono small">{r.path}</p>
+                    </div>
+                }.into_any(),
+                Err(e) => view! { <p class="chip err" data-testid="labels-export-error">{e}</p> }.into_any(),
+            })}
             <h4>"Plan annot\u{e9} (DXF)"</h4>
             <p class="muted small">"Une copie du dessin import\u{e9} avec chaque c\u{e2}ble trac\u{e9} sur le calque STAGEBAY-ROUTES (parcours, num\u{e9}ro, type, longueur). L'original n'est jamais modifi\u{e9}."</p>
             <div class="plan-bar">

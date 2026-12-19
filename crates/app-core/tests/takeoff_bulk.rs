@@ -210,3 +210,44 @@ fn the_selection_is_exported_alone_in_list_order() {
         n
     );
 }
+
+#[test]
+fn labels_are_written_as_a_pdf_for_all_or_the_selection() {
+    let root = tmp("labels");
+    let (project, ws) = build(&root);
+    let at = "2026-11-30T10:00:00-05:00";
+    let all = ws.export_labels(at, &[], "avery-5160", 2, 0).unwrap();
+    assert_eq!(all.route_count, 4);
+    let name = Path::new(&all.path)
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    assert!(
+        name.contains("-etiquettes-") && name.ends_with(".pdf"),
+        "{name}"
+    );
+    let pdf = std::fs::read(&all.path).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("(C-001)"), "{text}");
+    // Selection only: the other cable is not on the page.
+    let one = ws
+        .export_labels(at, &ids(&["C-002"]), "avery-5163", 1, 3)
+        .unwrap();
+    assert_eq!(one.route_count, 1);
+    let t = String::from_utf8_lossy(&std::fs::read(&one.path).unwrap()).into_owned();
+    assert!(t.contains("(C-002)") && !t.contains("(C-001)"), "{t}");
+    // Refused, nothing written: unknown sheet, zero copies, unknown cable.
+    let n = std::fs::read_dir(project.join("exports")).unwrap().count();
+    assert!(ws.export_labels(at, &[], "avery-0", 1, 0).is_err());
+    assert!(ws.export_labels(at, &[], "avery-5160", 0, 0).is_err());
+    assert!(
+        ws.export_labels(at, &ids(&["C-404"]), "avery-5160", 1, 0)
+            .is_err()
+    );
+    assert_eq!(
+        std::fs::read_dir(project.join("exports")).unwrap().count(),
+        n
+    );
+}

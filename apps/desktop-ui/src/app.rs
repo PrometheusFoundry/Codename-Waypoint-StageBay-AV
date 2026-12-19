@@ -256,6 +256,8 @@ pub fn App() -> impl IntoView {
         RwSignal::new(None);
     let pull_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
+    let labels_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
     let editing: RwSignal<Option<String>> = RwSignal::new(None);
     let traced_picks: RwSignal<Vec<cablepath_app_dto::TracedPathDto>> = RwSignal::new(Vec::new());
@@ -671,6 +673,7 @@ pub fn App() -> impl IntoView {
                     pull_list.set(Default::default());
                     pull_export.set(None);
                     annot_export.set(None);
+                    labels_export.set(None);
                     validation_history.set(Vec::new());
                     review_open.set(None);
                     review_error.set(None);
@@ -958,6 +961,18 @@ pub fn App() -> impl IntoView {
             busy.set(false);
         });
     });
+    let on_export_labels = Callback::new(move |()| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            labels_export.set(Some(
+                crate::api::ws_export_labels(&[], "avery-5160", 1, 0).await,
+            ));
+            busy.set(false);
+        });
+    });
     let on_export_pull = Callback::new(move |()| {
         if busy.get_untracked() {
             return;
@@ -996,6 +1011,8 @@ pub fn App() -> impl IntoView {
         on_export_pull,
         annot_export,
         on_export_annot,
+        labels_export,
+        on_export_labels,
         library,
         sheet_lines,
         reconciliation,
