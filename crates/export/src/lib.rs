@@ -24,7 +24,7 @@ mod xlsx;
 
 pub use csv::{pull_list_to_csv, to_csv};
 pub use labels::label_records;
-pub use pdf::to_pdf;
+pub use pdf::{label_sheet_pdf, to_pdf};
 pub use xlsx::to_xlsx;
 
 use cablepath_app_dto::units::measure::{self, LengthFormat};
