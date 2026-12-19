@@ -2,6 +2,7 @@
 #![recursion_limit = "512"]
 pub mod api;
 pub mod app;
+pub mod backups_ui;
 pub mod canvas;
 pub mod components;
 pub mod details;

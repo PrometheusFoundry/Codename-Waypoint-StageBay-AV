@@ -388,6 +388,26 @@ fn ws_export_library(
     })
 }
 
+/// Saves a consistent copy of the open project in its `backups/` folder.
+#[tauri::command]
+fn ws_create_backup(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::BackupDto>, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.list_backups()
+    })
+}
+
+/// The open project's backups, each checked read-only.
+#[tauri::command]
+fn ws_list_backups(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::BackupDto>, AppError> {
+    with_ws(&ws, |w| w.list_backups())
+}
+
 #[tauri::command]
 fn ws_undo(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.undo_last())
@@ -788,6 +808,8 @@ pub fn run() {
             ws_preview_pullsheet,
             ws_apply_pullsheet,
             ws_cancel_pullsheet,
+            ws_create_backup,
+            ws_list_backups,
             load_shortcuts,
             save_shortcuts
         ])
