@@ -25,6 +25,7 @@ pub mod sections;
 pub mod shell;
 pub mod shortcuts_ui;
 pub mod sidebar_objects;
+pub mod signal_ui;
 pub mod takeoff;
 pub mod validation_ui;
 pub mod workspace;

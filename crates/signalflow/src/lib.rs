@@ -80,6 +80,29 @@ pub fn check(
     out
 }
 
+/// Metres typed as "15", "15.5" or "15,5" (up to 6 decimals) to integer µm.
+/// `None` for anything else, zero or negative included.
+pub fn parse_metres_um(s: &str) -> Option<i64> {
+    let s = s.trim().replace(',', ".");
+    let (whole, frac) = s.split_once('.').unwrap_or((&s, ""));
+    let digits = |x: &str| x.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() && frac.is_empty() || !digits(whole) || !digits(frac) || frac.len() > 6 {
+        return None;
+    }
+    let w: i64 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().ok()?
+    };
+    let f: i64 = if frac.is_empty() {
+        0
+    } else {
+        format!("{frac:0<6}").parse().ok()?
+    };
+    let um = w.checked_mul(1_000_000)?.checked_add(f)?;
+    (um > 0).then_some(um)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +167,16 @@ mod tests {
             &limits,
         );
         assert!(at.is_empty());
+    }
+
+    #[test]
+    fn metres_text_becomes_exact_um() {
+        assert_eq!(parse_metres_um("15"), Some(15_000_000));
+        assert_eq!(parse_metres_um(" 15,5 "), Some(15_500_000));
+        assert_eq!(parse_metres_um("0.000001"), Some(1));
+        assert_eq!(parse_metres_um(".5"), Some(500_000));
+        for bad in ["", "0", "-1", "1.0000001", "abc", "1.2.3", "1e3", "."] {
+            assert_eq!(parse_metres_um(bad), None, "{bad}");
+        }
     }
 }

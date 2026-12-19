@@ -529,6 +529,7 @@ dependencies = [
  "cablepath-domain",
  "cablepath-inventory",
  "cablepath-labels",
+ "cablepath-signalflow",
  "js-sys",
  "leptos",
  "serde_json",

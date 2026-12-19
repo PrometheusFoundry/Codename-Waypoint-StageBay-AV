@@ -828,3 +828,7 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .ws-tabs button { min-height: 0; height: 26px; padding: 0 var(--s3); background: transparent; border: 0; border-radius: var(--r1); color: var(--text-2); font-size: 12px; }
 .ws-tabs button:hover { background: var(--bg-2); }
 .ws-tabs button[aria-selected="true"] { background: var(--accent-fill); color: var(--text); }
+
+/* Signal flow card rows. */
+.sf-list { list-style: none; margin: 0 0 var(--s2); padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.sf-row { display: grid; grid-template-columns: 9rem 1fr auto; gap: var(--s3); align-items: center; padding: 4px var(--s3); background: var(--bg-2); font-size: 12px; }

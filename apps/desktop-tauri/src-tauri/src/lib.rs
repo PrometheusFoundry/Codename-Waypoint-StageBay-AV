@@ -598,6 +598,14 @@ fn ws_set_slack(
 }
 
 #[tauri::command]
+fn ws_set_signal_flow(
+    flow: cablepath_app_dto::SignalFlowDto,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_signal_flow(&flow))
+}
+
+#[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
     ws: State<'_, Workspace>,
@@ -861,6 +869,7 @@ pub fn run() {
             ws_apply_inventory,
             ws_cancel_inventory,
             ws_set_slack,
+            ws_set_signal_flow,
             ws_remove_slack,
             ws_confirm_drawing_units,
             ws_calibrate_drawing,
