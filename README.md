@@ -420,6 +420,39 @@ Windows first. The automated tests and the cloud checks run on Linux, but the la
 so we don't claim Windows support for them, and we don't claim Mac support at all.
 </details>
 
+## Credits and references
+
+Licences below were read from GitHub or the crate metadata on 2026-12-19. Nothing here is legal advice. The Avery sheet sizes in `crates/labels` are unverified against a printed sheet.
+
+### Reference repositories
+
+| Repository | Licence | How it was used |
+|---|---|---|
+| [samandrsn/ledwalltool](https://github.com/samandrsn/ledwalltool) | MIT (© 2026 Sam Anderson) | Ideas only: cable label model, label sheet slot logic, checks wording. Independent Rust code, no code copied (`crates/labels`). |
+| [samandrsn/StreamingTimerSync](https://github.com/samandrsn/StreamingTimerSync) | MIT | Reviewed, not used yet. Planned for the timing and sync module. |
+| [larszu/cable-planner](https://github.com/larszu/cable-planner) | Proprietary, all rights reserved | Public feature list only, as a market check. No code, assets or design used. |
+| [FedyaLight/align](https://github.com/FedyaLight/align) | GPL-3.0 | Reviewed for ideas only. No code used. |
+| [GearConnect](https://gearconnect.ca/) | Proprietary web app | Public home and pricing pages only. No login, scraping or assets. Feature ideas only. |
+| [Dhi13man/avsync](https://github.com/Dhi13man/avsync), [HuxerUI/Lib-Media](https://github.com/HuxerUI/Lib-Media), [TristonYoder/macAdminTools](https://github.com/TristonYoder/macAdminTools) | MIT | Reviewed, not used. |
+| [n1m21n/Infinite](https://github.com/n1m21n/Infinite), [BlazeWild/Hav-Cocap](https://github.com/BlazeWild/Hav-Cocap) | Other / none found | Reviewed, not used. Not relevant to cable takeoff. |
+| [stingalleman/awesome-audiovisual](https://github.com/stingalleman/awesome-audiovisual), [awelist/awesome-audiovisual](https://github.com/awelist/awesome-audiovisual) | CC0 / none found | Link sources only. No text copied. |
+
+### Third-party crates
+
+| Crate | Licence | Used for |
+|---|---|---|
+| calamine | MIT | read Excel pull sheets |
+| pdf-extract | MIT | read text PDF pull sheets |
+| dxf | MIT | read DXF drawings |
+| rust_xlsxwriter | MIT OR Apache-2.0 | write Excel exports |
+| rusqlite | MIT | project files |
+| zip | MIT | archives and tests |
+| leptos | MIT | user interface |
+| tauri | Apache-2.0 OR MIT | desktop shell |
+| serde, serde_json, uuid, wasm-bindgen | MIT OR Apache-2.0 | data and glue |
+
+Copyright notice kept for ledwalltool: Copyright (c) 2026 Sam Anderson, MIT License.
+
 ---
 
 <div align="center">
