@@ -553,6 +553,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-showplayer"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cairo-rs"
 version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

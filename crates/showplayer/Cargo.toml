@@ -1,0 +1,9 @@
+[package]
+name = "cablepath-showplayer"
+version = "0.1.0"
+edition = "2024"
+description = "Pure writer of a Flashback Player .showplayer file (memo cues) from a cable or rig list"
+publish = false
+
+[dependencies]
+serde_json = "1.0.154"
