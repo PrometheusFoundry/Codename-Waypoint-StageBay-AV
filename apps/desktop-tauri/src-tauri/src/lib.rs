@@ -846,7 +846,7 @@ pub fn run() {
             save_shortcuts
         ])
         .run(tauri::generate_context!())
-        .expect("error while running the CablePath AV desktop shell");
+        .expect("error while running the StageBay desktop shell");
 }
 
 #[cfg(test)]

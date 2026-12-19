@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-labels"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline cable label model: sheet layouts, field fill, CSV of fields"
+publish = false
+
+[dependencies]
