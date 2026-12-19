@@ -83,10 +83,11 @@ pub fn ProjectToolbar(
     .into_any()
 }
 
-/// A `.dxf` name in the `project` prop is a drawing, not a project folder
+/// A `.dxf` or `.dwg` name in the `project` prop is a drawing, not a project folder
 /// (the demo and desktop shells pass the open drawing's file name there).
 fn is_drawing_name(name: &str) -> bool {
-    name.to_ascii_lowercase().ends_with(".dxf")
+    let n = name.to_ascii_lowercase();
+    n.ends_with(".dxf") || n.ends_with(".dwg")
 }
 
 const TABS: [(Section, &str); 6] = [
