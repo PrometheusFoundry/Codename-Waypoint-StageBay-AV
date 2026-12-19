@@ -287,6 +287,7 @@ fn sidebar(
     thumb: Option<AnyView>,
     on_import: Option<Callback<()>>,
     on_report: Option<Callback<()>>,
+    objects: AnyView,
 ) -> impl IntoView {
     let collapsed = ws.sidebar_collapsed;
     let import = match on_import {
@@ -320,6 +321,7 @@ fn sidebar(
             </div>
             <div class="sb-body">
                 {nav(section)}
+                {objects}
                 {project_card(project, drawing, resolved, total, thumb)}
                 <section class="quick" aria-label="Actions rapides">
                     <h2 class="eyebrow">"Actions rapides"</h2>
@@ -805,6 +807,18 @@ pub fn AppView(
     let bar_drawing = drawing.clone();
     let side_project = project_name.clone();
     let side_drawing = drawing.clone();
+    let objects = crate::sidebar_objects::project_objects(
+        section,
+        side_drawing.clone(),
+        all.with_value(|v| {
+            v.iter()
+                .map(|e| (e.route_id.clone(), shows_resolved(&e.result)))
+                .collect()
+        }),
+        selected,
+        focus,
+    )
+    .into_any();
     let side = sidebar(
         ws,
         section,
@@ -815,6 +829,7 @@ pub fn AppView(
         thumb,
         on_import,
         go_reports,
+        objects,
     )
     .into_any();
     let issues = project_ctl
