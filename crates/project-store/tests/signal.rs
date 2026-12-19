@@ -17,7 +17,8 @@ fn tmp() -> std::path::PathBuf {
 
 #[test]
 fn signal_flow_round_trips_and_is_replaced_whole() {
-    let dir = tmp();
+    let root = tmp();
+    let dir = root.join("p");
     let mut store = ProjectStore::create(&dir).unwrap();
     assert_eq!(
         store.load_signal_flow().unwrap(),
@@ -58,5 +59,5 @@ fn signal_flow_round_trips_and_is_replaced_whole() {
         r2,
         "failed save leaves the old state"
     );
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(root);
 }
