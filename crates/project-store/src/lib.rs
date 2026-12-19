@@ -603,7 +603,10 @@ mod measurement;
 mod sources;
 mod validation;
 mod workspace;
-pub use backups::{BACKUP_DIR, BACKUP_EXT, BackupInfo, check_backup, list_backups_in};
+pub use backups::{
+    BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
+    restore_backup,
+};
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{

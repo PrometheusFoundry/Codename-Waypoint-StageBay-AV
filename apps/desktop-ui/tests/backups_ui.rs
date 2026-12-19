@@ -1,5 +1,5 @@
 //! Réglages "Sauvegardes du projet" card (spec §13). SSR.
-use cablepath_app_dto::BackupDto;
+use cablepath_app_dto::{BackupDto, RestoreDto};
 use cablepath_desktop_ui::backups_ui::{BackupsCard, newest_first, size_label};
 use leptos::prelude::*;
 
@@ -14,13 +14,25 @@ fn b(name: &str, ok: bool, problem: Option<&str>) -> BackupDto {
     }
 }
 
-fn render(open: bool, list: Vec<BackupDto>, err: Option<&str>) -> String {
+fn render_full(
+    open: bool,
+    list: Vec<BackupDto>,
+    err: Option<&str>,
+    chosen: Option<&str>,
+    done: Option<RestoreDto>,
+) -> String {
     view! {
         <BackupsCard open=Signal::stored(open) backups=RwSignal::new(list)
             error=RwSignal::new(err.map(str::to_string)) busy=RwSignal::new(false)
-            on_backup=Callback::new(|_| {}) />
+            on_backup=Callback::new(|_| {})
+            restore=RwSignal::new(chosen.map(str::to_string)) dest=RwSignal::new(String::new())
+            restored=RwSignal::new(done) on_restore=Callback::new(|_| {}) />
     }
     .to_html()
+}
+
+fn render(open: bool, list: Vec<BackupDto>, err: Option<&str>) -> String {
+    render_full(open, list, err, None, None)
 }
 
 #[test]
@@ -65,5 +77,43 @@ fn closed_empty_listed_and_damaged_states() {
     assert!(html.contains("v\u{e9}rifi\u{e9}e") && html.contains("mauvaise page"));
     assert!(html.contains("data-ok=\"false\"") && html.contains("disque plein"));
     assert!(html.find("20261213").unwrap() < html.find("20261201").unwrap());
-    assert!(html.contains("La restauration n'est pas encore disponible"));
+    // Only a verified backup can be restored.
+    assert_eq!(html.matches("data-testid=\"backup-restore\"").count(), 1);
+    assert!(!html.contains("backup-restore-form"));
+}
+
+#[test]
+fn the_restore_form_and_result_say_what_will_happen() {
+    let list = vec![b("P-20261213-100000.cpbak", true, None)];
+    let html = render_full(
+        true,
+        list.clone(),
+        None,
+        Some("P-20261213-100000.cpbak"),
+        None,
+    );
+    assert!(html.contains("data-testid=\"backup-restore-form\""));
+    assert!(html.contains("le projet ouvert ne change pas"));
+    assert!(html.contains("data-testid=\"backup-dest\""));
+    // Empty destination: the button is disabled.
+    let go = html.split("backup-restore-go").nth(1).unwrap();
+    assert!(go[..go.find('>').unwrap()].contains("disabled"));
+    let done = RestoreDto {
+        path: "C:\\P\\R.cablepath".into(),
+        copied_files: 2,
+        bad_copies: 0,
+    };
+    let html = render_full(true, list.clone(), None, None, Some(done));
+    assert!(
+        html.contains("data-testid=\"backup-restored\"")
+            && html.contains("2 copie(s) d'original reprise(s)")
+    );
+    assert!(html.contains("Ouvrez-le depuis Projets"));
+    let bad = RestoreDto {
+        path: "C:\\P\\R.cablepath".into(),
+        copied_files: 0,
+        bad_copies: 1,
+    };
+    let html = render_full(true, list, None, None, Some(bad));
+    assert!(html.contains("1 copie(s) d'original manquante(s) ou modifi"));
 }

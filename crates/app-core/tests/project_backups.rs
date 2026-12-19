@@ -39,3 +39,46 @@ fn a_backup_is_stamped_listed_checked_and_never_replaced() {
     assert!(!hit.ok && hit.problem.is_some());
     assert!(list.iter().find(|i| i.file_name == b.file_name).unwrap().ok);
 }
+
+#[test]
+fn restore_goes_to_a_new_project_and_refuses_unsafe_requests() {
+    let root = tmp("restore");
+    let p = root.join("Salle.cablepath");
+    let ws = ProjectWorkspace::create(&p).unwrap();
+    let b = ws.create_backup("2026-12-13T15:04:05Z").unwrap();
+    let dest = root.join("Salle restauree.cablepath");
+    let r = ws.restore_backup(&b.file_name, &dest).unwrap();
+    assert_eq!((r.copied_files, r.bad_copies), (0, 0));
+    assert!(r.path.ends_with("Salle restauree.cablepath"));
+    // The restored folder opens as its own project.
+    let reopened = ProjectWorkspace::open(&dest).unwrap();
+    assert_eq!(reopened.name(), "Salle restauree");
+    // Never over the open project or an existing folder.
+    assert!(ws.restore_backup(&b.file_name, &p).is_err());
+    assert!(ws.restore_backup(&b.file_name, &dest).is_err());
+    // File names are plain names of this project's backups only.
+    for bad in [
+        "",
+        ".",
+        "..",
+        "../x.cpbak",
+        "a/b.cpbak",
+        "a\\b.cpbak",
+        "inconnu.cpbak",
+    ] {
+        assert!(
+            ws.restore_backup(bad, &root.join("X.cablepath")).is_err(),
+            "{bad}"
+        );
+    }
+    assert!(!root.join("X.cablepath").exists());
+    // The destination must be a local absolute `.cablepath` path.
+    assert!(
+        ws.restore_backup(&b.file_name, &root.join("plain"))
+            .is_err()
+    );
+    assert!(
+        ws.restore_backup(&b.file_name, std::path::Path::new("rel.cablepath"))
+            .is_err()
+    );
+}

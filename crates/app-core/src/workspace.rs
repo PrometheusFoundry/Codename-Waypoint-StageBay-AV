@@ -14,8 +14,8 @@
 //! list (and the exports) as an unresolved line with the reason.
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
-use cablepath_app_dto::BackupDto;
 use cablepath_app_dto::MeasurementSettingsDto;
+use cablepath_app_dto::{BackupDto, RestoreDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
     SheetEditDto, SheetLineDto, SheetLinkDto,
@@ -1635,6 +1635,40 @@ impl ProjectWorkspace {
             .into_iter()
             .map(backup_dto)
             .collect())
+    }
+
+    /// Restores one of this project's backups (by file name) as a NEW
+    /// project folder `dest` (`<name>.cablepath`, absolute, must not exist).
+    /// The open project and the backup are never changed.
+    pub fn restore_backup(&self, file_name: &str, dest: &Path) -> Result<RestoreDto, AppError> {
+        crate::check_project_path(dest)?;
+        let plain = !file_name.is_empty()
+            && !file_name.contains(['/', '\\'])
+            && file_name != "."
+            && file_name != "..";
+        let listed = self.store.list_backups().map_err(store_err)?;
+        let Some(info) = listed.iter().find(|i| plain && i.file_name == file_name) else {
+            return Err(AppError::Store(format!(
+                "sauvegarde introuvable : {file_name}"
+            )));
+        };
+        let same = |a: &Path, b: &Path| {
+            std::fs::canonicalize(a)
+                .ok()
+                .zip(std::fs::canonicalize(b).ok())
+                .is_some_and(|(x, y)| x == y)
+        };
+        if same(dest, &self.dir) {
+            return Err(AppError::Store(
+                "la restauration ne remplace jamais le projet ouvert : choisissez un nouveau dossier".into(),
+            ));
+        }
+        let rep = cablepath_project_store::restore_backup(&info.path, dest).map_err(store_err)?;
+        Ok(RestoreDto {
+            path: rep.dest.to_string_lossy().into_owned(),
+            copied_files: rep.copied_files,
+            bad_copies: rep.bad_copies,
+        })
     }
 
     pub fn set_route_cable_type(
