@@ -406,3 +406,54 @@ fn annotate_dxf_refuses_a_short_path_and_bad_bytes() {
         Err(CadError::Parse(_))
     ));
 }
+
+// --- DWG spike (acadrust) -------------------------------------------------
+// SYNTHETIC: the DWG is written by acadrust itself from the synthetic venue
+// DXF. That proves our adapter and the DXF re-parse, not that acadrust reads
+// DWGs saved by AutoCAD (NOT RUN: needs an authorised real DWG).
+
+fn synthetic_dwg() -> Vec<u8> {
+    let doc = acadrust::DxfReader::from_reader(std::io::Cursor::new(VENUE.to_vec()))
+        .unwrap()
+        .read()
+        .unwrap();
+    acadrust::DwgWriter::write_to_vec(&doc).unwrap()
+}
+
+#[test]
+fn a_dwg_gives_the_same_plan_as_its_dxf() {
+    let dwg = synthetic_dwg();
+    assert!(dwg::is_dwg(&dwg) && !dwg::is_dwg(VENUE));
+    let from_dxf = parse_dxf(VENUE, "v.dxf").unwrap();
+    let from_dwg = parse_drawing(&dwg, "v.dwg").unwrap();
+    assert_eq!(from_dwg.paths.len(), from_dxf.paths.len());
+    assert_eq!(from_dwg.equipment.len(), from_dxf.equipment.len());
+    for b in &from_dxf.equipment {
+        assert!(
+            from_dwg
+                .equipment
+                .iter()
+                .any(|d| d.tag == b.tag && d.at == b.at),
+            "{:?}",
+            b.tag
+        );
+    }
+    for p in &from_dxf.paths {
+        assert!(from_dwg.paths.iter().any(|q| q.points == p.points));
+    }
+    assert_eq!(from_dwg.um_per_unit, from_dxf.um_per_unit);
+}
+
+#[test]
+fn the_conversion_reports_what_it_read() {
+    let (dxf, rep) = dwg::dwg_to_dxf(&synthetic_dwg()).unwrap();
+    assert!(rep.version.starts_with("AC10"));
+    assert!(!rep.entities.is_empty());
+    println!("{rep:?}");
+    assert!(parse_dxf(&dxf, "x").is_ok());
+    assert!(matches!(dwg::dwg_to_dxf(VENUE), Err(CadError::Parse(_))));
+    assert!(matches!(
+        dwg::dwg_to_dxf(b"AC1032 truncated"),
+        Err(CadError::Parse(_))
+    ));
+}

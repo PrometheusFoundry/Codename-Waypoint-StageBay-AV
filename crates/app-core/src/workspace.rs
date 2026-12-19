@@ -309,7 +309,7 @@ impl ProjectWorkspace {
         ws.drawing_source_id = saved.drawing_source_id.clone();
         match &saved.drawing_source_id {
             Some(id) => match read_registered(&ws.store, id).and_then(|(name, bytes)| {
-                let mut plan = cablepath_cad::parse_dxf(&bytes, &name)
+                let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
                     .map_err(|e| AppError::Plan(e.to_string()))?;
                 if let Some(scale) = ws.store.drawing_scale(id)? {
                     plan.scale = scale;
@@ -873,8 +873,8 @@ impl ProjectWorkspace {
         };
         let reg = self.store.register_source(path, policy)?;
         let (name, bytes) = read_registered(&self.store, &reg.source.id)?;
-        let mut plan =
-            cablepath_cad::parse_dxf(&bytes, &name).map_err(|e| AppError::Plan(e.to_string()))?;
+        let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
+            .map_err(|e| AppError::Plan(e.to_string()))?;
         // A scale set earlier for this exact file (same registered id) still
         // applies; a different file starts from its own header.
         if let Some(scale) = self.store.drawing_scale(&reg.source.id)? {
@@ -2380,7 +2380,9 @@ impl ProjectWorkspace {
         }
         let height = ((hi - lo) / 150.0).max(f64::MIN_POSITIVE);
         let (_, bytes) = read_registered(&self.store, source_id)?;
-        let out = cablepath_cad::annotate_dxf(&bytes, &notes, height)
+        let dxf =
+            cablepath_cad::drawing_as_dxf(&bytes).map_err(|e| AppError::Export(e.to_string()))?;
+        let out = cablepath_cad::annotate_dxf(&dxf, &notes, height)
             .map_err(|e| AppError::Export(e.to_string()))?;
         let path = self.write_export("annotations", "dxf", generated_at, &out)?;
         Ok(ExportResultDto {

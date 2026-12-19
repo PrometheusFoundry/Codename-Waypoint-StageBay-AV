@@ -10,3 +10,4 @@ cablepath-domain = { path = "../domain" }
 cablepath-app-dto = { path = "../app-dto" }
 # DXF reader (MIT), same pinned version as the Phase 0 spike (ADR-0001).
 dxf = "=0.6.2"
+acadrust = { version = "=0.6.9", default-features = false }

@@ -76,3 +76,58 @@ fn annotated_dxf_has_every_traced_cable_and_never_replaces_a_file() {
         .unwrap();
     assert_eq!(stored, DXF);
 }
+
+/// SYNTHETIC DWG written by acadrust from the synthetic venue DXF (NOT a
+/// drawing saved by AutoCAD): proves import, trace and annotation on a DWG.
+#[test]
+fn a_dwg_imports_traces_and_exports_annotations_and_keeps_the_original() {
+    let doc = acadrust::DxfReader::from_reader(std::io::Cursor::new(DXF.to_vec()))
+        .unwrap()
+        .read()
+        .unwrap();
+    let dwg = acadrust::DwgWriter::write_to_vec(&doc).unwrap();
+    let root = tmp("dwg");
+    let file = root.join("venue.dwg");
+    std::fs::write(&file, &dwg).unwrap();
+    let project = root.join("D.cablepath");
+    let mut ws = ProjectWorkspace::create(&project).unwrap();
+    ws.import_drawing(&file, true).unwrap();
+    let picks = vec![snap(&ws, "RACK-01"), snap(&ws, "SPK-L")];
+    ws.trace(&picks).unwrap();
+    // Same length as the DXF of the same drawing.
+    let ref_root = tmp("dxfref");
+    let dxf = ref_root.join("venue.dxf");
+    std::fs::write(&dxf, DXF).unwrap();
+    let mut r = ProjectWorkspace::create(&ref_root.join("R.cablepath")).unwrap();
+    r.import_drawing(&dxf, true).unwrap();
+    r.trace(&[snap(&r, "RACK-01"), snap(&r, "SPK-L")]).unwrap();
+    let len = |w: &ProjectWorkspace| w.cable_list().unwrap().results[0].required_length_um;
+    assert!(len(&ws).is_some());
+    assert_eq!(len(&ws), len(&r));
+    // Annotated export from a DWG is a DXF with the cable layer.
+    let out = ws.export_annotated_dxf("2026-12-19T10:00:00Z").unwrap();
+    let plan = cablepath_cad::parse_dxf(&std::fs::read(&out.path).unwrap(), "o.dxf").unwrap();
+    assert!(
+        plan.paths
+            .iter()
+            .any(|p| p.layer == cablepath_cad::ANNOTATION_LAYER)
+    );
+    // The stored original is the DWG, byte for byte.
+    let stored = std::fs::read_dir(project.join("sources/originals"))
+        .unwrap()
+        .flatten()
+        .flat_map(|d| std::fs::read_dir(d.path()).unwrap().flatten())
+        .map(|f| std::fs::read(f.path()).unwrap())
+        .next()
+        .unwrap();
+    assert_eq!(stored, dwg);
+    // Reopening the project reads the DWG again and keeps the cable.
+    drop(ws);
+    let ws = ProjectWorkspace::open(&project).unwrap();
+    assert_eq!(ws.cable_list().unwrap().routes.len(), 1);
+    // A text file named .dwg is refused, not guessed.
+    let bad = root.join("bad.dwg");
+    std::fs::write(&bad, b"not a drawing").unwrap();
+    let mut ws2 = ProjectWorkspace::create(&root.join("E.cablepath")).unwrap();
+    assert!(ws2.import_drawing(&bad, true).is_err());
+}

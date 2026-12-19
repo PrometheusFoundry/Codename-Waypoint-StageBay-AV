@@ -206,9 +206,9 @@ pub fn DrawingImportBar(
     view! {
         <section aria-label="Plan du projet" class="project-toolbar plan-toolbar" data-testid="import-bar">
             <label>
-                <span class="eyebrow">"Plan (.dxf)"</span>
+                <span class="eyebrow">"Plan (.dxf ou .dwg)"</span>
                 <input type="text" class="mono" data-testid="dxf-path"
-                    placeholder="Chemin absolu du fichier .dxf"
+                    placeholder="Chemin absolu du fichier .dxf ou .dwg"
                     prop:value=move || path.get()
                     on:input=move |ev| path.set(event_target_value(&ev)) />
             </label>
