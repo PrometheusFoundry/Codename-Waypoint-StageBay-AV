@@ -695,6 +695,19 @@ fn ws_export_pull_list(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppE
     with_ws(&ws, |w| w.export_pull_list(&at))
 }
 
+/// Write cable labels as a PDF on an Avery sheet (`route_ids` empty = all cables).
+#[tauri::command]
+fn ws_export_labels(
+    route_ids: Vec<String>,
+    sheet_id: String,
+    copies: u32,
+    start_slot: u32,
+    ws: State<'_, Workspace>,
+) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_labels(&at, &route_ids, &sheet_id, copies, start_slot))
+}
+
 /// Write a copy of the drawing with the traced cables on their own layer.
 #[tauri::command]
 fn ws_export_annotated_dxf(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
@@ -857,6 +870,7 @@ pub fn run() {
             ws_export_selection,
             ws_export_pull_list,
             ws_export_annotated_dxf,
+            ws_export_labels,
             ws_trace_planned,
             ws_preview_pullsheet,
             ws_apply_pullsheet,

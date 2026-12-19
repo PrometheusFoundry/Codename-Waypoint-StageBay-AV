@@ -261,6 +261,16 @@ pub fn ws_export_selection_args(format: &str, route_ids: &[String]) -> serde_jso
     serde_json::json!({ "format": format, "routeIds": route_ids })
 }
 
+/// Arguments of `ws_export_labels` (empty `route_ids` = every cable).
+pub fn ws_export_labels_args(
+    route_ids: &[String],
+    sheet_id: &str,
+    copies: u32,
+    start_slot: u32,
+) -> serde_json::Value {
+    serde_json::json!({ "routeIds": route_ids, "sheetId": sheet_id, "copies": copies, "startSlot": start_slot })
+}
+
 /// Arguments of `ws_set_cable_type_many` (`family` null clears the type).
 pub fn ws_cable_type_many_args(route_ids: &[String], family: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "routeIds": route_ids, "family": family })
@@ -434,6 +444,21 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export_pull_list", serde_json::json!({})).await?)
     }
 
+    pub async fn ws_export_labels(
+        route_ids: &[String],
+        sheet_id: &str,
+        copies: u32,
+        start_slot: u32,
+    ) -> Result<ExportResultDto, String> {
+        parse_export_result(
+            &invoke_json(
+                "ws_export_labels",
+                ws_export_labels_args(route_ids, sheet_id, copies, start_slot),
+            )
+            .await?,
+        )
+    }
+
     pub async fn ws_export_annotated_dxf() -> Result<ExportResultDto, String> {
         parse_export_result(&invoke_json("ws_export_annotated_dxf", serde_json::json!({})).await?)
     }
@@ -557,6 +582,6 @@ pub use tauri_ipc::{
     load_shortcuts, plan_command, preview_inventory, project_command, project_snapshot,
     save_shortcuts, today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet,
     ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf,
-    ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
+    ws_export_labels, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
     ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };
