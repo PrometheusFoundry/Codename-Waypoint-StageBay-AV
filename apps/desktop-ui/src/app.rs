@@ -256,6 +256,7 @@ pub fn App() -> impl IntoView {
         RwSignal::new(None);
     let pull_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
+    let label_opts: RwSignal<crate::label_ui::LabelOpts> = RwSignal::new(Default::default());
     let labels_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
@@ -966,9 +967,10 @@ pub fn App() -> impl IntoView {
             return;
         }
         busy.set(true);
+        let o = label_opts.get_untracked();
         leptos::task::spawn_local(async move {
             labels_export.set(Some(
-                crate::api::ws_export_labels(&[], "avery-5160", 1, 0).await,
+                crate::api::ws_export_labels(&[], &o.sheet_id, o.copies, o.start_slot).await,
             ));
             busy.set(false);
         });
@@ -1013,6 +1015,10 @@ pub fn App() -> impl IntoView {
         on_export_annot,
         labels_export,
         on_export_labels,
+        label_opts,
+        label_count: Signal::derive(move || {
+            tk_groups.get().iter().map(|g| g.route_ids.len()).sum()
+        }),
         library,
         sheet_lines,
         reconciliation,

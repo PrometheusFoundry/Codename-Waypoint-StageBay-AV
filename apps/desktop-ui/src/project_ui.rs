@@ -110,6 +110,10 @@ pub struct ProjectCtl {
     /// Cable labels on an Avery sheet (PDF).
     pub labels_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_labels: Callback<()>,
+    /// Sheet, copies and first free label chosen for the labels PDF.
+    pub label_opts: RwSignal<crate::label_ui::LabelOpts>,
+    /// Cables in the takeoff (for the labels preview).
+    pub label_count: Signal<usize>,
     /// Accepting warnings (reviewer, reason) and their history.
     pub review: crate::validation_ui::ValidationReview,
 }
@@ -178,6 +182,8 @@ impl ProjectCtl {
             on_export_annot: Callback::new(|_: ()| {}),
             labels_export: RwSignal::new(None),
             on_export_labels: Callback::new(|_: ()| {}),
+            label_opts: RwSignal::new(Default::default()),
+            label_count: Signal::stored(0),
             review: crate::validation_ui::ValidationReview::inert(),
         }
     }
@@ -981,7 +987,8 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
             <p class="muted small">"Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide."</p>
             <ExportBody ctl=ctl />
             <h4>"\u{c9}tiquettes de c\u{e2}ble (PDF)"</h4>
-            <p class="muted small">"Une \u{e9}tiquette par c\u{e2}ble sur une planche Avery 5160 : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur. Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai."</p>
+            <p class="muted small">"Une \u{e9}tiquette par c\u{e2}ble : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur. Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai."</p>
+            <crate::label_ui::LabelSheetForm opts=ctl.label_opts count=ctl.label_count />
             <div class="plan-bar">
                 <button type="button" class="btn" data-testid="export-labels"
                     disabled=move || ctl.busy.get() || !ctl.export_ready.get()

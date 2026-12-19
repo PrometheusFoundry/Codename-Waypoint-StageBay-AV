@@ -12,6 +12,7 @@ pub mod icons;
 pub mod inspector;
 pub mod inventory;
 pub mod keymap;
+pub mod label_ui;
 pub mod library_ui;
 pub mod palette;
 pub mod pick_edit;

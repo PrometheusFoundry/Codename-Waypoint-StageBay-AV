@@ -813,3 +813,12 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .obj-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .obj-empty { padding: 0 var(--s2); }
 .cc.sb-collapsed .objects { display: none; }
+/* Label sheet choices and page preview (settings left, paper right). */
+.lbl-form { display: flex; gap: var(--s4); align-items: flex-start; flex-wrap: wrap; }
+.lbl-fields { display: flex; flex-direction: column; gap: var(--s2); min-width: 14rem; }
+.lbl-fields label { display: flex; flex-direction: column; gap: 2px; }
+.lbl-preview { display: flex; flex-direction: column; gap: var(--s1); }
+.lbl-preview svg { width: 150px; height: auto; background: var(--bg-0); border: 1px solid var(--line); border-radius: var(--r1); }
+.lbl-page { fill: var(--bg-1); }
+.lbl-slot { fill: none; stroke: var(--line); stroke-width: 2; }
+.lbl-slot.used { fill: var(--accent-soft); stroke: var(--accent); }
