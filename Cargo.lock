@@ -517,6 +517,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
+ "cablepath-labels",
  "rust_xlsxwriter",
  "zip 7.4.0",
 ]
