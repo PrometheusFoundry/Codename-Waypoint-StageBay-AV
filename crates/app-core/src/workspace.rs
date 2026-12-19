@@ -2274,6 +2274,79 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Write a copy of the imported drawing with every traced cable drawn on
+    /// the `STAGEBAY-ROUTES` layer, to
+    /// `<project>/exports/<name>-annotations-<stamp>.dxf` (spec §14). Each
+    /// cable gets its path and a label (id, cable type, required length in
+    /// the project's display format; "non résolu" when unresolved, never a
+    /// guessed figure). The stored original is read, verified and never
+    /// changed; an existing file is never replaced. Refused without a
+    /// drawing or without traced cables.
+    pub fn export_annotated_dxf(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        let source_id = self
+            .drawing_source_id
+            .as_ref()
+            .ok_or_else(|| AppError::Plan("aucun plan importé dans ce projet".into()))?;
+        let session = self
+            .plan
+            .as_ref()
+            .ok_or_else(|| AppError::Plan("aucun plan importé dans ce projet".into()))?;
+        let state = session.state()?;
+        if state.traced.is_empty() {
+            return Err(AppError::Export(
+                "aucun câble tracé à annoter sur le plan".into(),
+            ));
+        }
+        let fmt = *self.measurement.display();
+        let mut notes = Vec::new();
+        for t in &state.traced {
+            let row = state
+                .snapshot
+                .routes
+                .iter()
+                .find(|r| r.route_id == t.route_id);
+            let res = state
+                .snapshot
+                .results
+                .iter()
+                .find(|r| r.route_id == t.route_id);
+            let len = match res.and_then(|r| r.required_length_um) {
+                Some(um) => cablepath_domain::measure::format_length(um, &fmt).text,
+                None => "non résolu".to_string(),
+            };
+            let ty = row.and_then(|r| r.cable_type.as_deref()).unwrap_or("-");
+            notes.push(cablepath_cad::Annotation {
+                polyline: t
+                    .points
+                    .iter()
+                    .map(|p| cablepath_cad::Pt { x: p[0], y: p[1] })
+                    .collect(),
+                label: format!("{} {} {}", t.route_id, ty, len),
+            });
+        }
+        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+        for p in notes.iter().flat_map(|a| a.polyline.iter()) {
+            lo = lo.min(p.x.min(p.y));
+            hi = hi.max(p.x.max(p.y));
+        }
+        let height = ((hi - lo) / 150.0).max(f64::MIN_POSITIVE);
+        let (_, bytes) = read_registered(&self.store, source_id)?;
+        let out = cablepath_cad::annotate_dxf(&bytes, &notes, height)
+            .map_err(|e| AppError::Export(e.to_string()))?;
+        let path = self.write_export("annotations", "dxf", generated_at, &out)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: out.len() as u64,
+            route_count: notes.len() as u32,
+            unresolved_count: state
+                .snapshot
+                .results
+                .iter()
+                .filter(|r| !r.resolved)
+                .count() as u32,
+        })
+    }
+
     fn write_takeoff(
         &self,
         snap: &ProjectSnapshotDto,

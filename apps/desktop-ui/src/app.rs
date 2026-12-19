@@ -252,6 +252,8 @@ pub fn App() -> impl IntoView {
     let tk_exported: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let pull_list: RwSignal<cablepath_app_dto::PullListDto> = RwSignal::new(Default::default());
+    let annot_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
     let pull_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
@@ -668,6 +670,7 @@ pub fn App() -> impl IntoView {
                     validation.set(Vec::new());
                     pull_list.set(Default::default());
                     pull_export.set(None);
+                    annot_export.set(None);
                     validation_history.set(Vec::new());
                     review_open.set(None);
                     review_error.set(None);
@@ -945,6 +948,16 @@ pub fn App() -> impl IntoView {
             });
         }),
     };
+    let on_export_annot = Callback::new(move |()| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            annot_export.set(Some(crate::api::ws_export_annotated_dxf().await));
+            busy.set(false);
+        });
+    });
     let on_export_pull = Callback::new(move |()| {
         if busy.get_untracked() {
             return;
@@ -981,6 +994,8 @@ pub fn App() -> impl IntoView {
         pull_list,
         pull_export,
         on_export_pull,
+        annot_export,
+        on_export_annot,
         library,
         sheet_lines,
         reconciliation,

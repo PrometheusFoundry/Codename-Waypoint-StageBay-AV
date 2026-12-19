@@ -349,3 +349,60 @@ fn a_calibration_replaces_the_header_scale() {
     assert!(d.units_label.contains("étalonné"), "{}", d.units_label);
     assert_eq!(d.scale_um_per_unit, Some(2_000.0));
 }
+
+#[test]
+fn annotate_dxf_adds_routes_on_their_own_layer_and_keeps_the_drawing() {
+    let before = parse_dxf(VENUE, "b.dxf").unwrap();
+    let notes = [Annotation {
+        polyline: vec![Pt { x: 0.0, y: 0.0 }, Pt { x: 4000.0, y: 0.0 }],
+        label: "C-001 XLR3 12 ft".into(),
+    }];
+    let out = annotate_dxf(VENUE, &notes, 50.0).unwrap();
+    let after = parse_dxf(&out, "b-annotated.dxf").unwrap();
+    // Original entities are all still there, unchanged.
+    for p in &before.paths {
+        assert!(
+            after
+                .paths
+                .iter()
+                .any(|q| q.layer == p.layer && q.points == p.points)
+        );
+    }
+    assert_eq!(after.equipment.len(), before.equipment.len());
+    // One new path and one text, on the annotation layer only.
+    assert_eq!(after.paths.len(), before.paths.len() + 1);
+    assert_eq!(after.texts.len(), before.texts.len() + 1);
+    let new_path = after
+        .paths
+        .iter()
+        .find(|p| p.layer == ANNOTATION_LAYER)
+        .expect("annotation path");
+    assert_eq!(
+        new_path.points,
+        vec![Pt { x: 0.0, y: 0.0 }, Pt { x: 4000.0, y: 0.0 }]
+    );
+    let t = after
+        .texts
+        .iter()
+        .find(|t| t.layer == ANNOTATION_LAYER)
+        .unwrap();
+    assert_eq!(t.text, "C-001 XLR3 12 ft");
+    assert_eq!(t.at, Pt { x: 2000.0, y: 0.0 });
+    assert!(after.layers.iter().any(|l| l == ANNOTATION_LAYER));
+}
+
+#[test]
+fn annotate_dxf_refuses_a_short_path_and_bad_bytes() {
+    let short = [Annotation {
+        polyline: vec![Pt { x: 0.0, y: 0.0 }],
+        label: "x".into(),
+    }];
+    assert_eq!(
+        annotate_dxf(VENUE, &short, 1.0),
+        Err(CadError::TooFewPoints)
+    );
+    assert!(matches!(
+        annotate_dxf(b"not a dxf", &[], 1.0),
+        Err(CadError::Parse(_))
+    ));
+}
