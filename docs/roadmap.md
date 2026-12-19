@@ -1,4 +1,4 @@
-# CablePath AV roadmap
+# StageBay roadmap
 
 - **Date:** 2026-11-07
 - **Owner:** GIDEON (cloud project thread), for Mubeen

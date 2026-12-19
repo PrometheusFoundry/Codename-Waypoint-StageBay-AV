@@ -2,7 +2,7 @@
 
 [English](../../README.md) · **Français**
 
-# 🎛️ CablePath AV
+# 🎛️ StageBay
 
 ### *Chaque mètre de câble, expliqué.*
 
@@ -49,7 +49,7 @@ Imaginez le jour du montage. Salle de bal, trois salles, quarante départs d'enc
 Quelqu'un demande : *« Pourquoi ce tirage fait 30 mètres et pas 25 ? »*
 
 La réponse habituelle, c'est un haussement d'épaules, un tableur que personne d'autre ne comprend, et le pif d'un technicien.
-**La réponse de CablePath AV, c'est une ventilation :**
+**La réponse de StageBay, c'est une ventilation :**
 
 > La route fait **18,4 m** mesurés sur le plan, plus **6 m** de montée verticale et **1,5 m** de
 > mou approuvé. Ça fait **25,9 m** requis, donc on tire un câble de stock de **30 m** du catalogue
@@ -359,7 +359,7 @@ CablePath-AV/
 
 ## 🤖 Comment c'est construit
 
-CablePath AV est construit avec une équipe assistée par IA, sous un contrat strict :
+StageBay est construit avec une équipe assistée par IA, sous un contrat strict :
 
 - **GIDEON** (orchestrateur en chef) planifie, vérifie et intègre.
 - **FORGE** implémente contre des tests de référence que GIDEON écrit en premier.
@@ -424,6 +424,6 @@ donc nous ne revendiquons pas la prise en charge de Windows pour elles, et nous 
 
 **🎚️ Mesurer deux fois. Tirer une seule. Tout expliquer.**
 
-<sub>CablePath AV · nom de code <i>Waypoint</i> · fait à Montréal 🍁</sub>
+<sub>StageBay · ex-CablePath AV · nom de code <i>Waypoint</i> · fait à Montréal 🍁</sub>
 
 </div>

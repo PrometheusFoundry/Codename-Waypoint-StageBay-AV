@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Debug CablePath AV (Tauri, debug build)",
+      "name": "Debug StageBay (Tauri, debug build)",
       "type": "lldb",
       "request": "launch",
       "preLaunchTask": "cargo: build tauri app (debug)",

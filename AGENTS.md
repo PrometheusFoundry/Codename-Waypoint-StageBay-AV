@@ -1,4 +1,4 @@
-# AGENTS.md: CablePath AV agent registry
+# AGENTS.md: StageBay agent registry
 
 Authoritative registry of the named agent workforce, per the user's Universal
 Claude Code Foundation (v2, 2026-10-24). Personalities are working heuristics,
