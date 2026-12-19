@@ -10,6 +10,10 @@ cablepath-domain = { path = "../domain" }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 # SHA-256 of registered originals (M1.3). Pure Rust, MIT/Apache-2.0, no I/O.
 sha2 = "0.10.9"
+# Project archive (spec §13): one .zip with the database, stored originals and
+# a SHA-256 manifest. Same pinned version the export crate already uses;
+# MIT; pure Rust, no network, no I/O beyond the files given.
+zip = { version = "=7.4.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 cablepath-app-core = { path = "../app-core" }

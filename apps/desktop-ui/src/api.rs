@@ -504,6 +504,14 @@ mod tauri_ipc {
         serde_json::from_str(&json).map_err(|e| e.to_string())
     }
 
+    /// Writes a project archive (`dest` empty: the project's `archives/`).
+    pub async fn ws_create_archive(
+        dest: Option<&str>,
+    ) -> Result<cablepath_app_dto::ArchiveDto, String> {
+        let json = invoke_json("ws_create_archive", serde_json::json!({ "dest": dest })).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
     pub async fn ws_list_backups() -> Result<Vec<cablepath_app_dto::BackupDto>, String> {
         let json = invoke_json("ws_list_backups", serde_json::json!({})).await?;
         serde_json::from_str(&json).map_err(|e| e.to_string())
@@ -540,7 +548,7 @@ pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
     load_shortcuts, plan_command, preview_inventory, project_command, project_snapshot,
     save_shortcuts, today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet,
-    ws_close, ws_command, ws_create_backup, ws_export, ws_export_library, ws_export_selection,
-    ws_list_backups, ws_preview_inventory, ws_preview_library, ws_preview_pullsheet,
-    ws_restore_backup, ws_state,
+    ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export, ws_export_library,
+    ws_export_selection, ws_list_backups, ws_preview_inventory, ws_preview_library,
+    ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

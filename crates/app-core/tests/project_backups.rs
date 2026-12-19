@@ -82,3 +82,30 @@ fn restore_goes_to_a_new_project_and_refuses_unsafe_requests() {
             .is_err()
     );
 }
+
+#[test]
+fn an_archive_is_stamped_verified_and_never_replaced() {
+    let root = tmp("archive");
+    let p = root.join("Salle 710.cablepath");
+    let ws = ProjectWorkspace::create(&p).unwrap();
+    let a = ws.create_archive(None, "2026-12-19T12:00:00Z").unwrap();
+    assert!(
+        a.path.ends_with("Salle_710-20261219-120000.zip"),
+        "{}",
+        a.path
+    );
+    assert!(a.files >= 2 && a.bytes > 0);
+    let out = root.join("Livraison.zip");
+    let b = ws
+        .create_archive(Some(&out), "2026-12-19T12:00:00Z")
+        .unwrap();
+    assert_eq!(b.path, out.to_string_lossy());
+    assert!(
+        ws.create_archive(Some(&out), "2026-12-19T12:00:00Z")
+            .is_err()
+    );
+    assert!(
+        ws.create_archive(Some(&root.join("x.txt")), "2026-12-19T12:00:00Z")
+            .is_err()
+    );
+}

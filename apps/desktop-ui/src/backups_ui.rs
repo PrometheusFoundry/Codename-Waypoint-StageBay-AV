@@ -4,7 +4,7 @@
 //! writes a checked backup into a NEW project folder (never over the open
 //! project or an existing folder). Nothing is deleted here.
 
-use cablepath_app_dto::{BackupDto, RestoreDto};
+use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
 use leptos::prelude::*;
 
 /// "1,2 Mo" style size (decimal units, as the file manager shows).
@@ -38,6 +38,10 @@ pub fn BackupsCard(
     restored: RwSignal<Option<RestoreDto>>,
     /// (file name, destination).
     on_restore: Callback<(String, String)>,
+    /// Where to write the archive (empty: the project's `archives/` folder).
+    archive_dest: RwSignal<String>,
+    archived: RwSignal<Option<ArchiveDto>>,
+    on_archive: Callback<String>,
 ) -> impl IntoView {
     let rows = move || {
         newest_first(backups.get())
@@ -106,6 +110,21 @@ pub fn BackupsCard(
                 };
                 view! { <p class="chip ok" role="status" data-testid="backup-restored">"Projet restaur\u{e9} : "<span class="mono">{r.path}</span>". "{extra}" Ouvrez-le depuis Projets."</p> }
             })}
+            <div class="row" data-testid="archive-row">
+                <input type="text" class="mono grow" data-testid="archive-dest" spellcheck="false"
+                    placeholder="Archive .zip : dossier du projet (archives/) ou chemin absolu C:\\Livraison\\Nom.zip"
+                    prop:value=move || archive_dest.get()
+                    on:input=move |ev| archive_dest.set(event_target_value(&ev)) />
+                <button type="button" class="btn" data-testid="archive-create"
+                    disabled=move || !open.get() || busy.get()
+                    title="Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s"
+                    on:click=move |_| { archived.set(None); on_archive.run(archive_dest.get_untracked()) }>"Archiver le projet"</button>
+            </div>
+            {move || archived.get().map(|a| view! {
+                <p class="chip ok" role="status" data-testid="archive-done">
+                    "Archive v\u{e9}rifi\u{e9}e : "<span class="mono">{a.path}</span>" ("{a.files}" fichiers, "{size_label(a.bytes)}")."
+                </p>
+            })}
             {move || (open.get() && backups.with(Vec::is_empty)).then(|| view! { <p class="muted small" data-testid="backups-empty">"Aucune sauvegarde pour l'instant."</p> })}
             {move || (!backups.with(Vec::is_empty)).then(|| view! {
                 <table class="table" data-testid="backups-table">
@@ -127,6 +146,8 @@ pub fn BackupsSection(open: Signal<bool>) -> impl IntoView {
     let restore: RwSignal<Option<String>> = RwSignal::new(None);
     let dest = RwSignal::new(String::new());
     let restored: RwSignal<Option<RestoreDto>> = RwSignal::new(None);
+    let archive_dest = RwSignal::new(String::new());
+    let archived: RwSignal<Option<ArchiveDto>> = RwSignal::new(None);
     #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
     {
         Effect::new(move |_| {
@@ -181,8 +202,29 @@ pub fn BackupsSection(open: Signal<bool>) -> impl IntoView {
         #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
         let _ = (file, to);
     });
+    let on_archive = Callback::new(move |to: String| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        {
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                let to = to.trim().to_string();
+                let target = (!to.is_empty()).then_some(to.as_str());
+                match crate::api::ws_create_archive(target).await {
+                    Ok(a) => {
+                        archived.set(Some(a));
+                        error.set(None);
+                    }
+                    Err(e) => error.set(Some(e)),
+                }
+                busy.set(false);
+            });
+        }
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        let _ = to;
+    });
     view! {
         <BackupsCard open=open backups=backups error=error busy=busy on_backup=on_backup
-            restore=restore dest=dest restored=restored on_restore=on_restore />
+            restore=restore dest=dest restored=restored on_restore=on_restore
+            archive_dest=archive_dest archived=archived on_archive=on_archive />
     }
 }

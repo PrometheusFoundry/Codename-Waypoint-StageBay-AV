@@ -405,6 +405,20 @@ fn ws_create_backup(
     })
 }
 
+/// Writes a checked `.zip` archive of the open project (`dest` empty: its
+/// `archives/` folder).
+#[tauri::command]
+fn ws_create_archive(
+    dest: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::ArchiveDto, AppError> {
+    let at = utc_now()?;
+    let dest = dest.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+    with_ws(&ws, |w| {
+        w.create_archive(dest.as_deref().map(Path::new), &at)
+    })
+}
+
 /// Restores a backup of the open project as a NEW project folder. The open
 /// project is not changed and is not switched.
 #[tauri::command]
@@ -834,6 +848,7 @@ pub fn run() {
             ws_create_backup,
             ws_list_backups,
             ws_restore_backup,
+            ws_create_archive,
             load_shortcuts,
             save_shortcuts
         ])

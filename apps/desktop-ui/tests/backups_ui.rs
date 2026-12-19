@@ -1,5 +1,5 @@
 //! Réglages "Sauvegardes du projet" card (spec §13). SSR.
-use cablepath_app_dto::{BackupDto, RestoreDto};
+use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
 use cablepath_desktop_ui::backups_ui::{BackupsCard, newest_first, size_label};
 use leptos::prelude::*;
 
@@ -21,12 +21,25 @@ fn render_full(
     chosen: Option<&str>,
     done: Option<RestoreDto>,
 ) -> String {
+    render_all(open, list, err, chosen, done, None)
+}
+
+fn render_all(
+    open: bool,
+    list: Vec<BackupDto>,
+    err: Option<&str>,
+    chosen: Option<&str>,
+    done: Option<RestoreDto>,
+    arch: Option<ArchiveDto>,
+) -> String {
     view! {
         <BackupsCard open=Signal::stored(open) backups=RwSignal::new(list)
             error=RwSignal::new(err.map(str::to_string)) busy=RwSignal::new(false)
             on_backup=Callback::new(|_| {})
             restore=RwSignal::new(chosen.map(str::to_string)) dest=RwSignal::new(String::new())
-            restored=RwSignal::new(done) on_restore=Callback::new(|_| {}) />
+            restored=RwSignal::new(done) on_restore=Callback::new(|_| {})
+            archive_dest=RwSignal::new(String::new()) archived=RwSignal::new(arch)
+            on_archive=Callback::new(|_| {}) />
     }
     .to_html()
 }
@@ -116,4 +129,22 @@ fn the_restore_form_and_result_say_what_will_happen() {
     };
     let html = render_full(true, list, None, None, Some(bad));
     assert!(html.contains("1 copie(s) d'original manquante(s) ou modifi"));
+}
+
+#[test]
+fn the_archive_row_is_disabled_without_a_project_and_reports_the_result() {
+    let html = render(false, vec![], None);
+    let btn = html.split("archive-create").nth(1).unwrap();
+    assert!(btn[..btn.find('>').unwrap()].contains("disabled"));
+    assert!(html.contains("data-testid=\"archive-dest\""));
+    let done = ArchiveDto {
+        path: "C:\\L\\P.zip".into(),
+        files: 7,
+        bytes: 48_200,
+    };
+    let html = render_all(true, vec![], None, None, None, Some(done));
+    assert!(html.contains("data-testid=\"archive-done\""));
+    assert!(
+        html.contains("Archive v\u{e9}rifi\u{e9}e") && html.contains("7") && html.contains("48 ko")
+    );
 }

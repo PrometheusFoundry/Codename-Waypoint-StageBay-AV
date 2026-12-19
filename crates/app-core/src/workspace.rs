@@ -15,7 +15,7 @@
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::MeasurementSettingsDto;
-use cablepath_app_dto::{BackupDto, RestoreDto};
+use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
     SheetEditDto, SheetLineDto, SheetLinkDto,
@@ -1635,6 +1635,26 @@ impl ProjectWorkspace {
             .into_iter()
             .map(backup_dto)
             .collect())
+    }
+
+    /// Writes a project archive: one checked `.zip` with the database, the
+    /// stored originals, the exports and a SHA-256 manifest. `dest: None`
+    /// goes to `<project>/archives/`; otherwise an absolute `.zip` path that
+    /// does not exist yet. Read back and verified before it is accepted.
+    pub fn create_archive(
+        &self,
+        dest: Option<&Path>,
+        generated_at: &str,
+    ) -> Result<ArchiveDto, AppError> {
+        let info = self
+            .store
+            .create_archive(dest, &self.name(), &stamp_dash(generated_at))
+            .map_err(store_err)?;
+        Ok(ArchiveDto {
+            path: info.path.to_string_lossy().into_owned(),
+            files: info.files,
+            bytes: info.bytes,
+        })
     }
 
     /// Restores one of this project's backups (by file name) as a NEW
