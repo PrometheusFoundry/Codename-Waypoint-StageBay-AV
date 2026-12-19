@@ -502,6 +502,28 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'validation_disposition_history is append-only'); END;
     ",
     ),
+    (
+        14,
+        "signal flow: devices, links, per-signal length limits",
+        "
+    CREATE TABLE signal_devices (
+        id       TEXT PRIMARY KEY,
+        position INTEGER NOT NULL UNIQUE,
+        name     TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE signal_links (
+        cable_id TEXT PRIMARY KEY,
+        position INTEGER NOT NULL UNIQUE,
+        from_id  TEXT NOT NULL,
+        to_id    TEXT NOT NULL,
+        signal   TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE signal_limits (
+        signal TEXT PRIMARY KEY,
+        max_um INTEGER NOT NULL CHECK (max_um > 0)
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -601,6 +623,7 @@ pub struct ProjectStore {
 mod archive;
 mod backups;
 mod measurement;
+mod signal;
 mod sources;
 mod validation;
 mod workspace;
@@ -609,6 +632,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{
