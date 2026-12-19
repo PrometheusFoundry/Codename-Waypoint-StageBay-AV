@@ -12,7 +12,7 @@
 - ADR-0007 records the format and the `zip` 7.4.0 dependency (same pinned version already in the lockfile).
 
 ## Verification
-- `cargo test --workspace --exclude cablepath-desktop-tauri`: 553 passed, 0 failed (+11 over 13b: 3 store archive, 1 core, 1 UI render, plus restore tests counted earlier).
+- `cargo test --workspace --exclude cablepath-desktop-tauri`: 553 passed, 0 failed (+5 over 13b: 3 store archive, 1 core, 1 UI render).
 - clippy `-D warnings` (workspace all targets; wasm32 `--features tauri`; Tauri crate all targets) and fmt: clean after one clippy fix.
 - Real window (synthetic venue DXF): default archive created in `archives/` (3 files, 13 ko); custom absolute path created; second write to the same path refused ("existe déjà"); the zip lists `MANIFEST.txt`, `data/project.sqlite`, `sources/originals/SRC-…/venue.dxf` and `testzip()` is clean. Screenshots: project files `cablepath/e2e-2026-12-19-archive/`.
 - Windows, macOS: NOT RUN.

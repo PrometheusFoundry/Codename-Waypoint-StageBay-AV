@@ -134,10 +134,8 @@ impl ProjectStore {
             }
         };
         // Never replace a file that appeared meanwhile.
-        match std::fs::hard_link(&tmp_zip, &dest) {
-            Ok(()) => {
-                let _ = std::fs::remove_file(&tmp_zip);
-            }
+        match publish_new_file(&tmp_zip, &dest) {
+            Ok(()) => {}
             Err(e) => {
                 let _ = std::fs::remove_file(&tmp_zip);
                 return Err(if e.kind() == std::io::ErrorKind::AlreadyExists {
@@ -198,6 +196,21 @@ impl ProjectStore {
             bytes: std::fs::metadata(tmp_zip)?.len(),
         })
     }
+}
+
+/// Moves the finished file `tmp` to `dest` without ever replacing a file:
+/// `dest` is first claimed with `create_new` (fails with `AlreadyExists`),
+/// then `tmp` is renamed over that empty claim. No hard links are used, so
+/// it also works on exFAT/FAT USB drives and network shares that refuse
+/// them. On failure the claim is removed; `tmp` is left to the caller.
+pub fn publish_new_file(tmp: &Path, dest: &Path) -> std::io::Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dest)?;
+    std::fs::rename(tmp, dest).inspect_err(|_| {
+        let _ = std::fs::remove_file(dest);
+    })
 }
 
 /// Characters allowed in an archive name; anything else becomes `_`.

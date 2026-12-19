@@ -91,7 +91,7 @@ pub fn BackupsCard(
                         <span class="grow">
                             "Restaurer "<span class="mono">{file}</span>" dans un nouveau projet (le projet ouvert ne change pas) : "
                             <input type="text" class="mono" data-testid="backup-dest" spellcheck="false"
-                                placeholder="C:\\Projets\\Nom restaur\u{e9}.cablepath"
+                                placeholder="Chemin absolu du nouveau projet, se terminant par .cablepath"
                                 prop:value=move || dest.get()
                                 on:input=move |ev| dest.set(event_target_value(&ev)) />
                         </span>
@@ -112,7 +112,7 @@ pub fn BackupsCard(
             })}
             <div class="row" data-testid="archive-row">
                 <input type="text" class="mono grow" data-testid="archive-dest" spellcheck="false"
-                    placeholder="Archive .zip : dossier du projet (archives/) ou chemin absolu C:\\Livraison\\Nom.zip"
+                    placeholder="Archive .zip : vide = dossier archives/ du projet, ou chemin absolu d'un nouveau fichier .zip"
                     prop:value=move || archive_dest.get()
                     on:input=move |ev| archive_dest.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="archive-create"

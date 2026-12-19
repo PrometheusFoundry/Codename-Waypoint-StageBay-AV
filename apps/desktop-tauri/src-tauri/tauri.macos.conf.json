@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "category": "Productivity",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}

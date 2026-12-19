@@ -604,7 +604,7 @@ mod measurement;
 mod sources;
 mod validation;
 mod workspace;
-pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, verify_archive};
+pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, publish_new_file, verify_archive};
 pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,

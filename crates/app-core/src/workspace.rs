@@ -2295,7 +2295,8 @@ fn export_io(e: std::io::Error) -> AppError {
 }
 
 /// Write `bytes` to `dest` without ever replacing a file: a temporary file
-/// next to it is hard-linked to `dest` (fails if `dest` exists).
+/// next to it is published with `create_new` + rename (fails if `dest`
+/// exists; no hard links, so exFAT/FAT drives and shares work).
 fn write_new_file(dest: &Path, bytes: &[u8]) -> Result<(), AppError> {
     let dir = dest
         .parent()
@@ -2307,7 +2308,7 @@ fn write_new_file(dest: &Path, bytes: &[u8]) -> Result<(), AppError> {
             .unwrap_or_default()
     ));
     std::fs::write(&tmp, bytes).map_err(export_io)?;
-    let linked = std::fs::hard_link(&tmp, dest);
+    let linked = cablepath_project_store::publish_new_file(&tmp, dest);
     let _ = std::fs::remove_file(&tmp);
     linked.map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {

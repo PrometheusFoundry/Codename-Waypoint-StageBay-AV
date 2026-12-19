@@ -1,0 +1,88 @@
+# CablePath AV CI: format, lint, tests and an installer build on the three
+# desktop platforms. Reads the repository only; no secrets, no signing, no
+# publishing. Installers are attached to the run as short-lived, unsigned
+# artifacts for testing.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux system libraries for the Tauri shell
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --all -- --check
+      - name: Clippy (workspace)
+        run: cargo clippy --locked --workspace --all-targets --exclude cablepath-desktop-tauri -- -D warnings
+      - name: Clippy (UI for the desktop app, wasm32)
+        run: cargo clippy --locked -p cablepath-desktop-ui --target wasm32-unknown-unknown --no-default-features --features tauri -- -D warnings
+      - name: Tests
+        run: cargo test --locked --workspace --exclude cablepath-desktop-tauri
+
+  bundle:
+    name: installer (${{ matrix.os }})
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Build tools (cached)
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin
+          key: tools-v1-${{ runner.os }}-${{ runner.arch }}-trunk-wbg0.2.129-tauri2
+      - name: Install trunk, wasm-bindgen-cli 0.2.129 and tauri-cli 2
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked trunk
+          cargo install --locked wasm-bindgen-cli --version 0.2.129
+          cargo install --locked tauri-cli --version "^2"
+      - name: Build the installer (unsigned)
+        working-directory: apps/desktop-tauri/src-tauri
+        run: cargo tauri build --ci
+      - name: Keep the installers for testing (7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cablepath-av-${{ runner.os }}-unsigned
+          path: target/release/bundle/**/*
+          if-no-files-found: error
+          retention-days: 7

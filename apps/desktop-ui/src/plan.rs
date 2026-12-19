@@ -962,7 +962,7 @@ pub fn PlanToolbar(
             <label>
                 <span class="eyebrow">"Plan (.dxf)"</span>
                 <input type="text" class="mono" data-testid="dxf-path"
-                    placeholder="C:\\Plans\\Salle517.dxf"
+                    placeholder="Chemin absolu du fichier .dxf"
                     prop:value=move || path.get()
                     on:input=move |ev| path.set(event_target_value(&ev)) />
             </label>
