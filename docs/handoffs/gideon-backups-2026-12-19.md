@@ -17,7 +17,7 @@
 - Real window (create a backup, see it listed), Windows: NOT RUN.
 
 ## Decisions
-- Backup holds the database only. Originals stay where they were registered (rule: preserve originals; they are checksummed sources, not project data). Exports are regenerable.
+- Backup holds the database only. Linked originals stay where they were registered. CORRECTION (13b handoff): originals imported with the Copy policy live in `<project>/sources/originals/` and are NOT in the backup; restore (13b) carries them over. Exports are regenerable.
 - The app never deletes a backup. Retention is the operator's.
 
 ## Known issues
