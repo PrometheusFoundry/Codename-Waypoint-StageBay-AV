@@ -517,7 +517,7 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
     }
     objs.push(
         format!(
-            "<< /Title ({}) /Producer (CablePath AV) >>",
+            "<< /Title ({}) /Producer (StageBay) >>",
             escape(&meta.project_name)
         )
         .into_bytes(),

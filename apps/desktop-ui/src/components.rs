@@ -1,4 +1,4 @@
-//! CablePath AV Command Center (layout from Mubeen's "Waypoint Project
+//! StageBay Command Center (layout from Mubeen's "Waypoint Project
 //! Dashboard" mock-up): title bar, toolbar, left panel (cables, CAD layers),
 //! centre (route schematic, plan), right inspector (formula, physical/AV,
 //! rules & audit) and the bottom takeoff drawer.

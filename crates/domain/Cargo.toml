@@ -2,7 +2,7 @@
 name = "cablepath-domain"
 version = "0.2.0"
 edition = "2024"
-description = "Pure, deterministic cable-length calculation core for CablePath AV"
+description = "Pure, deterministic cable-length calculation core for StageBay"
 publish = false
 
 [dependencies]

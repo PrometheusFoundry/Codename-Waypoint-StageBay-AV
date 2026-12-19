@@ -47,7 +47,7 @@ Source of truth: `docs/cablepath-av-claude-code-starter-brief.md`, then
 
 ## Orchestration and governance
 The user's Universal Claude Code Foundation (v2, 2026-10-24) is the baseline.
-This section specializes it for CablePath AV and does not repeat it.
+This section specializes it for StageBay and does not repeat it.
 
 - **GIDEON** is the lead orchestrator: this main session on Claude Opus 5.5
   (`claude-opus-5-5`, pinned in `.claude/settings.json`). If another model

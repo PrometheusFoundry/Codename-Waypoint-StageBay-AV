@@ -1,4 +1,4 @@
-# CablePath AV — Claude Code Starter Brief
+# StageBay — Claude Code Starter Brief
 
 ## How to use this brief
 
@@ -6,7 +6,7 @@ Give this file to Claude Code as the project brief. Also give it the detailed im
 
 ## Project identity
 
-- **Name:** CablePath AV
+- **Name:** StageBay
 - **Purpose:** Local-first application for producing traceable AV cable route takeoffs and cable lists from drawings, pull sheets, and explicit routing rules.
 - **Users:** AV system designers, production/technical staff, and the person who reviews/approves a cable takeoff.
 - **Primary outcome:** A reviewed, editable cable list and drawing-based route takeoff, exportable to CSV, XLSX, and PDF.
@@ -175,8 +175,8 @@ Required handoff fields:
 ## First prompt for Claude Code
 
 ```text
-We are starting CablePath AV, a local-first AV cable route takeoff application.
-Read the supplied CablePath AV Claude Code Starter Brief and the companion
+We are starting StageBay, a local-first AV cable route takeoff application.
+Read the supplied StageBay Claude Code Starter Brief and the companion
 implementation plan in full before acting. Treat their product requirements as
 the source of truth. Begin with the First milestone: discover before building.
 

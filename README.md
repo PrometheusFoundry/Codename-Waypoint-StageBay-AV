@@ -2,9 +2,11 @@
 
 **English** · [Français](docs/readme/README.fr.md)
 
-# 🎛️ CablePath AV
+# 🎛️ StageBay
 
 ### *Every metre of cable, explained.*
+
+> StageBay is the one-stop shop for AV technicians. **CablePath** is its cable takeoff module. Renamed from "CablePath AV" on 2026-12-19; crate names, the app identifier and file formats are unchanged.
 
 **Turn AV drawings and pull sheets into a cable takeoff you can actually defend:<br>
 measured routes on the drawing, a clean cable list for the crew, and a receipt for every length.**
@@ -49,7 +51,7 @@ Picture load-in day. Ballroom, three rooms, forty speaker drops, a rack in the b
 Somebody asks: *"Why is this run 30 metres and not 25?"*
 
 The usual answer is a shrug, a spreadsheet nobody else understands, and a tech's gut.
-**CablePath AV's answer is a breakdown:**
+**StageBay's answer is a breakdown:**
 
 > The route is **18.4 m** measured off the drawing, plus a **6 m** vertical rise and **1.5 m** of
 > approved slack. That's **25.9 m** required, so we pull a **30 m** stock cable from catalogue
@@ -359,7 +361,7 @@ CablePath-AV/
 
 ## 🤖 How it's built
 
-CablePath AV is built with an AI-assisted crew, under a strict contract:
+StageBay is built with an AI-assisted crew, under a strict contract:
 
 - **GIDEON** (lead orchestrator) plans, verifies and integrates.
 - **FORGE** implements against golden tests GIDEON writes first.
@@ -424,6 +426,6 @@ so we don't claim Windows support for them, and we don't claim Mac support at al
 
 **🎚️ Measure twice. Pull once. Explain everything.**
 
-<sub>CablePath AV · codename <i>Waypoint</i> · made in Montréal 🍁</sub>
+<sub>StageBay · ex-CablePath AV · codename <i>Waypoint</i> · made in Montréal 🍁</sub>
 
 </div>

@@ -309,7 +309,7 @@ fn sidebar(
         <aside class="sidebar" aria-label="Menu lat\u{e9}ral">
             <div class="sb-brand">
                 <span class="logo" aria-hidden="true">{icons::brand()}</span>
-                <div class="sb-title"><h1>"CablePath AV"</h1><span class="muted small">"Waypoint"</span></div>
+                <div class="sb-title"><h1>"StageBay"</h1><span class="muted small">"CablePath"</span></div>
                 <button type="button" class="sb-toggle" data-testid="sidebar-toggle" aria-keyshortcuts="["
                     aria-expanded=move || (!collapsed.get()).to_string()
                     aria-label=move || if collapsed.get() { "D\u{e9}velopper le menu" } else { "R\u{e9}duire le menu" }

@@ -2,7 +2,7 @@
 name = "cablepath-desktop-tauri"
 version = "0.1.0"
 edition = "2024"
-description = "Tauri 2 desktop shell for CablePath AV: thin commands over cablepath-app-core"
+description = "Tauri 2 desktop shell for StageBay: thin commands over cablepath-app-core"
 publish = false
 
 [lib]

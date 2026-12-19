@@ -49,7 +49,7 @@ pub struct Command {
     pub keywords: &'static str,
 }
 
-const NOT_BUILT: &str = "Pas encore disponible dans CablePath AV.";
+const NOT_BUILT: &str = "Pas encore disponible dans StageBay.";
 
 const CATALOG: &[Command] = &[
     Command {
