@@ -484,6 +484,31 @@ mod tauri_ipc {
         )
     }
 
+    /// Saves a backup of the open project, then returns every backup.
+    pub async fn ws_create_backup() -> Result<Vec<cablepath_app_dto::BackupDto>, String> {
+        let json = invoke_json("ws_create_backup", serde_json::json!({})).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    /// Restores a backup as a new project folder; the open project is
+    /// unchanged.
+    pub async fn ws_restore_backup(
+        file_name: &str,
+        dest: &str,
+    ) -> Result<cablepath_app_dto::RestoreDto, String> {
+        let json = invoke_json(
+            "ws_restore_backup",
+            serde_json::json!({ "fileName": file_name, "dest": dest }),
+        )
+        .await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_list_backups() -> Result<Vec<cablepath_app_dto::BackupDto>, String> {
+        let json = invoke_json("ws_list_backups", serde_json::json!({})).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
     /// The saved shortcuts text of this computer, `None` before any change.
     pub async fn load_shortcuts() -> Result<Option<String>, String> {
         let out = tauri_invoke("load_shortcuts", js_sys::Object::new().into())
@@ -515,6 +540,7 @@ pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
     load_shortcuts, plan_command, preview_inventory, project_command, project_snapshot,
     save_shortcuts, today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet,
-    ws_close, ws_command, ws_export, ws_export_library, ws_export_selection, ws_preview_inventory,
-    ws_preview_library, ws_preview_pullsheet, ws_state,
+    ws_close, ws_command, ws_create_backup, ws_export, ws_export_library, ws_export_selection,
+    ws_list_backups, ws_preview_inventory, ws_preview_library, ws_preview_pullsheet,
+    ws_restore_backup, ws_state,
 };

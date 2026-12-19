@@ -363,7 +363,12 @@ fn ws_preview_library(
 
 #[tauri::command]
 fn ws_apply_library(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    with_ws(&ws, |w| w.apply_library())
+    // A safe copy first (spec §13): if it cannot be saved, nothing changes.
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.apply_library()
+    })
 }
 
 #[tauri::command]
@@ -386,6 +391,39 @@ fn ws_export_library(
     with_ws(&ws, |w| {
         w.export_library(dest.as_deref().map(Path::new), &at)
     })
+}
+
+/// Saves a consistent copy of the open project in its `backups/` folder.
+#[tauri::command]
+fn ws_create_backup(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::BackupDto>, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.list_backups()
+    })
+}
+
+/// Restores a backup of the open project as a NEW project folder. The open
+/// project is not changed and is not switched.
+#[tauri::command]
+fn ws_restore_backup(
+    file_name: String,
+    dest: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::RestoreDto, AppError> {
+    with_ws(&ws, |w| {
+        w.restore_backup(file_name.trim(), Path::new(dest.trim()))
+    })
+}
+
+/// The open project's backups, each checked read-only.
+#[tauri::command]
+fn ws_list_backups(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::BackupDto>, AppError> {
+    with_ws(&ws, |w| w.list_backups())
 }
 
 #[tauri::command]
@@ -669,7 +707,12 @@ fn ws_preview_pullsheet(
 
 #[tauri::command]
 fn ws_apply_pullsheet(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    with_ws(&ws, |w| w.apply_pullsheet())
+    // A safe copy first (spec §13): if it cannot be saved, nothing changes.
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.apply_pullsheet()
+    })
 }
 
 #[tauri::command]
@@ -788,6 +831,9 @@ pub fn run() {
             ws_preview_pullsheet,
             ws_apply_pullsheet,
             ws_cancel_pullsheet,
+            ws_create_backup,
+            ws_list_backups,
+            ws_restore_backup,
             load_shortcuts,
             save_shortcuts
         ])

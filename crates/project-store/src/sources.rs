@@ -339,6 +339,19 @@ impl ProjectStore {
         rows.into_iter().map(finish).collect()
     }
 
+    /// How many stored copies of originals are missing or no longer match
+    /// their SHA-256 (linked originals are outside the project and not
+    /// counted).
+    pub fn bad_stored_copies(&self) -> Result<u32, StoreError> {
+        let mut n = 0;
+        for s in self.sources()? {
+            if s.stored_path.is_some() && self.verify_source(&s.id)? != SourceCheck::Matches {
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
+
     /// Re-hash the stored copy (or the linked original) against the record.
     pub fn verify_source(&self, id: &str) -> Result<SourceCheck, StoreError> {
         let source = self
