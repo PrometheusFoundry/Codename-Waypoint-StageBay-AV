@@ -982,7 +982,7 @@ pub fn TakeoffPanel(
                 <label class="search">
                     {icons::search()}
                     <input type="search" class="mono" node_ref=search_ref aria-label="Rechercher un c\u{e2}ble"
-                        placeholder="ID, De, \u{c0} ou libell\u{e9} (Ctrl+K)"
+                        placeholder="ID, De, \u{c0} ou libell\u{e9}"
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>

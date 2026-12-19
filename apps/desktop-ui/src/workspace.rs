@@ -4,6 +4,8 @@
 
 use crate::canvas;
 use crate::icons;
+use crate::keymap::Action;
+use crate::palette::CommandId;
 use crate::workspace_state::{Section, Selection, Tool, Workspace};
 use cablepath_app_dto::PlanDto;
 use leptos::prelude::*;
@@ -108,6 +110,23 @@ pub(crate) fn typing_in_field(ev: &leptos::web_sys::KeyboardEvent) -> bool {
     })
 }
 
+/// Tooltip with the action's current key (`Sélection (V)`), from the keymap.
+fn keyed_title(ws: Workspace, label: &'static str, action: Action) -> impl Fn() -> String {
+    move || match ws.keymap.with(|km| km.labels(action)) {
+        k if k.is_empty() => label.to_string(),
+        k => format!("{label} ({k})"),
+    }
+}
+
+/// `aria-keyshortcuts` value for the action's first key.
+fn aria_keys(ws: Workspace, action: Action) -> impl Fn() -> String {
+    move || {
+        ws.keymap
+            .with(|km| km.chords(action).first().map(|c| c.to_text()))
+            .unwrap_or_default()
+    }
+}
+
 /// Ribbon button: icon over a short label (40x52 in CSS).
 #[allow(clippy::too_many_arguments)]
 fn tool_button(
@@ -116,13 +135,13 @@ fn tool_button(
     tool: Tool,
     label: &'static str,
     short: &'static str,
-    key: &'static str,
+    action: Action,
     testid: &'static str,
     icon: AnyView,
 ) -> impl IntoView {
     view! {
         <button type="button" class="tool" data-testid=testid aria-label=label
-            title=format!("{label} ({key})") aria-keyshortcuts=key
+            title=keyed_title(ws, label, action) aria-keyshortcuts=aria_keys(ws, action)
             aria-pressed=move || (ws.tool.get() == tool).to_string()
             on:click=move |_| set_tool(ws, picks, tool)>
             {icon}
@@ -132,16 +151,18 @@ fn tool_button(
 }
 
 fn action_button(
+    ws: Workspace,
     label: &'static str,
     short: &'static str,
-    key: &'static str,
+    action: Action,
     testid: &'static str,
     icon: AnyView,
     on_click: impl Fn() + 'static,
 ) -> impl IntoView {
     view! {
         <button type="button" class="tool" data-testid=testid aria-label=label
-            title=format!("{label} ({key})") aria-keyshortcuts=key on:click=move |_| on_click()>
+            title=keyed_title(ws, label, action) aria-keyshortcuts=aria_keys(ws, action)
+            on:click=move |_| on_click()>
             {icon}
             <span class="tl">{short}</span>
         </button>
@@ -219,6 +240,14 @@ pub fn WorkspaceTools(
         vb.set(Some(canvas::zoom_about(fit, cur, canvas::centre(cur), f)));
     };
     let reset_view = move || vb.set(None);
+    // "Ajuster au dessin" from the command palette.
+    #[cfg(target_arch = "wasm32")]
+    Effect::new(move |_| {
+        if ws.fit_request.get() {
+            vb.set(None);
+            ws.fit_request.set(false);
+        }
+    });
     let routing = move || ws.tool.get() == Tool::Route;
     let count = move || picks.with(Vec::len);
     let layers_open = RwSignal::new(false);
@@ -248,39 +277,79 @@ pub fn WorkspaceTools(
         use leptos::wasm_bindgen::JsCast;
         use leptos::web_sys::{Element, HtmlElement};
         let key_handle = window_event_listener(leptos::ev::keydown, move |ev| {
-            if ev.ctrl_key() || ev.meta_key() || ev.alt_key() || typing_in_field(&ev) {
+            use crate::keymap::{Chord, Scope, dispatch};
+            if ws.key_capture.get_untracked() || ws.palette_open.get_untracked() {
+                return;
+            }
+            // Escape below reads `default_prevented` itself; any other key
+            // already used elsewhere (a shortcut being recorded) is skipped.
+            if ev.default_prevented() && ev.key() != "Escape" {
                 return;
             }
             if section.is_some_and(|s| s.get_untracked() != Section::Drawings) {
                 return;
             }
+            let typing = typing_in_field(&ev);
+            let ctrl = ev.ctrl_key() || ev.meta_key();
+            let plain = !ctrl && !ev.alt_key();
             let on_button = ev
                 .target()
                 .and_then(|t| t.dyn_into::<HtmlElement>().ok())
                 .is_some_and(|el| el.tag_name() == "BUTTON");
             let routing_now = ws.tool.get_untracked() == Tool::Route;
-            match ev.key().as_str() {
-                "v" | "V" => set_tool(ws, picks, Tool::Select),
-                "h" | "H" => set_tool(ws, picks, Tool::Pan),
-                "r" | "R" => set_tool(ws, picks, Tool::Route),
-                "e" | "E" if calibrate.is_some() => set_tool(ws, picks, Tool::Calibrate),
-                "+" | "=" => zoom_by(canvas::ZOOM_STEP),
-                "-" | "_" => zoom_by(1.0 / canvas::ZOOM_STEP),
-                "f" | "F" => reset_view(),
-                "Backspace" if routing_now => remove_before_cursor(ws, picks),
-                "Enter" if routing_now && !on_button => finish(),
-                "Escape" => {
-                    if ev.default_prevented() || ws.view_open.get_untracked() {
-                        // Escape closes the "Vue" menu only.
-                        ws.view_open.set(false);
-                    } else if layers_open.get_untracked() {
-                        layers_open.set(false);
-                    } else if routing_now || ws.tool.get_untracked() == Tool::Calibrate {
-                        set_tool(ws, picks, Tool::Select);
-                    } else {
-                        ws.selection.set(Selection::None);
+            // Fixed keys: never rebindable (see `keymap`).
+            if plain && !typing {
+                let handled = match ev.key().as_str() {
+                    "Backspace" if routing_now => {
+                        remove_before_cursor(ws, picks);
+                        true
                     }
+                    "Enter" if routing_now && !on_button => {
+                        finish();
+                        true
+                    }
+                    "Escape" => {
+                        if ev.default_prevented() || ws.view_open.get_untracked() {
+                            // Escape closes the "Vue" menu only.
+                            ws.view_open.set(false);
+                        } else if layers_open.get_untracked() {
+                            layers_open.set(false);
+                        } else if routing_now || ws.tool.get_untracked() == Tool::Calibrate {
+                            set_tool(ws, picks, Tool::Select);
+                        } else {
+                            ws.selection.set(Selection::None);
+                        }
+                        true
+                    }
+                    _ => false,
+                };
+                if handled {
+                    ev.prevent_default();
+                    return;
                 }
+            }
+            // Rebindable plan keys, from the keymap.
+            let Some(chord) = Chord::from_event(&ev.key(), ctrl, ev.alt_key(), ev.shift_key())
+            else {
+                return;
+            };
+            let Some(action) = ws
+                .keymap
+                .with_untracked(|km| dispatch(km, &chord, typing, true, false))
+                .filter(|a| a.scope() == Scope::Plan)
+            else {
+                return;
+            };
+            match action {
+                Action::Select => set_tool(ws, picks, Tool::Select),
+                Action::Pan => set_tool(ws, picks, Tool::Pan),
+                Action::ZoomIn => zoom_by(canvas::ZOOM_STEP),
+                Action::ZoomOut => zoom_by(1.0 / canvas::ZOOM_STEP),
+                Action::Command(CommandId::NewRoute) => set_tool(ws, picks, Tool::Route),
+                Action::Command(CommandId::Calibrate) if calibrate.is_some() => {
+                    set_tool(ws, picks, Tool::Calibrate)
+                }
+                Action::Command(CommandId::FitDrawing) => reset_view(),
                 _ => return,
             }
             ev.prevent_default();
@@ -313,11 +382,11 @@ pub fn WorkspaceTools(
     };
     view! {
         <div class="tools" role="group" aria-label="Outils">
-            {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", "V", "tool-select", icons::select().into_any())}
-            {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", "H", "tool-pan", icons::pan().into_any())}
+            {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", Action::Select, "tool-select", icons::select().into_any())}
+            {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", Action::Pan, "tool-pan", icons::pan().into_any())}
             {concept_button("Mesure", "Mesure", "tool-measure", icons::ruler().into_any())}
             {match calibrate {
-                Some(_) => tool_button(ws, picks, Tool::Calibrate, "\u{c9}talonner le dessin", "\u{c9}talonner", "E", "tool-calibrate", icons::ruler().into_any()).into_any(),
+                Some(_) => tool_button(ws, picks, Tool::Calibrate, "\u{c9}talonner le dessin", "\u{c9}talonner", Action::Command(CommandId::Calibrate), "tool-calibrate", icons::ruler().into_any()).into_any(),
                 None => view! {
                     <button type="button" class="tool" data-testid="tool-calibrate" disabled
                         aria-label="\u{c9}talonner le dessin"
@@ -327,7 +396,8 @@ pub fn WorkspaceTools(
                 }.into_any(),
             }}
             <button type="button" class="tool" data-testid="start-trace" aria-label="Tracer un parcours"
-                title="Tracer un parcours (R)" aria-keyshortcuts="R"
+                title=keyed_title(ws, "Tracer un parcours", Action::Command(CommandId::NewRoute))
+                aria-keyshortcuts=aria_keys(ws, Action::Command(CommandId::NewRoute))
                 aria-pressed=move || routing().to_string()
                 on:click=move |_| set_tool(ws, picks, Tool::Route)>
                 {icons::route()}
@@ -336,9 +406,9 @@ pub fn WorkspaceTools(
             {concept_button("C\u{e2}ble (type de c\u{e2}ble, M1.4)", "C\u{e2}ble", "tool-cable", icons::cable().into_any())}
             {concept_button("Annotation", "Annoter", "tool-annotate", icons::annotate().into_any())}
             <span class="tool-sep" aria-hidden="true"></span>
-            {action_button("Zoom +", "Zoom +", "+", "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
-            {action_button("Zoom \u{2212}", "Zoom \u{2212}", "-", "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
-            {action_button("Ajuster au dessin", "Ajuster", "F", "zoom-fit", icons::fit().into_any(), reset_view)}
+            {action_button(ws, "Zoom +", "Zoom +", Action::ZoomIn, "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
+            {action_button(ws, "Zoom \u{2212}", "Zoom \u{2212}", Action::ZoomOut, "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
+            {action_button(ws, "Ajuster au dessin", "Ajuster", Action::Command(CommandId::FitDrawing), "zoom-fit", icons::fit().into_any(), reset_view)}
             <span class="tool-sep" aria-hidden="true"></span>
             <div class="pop-wrap">
                 <button type="button" class="tool" data-testid="layers-toggle" aria-label="Calques"

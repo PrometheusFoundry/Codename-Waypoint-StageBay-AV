@@ -15,6 +15,7 @@
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::MeasurementSettingsDto;
+use cablepath_app_dto::{BackupDto, RestoreDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
     SheetEditDto, SheetLineDto, SheetLinkDto,
@@ -1633,6 +1634,61 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Saves a consistent copy of the project in `<project>/backups/`
+    /// (never replaced, never deleted by the app) and checks it read-only.
+    pub fn create_backup(&self, generated_at: &str) -> Result<BackupDto, AppError> {
+        let info = self
+            .store
+            .create_backup(&self.name(), &stamp_dash(generated_at))
+            .map_err(store_err)?;
+        Ok(backup_dto(info))
+    }
+
+    /// The project's backups, each checked read-only.
+    pub fn list_backups(&self) -> Result<Vec<BackupDto>, AppError> {
+        Ok(self
+            .store
+            .list_backups()
+            .map_err(store_err)?
+            .into_iter()
+            .map(backup_dto)
+            .collect())
+    }
+
+    /// Restores one of this project's backups (by file name) as a NEW
+    /// project folder `dest` (`<name>.cablepath`, absolute, must not exist).
+    /// The open project and the backup are never changed.
+    pub fn restore_backup(&self, file_name: &str, dest: &Path) -> Result<RestoreDto, AppError> {
+        crate::check_project_path(dest)?;
+        let plain = !file_name.is_empty()
+            && !file_name.contains(['/', '\\'])
+            && file_name != "."
+            && file_name != "..";
+        let listed = self.store.list_backups().map_err(store_err)?;
+        let Some(info) = listed.iter().find(|i| plain && i.file_name == file_name) else {
+            return Err(AppError::Store(format!(
+                "sauvegarde introuvable : {file_name}"
+            )));
+        };
+        let same = |a: &Path, b: &Path| {
+            std::fs::canonicalize(a)
+                .ok()
+                .zip(std::fs::canonicalize(b).ok())
+                .is_some_and(|(x, y)| x == y)
+        };
+        if same(dest, &self.dir) {
+            return Err(AppError::Store(
+                "la restauration ne remplace jamais le projet ouvert : choisissez un nouveau dossier".into(),
+            ));
+        }
+        let rep = cablepath_project_store::restore_backup(&info.path, dest).map_err(store_err)?;
+        Ok(RestoreDto {
+            path: rep.dest.to_string_lossy().into_owned(),
+            copied_files: rep.copied_files,
+            bad_copies: rep.bad_copies,
+        })
+    }
+
     pub fn set_route_cable_type(
         &mut self,
         route_id: &str,
@@ -2234,6 +2290,27 @@ impl ProjectWorkspace {
 }
 
 /// `generated_at` as digits only (`YYYYMMDDhhmmss`).
+/// `YYYYMMDD-HHMMSS` from an ISO UTC time (sortable, safe in a file name).
+fn stamp_dash(generated_at: &str) -> String {
+    let d = stamp(generated_at);
+    if d.len() >= 14 {
+        format!("{}-{}", &d[..8], &d[8..14])
+    } else {
+        d
+    }
+}
+
+fn backup_dto(i: cablepath_project_store::BackupInfo) -> BackupDto {
+    BackupDto {
+        file_name: i.file_name,
+        path: i.path.to_string_lossy().into_owned(),
+        bytes: i.bytes,
+        schema_version: i.schema_version,
+        ok: i.ok,
+        problem: i.problem,
+    }
+}
+
 fn stamp(generated_at: &str) -> String {
     generated_at
         .chars()

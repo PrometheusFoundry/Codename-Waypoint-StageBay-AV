@@ -363,7 +363,12 @@ fn ws_preview_library(
 
 #[tauri::command]
 fn ws_apply_library(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    with_ws(&ws, |w| w.apply_library())
+    // A safe copy first (spec §13): if it cannot be saved, nothing changes.
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.apply_library()
+    })
 }
 
 #[tauri::command]
@@ -386,6 +391,39 @@ fn ws_export_library(
     with_ws(&ws, |w| {
         w.export_library(dest.as_deref().map(Path::new), &at)
     })
+}
+
+/// Saves a consistent copy of the open project in its `backups/` folder.
+#[tauri::command]
+fn ws_create_backup(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::BackupDto>, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.list_backups()
+    })
+}
+
+/// Restores a backup of the open project as a NEW project folder. The open
+/// project is not changed and is not switched.
+#[tauri::command]
+fn ws_restore_backup(
+    file_name: String,
+    dest: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::RestoreDto, AppError> {
+    with_ws(&ws, |w| {
+        w.restore_backup(file_name.trim(), Path::new(dest.trim()))
+    })
+}
+
+/// The open project's backups, each checked read-only.
+#[tauri::command]
+fn ws_list_backups(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::BackupDto>, AppError> {
+    with_ws(&ws, |w| w.list_backups())
 }
 
 #[tauri::command]
@@ -676,7 +714,12 @@ fn ws_preview_pullsheet(
 
 #[tauri::command]
 fn ws_apply_pullsheet(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    with_ws(&ws, |w| w.apply_pullsheet())
+    // A safe copy first (spec §13): if it cannot be saved, nothing changes.
+    let at = utc_now()?;
+    with_ws(&ws, |w| {
+        w.create_backup(&at)?;
+        w.apply_pullsheet()
+    })
 }
 
 #[tauri::command]
@@ -685,6 +728,32 @@ fn ws_cancel_pullsheet(ws: State<'_, Workspace>) -> Result<(), AppError> {
         w.cancel_pullsheet();
         Ok(())
     })
+}
+
+/// The keyboard shortcuts file of this computer (an operator preference,
+/// never project data): `<app config dir>/shortcuts.txt`.
+fn shortcuts_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    use tauri::Manager;
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("shortcuts.txt"))
+        .map_err(|e| {
+            AppError::Prefs(format!(
+                "dossier de pr\u{e9}f\u{e9}rences introuvable ; d\u{e9}tail : {e}"
+            ))
+        })
+}
+
+/// The saved shortcuts text, or `None` before the first change.
+#[tauri::command]
+fn load_shortcuts(app: tauri::AppHandle) -> Result<Option<String>, AppError> {
+    cablepath_app_core::prefs::load_text(&shortcuts_path(&app)?)
+}
+
+/// Saves the shortcuts text (the UI's keymap format, size-capped).
+#[tauri::command]
+fn save_shortcuts(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
+    cablepath_app_core::prefs::save_text(&shortcuts_path(&app)?, &text)
 }
 
 pub fn run() {
@@ -769,7 +838,12 @@ pub fn run() {
             ws_trace_planned,
             ws_preview_pullsheet,
             ws_apply_pullsheet,
-            ws_cancel_pullsheet
+            ws_cancel_pullsheet,
+            ws_create_backup,
+            ws_list_backups,
+            ws_restore_backup,
+            load_shortcuts,
+            save_shortcuts
         ])
         .run(tauri::generate_context!())
         .expect("error while running the CablePath AV desktop shell");
