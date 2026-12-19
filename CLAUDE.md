@@ -79,6 +79,6 @@ This section specializes it for StageBay and does not repeat it.
   Never send client drawings or data; log each call in the model registry.
 - **GitHub:** allowed since 2026-10-25 (the earlier no-GitHub decision was
   lifted by the user). Remote:
-  https://github.com/ahmedibnmubeen-ops/stagebay (renamed 2026-12-19; the old URL redirects).
+  https://github.com/ahmedibnmubeen-ops/Codename-Waypoint---StageBay-AV (renamed 2026-12-19; the old URL redirects).
   Work on branches and open draft PRs; never force-push. The PC working copy
   is `C:\Users\m.ahmed\StageBay` (the old path `CablePath-AV` is a junction to it). Real client files never go in git.
