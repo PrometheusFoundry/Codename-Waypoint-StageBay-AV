@@ -764,6 +764,39 @@ pub struct WorkspaceStateDto {
     /// Every warning acceptance and withdrawal, oldest first (append-only).
     #[serde(default)]
     pub validation_history: Vec<ValidationHistoryDto>,
+    /// Devices, links and length limits of the signal flow.
+    #[serde(default)]
+    pub signal_flow: SignalFlowDto,
+}
+
+/// A device of the signal flow.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalDeviceDto {
+    pub id: String,
+    pub name: String,
+}
+
+/// One cable run between two devices. `cable_id` is the route id of the cable.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalLinkDto {
+    pub cable_id: String,
+    pub from: String,
+    pub to: String,
+    pub signal: String,
+}
+
+/// Maximum cable length for a signal type, in µm. Entered by the user.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalLimitDto {
+    pub signal: String,
+    pub max_um: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalFlowDto {
+    pub devices: Vec<SignalDeviceDto>,
+    pub links: Vec<SignalLinkDto>,
+    pub limits: Vec<SignalLimitDto>,
 }
 
 /// One product of a pull list line.

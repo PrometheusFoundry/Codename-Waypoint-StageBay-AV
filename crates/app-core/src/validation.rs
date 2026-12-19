@@ -38,6 +38,10 @@ pub mod codes {
     pub const SHEET_EDIT_STALE: &str = "SHEET_EDIT_STALE";
     pub const PROJECT_FILE: &str = "PROJECT_FILE";
     pub const CALCULATION: &str = "CALCULATION";
+    pub const SIGNAL_OVER_LIMIT: &str = "SIGNAL_OVER_LIMIT";
+    pub const SIGNAL_UNMEASURED: &str = "SIGNAL_UNMEASURED";
+    pub const SIGNAL_NO_LIMIT: &str = "SIGNAL_NO_LIMIT";
+    pub const SIGNAL_DEVICE_UNKNOWN: &str = "SIGNAL_DEVICE_UNKNOWN";
 }
 
 fn issue(
@@ -83,6 +87,91 @@ fn rank(s: SeverityDto) -> u8 {
         SeverityDto::Warning => 1,
         SeverityDto::Info => 2,
     }
+}
+
+/// Metres with millimetre digits from integer µm (display only).
+fn metres(um: i64) -> String {
+    format!("{}.{:03} m", um / 1_000_000, (um % 1_000_000) / 1_000)
+}
+
+/// Signal flow findings: links against the limits the user entered. Lengths
+/// come from resolved, traced cables only; any other cable is "unmeasured".
+fn signal_issues(st: &WorkspaceStateDto) -> Vec<ValidationIssueDto> {
+    use cablepath_signalflow::{Device, Finding, Link};
+    use std::collections::BTreeMap;
+    let f = &st.signal_flow;
+    let devices: Vec<Device> = f
+        .devices
+        .iter()
+        .map(|d| Device {
+            id: d.id.clone(),
+            name: d.name.clone(),
+        })
+        .collect();
+    let links: Vec<Link> = f
+        .links
+        .iter()
+        .map(|l| Link {
+            cable_id: l.cable_id.clone(),
+            from: l.from.clone(),
+            to: l.to.clone(),
+            signal: l.signal.clone(),
+        })
+        .collect();
+    let lengths: BTreeMap<String, i64> = st
+        .cable_list
+        .routes
+        .iter()
+        .zip(&st.cable_list.results)
+        .filter(|(r, res)| r.traced && res.resolved)
+        .filter_map(|(r, res)| res.required_length_um.map(|l| (r.route_id.clone(), l)))
+        .collect();
+    let limits: BTreeMap<String, i64> = f
+        .limits
+        .iter()
+        .map(|l| (l.signal.clone(), l.max_um))
+        .collect();
+    cablepath_signalflow::check(&devices, &links, &lengths, &limits)
+        .into_iter()
+        .map(|x| match x {
+            Finding::OverLimit { cable_id, length_um, max_um } => issue(
+                SeverityDto::Error,
+                codes::SIGNAL_OVER_LIMIT,
+                "cable",
+                Some(&cable_id),
+                format!("{cable_id} : {} d\u{e9}passe la limite du signal ({}).", metres(length_um), metres(max_um)),
+                "Raccourcissez le parcours, changez de support de signal ou corrigez la limite.",
+                fix::OPEN_ROUTE,
+            ),
+            Finding::Unmeasured { cable_id } => issue(
+                SeverityDto::Info,
+                codes::SIGNAL_UNMEASURED,
+                "cable",
+                Some(&cable_id),
+                format!("{cable_id} : pas de longueur mesur\u{e9}e, limite du signal non v\u{e9}rifi\u{e9}e."),
+                "Tracez ce c\u{e2}ble sur le plan.",
+                fix::OPEN_TAKEOFF,
+            ),
+            Finding::NoLimit { cable_id, signal } => issue(
+                SeverityDto::Info,
+                codes::SIGNAL_NO_LIMIT,
+                "cable",
+                Some(&cable_id),
+                format!("{cable_id} : aucune limite saisie pour le signal {signal}, rien n'est v\u{e9}rifi\u{e9}."),
+                "Saisissez la limite de ce signal (fiche du fabricant).",
+                fix::NONE,
+            ),
+            Finding::UnknownDevice { cable_id, device } => issue(
+                SeverityDto::Error,
+                codes::SIGNAL_DEVICE_UNKNOWN,
+                "cable",
+                Some(&cable_id),
+                format!("{cable_id} : l'appareil {device} n'existe pas dans le flux de signal."),
+                "Ajoutez l'appareil ou corrigez la liaison.",
+                fix::NONE,
+            ),
+        })
+        .collect()
 }
 
 /// Every issue of the project, errors first, then warnings, then
@@ -417,6 +506,10 @@ pub fn validate(st: &WorkspaceStateDto) -> Vec<ValidationIssueDto> {
             fix::NONE,
         );
         i.id = format!("{}:{n}", codes::PROJECT_FILE);
+        push(&mut out, i);
+    }
+
+    for i in signal_issues(st) {
         push(&mut out, i);
     }
 

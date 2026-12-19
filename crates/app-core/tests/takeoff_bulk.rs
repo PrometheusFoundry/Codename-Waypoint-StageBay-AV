@@ -251,3 +251,68 @@ fn labels_are_written_as_a_pdf_for_all_or_the_selection() {
         n
     );
 }
+
+#[test]
+fn signal_flow_findings_use_measured_lengths_and_entered_limits() {
+    use cablepath_app_dto::{SignalDeviceDto, SignalFlowDto, SignalLimitDto, SignalLinkDto};
+    let root = tmp("signal");
+    let (_project, mut ws) = build(&root);
+    let st = ws.set_cable_type_many(&ids(&["C-001"]), Some("xlr3")).unwrap();
+    let traced: Vec<(String, i64)> = st
+        .cable_list
+        .routes
+        .iter()
+        .zip(&st.cable_list.results)
+        .filter(|(r, res)| r.traced && res.resolved)
+        .filter_map(|(r, res)| res.required_length_um.map(|l| (r.route_id.clone(), l)))
+        .collect();
+    assert!(!traced.is_empty(), "fixture has measured cables");
+    let (id, len) = traced[0].clone();
+    let dev = |i: &str| SignalDeviceDto {
+        id: i.into(),
+        name: i.into(),
+    };
+    let link = |c: &str, to: &str| SignalLinkDto {
+        cable_id: c.into(),
+        from: "a".into(),
+        to: to.into(),
+        signal: "X".into(),
+    };
+    let flow = SignalFlowDto {
+        devices: vec![dev("a"), dev("b")],
+        links: vec![link(&id, "b"), link("SHEET-9", "b"), link(&id, "ghost")],
+        limits: vec![SignalLimitDto {
+            signal: "X".into(),
+            max_um: len - 1,
+        }],
+    };
+    // the duplicate cable id is refused whole and nothing is kept
+    assert!(ws.set_signal_flow(&flow).is_err());
+    assert!(ws.state().unwrap().signal_flow.links.is_empty());
+    let flow = SignalFlowDto {
+        links: vec![link(&id, "b"), link("SHEET-9", "b")],
+        ..flow
+    };
+    let st = ws.set_signal_flow(&flow).unwrap();
+    let codes: Vec<&str> = st.validation.iter().map(|i| i.code.as_str()).collect();
+    assert!(codes.contains(&"SIGNAL_OVER_LIMIT"), "{codes:?}");
+    assert!(
+        codes.contains(&"SIGNAL_UNMEASURED"),
+        "untraced sheet line is never guessed: {codes:?}"
+    );
+    // raise the limit to exactly the length: no over-limit finding
+    let ok = SignalFlowDto {
+        limits: vec![SignalLimitDto {
+            signal: "X".into(),
+            max_um: len,
+        }],
+        ..flow
+    };
+    let st = ws.set_signal_flow(&ok).unwrap();
+    assert!(!st.validation.iter().any(|i| i.code == "SIGNAL_OVER_LIMIT"));
+    // reopening keeps it
+    drop(ws);
+    let ws = ProjectWorkspace::open(&_project).unwrap();
+    assert_eq!(ws.state().unwrap().signal_flow, ok);
+    let _ = std::fs::remove_dir_all(root);
+}
