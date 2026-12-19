@@ -219,6 +219,17 @@ pub enum InspectorTab {
     Rules,
 }
 
+/// One label / value row of the summary block. A missing value shows a dash,
+/// never a made-up one.
+fn summary_row(id: &'static str, label: &'static str, value: Option<String>) -> impl IntoView {
+    view! {
+        <div class="kv">
+            <span class="kv-label">{label}</span>
+            <span class="kv-value mono" data-testid=id>{value.unwrap_or_else(|| "\u{2014}".to_string())}</span>
+        </div>
+    }
+}
+
 /// Right-hand inspector for the selected cable.
 #[component]
 pub fn Inspector(
@@ -253,6 +264,14 @@ pub fn Inspector(
                 }}
             </div>
             <p class="muted small">{entry.label.clone()}</p>
+            <section aria-label="R\u{e9}sum\u{e9}" class="summary" data-testid="inspector-summary">
+                <p class="eyebrow">"R\u{e9}sum\u{e9}"</p>
+                {summary_row("insp-from", "De", entry.from.clone())}
+                {summary_row("insp-to", "\u{c0}", entry.to.clone())}
+                {summary_row("insp-type", "Type de c\u{e2}ble", entry.cable_type.clone())}
+                {summary_row("insp-connector", "Connecteur", entry.connector.clone())}
+                {summary_row("insp-notes", "Notes", Some(entry.notes.clone()).filter(|n| !n.is_empty()))}
+            </section>
             <div class="tabs" role="tablist">
                 {tab_button(InspectorTab::Formula, "Formule \u{b5}m")}
                 {tab_button(InspectorTab::Physical, "Physique & AV")}

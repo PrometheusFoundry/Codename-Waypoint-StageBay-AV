@@ -370,6 +370,7 @@ fn status_bar(
             </span>
             <span class="spacer"></span>
             <span data-testid="status-cables">{format!("C\u{e2}bles {resolved} r\u{e9}solus / {total}")}</span>
+            {(total > resolved).then(|| view! { <span class="warn" data-testid="status-unresolved">{format!("{} non r\u{e9}solu(s)", total - resolved)}</span> })}
             <span class="ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application"><span class="dot ok" aria-hidden="true"></span>"Hors-ligne"</span>
         </footer>
     }

@@ -793,3 +793,11 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 @media (prefers-reduced-motion: reduce) { .pal-key.capturing { animation: none; } }
 .sc-pending { display: flex; align-items: center; gap: var(--s2, 8px); }
 .sc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--s2, 8px); }
+
+/* Summary block: label left, value right (layout idea from LED Wall Tool's inspector). */
+.summary { display: flex; flex-direction: column; gap: 1px; padding: var(--s2) 0; }
+.kv { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: 6px var(--s3); background: var(--bg-2); }
+.kv:first-of-type { border-top-left-radius: var(--r1); border-top-right-radius: var(--r1); }
+.kv:last-child { border-bottom-left-radius: var(--r1); border-bottom-right-radius: var(--r1); }
+.kv-label { color: var(--text-2); font-size: 12px; flex: none; }
+.kv-value { color: var(--text); font-size: 12px; text-align: right; min-width: 0; overflow-wrap: anywhere; }
