@@ -251,6 +251,9 @@ pub fn App() -> impl IntoView {
     let reviewer = RwSignal::new(String::new());
     let tk_exported: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
+    let pull_list: RwSignal<cablepath_app_dto::PullListDto> = RwSignal::new(Default::default());
+    let pull_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
     let planned: RwSignal<Option<String>> = RwSignal::new(None);
     let editing: RwSignal<Option<String>> = RwSignal::new(None);
     let traced_picks: RwSignal<Vec<cablepath_app_dto::TracedPathDto>> = RwSignal::new(Vec::new());
@@ -277,6 +280,7 @@ pub fn App() -> impl IntoView {
         sheet_links.set(st.sheet_links.clone());
         tk_groups.set(st.takeoff_groups.clone());
         validation.set(st.validation.clone());
+        pull_list.set(st.pull_list.clone());
         validation_history.set(st.validation_history.clone());
         // Lengths use the project's formats (spec 7A). The view follows the
         // project's system when it changes (the Vue menu can still switch it
@@ -662,6 +666,8 @@ pub fn App() -> impl IntoView {
                     sheet_links.set(Vec::new());
                     tk_groups.set(Vec::new());
                     validation.set(Vec::new());
+                    pull_list.set(Default::default());
+                    pull_export.set(None);
                     validation_history.set(Vec::new());
                     review_open.set(None);
                     review_error.set(None);
@@ -939,6 +945,16 @@ pub fn App() -> impl IntoView {
             });
         }),
     };
+    let on_export_pull = Callback::new(move |()| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            pull_export.set(Some(crate::api::ws_export_pull_list().await));
+            busy.set(false);
+        });
+    });
     let review = crate::validation_ui::ValidationReview {
         on_accept: Callback::new(move |(id, who, why): (String, String, String)| {
             invoke_ws(
@@ -962,6 +978,9 @@ pub fn App() -> impl IntoView {
         open: review_open,
     };
     let project_ctl = ProjectCtl {
+        pull_list,
+        pull_export,
+        on_export_pull,
         library,
         sheet_lines,
         reconciliation,
