@@ -6,7 +6,7 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.remote.file_detector import UselessFileDetector
 import os
 
-APP="/home/user/codename-waypoint---cablepath-av/target/debug/cablepath-desktop-tauri"
+APP="/home/user/stagebay/target/debug/cablepath-desktop-tauri"
 O=os.environ.get("ORIGINALS","/tmp/cpav-e2e/originals")
 RUN=os.environ.get("RUN","r1"); os.makedirs(f"/tmp/cpav-e2e/{RUN}/shots",exist_ok=True)
 PROJ=f"/tmp/cpav-e2e/{RUN}/Salle 710.cablepath"
