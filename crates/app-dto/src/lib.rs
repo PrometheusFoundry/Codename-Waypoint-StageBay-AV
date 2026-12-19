@@ -962,6 +962,19 @@ pub struct LibraryExportDto {
     pub type_count: u32,
 }
 
+/// A project backup file with what a read-only check found (spec §13).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupDto {
+    pub file_name: String,
+    pub path: String,
+    pub bytes: u64,
+    pub schema_version: Option<i64>,
+    /// Opens read-only, is a CablePath file and passes the integrity check.
+    pub ok: bool,
+    /// Why it is not ok (French).
+    pub problem: Option<String>,
+}
+
 // --- Measurement settings (ADR-0004) ---
 
 /// A display format, with the measurement service's stable codes.
