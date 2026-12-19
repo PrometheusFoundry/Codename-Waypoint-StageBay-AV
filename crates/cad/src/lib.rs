@@ -15,6 +15,8 @@ use cablepath_domain::{
     DrawingScale, LinearUnit, Route, RouteSegment, ScaleError, ScaleOrigin, SegmentStatus,
     SourceRef,
 };
+pub mod dwg;
+
 use dxf::Drawing;
 use dxf::entities::EntityType;
 use dxf::enums::{AcadVersion, Units};
@@ -173,6 +175,24 @@ fn has_insunits(v: AcadVersion) -> bool {
 
 fn finite(p: Pt) -> bool {
     p.x.is_finite() && p.y.is_finite()
+}
+
+/// Read a drawing: a DXF as is, a DWG converted to DXF first (see [`dwg`]).
+pub fn parse_drawing(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
+    if dwg::is_dwg(bytes) {
+        let (dxf, _) = dwg::dwg_to_dxf(bytes)?;
+        return parse_dxf(&dxf, file_name);
+    }
+    parse_dxf(bytes, file_name)
+}
+
+/// DXF bytes of a drawing: the bytes themselves for a DXF, the converted
+/// drawing for a DWG.
+pub fn drawing_as_dxf(bytes: &[u8]) -> Result<Vec<u8>, CadError> {
+    if dwg::is_dwg(bytes) {
+        return Ok(dwg::dwg_to_dxf(bytes)?.0);
+    }
+    Ok(bytes.to_vec())
 }
 
 /// Read a DXF (ASCII) from bytes. Model-space LINE, LWPOLYLINE and simple

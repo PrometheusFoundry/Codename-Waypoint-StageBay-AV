@@ -82,13 +82,13 @@ impl PlanSession {
     /// changed or copied; it must be an absolute path to a `.dxf` file.
     pub fn open_dxf(path: &Path) -> Result<Self, AppError> {
         let shown = path.display().to_string();
-        let is_dxf = path
+        let is_drawing = path
             .extension()
             .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("dxf"));
-        if !path.is_absolute() || !is_dxf {
+            .is_some_and(|e| e.eq_ignore_ascii_case("dxf") || e.eq_ignore_ascii_case("dwg"));
+        if !path.is_absolute() || !is_drawing {
             return Err(AppError::Plan(format!(
-                "chemin refusé : indiquez le chemin absolu d'un fichier .dxf ({shown})"
+                "chemin refusé : indiquez le chemin absolu d'un fichier .dxf ou .dwg ({shown})"
             )));
         }
         let meta = std::fs::metadata(path)
@@ -109,7 +109,7 @@ impl PlanSession {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or(shown);
-        let plan = cablepath_cad::parse_dxf(&bytes, &name).map_err(plan_error)?;
+        let plan = cablepath_cad::parse_drawing(&bytes, &name).map_err(plan_error)?;
         Ok(Self::new(plan, false))
     }
 
