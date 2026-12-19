@@ -120,6 +120,11 @@ pub fn ws_slack_args(input: &SlackPolicyInputDto) -> serde_json::Value {
     serde_json::json!({ "input": input })
 }
 
+/// Arguments of `ws_set_signal_flow`.
+pub fn ws_signal_flow_args(flow: &cablepath_app_dto::SignalFlowDto) -> serde_json::Value {
+    serde_json::json!({ "flow": flow })
+}
+
 /// Arguments of `ws_set_measurement`.
 pub fn ws_measurement_args(m: &cablepath_app_dto::MeasurementSettingsDto) -> serde_json::Value {
     serde_json::json!({ "settings": m })

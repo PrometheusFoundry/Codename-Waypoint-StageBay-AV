@@ -41,6 +41,11 @@ pub struct ProjectCtl {
     pub on_set_notes: Callback<(String, String)>,
     pub slack: RwSignal<Vec<SlackPolicyDto>>,
     pub slack_error: RwSignal<Option<String>>,
+    /// Signal flow (devices, links, limits) as saved, and the last refusal.
+    pub signal_flow: RwSignal<cablepath_app_dto::SignalFlowDto>,
+    pub signal_error: RwSignal<Option<String>>,
+    /// Saves the whole flow (all or nothing).
+    pub on_set_signal_flow: Callback<cablepath_app_dto::SignalFlowDto>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
     pub on_remove_slack: Callback<Option<String>>,
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
@@ -136,6 +141,9 @@ impl ProjectCtl {
             on_set_notes: Callback::new(|_: (String, String)| {}),
             slack: RwSignal::new(Vec::new()),
             slack_error: RwSignal::new(None),
+            signal_flow: RwSignal::new(Default::default()),
+            signal_error: RwSignal::new(None),
+            on_set_signal_flow: Callback::new(|_: cablepath_app_dto::SignalFlowDto| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             export_result: RwSignal::new(None),

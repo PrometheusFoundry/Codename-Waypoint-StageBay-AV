@@ -1,0 +1,4 @@
+# Handoff: Signal flow screen — 2026-12-19
+Tauri command `ws_set_signal_flow(flow)` (whole set, all or nothing; returns the state). UI: Réglages card "Flux de signal" (`signal_ui.rs`, test id `signal-flow-card`): add or remove devices, links (cable id, De, À, signal) and per-signal limits typed in metres. `cablepath_signalflow::parse_metres_um` turns the text into exact µm (tested: "15", "15,5", ".5", 1 µm; rejects 0, negatives, 7 decimals, junk). No limit is built in. Findings show in Validation (PR 79).
+Checks: signalflow tests 2 pass; clippy `-D warnings` clean (desktop-ui, signalflow); `--features tauri` check and `cablepath-desktop-tauri` check pass.
+NOT RUN: desktop-ui tests, screenshot, real window; no render test added. Link `cable_id` is typed by hand (a pick list of cables is a possible follow-up).
