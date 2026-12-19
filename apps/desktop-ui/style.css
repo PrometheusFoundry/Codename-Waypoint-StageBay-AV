@@ -822,3 +822,9 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .lbl-page { fill: var(--bg-1); }
 .lbl-slot { fill: none; stroke: var(--line); stroke-width: 2; }
 .lbl-slot.used { fill: var(--accent-soft); stroke: var(--accent); }
+
+/* Workspace tabs: segmented switcher above the content. */
+.ws-tabs { flex: none; display: flex; gap: 1px; margin: var(--s2) var(--s3) 0; padding: 2px; align-self: flex-start; background: var(--bg-0); border: 1px solid var(--line); border-radius: var(--r2); }
+.ws-tabs button { min-height: 0; height: 26px; padding: 0 var(--s3); background: transparent; border: 0; border-radius: var(--r1); color: var(--text-2); font-size: 12px; }
+.ws-tabs button:hover { background: var(--bg-2); }
+.ws-tabs button[aria-selected="true"] { background: var(--accent-fill); color: var(--text); }
