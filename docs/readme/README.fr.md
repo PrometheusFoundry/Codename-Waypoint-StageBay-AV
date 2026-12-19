@@ -464,6 +464,7 @@ Les licences ci-dessous viennent de GitHub ou des métadonnées des crates, lues
 | Crate | Licence | Usage |
 |---|---|---|
 | calamine | MIT | lecture des feuilles Excel |
+| [acadrust](https://github.com/hakanaktt/acadrust) 0.6.9 | MPL-2.0 | lecture des dessins DXF et DWG. Utilisé sans modification comme dépendance ; son code source reste disponible à ce lien |
 | pdf-extract | MIT | lecture des feuilles PDF texte |
 | dxf | MIT | lecture des dessins DXF |
 | rust_xlsxwriter | MIT OR Apache-2.0 | écriture des exports Excel |

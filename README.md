@@ -464,6 +464,7 @@ Licences below were read from GitHub or the crate metadata on 2026-12-19. Nothin
 | Crate | Licence | Used for |
 |---|---|---|
 | calamine | MIT | read Excel pull sheets |
+| [acadrust](https://github.com/hakanaktt/acadrust) 0.6.9 | MPL-2.0 | read DXF and DWG drawings. Used unmodified as a dependency; its source stays available at that link |
 | pdf-extract | MIT | read text PDF pull sheets |
 | dxf | MIT | read DXF drawings |
 | rust_xlsxwriter | MIT OR Apache-2.0 | write Excel exports |
