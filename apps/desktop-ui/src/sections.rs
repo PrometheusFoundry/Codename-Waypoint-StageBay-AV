@@ -319,7 +319,10 @@ pub fn ReportsSection(
         <div class="page" data-testid="section-reports">
             <div class="page-head"><h2>"Rapports"</h2>{project.is_none().then(concept_chip)}</div>
             {match project {
-                Some(ctl) => view! { <ExportCard ctl=ctl /> }.into_any(),
+                Some(ctl) => view! {
+                    <ExportCard ctl=ctl />
+                    <crate::pull_ui::PullListCard ctl=ctl units=units />
+                }.into_any(),
                 None => view! {
                     <section class="concept-block" aria-label="Colonnes export">
                         <h3>"Colonnes de l'export"</h3>

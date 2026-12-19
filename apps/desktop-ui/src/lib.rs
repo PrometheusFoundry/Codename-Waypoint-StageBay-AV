@@ -19,6 +19,7 @@ pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;
 pub mod project_ui;
+pub mod pull_ui;
 pub mod sections;
 pub mod shell;
 pub mod shortcuts_ui;
