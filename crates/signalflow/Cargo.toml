@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-signalflow"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline signal flow model: devices, links and per-signal length limits"
+publish = false
+
+[dependencies]
