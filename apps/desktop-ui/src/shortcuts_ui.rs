@@ -44,7 +44,8 @@ pub fn load(ws: Workspace) {
     leptos::task::spawn_local(async move {
         match crate::api::load_shortcuts().await {
             Ok(Some(text)) => {
-                let (km, warnings) = Keymap::from_text(&text);
+                let (km, warnings) =
+                    Keymap::from_text_for(&text, ws.keymap.with_untracked(Keymap::is_mac));
                 ws.keymap.set(km);
                 ws.keymap_notes.set(warnings);
             }
@@ -209,7 +210,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                 </span>
                 <button type="button" class="btn small ghost" data-testid="sc-reset-all"
                     disabled=move || changed() == 0
-                    on:click=move |_| apply(&|km| { *km = Keymap::default(); Ok(()) })>"Tout r\u{e9}initialiser"</button>
+                    on:click=move |_| apply(&|km| { *km = Keymap::default_for(km.is_mac()); Ok(()) })>"Tout r\u{e9}initialiser"</button>
             </div>
         </section>
     }

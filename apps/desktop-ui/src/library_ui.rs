@@ -191,7 +191,7 @@ fn FilesCard(ctl: LibraryCtl) -> impl IntoView {
             <p class="muted small">"Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais."</p>
             <div class="plan-bar lib-filters">
                 <input class="field mono" type="text" data-testid="lib-file-path" aria-label="Fichier de biblioth\u{e8}que"
-                    placeholder="C:\\Mod\u{e8}les\\bibliotheque-tknl.csv"
+                    placeholder="Chemin absolu du fichier .csv"
                     prop:value=move || ctl.file_path.get()
                     on:input=move |ev| ctl.file_path.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="lib-import-preview"

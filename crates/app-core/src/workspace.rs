@@ -15,7 +15,7 @@
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::MeasurementSettingsDto;
-use cablepath_app_dto::{BackupDto, RestoreDto};
+use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
     SheetEditDto, SheetLineDto, SheetLinkDto,
@@ -1655,6 +1655,26 @@ impl ProjectWorkspace {
             .collect())
     }
 
+    /// Writes a project archive: one checked `.zip` with the database, the
+    /// stored originals, the exports and a SHA-256 manifest. `dest: None`
+    /// goes to `<project>/archives/`; otherwise an absolute `.zip` path that
+    /// does not exist yet. Read back and verified before it is accepted.
+    pub fn create_archive(
+        &self,
+        dest: Option<&Path>,
+        generated_at: &str,
+    ) -> Result<ArchiveDto, AppError> {
+        let info = self
+            .store
+            .create_archive(dest, &self.name(), &stamp_dash(generated_at))
+            .map_err(store_err)?;
+        Ok(ArchiveDto {
+            path: info.path.to_string_lossy().into_owned(),
+            files: info.files,
+            bytes: info.bytes,
+        })
+    }
+
     /// Restores one of this project's backups (by file name) as a NEW
     /// project folder `dest` (`<name>.cablepath`, absolute, must not exist).
     /// The open project and the backup are never changed.
@@ -2324,7 +2344,8 @@ fn export_io(e: std::io::Error) -> AppError {
 }
 
 /// Write `bytes` to `dest` without ever replacing a file: a temporary file
-/// next to it is hard-linked to `dest` (fails if `dest` exists).
+/// next to it is published with `create_new` + rename (fails if `dest`
+/// exists; no hard links, so exFAT/FAT drives and shares work).
 fn write_new_file(dest: &Path, bytes: &[u8]) -> Result<(), AppError> {
     let dir = dest
         .parent()
@@ -2336,7 +2357,7 @@ fn write_new_file(dest: &Path, bytes: &[u8]) -> Result<(), AppError> {
             .unwrap_or_default()
     ));
     std::fs::write(&tmp, bytes).map_err(export_io)?;
-    let linked = std::fs::hard_link(&tmp, dest);
+    let linked = cablepath_project_store::publish_new_file(&tmp, dest);
     let _ = std::fs::remove_file(&tmp);
     linked.map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {

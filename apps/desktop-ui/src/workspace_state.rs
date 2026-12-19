@@ -149,7 +149,9 @@ impl Workspace {
             palette_open: RwSignal::new(false),
             palette_recent: RwSignal::new(Vec::new()),
             fit_request: RwSignal::new(false),
-            keymap: RwSignal::new(crate::keymap::Keymap::default()),
+            keymap: RwSignal::new(crate::keymap::Keymap::default_for(
+                crate::keymap::detect_mac(),
+            )),
             key_capture: RwSignal::new(false),
             keymap_notes: RwSignal::new(Vec::new()),
         }

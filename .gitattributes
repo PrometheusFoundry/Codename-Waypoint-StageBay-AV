@@ -3,3 +3,26 @@
 *.dxf text eol=lf
 *.rs text eol=lf
 *.md text eol=lf
+# Cross-platform (Windows, macOS, Linux): fixtures and sources keep LF so
+# hashes, golden files and include_bytes! data are identical on every checkout.
+*.csv text eol=lf
+*.tsv text eol=lf
+*.txt text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.py text eol=lf
+*.svg text eol=lf
+Cargo.lock text eol=lf
+# Binary: never converted.
+*.pdf binary
+*.xlsx binary
+*.xls binary
+*.png binary
+*.ico binary
+*.icns binary
+*.zip binary
+*.cpbak binary
+*.sqlite binary

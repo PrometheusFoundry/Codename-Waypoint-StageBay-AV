@@ -541,6 +541,7 @@ dependencies = [
  "cablepath-domain",
  "rusqlite",
  "sha2",
+ "zip 7.4.0",
 ]
 
 [[package]]

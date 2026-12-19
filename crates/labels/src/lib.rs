@@ -41,9 +41,48 @@ pub struct Frame {
 }
 
 pub const PRESETS: [LabelSheet; 3] = [
-    LabelSheet { id: "avery-5160", name: "Avery 5160 (1 x 2-5/8 in, 30 up)", page_w: 8.5, page_h: 11.0, cols: 3, rows: 10, label_w: 2.625, label_h: 1.0, left: 0.1875, top: 0.5, h_pitch: 2.75, v_pitch: 1.0 },
-    LabelSheet { id: "avery-5163", name: "Avery 5163 (2 x 4 in, 10 up)", page_w: 8.5, page_h: 11.0, cols: 2, rows: 5, label_w: 4.0, label_h: 2.0, left: 0.15625, top: 0.5, h_pitch: 4.1875, v_pitch: 2.0 },
-    LabelSheet { id: "avery-5167", name: "Avery 5167 (1/2 x 1-3/4 in, 80 up)", page_w: 8.5, page_h: 11.0, cols: 4, rows: 20, label_w: 1.75, label_h: 0.5, left: 0.28125, top: 0.5, h_pitch: 2.0625, v_pitch: 0.5 },
+    LabelSheet {
+        id: "avery-5160",
+        name: "Avery 5160 (1 x 2-5/8 in, 30 up)",
+        page_w: 8.5,
+        page_h: 11.0,
+        cols: 3,
+        rows: 10,
+        label_w: 2.625,
+        label_h: 1.0,
+        left: 0.1875,
+        top: 0.5,
+        h_pitch: 2.75,
+        v_pitch: 1.0,
+    },
+    LabelSheet {
+        id: "avery-5163",
+        name: "Avery 5163 (2 x 4 in, 10 up)",
+        page_w: 8.5,
+        page_h: 11.0,
+        cols: 2,
+        rows: 5,
+        label_w: 4.0,
+        label_h: 2.0,
+        left: 0.15625,
+        top: 0.5,
+        h_pitch: 4.1875,
+        v_pitch: 2.0,
+    },
+    LabelSheet {
+        id: "avery-5167",
+        name: "Avery 5167 (1/2 x 1-3/4 in, 80 up)",
+        page_w: 8.5,
+        page_h: 11.0,
+        cols: 4,
+        rows: 20,
+        label_w: 1.75,
+        label_h: 0.5,
+        left: 0.28125,
+        top: 0.5,
+        h_pitch: 2.0625,
+        v_pitch: 0.5,
+    },
 ];
 
 pub fn preset(id: &str) -> Option<&'static LabelSheet> {
@@ -123,7 +162,12 @@ pub fn layout(records: &[LabelRecord], sheet: &LabelSheet, start_slot: u32) -> V
     let mut out = Vec::new();
     for (record, rec) in records.iter().enumerate() {
         for _ in 0..rec.copies {
-            out.push(Placement { record, page: n / per, slot: n % per, frame: sheet.frame(n % per) });
+            out.push(Placement {
+                record,
+                page: n / per,
+                slot: n % per,
+                frame: sheet.frame(n % per),
+            });
             n += 1;
         }
     }
@@ -132,22 +176,39 @@ pub fn layout(records: &[LabelRecord], sheet: &LabelSheet, start_slot: u32) -> V
 
 fn guard(s: &str) -> String {
     // Same formula-injection guard as cablepath-export's CSV.
-    if matches!(s.chars().next(), Some('=' | '+' | '-' | '@' | '\t' | '\r')) { format!("'{s}") } else { s.to_string() }
+    if matches!(s.chars().next(), Some('=' | '+' | '-' | '@' | '\t' | '\r')) {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    }
 }
 
 fn quote(s: &str) -> String {
-    if s.contains([',', '"', '\r', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
+    if s.contains([',', '"', '\r', '\n']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
 }
 
 /// CSV of the label fields, one row per copy, for other label software.
 /// UTF-8 with BOM, CRLF endings, text cells guarded against formula injection.
 pub fn to_csv(records: &[LabelRecord], fields: &[&str]) -> String {
     let mut out = String::from("\u{feff}");
-    out.push_str(&fields.iter().map(|f| quote(&guard(f))).collect::<Vec<_>>().join(","));
+    out.push_str(
+        &fields
+            .iter()
+            .map(|f| quote(&guard(f)))
+            .collect::<Vec<_>>()
+            .join(","),
+    );
     out.push_str("\r\n");
     for rec in records {
         for _ in 0..rec.copies {
-            let row: Vec<String> = fields.iter().map(|f| quote(&guard(rec.values.get(*f).map_or("", String::as_str)))).collect();
+            let row: Vec<String> = fields
+                .iter()
+                .map(|f| quote(&guard(rec.values.get(*f).map_or("", String::as_str))))
+                .collect();
             out.push_str(&row.join(","));
             out.push_str("\r\n");
         }
@@ -160,7 +221,13 @@ mod tests {
     use super::*;
 
     fn rec(pairs: &[(&str, &str)], copies: u32) -> LabelRecord {
-        LabelRecord { values: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), copies }
+        LabelRecord {
+            values: pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            copies,
+        }
     }
 
     #[test]
@@ -195,8 +262,14 @@ mod tests {
 
     #[test]
     fn csv_has_one_row_per_copy_and_guards_formulas() {
-        let recs = [rec(&[("tag", "=SUM(A1)"), ("note", "a,b")], 2), rec(&[("tag", "C2")], 0)];
+        let recs = [
+            rec(&[("tag", "=SUM(A1)"), ("note", "a,b")], 2),
+            rec(&[("tag", "C2")], 0),
+        ];
         let csv = to_csv(&recs, &["tag", "note"]);
-        assert_eq!(csv, "\u{feff}tag,note\r\n'=SUM(A1),\"a,b\"\r\n'=SUM(A1),\"a,b\"\r\n");
+        assert_eq!(
+            csv,
+            "\u{feff}tag,note\r\n'=SUM(A1),\"a,b\"\r\n'=SUM(A1),\"a,b\"\r\n"
+        );
     }
 }

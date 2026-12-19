@@ -337,3 +337,96 @@ mod rendered {
         );
     }
 }
+
+mod platform {
+    use super::ev;
+    use cablepath_desktop_ui::keymap::{Action, BindError, Chord, Keymap, detect_mac};
+    use cablepath_desktop_ui::palette::CommandId;
+
+    #[test]
+    fn a_mac_shows_command_symbols_and_windows_shows_ctrl() {
+        let win = Keymap::default();
+        let mac = Keymap::default_for(true);
+        assert!(mac.is_mac() && !win.is_mac());
+        assert_eq!(win.label(Action::Palette).as_deref(), Some("Ctrl+K"));
+        assert_eq!(mac.label(Action::Palette).as_deref(), Some("\u{2318}K"));
+        assert_eq!(mac.labels(Action::ZoomIn), "+ / =");
+        let c = ev("t", true, true, true);
+        assert_eq!(c.display(), "Ctrl+Alt+Maj+T");
+        assert_eq!(c.display_mac(), "\u{2325}\u{21e7}\u{2318}T");
+        assert_eq!(
+            ev("Delete", true, false, false).display_mac(),
+            "\u{2318}\u{2326}"
+        );
+        // The saved text is the same on both: files move between computers.
+        let mut a = Keymap::default_for(true);
+        a.bind(
+            Action::Command(CommandId::OpenTakeoff),
+            ev("t", true, false, true),
+        )
+        .unwrap();
+        let (b, w) = Keymap::from_text_for(&a.to_text(), false);
+        assert!(w.is_empty());
+        assert_eq!(
+            b.chords(Action::Command(CommandId::OpenTakeoff)),
+            a.chords(Action::Command(CommandId::OpenTakeoff))
+        );
+        assert_eq!(
+            b.label(Action::Command(CommandId::OpenTakeoff)).as_deref(),
+            Some("Ctrl+Maj+T")
+        );
+        assert_eq!(
+            a.label(Action::Command(CommandId::OpenTakeoff)).as_deref(),
+            Some("\u{21e7}\u{2318}T")
+        );
+        // Not a browser: never a Mac.
+        assert!(!detect_mac());
+    }
+
+    #[test]
+    fn messages_name_keys_the_way_the_platform_does() {
+        let mut mac = Keymap::default_for(true);
+        let takeoff = Action::Command(CommandId::OpenTakeoff);
+        let err = mac.bind(takeoff, Chord::ctrl("k")).unwrap_err();
+        assert_eq!(
+            err.message(),
+            "\u{2318}K est d\u{e9}j\u{e0} utilis\u{e9} par \u{ab} Palette de commandes \u{bb}."
+        );
+        let BindError::Refused(why) = mac.bind(takeoff, Chord::ctrl("c")).unwrap_err() else {
+            panic!()
+        };
+        assert!(why.starts_with("\u{2318}C"), "{why}");
+        let mut win = Keymap::default();
+        let err = win.bind(takeoff, Chord::ctrl("k")).unwrap_err();
+        assert!(err.message().starts_with("Ctrl+K"));
+    }
+
+    #[test]
+    fn system_keys_and_mac_option_letters_are_refused() {
+        for mac in [false, true] {
+            let mut km = Keymap::default_for(mac);
+            let a = Action::Command(CommandId::OpenTakeoff);
+            for k in ["q", "w", "h", "m"] {
+                match km.bind(a, Chord::ctrl(k)) {
+                    Err(BindError::Refused(why)) => assert!(why.contains("syst\u{e8}me"), "{why}"),
+                    other => panic!("{k}: {other:?}"),
+                }
+            }
+            // With Shift they are free (Cmd+Shift+W is not a system key we guard).
+            assert!(km.bind(a, ev("w", true, false, true)).is_ok());
+        }
+        let mut mac = Keymap::default_for(true);
+        let a = Action::Command(CommandId::OpenLibrary);
+        match mac.bind(a, ev("l", false, true, false)) {
+            Err(BindError::Refused(why)) => assert!(why.contains("Option"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+        assert!(
+            mac.bind(a, ev("F3", false, true, false)).is_ok(),
+            "Option+F-key is fine"
+        );
+        // Windows: Alt+letter stays allowed.
+        let mut win = Keymap::default();
+        assert!(win.bind(a, ev("l", false, true, false)).is_ok());
+    }
+}

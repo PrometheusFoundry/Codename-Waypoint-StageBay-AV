@@ -1067,6 +1067,15 @@ pub struct BackupDto {
     pub problem: Option<String>,
 }
 
+/// A project archive (.zip) that was written and read back successfully.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveDto {
+    pub path: String,
+    /// Files inside, the database and manifest included.
+    pub files: u32,
+    pub bytes: u64,
+}
+
 /// A backup restored as a new project folder (never over an existing one).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RestoreDto {

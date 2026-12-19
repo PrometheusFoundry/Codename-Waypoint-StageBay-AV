@@ -223,16 +223,26 @@ impl Chord {
 
     /// Why this chord cannot be bound, if it cannot.
     pub fn refusal(&self) -> Option<String> {
+        self.refusal_for(false)
+    }
+
+    /// As `refusal`, naming the chord for a Mac (`\u{2318}K`) or not.
+    pub fn refusal_for(&self, mac: bool) -> Option<String> {
+        let shown = if mac {
+            self.display_mac()
+        } else {
+            self.display()
+        };
         if FIXED_KEYS.contains(&self.key.as_str()) && !self.has_modifier() && !self.shift {
             return Some(format!(
                 "{} garde son r\u{f4}le fixe (annuler, valider, naviguer).",
-                self.display()
+                shown.clone()
             ));
         }
         if FIXED_KEYS.contains(&self.key.as_str()) {
             return Some(format!(
                 "{} n'est pas un raccourci possible : choisissez une lettre, un chiffre ou une touche F.",
-                self.display()
+                shown.clone()
             ));
         }
         if self.ctrl
@@ -242,13 +252,56 @@ impl Chord {
         {
             return Some(format!(
                 "{} reste r\u{e9}serv\u{e9} aux champs de texte (copier, coller, annuler).",
-                self.display()
+                shown.clone()
             ));
         }
         if self.alt && !self.ctrl && self.key == "F4" {
             return Some("Alt+F4 ferme la fen\u{ea}tre.".into());
         }
+        // Quit, close, hide, minimise: the system (Cmd on Mac, Ctrl on
+        // Windows) keeps them, so the same file works on both.
+        if self.ctrl
+            && !self.alt
+            && !self.shift
+            && ["Q", "W", "H", "M"].contains(&self.key.as_str())
+        {
+            return Some(format!(
+                "{} est r\u{e9}serv\u{e9} au syst\u{e8}me (quitter, fermer, masquer, r\u{e9}duire).",
+                shown.clone()
+            ));
+        }
         None
+    }
+
+    /// Mac label: `\u{2318}K`, `\u{2318}\u{21e7}T`, `\u{2325}F2` (Ctrl here is Cmd on a Mac).
+    pub fn display_mac(&self) -> String {
+        let mut s = String::new();
+        if self.alt {
+            s.push('\u{2325}');
+        }
+        if self.shift {
+            s.push('\u{21e7}');
+        }
+        if self.ctrl {
+            s.push('\u{2318}');
+        }
+        s.push_str(&match self.key.as_str() {
+            "Delete" => "\u{2326}".to_string(),
+            "-" => "\u{2212}".to_string(),
+            k => self.display_key(k),
+        });
+        s
+    }
+
+    fn display_key(&self, k: &str) -> String {
+        // Same names as `display`, without the modifiers.
+        Chord {
+            ctrl: false,
+            alt: false,
+            shift: false,
+            key: k.to_string(),
+        }
+        .display()
     }
 
     /// Saved form: English tokens, stable across languages
@@ -335,6 +388,9 @@ impl Chord {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keymap {
     bindings: Vec<(Action, Vec<Chord>)>,
+    /// Running on a Mac: Ctrl/Cmd chords are shown with \u{2318}, and
+    /// Option+letter is refused (it types a different character).
+    mac: bool,
 }
 
 /// A chord already taken by another action.
@@ -342,13 +398,15 @@ pub struct Keymap {
 pub struct Conflict {
     pub chord: Chord,
     pub other: Action,
+    /// The chord as shown on this platform.
+    pub shown: String,
 }
 
 impl Conflict {
     pub fn message(&self) -> String {
         format!(
             "{} est d\u{e9}j\u{e0} utilis\u{e9} par \u{ab} {} \u{bb}.",
-            self.chord.display(),
+            self.shown,
             self.other.label()
         )
     }
@@ -396,11 +454,71 @@ impl Default for Keymap {
                 .into_iter()
                 .map(|a| (a, default_chords(a)))
                 .collect(),
+            mac: false,
         }
     }
 }
 
+/// Whether the page runs on a Mac (desktop app only; `false` elsewhere).
+pub fn detect_mac() -> bool {
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    {
+        let nav = leptos::web_sys::window()
+            .and_then(|w| js_sys::Reflect::get(&w, &"navigator".into()).ok());
+        let text = |key: &str| {
+            nav.as_ref()
+                .and_then(|n| js_sys::Reflect::get(n, &key.into()).ok())
+                .and_then(|v| v.as_string())
+                .unwrap_or_default()
+        };
+        let id = format!("{} {}", text("platform"), text("userAgent")).to_lowercase();
+        id.contains("mac") && !id.contains("iphone") && !id.contains("ipad")
+    }
+    #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+    false
+}
+
 impl Keymap {
+    /// The default keys, labelled for a Mac or not.
+    pub fn default_for(mac: bool) -> Keymap {
+        Keymap {
+            mac,
+            ..Keymap::default()
+        }
+    }
+
+    pub fn is_mac(&self) -> bool {
+        self.mac
+    }
+
+    /// Same bindings, labelled for a Mac or not.
+    pub fn with_mac(mut self, mac: bool) -> Keymap {
+        self.mac = mac;
+        self
+    }
+
+    /// One chord as shown on this platform.
+    pub fn show(&self, c: &Chord) -> String {
+        if self.mac {
+            c.display_mac()
+        } else {
+            c.display()
+        }
+    }
+
+    fn refusal_here(&self, c: &Chord) -> Option<String> {
+        c.refusal_for(self.mac).or_else(|| {
+            (self.mac && c.alt && !c.ctrl && c.key.chars().count() == 1
+                && c.key.chars().all(char::is_alphanumeric))
+            .then(|| {
+                format!(
+                    "{} : Option + lettre tape un autre caract\u{e8}re sur Mac ; utilisez \u{2318} ou une touche F.",
+                    self.show(c)
+                )
+            })
+        })
+    }
+
     pub fn chords(&self, a: Action) -> &[Chord] {
         self.bindings
             .iter()
@@ -419,14 +537,14 @@ impl Keymap {
 
     /// The first chord of `a`, as shown on palette chips.
     pub fn label(&self, a: Action) -> Option<String> {
-        self.chords(a).first().map(Chord::display)
+        self.chords(a).first().map(|c| self.show(c))
     }
 
     /// Every chord of `a`, joined for display (`+ / =`).
     pub fn labels(&self, a: Action) -> String {
         self.chords(a)
             .iter()
-            .map(Chord::display)
+            .map(|c| self.show(c))
             .collect::<Vec<_>>()
             .join(" / ")
     }
@@ -443,11 +561,16 @@ impl Keymap {
     /// Gives `a` exactly this chord. Refused keys and chords used by another
     /// action are errors; nothing changes then.
     pub fn bind(&mut self, a: Action, chord: Chord) -> Result<(), BindError> {
-        if let Some(why) = chord.refusal() {
+        if let Some(why) = self.refusal_here(&chord) {
             return Err(BindError::Refused(why));
         }
         if let Some(other) = self.resolve(&chord).filter(|o| *o != a) {
-            return Err(BindError::Conflict(Conflict { chord, other }));
+            let shown = self.show(&chord);
+            return Err(BindError::Conflict(Conflict {
+                chord,
+                other,
+                shown,
+            }));
         }
         *self.slot(a) = vec![chord];
         Ok(())
@@ -455,7 +578,7 @@ impl Keymap {
 
     /// Gives `a` this chord and takes it away from whoever had it.
     pub fn bind_replacing(&mut self, a: Action, chord: Chord) -> Result<(), BindError> {
-        if let Some(why) = chord.refusal() {
+        if let Some(why) = self.refusal_here(&chord) {
             return Err(BindError::Refused(why));
         }
         if let Some(other) = self.resolve(&chord).filter(|o| *o != a) {
@@ -490,6 +613,7 @@ impl Keymap {
                 return Err(BindError::Conflict(Conflict {
                     chord: c.clone(),
                     other,
+                    shown: self.show(c),
                 }));
             }
         }
@@ -521,7 +645,12 @@ impl Keymap {
     /// (unknown action, bad key, refused key, a key already taken) are
     /// skipped and reported; the rest still applies.
     pub fn from_text(text: &str) -> (Keymap, Vec<String>) {
-        let mut km = Keymap::default();
+        Keymap::from_text_for(text, false)
+    }
+
+    /// As `from_text`, for a Mac or not.
+    pub fn from_text_for(text: &str, mac: bool) -> (Keymap, Vec<String>) {
+        let mut km = Keymap::default_for(mac);
         let mut warnings = Vec::new();
         let mut lines = text.lines().enumerate().peekable();
         match lines.peek() {
@@ -593,7 +722,7 @@ impl Keymap {
                     Some(other) if other != a => warnings.push(format!(
                         "Ligne {} : {} d\u{e9}j\u{e0} utilis\u{e9} par \u{ab} {} \u{bb}, ignor\u{e9}.",
                         n + 1,
-                        c.display(),
+                        km.show(&c),
                         other.label()
                     )),
                     _ => km.slot(a).push(c),

@@ -62,7 +62,7 @@ pub fn ProjectToolbar(
                     type="text"
                     class="mono"
                     data-testid="project-path"
-                    placeholder="C:\\Projets\\Salle517.cablepath"
+                    placeholder="Chemin absolu du projet, se terminant par .cablepath"
                     value=path.get_untracked()
                     prop:value=move || path.get()
                     on:input=move |ev| set_path.set(event_target_value(&ev))
