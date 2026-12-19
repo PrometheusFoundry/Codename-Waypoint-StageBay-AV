@@ -6,7 +6,18 @@
 
 ### *Every metre of cable, explained.*
 
-> StageBay is the one-stop shop for AV technicians. **CablePath** is its cable takeoff module. Renamed from "CablePath AV" on 2026-12-19; crate names, the app identifier and file formats are unchanged.
+> **StageBay is the one-stop shop for AV technicians.** Cable takeoff is the foundation, and more modules are planned on top of it. **CablePath** is the cable takeoff module. The product was renamed from "CablePath AV" on 2026-12-19; crate names, the app identifier and file formats are unchanged.
+
+| Module | What it covers | Status |
+|---|---|---|
+| **CablePath** (core) | Drawings, measured routes, takeoff, pull sheets, stock, validation, exports, backups | ✅ Built · synthetic data |
+| **Labels** | Cable labels on Avery sheets, `{field}` fill, CSV of fields | 🧪 Model built (`crates/labels`). No screen or PDF yet |
+| **Show playback** | Write a [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) show of memo cues | 🧪 Writer built (`crates/showplayer`). Opening a file in the app NOT RUN |
+| **Signal flow** | Gear, ports, connections, tags, patch lists | 📋 Planned |
+| **LED wall** | Wall sizing, processors, data and power runs | 📋 Planned |
+| **Timing and sync** | Run of show, countdown clocks | 📋 Planned |
+
+The plan and the licence review of the reference repos are in [`docs/design/integration-plan-2026-12-19.md`](docs/design/integration-plan-2026-12-19.md). Credits are at the [bottom of this page](#credits-and-references).
 
 **Turn AV drawings and pull sheets into a cable takeoff you can actually defend:<br>
 measured routes on the drawing, a clean cable list for the crew, and a receipt for every length.**
@@ -18,7 +29,7 @@ measured routes on the drawing, a clean cable list for the crew, and a receipt f
 
 [![Offline](https://img.shields.io/badge/runtime-100%25_offline-2EA44F?style=for-the-badge)](#-the-rules-we-dont-break)
 [![No cloud](https://img.shields.io/badge/cloud_calls-zero-2EA44F?style=for-the-badge&logo=icloud&logoColor=white)](#-the-rules-we-dont-break)
-[![Windows first](https://img.shields.io/badge/platform-Windows_first-0078D6?style=for-the-badge&logo=windows&logoColor=white)](docs/decisions/ADR-0002-desktop-stack.md)
+[![Windows · macOS planned](https://img.shields.io/badge/platform-Windows_·_macOS_planned-0078D6?style=for-the-badge&logo=windows&logoColor=white)](docs/decisions/ADR-0002-desktop-stack.md)
 [![Status](https://img.shields.io/badge/status-prototype_·_synthetic_data-F59E0B?style=for-the-badge)](#-where-we-are-right-now)
 
 <sub>Built by an AV technical director at the Palais des congrès de Montréal, for crews who want a reason behind every number.</sub>
@@ -146,7 +157,7 @@ Honest labels only. Built means automated tests and cloud runs on synthetic data
 
 | | Feature | Status |
 |---|---|---|
-| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, measured-before-stock, integer µm | ✅ Built · 476 workspace tests pass |
+| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, measured-before-stock, integer µm | ✅ Built · automated tests on synthetic data |
 | 📦 | Stock-length selection from a versioned catalogue, plus rental-house stock import | ✅ Built · synthetic data |
 | 🚩 | Findings (errors block, warnings explain); unresolved lengths stay unresolved | ✅ Built |
 | 🧷 | Provenance on every contribution (source ref, rule ID, catalogue revision) | ✅ Built |
@@ -163,6 +174,13 @@ Honest labels only. Built means automated tests and cloud runs on synthetic data
 | 📤 | Exports: CSV, XLSX, PDF in the project's units | ✅ Built · synthetic data. Exports of edited values NOT RUN |
 | 🖥️ | Desktop UI in French: dashboard, projects, plans, takeoff, library, reports, settings | ✅ Built · synthetic data |
 | 🪟 | Tauri 2 shell with about 58 thin commands over the application core | ✅ Built · checked in a real Linux window. Windows run of latest stages NOT RUN |
+| 💾 | Backups: a checked copy on demand (Settings), a backup before updates, restore as a new project | ✅ Built · synthetic data. Real Tauri window NOT RUN ([handoff](docs/handoffs/gideon-restore-2026-12-19.md)) |
+| 🗂️ | Takeoff manager: sort, group, multi-select, bulk type, bulk from/to, selection export | ✅ Built · synthetic data |
+| ✅ | Validation: project checks with fixes, shown in the takeoff and before export, warning dispositions in exports | ✅ Built · synthetic data |
+| ⌨️ | Command palette and configurable keyboard shortcuts | ✅ Built · synthetic data |
+| 🏷️ | Cable labels: Avery 5160/5163/5167 layouts, `{field}` fill, CSV | 🧪 Model only. Sheet sizes UNVERIFIED on a printed page. No UI or PDF |
+| 🎬 | Flashback Player export: memo-cue show file | 🧪 Writer only. A cue passes Flashback's own `normalize`; opening in the app NOT RUN |
+| 🔌 | Signal flow, LED wall, timing and sync modules | 📋 Planned |
 | 🕰️ | Immutable takeoff revisions and approval workflow | 📋 Planned |
 | 📜 | Edit-history display in the UI | 📋 Planned |
 | 📄 | PDF drawings (import, calibration, tracing) | 📋 Planned |
@@ -262,6 +280,7 @@ These are the non-negotiables. They're in [`CLAUDE.md`](CLAUDE.md) and enforced 
 - 🧾 **Pull sheets:** staged reading with a diff before apply, column mapping, reconciliation findings, and manual edits kept beside the original values.
 - 📤 **Exports:** CSV, XLSX and PDF in the project's units. PDF pull sheets are experimental.
 - 🧪 **Checks:** `cargo test --workspace --exclude cablepath-desktop-tauri` gives 476 passed, 0 failed (2026-11-28, cloud Linux). The latest handoffs also report clippy, a wasm32 build and a real Tauri window driven on Linux with synthetic inputs.
+- 💾 **Backups and around:** checked backup on demand, backup before updates, restore as a new project. Also the takeoff manager, validation, command palette and shortcuts.
 - ⚠️ **Not run:** the latest stages on Windows (NOT RUN). Any real client file (NOT RUN).
 - 📋 **Still open:** immutable revisions and approval, edit-history display, PDF drawings, DWG, historical comparison, live takeoff (revamp spec §10).
 - ⛔ **Blocker:** real acceptance needs one authorised, sanitised sample drawing and pull sheet on the PC. Nothing from a client is ever committed.
@@ -280,7 +299,8 @@ Next, in order of dependency:
 1. **Revisions and approval:** immutable takeoff revisions, a frozen revision that a person approves, and export of approved output.
 2. **Edit history in the UI:** show the override trail that the store already keeps.
 3. **Live takeoff** (revamp spec §10) and the remaining milestones.
-4. **Later:** PDF drawings, direct DWG (only after the licensing decision), historical list comparison, a Windows run of the latest stages, and acceptance on real samples.
+4. **Platform modules:** labels (screen and PDF), then signal flow, LED wall, timing and sync, and the Flashback Player exchange.
+5. **Later:** PDF drawings, direct DWG (only after the licensing decision), historical list comparison, a Windows run of the latest stages, and acceptance on real samples.
 
 The milestone-by-milestone plan, with dependencies, evidence and blockers, is in
 [`docs/roadmap.md`](docs/roadmap.md). Its own status labels are older than this summary, so check the
@@ -331,7 +351,7 @@ In VS Code, `.vscode/tasks.json` has these as one-click tasks.
 ## 🗂️ Repo map
 
 ```text
-CablePath-AV/
+StageBay/
 ├─ 🧠 crates/domain/            pure, deterministic length calculation (integer µm, units)
 ├─ 📐 crates/cad/               DXF plan adapter: geometry for display and traced routes (pure)
 ├─ 🔗 crates/app-dto/           the contract between core and UI
@@ -340,6 +360,8 @@ CablePath-AV/
 ├─ 🧾 crates/pullsheet/         pull sheet reader: CSV/TXT, Excel/OpenDocument, text PDF (pure)
 ├─ 📦 crates/inventory/         rental-house product list → cable families with stock lengths (pure)
 ├─ 📤 crates/export/            CSV, XLSX and PDF export (pure, deterministic)
+├─ 🏷️ crates/labels/            cable label sheets, field fill, CSV (pure)
+├─ 🎬 crates/showplayer/        writes a Flashback Player memo-cue show (pure)
 ├─ 🖥️ apps/desktop-ui/          Leptos 0.8 UI (CSR → WASM), French labels, render tests
 ├─ 🪟 apps/desktop-tauri/       Tauri 2 shell (src-tauri): thin commands, installers
 ├─ 📐 spikes/cad-ingest-spike/  throwaway offline DXF reader (Phase 0, not in the workspace)
@@ -416,7 +438,7 @@ and help you write an explicit rule, but nothing silently adjusts a calculated l
 <details>
 <summary><b>Mac or Linux?</b></summary>
 <br>
-Windows first. The automated tests and the cloud checks run on Linux, but the latest stages have not been run on Windows yet,
+Windows first. macOS is planned but not supported today. Continuous integration (CI) has NOT run while GitHub billing is unresolved. The automated tests and the cloud checks run on Linux, but the latest stages have not been run on Windows yet,
 so we don't claim Windows support for them, and we don't claim Mac support at all.
 </details>
 

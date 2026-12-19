@@ -9,6 +9,19 @@
 **Transformez les plans AV et les feuilles de tirage en un métré de câbles que vous pouvez vraiment défendre :<br>
 des routes mesurées sur le plan, une liste de câbles propre pour l'équipe, et un reçu pour chaque longueur.**
 
+> **StageBay est le guichet unique des techniciens AV.** Le métré de câbles est la fondation, et d'autres modules sont prévus par-dessus. **CablePath** est le module de métré de câbles. Le produit s'appelait « CablePath AV » jusqu'au 2026-12-19 ; les noms de crates, l'identifiant de l'application et les formats de fichier n'ont pas changé.
+
+| Module | Contenu | État |
+|---|---|---|
+| **CablePath** (noyau) | Plans, routes mesurées, métré, feuilles de tirage, stock, validation, exports, sauvegardes | ✅ Livré · données synthétiques |
+| **Étiquettes** | Étiquettes de câble sur planches Avery, remplissage `{champ}`, CSV des champs | 🧪 Modèle livré (`crates/labels`). Pas d'écran ni de PDF |
+| **Lecture de spectacle** | Écrire un spectacle [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) de cues mémo | 🧪 Écriture livrée (`crates/showplayer`). Ouverture dans l'application NON EXÉCUTÉE |
+| **Schéma de signal** | Équipement, ports, connexions, étiquettes, listes de brassage | 📋 Prévu |
+| **Mur DEL** | Dimensionnement, processeurs, lignes de données et d'alimentation | 📋 Prévu |
+| **Minuteries et synchro** | Déroulement du spectacle, comptes à rebours | 📋 Prévu |
+
+Le plan et la revue des licences des dépôts de référence sont dans [`docs/design/integration-plan-2026-12-19.md`](../design/integration-plan-2026-12-19.md). Les crédits sont [au bas de cette page](#crédits-et-références).
+
 [![Rust](https://img.shields.io/badge/Rust-2024_edition-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Leptos](https://img.shields.io/badge/UI-Leptos_0.8-EF3939?style=for-the-badge)](https://leptos.dev/)
 [![Tauri](https://img.shields.io/badge/Shell-Tauri_2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
@@ -16,7 +29,7 @@ des routes mesurées sur le plan, une liste de câbles propre pour l'équipe, et
 
 [![Hors ligne](https://img.shields.io/badge/exécution-100%25_hors_ligne-2EA44F?style=for-the-badge)](#-les-règles-quon-ne-casse-pas)
 [![Zéro nuage](https://img.shields.io/badge/appels_nuage-zéro-2EA44F?style=for-the-badge&logo=icloud&logoColor=white)](#-les-règles-quon-ne-casse-pas)
-[![Windows d'abord](https://img.shields.io/badge/plateforme-Windows_d'abord-0078D6?style=for-the-badge&logo=windows&logoColor=white)](../decisions/ADR-0002-desktop-stack.md)
+[![Windows · macOS prévu](https://img.shields.io/badge/plateforme-Windows_·_macOS_prévu-0078D6?style=for-the-badge&logo=windows&logoColor=white)](../decisions/ADR-0002-desktop-stack.md)
 [![Statut](https://img.shields.io/badge/statut-prototype_·_données_synthétiques-F59E0B?style=for-the-badge)](#-où-on-en-est)
 
 <sub>Conçu par un directeur technique AV au Palais des congrès de Montréal, pour les équipes qui veulent une raison derrière chaque chiffre.</sub>
@@ -144,7 +157,7 @@ Des étiquettes honnêtes, rien de plus. « Livré » signifie des tests automat
 
 | | Fonctionnalité | Statut |
 |---|---|---|
-| 🧮 | Cœur de calcul déterministe : segments, transitions verticales, mou, mesuré-avant-stock, µm entiers | ✅ Livré · 476 tests du workspace passent |
+| 🧮 | Cœur de calcul déterministe : segments, transitions verticales, mou, mesuré-avant-stock, µm entiers | ✅ Livré · tests automatisés sur données synthétiques |
 | 📦 | Sélection de longueur de stock depuis un catalogue versionné, plus l'import du stock de parc de location | ✅ Livré · données synthétiques |
 | 🚩 | Constats (les erreurs bloquent, les avertissements expliquent) ; les longueurs non résolues le restent | ✅ Livré |
 | 🧷 | Provenance sur chaque contribution (réf. de source, ID de règle, révision de catalogue) | ✅ Livré |
@@ -161,6 +174,13 @@ Des étiquettes honnêtes, rien de plus. « Livré » signifie des tests automat
 | 📤 | Exports : CSV, XLSX, PDF dans les unités du projet | ✅ Livré · données synthétiques. Export des valeurs éditées NON EXÉCUTÉ |
 | 🖥️ | UI de bureau en français : tableau de bord, projets, plans, métré, bibliothèque, rapports, réglages | ✅ Livré · données synthétiques |
 | 🪟 | Enveloppe Tauri 2 avec environ 58 commandes minces au-dessus du cœur applicatif | ✅ Livré · vérifié dans une vraie fenêtre Linux. Exécution Windows des dernières étapes NON EXÉCUTÉE |
+| 💾 | Sauvegardes : copie vérifiée sur demande (Réglages), sauvegarde avant mise à jour, restauration comme nouveau projet | ✅ Livré · données synthétiques. Vraie fenêtre Tauri NON EXÉCUTÉE ([handoff](../handoffs/gideon-restore-2026-12-19.md)) |
+| 🗂️ | Gestionnaire de métré : tri, groupes, multisélection, type en lot, De/À en lot, export de la sélection | ✅ Livré · données synthétiques |
+| ✅ | Validation : vérifications du projet avec correctifs, dans le métré et avant l'export, dispositions des avertissements dans les exports | ✅ Livré · données synthétiques |
+| ⌨️ | Palette de commandes et raccourcis clavier configurables | ✅ Livré · données synthétiques |
+| 🏷️ | Étiquettes de câble : planches Avery 5160/5163/5167, remplissage `{champ}`, CSV | 🧪 Modèle seulement. Dimensions NON VÉRIFIÉES sur une page imprimée. Pas d'interface ni de PDF |
+| 🎬 | Export Flashback Player : fichier de spectacle en cues mémo | 🧪 Écriture seulement. Une cue passe le `normalize` de Flashback ; ouverture dans l'application NON EXÉCUTÉE |
+| 🔌 | Modules schéma de signal, mur DEL, minuteries et synchro | 📋 Prévu |
 | 🕰️ | Révisions de métré immuables et flux d'approbation | 📋 Prévu |
 | 📜 | Affichage de l'historique des éditions dans l'UI | 📋 Prévu |
 | 📄 | Dessins PDF (import, étalonnage, tracé) | 📋 Prévu |
@@ -260,6 +280,7 @@ Ce sont les non-négociables. Elles sont dans [`CLAUDE.md`](../../CLAUDE.md) et 
 - 🧾 **Feuilles de tirage :** lecture préparée avec un diff avant application, correspondance des colonnes, constats de rapprochement, et éditions manuelles conservées à côté des valeurs d'origine.
 - 📤 **Exports :** CSV, XLSX et PDF dans les unités du projet. Les PDF de feuilles de tirage sont expérimentaux.
 - 🧪 **Vérifications :** `cargo test --workspace --exclude cablepath-desktop-tauri` donne 476 passés, 0 échec (2026-11-28, nuage Linux). Les derniers handoffs rapportent aussi clippy, une compilation wasm32 et une vraie fenêtre Tauri pilotée sous Linux avec des entrées synthétiques.
+- 💾 **Sauvegardes et reprise :** sauvegarde sur demande, avant mise à jour, et restauration comme nouveau projet. Autour : gestionnaire de métré, validation, palette de commandes, raccourcis.
 - ⚠️ **Non exécuté :** les dernières étapes sous Windows (NON EXÉCUTÉ). Tout vrai fichier client (NON EXÉCUTÉ).
 - 📋 **Encore ouvert :** révisions immuables et approbation, affichage de l'historique des éditions, dessins PDF, DWG, comparaison historique, métré en direct (spéc. de refonte §10).
 - ⛔ **Blocage :** la vraie acceptation requiert un dessin et une feuille de tirage autorisés et assainis sur le PC. Rien venant d'un client n'est jamais commité.
@@ -278,7 +299,8 @@ Ensuite, par ordre de dépendance :
 1. **Révisions et approbation :** révisions de métré immuables, une révision gelée qu'une personne approuve, et l'export de la sortie approuvée.
 2. **Historique des éditions dans l'UI :** montrer la piste des dérogations que le stockage conserve déjà.
 3. **Métré en direct** (spéc. de refonte §10) et les jalons restants.
-4. **Plus tard :** dessins PDF, DWG direct (seulement après la décision de licence), comparaison avec listes historiques, une exécution Windows des dernières étapes, et l'acceptation sur de vrais échantillons.
+4. **Modules de plateforme :** étiquettes (écran et PDF), puis schéma de signal, mur DEL, minuteries et synchro, et l'échange avec Flashback Player.
+5. **Plus tard :** dessins PDF, DWG direct (seulement après la décision de licence), comparaison avec listes historiques, une exécution Windows des dernières étapes, et l'acceptation sur de vrais échantillons.
 
 Le plan jalon par jalon, avec dépendances, preuves et blocages, est dans
 [`docs/roadmap.md`](../roadmap.md). Ses propres étiquettes de statut sont plus anciennes que ce résumé, alors vérifiez les
@@ -329,7 +351,7 @@ Dans VS Code, `.vscode/tasks.json` propose ces commandes en tâches d'un clic.
 ## 🗂️ Carte du dépôt
 
 ```text
-CablePath-AV/
+StageBay/
 ├─ 🧠 crates/domain/            calcul de longueur pur et déterministe (µm entiers, unités)
 ├─ 📐 crates/cad/               adaptateur plan DXF : géométrie pour l'affichage et les routes tracées (pur)
 ├─ 🔗 crates/app-dto/           le contrat entre le cœur et l'UI
@@ -338,6 +360,8 @@ CablePath-AV/
 ├─ 🧾 crates/pullsheet/         lecteur de feuille de tirage : CSV/TXT, Excel/OpenDocument, PDF texte (pur)
 ├─ 📦 crates/inventory/         liste de produits de parc de location → familles de câbles avec longueurs de stock (pur)
 ├─ 📤 crates/export/            export CSV, XLSX et PDF (pur, déterministe)
+├─ 🏷️ crates/labels/            planches d'étiquettes de câble, champs, CSV (pur)
+├─ 🎬 crates/showplayer/        écrit un spectacle Flashback Player en cues mémo (pur)
 ├─ 🖥️ apps/desktop-ui/          UI Leptos 0.8 (CSR → WASM), libellés en français, tests de rendu
 ├─ 🪟 apps/desktop-tauri/       enveloppe Tauri 2 (src-tauri) : commandes minces, installeurs
 ├─ 📐 spikes/cad-ingest-spike/  lecteur DXF hors ligne jetable (Phase 0, hors du workspace)
@@ -414,7 +438,7 @@ et vous aider à écrire une règle explicite, mais rien n'ajuste en silence une
 <details>
 <summary><b>Mac ou Linux ?</b></summary>
 <br>
-Windows d'abord. Les tests automatisés et les vérifications dans le nuage tournent sous Linux, mais les dernières étapes n'ont pas encore été exécutées sous Windows,
+Windows d'abord, macOS est prévu mais n'est pas pris en charge aujourd'hui. L'intégration continue (CI) n'a PAS été exécutée tant que la facturation GitHub n'est pas réglée. Les tests automatisés et les vérifications dans le nuage tournent sous Linux, mais les dernières étapes n'ont pas encore été exécutées sous Windows,
 donc nous ne revendiquons pas la prise en charge de Windows pour elles, et nous ne revendiquons pas du tout la prise en charge de Mac.
 </details>
 
