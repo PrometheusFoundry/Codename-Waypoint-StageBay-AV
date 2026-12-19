@@ -104,6 +104,9 @@ pub struct ProjectCtl {
     pub pull_list: RwSignal<cablepath_app_dto::PullListDto>,
     pub pull_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_pull: Callback<()>,
+    /// DXF copy of the drawing with the traced cables drawn on it (§14).
+    pub annot_export: RwSignal<Option<Result<ExportResultDto, String>>>,
+    pub on_export_annot: Callback<()>,
     /// Accepting warnings (reviewer, reason) and their history.
     pub review: crate::validation_ui::ValidationReview,
 }
@@ -168,6 +171,8 @@ impl ProjectCtl {
             pull_list: RwSignal::new(Default::default()),
             pull_export: RwSignal::new(None),
             on_export_pull: Callback::new(|_: ()| {}),
+            annot_export: RwSignal::new(None),
+            on_export_annot: Callback::new(|_: ()| {}),
             review: crate::validation_ui::ValidationReview::inert(),
         }
     }
@@ -970,6 +975,22 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
             <h3>{icons::download()}"Exporter le takeoff"</h3>
             <p class="muted small">"Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide."</p>
             <ExportBody ctl=ctl />
+            <h4>"Plan annot\u{e9} (DXF)"</h4>
+            <p class="muted small">"Une copie du dessin import\u{e9} avec chaque c\u{e2}ble trac\u{e9} sur le calque STAGEBAY-ROUTES (parcours, num\u{e9}ro, type, longueur). L'original n'est jamais modifi\u{e9}."</p>
+            <div class="plan-bar">
+                <button type="button" class="btn" data-testid="export-dxf"
+                    disabled=move || ctl.busy.get() || !ctl.export_ready.get()
+                    on:click=move |_| ctl.on_export_annot.run(())>"Exporter le plan annot\u{e9} (DXF)"</button>
+            </div>
+            {move || ctl.annot_export.get().map(|r| match r {
+                Ok(r) => view! {
+                    <div class="export-result" data-testid="annot-export-result">
+                        <p class="chip ok">{format!("Plan annot\u{e9} \u{e9}crit : {} c\u{e2}ble(s)", r.route_count)}</p>
+                        <p class="mono small">{r.path}</p>
+                    </div>
+                }.into_any(),
+                Err(e) => view! { <p role="alert" class="blockers" data-testid="annot-export-error">{e}</p> }.into_any(),
+            })}
         </section>
     }
 }

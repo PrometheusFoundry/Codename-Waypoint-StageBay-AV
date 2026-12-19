@@ -108,6 +108,7 @@ pub enum CadError {
     Parse(String),
     TooFewPoints,
     UnknownSnapPoint(String),
+    Write(String),
 }
 
 impl std::fmt::Display for CadError {
@@ -116,6 +117,7 @@ impl std::fmt::Display for CadError {
             CadError::Parse(m) => write!(f, "DXF illisible (détail : {m})"),
             CadError::TooFewPoints => write!(f, "un parcours demande au moins deux points"),
             CadError::UnknownSnapPoint(id) => write!(f, "point d'accroche inconnu : {id}"),
+            CadError::Write(m) => write!(f, "écriture DXF impossible (détail : {m})"),
         }
     }
 }
@@ -744,4 +746,94 @@ pub fn plan_dto(plan: &Plan) -> cablepath_app_dto::PlanDto {
         extents: [lo.x, lo.y, hi.x, hi.y],
         unsupported_count: plan.unsupported.len() as u32,
     }
+}
+
+/// The layer that holds every annotation written by [`annotate_dxf`].
+pub const ANNOTATION_LAYER: &str = "STAGEBAY-ROUTES";
+
+/// One traced cable to draw on a copy of the drawing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Annotation {
+    /// Path to draw, in drawing units (the traced polyline).
+    pub polyline: Vec<Pt>,
+    /// Text placed at the middle of the path (id, type, length...).
+    pub label: String,
+}
+
+/// Write a copy of `source` (DXF bytes) with each annotation added on the
+/// [`ANNOTATION_LAYER`] layer: one open polyline and one text per cable.
+/// Pure: the original bytes are never modified, nothing touches the file
+/// system. Existing entities, layers and header are kept as parsed. Text is
+/// `text_height` drawing units high; a path with fewer than two points is
+/// refused (nothing is invented).
+pub fn annotate_dxf(
+    source: &[u8],
+    annotations: &[Annotation],
+    text_height: f64,
+) -> Result<Vec<u8>, CadError> {
+    use dxf::entities::{Entity, LwPolyline, Text};
+    use dxf::{LwPolylineVertex, Point};
+
+    let mut drawing =
+        Drawing::load(&mut &source[..]).map_err(|e| CadError::Parse(e.to_string()))?;
+    if !drawing.layers().any(|l| l.name == ANNOTATION_LAYER) {
+        drawing.add_layer(dxf::tables::Layer {
+            name: ANNOTATION_LAYER.to_string(),
+            ..Default::default()
+        });
+    }
+    for a in annotations {
+        if a.polyline.len() < 2 {
+            return Err(CadError::TooFewPoints);
+        }
+        let poly = LwPolyline {
+            vertices: a
+                .polyline
+                .iter()
+                .map(|p| LwPolylineVertex {
+                    x: p.x,
+                    y: p.y,
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut e = Entity::new(EntityType::LwPolyline(poly));
+        e.common.layer = ANNOTATION_LAYER.to_string();
+        drawing.add_entity(e);
+
+        let mid = midpoint(&a.polyline);
+        let text = Text {
+            location: Point::new(mid.x, mid.y, 0.0),
+            text_height,
+            value: a.label.clone(),
+            ..Default::default()
+        };
+        let mut e = Entity::new(EntityType::Text(text));
+        e.common.layer = ANNOTATION_LAYER.to_string();
+        drawing.add_entity(e);
+    }
+    let mut out = Vec::new();
+    drawing
+        .save(&mut out)
+        .map_err(|e| CadError::Write(e.to_string()))?;
+    Ok(out)
+}
+
+/// The point halfway along a polyline, measured along its straight spans.
+fn midpoint(points: &[Pt]) -> Pt {
+    let total: f64 = points.windows(2).map(|w| dist(w[0], w[1])).sum();
+    let mut left = total / 2.0;
+    for w in points.windows(2) {
+        let d = dist(w[0], w[1]);
+        if d > 0.0 && left <= d {
+            let t = left / d;
+            return Pt {
+                x: w[0].x + (w[1].x - w[0].x) * t,
+                y: w[0].y + (w[1].y - w[0].y) * t,
+            };
+        }
+        left -= d;
+    }
+    points[0]
 }
