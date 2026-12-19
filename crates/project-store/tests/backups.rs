@@ -102,3 +102,105 @@ fn damaged_foreign_and_newer_files_are_reported_not_trusted() {
     // Listing a project folder without backups, or a missing one, is empty.
     assert!(list_backups_in(&tmp("none")).unwrap().is_empty());
 }
+
+#[test]
+fn restore_makes_a_new_project_with_its_data_and_stored_originals() {
+    let (p, mut s) = project("restore");
+    let root = p.parent().unwrap().to_path_buf();
+    let original = root.join("venue.dxf");
+    std::fs::write(&original, b"0\nSECTION\n").unwrap();
+    s.register_source(&original, SourcePolicy::Copy).unwrap();
+    let b = s.create_backup("B", "20261213-101500").unwrap();
+    // Later work in the live project is not in the backup.
+    s.accept_issue("W:C-2", "W", "m", "Revue", "r").unwrap();
+    drop(s);
+
+    let dest = root.join("Restaure.cablepath");
+    let rep = restore_backup(&b.path, &dest).unwrap();
+    assert_eq!((rep.copied_files, rep.bad_copies), (1, 0), "{rep:?}");
+    let r = ProjectStore::open(&dest).unwrap();
+    assert_eq!(
+        r.load_dispositions().unwrap().len(),
+        1,
+        "state at backup time"
+    );
+    let src = r.sources().unwrap();
+    assert_eq!(src.len(), 1);
+    assert_eq!(r.verify_source(&src[0].id).unwrap(), SourceCheck::Matches);
+    let stored = dest.join(src[0].stored_path.as_ref().unwrap());
+    assert!(
+        std::fs::metadata(&stored).unwrap().permissions().readonly(),
+        "restored original stays read-only"
+    );
+    // The live project is untouched (2 acceptances).
+    let live = ProjectStore::open(&p).unwrap();
+    assert_eq!(live.load_dispositions().unwrap().len(), 2);
+    assert_eq!(live.list_backups().unwrap().len(), 1);
+}
+
+#[test]
+fn restore_never_overwrites_and_leaves_nothing_behind_on_failure() {
+    let (p, s) = project("restore-refuse");
+    let b = s.create_backup("B", "1").unwrap();
+    let root = p.parent().unwrap().to_path_buf();
+    // Existing folder: refused, untouched.
+    let taken = root.join("Taken.cablepath");
+    std::fs::create_dir_all(&taken).unwrap();
+    std::fs::write(taken.join("keep.txt"), b"x").unwrap();
+    assert!(matches!(
+        restore_backup(&b.path, &taken),
+        Err(StoreError::AlreadyExists(_))
+    ));
+    assert!(taken.join("keep.txt").is_file());
+    // Missing parent.
+    assert!(matches!(
+        restore_backup(&b.path, &root.join("nope").join("X.cablepath")),
+        Err(StoreError::ParentMissing(_))
+    ));
+    // A damaged backup: refused before any folder is created.
+    let bad = p.join(BACKUP_DIR).join("bad.cpbak");
+    std::fs::write(&bad, b"not a database").unwrap();
+    let dest = root.join("FromBad.cablepath");
+    assert!(matches!(
+        restore_backup(&bad, &dest),
+        Err(StoreError::Corrupt(_))
+    ));
+    assert!(!dest.exists());
+}
+
+#[test]
+fn a_backup_moved_away_restores_with_its_missing_copies_reported() {
+    let (p, mut s) = project("restore-moved");
+    let root = p.parent().unwrap().to_path_buf();
+    let original = root.join("pull.csv");
+    std::fs::write(&original, b"a,b\n1,2\n").unwrap();
+    s.register_source(&original, SourcePolicy::Copy).unwrap();
+    let b = s.create_backup("B", "1").unwrap();
+    // The operator keeps only the .cpbak file elsewhere.
+    let away = root.join("elsewhere");
+    std::fs::create_dir_all(&away).unwrap();
+    let moved = away.join("kept.cpbak");
+    std::fs::copy(&b.path, &moved).unwrap();
+    let dest = root.join("Moved.cablepath");
+    let rep = restore_backup(&moved, &dest).unwrap();
+    assert_eq!((rep.copied_files, rep.bad_copies), (0, 1), "{rep:?}");
+    assert!(ProjectStore::open(&dest).is_ok());
+}
+
+#[test]
+fn only_a_backup_in_a_backups_folder_brings_stored_originals() {
+    let (p, mut s) = project("restore-strict");
+    let root = p.parent().unwrap().to_path_buf();
+    let original = root.join("a.dxf");
+    std::fs::write(&original, b"0\nEOF\n").unwrap();
+    s.register_source(&original, SourcePolicy::Copy).unwrap();
+    let b = s.create_backup("B", "1").unwrap();
+    // A copy of the backup kept in a sibling folder of the project's own
+    // `sources/` parent must not pull files from an unrelated tree.
+    let stray = p.join("misc");
+    std::fs::create_dir_all(&stray).unwrap();
+    let kept = stray.join("kept.cpbak");
+    std::fs::copy(&b.path, &kept).unwrap();
+    let rep = restore_backup(&kept, &root.join("Stray.cablepath")).unwrap();
+    assert_eq!(rep.copied_files, 0, "{rep:?}");
+}

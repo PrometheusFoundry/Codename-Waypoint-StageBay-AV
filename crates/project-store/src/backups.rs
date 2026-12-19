@@ -87,6 +87,115 @@ impl ProjectStore {
     }
 }
 
+/// What a restore produced.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RestoreReport {
+    /// The new project folder.
+    pub dest: PathBuf,
+    /// Copied originals brought over from the source project folder.
+    pub copied_files: u32,
+    /// Stored copies of originals that are missing or no longer match their
+    /// SHA-256 (the restored project reports them on open).
+    pub bad_copies: u32,
+}
+
+/// Restores `backup` as a NEW project folder `dest`. Never touches the
+/// source project or an existing folder: `dest` must not exist. The backup
+/// is checked first. Stored copies of originals (`sources/originals/`) are
+/// copied from the project folder the backup sits in, when it is still
+/// there; the restored project is then opened once (its own migration
+/// backup applies) and removed again if that fails.
+pub fn restore_backup(backup: &Path, dest: &Path) -> Result<RestoreReport, StoreError> {
+    let info = check_backup(backup);
+    if !info.ok {
+        return Err(StoreError::Corrupt(format!(
+            "sauvegarde inutilisable : {}",
+            info.problem.unwrap_or_default()
+        )));
+    }
+    let parent = match dest.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    if !parent.is_dir() {
+        return Err(StoreError::ParentMissing(parent.to_path_buf()));
+    }
+    match std::fs::create_dir(dest) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(StoreError::AlreadyExists(dest.to_path_buf()));
+        }
+        Err(e) => return Err(e.into()),
+    }
+    let made = (|| {
+        std::fs::create_dir(dest.join("data"))?;
+        std::fs::copy(backup, crate::db_path(dest))?;
+        // `<project>/backups/<file>`: the project folder is two levels up.
+        // Only when it really sits in a `backups/` folder; a file kept
+        // anywhere else brings no originals.
+        let source_dir = backup
+            .parent()
+            .filter(|b| b.file_name().is_some_and(|n| n == BACKUP_DIR))
+            .and_then(Path::parent);
+        let mut copied = 0;
+        if let Some(src) = source_dir.map(|d| d.join("sources").join("originals"))
+            && src.is_dir()
+            && source_dir != Some(dest)
+        {
+            copied = copy_tree(&src, &dest.join("sources").join("originals"))?;
+        }
+        let store = ProjectStore::open(dest)?;
+        let missing = store.bad_stored_copies()?;
+        Ok(RestoreReport {
+            dest: dest.to_path_buf(),
+            copied_files: copied,
+            bad_copies: missing,
+        })
+    })();
+    if made.is_err() {
+        // Remove only what this call created (read-only copies first).
+        make_writable(dest);
+        let _ = std::fs::remove_dir_all(dest);
+    }
+    made
+}
+
+/// Copies a folder tree file by file (permissions kept, so read-only
+/// originals stay read-only). Returns the number of files.
+fn copy_tree(from: &Path, to: &Path) -> Result<u32, StoreError> {
+    std::fs::create_dir_all(to)?;
+    let mut n = 0;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let target = to.join(e.file_name());
+        let t = e.file_type()?;
+        if t.is_dir() {
+            n += copy_tree(&e.path(), &target)?;
+        } else if t.is_file() {
+            std::fs::copy(e.path(), &target)?;
+            n += 1;
+        }
+        // Links and special files are not copied.
+    }
+    Ok(n)
+}
+
+fn make_writable(dir: &Path) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                make_writable(&p);
+            } else if let Ok(meta) = e.metadata() {
+                let mut perms = meta.permissions();
+                #[allow(clippy::permissions_set_readonly_false)]
+                perms.set_readonly(false);
+                let _ = std::fs::set_permissions(&p, perms);
+            }
+        }
+    }
+}
+
 /// Backups of the project folder `dir`, without opening the project.
 pub fn list_backups_in(dir: &Path) -> Result<Vec<BackupInfo>, StoreError> {
     let folder = dir.join(BACKUP_DIR);

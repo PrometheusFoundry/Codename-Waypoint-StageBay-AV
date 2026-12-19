@@ -975,6 +975,16 @@ pub struct BackupDto {
     pub problem: Option<String>,
 }
 
+/// A backup restored as a new project folder (never over an existing one).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreDto {
+    pub path: String,
+    /// Stored copies of originals brought over from the source project.
+    pub copied_files: u32,
+    /// Stored copies that are missing or changed in the restored project.
+    pub bad_copies: u32,
+}
+
 // --- Measurement settings (ADR-0004) ---
 
 /// A display format, with the measurement service's stable codes.
