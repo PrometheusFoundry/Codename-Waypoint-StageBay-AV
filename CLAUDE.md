@@ -71,7 +71,7 @@ This section specializes it for StageBay and does not repeat it.
   directory (file tools are denied there by `.claude/settings.json`);
   **only the user can approve a skill.**
 - **Knowledge:** Obsidian vault `C:\Users\m.ahmed\Documents\Obsidian Vault`,
-  project folder `Waypoint - CablePath AV` (PC only; cloud sessions can't
+  project folder `StageBay` (renamed 2026-12-19; backup `Waypoint - CablePath AV.bak-20261219`) (PC only; cloud sessions can't
   reach it, so record there from PC sessions). Graphify 0.9.77 is on the PC
   (`/graphify` skill, `graphify query`); no graph exists for this repo yet.
 - **NVIDIA:** reached only from the PC, by GIDEON running
@@ -79,6 +79,6 @@ This section specializes it for StageBay and does not repeat it.
   Never send client drawings or data; log each call in the model registry.
 - **GitHub:** allowed since 2026-10-25 (the earlier no-GitHub decision was
   lifted by the user). Remote:
-  https://github.com/ahmedibnmubeen-ops/Codename-Waypoint---CablePath-AV.
+  https://github.com/ahmedibnmubeen-ops/Codename-Waypoint---StageBay-AV (renamed 2026-12-19; the old URL redirects).
   Work on branches and open draft PRs; never force-push. The PC working copy
-  is `C:\Users\m.ahmed\CablePath-AV`. Real client files never go in git.
+  is `C:\Users\m.ahmed\StageBay` (the old path `CablePath-AV` is a junction to it). Real client files never go in git.
