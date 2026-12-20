@@ -239,9 +239,11 @@ pub fn resolve(
             .iter()
             .find(|f| lc(&f.name) == lc(&name))
             .ok_or_else(|| ShowError::NoFixture(name.clone()))?;
-        if validate(std::slice::from_ref(f))
-            .iter()
-            .any(|p| p.level == ProblemLevel::Bad)
+        let same_name = patch.iter().filter(|x| lc(&x.name) == lc(&name)).count();
+        if same_name > 1
+            || validate(std::slice::from_ref(f))
+                .iter()
+                .any(|p| p.level == ProblemLevel::Bad)
         {
             return Err(ShowError::BadFixture(f.name.clone()));
         }
@@ -374,6 +376,12 @@ mod tests {
         let bad = vec![fx("a", "Lamp", 1, 511, &["R", "G", "B"])];
         assert!(matches!(
             resolve("Lamp=full", &bad, &spec(1)),
+            Err(ShowError::BadFixture(_))
+        ));
+        // A name used twice is ambiguous: refused, never the first match.
+        let twice = vec![fx("a", "Lamp", 1, 1, &["D"]), fx("b", "lamp", 1, 5, &["D"])];
+        assert!(matches!(
+            resolve("Lamp=full", &twice, &spec(1)),
             Err(ShowError::BadFixture(_))
         ));
     }
