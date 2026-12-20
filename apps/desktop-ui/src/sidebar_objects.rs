@@ -93,7 +93,7 @@ fn cable_row(
                 aria-current=move || (selected.get().as_deref() == Some(id_cur.as_str())).then_some("true")
                 on:click=move |_| focus.run(id_click.clone())>
                 <span class=if ok { "dot ok" } else { "dot err" }
-                    title=if ok { "R\u{e9}solu" } else { "Non r\u{e9}solu" } aria-hidden="true"></span>
+                    title=if ok { tr("R\u{e9}solu") } else { tr("Non r\u{e9}solu") } aria-hidden="true"></span>
                 <span class="mono obj-name">{id}</span>
             </button>
         </li>

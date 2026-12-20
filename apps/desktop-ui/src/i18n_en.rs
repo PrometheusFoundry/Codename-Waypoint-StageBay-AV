@@ -1929,4 +1929,14 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Aucune source de donn\u{e9}es compil\u{e9}e (activer la fonctionnalit\u{e9} `demo` ou `tauri`).",
         "No data source compiled in (enable the `demo` or `tauri` feature).",
     ),
+    ("Tableaux du panneau", "Panel tables"),
+    (
+        "Langue des fichiers export\u{e9}s (CSV, XLSX, PDF, DXF, \u{e9}tiquettes). Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais reste la langue par d\u{e9}faut, car les en-t\u{ea}tes de colonnes font partie du format du fichier.",
+        "Language of exported files (CSV, XLSX, PDF, DXF, labels). Saved on this computer; French stays the default because column headers are part of the file format.",
+    ),
+    ("Langue des exports", "Export language"),
+    (
+        "Langue des exports non enregistr\u{e9}e",
+        "Export language not saved",
+    ),
 ];

@@ -15,6 +15,7 @@
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::MeasurementSettingsDto;
+use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
@@ -94,6 +95,8 @@ pub struct ProjectWorkspace {
     notices: Vec<String>,
     /// Display and entry preferences (ADR-0004); never changes a length.
     measurement: MeasurementSettings,
+    /// Language of exported files (operator preference, French by default).
+    export_lang: ExportLang,
 }
 
 fn store_err(e: cablepath_project_store::StoreError) -> AppError {
@@ -270,6 +273,7 @@ impl ProjectWorkspace {
             library: CableLibrary::new(),
             notices: Vec::new(),
             measurement: MeasurementSettings::default(),
+            export_lang: ExportLang::default(),
         }
     }
 
@@ -870,6 +874,17 @@ impl ProjectWorkspace {
 
     /// Save new measurement settings (validated). Display only: no length
     /// changes, so nothing is re-traced.
+    /// Sets the language of the files written from now on (the operator's
+    /// preference; nothing about the project changes).
+    pub fn set_export_lang(&mut self, lang: ExportLang) {
+        self.export_lang = lang;
+    }
+
+    /// The language exports are written in.
+    pub fn export_lang(&self) -> ExportLang {
+        self.export_lang
+    }
+
     pub fn set_measurement(
         &mut self,
         dto: &MeasurementSettingsDto,
@@ -2344,6 +2359,7 @@ impl ProjectWorkspace {
             synthetic: false,
             approved: false,
             length_format: *self.measurement.display(),
+            lang: self.export_lang,
             validation: Vec::new(),
         };
         let records = cablepath_export::label_records(&snap, &meta, copies)
@@ -2393,6 +2409,7 @@ impl ProjectWorkspace {
             synthetic: false,
             approved: false,
             length_format: *self.measurement.display(),
+            lang: self.export_lang,
             // The pull list carries no validation column.
             validation: Vec::new(),
         };
@@ -2445,7 +2462,7 @@ impl ProjectWorkspace {
                 .find(|r| r.route_id == t.route_id);
             let len = match res.and_then(|r| r.required_length_um) {
                 Some(um) => cablepath_domain::measure::format_length(um, &fmt).text,
-                None => "non résolu".to_string(),
+                None => cablepath_export::texts::t(self.export_lang, "non résolu").to_string(),
             };
             let ty = row.and_then(|r| r.cable_type.as_deref()).unwrap_or("-");
             notes.push(cablepath_cad::Annotation {
@@ -2497,6 +2514,7 @@ impl ProjectWorkspace {
             // Exports use the project's display format (spec 7A); exact µm
             // columns stay alongside.
             length_format: *self.measurement.display(),
+            lang: self.export_lang,
             // The project's validation with the reviewer acceptances (spec
             // §12, §14): each cable's status and the validation report.
             validation: self.state()?.validation,

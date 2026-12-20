@@ -233,7 +233,8 @@ fn with_ws<T>(
 
 #[tauri::command]
 fn ws_create(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    let w = ProjectWorkspace::create(Path::new(path.trim()))?;
+    let mut w = ProjectWorkspace::create(Path::new(path.trim()))?;
+    w.set_export_lang(export_lang_now());
     let state = w.state()?;
     *lock_ws(&ws) = Some(w);
     Ok(state)
@@ -241,7 +242,8 @@ fn ws_create(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto
 
 #[tauri::command]
 fn ws_open(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    let w = ProjectWorkspace::open(Path::new(path.trim()))?;
+    let mut w = ProjectWorkspace::open(Path::new(path.trim()))?;
+    w.set_export_lang(export_lang_now());
     let state = w.state()?;
     *lock_ws(&ws) = Some(w);
     Ok(state)
@@ -721,7 +723,9 @@ fn ws_export_labels(
     ws: State<'_, Workspace>,
 ) -> Result<ExportResultDto, AppError> {
     let at = utc_now()?;
-    with_ws(&ws, |w| w.export_labels(&at, &route_ids, &sheet_id, copies, start_slot))
+    with_ws(&ws, |w| {
+        w.export_labels(&at, &route_ids, &sheet_id, copies, start_slot)
+    })
 }
 
 /// Write a copy of the drawing with the traced cables on their own layer.
@@ -804,6 +808,72 @@ fn load_shortcuts(app: tauri::AppHandle) -> Result<Option<String>, AppError> {
 #[tauri::command]
 fn save_shortcuts(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
     cablepath_app_core::prefs::save_text(&shortcuts_path(&app)?, &text)
+}
+
+/// Language of exported files, an operator preference (0 French, 1 English).
+/// Applied to every workspace as it opens and to the open one when changed.
+static EXPORT_LANG: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn export_lang_now() -> cablepath_app_dto::i18n_msg::ExportLang {
+    use cablepath_app_dto::i18n_msg::ExportLang;
+    match EXPORT_LANG.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => ExportLang::En,
+        _ => ExportLang::Fr,
+    }
+}
+
+fn apply_export_lang(lang: cablepath_app_dto::i18n_msg::ExportLang, ws: &State<'_, Workspace>) {
+    use cablepath_app_dto::i18n_msg::ExportLang;
+    EXPORT_LANG.store(
+        u8::from(lang == ExportLang::En),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    if let Some(w) = lock_ws(ws).as_mut() {
+        w.set_export_lang(lang);
+    }
+}
+
+fn export_language_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    use tauri::Manager;
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("export-language.txt"))
+        .map_err(|e| {
+            AppError::Prefs(format!(
+                "dossier de pr\u{e9}f\u{e9}rences introuvable ; d\u{e9}tail : {e}"
+            ))
+        })
+}
+
+/// The saved export language (`fr` or `en`), applied from now on; `None`
+/// before any choice (French).
+#[tauri::command]
+fn load_export_language(
+    app: tauri::AppHandle,
+    ws: State<'_, Workspace>,
+) -> Result<Option<String>, AppError> {
+    let text = cablepath_app_core::prefs::load_text(&export_language_path(&app)?)?;
+    if let Some(lang) = text
+        .as_deref()
+        .and_then(cablepath_app_dto::i18n_msg::ExportLang::from_code)
+    {
+        apply_export_lang(lang, &ws);
+    }
+    Ok(text)
+}
+
+/// Choose the language of the files exported from now on (`fr` or `en`) and
+/// keep the choice on this computer.
+#[tauri::command]
+fn set_export_language(
+    code: String,
+    app: tauri::AppHandle,
+    ws: State<'_, Workspace>,
+) -> Result<(), AppError> {
+    let lang = cablepath_app_dto::i18n_msg::ExportLang::from_code(&code)
+        .ok_or_else(|| AppError::Prefs(format!("langue d'export inconnue : {code}")))?;
+    apply_export_lang(lang, &ws);
+    cablepath_app_core::prefs::save_text(&export_language_path(&app)?, lang.code())
 }
 
 /// The saved interface language (`<app config dir>/language.txt`).
@@ -954,6 +1024,8 @@ pub fn run() {
             save_shortcuts,
             load_language,
             save_language,
+            load_export_language,
+            set_export_language,
             load_layout,
             save_layout
         ])
