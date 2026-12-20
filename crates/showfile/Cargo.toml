@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-showfile"
+version = "0.1.0"
+edition = "2024"
+description = "Pure rules of the unified show file (ADR-0010): ids, kinds, revisions, ownership checks. No I/O, no clock."
+publish = false
+
+[dependencies]
