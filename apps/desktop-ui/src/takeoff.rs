@@ -900,6 +900,9 @@ pub fn TakeoffPanel(
     /// Table height in px (kept by the caller across rebuilds).
     #[prop(optional)]
     height: Option<RwSignal<f64>>,
+    /// Table shown (the kept signal of the workspace); absent: the schedule.
+    #[prop(optional)]
+    tab: Option<RwSignal<crate::schedule_tabs::BottomTab>>,
     filter: RwSignal<TakeoffFilter>,
     search: RwSignal<String>,
     search_ref: NodeRef<leptos::html::Input>,
@@ -911,6 +914,8 @@ pub fn TakeoffPanel(
     issues: Option<Signal<Vec<ValidationIssueDto>>>,
 ) -> impl IntoView {
     let height = height.unwrap_or_else(|| RwSignal::new(180.0_f64));
+    let tab = tab.unwrap_or_else(|| RwSignal::new(crate::schedule_tabs::BottomTab::default()));
+    let extra = entries.clone();
     // (pointer y, table height) when the drag started.
     let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
     let viewport = move || {
@@ -1012,9 +1017,25 @@ pub fn TakeoffPanel(
                     {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
                 </button>
             </header>
+            <div class="tk-tabs" role="tablist" aria-label="Tableaux du panneau" class:hidden=move || !open.get()>
+                {crate::schedule_tabs::BottomTab::ALL.map(|t| view! {
+                    <button type="button" role="tab" data-testid=format!("bottom-tab-{}", t.code())
+                        aria-selected=move || if tab.get() == t { "true" } else { "false" }
+                        on:click=move |_| tab.set(t)>{t.label()}</button>
+                }).collect_view()}
+            </div>
             <div class="drawer-body" data-testid="takeoff-table">
                 <div class="drawer-clip">
                     <div class="tk-scroll" style:max-height=move || format!("{:.0}px", height.get())>
+                        <div class="tk-other" class:hidden=move || tab.get() == crate::schedule_tabs::BottomTab::Schedule>
+                            {move || match tab.get() {
+                                crate::schedule_tabs::BottomTab::Schedule => ().into_any(),
+                                crate::schedule_tabs::BottomTab::PullSheets => view! { <crate::schedule_tabs::PullSheetsTab entries=extra.clone() /> }.into_any(),
+                                crate::schedule_tabs::BottomTab::Groups => view! { <crate::schedule_tabs::GroupsTab entries=extra.clone() /> }.into_any(),
+                                crate::schedule_tabs::BottomTab::Statistics => view! { <crate::schedule_tabs::StatsTab entries=extra.clone() /> }.into_any(),
+                            }}
+                        </div>
+                        <div class="tk-main" class:hidden=move || tab.get() != crate::schedule_tabs::BottomTab::Schedule>
                         {match issues {
                             Some(v) => view! { <TakeoffTable entries=entries units=units on_select=on_select
                                 selected=selected.unwrap_or_else(|| Signal::stored(None))
@@ -1023,6 +1044,7 @@ pub fn TakeoffPanel(
                                 selected=selected.unwrap_or_else(|| Signal::stored(None))
                                 filter=Signal::from(filter) query=Signal::from(search) /> }.into_any(),
                         }}
+                        </div>
                     </div>
                     <footer class="tk-foot" data-testid="takeoff-footer">
                         <span data-testid="footer-count">{move || match shown() { 1 => tr("1 c\u{e2}ble").to_string(), n => format!("{n} {}", tr("c\u{e2}bles")) }}</span>

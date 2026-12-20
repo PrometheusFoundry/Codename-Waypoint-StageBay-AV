@@ -5,6 +5,8 @@
 pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
     ("Typographie", "Typography"),
+    ("Tous les c\u{e2}bles", "All cables"),
+    ("Groupes de c\u{e2}bles", "Cable groups"),
     ("Conception du syst\u{e8}me", "System design"),
     ("Vid\u{e9}o et LED", "Video & LED"),
     ("Serveur m\u{e9}dia", "Media server"),
