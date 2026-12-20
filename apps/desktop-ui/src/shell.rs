@@ -91,7 +91,7 @@ fn is_drawing_name(name: &str) -> bool {
     n.ends_with(".dxf") || n.ends_with(".dwg")
 }
 
-const TABS: [Section; 8] = [
+const TABS: [Section; 9] = [
     Section::Dashboard,
     Section::Projects,
     Section::Drawings,
@@ -99,6 +99,7 @@ const TABS: [Section; 8] = [
     Section::Library,
     Section::Reports,
     Section::Validation,
+    Section::Live,
     Section::Settings,
 ];
 
@@ -112,6 +113,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Library => tr("Biblioth\u{e8}que"),
         Section::Reports => tr("Rapports"),
         Section::Validation => tr("Validation"),
+        Section::Live => tr("En direct"),
         Section::Settings => tr("R\u{e9}glages"),
     }
 }
@@ -189,6 +191,7 @@ fn section_icon(s: Section) -> AnyView {
         Section::Library => icons::cable().into_any(),
         Section::Reports => icons::report().into_any(),
         Section::Validation => icons::check_circle().into_any(),
+        Section::Live => icons::clock().into_any(),
         Section::Settings => icons::sliders().into_any(),
     }
 }
@@ -889,6 +892,7 @@ pub fn AppView(
                 None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
             }
         }
+        Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl keys=Some(ws) /> }.into_any(),
     }
     };
@@ -904,6 +908,7 @@ pub fn AppView(
     }.into_any();
     view! {
         <div class="cc" class:sb-collapsed=move || ws.sidebar_collapsed.get()
+            class:live=move || section.get() == Section::Live
             data-text=move || crate::typography::signal().get().code()
             style=move || format!("--sb-w:{:.0}px", ws.sidebar_width.get())>
             {side}

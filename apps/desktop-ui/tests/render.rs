@@ -998,6 +998,7 @@ fn bottom_bar_has_eight_labelled_workspaces_and_marks_the_active_one() {
         ("library", "Biblioth\u{e8}que"),
         ("reports", "Rapports"),
         ("validation", "Validation"),
+        ("live", "En direct"),
         ("settings", "R\u{e9}glages"),
     ] {
         let at = html.find(&format!("data-testid=\"tab-{id}\"")).expect(id);
@@ -2057,4 +2058,12 @@ fn route_details_list_the_linked_lines_and_offer_the_others() {
     assert!(html.contains("SPK-R \u{b7} ligne 4 (valeurs d'origine)"));
     // No sheet applied: no links block.
     assert!(!details_with(entry(resolved()), None).contains("rd-links"));
+}
+
+#[test]
+fn live_mode_without_a_project_says_so_and_never_invents_a_clock() {
+    let html = section_html(Section::Live, None);
+    assert!(html.contains("data-testid=\"section-live\""), "{html}");
+    assert!(html.contains("data-testid=\"live-no-project\""), "{html}");
+    assert!(!html.contains("data-testid=\"live-clock\""), "{html}");
 }

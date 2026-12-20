@@ -1095,6 +1095,7 @@ pub fn App() -> impl IntoView {
         signal_error,
         show,
         show_error,
+        show_start: RwSignal::new("09:00".to_string()),
         on_set_show: Callback::new(move |s: cablepath_app_dto::ShowDto| {
             invoke_ws(
                 "ws_set_show",

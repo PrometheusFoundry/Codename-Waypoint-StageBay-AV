@@ -5,6 +5,26 @@
 pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
     ("Typographie", "Typography"),
+    ("En direct", "Live"),
+    ("En cours", "Now"),
+    ("Suivant", "Next"),
+    ("Aucun top en cours", "No cue running"),
+    (
+        "Ouvrez un projet pour suivre sa conduite en direct.",
+        "Open a project to follow its run of show live.",
+    ),
+    (
+        "Heure de d\u{e9}but invalide : corrigez-la dans R\u{e9}glages, Conduite.",
+        "Invalid start time: fix it in Settings, Run of show.",
+    ),
+    (
+        "Aucun top dans la conduite : ajoutez-en dans R\u{e9}glages, Conduite.",
+        "No cues in the run of show: add some in Settings, Run of show.",
+    ),
+    (
+        "Horloge disponible dans l'application de bureau seulement.",
+        "The clock is available in the desktop app only.",
+    ),
     ("Redimensionner le menu lat\u{e9}ral", "Resize the sidebar"),
     (
         "Redimensionner le panneau de d\u{e9}tails",

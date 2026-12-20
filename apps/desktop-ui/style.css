@@ -1010,3 +1010,20 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .pane-resize.on-right { right: -4px; }
 .pane-resize.on-left { left: -4px; }
 .pane-resize:hover, .pane-resize.dragging, .pane-resize:focus-visible { background: var(--accent); outline: none; opacity: 0.8; }
+
+/* Live Mode: the sidebar folds away and the show takes the screen. */
+.cc.live { grid-template-columns: 0 minmax(0, 1fr); }
+.cc.live .sidebar { visibility: hidden; border: 0; }
+.live { align-items: center; text-align: center; gap: var(--s4); justify-content: flex-start; }
+.live .page-head { align-self: stretch; }
+.live-clock { font-size: 72px; font-weight: 600; letter-spacing: 0.02em; line-height: 1; }
+.live-current { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s4) var(--s5); min-width: min(36rem, 100%); background: var(--bg-1); border: 1px solid var(--accent); border-radius: var(--r2); }
+.live-current.idle { border-color: var(--line); }
+.live-name { font-size: 32px; font-weight: 600; }
+.live-count { font-size: 56px; color: var(--accent-2); line-height: 1; }
+.live-next { display: flex; gap: var(--s3); align-items: baseline; color: var(--text-2); font-size: 16px; }
+.live-next strong { color: var(--text); }
+.live-list { width: min(36rem, 100%); display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.live-row { display: flex; gap: var(--s4); padding: 6px var(--s3); border-radius: var(--r1); color: var(--text-2); }
+.live-row.now { background: var(--accent-soft); color: var(--text); box-shadow: inset 2px 0 0 var(--accent-2); }
+.live-row.done { opacity: 0.5; }
