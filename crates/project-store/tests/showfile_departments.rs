@@ -306,11 +306,12 @@ fn a_version_18_project_with_departments_gains_history_at_migration_19() {
     let db = dir.join("data").join("project.sqlite");
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE sf_sync_log; DROP TABLE sf_conflict; DROP TABLE sf_package_base;
+        "DROP TABLE sf_dependency_rule_history; DROP TABLE sf_dependency_rule; DROP TABLE sf_ref;
+         DROP TABLE sf_sync_log; DROP TABLE sf_conflict; DROP TABLE sf_package_base;
          DROP TABLE sf_department_history;
          ALTER TABLE sf_department DROP COLUMN revision;
          ALTER TABLE sf_department DROP COLUMN modules;
-         DELETE FROM schema_migrations WHERE version IN (19, 20);",
+         DELETE FROM schema_migrations WHERE version >= 19;",
     )
     .unwrap();
     drop(conn);

@@ -8,6 +8,7 @@
 
 use std::fmt;
 
+pub mod deps;
 pub mod package;
 
 pub const MAX_ID_LEN: usize = 64;
