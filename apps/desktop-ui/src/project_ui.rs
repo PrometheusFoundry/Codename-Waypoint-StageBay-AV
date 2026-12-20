@@ -226,6 +226,7 @@ pub fn DrawingImportBar(
     path: RwSignal<String>,
     copy: RwSignal<bool>,
     busy: Signal<bool>,
+    reading: Signal<bool>,
     can_undo: Signal<bool>,
     on_import: Callback<(String, bool)>,
     on_undo: Callback<()>,
@@ -251,6 +252,11 @@ pub fn DrawingImportBar(
                 on:click=move |_| on_import.run((path.get_untracked(), copy.get_untracked()))>
                 {icons::upload()}{tr("Importer le DXF")}
             </button>
+            <Show when=move || reading.get()>
+                <span class="small muted" role="status" data-testid="reading-drawing">
+                    {tr("Lecture du dessin\u{2026} un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire.")}
+                </span>
+            </Show>
             <button type="button" data-testid="undo-route"
                 disabled=move || busy.get() || !can_undo.get()
                 on:click=move |_| on_undo.run(())>{icons::undo()}{tr("Retirer le dernier c\u{e2}ble")}</button>

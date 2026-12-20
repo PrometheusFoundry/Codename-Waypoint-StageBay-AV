@@ -1,0 +1,169 @@
+//! Slice 4 golden tests: label sheets, templates, fields, colours and CSV.
+//! Expected values are derived by hand from the rules (see comments).
+
+use cablepath_ledwall::catalog::{panel_named, processor_named};
+use cablepath_ledwall::labels::{self, Filter, LabelRecord, Lang};
+use cablepath_ledwall::lengths::{CableMedium, FOOT_UM};
+use cablepath_ledwall::*;
+use std::collections::BTreeMap;
+
+fn project() -> LedProject {
+    let mut wall = Wall::new("Main Wall", 0, 16, 8);
+    wall.processor = Some(1);
+    LedProject {
+        name: "synthetic".into(),
+        panel_types: vec![panel_named("Unilumin UPAD IV 2.6").unwrap()],
+        walls: vec![wall],
+        processors: vec![Processor {
+            id: 1,
+            name: "Processor 1".into(),
+            number: "1".into(),
+            spec: processor_named("Tessera SX40").unwrap(),
+            input_w: 4096,
+            input_h: 2160,
+            distros: 2,
+            auto_distros: false,
+            backup: false,
+            port_pixels_override: 0,
+            receiving_card: String::new(),
+            use_fiber: false,
+            fiber_backup: false,
+            source: None,
+            source_output: 0,
+        }],
+        ..Default::default()
+    }
+}
+
+fn rec(pairs: &[(&str, &str)]) -> LabelRecord {
+    let mut r = labels::sample(&project());
+    r.values = pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .collect::<BTreeMap<_, _>>();
+    r
+}
+
+#[test]
+fn length_text_is_whole_or_one_decimal() {
+    assert_eq!(
+        labels::length_text(25 * FOOT_UM, UnitSystem::Imperial),
+        "25\u{2032}"
+    );
+    assert_eq!(labels::length_text(10_000_000, UnitSystem::Metric), "10 m");
+    // 12.5 ft is exactly one decimal.
+    assert_eq!(
+        labels::length_text(25 * FOOT_UM / 2, UnitSystem::Imperial),
+        "12.5\u{2032}"
+    );
+}
+
+#[test]
+fn fill_drops_empty_dot_parts_and_keeps_unknown_tokens() {
+    let r = rec(&[("panels", ""), ("load", "1.2 kW"), ("port", "A1")]);
+    assert_eq!(labels::fill("{panels} panels \u{b7} {load}", &r), "1.2 kW");
+    assert_eq!(labels::fill("Port {port}", &r), "Port A1");
+    assert_eq!(labels::fill("{nope}", &r), "{nope}");
+    assert_eq!(labels::fill("plain", &r), "plain");
+}
+
+#[test]
+fn phase_and_fiber_colours_follow_the_standards() {
+    assert_eq!(labels::phase_hex("L1-L2"), Some("000000"));
+    assert_eq!(labels::phase_hex("L2"), Some("E03131"));
+    assert_eq!(labels::phase_hex("L3-N"), Some("1F6FEB"));
+    assert_eq!(labels::phase_hex("N"), None);
+    assert_eq!(labels::fiber_hex(1), "1F6FEB");
+    assert_eq!(labels::fiber_hex(12), "3BC9DB");
+    assert_eq!(labels::fiber_hex(13), "1F6FEB");
+}
+
+#[test]
+fn contrast_picks_black_on_light_and_white_on_dark() {
+    assert_eq!(labels::contrast_on("FFFFFF"), "000000");
+    assert_eq!(labels::contrast_on("FAD02C"), "000000");
+    assert_eq!(labels::contrast_on("000000"), "FFFFFF");
+    assert_eq!(labels::contrast_on("1F6FEB"), "FFFFFF");
+}
+
+#[test]
+fn avery_5160_slots_land_on_the_published_grid() {
+    let s = labels::sheet_preset("avery-5160").unwrap();
+    assert_eq!(s.per_sheet(), 30);
+    // 0.1875 in = 4762.5 um rounds to 4763; pitch 2.75 in = 69,850 um; top 0.5 in = 12,700 um.
+    assert_eq!(s.frame(0), (4_763, 12_700, 66_675, 25_400));
+    assert_eq!(s.frame(1).0, 4_763 + 69_850);
+    assert_eq!(s.frame(3), (4_763, 12_700 + 25_400, 66_675, 25_400));
+    // Slot 30 wraps to slot 0 of the next page.
+    assert_eq!(s.frame(30), s.frame(0));
+}
+
+#[test]
+fn every_preset_fits_its_page() {
+    for s in labels::sheet_presets() {
+        let (x, y, w, h) = s.frame(s.per_sheet() - 1);
+        assert!(x + w <= s.page_w + 1, "{} overflows width", s.id);
+        assert!(y + h <= s.page_h + 1, "{} overflows height", s.id);
+    }
+}
+
+#[test]
+fn placements_skip_used_slots() {
+    // 5 labels, 3 per sheet, starting at slot 2: (0,2) (1,0) (1,1) (1,2) (2,0).
+    assert_eq!(
+        labels::placements(5, 3, 2),
+        vec![(0, 2), (1, 0), (1, 1), (1, 2), (2, 0)]
+    );
+}
+
+#[test]
+fn records_are_cables_times_copies() {
+    let p = project();
+    let rep = analyze(&p);
+    let f = Filter {
+        copies: 3,
+        ..Filter::default()
+    };
+    let n_cat = cablepath_ledwall::schedule::cables(&p, &rep, &[0])
+        .iter()
+        .filter(|l| l.medium == CableMedium::Cat)
+        .count();
+    assert!(n_cat > 0);
+    let rs = labels::records(&p, &rep, &f, Lang::Fr);
+    assert_eq!(rs.len(), n_cat * 3);
+    // Copies carry their number; ids are unique.
+    assert_eq!(rs[0].values["copy"], "1");
+    assert_eq!(rs[0].values["copies"], "3");
+    let ids: std::collections::BTreeSet<_> = rs.iter().map(LabelRecord::id).collect();
+    assert_eq!(ids.len(), rs.len());
+}
+
+#[test]
+fn csv_has_a_header_and_quotes_awkward_fields() {
+    let mut r = rec(&[("port", "A,1"), ("note", "say \"hi\"")]);
+    r.colors.clear();
+    let csv = labels::to_csv(&[r]);
+    let mut lines = csv.lines();
+    let header = lines.next().unwrap();
+    assert!(header.starts_with("port,wall,wallCode,source,"));
+    assert!(header.ends_with("color_core1"));
+    let row = lines.next().unwrap();
+    assert!(row.starts_with("\"A,1\","));
+    assert!(row.contains("\"say \"\"hi\"\"\""));
+    assert!(csv.ends_with('\n'));
+}
+
+#[test]
+fn built_in_templates_fit_their_labels() {
+    for t in labels::built_ins() {
+        assert!(t.is_built_in());
+        for e in &t.elements {
+            assert!(e.x >= 0 && e.y >= 0, "{}: element origin negative", t.id);
+            assert!(
+                e.x + e.w <= t.width + 1 && e.y + e.h <= t.height + 1,
+                "{}: element outside label",
+                t.id
+            );
+        }
+    }
+}

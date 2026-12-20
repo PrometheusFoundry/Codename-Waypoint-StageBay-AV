@@ -1038,6 +1038,9 @@ impl ProjectWorkspace {
             .as_ref()
             .is_some_and(|old| *old != reg.source.id);
         self.notices.clear();
+        if let Some(n) = large_drawing_notice(&name, bytes.len() as u64) {
+            self.notices.push(n);
+        }
         if changed && !records.is_empty() {
             self.notices.push(format!(
                 "nouveau plan {name} : {} câble(s) retracé(s) avec les mêmes points ; vérifiez les longueurs (CRITIC DT-022 #6)",
@@ -2747,5 +2750,41 @@ fn sheet_line(p: &PlannedRecord, edits: &[SheetEditRecord]) -> SheetLineDto {
         room: p.room.clone(),
         system: p.system.clone(),
         notes: p.notes.clone(),
+    }
+}
+
+/// A drawing at or above this size is read slowly and with a lot of memory
+/// (a real 85 MB DWG took about 30 s and 3.5 GB; ADR-0008).
+pub const LARGE_DRAWING_BYTES: u64 = 30 * 1024 * 1024;
+
+/// The warning shown after reading a large drawing, `None` for a small one.
+/// A DWG is converted to DXF in memory first, so it is named as the slower case.
+pub fn large_drawing_notice(name: &str, bytes: u64) -> Option<String> {
+    if bytes < LARGE_DRAWING_BYTES {
+        return None;
+    }
+    let dwg = name.to_ascii_lowercase().ends_with(".dwg");
+    Some(format!(
+        "gros dessin {name} ({} Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire{}",
+        bytes / (1024 * 1024),
+        if dwg {
+            " (le DWG est converti en DXF en mémoire)"
+        } else {
+            ""
+        }
+    ))
+}
+
+#[cfg(test)]
+mod large_drawing_tests {
+    use super::*;
+
+    #[test]
+    fn only_drawings_from_30_mib_get_a_notice() {
+        assert_eq!(large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES - 1), None);
+        let dxf = large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES).unwrap();
+        assert!(dxf.contains("30 Mo") && !dxf.contains("converti"), "{dxf}");
+        let dwg = large_drawing_notice("PLAN.DWG", 85 * 1024 * 1024).unwrap();
+        assert!(dwg.contains("85 Mo") && dwg.contains("converti"), "{dwg}");
     }
 }
