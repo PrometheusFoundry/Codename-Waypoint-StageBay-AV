@@ -771,6 +771,62 @@ pub struct WorkspaceStateDto {
     /// Run of show: cues in order with estimated lengths.
     #[serde(default)]
     pub show: ShowDto,
+    /// Show control: cues and lighting patch (ADR-0009).
+    #[serde(default)]
+    pub cue_list: CueListDto,
+    /// Problems found in the cue list and patch (French, shown as is).
+    #[serde(default)]
+    pub cue_problems: Vec<CueProblemDto>,
+}
+
+/// One show control cue. `kind` is `memo`, `wait`, `light` or `osc`; `cont` is
+/// `none`, `continue` or `follow`; `protocol` is `sacn`, `artnet` or empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CueDto {
+    pub id: i64,
+    pub number: String,
+    pub name: String,
+    pub kind: String,
+    pub duration_ms: i64,
+    pub pre_wait_ms: i64,
+    pub post_wait_ms: i64,
+    pub cont: String,
+    pub armed: bool,
+    pub protocol: String,
+    pub universe: i64,
+    pub host: String,
+    pub channels: String,
+    pub fade_ms: i64,
+    pub osc_address: String,
+    pub osc_args: Vec<String>,
+}
+
+/// A named lighting fixture of the patch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureDto {
+    pub id: String,
+    pub name: String,
+    pub protocol: String,
+    pub universe: i64,
+    pub host: String,
+    pub address: i64,
+    pub attrs: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CueListDto {
+    pub cues: Vec<CueDto>,
+    pub fixtures: Vec<FixtureDto>,
+}
+
+/// A problem with a cue or a fixture. `level` is `bad` (the cue is refused or
+/// would send to the wrong place) or `warn`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CueProblemDto {
+    pub cue_id: Option<i64>,
+    pub fixture_id: Option<String>,
+    pub level: String,
+    pub text: String,
 }
 
 /// One cue of the run of show. `duration_ms` is an estimate, in ms.
