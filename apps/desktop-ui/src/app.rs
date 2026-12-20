@@ -127,10 +127,10 @@ pub fn App() -> impl IntoView {
         None => {
             let open = view! {
                 <div class="plan-empty">
-                    <NotBuilt title=tr("Plan CAO 2D") note="Aucun dessin ouvert. Exportez le DWG en DXF depuis AutoCAD (Enregistrer sous \u{2192} DXF), puis importez-le." />
+                    <NotBuilt title=tr("Plan CAO 2D") note=tr("Aucun dessin ouvert. Exportez le DWG en DXF depuis AutoCAD (Enregistrer sous \u{2192} DXF), puis importez-le.") />
                     <button type="button" class="btn primary" data-testid="open-demo-plan" on:click=open_plan>
                         {crate::icons::map()}
-                        "Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)"
+                        {tr("Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)")}
                     </button>
                     {move || plan_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
                 </div>
@@ -778,7 +778,7 @@ pub fn App() -> impl IntoView {
     let on_trace_planned = Callback::new(move |id: String| {
         if wst.with_untracked(|w| w.as_ref().is_none_or(|w| w.plan.is_none())) {
             ws_error.set(Some(
-                "Importez d'abord un dessin pour tracer ce c\u{e2}ble.".into(),
+                tr("Importez d'abord un dessin pour tracer ce c\u{e2}ble.").into(),
             ));
             return;
         }
@@ -814,7 +814,9 @@ pub fn App() -> impl IntoView {
                 section.set(Section::Drawings);
             }
             _ => ws_error.set(Some(format!(
-                "Le trac\u{e9} de {id} n'est pas sur le dessin ouvert : rien \u{e0} modifier."
+                "{} {id} {}",
+                tr("Le trac\u{e9} de"),
+                tr("n'est pas sur le dessin ouvert : rien \u{e0} modifier.")
             ))),
         }
     });
@@ -1410,5 +1412,5 @@ pub fn App() -> impl IntoView {
 #[cfg(not(any(feature = "demo", feature = "tauri")))]
 #[component]
 pub fn App() -> impl IntoView {
-    view! { <AppView entries=Vec::new() synthetic=false error=Some("Aucune source de donn\u{e9}es compil\u{e9}e (activer la fonctionnalit\u{e9} `demo` ou `tauri`).".to_string()) /> }
+    view! { <AppView entries=Vec::new() synthetic=false error=Some(tr("Aucune source de donn\u{e9}es compil\u{e9}e (activer la fonctionnalit\u{e9} `demo` ou `tauri`).").to_string()) /> }
 }

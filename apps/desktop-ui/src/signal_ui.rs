@@ -32,7 +32,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
         let mut f = flow();
         if id.is_empty() || f.devices.iter().any(|d| d.id == id) {
             form_error.set(Some(
-                "Identifiant d'appareil vide ou d\u{e9}j\u{e0} utilis\u{e9}.".into(),
+                tr("Identifiant d'appareil vide ou d\u{e9}j\u{e0} utilis\u{e9}.").into(),
             ));
             return;
         }
@@ -52,12 +52,14 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
         let mut f = flow();
         if c.is_empty() || a.is_empty() || b.is_empty() || s.is_empty() {
             form_error.set(Some(
-                "C\u{e2}ble, deux appareils et un signal sont requis.".into(),
+                tr("C\u{e2}ble, deux appareils et un signal sont requis.").into(),
             ));
             return;
         }
         if f.links.iter().any(|l| l.cable_id == c) {
-            form_error.set(Some("Ce c\u{e2}ble a d\u{e9}j\u{e0} une liaison.".into()));
+            form_error.set(Some(
+                tr("Ce c\u{e2}ble a d\u{e9}j\u{e0} une liaison.").into(),
+            ));
             return;
         }
         f.links.push(SignalLinkDto {
@@ -73,12 +75,12 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
         let s = lim_signal.get_untracked().trim().to_string();
         let Some(max_um) = parse_metres_um(&lim_m.get_untracked()) else {
             form_error.set(Some(
-                "Limite invalide : saisissez des m\u{e8}tres, par exemple 15 ou 15,5.".into(),
+                tr("Limite invalide : saisissez des m\u{e8}tres, par exemple 15 ou 15,5.").into(),
             ));
             return;
         };
         if s.is_empty() {
-            form_error.set(Some("Nom du signal requis.".into()));
+            form_error.set(Some(tr("Nom du signal requis.").into()));
             return;
         }
         let mut f = flow();
@@ -120,7 +122,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
                 view! {
                     <li class="sf-row" data-testid="sf-device">
                         <span class="mono">{d.id.clone()}</span><span>{d.name}</span>
-                        <button type="button" class="btn" aria-label=format!("Supprimer l'appareil {id}")
+                        <button type="button" class="btn" aria-label=format!("{} {id}", tr("Supprimer l'appareil"))
                             disabled=move || ctl.busy.get()
                             on:click=move |_| {
                                 let mut f = flow();
@@ -142,7 +144,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
                     <li class="sf-row" data-testid="sf-link">
                         <span class="mono">{l.cable_id.clone()}</span>
                         <span>{format!("{} \u{2192} {} \u{b7} {}", l.from, l.to, l.signal)}</span>
-                        <button type="button" class="btn" aria-label=format!("Supprimer la liaison {c}")
+                        <button type="button" class="btn" aria-label=format!("{} {c}", tr("Supprimer la liaison"))
                             disabled=move || ctl.busy.get()
                             on:click=move |_| {
                                 let mut f = flow();
@@ -166,7 +168,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
                 view! {
                     <li class="sf-row" data-testid="sf-limit">
                         <span class="mono">{l.signal.clone()}</span><span class="mono">{format!("{m} m")}</span>
-                        <button type="button" class="btn" aria-label=format!("Supprimer la limite {s}")
+                        <button type="button" class="btn" aria-label=format!("{} {s}", tr("Supprimer la limite"))
                             disabled=move || ctl.busy.get()
                             on:click=move |_| {
                                 let mut f = flow();

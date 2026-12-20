@@ -73,11 +73,21 @@ impl InventoryCtl {
 }
 
 /// "Inventaire INV-… · N familles · en mémoire".
-pub fn applied_label(s: &InventoryStatusDto) -> String {
+pub fn applied_label(s: &InventoryStatusDto, saved: bool) -> String {
     let n = s.family_count;
-    let word = if n == 1 { "famille" } else { "familles" };
+    let word = if n == 1 {
+        tr("famille")
+    } else {
+        tr("familles")
+    };
+    let place = if saved {
+        tr("enregistr\u{e9} dans le projet")
+    } else {
+        tr("en m\u{e9}moire")
+    };
     format!(
-        "Inventaire {} \u{b7} {n} {word} \u{b7} en m\u{e9}moire",
+        "{} {} \u{b7} {n} {word} \u{b7} {place}",
+        tr("Inventaire"),
         s.revision
     )
 }
@@ -90,7 +100,7 @@ fn length_chips(f: &InventoryFamilyDto, units: UnitMode) -> impl IntoView + use<
             let text = format_length(l.length_um, units);
             let owned = l.owned;
             let n = l.product_ids.len();
-            let title = format!("poss\u{e9}d\u{e9} : {owned} \u{b7} {n} produit(s)");
+            let title = format!("{} : {owned} \u{b7} {n} {}", tr("poss\u{e9}d\u{e9}"), tr("produit(s)"));
             if l.added {
                 view! { <span class="chip ok mini inv-len" data-diff="added" title=title>{format!("+ {text}")}</span> }.into_any()
             } else {
@@ -187,7 +197,7 @@ pub fn InventoryReview(
             .collect_view();
         view! {
             <details class="inv-no-length" data-testid="inv-no-length">
-                <summary>{format!("Sans longueur ({n}) : jamais ajout\u{e9}s \u{e0} un catalogue")}</summary>
+                <summary>{format!("{} ({n}) : {}", tr("Sans longueur"), tr("jamais ajout\u{e9}s \u{e0} un catalogue"))}</summary>
                 <ul>{items}</ul>
             </details>
         }
@@ -201,10 +211,13 @@ pub fn InventoryReview(
             <p class="small">
                 <span class="mono" data-testid="inv-revision">{preview.revision.clone()}</span>
                 {format!(
-                    " \u{b7} r\u{e8}gles {} \u{b7} {} produits lus \u{b7} {} familles",
+                    " \u{b7} {} {} \u{b7} {} {} \u{b7} {} {}",
+                    tr("r\u{e8}gles"),
                     preview.rules_version,
                     preview.product_count,
-                    preview.families.len()
+                    tr("produits lus"),
+                    preview.families.len(),
+                    tr("familles")
                 )}
             </p>
             {unchanged}
@@ -219,7 +232,7 @@ pub fn InventoryReview(
                 </table>
             </div>
             {no_length_block}
-            <p class="muted small" data-testid="inv-ignored">{format!("{} produit(s) ignor\u{e9}(s) : hors des familles de c\u{e2}bles.", preview.ignored_count)}</p>
+            <p class="muted small" data-testid="inv-ignored">{format!("{} {}", preview.ignored_count, tr("produit(s) ignor\u{e9}(s) : hors des familles de c\u{e2}bles."))}</p>
             <div class="plan-bar">
                 <button type="button" class="btn primary" data-testid="inv-apply" disabled=disabled on:click=move |_| on_apply.run(())>{tr("Appliquer")}</button>
                 <button type="button" class="btn" data-testid="inv-cancel" on:click=move |_| on_cancel.run(())>{tr("Annuler")}</button>
@@ -263,8 +276,7 @@ pub fn InventoryCard(
     let applied = move || {
         match ctl.status.get() {
         Some(s) => {
-            let label = applied_label(&s);
-            let label = if saved { label.replace("en m\u{e9}moire", "enregistr\u{e9} dans le projet") } else { label };
+            let label = applied_label(&s, saved);
             view! { <span class="chip ok" data-testid="inv-applied">{label}</span> }.into_any()
         }
         None => view! { <span class="chip concept" data-testid="inv-none">{tr("Aucun inventaire appliqu\u{e9}")}</span> }.into_any(),
@@ -278,7 +290,7 @@ pub fn InventoryCard(
     view! {
         <section class="card" aria-label=tr("Inventaire des c\u{e2}bles") data-testid="inventory-card">
             <h3>{tr("Inventaire des c\u{e2}bles")}</h3>
-            <p class="muted small">"Le fichier est lu en local, hors ligne ; pr\u{e9}visualiser ne le copie pas. Vous v\u{e9}rifiez les familles et les longueurs (en pieds dans le fichier) avant de les appliquer. Aucune longueur n'est ajout\u{e9}e ni estim\u{e9}e. "{if saved { "Le fichier appliqu\u{e9} est copi\u{e9} dans le projet : il revient \u{e0} la r\u{e9}ouverture." } else { "L'inventaire appliqu\u{e9} reste en m\u{e9}moire : il n'est pas encore enregistr\u{e9} dans le projet." }}</p>
+            <p class="muted small">{tr("Le fichier est lu en local, hors ligne ; pr\u{e9}visualiser ne le copie pas. Vous v\u{e9}rifiez les familles et les longueurs (en pieds dans le fichier) avant de les appliquer. Aucune longueur n'est ajout\u{e9}e ni estim\u{e9}e. ")}{if saved { tr("Le fichier appliqu\u{e9} est copi\u{e9} dans le projet : il revient \u{e0} la r\u{e9}ouverture.") } else { tr("L'inventaire appliqu\u{e9} reste en m\u{e9}moire : il n'est pas encore enregistr\u{e9} dans le projet.") }}</p>
             <div class="plan-bar">{applied}</div>
             {source}
             {move || ctl.error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="inv-error">{e}</p> })}

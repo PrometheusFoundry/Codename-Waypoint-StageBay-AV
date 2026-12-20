@@ -1554,8 +1554,191 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Enregistrer la d\u{e9}mo synth\u{e9}tique",
         "Save the synthetic demo",
     ),
+    ("c\u{e2}ble(s) non r\u{e9}solu(s)", "unresolved cable(s)"),
+    ("\u{2014} (en m\u{e9}moire)", "\u{2014} (in memory)"),
+    ("Aucun dessin ouvert", "No drawing open"),
     (
-        "c\u{e2}ble(s) non r\u{e9}solu(s)",
-        "unresolved cable(s)",
+        "Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant.",
+        "No project list is saved yet: the project store does not exist yet. Nothing is shown in the meantime.",
+    ),
+    (
+        "Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes.",
+        "This browser (demo) version has no project store: you cannot create, open or save a project. The desktop app (Tauri) adds these commands.",
+    ),
+    (
+        "Lignes de la feuille sans parcours",
+        "Sheet lines without a route",
+    ),
+    (
+        "Parcours sans ligne de feuille",
+        "Routes without a sheet line",
+    ),
+    (
+        "Types de c\u{e2}ble diff\u{e9}rents",
+        "Different cable types",
+    ),
+    ("Quantit\u{e9}s diff\u{e9}rentes", "Different quantities"),
+    ("Quantit\u{e9}s illisibles", "Unreadable quantities"),
+    (
+        "Origine ou destination manquante",
+        "Missing origin or destination",
+    ),
+    ("Doublons possibles", "Possible duplicates"),
+    (
+        "Types de c\u{e2}ble non r\u{e9}solus",
+        "Unresolved cable types",
+    ),
+    ("Autres", "Other"),
+    ("Marge", "Margin"),
+    ("Mou de tirage (% min / max)", "Pull slack (% min / max)"),
+    (
+        "d\u{e9}cid\u{e9}, moteur \u{e0} venir",
+        "decided, engine to come",
+    ),
+    ("Longueurs de touret (stock)", "Reel lengths (stock)"),
+    (
+        "inventaire ci-dessus, enregistr\u{e9} dans le projet",
+        "inventory above, saved in the project",
+    ),
+    (
+        "inventaire ci-dessus, en m\u{e9}moire",
+        "inventory above, in memory",
+    ),
+    (
+        "Catalogue de c\u{e2}bles enregistr\u{e9} dans le projet",
+        "Cable catalog saved in the project",
+    ),
+    (
+        "migration du magasin : \u{e0} venir",
+        "store migration: to come",
+    ),
+    ("familles", "families"),
+    ("Inventaire", "Inventory"),
+    ("enregistr\u{e9} dans le projet", "saved in the project"),
+    ("en m\u{e9}moire", "in memory"),
+    ("poss\u{e9}d\u{e9}", "owned"),
+    ("produit(s)", "product(s)"),
+    ("Sans longueur", "No length"),
+    (
+        "jamais ajout\u{e9}s \u{e0} un catalogue",
+        "never added to a catalog",
+    ),
+    ("r\u{e8}gles", "rules"),
+    ("produits lus", "products read"),
+    (
+        "produit(s) ignor\u{e9}(s) : hors des familles de c\u{e2}bles.",
+        "product(s) ignored: outside the cable families.",
+    ),
+    (
+        "Le fichier est lu en local, hors ligne ; pr\u{e9}visualiser ne le copie pas. Vous v\u{e9}rifiez les familles et les longueurs (en pieds dans le fichier) avant de les appliquer. Aucune longueur n'est ajout\u{e9}e ni estim\u{e9}e. ",
+        "The file is read locally, offline; previewing does not copy it. You review the families and lengths (in feet in the file) before applying them. No length is added or estimated. ",
+    ),
+    (
+        "Le fichier appliqu\u{e9} est copi\u{e9} dans le projet : il revient \u{e0} la r\u{e9}ouverture.",
+        "The applied file is copied into the project: it comes back on reopening.",
+    ),
+    (
+        "L'inventaire appliqu\u{e9} reste en m\u{e9}moire : il n'est pas encore enregistr\u{e9} dans le projet.",
+        "The applied inventory stays in memory: it is not yet saved in the project.",
+    ),
+    (
+        "Longueurs propres de la biblioth\u{e8}que",
+        "Library's own lengths",
+    ),
+    (
+        "Autre r\u{e9}vision d'inventaire : recalculez",
+        "Other inventory revision: recalculate",
+    ),
+    (
+        "Longueur absente de l'inventaire",
+        "Length missing from the inventory",
+    ),
+    ("Autre catalogue", "Other catalog"),
+    ("Manque", "Short"),
+    ("morceau(x)", "piece(s)"),
+    ("en manque", "short"),
+    (
+        "c\u{e2}ble(s) non r\u{e9}solu(s) non compt\u{e9}(s)",
+        "unresolved cable(s) not counted",
+    ),
+    ("Mo", "MB"),
+    ("ko", "kB"),
+    ("o", "B"),
+    ("sch\u{e9}ma", "schema"),
+    (
+        "Chaque modification est d\u{e9}j\u{e0} enregistr\u{e9}e. Une sauvegarde est une copie coh\u{e9}rente du projet (base de donn\u{e9}es, sans les originaux) dans le dossier backups/ du projet : elle n'est jamais remplac\u{e9}e ni supprim\u{e9}e par l'application. La base seule est copi\u{e9}e ; les copies des originaux restent dans sources/ du projet et suivent une restauration.",
+        "Every change is already saved. A backup is a consistent copy of the project (database, without the originals) in the project's backups/ folder: the app never replaces or deletes it. Only the database is copied; the copies of the originals stay in the project's sources/ folder and follow a restore.",
+    ),
+    ("Restaurer ", "Restore "),
+    (
+        " dans un nouveau projet (le projet ouvert ne change pas) : ",
+        " into a new project (the open project does not change): ",
+    ),
+    (
+        "copie(s) d'original reprise(s).",
+        "original copy/copies carried over.",
+    ),
+    (
+        "copie(s) d'original manquante(s) ou modifi\u{e9}e(s) : l'ouverture les signalera.",
+        "original copy/copies missing or modified: opening will flag them.",
+    ),
+    (" Ouvrez-le depuis Projets.", " Open it from Projects."),
+    ("Archive v\u{e9}rifi\u{e9}e : ", "Archive verified: "),
+    (" fichiers, ", " files, "),
+    (
+        "Identifiant d'appareil vide ou d\u{e9}j\u{e0} utilis\u{e9}.",
+        "Device ID empty or already used.",
+    ),
+    (
+        "C\u{e2}ble, deux appareils et un signal sont requis.",
+        "A cable, two devices and a signal are required.",
+    ),
+    (
+        "Ce c\u{e2}ble a d\u{e9}j\u{e0} une liaison.",
+        "This cable already has a link.",
+    ),
+    (
+        "Limite invalide : saisissez des m\u{e8}tres, par exemple 15 ou 15,5.",
+        "Invalid limit: enter metres, for example 15 or 15.5.",
+    ),
+    ("Nom du signal requis.", "Signal name required."),
+    ("Supprimer l'appareil", "Delete device"),
+    ("Supprimer la liaison", "Delete link"),
+    ("Supprimer la limite", "Delete limit"),
+    ("Raccourcis non enregistr\u{e9}s", "Shortcuts not saved"),
+    (
+        "Raccourcis illisibles, raccourcis par d\u{e9}faut",
+        "Shortcuts unreadable, using defaults",
+    ),
+    ("Remplacer ?", "Replace?"),
+    ("Appuyez sur une touche\u{2026}", "Press a key\u{2026}"),
+    ("\u{c9}chap pour annuler", "Esc to cancel"),
+    (
+        "Enregistr\u{e9}s sur cet ordinateur (pr\u{e9}f\u{e9}rence de l'op\u{e9}rateur, pas du projet). Les touches Plan agissent sur le plan ; les autres partout. \u{c9}chap, Entr\u{e9}e, Tab, Retour arri\u{e8}re, les fl\u{e8}ches, Espace et Ctrl+A/C/V/X/Z/Y gardent leur r\u{f4}le.",
+        "Saved on this computer (operator preference, not part of the project). Plan keys act on the plan; the others everywhere. Esc, Enter, Tab, Backspace, the arrow keys, Space and Ctrl+A/C/V/X/Z/Y keep their role.",
+    ),
+    ("Raccourcis par d\u{e9}faut", "Default shortcuts"),
+    ("1 raccourci modifi\u{e9}", "1 shortcut changed"),
+    ("raccourcis modifi\u{e9}s", "shortcuts changed"),
+    (
+        "Aucun dessin ouvert. Exportez le DWG en DXF depuis AutoCAD (Enregistrer sous \u{2192} DXF), puis importez-le.",
+        "No drawing open. Export the DWG to DXF from AutoCAD (Save As \u{2192} DXF), then import it.",
+    ),
+    (
+        "Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)",
+        "Open the demo plan (synthetic DXF)",
+    ),
+    (
+        "Importez d'abord un dessin pour tracer ce c\u{e2}ble.",
+        "Import a drawing first to trace this cable.",
+    ),
+    ("Le trac\u{e9} de", "The trace of"),
+    (
+        "n'est pas sur le dessin ouvert : rien \u{e0} modifier.",
+        "is not on the open drawing: nothing to change.",
+    ),
+    (
+        "Aucune source de donn\u{e9}es compil\u{e9}e (activer la fonctionnalit\u{e9} `demo` ou `tauri`).",
+        "No data source compiled in (enable the `demo` or `tauri` feature).",
     ),
 ];
