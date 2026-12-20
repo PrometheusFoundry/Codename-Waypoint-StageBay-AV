@@ -34,6 +34,13 @@ pub struct CableLibrary {
     next_number: u32,
 }
 
+/// Whether two cable-type names are the same name: trimmed and compared
+/// ignoring case for every script (« É » = « é »), the same rule the form,
+/// a library file and a route's cable type all use.
+pub fn names_match(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
 /// A colour as `#rrggbb` (lower case), or `None` when malformed.
 pub fn normalize_color(c: &str) -> Option<String> {
     let c = c.trim().to_ascii_lowercase();
@@ -143,7 +150,7 @@ impl CableLibrary {
         if self
             .types
             .iter()
-            .any(|t| t.name.eq_ignore_ascii_case(&name) && Some(t.type_id.as_str()) != except)
+            .any(|t| names_match(&t.name, &name) && Some(t.type_id.as_str()) != except)
         {
             return Err(lib_error(format!(
                 "un type de câble « {name} » existe déjà"
@@ -276,7 +283,7 @@ impl CableLibrary {
         let mut outcomes = Vec::new();
         let mut seen: Vec<(String, u32)> = Vec::new();
         for row in rows {
-            let key = row.input.name.trim().to_lowercase();
+            let key = row.input.name.trim().to_lowercase(); // as `names_match`
             if let Some((_, first)) = seen.iter().find(|(k, _)| *k == key) {
                 errors.push(format!(
                     "ligne {} : « {} » figure déjà à la ligne {first}",
@@ -381,10 +388,7 @@ impl CableLibrary {
                     revision: t.revision,
                     routes: used
                         .iter()
-                        .filter(|u| {
-                            u.as_deref()
-                                .is_some_and(|n| n.eq_ignore_ascii_case(&t.name))
-                        })
+                        .filter(|u| u.as_deref().is_some_and(|n| names_match(n, &t.name)))
                         .count() as u32,
                 }
             })
@@ -459,9 +463,7 @@ fn changed_fields(a: &CableTypeRecord, b: &CableTypeRecord) -> Vec<String> {
 }
 
 fn find<'a>(types: &'a [CableTypeRecord], name: &str) -> Option<&'a CableTypeRecord> {
-    types
-        .iter()
-        .find(|t| t.name.eq_ignore_ascii_case(name.trim()))
+    types.iter().find(|t| names_match(&t.name, name))
 }
 
 /// The stock catalog for cable type `name`: a library type's own lengths

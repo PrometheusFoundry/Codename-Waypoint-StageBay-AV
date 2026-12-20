@@ -7,6 +7,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Typographie", "Typography"),
     ("Cadrer sur le plan", "Frame on the plan"),
     ("Copier l\u{2019}identifiant", "Copy the ID"),
+    ("\u{c9}dition", "Edit"),
+    (
+        "Retirer le dernier c\u{e2}ble trac\u{e9}",
+        "Remove the last traced cable",
+    ),
+    ("R\u{e9}tablir (\u{e0} venir)", "Redo (coming)"),
     ("Affichage", "View"),
     ("Console audio", "Audio console"),
     ("Espace de travail", "Workspace"),

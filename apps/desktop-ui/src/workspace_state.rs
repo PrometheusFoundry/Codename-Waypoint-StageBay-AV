@@ -144,6 +144,9 @@ pub struct Workspace {
     pub dock_height: RwSignal<f64>,
     /// Table shown in the bottom panel of the drawing workspace.
     pub bottom_tab: RwSignal<crate::schedule_tabs::BottomTab>,
+    /// Undo of the last traced cable (the one undo that exists): the action and
+    /// whether there is something to undo. Set by the app root; absent in tests.
+    pub edit_undo: RwSignal<Option<(Callback<()>, Signal<bool>)>>,
     /// Sidebar and details widths in px (drag handles; display only).
     pub sidebar_width: RwSignal<f64>,
     pub context_width: RwSignal<f64>,
@@ -203,6 +206,7 @@ impl Workspace {
             drawer: RwSignal::new(true),
             dock_height: RwSignal::new(180.0),
             bottom_tab: RwSignal::new(crate::schedule_tabs::BottomTab::default()),
+            edit_undo: RwSignal::new(None),
             sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
             context_width: RwSignal::new(crate::pane_resize::CONTEXT_DEFAULT),
             search: RwSignal::new(String::new()),

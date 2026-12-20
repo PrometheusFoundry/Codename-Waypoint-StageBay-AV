@@ -241,8 +241,10 @@ impl ProjectStore {
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE workspace SET drawing_source_id = ?1, inventory_source_id = ?2,
-                 pullsheet_source_id = ?3, next_route_number = ?4, next_run_number = ?5,
-                 next_type_number = ?6
+                 pullsheet_source_id = ?3,
+                 next_route_number = MAX(next_route_number, ?4),
+                 next_run_number = MAX(next_run_number, ?5),
+                 next_type_number = MAX(next_type_number, ?6)
              WHERE id = 1",
             params![
                 w.drawing_source_id,

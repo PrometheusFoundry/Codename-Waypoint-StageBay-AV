@@ -2103,7 +2103,7 @@ fn live_mode_without_a_project_says_so_and_never_invents_a_clock() {
 fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
     let html = section_html(Section::Drawings, None);
     assert!(html.contains("data-testid=\"menubar\""), "{html}");
-    for i in 0..4 {
+    for i in 0..5 {
         assert!(
             html.contains(&format!("data-testid=\"menu-{i}\"")),
             "menu {i}"
@@ -2111,6 +2111,8 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
     }
     for label in [
         "Fichier",
+        "\u{c9}dition",
+        "Retirer le dernier c\u{e2}ble trac\u{e9}",
         "Affichage",
         "Espace de travail",
         "Aide",
@@ -2119,6 +2121,16 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
     ] {
         assert!(html.contains(label), "{label}");
     }
+    // Nothing to undo in this render: the Edit item is disabled, redo too.
+    let at = html
+        .find("Retirer le dernier c\u{e2}ble trac\u{e9}")
+        .unwrap();
+    assert!(
+        html[..at]
+            .rfind("<button")
+            .map(|b| html[b..at].contains("disabled"))
+            .unwrap()
+    );
     assert_eq!(html.matches("data-testid=\"integration-chip\"").count(), 4);
     assert!(html.contains("non configur\u{e9}"));
     // No integration claims a connection.
