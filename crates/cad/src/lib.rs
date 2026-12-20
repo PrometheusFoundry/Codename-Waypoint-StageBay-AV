@@ -39,6 +39,10 @@ pub struct PlanPath {
     pub points: Vec<Pt>,
     /// `bulges[i]` belongs to the span from `points[i]` to `points[i + 1]`.
     pub bulges: Vec<f64>,
+    /// Elevation of each point in drawing units, for 3D polylines and LINEs;
+    /// empty means a flat path (every elevation 0). Lengths include the rise
+    /// of each span: `√(plan length² + Δz²)`.
+    pub z: Vec<f64>,
     pub closed: bool,
 }
 
@@ -237,23 +241,27 @@ pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
             layer: layer.clone(),
             points,
             bulges,
+            z: Vec::new(),
             closed,
         };
         match &e.specific {
-            EntityType::Line(l) => paths.push(path(
-                vec![
-                    Pt {
-                        x: l.p1.x,
-                        y: l.p1.y,
-                    },
-                    Pt {
-                        x: l.p2.x,
-                        y: l.p2.y,
-                    },
-                ],
-                vec![0.0],
-                false,
-            )),
+            EntityType::Line(l) => paths.push(PlanPath {
+                z: vec![l.p1.z, l.p2.z],
+                ..path(
+                    vec![
+                        Pt {
+                            x: l.p1.x,
+                            y: l.p1.y,
+                        },
+                        Pt {
+                            x: l.p2.x,
+                            y: l.p2.y,
+                        },
+                    ],
+                    vec![0.0],
+                    false,
+                )
+            }),
             EntityType::LwPolyline(p) => paths.push(path(
                 p.vertices.iter().map(|v| Pt { x: v.x, y: v.y }).collect(),
                 p.vertices.iter().map(|v| v.bulge).collect(),
@@ -266,16 +274,26 @@ pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
                     || p.spline_fit_vertices_added()) =>
             {
                 let vs: Vec<_> = p.vertices().collect();
-                paths.push(path(
-                    vs.iter()
-                        .map(|v| Pt {
-                            x: v.location.x,
-                            y: v.location.y,
-                        })
-                        .collect(),
-                    vs.iter().map(|v| v.bulge).collect(),
-                    p.is_closed(),
-                ))
+                // Only a 3D polyline carries a real elevation per vertex; a
+                // 2D polyline's vertex Z is one constant elevation.
+                let z = if p.is_3d_polyline() {
+                    vs.iter().map(|v| v.location.z).collect()
+                } else {
+                    Vec::new()
+                };
+                paths.push(PlanPath {
+                    z,
+                    ..path(
+                        vs.iter()
+                            .map(|v| Pt {
+                                x: v.location.x,
+                                y: v.location.y,
+                            })
+                            .collect(),
+                        vs.iter().map(|v| v.bulge).collect(),
+                        p.is_closed(),
+                    )
+                })
             }
             EntityType::Arc(a) => match arc_as_span(
                 (a.center.x, a.center.y),
@@ -330,7 +348,9 @@ pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
     }
     // Non-finite geometry never becomes a path.
     paths.retain(|p| {
-        let ok = p.points.iter().all(|&q| finite(q)) && p.bulges.iter().all(|b| b.is_finite());
+        let ok = p.points.iter().all(|&q| finite(q))
+            && p.bulges.iter().all(|b| b.is_finite())
+            && p.z.iter().all(|z| z.is_finite());
         if !ok {
             unsupported.push(Unsupported {
                 handle: p.handle.clone(),
@@ -553,7 +573,9 @@ impl Network {
                 let bulge = p.bulges.get(k).copied().unwrap_or(0.0);
                 let (ia, ib) = (net.node(a), net.node(b));
                 if ia != ib {
-                    let len = span_length(a, b, bulge);
+                    let z = |i: usize| p.z.get(i).copied().unwrap_or(0.0);
+                    let rise = z((k + 1) % n) - z(k);
+                    let len = span_length(a, b, bulge).hypot(rise);
                     // Walking the span backwards mirrors the arc.
                     net.edges[ia].push((ib, len, bulge, p.handle.clone()));
                     net.edges[ib].push((ia, len, -bulge, p.handle.clone()));
