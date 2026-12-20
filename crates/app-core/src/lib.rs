@@ -16,6 +16,7 @@ pub mod plan;
 pub mod prefs;
 pub mod reconcile;
 pub mod rules;
+pub mod showcontrol;
 pub mod validation;
 pub mod workspace;
 pub use inventory::InventoryState;

@@ -24,6 +24,12 @@ StageBay has a run of show (`crates/timing`, migration 15 `show_cues`: name and 
 
 A native Rust playback engine for audio and simple video is a later, separate ADR only if the bridge proves insufficient.
 
+## Spec check (Mubeen, 2026-12-20, sections 21 to 25)
+Section 22 makes Flashback Player a repository integration (category C): its original functionality must be kept and a feature-parity matrix kept. Option C meets that: logic that is StageBay's own domain (cues, lighting, OSC addressing, asset register) is **ported** into Rust crates; playback, effects and VST3 stay in Flashback and are **bridged** until a separate ADR decides otherwise. The matrix is `docs/design/flashback-parity-matrix-2026-12-20.md`. Section 23 warns against calling an integration a recreation: the Media Server workspace will say plainly when it is controlling Flashback rather than playing media itself.
+
+## Shared project data (Mubeen, section 00, 2026-12-20)
+Show Control and the Media Server are not a standalone player. They read and write the project database: cues live in the project (migration 17), Live Mode reads the same list, and the next slices link cue targets and outputs to existing signal-flow devices and equipment, and media to an asset register inside the project archive (ADR-0007). A fixture or output is entered once, and cable takeoff, signal flow and show control all see it.
+
 ## What is NOT claimed
 - No playback works yet. Every slice states what was run; real lamps, real Flashback on the PC and macOS are **NOT RUN** until tested.
 - No Flashback code is copied for anything but the lighting logic above, and nothing from QLab or other third parties.

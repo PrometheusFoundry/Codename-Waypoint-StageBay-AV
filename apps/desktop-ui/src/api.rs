@@ -125,6 +125,11 @@ pub fn ws_signal_flow_args(flow: &cablepath_app_dto::SignalFlowDto) -> serde_jso
     serde_json::json!({ "flow": flow })
 }
 
+/// Arguments of `ws_set_cue_list`.
+pub fn ws_cue_list_args(cue_list: &cablepath_app_dto::CueListDto) -> serde_json::Value {
+    serde_json::json!({ "cueList": cue_list })
+}
+
 /// Arguments of `ws_set_led_project`: the planner project as JSON text, or null to remove it.
 pub fn ws_led_project_args(project: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "project": project })

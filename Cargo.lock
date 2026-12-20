@@ -485,6 +485,7 @@ dependencies = [
  "cablepath-ledwall",
  "cablepath-project-store",
  "cablepath-pullsheet",
+ "cablepath-showctl",
  "cablepath-signalflow",
  "serde",
  "serde_json",
@@ -598,6 +599,10 @@ dependencies = [
  "pdf-extract",
  "sha2",
 ]
+
+[[package]]
+name = "cablepath-showctl"
+version = "0.1.0"
 
 [[package]]
 name = "cablepath-signalflow"
