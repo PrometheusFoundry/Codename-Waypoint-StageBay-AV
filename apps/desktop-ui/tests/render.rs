@@ -2150,6 +2150,107 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
     assert!(!html.contains("Dante : OK") && !html.contains("Connected"));
 }
 
+/// Visible text nodes and text-bearing attributes of rendered HTML.
+fn texts_of(html: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = html;
+    while let Some(i) = rest.find('<') {
+        let t = rest[..i].replace("<!>", "");
+        if !t.trim().is_empty() {
+            out.push(t.trim().to_string());
+        }
+        let Some(j) = rest[i..].find('>') else { break };
+        let tag = &rest[i..i + j];
+        for attr in ["placeholder", "title", "aria-label"] {
+            let key = format!(" {attr}=\"");
+            if let Some(a) = tag.find(&key) {
+                let v = &tag[a + key.len()..];
+                if let Some(e) = v.find('"') {
+                    out.push(v[..e].to_string());
+                }
+            }
+        }
+        rest = &rest[i + j + 1..];
+    }
+    out
+}
+
+/// Accented letters or the two words once left bare. "Fran\u{e7}ais" is the
+/// language's own name in the language switch, so it is allowed.
+fn has_french(t: &str) -> bool {
+    t != "Fran\u{e7}ais"
+        && (t
+            .chars()
+            .any(|c| "\u{e9}\u{e8}\u{ea}\u{e0}\u{e7}\u{f4}\u{f9}\u{fb}\u{ee}\u{ef}".contains(c))
+            || t == "Ouvrir"
+            || t == "Vue")
+}
+
+#[test]
+fn english_mode_shows_no_french_leftovers_on_any_page() {
+    use cablepath_desktop_ui::i18n::{self, Lang};
+    i18n::set(Lang::En);
+    let mut found = Vec::new();
+    for section in [
+        Section::Dashboard,
+        Section::Projects,
+        Section::Drawings,
+        Section::Takeoff,
+        Section::Library,
+        Section::Reports,
+        Section::Validation,
+        Section::Live,
+        Section::Settings,
+        Section::SystemDesign,
+        Section::VideoLed,
+        Section::MediaServer,
+        Section::Audio,
+        Section::Network,
+        Section::Documentation,
+    ] {
+        for t in texts_of(&section_html(section, None)) {
+            if has_french(&t) {
+                found.push(format!("{section:?}: {t}"));
+            }
+        }
+    }
+    let mut extra = texts_of(&toolbar_html(true, None, None));
+    extra.extend(texts_of(&plan_toolbar(false, None)));
+    extra.extend(texts_of(&plan_toolbar(true, None)));
+    for t in extra {
+        if has_french(&t) {
+            found.push(format!("toolbar: {t}"));
+        }
+    }
+    i18n::set(Lang::Fr);
+    found.sort();
+    found.dedup();
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn english_mode_translates_the_path_placeholders_and_the_bare_labels() {
+    use cablepath_desktop_ui::i18n::{self, Lang};
+    i18n::set(Lang::En);
+    let plan = plan_toolbar(false, None);
+    let project = toolbar_html(true, None, None);
+    let page = section_html(Section::Drawings, None);
+    i18n::set(Lang::Fr);
+    assert!(
+        plan.contains("placeholder=\"Absolute path of the .dxf or .dwg file\""),
+        "{plan}"
+    );
+    assert!(
+        project.contains("placeholder=\"Absolute path of the project, ending in .cablepath\""),
+        "{project}"
+    );
+    assert!(
+        project.contains(">Open<") && !project.contains(">Ouvrir<"),
+        "{project}"
+    );
+    assert!(page.contains("View") && !page.contains(">Vue<"), "{page}");
+}
+
 #[test]
 fn typography_readouts_change_with_the_text_size() {
     use cablepath_desktop_ui::typography::{self, TextSize};
