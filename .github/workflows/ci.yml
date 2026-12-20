@@ -4,10 +4,12 @@
 # artifacts for testing.
 name: ci
 
+# Manual only (Actions tab > ci > Run workflow). Hosted runners are not paid
+# for, so push and pull_request triggers are off; they only produced failed
+# runs. Windows is checked on the PC (docs/platforms.md). To switch the
+# automatic runs back on, restore `push` and `pull_request` below.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
