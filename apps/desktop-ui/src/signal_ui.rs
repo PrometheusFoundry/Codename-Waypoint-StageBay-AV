@@ -87,6 +87,22 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
         lim_m.set(String::new());
         save(f);
     };
+    // Every cable is in exactly one status group; skip those already linked.
+    let cable_options = move || {
+        let linked: Vec<String> = flow().links.into_iter().map(|l| l.cable_id).collect();
+        ctl.takeoff
+            .groups
+            .get()
+            .into_iter()
+            .filter(|g| g.by == "status")
+            .flat_map(|g| g.route_ids)
+            .filter(|id| !linked.contains(id))
+            .map(|id| {
+                let v = id.clone();
+                view! { <option value=v>{id}</option> }
+            })
+            .collect_view()
+    };
     let device_options = move || {
         flow()
             .devices
@@ -177,8 +193,10 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
             <h3 class="pane-title">"Liaisons"</h3>
             <ul class="sf-list">{link_rows}</ul>
             <div class="rd-row">
-                <input class="field compact" type="text" data-testid="sf-link-cable" aria-label="Identifiant du c\u{e2}ble" placeholder="C\u{e2}ble (ex. C-001)"
-                    prop:value=move || l_cable.get() on:input=move |ev| l_cable.set(event_target_value(&ev)) />
+                <select class="field compact" data-testid="sf-link-cable" aria-label="C\u{e2}ble"
+                    on:change=move |ev| l_cable.set(event_target_value(&ev))>
+                    <option value="">"C\u{e2}ble\u{2026}"</option>{cable_options}
+                </select>
                 <select class="field compact" data-testid="sf-link-from" aria-label="Appareil source"
                     on:change=move |ev| l_from.set(event_target_value(&ev))>
                     <option value="">"De\u{2026}"</option>{device_options}
