@@ -477,6 +477,54 @@ fn validation_badge(issues: Signal<Vec<ValidationIssueDto>>, id: String) -> impl
     }
 }
 
+/// Right-click menu of a cable row: pointer position and the cable id.
+type RowMenu = (i32, i32, String);
+
+/// Copies text to the system clipboard (window only; a no-op in tests).
+fn copy_text(text: &str) {
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    {
+        let f = js_sys::Function::new_with_args(
+            "t",
+            "if (navigator.clipboard) { navigator.clipboard.writeText(t); }",
+        );
+        let _ = f.call1(
+            &wasm_bindgen::JsValue::NULL,
+            &wasm_bindgen::JsValue::from_str(text),
+        );
+    }
+    #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+    let _ = text;
+}
+
+/// The menu itself: it only reuses what a click on the row already does
+/// (select, which frames the route on the plan) and copies the id.
+fn row_menu(
+    ctx: RwSignal<Option<RowMenu>>,
+    on_select: Callback<String>,
+    x: i32,
+    y: i32,
+    id: String,
+) -> impl IntoView {
+    let frame_id = id.clone();
+    let copy_id = id.clone();
+    let style = format!("left: {x}px; top: {y}px;");
+    view! {
+        <div class="ctx-backdrop" on:click=move |_| ctx.set(None)
+            on:contextmenu=move |ev: leptos::ev::MouseEvent| { ev.prevent_default(); ctx.set(None); }></div>
+        <div class="menu-drop ctx-menu" role="menu" style=style data-testid="tk-row-menu" aria-label=id>
+            <button type="button" role="menuitem" class="menu-item" data-testid="tk-row-menu-frame"
+                on:click=move |_| { on_select.run(frame_id.clone()); ctx.set(None); }>
+                {tr("Cadrer sur le plan")}
+            </button>
+            <button type="button" role="menuitem" class="menu-item" data-testid="tk-row-menu-copy"
+                on:click=move |_| { copy_text(&copy_id); ctx.set(None); }>
+                {tr("Copier l\u{2019}identifiant")}
+            </button>
+        </div>
+    }
+}
+
 /// One row of the takeoff table.
 #[allow(clippy::too_many_arguments)]
 fn takeoff_row(
@@ -490,8 +538,10 @@ fn takeoff_row(
     folded: Signal<bool>,
     edit: Option<RowEdit>,
     issues: Option<Signal<Vec<ValidationIssueDto>>>,
+    ctx: RwSignal<Option<RowMenu>>,
 ) -> impl IntoView {
     let id = e.route_id.clone();
+    let ctx_id = e.route_id.clone();
     let id_sel = e.route_id.clone();
     let ok = shows_resolved(&e.result);
     let haystack = haystack(&e);
@@ -582,7 +632,11 @@ fn takeoff_row(
     let label = format!("{} {}", tr("S\u{e9}lectionner"), e.route_id);
     view! {
         <tr class:sel=is_sel class:hidden=hidden class:ticked=ticked_row data-route-row=e.route_id.clone()
-            on:click=move |_| on_select.run(id.clone())>
+            on:click=move |_| on_select.run(id.clone())
+            on:contextmenu=move |ev: leptos::ev::MouseEvent| {
+                ev.prevent_default();
+                ctx.set(Some((ev.client_x(), ev.client_y(), ctx_id.clone())));
+            }>
             <td class="chk" on:click=|ev| ev.stop_propagation()>
                 <input type="checkbox" disabled=selection.is_none() aria-label=label data-testid="tk-row-check"
                     prop:checked=ticked on:change=tick />
@@ -709,6 +763,7 @@ pub fn TakeoffTable(
     issues: Option<Signal<Vec<ValidationIssueDto>>>,
 ) -> impl IntoView {
     let sort: RwSignal<Option<(SortKey, bool)>> = RwSignal::new(None);
+    let ctx: RwSignal<Option<RowMenu>> = RwSignal::new(None);
     let entries = StoredValue::new(entries);
     let shown_in = move |ids: &[String]| {
         let f = filter.map(|f| f.get()).unwrap_or_default();
@@ -722,7 +777,7 @@ pub fn TakeoffTable(
     };
     let row = move |e: RouteEntry, folded: Signal<bool>| {
         takeoff_row(
-            e, units, on_select, selected, filter, query, selection, folded, edit, issues,
+            e, units, on_select, selected, filter, query, selection, folded, edit, issues, ctx,
         )
     };
     let rows = move || {
@@ -882,6 +937,7 @@ pub fn TakeoffTable(
             </tr></thead>
             <tbody>{rows}</tbody>
         </table>
+        {move || ctx.get().map(|(x, y, id)| row_menu(ctx, on_select, x, y, id))}
     }
     .into_any()
 }
