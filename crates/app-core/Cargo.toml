@@ -15,6 +15,7 @@ cablepath-export = { path = "../export" }
 cablepath-labels = { path = "../labels" }
 cablepath-signalflow = { path = "../signalflow" }
 cablepath-pullsheet = { path = "../pullsheet" }
+cablepath-showctl = { path = "../showctl" }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]
