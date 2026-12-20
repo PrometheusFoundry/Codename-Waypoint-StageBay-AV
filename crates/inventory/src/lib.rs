@@ -323,6 +323,51 @@ fn match_rule(name: &str) -> Option<(usize, bool)> {
     }
 }
 
+/// True when `rest` (the text after a feet mark) reads as inches: a number
+/// (whole, `1/2`, `6 1/2` or `6.5`) closed by an inch mark `"`, `”`, `“`,
+/// `″` or `''`.
+fn inches_follow(rest: &[char]) -> bool {
+    let mut j = 0;
+    let skip = |j: &mut usize, set: &[char]| {
+        while rest.get(*j).is_some_and(|c| set.contains(c)) {
+            *j += 1;
+        }
+    };
+    let digits = |j: &mut usize| {
+        let st = *j;
+        while rest.get(*j).is_some_and(char::is_ascii_digit) {
+            *j += 1;
+        }
+        *j > st
+    };
+    skip(&mut j, &[' ', '-']);
+    if !digits(&mut j) {
+        return false;
+    }
+    if rest.get(j) == Some(&'.') {
+        j += 1;
+        digits(&mut j);
+    } else {
+        let mut k = j;
+        skip(&mut k, &[' ']);
+        if digits(&mut k) && rest.get(k) == Some(&'/') {
+            k += 1;
+            if digits(&mut k) {
+                j = k;
+            }
+        } else if rest.get(j) == Some(&'/') {
+            j += 1;
+            digits(&mut j);
+        }
+    }
+    skip(&mut j, &[' ']);
+    matches!(
+        rest.get(j),
+        Some('"' | '\u{201d}' | '\u{201c}' | '\u{2033}')
+    ) || (matches!(rest.get(j), Some('\'' | '\u{2019}'))
+        && matches!(rest.get(j + 1), Some('\'' | '\u{2019}')))
+}
+
 /// Length in feet from the last `<int>'` or `<int>’` of the name.
 /// `Ok(None)`: no such length (or zero, or feet followed by inches). A digit run that is part of a
 /// decimal (`1.5'`) is not an integer length and is skipped.
@@ -341,17 +386,14 @@ fn feet_in_name(name: &str) -> Result<Option<i64>, ()> {
         if start == i || (start > 0 && matches!(chars[start - 1], '.' | ',')) {
             continue;
         }
-        // Feet and inches (`25'6"`): the inches are not read, so no whole-foot
-        // length is guessed. The product gets no length.
-        let mut j = i + 1;
-        while chars.get(j) == Some(&' ') {
-            j += 1;
+        // Two apostrophes (`6''`) are an inch mark, not feet.
+        let apos = |c: Option<&char>| matches!(c, Some('\'' | '\u{2019}'));
+        if apos(chars.get(i + 1)) || (i > 0 && apos(chars.get(i - 1))) {
+            continue;
         }
-        let inch_start = j;
-        while chars.get(j).is_some_and(char::is_ascii_digit) {
-            j += 1;
-        }
-        if j > inch_start && matches!(chars.get(j), Some('"' | '\u{201d}')) {
+        // Feet and inches (`25'6"`, `25' 6 1/2"`, `25'-6''`): the inches are
+        // not read, so no whole-foot length is guessed. No length.
+        if inches_follow(&chars[i + 1..]) {
             return Ok(None);
         }
         let digits: String = chars[start..i].iter().collect();

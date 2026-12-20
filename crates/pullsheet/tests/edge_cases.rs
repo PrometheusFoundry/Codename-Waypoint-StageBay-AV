@@ -71,13 +71,26 @@ fn english_synonyms_and_case_are_matched() {
     .unwrap();
     let m = &s.mapping;
     assert_eq!(
-        (m.cable_id, m.from, m.to, m.cable_type, m.length, m.notes, m.quantity),
+        (
+            m.cable_id,
+            m.from,
+            m.to,
+            m.cable_type,
+            m.length,
+            m.notes,
+            m.quantity
+        ),
         (0, 1, 2, Some(3), Some(4), Some(5), Some(6))
     );
     // Other synonyms from the table: "Item #", "Point A", "Point B", "Nb".
     let s = parse(b"item #,point a,point b,nb\nA1,R,P,3\n", None).unwrap();
     assert_eq!(
-        (s.mapping.cable_id, s.mapping.from, s.mapping.to, s.mapping.quantity),
+        (
+            s.mapping.cable_id,
+            s.mapping.from,
+            s.mapping.to,
+            s.mapping.quantity
+        ),
         (0, 1, 2, Some(3))
     );
     assert_eq!(s.rows[0].quantity_raw, "3");
@@ -108,7 +121,10 @@ fn id_name_priority_beats_column_order_and_reports_ambiguity() {
 #[test]
 fn two_columns_with_the_same_name_take_the_first_and_flag_the_second() {
     let s = parse(b"ID,From,From,To\nA1,R1,R2,P\n", None).unwrap();
-    assert_eq!((s.mapping.cable_id, s.mapping.from, s.mapping.to), (0, 1, 3));
+    assert_eq!(
+        (s.mapping.cable_id, s.mapping.from, s.mapping.to),
+        (0, 1, 3)
+    );
     assert_eq!(s.rows[0].from, "R1");
     assert_eq!(s.ambiguous.len(), 1);
     assert!(s.ambiguous[0].contains("colonne C"), "{:?}", s.ambiguous);
@@ -226,10 +242,7 @@ fn crlf_lf_and_lone_cr_read_the_same_rows_with_the_same_line_numbers() {
     let c = parse(cr.as_bytes(), None).unwrap();
     assert_eq!(a.rows, b.rows);
     assert_eq!(a.rows, c.rows);
-    assert_eq!(
-        a.rows.iter().map(|r| r.row).collect::<Vec<_>>(),
-        [2, 3]
-    );
+    assert_eq!(a.rows.iter().map(|r| r.row).collect::<Vec<_>>(), [2, 3]);
 }
 
 #[test]
@@ -291,7 +304,10 @@ fn doubled_quotes_become_one_quote_and_inch_marks_survive() {
 fn unterminated_quote_names_the_record() {
     // The header is record 1; the open quote is in record 2.
     let r = parse(b"Cable,From,To\nA1,\"R,P\n", None);
-    assert_eq!(r.unwrap_err(), PullSheetError::UnterminatedQuote { record: 2 });
+    assert_eq!(
+        r.unwrap_err(),
+        PullSheetError::UnterminatedQuote { record: 2 }
+    );
 }
 
 // ----------------------------------------------- blank lines, title rows
@@ -303,7 +319,10 @@ fn blank_and_delimiter_only_lines_are_dropped_and_numbers_are_kept() {
     // Header on line 2; A1 on line 6; A2 on line 8.
     assert_eq!(s.header_line, 2);
     assert_eq!(
-        s.rows.iter().map(|r| (r.row, r.cable_id.as_str())).collect::<Vec<_>>(),
+        s.rows
+            .iter()
+            .map(|r| (r.row, r.cable_id.as_str()))
+            .collect::<Vec<_>>(),
         [(6, "A1"), (8, "A2")]
     );
     assert!(s.issues.is_empty(), "{:?}", s.issues);
@@ -312,9 +331,18 @@ fn blank_and_delimiter_only_lines_are_dropped_and_numbers_are_kept() {
 #[test]
 fn empty_inputs_are_an_error() {
     assert_eq!(parse(b"", None).unwrap_err(), PullSheetError::Empty);
-    assert_eq!(parse(b"\n\r\n  \n", None).unwrap_err(), PullSheetError::Empty);
-    assert_eq!(parse(&[0xEF, 0xBB, 0xBF], None).unwrap_err(), PullSheetError::Empty);
-    assert_eq!(parse(b";;;\n;;\n", None).unwrap_err(), PullSheetError::Empty);
+    assert_eq!(
+        parse(b"\n\r\n  \n", None).unwrap_err(),
+        PullSheetError::Empty
+    );
+    assert_eq!(
+        parse(&[0xEF, 0xBB, 0xBF], None).unwrap_err(),
+        PullSheetError::Empty
+    );
+    assert_eq!(
+        parse(b";;;\n;;\n", None).unwrap_err(),
+        PullSheetError::Empty
+    );
     assert_eq!(
         read(b"", &ReadOptions::default()).unwrap_err(),
         PullSheetError::Empty
@@ -359,7 +387,10 @@ fn a_named_header_line_that_is_blank_or_absent_is_refused() {
                 ..Default::default()
             },
         );
-        assert!(matches!(r, Err(PullSheetError::BadMapping(_))), "line {line}: {r:?}");
+        assert!(
+            matches!(r, Err(PullSheetError::BadMapping(_))),
+            "line {line}: {r:?}"
+        );
     }
 }
 
@@ -393,7 +424,10 @@ fn duplicate_detection_trims_whitespace_but_is_case_sensitive() {
     let s = parse(text.as_bytes(), None).unwrap();
     // "  A1  " is the same id as "A1" (cells are trimmed); "a1" is another.
     assert_eq!(
-        s.rows.iter().map(|r| r.cable_id.as_str()).collect::<Vec<_>>(),
+        s.rows
+            .iter()
+            .map(|r| r.cable_id.as_str())
+            .collect::<Vec<_>>(),
         ["A1", "a1"]
     );
     assert_eq!(s.issues.len(), 1);
@@ -414,10 +448,17 @@ fn row_without_id_is_ignored_and_row_without_endpoint_is_kept_with_an_issue() {
     let text = "Cable,From,To\n,R,P\nA1,,P\nA2,R,\n";
     let s = parse(text.as_bytes(), None).unwrap();
     assert_eq!(
-        s.rows.iter().map(|r| r.cable_id.as_str()).collect::<Vec<_>>(),
+        s.rows
+            .iter()
+            .map(|r| r.cable_id.as_str())
+            .collect::<Vec<_>>(),
         ["A1", "A2"]
     );
-    let msgs: Vec<_> = s.issues.iter().map(|i| (i.row, i.message.as_str())).collect();
+    let msgs: Vec<_> = s
+        .issues
+        .iter()
+        .map(|i| (i.row, i.message.as_str()))
+        .collect();
     assert_eq!(
         msgs,
         [
@@ -500,14 +541,21 @@ fn injection_looking_cells_are_plain_data() {
     let s = parse(text.as_bytes(), None).unwrap();
     assert_eq!(s.rows.len(), evil.len());
     for (r, e) in s.rows.iter().zip(evil) {
-        assert_eq!((r.from.as_str(), r.to.as_str(), r.notes.as_str()), (e, e, e));
+        assert_eq!(
+            (r.from.as_str(), r.to.as_str(), r.notes.as_str()),
+            (e, e, e)
+        );
     }
     assert!(s.issues.is_empty());
 }
 
 #[test]
 fn injection_looking_header_text_does_not_map_and_is_not_executed() {
-    let s = read(b"=HYPERLINK(\"x\"),<b>,{{foo}}\n1,2,3\n", &ReadOptions::default()).unwrap();
+    let s = read(
+        b"=HYPERLINK(\"x\"),<b>,{{foo}}\n1,2,3\n",
+        &ReadOptions::default(),
+    )
+    .unwrap();
     assert_eq!(s.missing.len(), 3);
     assert!(s.rows.is_empty());
 }
@@ -536,7 +584,10 @@ fn explicit_mapping_skips_header_detection_and_reads_from_line_one() {
     assert!(!s.auto_mapped);
     assert_eq!(s.header_line, 1);
     let r = &s.rows[0];
-    assert_eq!((r.cable_id.as_str(), r.from.as_str(), r.to.as_str()), ("P", "A1", "R"));
+    assert_eq!(
+        (r.cable_id.as_str(), r.from.as_str(), r.to.as_str()),
+        ("P", "A1", "R")
+    );
 }
 
 #[test]
@@ -618,7 +669,11 @@ fn read_table_drops_blank_records_and_keeps_start_lines() {
 fn diff_ignores_row_numbers_and_reports_added_removed_and_changed() {
     let a = parse(b"Cable,From,To,Notes\nA1,R,P,n\nA2,R,Q,n\nA3,R,Z,n\n", None).unwrap();
     // A1 unchanged but on another line, A2 changed, A3 gone, A4 new.
-    let b = parse(b"Cable,From,To,Notes\n\nA1,R,P,n\nA2,R,Q,changed\nA4,R,Y,n\n", None).unwrap();
+    let b = parse(
+        b"Cable,From,To,Notes\n\nA1,R,P,n\nA2,R,Q,changed\nA4,R,Y,n\n",
+        None,
+    )
+    .unwrap();
     let d = diff(&a.rows, &b.rows);
     assert_eq!(d.len(), 3);
     assert!(matches!(&d[0], LineChange::Changed { before, after }

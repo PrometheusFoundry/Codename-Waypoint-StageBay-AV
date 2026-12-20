@@ -93,7 +93,8 @@ pub fn parse_duration(s: &str) -> Option<i64> {
 }
 
 /// "HH:MM:SS" of a time of day in ms (wraps past midnight in both
-/// directions: -1 s is 23:59:59), or a length.
+/// directions: -1 s is 23:59:59). For a length use
+/// [`format_length`].
 pub fn format_hms(ms: i64) -> String {
     let s = ms.div_euclid(1000);
     format!(

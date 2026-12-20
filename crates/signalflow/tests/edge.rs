@@ -166,5 +166,8 @@ fn metres_text_edges() {
     // Overflow is refused instead of wrapping.
     assert_eq!(parse_metres_um("9223372036855"), None);
     assert_eq!(parse_metres_um("99999999999999999999999"), None);
-    assert_eq!(parse_metres_um("9223372036854"), Some(9_223_372_036_854_000_000));
+    assert_eq!(
+        parse_metres_um("9223372036854"),
+        Some(9_223_372_036_854_000_000)
+    );
 }

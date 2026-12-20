@@ -768,3 +768,31 @@ fn empty_diffs() {
     // A first import with families is not an empty diff.
     assert!(!is_empty_diff(&diff(None, &some)));
 }
+
+#[test]
+fn every_feet_and_inches_spelling_gets_no_length_but_plain_feet_still_do() {
+    for name in [
+        "XLR3 25'6\"",
+        "XLR3 25' 6\"",
+        "XLR3 25'-6\"",
+        "XLR3 25' 6 1/2\"",
+        "XLR3 25'6.5\"",
+        "XLR3 25' 6''",
+        "XLR3 25'6\u{201d}",
+        "XLR3 25'6\u{2033}",
+        "XLR3 25' 1/2\"",
+    ] {
+        let inv = one(name);
+        assert!(inv.family("XLR3").is_none(), "{name:?} must have no length");
+        assert_eq!(inv.no_length.len(), 1, "{name:?}");
+    }
+    // Plain feet, even with other digits after them, are unchanged.
+    for (name, ft) in [
+        ("XLR3 25' noir", 25),
+        ("XLR3 25' 3G", 25),
+        ("XLR3 25'", 25),
+        ("XLR3 50' 12/3", 50),
+    ] {
+        assert_eq!(lens(&one(name), "XLR3"), vec![ft * FT], "{name:?}");
+    }
+}

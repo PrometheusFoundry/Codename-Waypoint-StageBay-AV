@@ -51,7 +51,9 @@ fn only(f: Vec<ReconFindingDto>) -> ReconFindingDto {
 /// sheet's type so that only the quantity can be reported.
 fn qty_case(qty: &str, n: usize) -> Vec<ReconFindingDto> {
     let planned = [line("A", "FOH", "STG", "XLR", qty)];
-    let routes: Vec<RouteFacts> = (0..n).map(|i| route(&format!("R{i}"), Some("XLR"))).collect();
+    let routes: Vec<RouteFacts> = (0..n)
+        .map(|i| route(&format!("R{i}"), Some("XLR")))
+        .collect();
     let links: Vec<SheetLinkRecord> = (0..n).map(|i| link("A", &format!("R{i}"))).collect();
     reconcile(&planned, &routes, &links, true)
 }
@@ -67,7 +69,12 @@ fn nothing_in_nothing_out() {
 #[test]
 fn a_fully_matching_line_has_no_finding() {
     let planned = [line("A", "FOH", "STG", "XLR", "1")];
-    let f = reconcile(&planned, &[route("R1", Some("XLR"))], &[link("A", "R1")], true);
+    let f = reconcile(
+        &planned,
+        &[route("R1", Some("XLR"))],
+        &[link("A", "R1")],
+        true,
+    );
     assert!(f.is_empty(), "{f:?}");
 }
 
@@ -87,7 +94,14 @@ fn a_sheet_length_never_produces_a_finding() {
 
 #[test]
 fn quantity_equal_to_the_linked_route_count_is_clean() {
-    for (qty, n) in [("1", 1), ("2", 2), ("3", 3), (" 2 ", 2), ("02", 2), ("+2", 2)] {
+    for (qty, n) in [
+        ("1", 1),
+        ("2", 2),
+        ("3", 3),
+        (" 2 ", 2),
+        ("02", 2),
+        ("+2", 2),
+    ] {
         assert!(qty_case(qty, n).is_empty(), "qty {qty:?} routes {n}");
     }
 }
@@ -106,18 +120,27 @@ fn quantity_off_by_one_either_way_is_a_mismatch_with_both_counts() {
     assert_eq!(f.code, "QUANTITY_MISMATCH");
     assert_eq!(f.cable_id.as_deref(), Some("A"));
     assert_eq!(f.route_ids, ["R0", "R1"]);
-    assert_eq!(f.message, "A : quantité 3 sur la feuille, 2 parcours lié(s)");
+    assert_eq!(
+        f.message,
+        "A : quantité 3 sur la feuille, 2 parcours lié(s)"
+    );
     // Sheet 1, two routes linked.
     let f = only(qty_case("1", 2));
     assert_eq!(f.code, "QUANTITY_MISMATCH");
-    assert_eq!(f.message, "A : quantité 1 sur la feuille, 2 parcours lié(s)");
+    assert_eq!(
+        f.message,
+        "A : quantité 1 sur la feuille, 2 parcours lié(s)"
+    );
 }
 
 #[test]
 fn quantity_zero_with_a_route_is_a_mismatch_and_without_a_route_is_not() {
     let f = only(qty_case("0", 1));
     assert_eq!(f.code, "QUANTITY_MISMATCH");
-    assert_eq!(f.message, "A : quantité 0 sur la feuille, 1 parcours lié(s)");
+    assert_eq!(
+        f.message,
+        "A : quantité 0 sur la feuille, 1 parcours lié(s)"
+    );
     // No route: only "no route"; the count is not compared to zero routes.
     assert_eq!(codes(&qty_case("0", 0)), ["SHEET_ITEM_NO_ROUTE"]);
     assert_eq!(codes(&qty_case("5", 0)), ["SHEET_ITEM_NO_ROUTE"]);
@@ -125,7 +148,19 @@ fn quantity_zero_with_a_route_is_a_mismatch_and_without_a_route_is_not() {
 
 #[test]
 fn unreadable_quantities_are_reported_with_the_text_and_not_guessed() {
-    for bad in ["-1", "-0", "2x", "x2", "2.5", "2,5", "1 000", "deux", "1e2", "4294967296", "٣"] {
+    for bad in [
+        "-1",
+        "-0",
+        "2x",
+        "x2",
+        "2.5",
+        "2,5",
+        "1 000",
+        "deux",
+        "1e2",
+        "4294967296",
+        "٣",
+    ] {
         let f = qty_case(bad, 1);
         let f = only(f);
         assert_eq!(f.code, "QUANTITY_UNREADABLE", "qty {bad:?}");
@@ -145,7 +180,10 @@ fn unreadable_quantity_is_reported_even_without_routes() {
 fn largest_u32_quantity_parses_and_mismatches() {
     let f = only(qty_case("4294967295", 1));
     assert_eq!(f.code, "QUANTITY_MISMATCH");
-    assert_eq!(f.message, "A : quantité 4294967295 sur la feuille, 1 parcours lié(s)");
+    assert_eq!(
+        f.message,
+        "A : quantité 4294967295 sur la feuille, 1 parcours lié(s)"
+    );
 }
 
 // ----------------------------------------------------- cable type checks
@@ -163,8 +201,14 @@ fn type_match_ignores_case_and_surrounding_spaces_only() {
     assert!(type_case("  XLR  ", Some("xlr"), true).is_empty());
     assert!(type_case("Cat6a", Some("CAT6A"), true).is_empty());
     // Inner spacing and accents are not folded: reported as a mismatch.
-    assert_eq!(codes(&type_case("Cat 6a", Some("Cat6a"), true)), ["CABLE_TYPE_MISMATCH"]);
-    assert_eq!(codes(&type_case("Câble", Some("Cable"), true)), ["CABLE_TYPE_MISMATCH"]);
+    assert_eq!(
+        codes(&type_case("Cat 6a", Some("Cat6a"), true)),
+        ["CABLE_TYPE_MISMATCH"]
+    );
+    assert_eq!(
+        codes(&type_case("Câble", Some("Cable"), true)),
+        ["CABLE_TYPE_MISMATCH"]
+    );
 }
 
 #[test]
@@ -173,7 +217,10 @@ fn type_mismatch_names_both_types_and_the_route() {
     assert_eq!(f.code, "CABLE_TYPE_MISMATCH");
     assert_eq!(f.cable_id.as_deref(), Some("A"));
     assert_eq!(f.route_ids, ["R1"]);
-    assert_eq!(f.message, "R1 : type « SDI » sur la feuille, « XLR » sur le parcours");
+    assert_eq!(
+        f.message,
+        "R1 : type « SDI » sur la feuille, « XLR » sur le parcours"
+    );
 }
 
 #[test]
@@ -184,7 +231,10 @@ fn type_is_not_compared_when_blank_untraced_or_unassigned() {
     // Route saved but not restored on the drawing.
     assert!(type_case("SDI", Some("XLR"), false).is_empty());
     // Route without a type: reported as unresolved, not as a mismatch.
-    assert_eq!(codes(&type_case("SDI", None, true)), ["UNRESOLVED_ASSIGNMENT"]);
+    assert_eq!(
+        codes(&type_case("SDI", None, true)),
+        ["UNRESOLVED_ASSIGNMENT"]
+    );
 }
 
 #[test]
@@ -223,7 +273,10 @@ fn missing_endpoint_variants_and_whitespace_only_cells() {
         [
             ("A", "A : origine manquante sur la feuille (ligne 2)"),
             ("B", "B : destination manquante sur la feuille (ligne 2)"),
-            ("C", "C : origine et destination manquantes sur la feuille (ligne 2)"),
+            (
+                "C",
+                "C : origine et destination manquantes sur la feuille (ligne 2)"
+            ),
             ("D", "D : origine manquante sur la feuille (ligne 2)"),
         ]
     );
@@ -282,7 +335,10 @@ fn accents_are_not_folded_in_the_duplicate_key() {
 
 #[test]
 fn a_line_with_a_missing_endpoint_is_never_a_duplicate() {
-    let planned = [line("A", "FOH", "", "XLR", ""), line("B", "FOH", "", "XLR", "")];
+    let planned = [
+        line("A", "FOH", "", "XLR", ""),
+        line("B", "FOH", "", "XLR", ""),
+    ];
     let f = reconcile(&planned, &[], &[], false);
     assert!(f.iter().all(|f| f.code != "DUPLICATE_RECORD"), "{f:?}");
     assert_eq!(f.iter().filter(|f| f.code == "MISSING_ENDPOINT").count(), 2);
@@ -298,7 +354,10 @@ fn route_without_sheet_line_depends_on_a_sheet_being_applied() {
     assert_eq!(f.code, "ROUTE_NO_SHEET_REF");
     assert_eq!(f.cable_id, None);
     assert_eq!(f.route_ids, ["R1"]);
-    assert_eq!(f.message, "R1 : parcours sans ligne dans la feuille de tirage");
+    assert_eq!(
+        f.message,
+        "R1 : parcours sans ligne dans la feuille de tirage"
+    );
 }
 
 #[test]
@@ -323,18 +382,32 @@ fn a_link_naming_an_unknown_route_is_ignored() {
 
 #[test]
 fn unresolved_assignment_cases_and_which_item_is_named() {
-    let planned = [line("A", "FOH", "STG", "XLR", ""), line("B", "FOH", "PJ", "XLR", "")];
+    let planned = [
+        line("A", "FOH", "STG", "XLR", ""),
+        line("B", "FOH", "PJ", "XLR", ""),
+    ];
     let mut no_catalog = route("R2", Some("XLR"));
     no_catalog.catalog_missing = true;
     let mut untraced = route("R3", None);
     untraced.traced = false;
     let routes = [route("R1", None), no_catalog, untraced];
-    let links = [link("A", "R1"), link("B", "R2"), link("B", "R1"), link("A", "R3")];
+    let links = [
+        link("A", "R1"),
+        link("B", "R2"),
+        link("B", "R1"),
+        link("A", "R3"),
+    ];
     let f = reconcile(&planned, &routes, &links, true);
     let unresolved: Vec<(&str, Option<&str>, &str)> = f
         .iter()
         .filter(|f| f.code == "UNRESOLVED_ASSIGNMENT")
-        .map(|f| (f.route_ids[0].as_str(), f.cable_id.as_deref(), f.message.as_str()))
+        .map(|f| {
+            (
+                f.route_ids[0].as_str(),
+                f.cable_id.as_deref(),
+                f.message.as_str(),
+            )
+        })
         .collect();
     // R1 serves A then B in sheet order: the first item (A) is named.
     // R2 has a type but no stock catalog. R3 is not traced: not reported.
@@ -405,7 +478,10 @@ fn findings_come_in_sheet_order_then_route_order_and_code_order_per_line() {
 
 #[test]
 fn reconcile_is_repeatable() {
-    let planned = [line("A", "", "STG", "XLR", "2x"), line("B", "FOH", "STG", "SDI", "0")];
+    let planned = [
+        line("A", "", "STG", "XLR", "2x"),
+        line("B", "FOH", "STG", "SDI", "0"),
+    ];
     let routes = [route("R1", Some("XLR")), route("R9", None)];
     let links = [link("B", "R1")];
     let a = reconcile(&planned, &routes, &links, true);
