@@ -3,13 +3,14 @@
 use crate::components::*;
 use crate::findings::{severity_label, severity_name, sort_findings};
 use crate::format::{UnitMode, format_length, format_metres, rule_kind_label};
+use crate::i18n::tr;
 use cablepath_app_dto::{CalculationResultDto, ContributionSourceDto, FindingDto, SeverityDto};
 use leptos::prelude::*;
 
 fn value(id: &'static str, um: Option<i64>, units: UnitMode) -> impl IntoView {
     match um {
         None => {
-            view! { <strong data-testid=id class="unresolved">{UNRESOLVED}</strong> }.into_any()
+            view! { <strong data-testid=id class="unresolved">{unresolved()}</strong> }.into_any()
         }
         Some(v) => view! { <strong data-testid=id class="mono">{format_length(v, units)}</strong> }
             .into_any(),
@@ -65,9 +66,9 @@ pub fn Breakdown(
         .map(|u| {
             view! {
                 <li class="term unresolved-row" data-testid="unresolved-segment">
-                    <span class="term-label">{format!("segment {}", u.segment_id)}<br /><span class="muted">{u.reason.clone()}</span></span>
+                    <span class="term-label">{format!("{} {}", tr("segment"), u.segment_id)}<br /><span class="muted">{u.reason.clone()}</span></span>
                     <span class="muted mono src">{format!("{} \u{b7} {}", u.segment_id, u.source)}</span>
-                    <strong class="unresolved">{UNRESOLVED}</strong>
+                    <strong class="unresolved">{unresolved()}</strong>
                 </li>
             }
         })
@@ -89,7 +90,7 @@ pub fn Breakdown(
             .into_any()
         }
         None => {
-            view! { <strong data-testid="selected-stock" class="unresolved">{UNRESOLVED}</strong> }
+            view! { <strong data-testid="selected-stock" class="unresolved">{unresolved()}</strong> }
                 .into_any()
         }
     };
@@ -97,13 +98,13 @@ pub fn Breakdown(
     let margin = (!not_resolved).then_some(margin_um).flatten().map(|m| {
         view! {
             <p class="margin">
-                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>{if joined { " de marge (somme des tourets moins longueur requise)" } else { " de marge (touret moins longueur requise)" }}
+                <span class="mono" data-testid="stock-margin">{format!("+{}", format_length(m, units.compact()))}</span>{if joined { tr(" de marge (somme des tourets moins longueur requise)") } else { tr(" de marge (touret moins longueur requise)") }}
             </p>
         }
     });
     let blockers = not_resolved.then(|| {
         let body = if blocking.is_empty() {
-            view! { <p>"Le r\u{e9}sultat n'est pas r\u{e9}solu, mais le moteur n'a signal\u{e9} aucune erreur. N'utilisez pas ces valeurs."</p> }
+            view! { <p>{tr("Le r\u{e9}sultat n'est pas r\u{e9}solu, mais le moteur n'a signal\u{e9} aucune erreur. N'utilisez pas ces valeurs.")}</p> }
                 .into_any()
         } else {
             let items = blocking
@@ -116,27 +117,27 @@ pub fn Breakdown(
         };
         view! {
             <div role="alert" class="blockers">
-                <h3>"Constats bloquants"</h3>
+                <h3>{tr("Constats bloquants")}</h3>
                 {body}
             </div>
         }
     });
     let marker = not_resolved.then(|| {
-        view! { <p class="unresolved not-resolved" data-testid="not-resolved">{UNRESOLVED}</p> }
+        view! { <p class="unresolved not-resolved" data-testid="not-resolved">{unresolved()}</p> }
     });
     view! {
-        <section aria-label="Formule" class="formula">
-            <p class="formula-title mono">"L_requise (\u{b5}m) = \u{3a3} segments mesur\u{e9}s + \u{3a3} r\u{e8}gles approuv\u{e9}es"</p>
+        <section aria-label=tr("Formule") class="formula">
+            <p class="formula-title mono">{tr("L_requise (\u{b5}m) = \u{3a3} segments mesur\u{e9}s + \u{3a3} r\u{e8}gles approuv\u{e9}es")}</p>
             <ol class="contributions">{rows}{unresolved_rows}</ol>
             {marker}
             <dl class="totals">
-                <dt>"Parcours mesur\u{e9}"</dt>
+                <dt>{tr("Parcours mesur\u{e9}")}</dt>
                 <dd>{value("measured-path", measured_shown(&result), units)}</dd>
-                <dt class="total">"Total requis"</dt>
+                <dt class="total">{tr("Total requis")}</dt>
                 <dd class="total">{value("required-length", result.required_length_um, units)}</dd>
             </dl>
             <div class="stock-card">
-                <p class="eyebrow">"Attribution magasin TKNL"</p>
+                <p class="eyebrow">{tr("Attribution magasin TKNL")}</p>
                 {stock}
                 {margin}
             </div>
@@ -149,7 +150,7 @@ pub fn Breakdown(
 pub fn FindingsPanel(findings: Vec<FindingDto>) -> impl IntoView {
     let sorted = sort_findings(&findings);
     let body = if sorted.is_empty() {
-        view! { <p class="muted">"Aucun constat."</p> }.into_any()
+        view! { <p class="muted">{tr("Aucun constat.")}</p> }.into_any()
     } else {
         let items = sorted
             .into_iter()
@@ -167,8 +168,8 @@ pub fn FindingsPanel(findings: Vec<FindingDto>) -> impl IntoView {
         view! { <ul class="findings">{items}</ul> }.into_any()
     };
     view! {
-        <section aria-label="Constats" class="pane-section">
-            <h3 class="pane-title">"Constats du moteur"</h3>
+        <section aria-label=tr("Constats") class="pane-section">
+            <h3 class="pane-title">{tr("Constats du moteur")}</h3>
             {body}
         </section>
     }
@@ -189,23 +190,23 @@ pub fn RulesAudit(result: CalculationResultDto) -> impl IntoView {
                 <li class="term rule">
                     <span class="mono">{rule_id.clone()}</span>
                     <span>{rule_kind_label(*kind)}" \u{b7} "{c.label.clone()}</span>
-                    <span class="mono muted">{format!("r\u{e9}v. {revision}")}</span>
+                    <span class="mono muted">{format!("{} {revision}", tr("r\u{e9}v."))}</span>
                 </li>
             }),
             ContributionSourceDto::Segment { .. } => None,
         })
         .collect();
     let list = if rules.is_empty() {
-        view! { <p class="muted">"Aucune r\u{e8}gle approuv\u{e9}e appliqu\u{e9}e \u{e0} ce c\u{e2}ble."</p> }
+        view! { <p class="muted">{tr("Aucune r\u{e8}gle approuv\u{e9}e appliqu\u{e9}e \u{e0} ce c\u{e2}ble.")}</p> }
             .into_any()
     } else {
         view! { <ul class="contributions">{rules}</ul> }.into_any()
     };
     view! {
         <div class="rules-audit">
-            <h3 class="pane-title">"R\u{e8}gles appliqu\u{e9}es"</h3>
+            <h3 class="pane-title">{tr("R\u{e8}gles appliqu\u{e9}es")}</h3>
             {list}
-            <p class="muted small">"Les r\u{e8}gles non approuv\u{e9}es sont exclues du calcul et list\u{e9}es dans les constats. Historique des modifications : r\u{e9}visions et journal d'audit \u{e0} venir (M1.5)."</p>
+            <p class="muted small">{tr("Les r\u{e8}gles non approuv\u{e9}es sont exclues du calcul et list\u{e9}es dans les constats. Historique des modifications : r\u{e9}visions et journal d'audit \u{e0} venir (M1.5).")}</p>
             <FindingsPanel findings=result.findings />
         </div>
     }
@@ -253,29 +254,29 @@ pub fn Inspector(
     };
     let result = entry.result.clone();
     view! {
-        <section aria-label="Inspecteur c\u{e2}ble" class="inspector">
-            <p class="eyebrow">"Inspecteur c\u{e2}ble"</p>
+        <section aria-label=tr("Inspecteur c\u{e2}ble") class="inspector">
+            <p class="eyebrow">{tr("Inspecteur c\u{e2}ble")}</p>
             <div class="inspector-head">
                 <h2 class="mono">{entry.route_id.clone()}</h2>
                 {if ok {
-                    view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any()
+                    view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any()
                 } else {
                     unresolved_badge().into_any()
                 }}
             </div>
             <p class="muted small">{entry.label.clone()}</p>
-            <section aria-label="R\u{e9}sum\u{e9}" class="summary" data-testid="inspector-summary">
-                <p class="eyebrow">"R\u{e9}sum\u{e9}"</p>
-                {summary_row("insp-from", "De", entry.from.clone())}
-                {summary_row("insp-to", "\u{c0}", entry.to.clone())}
-                {summary_row("insp-type", "Type de c\u{e2}ble", entry.cable_type.clone())}
-                {summary_row("insp-connector", "Connecteur", entry.connector.clone())}
-                {summary_row("insp-notes", "Notes", Some(entry.notes.clone()).filter(|n| !n.is_empty()))}
+            <section aria-label=tr("R\u{e9}sum\u{e9}") class="summary" data-testid="inspector-summary">
+                <p class="eyebrow">{tr("R\u{e9}sum\u{e9}")}</p>
+                {summary_row("insp-from", tr("De"), entry.from.clone())}
+                {summary_row("insp-to", tr("\u{c0}"), entry.to.clone())}
+                {summary_row("insp-type", tr("Type de c\u{e2}ble"), entry.cable_type.clone())}
+                {summary_row("insp-connector", tr("Connecteur"), entry.connector.clone())}
+                {summary_row("insp-notes", tr("Notes"), Some(entry.notes.clone()).filter(|n| !n.is_empty()))}
             </section>
             <div class="tabs" role="tablist">
-                {tab_button(InspectorTab::Formula, "Formule \u{b5}m")}
-                {tab_button(InspectorTab::Physical, "Physique & AV")}
-                {tab_button(InspectorTab::Rules, "R\u{e8}gles & audit")}
+                {tab_button(InspectorTab::Formula, tr("Formule \u{b5}m"))}
+                {tab_button(InspectorTab::Physical, tr("Physique & AV"))}
+                {tab_button(InspectorTab::Rules, tr("R\u{e8}gles & audit"))}
             </div>
             {move || match tab.get() {
                 InspectorTab::Formula => {
@@ -284,8 +285,8 @@ pub fn Inspector(
                 }
                 InspectorTab::Physical => view! {
                     <NotBuilt
-                        title="Fiche physique et signal"
-                        note="R\u{e9}f\u{e9}rence fabricant, type de signal, att\u{e9}nuation, rayon de courbure et limites AV (HDMI 15 m, 12G-SDI 70 m, Dante 100 m) arrivent avec le catalogue de c\u{e2}bles (M1.4). Aucune valeur n'est invent\u{e9}e en attendant."
+                        title=tr("Fiche physique et signal")
+                        note=tr("R\u{e9}f\u{e9}rence fabricant, type de signal, att\u{e9}nuation, rayon de courbure et limites AV (HDMI 15 m, 12G-SDI 70 m, Dante 100 m) arrivent avec le catalogue de c\u{e2}bles (M1.4). Aucune valeur n'est invent\u{e9}e en attendant.")
                     />
                 }
                 .into_any(),
@@ -322,13 +323,13 @@ pub fn RouteStrip(result: CalculationResultDto) -> impl IntoView {
         .map(|u| {
             view! {
                 <div class="strip-part gap" title=u.reason.clone()>
-                    <span class="mono">{format!("segment {}", u.segment_id)}</span>
-                    <span class="small">{UNRESOLVED}</span>
+                    <span class="mono">{format!("{} {}", tr("segment"), u.segment_id)}</span>
+                    <span class="small">{unresolved()}</span>
                 </div>
             }
         })
         .collect_view();
     view! {
-        <div class="strip" aria-label="Sch\u{e9}ma du parcours">{parts}{gaps}</div>
+        <div class="strip" aria-label=tr("Sch\u{e9}ma du parcours")>{parts}{gaps}</div>
     }
 }

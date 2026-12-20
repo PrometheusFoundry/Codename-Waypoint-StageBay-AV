@@ -13,11 +13,11 @@ use leptos::prelude::*;
 /// Text of a reason a stock line is not from the applied inventory.
 pub fn outside_label(reason: &str) -> &'static str {
     match reason {
-        "no_inventory" => "Aucun inventaire appliqu\u{e9}",
-        "library" => "Longueurs propres de la biblioth\u{e8}que",
-        "other_inventory" => "Autre r\u{e9}vision d'inventaire : recalculez",
-        "not_in_inventory" => "Longueur absente de l'inventaire",
-        _ => "Autre catalogue",
+        "no_inventory" => tr("Aucun inventaire appliqu\u{e9}"),
+        "library" => tr("Longueurs propres de la biblioth\u{e8}que"),
+        "other_inventory" => tr("Autre r\u{e9}vision d'inventaire : recalculez"),
+        "not_in_inventory" => tr("Longueur absente de l'inventaire"),
+        _ => tr("Autre catalogue"),
     }
 }
 
@@ -42,8 +42,8 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
         list.with(|l: &PullListDto| {
             let pieces: u32 = l.lines.iter().map(|x| x.needed).sum();
             let inv = match &l.inventory_revision {
-                Some(r) => format!("Inventaire {r}"),
-                None => "Aucun inventaire appliqu\u{e9}".into(),
+                Some(r) => format!("{} {r}", tr("Inventaire")),
+                None => tr("Aucun inventaire appliqu\u{e9}").into(),
             };
             (
                 inv,
@@ -80,7 +80,7 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
                         <td class="mono num">{l.needed}</td>
                         <td class="mono num">{l.owned}</td>
                         <td>{if short {
-                            view! { <span class="chip warn" data-testid="pull-short">{format!("Manque {}", l.shortfall)}</span> }.into_any()
+                            view! { <span class="chip warn" data-testid="pull-short">{format!("{} {}", tr("Manque"), l.shortfall)}</span> }.into_any()
                         } else {
                             view! { <span class="chip ok">{tr("OK")}</span> }.into_any()
                         }}</td>
@@ -120,16 +120,16 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
     };
     view! {
         <section class="card" aria-label=tr("Liste de sortie") data-testid="pull-list">
-            <h3>{icons::download()}"Liste de sortie"</h3>
+            <h3>{icons::download()}{tr("Liste de sortie")}</h3>
             <p class="muted small">{tr("Les c\u{e2}bles \u{e0} sortir de l'entrep\u{f4}t pour ce takeoff, par produit de l'inventaire. Chaque morceau d'un c\u{e2}ble joint compte. \u{ab} Poss\u{e9}d\u{e9} \u{bb} vient de l'export d'inventaire ; rien n'est r\u{e9}serv\u{e9}.")}</p>
             <div class="plan-bar" data-testid="pull-summary">
                 {move || {
                     let (inv, pieces, lines, short, unresolved) = summary();
                     view! {
                         <span class="chip mini mono">{inv}</span>
-                        <span class="chip mini">{format!("{pieces} morceau(x) \u{b7} {lines} ligne(s)")}</span>
-                        <span class=if short == 0 { "chip mini ok" } else { "chip mini warn" } data-testid="pull-short-count">{format!("{short} en manque")}</span>
-                        {(unresolved > 0).then(|| view! { <span class="chip mini warn">{format!("{unresolved} c\u{e2}ble(s) non r\u{e9}solu(s) non compt\u{e9}(s)")}</span> })}
+                        <span class="chip mini">{format!("{pieces} {} \u{b7} {lines} {}", tr("morceau(x)"), tr("ligne(s)"))}</span>
+                        <span class=if short == 0 { "chip mini ok" } else { "chip mini warn" } data-testid="pull-short-count">{format!("{short} {}", tr("en manque"))}</span>
+                        {(unresolved > 0).then(|| view! { <span class="chip mini warn">{format!("{unresolved} {}", tr("c\u{e2}ble(s) non r\u{e9}solu(s) non compt\u{e9}(s)"))}</span> })}
                     }
                 }}
             </div>

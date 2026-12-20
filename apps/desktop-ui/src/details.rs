@@ -4,6 +4,7 @@
 
 use crate::components::*;
 use crate::format::{UnitMode, format_length, joint_label};
+use crate::i18n::tr;
 use crate::icons;
 use crate::inspector::InspectorTab;
 use cablepath_app_dto::{ContributionSourceDto, SeverityDto};
@@ -17,7 +18,7 @@ fn concept_select(label: &'static str, milestone: &'static str) -> impl IntoView
                 <span class="rd-label">{label}</span>
                 <select disabled=true aria-label=label><option>"\u{2014}"</option></select>
             </label>
-            <span class="chip concept mini" title=format!("{label} : {milestone}")>"\u{e0} venir"</span>
+            <span class="chip concept mini" title=format!("{label} : {milestone}")>{tr("\u{e0} venir")}</span>
         </div>
     }
 }
@@ -56,7 +57,7 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
         let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
         let is_current = |n: &str| current.as_deref().is_some_and(|c| same(c, n));
         let mut options = vec![view! {
-            <option value="" selected=current.is_none()>"\u{2014} catalogue par d\u{e9}faut"</option>
+            <option value="" selected=current.is_none()>{tr("\u{2014} catalogue par d\u{e9}faut")}</option>
         }
         .into_any()];
         let mut known = current.is_none();
@@ -65,7 +66,7 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
             known |= sel;
             let (value, label) = (
                 t.name.clone(),
-                format!("{} \u{b7} biblioth\u{e8}que", t.name),
+                format!("{} \u{b7} {}", t.name, tr("biblioth\u{e8}que")),
             );
             options.push(view! { <option value=value selected=sel>{label}</option> }.into_any());
         }
@@ -83,21 +84,21 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
             .and_then(|c| library.iter().find(|t| same(&t.name, c)));
         if let (false, Some(c)) = (known, current.clone()) {
             let label = if from_library.is_some_and(|t| t.archived) {
-                format!("{c} (archiv\u{e9})")
+                format!("{c} ({})", tr("archiv\u{e9}"))
             } else {
-                format!("{c} (absent de l'inventaire)")
+                format!("{c} ({})", tr("absent de l'inventaire"))
             };
             options
                 .push(view! { <option value=c.clone() selected=true>{label}</option> }.into_any());
         }
         let (chip, chip_title) = match from_library {
             Some(t) if !t.connector.is_empty() => (
-                "biblioth\u{e8}que",
-                "Le connecteur vient du type de la biblioth\u{e8}que",
+                tr("biblioth\u{e8}que"),
+                tr("Le connecteur vient du type de la biblioth\u{e8}que"),
             ),
             _ => (
-                "famille",
-                "Le connecteur vient de la famille de l'inventaire",
+                tr("famille"),
+                tr("Le connecteur vient de la famille de l'inventaire"),
             ),
         };
         let rid = route_id.clone();
@@ -109,14 +110,14 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
         view! {
             <div class="rd-row" data-testid="rd-cable-row">
                 <label class="rd-field">
-                    <span class="rd-label">"Type de c\u{e2}ble"</span>
-                    <select aria-label="Type de c\u{e2}ble" data-testid="rd-cable-type"
+                    <span class="rd-label">{tr("Type de c\u{e2}ble")}</span>
+                    <select aria-label=tr("Type de c\u{e2}ble") data-testid="rd-cable-type"
                         disabled=move || ctl.busy.get() on:change=on_change>{options}</select>
                 </label>
-                {missing.then(|| view! { <span class="chip warn" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble"</span> })}
+                {missing.then(|| view! { <span class="chip warn" data-testid="rd-choose-type">{tr("Choisissez le type de c\u{e2}ble")}</span> })}
             </div>
             <div class="rd-row" data-testid="rd-connector-row">
-                <span class="rd-label">"Connecteur"</span>
+                <span class="rd-label">{tr("Connecteur")}</span>
                 <strong class="mono" data-testid="rd-connector">{connector.clone().unwrap_or_else(|| "\u{2014}".to_string())}</strong>
                 <span class="chip mini" data-testid="rd-connector-source" title=chip_title>{chip}</span>
             </div>
@@ -128,9 +129,9 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
 /// No library type and no inventory: nothing to choose from yet.
 fn no_type_rows(missing: bool) -> impl IntoView {
     view! {
-        {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">"Choisissez le type de c\u{e2}ble : cr\u{e9}ez un type (Biblioth\u{e8}que) ou appliquez un inventaire (R\u{e9}glages)."</p> })}
-        {concept_select("Type de c\u{e2}ble", "biblioth\u{e8}que ou inventaire des c\u{e2}bles")}
-        {concept_select("Connecteur", "biblioth\u{e8}que ou inventaire des c\u{e2}bles")}
+        {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">{tr("Choisissez le type de c\u{e2}ble : cr\u{e9}ez un type (Biblioth\u{e8}que) ou appliquez un inventaire (R\u{e9}glages).")}</p> })}
+        {concept_select(tr("Type de c\u{e2}ble"), tr("biblioth\u{e8}que ou inventaire des c\u{e2}bles"))}
+        {concept_select(tr("Connecteur"), tr("biblioth\u{e8}que ou inventaire des c\u{e2}bles"))}
     }
 }
 
@@ -138,9 +139,9 @@ fn no_type_rows(missing: bool) -> impl IntoView {
 /// `None` neutral (nothing to verify).
 fn trace_line(state: Option<bool>, text: String) -> impl IntoView {
     let (class, icon, word) = match state {
-        Some(true) => ("tr ok", icons::check_circle().into_any(), "oui"),
-        Some(false) => ("tr bad", icons::x_circle().into_any(), "non"),
-        None => ("tr na", icons::minus_circle().into_any(), "sans objet"),
+        Some(true) => ("tr ok", icons::check_circle().into_any(), tr("oui")),
+        Some(false) => ("tr bad", icons::x_circle().into_any(), tr("non")),
+        None => ("tr na", icons::minus_circle().into_any(), tr("sans objet")),
     };
     view! {
         <li class=class>{icon}<span>{text}</span><span class="sr-only">{format!(" : {word}")}</span></li>
@@ -168,7 +169,7 @@ pub fn RouteDetails(
             view! { <strong class="mono" data-testid=id>{format_length(v, units)}</strong> }
                 .into_any()
         }
-        _ => view! { <strong class="unresolved" data-testid=id>{UNRESOLVED}</strong> }.into_any(),
+        _ => view! { <strong class="unresolved" data-testid=id>{unresolved()}</strong> }.into_any(),
     };
     let rules: Vec<_> = r
         .contributions
@@ -190,7 +191,7 @@ pub fn RouteDetails(
     let rules_block = if rule_count == 0 {
         view! {
             <div class="rd-row">
-                <span class="muted" data-testid="rd-no-rules">"aucune r\u{e8}gle appliqu\u{e9}e"</span>
+                <span class="muted" data-testid="rd-no-rules">{tr("aucune r\u{e8}gle appliqu\u{e9}e")}</span>
             </div>
         }
         .into_any()
@@ -207,16 +208,17 @@ pub fn RouteDetails(
                 .join(" + ");
             let text = if pieces.len() > 1 {
                 format!(
-                    "{} tourets joints : {shown} ({catalog_revision}, {})",
+                    "{} {} : {shown} ({catalog_revision}, {})",
                     pieces.len(),
+                    tr("tourets joints"),
                     joint_label(pieces.len() - 1)
                 )
             } else {
-                format!("Touret {shown} ({catalog_revision})")
+                format!("{} {shown} ({catalog_revision})", tr("Touret"))
             };
             view! { <span class="mono" data-testid="rd-stock">{text}</span> }.into_any()
         }
-        _ => view! { <strong class="unresolved" data-testid="rd-stock">{UNRESOLVED}</strong> }
+        _ => view! { <strong class="unresolved" data-testid="rd-stock">{unresolved()}</strong> }
             .into_any(),
     };
     // A result flagged resolved that fails `shows_resolved` is inconsistent:
@@ -224,18 +226,23 @@ pub fn RouteDetails(
     let consistent = ok || !r.resolved;
     let path_ok = consistent && r.measured_path_um.is_some() && r.unresolved_segments.is_empty();
     let stock_selected = ok && !pieces.is_empty();
-    let joint_line = (ok && pieces.len() > 1)
-        .then(|| format!("C\u{e2}bles joints : {}", joint_label(pieces.len() - 1)));
+    let joint_line = (ok && pieces.len() > 1).then(|| {
+        format!(
+            "{} : {}",
+            tr("C\u{e2}bles joints"),
+            joint_label(pieces.len() - 1)
+        )
+    });
     let trace = [
-        trace_line(Some(path_ok), "Parcours calcul\u{e9}".into()).into_any(),
+        trace_line(Some(path_ok), tr("Parcours calcul\u{e9}").into()).into_any(),
         trace_line(
             (rule_count > 0).then_some(true),
-            format!("R\u{e8}gles appliqu\u{e9}es ({rule_count})"),
+            format!("{} ({rule_count})", tr("R\u{e8}gles appliqu\u{e9}es")),
         )
         .into_any(),
         trace_line(
             Some(stock_selected),
-            "Longueur standard v\u{e9}rifi\u{e9}e".into(),
+            tr("Longueur standard v\u{e9}rifi\u{e9}e").into(),
         )
         .into_any(),
         joint_line
@@ -243,12 +250,12 @@ pub fn RouteDetails(
             .unwrap_or_else(|| ().into_any()),
         trace_line(
             Some(!r.findings.iter().any(|f| f.severity == SeverityDto::Error)),
-            "Aucun constat bloquant".into(),
+            tr("Aucun constat bloquant").into(),
         )
         .into_any(),
     ];
     let status = if ok {
-        view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any()
+        view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any()
     } else {
         unresolved_badge().into_any()
     };
@@ -273,10 +280,10 @@ pub fn RouteDetails(
         .into_any(),
         None => view! {
             <label class="rd-notes">
-                <span class="rd-label">"Notes"</span>
-                <input class="field" type="text" disabled=true aria-label="Notes" data-testid="rd-notes"
+                <span class="rd-label">{tr("Notes")}</span>
+                <input class="field" type="text" disabled=true aria-label=tr("Notes") data-testid="rd-notes"
                     value=entry.notes.clone() />
-                <span class="muted small">"Ouvrez un projet pour enregistrer les notes."</span>
+                <span class="muted small">{tr("Ouvrez un projet pour enregistrer les notes.")}</span>
             </label>
         }
         .into_any(),
@@ -287,7 +294,7 @@ pub fn RouteDetails(
             Some(view! { <TracePlanned route_id=entry.route_id.clone() ctl=ctl /> }.into_any())
         }
         (Some(state), _) => Some(
-            view! { <p class="warn-note" data-testid="rd-untraced">{format!("C\u{e2}ble {state} : aucune longueur.")}</p> }
+            view! { <p class="warn-note" data-testid="rd-untraced">{format!("{} {} : {}", tr("C\u{e2}ble"), state_label(state), tr("aucune longueur."))}</p> }
                 .into_any(),
         ),
         _ => None,
@@ -295,8 +302,8 @@ pub fn RouteDetails(
     let sheet_length = entry.sheet_length.clone().map(|t| {
         view! {
             <div class="rd-row" data-testid="rd-sheet-length">
-                <span class="rd-label">"Longueur feuille"</span>
-                <span class="mono" title="Preuve seulement : jamais utilis\u{e9}e dans un calcul">{t}</span>
+                <span class="rd-label">{tr("Longueur feuille")}</span>
+                <span class="mono" title=tr("Preuve seulement : jamais utilis\u{e9}e dans un calcul")>{t}</span>
             </div>
         }
     });
@@ -341,34 +348,34 @@ pub fn RouteDetails(
     let delete =
         project.map(|ctl| view! { <DeleteRoute route_id=entry.route_id.clone() ctl=ctl /> });
     view! {
-        <section class="route-details" aria-label="D\u{e9}tails du parcours" data-testid="route-details">
+        <section class="route-details" aria-label=tr("D\u{e9}tails du parcours") data-testid="route-details">
             <div class="rd-id">
                 <h3 class="mono">{entry.route_id.clone()}</h3>
                 {status}
                 <p class="muted small" title=entry.label.clone()>{entry.label.clone()}</p>
             </div>
             <dl class="rd-totals">
-                <dt>"Parcours mesur\u{e9}"</dt>
+                <dt>{tr("Parcours mesur\u{e9}")}</dt>
                 <dd>{match measured_shown(&r) {
                     Some(v) => view! { <strong class="mono" data-testid="rd-measured">{format_length(v, units)}</strong> }.into_any(),
-                    None => view! { <strong class="unresolved" data-testid="rd-measured">{UNRESOLVED}</strong> }.into_any(),
+                    None => view! { <strong class="unresolved" data-testid="rd-measured">{unresolved()}</strong> }.into_any(),
                 }}</dd>
             </dl>
             <div class="rd-group">
-                <p class="rd-label">"Mou / r\u{e8}gles"</p>
+                <p class="rd-label">{tr("Mou / r\u{e8}gles")}</p>
                 {rules_block}
             </div>
             <dl class="rd-totals total">
-                <dt>"Longueur totale"</dt>
+                <dt>{tr("Longueur totale")}</dt>
                 <dd>{len(r.required_length_um, "rd-total")}</dd>
             </dl>
             {cable_rows(&entry, inventory)}
-            {concept_select("Cheminement", "mappage des calques, M2.5")}
+            {concept_select(tr("Cheminement"), tr("mappage des calques, M2.5"))}
             <div class="rd-row std">
                 <label>
                     <input type="checkbox" disabled=true prop:checked=stock_selected
                         data-testid="rd-std-check" aria-readonly="true" />
-                    <span class="rd-label">"Longueur standard"</span>
+                    <span class="rd-label">{tr("Longueur standard")}</span>
                 </label>
                 {stock}
             </div>
@@ -381,11 +388,11 @@ pub fn RouteDetails(
             {edit}
             {delete}
             <details class="rd-fold" open=true data-testid="rd-trace">
-                <summary>"Trace de calcul"</summary>
+                <summary>{tr("Trace de calcul")}</summary>
                 <ul class="rd-trace">{trace}</ul>
             </details>
             <details class="rd-fold" data-testid="rd-formula">
-                <summary>"Formule d\u{e9}taill\u{e9}e (\u{b5}m)"</summary>
+                <summary>{tr("Formule d\u{e9}taill\u{e9}e (\u{b5}m)")}</summary>
                 <RouteStrip result=result />
                 <Inspector entry=entry units=units margin_um=margin_um tab=tab />
             </details>
@@ -415,7 +422,7 @@ pub fn SheetLinks(route_id: String, ctl: crate::project_ui::ProjectCtl) -> impl 
     let chips = move || {
         let (linked, _) = split.get();
         if linked.is_empty() {
-            return view! { <span class="muted small" data-testid="rd-links-none">"Aucune : ce parcours ne sert aucune ligne."</span> }.into_any();
+            return view! { <span class="muted small" data-testid="rd-links-none">{tr("Aucune : ce parcours ne sert aucune ligne.")}</span> }.into_any();
         }
         linked
             .into_iter()
@@ -424,14 +431,14 @@ pub fn SheetLinks(route_id: String, ctl: crate::project_ui::ProjectCtl) -> impl 
                 let pair = (c.clone(), rid.get_value());
                 let unlink = (!own).then(|| view! {
                     <button type="button" class="chip-x" data-testid="rd-unlink"
-                        title=format!("D\u{e9}lier de la ligne {c}")
-                        aria-label=format!("D\u{e9}lier de la ligne {c}")
+                        title=format!("{} {c}", tr("D\u{e9}lier de la ligne"))
+                        aria-label=format!("{} {c}", tr("D\u{e9}lier de la ligne"))
                         disabled=move || ctl.busy.get()
                         on:click=move |_| ctl.on_unlink.run(pair.clone())>"\u{d7}"</button>
                 });
                 view! {
                     <span class="chip mini mono link-chip" data-testid="rd-link-chip" data-cable=c.clone()
-                        title=if own { "Trac\u{e9} depuis cette ligne : retirez le parcours pour d\u{e9}faire" } else { "" }>
+                        title=if own { tr("Trac\u{e9} depuis cette ligne : retirez le parcours pour d\u{e9}faire") } else { "" }>
                         {c.clone()}{unlink}
                     </span>
                 }
@@ -449,13 +456,13 @@ pub fn SheetLinks(route_id: String, ctl: crate::project_ui::ProjectCtl) -> impl 
     };
     view! {
         <div class="rd-links" data-testid="rd-links">
-            <span class="rd-label">"Lignes de la feuille"</span>
+            <span class="rd-label">{tr("Lignes de la feuille")}</span>
             <div class="rd-link-chips">{chips}</div>
             <div class="rd-link-add">
-                <select class="field" aria-label="Ligne de la feuille \u{e0} lier" data-testid="rd-link-select"
+                <select class="field" aria-label=tr("Ligne de la feuille \u{e0} lier") data-testid="rd-link-select"
                     prop:value=move || choice.get()
                     on:change=move |ev| choice.set(event_target_value(&ev))>
-                    <option value="">"Lier \u{e0} une ligne\u{2026}"</option>
+                    <option value="">{tr("Lier \u{e0} une ligne\u{2026}")}</option>
                     {options}
                 </select>
                 <button type="button" class="btn compact" data-testid="rd-link"
@@ -464,24 +471,26 @@ pub fn SheetLinks(route_id: String, ctl: crate::project_ui::ProjectCtl) -> impl 
                         let c = choice.get_untracked();
                         choice.set(String::new());
                         ctl.on_link.run((c, rid.get_value()));
-                    }>"Lier"</button>
+                    }>{tr("Lier")}</button>
             </div>
         </div>
     }
 }
 
 /// Sheet fields shown and editable in route details: (field, label).
-const SHEET_VALUE_FIELDS: [(&str, &str); 9] = [
-    ("description", "Description"),
-    ("quantity", "Quantit\u{e9}"),
-    ("from", "De"),
-    ("to", "\u{c0}"),
-    ("cable_type", "Type"),
-    ("event", "\u{c9}v\u{e9}nement"),
-    ("room", "Salle"),
-    ("system", "Syst\u{e8}me"),
-    ("notes", "Notes"),
-];
+fn sheet_value_fields() -> [(&'static str, &'static str); 9] {
+    [
+        ("description", tr("Description")),
+        ("quantity", tr("Quantit\u{e9}")),
+        ("from", tr("De")),
+        ("to", tr("\u{c0}")),
+        ("cable_type", tr("Type")),
+        ("event", tr("\u{c9}v\u{e9}nement")),
+        ("room", tr("Salle")),
+        ("system", tr("Syst\u{e8}me")),
+        ("notes", tr("Notes")),
+    ]
+}
 
 fn sheet_value(s: &cablepath_app_dto::SheetLineDto, field: &str) -> String {
     match field {
@@ -510,7 +519,7 @@ pub fn SheetValues(
 ) -> impl IntoView {
     let cable_id = line.cable_id.clone();
     let edit_of = |f: &str| line.edits.iter().find(|e| e.field == f).cloned();
-    let rows = SHEET_VALUE_FIELDS
+    let rows = sheet_value_fields()
         .iter()
         .filter_map(|(field, label)| {
             let sheet = sheet_value(&line, field);
@@ -522,15 +531,15 @@ pub fn SheetValues(
                 None => view! { <dd>{sheet}</dd> }.into_any(),
                 Some(e) => {
                     let then = (e.original != sheet).then(|| {
-                        format!(" (\u{ab} {} \u{bb} lors de la modification)", e.original)
+                        format!(" (\u{ab} {} \u{bb} {})", e.original, tr("lors de la modification"))
                     });
                     let was = if sheet.is_empty() { "\u{2014}".to_string() } else { sheet.clone() };
                     let revert = ctl.map(|ctl| {
                         let (id, f) = (cable_id.clone(), field.to_string());
                         view! {
                             <button type="button" class="chip-x" data-testid="rd-sheet-revert" data-field=*field
-                                title="R\u{e9}tablir la valeur de la feuille"
-                                aria-label=format!("R\u{e9}tablir {label} de la feuille")
+                                title=tr("R\u{e9}tablir la valeur de la feuille")
+                                aria-label=format!("{} {label} {}", tr("R\u{e9}tablir"), tr("de la feuille"))
                                 disabled=move || ctl.busy.get()
                                 on:click=move |_| ctl.on_sheet_edit.run((id.clone(), f.clone(), None))>"\u{d7}"</button>
                         }
@@ -538,8 +547,8 @@ pub fn SheetValues(
                     view! {
                         <dd class="rd-edited" data-testid="rd-sheet-edited" data-field=*field>
                             <span class="mono">{e.value.clone()}</span>
-                            " "<span class="chip warn mini">"modifi\u{e9}"</span>
-                            <span class="muted small">{format!(" feuille : {was}")}{then}</span>
+                            " "<span class="chip warn mini">{tr("modifi\u{e9}")}</span>
+                            <span class="muted small">{format!(" {} : {was}", tr("feuille"))}{then}</span>
                             {revert}
                         </dd>
                     }
@@ -553,16 +562,28 @@ pub fn SheetValues(
     let title = {
         let base = if several {
             format!(
-                "Feuille de tirage \u{b7} {} \u{b7} ligne {}",
-                line.cable_id, line.sheet_row
+                "{} \u{b7} {} \u{b7} {} {}",
+                tr("Feuille de tirage"),
+                line.cable_id,
+                tr("ligne"),
+                line.sheet_row
             )
         } else {
-            format!("Feuille de tirage \u{b7} ligne {}", line.sheet_row)
+            format!(
+                "{} \u{b7} {} {}",
+                tr("Feuille de tirage"),
+                tr("ligne"),
+                line.sheet_row
+            )
         };
         if n == 0 {
-            format!("{base} (valeurs d'origine)")
+            format!("{base} ({})", tr("valeurs d'origine"))
         } else {
-            format!("{base} (valeurs d'origine \u{b7} {n} modification(s))")
+            format!(
+                "{base} ({} \u{b7} {n} {})",
+                tr("valeurs d'origine"),
+                tr("modification(s)")
+            )
         }
     };
     // Edit form: a field, its current value, save.
@@ -579,14 +600,14 @@ pub fn SheetValues(
         };
         let field = RwSignal::new("description".to_string());
         let value = RwSignal::new(current("description"));
-        let options = SHEET_VALUE_FIELDS
+        let options = sheet_value_fields()
             .iter()
             .map(|(f, l)| view! { <option value=*f>{*l}</option> })
             .collect_view();
         let id = cable_id.clone();
         view! {
             <div class="plan-bar small rd-sheet-edit" data-testid="rd-sheet-edit">
-                <select class="field" data-testid="rd-sheet-field" aria-label="Champ \u{e0} modifier"
+                <select class="field" data-testid="rd-sheet-field" aria-label=tr("Champ \u{e0} modifier")
                     on:change=move |ev| {
                         let f = event_target_value(&ev);
                         value.set(current(&f));
@@ -594,12 +615,12 @@ pub fn SheetValues(
                     }>
                     {options}
                 </select>
-                <input class="field rd-sheet-input" data-testid="rd-sheet-value" aria-label="Nouvelle valeur"
+                <input class="field rd-sheet-input" data-testid="rd-sheet-value" aria-label=tr("Nouvelle valeur")
                     prop:value=move || value.get()
                     on:input=move |ev| value.set(event_target_value(&ev)) />
                 <button type="button" class="btn small" data-testid="rd-sheet-save"
                     disabled=move || ctl.busy.get()
-                    on:click=move |_| ctl.on_sheet_edit.run((id.clone(), field.get_untracked(), Some(value.get_untracked())))>"Modifier"</button>
+                    on:click=move |_| ctl.on_sheet_edit.run((id.clone(), field.get_untracked(), Some(value.get_untracked())))>{tr("Modifier")}</button>
             </div>
         }
     });
@@ -609,7 +630,7 @@ pub fn SheetValues(
             <summary>{title}</summary>
             <dl class="rd-sheet">{rows}</dl>
             {form}
-            <p class="muted small">"La valeur de la feuille est conserv\u{e9}e ; une modification s'affiche \u{e0} c\u{f4}t\u{e9} et une mise \u{e0} jour de la feuille ne l'\u{e9}crase pas."</p>
+            <p class="muted small">{tr("La valeur de la feuille est conserv\u{e9}e ; une modification s'affiche \u{e0} c\u{f4}t\u{e9} et une mise \u{e0} jour de la feuille ne l'\u{e9}crase pas.")}</p>
         </details>
     }
 }

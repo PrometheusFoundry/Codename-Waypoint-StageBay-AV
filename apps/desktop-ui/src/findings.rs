@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use cablepath_app_dto::{FindingDto, SeverityDto};
 
 fn rank(s: SeverityDto) -> u8 {
@@ -26,8 +27,8 @@ pub fn severity_name(s: SeverityDto) -> &'static str {
 /// French label shown in the Command Center.
 pub fn severity_label(s: SeverityDto) -> &'static str {
     match s {
-        SeverityDto::Error => "Erreur",
-        SeverityDto::Warning => "Avertissement",
-        SeverityDto::Info => "Info",
+        SeverityDto::Error => tr("Erreur"),
+        SeverityDto::Warning => tr("Avertissement"),
+        SeverityDto::Info => tr("Info"),
     }
 }

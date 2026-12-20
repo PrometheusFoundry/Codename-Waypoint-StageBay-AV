@@ -4,8 +4,9 @@
 //! traced path is computed by the core (`cablepath-cad` + the engine).
 
 use crate::canvas;
-use crate::components::{RouteBadge, UNRESOLVED};
+use crate::components::{RouteBadge, unresolved as unresolved_text};
 use crate::format::format_length;
+use crate::i18n::tr;
 use crate::icons;
 use crate::workspace_state::{Selection, Tool, Workspace};
 use cablepath_app_dto::{PlanDto, TracedPathDto};
@@ -513,12 +514,17 @@ pub fn PlanView(
                 let run = run_of(i);
                 let title = match &run {
                     Some(r) => format!(
-                        "Point {} : parcours commun {r} (fin). Clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour le retirer du trac\u{e9}",
-                        i + 1
+                        "{} {} : {} {r} {}",
+                        tr("Point"),
+                        i + 1,
+                        tr("parcours commun"),
+                        tr("(fin). Clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour le retirer du trac\u{e9}")
                     ),
                     None => format!(
-                        "Point {} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer",
-                        i + 1
+                        "{} {} : {}",
+                        tr("Point"),
+                        i + 1,
+                        tr("glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer")
                     ),
                 };
                 view! {
@@ -554,10 +560,12 @@ pub fn PlanView(
             .filter(|r| r.points.len() >= 2)
             .map(|r| {
                 let title = format!(
-                    "Parcours commun {} \u{b7} {} \u{b7} {} c\u{e2}ble(s)",
+                    "{} {} \u{b7} {} \u{b7} {} {}",
+                    tr("Parcours commun"),
                     r.run_id,
                     r.name,
-                    r.used_by.len()
+                    r.used_by.len(),
+                    tr("c\u{e2}ble(s)")
                 );
                 view! {
                     <polyline class="shared-run" data-run=r.run_id.clone()
@@ -600,12 +608,12 @@ pub fn PlanView(
             if traced.with(|t| t.iter().any(|p| &p.route_id == id)));
         let building = routing() && picks.with(Vec::len) >= 2;
         view! {
-            <div class="canvas-legend" data-testid="legend" role="group" aria-label="L\u{e9}gende des parcours"
-                title="\u{c9}tats r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir">
-                {(n > n_bad).then(|| view! { <span class="lg"><i class="sw sw-route"></i>"Parcours existant"</span> })}
-                {selected.then(|| view! { <span class="lg"><i class="sw sw-selected"></i>"S\u{e9}lectionn\u{e9}"</span> })}
-                {(n_bad > 0).then(|| view! { <span class="lg"><i class="sw sw-bad"></i>"Non r\u{e9}solu"</span> })}
-                {building.then(|| view! { <span class="lg"><i class="sw sw-draft"></i>"En cours de trac\u{e9}"</span> })}
+            <div class="canvas-legend" data-testid="legend" role="group" aria-label=tr("L\u{e9}gende des parcours")
+                title=tr("\u{c9}tats r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir")>
+                {(n > n_bad).then(|| view! { <span class="lg"><i class="sw sw-route"></i>{tr("Parcours existant")}</span> })}
+                {selected.then(|| view! { <span class="lg"><i class="sw sw-selected"></i>{tr("S\u{e9}lectionn\u{e9}")}</span> })}
+                {(n_bad > 0).then(|| view! { <span class="lg"><i class="sw sw-bad"></i>{tr("Non r\u{e9}solu")}</span> })}
+                {building.then(|| view! { <span class="lg"><i class="sw sw-draft"></i>{tr("En cours de trac\u{e9}")}</span> })}
             </div>
         }
     };
@@ -653,16 +661,21 @@ pub fn PlanView(
                 if *resolved {
                     required_um
                         .filter(|r| r != m)
-                        .map(|r| format!("requis {}", format_length(r, units)))
+                        .map(|r| format!("{} {}", tr("requis"), format_length(r, units)))
                 } else {
                     // Measured, but the total is not resolved (cable type, stock, rule).
-                    Some(format!("parcours \u{b7} total {UNRESOLVED}"))
+                    Some(format!(
+                        "{} \u{b7} {} {}",
+                        tr("parcours"),
+                        tr("total"),
+                        unresolved_text()
+                    ))
                 },
                 *resolved,
             ),
-            _ => (UNRESOLVED.to_string(), None, false),
+            _ => (unresolved_text().to_string(), None, false),
         };
-        let bad = main == UNRESOLVED;
+        let bad = main == unresolved_text();
         let partial = !bad && !resolved;
         Some(view! {
             <div class="route-badge" class:bad=bad class:partial=partial class:hidden=off data-testid="route-badge"
@@ -690,8 +703,8 @@ pub fn PlanView(
         };
         let (from, to) = info.map_or((None, None), |i| (i.from, i.to));
         Some(view! {
-            {end("Source", "co-source", "callout-source", pts.first().copied(), from)}
-            {end("Destination", "co-dest", "callout-destination", pts.last().copied(), to)}
+            {end(tr("Source"), "co-source", "callout-source", pts.first().copied(), from)}
+            {end(tr("Destination"), "co-dest", "callout-destination", pts.last().copied(), to)}
         })
     };
     let scale_bar = move || {
@@ -707,7 +720,7 @@ pub fn PlanView(
         }
         let label = format_length(step, mode.compact());
         Some(view! {
-            <div class="scale-bar" data-testid="scale-bar" aria-label="\u{c9}chelle du plan">
+            <div class="scale-bar" data-testid="scale-bar" aria-label=tr("\u{c9}chelle du plan")>
                 <div class="sb-line" style:width=format!("{width:.1}px")></div>
                 <div class="sb-labels mono"><span>"0"</span><span data-testid="scale-label">{label}</span></div>
             </div>
@@ -847,7 +860,7 @@ pub fn PlanView(
                 class:panning=move || panning.get()
                 class:space=move || space.get()
                 viewBox=move || canvas::attr(cur())
-                preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("Plan {}", plan.file_name)
+                preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("{} {}", tr("Plan"), plan.file_name)
                 on:pointerdown=on_pointerdown on:pointermove=on_pointermove
                 on:pointerup=end_drag on:pointercancel=end_drag
                 on:pointerenter=move |_| hover.set_value(true)
@@ -898,17 +911,17 @@ pub fn PlanView(
             </svg>
             {(!plan.units_known).then(|| view! {
                 <div class="canvas-warn" role="alert" data-testid="canvas-uncalibrated">
-                    "Dessin non \u{e9}talonn\u{e9} : longueurs non r\u{e9}solues. Confirmez l'unit\u{e9} (panneau Dessin) ou \u{e9}talonnez (E)."
+                    {tr("Dessin non \u{e9}talonn\u{e9} : longueurs non r\u{e9}solues. Confirmez l'unit\u{e9} (panneau Dessin) ou \u{e9}talonnez (E).")}
                 </div>
             })}
             <div class="overlay">{callouts}{badge}</div>
             <div class="canvas-bl">{scale_bar}{legend}</div>
-            <div class="zoom-stack" role="group" aria-label="Zoom du plan">
+            <div class="zoom-stack" role="group" aria-label=tr("Zoom du plan")>
                 <button type="button" data-testid="zoom-stack-in" aria-label="Zoom +" title="Zoom + (+)"
                     on:click=move |_| zoom_by(canvas::ZOOM_STEP)>{icons::plus()}</button>
                 <button type="button" data-testid="zoom-stack-out" aria-label="Zoom \u{2212}" title="Zoom \u{2212} (-)"
                     on:click=move |_| zoom_by(1.0 / canvas::ZOOM_STEP)>{icons::minus()}</button>
-                <button type="button" data-testid="zoom-stack-fit" aria-label="Ajuster au dessin" title="Ajuster (F)"
+                <button type="button" data-testid="zoom-stack-fit" aria-label=tr("Ajuster au dessin") title=tr("Ajuster (F)")
                     on:click=move |_| vb.set(None)>{icons::fit()}</button>
             </div>
         </div>
@@ -934,7 +947,7 @@ pub fn PlanThumb(plan: PlanDto) -> impl IntoView {
         .collect_view();
     view! {
         <svg class="plan-thumb" data-testid="plan-thumb" viewBox=format!("{vx} {vy} {vw} {vh}")
-            preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("Aper\u{e7}u de {}", plan.file_name)>
+            preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("{} {}", tr("Aper\u{e7}u de"), plan.file_name)>
             <g transform="scale(1,-1)">{lines}</g>
         </svg>
     }
@@ -958,23 +971,23 @@ pub fn PlanToolbar(
     on_close: Callback<()>,
 ) -> impl IntoView {
     view! {
-        <section aria-label="Plan" class="project-toolbar plan-toolbar">
+        <section aria-label=tr("Plan") class="project-toolbar plan-toolbar">
             <label>
-                <span class="eyebrow">"Plan (.dxf ou .dwg)"</span>
+                <span class="eyebrow">{tr("Plan (.dxf ou .dwg)")}</span>
                 <input type="text" class="mono" data-testid="dxf-path"
-                    placeholder="Chemin absolu du fichier .dxf ou .dwg"
+                    placeholder=tr("Chemin absolu du fichier .dxf ou .dwg")
                     prop:value=move || path.get()
                     on:input=move |ev| path.set(event_target_value(&ev)) />
             </label>
             <button type="button" data-testid="open-dxf" disabled=move || busy.get()
-                on:click=move |_| on_open_dxf.run(path.get_untracked())>{icons::folder()}"Ouvrir le DXF"</button>
+                on:click=move |_| on_open_dxf.run(path.get_untracked())>{icons::folder()}{tr("Ouvrir le DXF")}</button>
             <button type="button" data-testid="open-demo-plan" disabled=move || busy.get()
-                on:click=move |_| on_demo.run(())>{icons::map()}"Plan de d\u{e9}mo"</button>
+                on:click=move |_| on_demo.run(())>{icons::map()}{tr("Plan de d\u{e9}mo")}</button>
             {move || open.get().then(|| view! {
                 <button type="button" data-testid="undo-route" disabled=move || busy.get() || !can_undo.get()
-                    on:click=move |_| on_undo.run(())>{icons::undo()}"Retirer le dernier c\u{e2}ble"</button>
+                    on:click=move |_| on_undo.run(())>{icons::undo()}{tr("Retirer le dernier c\u{e2}ble")}</button>
                 <button type="button" data-testid="close-plan" disabled=move || busy.get()
-                    on:click=move |_| on_close.run(())>{icons::close()}"Fermer le plan"</button>
+                    on:click=move |_| on_close.run(())>{icons::close()}{tr("Fermer le plan")}</button>
             })}
             {move || (!open.get()).then(|| error.get()).flatten()
                 .map(|e| view! { <p role="alert" class="blockers" data-testid="plan-error">{e}</p> })}

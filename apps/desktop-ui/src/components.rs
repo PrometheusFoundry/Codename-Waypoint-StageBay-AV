@@ -8,6 +8,7 @@
 //! the snapshot. Parts that are not built yet are labelled empty panels,
 //! never sample numbers.
 
+use crate::i18n::tr;
 use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
@@ -114,8 +115,21 @@ pub fn untraced_state(e: &RouteEntry) -> Option<&'static str> {
 /// Shown wherever a length is not resolved.
 pub const UNRESOLVED: &str = "NON R\u{c9}SOLU";
 
+/// `UNRESOLVED` in the current language (the const is the French text).
+pub fn unresolved() -> &'static str {
+    tr("NON R\u{c9}SOLU")
+}
+
+/// An `untraced_state` text in the current language.
+pub fn state_label(state: &str) -> &'static str {
+    match state {
+        "non restaur\u{e9}" => tr("non restaur\u{e9}"),
+        _ => tr("non trac\u{e9}"),
+    }
+}
+
 pub(crate) fn unresolved_badge() -> impl IntoView {
-    view! { <span class="chip bad">{UNRESOLVED}</span> }
+    view! { <span class="chip bad">{unresolved()}</span> }
 }
 
 #[component]
@@ -134,9 +148,9 @@ pub fn RouteList(
             let haystack = format!("{} {}", e.route_id, e.label).to_lowercase();
             let ok = shows_resolved(&e.result);
             let (dot, badge) = if let Some(state) = untraced_state(&e) {
-                ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state}</span> }.into_any())
+                ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state_label(state)}</span> }.into_any())
             } else if ok {
-                ("dot ok", view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any())
+                ("dot ok", view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any())
             } else {
                 ("dot bad", unresolved_badge().into_any())
             };
@@ -163,8 +177,8 @@ pub fn RouteList(
         })
         .collect_view();
     view! {
-        <nav aria-label="C\u{e2}bles" class="pane-section">
-            <h2 class="pane-title">"C\u{e2}bles du projet" <span class="muted">{count}</span></h2>
+        <nav aria-label=tr("C\u{e2}bles") class="pane-section">
+            <h2 class="pane-title">{tr("C\u{e2}bles du projet")}" "<span class="muted">{count}</span></h2>
             <ul class="route-list">{items}</ul>
         </nav>
     }

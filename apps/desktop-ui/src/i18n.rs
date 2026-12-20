@@ -79,6 +79,16 @@ fn catalog() -> &'static HashMap<&'static str, &'static str> {
     MAP.get_or_init(|| ENTRIES.iter().copied().collect())
 }
 
+/// Marks a French text stored in a `const` or `static` (where `tr(..)` cannot
+/// run): it is the text itself, and the i18n test counts it as a key. Show it
+/// with `tr(text)`.
+macro_rules! fr {
+    ($s:literal) => {
+        $s
+    };
+}
+pub(crate) use fr;
+
 /// The text in the current language. French in, English out (or the same
 /// French text when English has no entry).
 pub fn tr(fr: &'static str) -> &'static str {
