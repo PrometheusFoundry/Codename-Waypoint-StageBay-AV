@@ -2100,6 +2100,19 @@ fn live_mode_without_a_project_says_so_and_never_invents_a_clock() {
 }
 
 #[test]
+fn layouts_menu_offers_saving_for_a_workspace_and_says_so_when_none_is_saved() {
+    let html = section_html(Section::Drawings, None);
+    assert!(html.contains("data-testid=\"menu-layouts\""), "{html}");
+    assert!(html.contains("data-testid=\"layout-save\""), "{html}");
+    assert!(html.contains("data-testid=\"layouts-empty\""), "{html}");
+    assert!(!html.contains("data-testid=\"layout-apply\""), "{html}");
+    // Settings belongs to no workspace: nothing to save a layout for.
+    let html = section_html(Section::Settings, None);
+    assert!(html.contains("data-testid=\"layouts-none\""), "{html}");
+    assert!(!html.contains("data-testid=\"layout-save\""), "{html}");
+}
+
+#[test]
 fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
     let html = section_html(Section::Drawings, None);
     assert!(html.contains("data-testid=\"menubar\""), "{html}");

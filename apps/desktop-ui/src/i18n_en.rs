@@ -14,6 +14,33 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("R\u{e9}tablir (\u{e0} venir)", "Redo (coming)"),
     ("Affichage", "View"),
+    ("Dispositions", "Layouts"),
+    ("Nom de la disposition", "Layout name"),
+    ("Supprimer la disposition", "Delete layout"),
+    (
+        "Donnez un nom \u{e0} la disposition.",
+        "Give the layout a name.",
+    ),
+    (
+        "Nom trop long (24 caract\u{e8}res au plus).",
+        "Name too long (24 characters at most).",
+    ),
+    (
+        "Le nom ne peut pas contenir le signe | ni de caract\u{e8}re de commande.",
+        "The name cannot contain the | sign or control characters.",
+    ),
+    (
+        "Huit dispositions au plus par espace de travail : supprimez-en une.",
+        "At most eight layouts per workspace: delete one first.",
+    ),
+    (
+        "Choisissez un espace de travail pour enregistrer une disposition.",
+        "Choose a workspace to save a layout.",
+    ),
+    (
+        "Aucune disposition enregistr\u{e9}e pour cet espace.",
+        "No layout saved for this workspace.",
+    ),
     ("Console audio", "Audio console"),
     ("Espace de travail", "Workspace"),
     (
