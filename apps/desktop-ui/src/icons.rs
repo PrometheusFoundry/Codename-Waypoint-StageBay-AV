@@ -102,6 +102,10 @@ pub fn sliders() -> impl IntoView {
     ])
 }
 
+pub fn clock() -> impl IntoView {
+    icon(&["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 7v5l3 2"])
+}
+
 pub fn chevron_left() -> impl IntoView {
     icon(&["m15 18-6-6 6-6"])
 }

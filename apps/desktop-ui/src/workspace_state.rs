@@ -39,6 +39,8 @@ pub enum Section {
     Reports,
     /// Project validation (spec §12).
     Validation,
+    /// Live Mode: clock and cue countdown for the show.
+    Live,
     Settings,
 }
 

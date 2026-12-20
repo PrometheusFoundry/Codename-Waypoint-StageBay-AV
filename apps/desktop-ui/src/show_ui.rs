@@ -12,7 +12,7 @@ use leptos::prelude::*;
 
 #[component]
 pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
-    let start = RwSignal::new("09:00".to_string());
+    let start = ctl.show_start;
     let name = RwSignal::new(String::new());
     let len = RwSignal::new(String::new());
     let form_error: RwSignal<Option<String>> = RwSignal::new(None);
