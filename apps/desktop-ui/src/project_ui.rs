@@ -8,7 +8,7 @@ use crate::format::{
     UnitMode, feet_inches_exact, format_feet_inches, format_length, format_percent_bp, format_um,
     parse_feet_inches, parse_percent_bp,
 };
-use crate::i18n::tr;
+use crate::i18n::{fr, tr};
 use crate::icons;
 use cablepath_app_dto::{
     ColumnMappingDto, ExportResultDto, MeasurementSettingsDto, PullSheetPreviewDto, SheetReadDto,
@@ -237,7 +237,7 @@ pub fn DrawingImportBar(
             <button type="button" data-testid="import-dxf"
                 disabled=move || busy.get() || path.with(|p| p.trim().is_empty())
                 on:click=move |_| on_import.run((path.get_untracked(), copy.get_untracked()))>
-                {icons::upload()}"Importer le DXF"
+                {icons::upload()}{tr("Importer le DXF")}
             </button>
             <button type="button" data-testid="undo-route"
                 disabled=move || busy.get() || !can_undo.get()
@@ -254,7 +254,7 @@ pub fn DrawingImportBar(
 pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
     let drawing = move || {
         match ctl.drawing_name.get() {
-        Some(n) => view! { <p class="small" data-testid="ws-drawing">"Dessin du projet : "<span class="mono">{n}</span></p> }.into_any(),
+        Some(n) => view! { <p class="small" data-testid="ws-drawing">{tr("Dessin du projet : ")}<span class="mono">{n}</span></p> }.into_any(),
         None => view! { <p class="muted small" data-testid="ws-drawing">{tr("Aucun dessin import\u{e9} dans ce projet.")}</p> }.into_any(),
     }
     };
@@ -281,12 +281,12 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
                 .into_iter()
                 .map(|u| {
                     let id = u.route_id.clone();
-                    let aria = format!("Retirer le c\u{e2}ble {}", u.route_id);
+                    let aria = format!("{} {}", tr("Retirer le c\u{e2}ble"), u.route_id);
                     let picks = u.picks.len();
                     view! {
                         <li data-unrestored=u.route_id.clone()>
                             <span class="mono">{u.route_id.clone()}</span>
-                            <span class="muted small">{format!("{picks} point(s)")}</span>
+                            <span class="muted small">{format!("{picks} {}", tr("point(s)"))}</span>
                             <span class="grow">{u.reason.clone()}</span>
                             <button type="button" class="btn" aria-label=aria
                                 disabled=move || ctl.busy.get()
@@ -297,7 +297,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
                 .collect_view();
             view! {
                 <div class="blockers" role="alert" data-testid="unrestored">
-                    <h3>{format!("{n} c\u{e2}ble(s) non restaur\u{e9}(s) sur le dessin")}</h3>
+                    <h3>{format!("{n} {}", tr("c\u{e2}ble(s) non restaur\u{e9}(s) sur le dessin"))}</h3>
                     <p class="small">{tr("Conserv\u{e9}s dans le projet, sans longueur : ils ne sont perdus que si vous les retirez.")}</p>
                     <ul class="unrestored-list">{rows}</ul>
                 </div>
@@ -308,7 +308,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
         ctl.editing.get().map(|id| {
             view! {
                 <div class="warn-note confirm-inline" role="status" data-testid="edit-route-banner">
-                    <span>{format!("Modification du trac\u{e9} de {id} : glissez un point pour le d\u{e9}placer, cliquez un point pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour le supprimer, puis Terminer. Type et notes sont conserv\u{e9}s.")}</span>
+                    <span>{format!("{} {id} : {}", tr("Modification du trac\u{e9} de"), tr("glissez un point pour le d\u{e9}placer, cliquez un point pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour le supprimer, puis Terminer. Type et notes sont conserv\u{e9}s."))}</span>
                     <button type="button" class="btn" data-testid="edit-route-cancel"
                         on:click=move |_| ctl.on_cancel_trace.run(())>{tr("Annuler la modification")}</button>
                 </div>
@@ -319,7 +319,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
         ctl.editing_run.get().map(|id| {
             view! {
                 <div class="warn-note confirm-inline" role="status" data-testid="edit-run-banner">
-                    <span>{format!("Modification du parcours commun {id} : chaque c\u{e2}ble qui l'utilise sera remesur\u{e9} \u{e0} Terminer.")}</span>
+                    <span>{format!("{} {id} : {}", tr("Modification du parcours commun"), tr("chaque c\u{e2}ble qui l'utilise sera remesur\u{e9} \u{e0} Terminer."))}</span>
                     <button type="button" class="btn" data-testid="edit-run-cancel"
                         on:click=move |_| ctl.on_cancel_trace.run(())>{tr("Annuler la modification")}</button>
                 </div>
@@ -330,7 +330,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
         ctl.planned.get().map(|id| {
             view! {
                 <div class="warn-note confirm-inline" role="status" data-testid="trace-planned-banner">
-                    <span>{format!("Trac\u{e9} du c\u{e2}ble {id} : cliquez les points sur le plan, puis Terminer.")}</span>
+                    <span>{format!("{} {id} : {}", tr("Trac\u{e9} du c\u{e2}ble"), tr("cliquez les points sur le plan, puis Terminer."))}</span>
                     <button type="button" class="btn" data-testid="trace-planned-cancel"
                         on:click=move |_| ctl.on_cancel_trace.run(())>{tr("Annuler le trac\u{e9}")}</button>
                 </div>
@@ -407,7 +407,7 @@ pub fn EditRoute(route_id: String, ctl: ProjectCtl) -> impl IntoView {
                 disabled=move || ctl.busy.get() || !ctl.export_ready.get()
                 title=tr("D\u{e9}placer, ins\u{e9}rer ou supprimer des points du parcours ; le c\u{e2}ble garde son num\u{e9}ro, son type et ses notes")
                 on:click=move |_| ctl.on_edit_route.run(route_id.clone())>
-                {icons::route()}"Modifier le trac\u{e9}"
+                {icons::route()}{tr("Modifier le trac\u{e9}")}
             </button>
         </div>
     }
@@ -435,12 +435,12 @@ pub fn SharedRunsBar(ctl: ProjectCtl) -> impl IntoView {
                 let id_yes = id.clone();
                 let length = match r.measured_um {
                     Some(um) => crate::format::format_length(um, units),
-                    None => "NON R\u{c9}SOLU".to_string(),
+                    None => tr("NON R\u{c9}SOLU").to_string(),
                 };
                 let cables = if r.used_by.is_empty() {
-                    "aucun c\u{e2}ble".to_string()
+                    tr("aucun c\u{e2}ble").to_string()
                 } else {
-                    format!("{} c\u{e2}ble(s) : {}", r.used_by.len(), r.used_by.join(", "))
+                    format!("{} {} : {}", r.used_by.len(), tr("c\u{e2}ble(s)"), r.used_by.join(", "))
                 };
                 let asking = confirming.get().as_deref() == Some(id.as_str());
                 view! {
@@ -535,7 +535,7 @@ pub fn ShareRouteStart(route_id: String, ctl: ProjectCtl) -> impl IntoView {
             let rid3 = rid2.clone();
             Some(if open.get() {
                 let opts = (1..n)
-                    .map(|i| view! { <option value=i.to_string() selected=move || upto.get() == i>{format!("jusqu'au point {}", i + 1)}</option> })
+                    .map(|i| view! { <option value=i.to_string() selected=move || upto.get() == i>{format!("{} {}", tr("jusqu'au point"), i + 1)}</option> })
                     .collect_view();
                 view! {
                     <div class="rd-row share-run" data-testid="share-run-form">
@@ -577,7 +577,7 @@ pub fn DeleteRoute(route_id: String, ctl: ProjectCtl) -> impl IntoView {
             let id = id.clone();
             view! {
                 <div class="confirm-inline" role="alertdialog" aria-label=tr("Confirmer la suppression") data-testid="delete-confirm">
-                    <span>{format!("Supprimer le c\u{e2}ble {route_id} du projet ?")}</span>
+                    <span>{format!("{} {route_id} {}", tr("Supprimer le c\u{e2}ble"), tr("du projet ?"))}</span>
                     <button type="button" class="btn danger" data-testid="delete-yes" disabled=move || ctl.busy.get()
                         on:click=move |_| { confirming.set(false); ctl.on_remove_route.run(id.clone()); }>{tr("Confirmer")}</button>
                     <button type="button" class="btn" data-testid="delete-no"
@@ -623,11 +623,12 @@ pub fn build_slack_input(
     approver: &str,
     date: &str,
 ) -> Result<SlackPolicyInputDto, String> {
-    let percent_bp = parse_percent_bp(percent).map_err(|e| format!("Pourcentage : {e}"))?;
-    let min_um = parse_feet_inches(min).map_err(|e| format!("Minimum : {e}"))?;
-    let max_um = parse_feet_inches(max).map_err(|e| format!("Maximum : {e}"))?;
+    let percent_bp =
+        parse_percent_bp(percent).map_err(|e| format!("{} : {e}", tr("Pourcentage")))?;
+    let min_um = parse_feet_inches(min).map_err(|e| format!("{} : {e}", tr("Minimum")))?;
+    let max_um = parse_feet_inches(max).map_err(|e| format!("{} : {e}", tr("Maximum")))?;
     if min_um > max_um {
-        return Err("Le minimum d\u{e9}passe le maximum.".to_string());
+        return Err(tr("Le minimum d\u{e9}passe le maximum.").to_string());
     }
     let (approver, date) = (approver.trim(), date.trim());
     let (approved_by, approved_date) = match (approver.is_empty(), date.is_empty()) {
@@ -636,11 +637,13 @@ pub fn build_slack_input(
             (Some(approver.to_string()), Some(date.to_string()))
         }
         (false, false) => {
-            return Err("Date d'approbation : utilisez AAAA-MM-JJ (ex. 2026-11-20).".to_string());
+            return Err(
+                tr("Date d'approbation : utilisez AAAA-MM-JJ (ex. 2026-11-20).").to_string(),
+            );
         }
         _ => {
             return Err(
-                "Approbation incompl\u{e8}te : indiquez le nom ET la date, ou laissez les deux vides (en attente d'approbation)."
+                tr("Approbation incompl\u{e8}te : indiquez le nom ET la date, ou laissez les deux vides (en attente d'approbation).")
                     .to_string(),
             );
         }
@@ -709,8 +712,8 @@ pub fn SlackCard(
                 };
                 let edit = p.clone();
                 let family_key = p.family.clone();
-                let edit_label = format!("Modifier la r\u{e8}gle {label}");
-                let del_label = format!("Supprimer la r\u{e8}gle {label}");
+                let edit_label = format!("{} {label}", tr("Modifier la r\u{e8}gle"));
+                let del_label = format!("{} {label}", tr("Supprimer la r\u{e8}gle"));
                 view! {
                     <tr data-slack=row_key>
                         <td>{label}</td>
@@ -731,7 +734,7 @@ pub fn SlackCard(
                                     approver.set(edit.approved_by.clone().unwrap_or_default());
                                     date.set(edit.approved_date.clone().unwrap_or_else(crate::api::today_iso));
                                     form_error.set((!(min_exact && max_exact)).then(|| {
-                                        "Le minimum ou le maximum enregistr\u{e9} n'est pas un multiple de 1/16 po : le champ montre la valeur arrondie au-dessus. V\u{e9}rifiez avant d'enregistrer.".to_string()
+                                        tr("Le minimum ou le maximum enregistr\u{e9} n'est pas un multiple de 1/16 po : le champ montre la valeur arrondie au-dessus. V\u{e9}rifiez avant d'enregistrer.").to_string()
                                     }));
                                 }>{tr("Modifier")}</button>
                             <button type="button" class="btn danger" aria-label=del_label
@@ -758,7 +761,7 @@ pub fn SlackCard(
     let revision = move || {
         ctl.slack
             .with(|l| l.iter().map(|p| p.revision).max())
-            .map(|r| format!("R\u{e9}vision des r\u{e8}gles : {r}"))
+            .map(|r| format!("{} : {r}", tr("R\u{e9}vision des r\u{e8}gles")))
     };
     let options = move || {
         let mut names = families.get();
@@ -888,9 +891,13 @@ pub fn export_counts(r: &ExportResultDto) -> String {
     format!(
         "{} {}, {} {}",
         r.route_count,
-        plural(r.route_count, "c\u{e2}ble", "c\u{e2}bles"),
+        plural(r.route_count, tr("c\u{e2}ble"), tr("c\u{e2}bles")),
         r.unresolved_count,
-        plural(r.unresolved_count, "non r\u{e9}solu", "non r\u{e9}solus"),
+        plural(
+            r.unresolved_count,
+            tr("non r\u{e9}solu"),
+            tr("non r\u{e9}solus")
+        ),
     )
 }
 
@@ -923,9 +930,13 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
         if ctl.export_ready.get() {
             None
         } else if ctl.open.get() {
-            Some("Importez un dessin dans le projet pour exporter le takeoff.")
+            Some(tr(
+                "Importez un dessin dans le projet pour exporter le takeoff.",
+            ))
         } else {
-            Some("Ouvrez un projet et importez un dessin pour exporter le takeoff.")
+            Some(tr(
+                "Ouvrez un projet et importez un dessin pour exporter le takeoff.",
+            ))
         }
     };
     let result = move || {
@@ -934,7 +945,7 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
                 let warn = (r.unresolved_count > 0).then(|| {
                     view! {
                         <p class="warn-note" role="status" data-testid="export-unresolved-warning">
-                            "Attention : les c\u{e2}bles non r\u{e9}solus sont export\u{e9}s avec des longueurs vides."
+                            {tr("Attention : les c\u{e2}bles non r\u{e9}solus sont export\u{e9}s avec des longueurs vides.")}
                         </p>
                     }
                 });
@@ -962,9 +973,9 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
             {move || why().map(|w| view! { <p class="muted small" data-testid="export-why">{w}</p> })}
             {move || ctl.export_ready.get().then(|| {
                 let (e, w) = (errors(), warnings());
-                let line = format!("Validation avant export : {e} erreur(s) \u{b7} {}", warnings_text());
+                let line = format!("{} : {e} {} \u{b7} {}", tr("Validation avant export"), tr("erreur(s)"), warnings_text());
                 if e == 0 {
-                    let note = if w == 0 { "" } else { " Les avertissements ne bloquent pas l'export." };
+                    let note = if w == 0 { "" } else { tr(" Les avertissements ne bloquent pas l'export.") };
                     return view! {
                         <p class=if w == 0 { "chip ok" } else { "chip warn" } data-testid="export-validation">{format!("{line}.{note}")}</p>
                     }.into_any();
@@ -984,7 +995,7 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
                             <input type="checkbox" data-testid="export-accept-errors"
                                 prop:checked=move || accepted.get()
                                 on:change=move |ev| accepted.set(event_target_checked(&ev)) />
-                            {format!(" Exporter malgr\u{e9} {e} erreur(s) : le fichier reste un brouillon, les c\u{e2}bles en erreur gardent une longueur vide.")}
+                            {format!(" {} {e} {} : {}", tr("Exporter malgr\u{e9}"), tr("erreur(s)"), tr("le fichier reste un brouillon, les c\u{e2}bles en erreur gardent une longueur vide."))}
                         </label>
                     </div>
                 }.into_any()
@@ -1013,7 +1024,7 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
             {move || ctl.labels_export.get().map(|r| match r {
                 Ok(r) => view! {
                     <div class="export-result" data-testid="labels-export-result">
-                        <p class="chip ok">{format!("\u{c9}tiquettes \u{e9}crites : {} c\u{e2}ble(s)", r.route_count)}</p>
+                        <p class="chip ok">{format!("{} : {} {}", tr("\u{c9}tiquettes \u{e9}crites"), r.route_count, tr("c\u{e2}ble(s)"))}</p>
                         <p class="mono small">{r.path}</p>
                     </div>
                 }.into_any(),
@@ -1029,7 +1040,7 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
             {move || ctl.annot_export.get().map(|r| match r {
                 Ok(r) => view! {
                     <div class="export-result" data-testid="annot-export-result">
-                        <p class="chip ok">{format!("Plan annot\u{e9} \u{e9}crit : {} c\u{e2}ble(s)", r.route_count)}</p>
+                        <p class="chip ok">{format!("{} : {} {}", tr("Plan annot\u{e9} \u{e9}crit"), r.route_count, tr("c\u{e2}ble(s)"))}</p>
                         <p class="mono small">{r.path}</p>
                     </div>
                 }.into_any(),
@@ -1065,9 +1076,9 @@ pub fn TracePlanned(route_id: String, ctl: ProjectCtl) -> impl IntoView {
             <p class="small">{tr("Ce c\u{e2}ble vient de la feuille de tirage. Il n'a pas de parcours : tracez-le sur le plan pour obtenir une longueur.")}</p>
             <button type="button" class="btn primary" data-testid="trace-planned"
                 disabled=move || ctl.busy.get() || !ctl.export_ready.get()
-                title=move || if ctl.export_ready.get() { "Tracer ce c\u{e2}ble sur le plan" } else { "Importez d'abord un dessin" }
+                title=move || if ctl.export_ready.get() { tr("Tracer ce c\u{e2}ble sur le plan") } else { tr("Importez d'abord un dessin") }
                 on:click=move |_| ctl.on_trace_planned.run(id.clone())>
-                {icons::route()}{format!("Tracer ce c\u{e2}ble ({route_id})")}
+                {icons::route()}{format!("{} ({route_id})", tr("Tracer ce c\u{e2}ble"))}
             </button>
         </div>
     }
@@ -1094,17 +1105,17 @@ fn column_letters(mut c: usize) -> String {
 
 /// Fields of a pull sheet mapping, in display order (required first).
 const SHEET_FIELDS: [&str; 11] = [
-    "C\u{e2}ble",
-    "De",
-    "\u{c0}",
-    "Type de c\u{e2}ble",
-    "Longueur (preuve)",
-    "Notes",
-    "Description",
-    "Quantit\u{e9}",
-    "\u{c9}v\u{e9}nement",
-    "Salle",
-    "Syst\u{e8}me",
+    fr!("C\u{e2}ble"),
+    fr!("De"),
+    fr!("\u{c0}"),
+    fr!("Type de c\u{e2}ble"),
+    fr!("Longueur (preuve)"),
+    fr!("Notes"),
+    fr!("Description"),
+    fr!("Quantit\u{e9}"),
+    fr!("\u{c9}v\u{e9}nement"),
+    fr!("Salle"),
+    fr!("Syst\u{e8}me"),
 ];
 
 fn mapping_cols(m: &ColumnMappingDto) -> [Option<u32>; 11] {
@@ -1158,22 +1169,26 @@ pub fn PullSheetReview(
 ) -> impl IntoView {
     let missing = !preview.missing.is_empty();
     let rows_word = if missing {
-        "colonnes \u{e0} choisir".to_string()
+        tr("colonnes \u{e0} choisir").to_string()
     } else {
-        format!("{} ligne(s)", preview.row_count)
+        format!("{} {}", preview.row_count, tr("ligne(s)"))
     };
     let source = match &preview.sheet {
         Some(s) => format!(
-            " \u{b7} {} \u{b7} feuille \u{ab} {s} \u{bb} \u{b7} {rows_word}",
-            preview.encoding
+            " \u{b7} {} \u{b7} {} \u{ab} {s} \u{bb} \u{b7} {rows_word}",
+            preview.encoding,
+            tr("feuille")
         ),
         // A PDF has no delimiter: its format alone ("PDF (texte)").
         None if preview.delimiter.is_empty() => {
             format!(" \u{b7} {} \u{b7} {rows_word}", preview.encoding)
         }
         None => format!(
-            " \u{b7} encodage {} \u{b7} s\u{e9}parateur {} \u{b7} {rows_word}",
-            preview.encoding, preview.delimiter
+            " \u{b7} {} {} \u{b7} {} {} \u{b7} {rows_word}",
+            tr("encodage"),
+            preview.encoding,
+            tr("s\u{e9}parateur"),
+            preview.delimiter
         ),
     };
     let read = move |r: SheetReadDto| {
@@ -1220,13 +1235,13 @@ pub fn PullSheetReview(
                     .filter(|c| !c.is_empty())
                     .take(4)
                     .collect();
-                let label = format!("ligne {} \u{b7} {}", l.line, cells.join(" | "));
+                let label = format!("{} {} \u{b7} {}", tr("ligne"), l.line, cells.join(" | "));
                 view! { <option value=l.line.to_string() selected=l.line == header_line>{label}</option> }
             })
             .collect_view();
         let sheet = sheet_name.clone();
         let skipped = (above > 0).then(|| {
-            view! { <span class="muted" data-testid="sheet-skipped">{format!("{above} ligne(s) au-dessus ignor\u{e9}e(s)")}</span> }
+            view! { <span class="muted" data-testid="sheet-skipped">{format!("{above} {}", tr("ligne(s) au-dessus ignor\u{e9}e(s)"))}</span> }
         });
         view! {
             <label class="plan-bar small" data-testid="sheet-header">
@@ -1273,12 +1288,12 @@ pub fn PullSheetReview(
                 .iter()
                 .enumerate()
                 .map(|(i, h)| {
-                    let h = if h.is_empty() { "(sans en-t\u{ea}te)" } else { h.as_str() };
-                    let label = format!("colonne {} ({}) \u{b7} {h}", i + 1, column_letters(i));
+                    let h = if h.is_empty() { tr("(sans en-t\u{ea}te)") } else { h.as_str() };
+                    let label = format!("{} {} ({}) \u{b7} {h}", tr("colonne"), i + 1, column_letters(i));
                     view! { <option value=i.to_string() selected=initial[k] == Some(i as u32)>{label}</option> }
                 })
                 .collect_view();
-            let none = if required { "\u{2014} \u{e0} choisir \u{2014}" } else { "\u{2014} non mapp\u{e9} \u{2014}" };
+            let none = if required { tr("\u{2014} \u{e0} choisir \u{2014}") } else { tr("\u{2014} non mapp\u{e9} \u{2014}") };
             let sample = sample_line.clone();
             let value = move || {
                 cols.with(|c| c[k])
@@ -1289,10 +1304,10 @@ pub fn PullSheetReview(
             let unset = move || required && cols.with(|c| c[k].is_none());
             view! {
                 <tr class:sheet-unset=unset>
-                    <td>{*name}{required.then_some(" *")}</td>
+                    <td>{tr(name)}{required.then_some(" *")}</td>
                     <td>
                         <select class="field sheet-pick" data-testid="sheet-col" data-field=k.to_string()
-                            aria-label=format!("Colonne pour {name}")
+                            aria-label=format!("{} {}", tr("Colonne pour"), tr(name))
                             disabled=move || busy.get()
                             on:change=move |ev| {
                                 let v = event_target_value(&ev).parse::<u32>().ok();
@@ -1325,9 +1340,9 @@ pub fn PullSheetReview(
             && (dirty.get() || missing || needs_confirm)
     };
     let remap_label = if needs_confirm && !missing {
-        "Confirmer ces colonnes"
+        tr("Confirmer ces colonnes")
     } else {
-        "Relire avec ces colonnes"
+        tr("Relire avec ces colonnes")
     };
     let auto = if missing {
         view! { <span class="chip warn mini" data-testid="sheet-auto">{tr("colonnes non reconnues : choisissez-les ci-dessous")}</span> }.into_any()
@@ -1383,17 +1398,22 @@ pub fn PullSheetReview(
         })
     };
     let missing_note = note(
-        format!("En-t\u{ea}te ligne {header_line} : colonnes introuvables"),
+        format!(
+            "{} {header_line} : {}",
+            tr("En-t\u{ea}te ligne"),
+            tr("colonnes introuvables")
+        ),
         preview.missing.clone(),
         "sheet-missing",
     );
     let ambiguous_note = note(
-        "Plusieurs colonnes possibles : v\u{e9}rifiez puis confirmez".to_string(),
+        tr("Plusieurs colonnes possibles : v\u{e9}rifiez puis confirmez").to_string(),
         preview.ambiguous.clone(),
         "sheet-ambiguous",
     );
     let edits_note = note(
-        "Modifications \u{e0} la main conserv\u{e9}es, la feuille change sous elles".to_string(),
+        tr("Modifications \u{e0} la main conserv\u{e9}es, la feuille change sous elles")
+            .to_string(),
         preview.edits_affected.clone(),
         "sheet-edits-affected",
     );
@@ -1402,11 +1422,11 @@ pub fn PullSheetReview(
         let items = preview
             .issues
             .iter()
-            .map(|i| view! { <li><span class="mono">{format!("ligne {}", i.row)}</span>" : "{i.message.clone()}</li> })
+            .map(|i| view! { <li><span class="mono">{format!("{} {}", tr("ligne"), i.row)}</span>" : "{i.message.clone()}</li> })
             .collect_view();
         view! {
             <div class="warn-note" role="status" data-testid="sheet-issues">
-                <p class="warn-title">{icons::alert_triangle()}{format!("{n} probl\u{e8}me(s) dans la feuille")}</p>
+                <p class="warn-title">{icons::alert_triangle()}{format!("{n} {}", tr("probl\u{e8}me(s) dans la feuille"))}</p>
                 <ul>{items}</ul>
             </div>
         }
@@ -1421,27 +1441,34 @@ pub fn PullSheetReview(
             }
         })
     };
-    let added = list("Ajout\u{e9}s", preview.added.clone(), "ok", "sheet-added");
+    let added = list(
+        tr("Ajout\u{e9}s"),
+        preview.added.clone(),
+        "ok",
+        "sheet-added",
+    );
     let changed = list(
-        "Modifi\u{e9}s",
+        tr("Modifi\u{e9}s"),
         preview.changed.clone(),
         "warn",
         "sheet-changed",
     );
     let removed = list(
-        "Retir\u{e9}s de la feuille",
+        tr("Retir\u{e9}s de la feuille"),
         preview.removed.clone(),
         "bad",
         "sheet-removed",
     );
     let kept = list(
-        "Trac\u{e9}s absents de la feuille : conserv\u{e9}s",
+        tr("Trac\u{e9}s absents de la feuille : conserv\u{e9}s"),
         preview.traced_not_in_sheet.clone(),
         "ok",
         "sheet-kept",
     );
     let traced_changed = list(
-        "D\u{e9}j\u{e0} trac\u{e9}s : parcours, type et notes conserv\u{e9}s, seules les valeurs de la feuille changent",
+        tr(
+            "D\u{e9}j\u{e0} trac\u{e9}s : parcours, type et notes conserv\u{e9}s, seules les valeurs de la feuille changent",
+        ),
         preview.traced_changed.clone(),
         "warn",
         "sheet-traced-changed",
@@ -1452,11 +1479,15 @@ pub fn PullSheetReview(
     let blocked = move || busy.get() || missing || needs_confirm || dirty.get();
     let why_blocked = move || {
         if missing {
-            Some("Choisissez les colonnes requises (*), puis relisez la feuille.")
+            Some(tr(
+                "Choisissez les colonnes requises (*), puis relisez la feuille.",
+            ))
         } else if dirty.get() {
-            Some("Colonnes modifi\u{e9}es : relisez la feuille avant d'appliquer.")
+            Some(tr(
+                "Colonnes modifi\u{e9}es : relisez la feuille avant d'appliquer.",
+            ))
         } else if needs_confirm {
-            Some("Confirmez les colonnes avant d'appliquer.")
+            Some(tr("Confirmez les colonnes avant d'appliquer."))
         } else {
             None
         }
@@ -1506,7 +1537,7 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
         if ctl.sheet_applied.get() {
             view! {
                 <span class="chip ok" data-testid="sheet-applied">
-                    {format!("Feuille appliqu\u{e9}e \u{b7} {} c\u{e2}ble(s) pr\u{e9}vus \u{b7} {} non trac\u{e9}(s)", ctl.planned_count.get(), ctl.untraced_count.get())}
+                    {format!("{} \u{b7} {} {} \u{b7} {} {}", tr("Feuille appliqu\u{e9}e"), ctl.planned_count.get(), tr("c\u{e2}ble(s) pr\u{e9}vus"), ctl.untraced_count.get(), tr("non trac\u{e9}(s)"))}
                 </span>
             }
             .into_any()
@@ -1552,39 +1583,42 @@ pub fn PullSheetCard(ctl: ProjectCtl) -> impl IntoView {
 
 /// Unit codes offered for a drawing unit or a bare number, with labels.
 pub const UNIT_CHOICES: [(&str, &str); 8] = [
-    ("in", "pouce (in)"),
-    ("ft", "pied (ft)"),
-    ("yd", "verge (yd)"),
-    ("mm", "millim\u{e8}tre (mm)"),
-    ("cm", "centim\u{e8}tre (cm)"),
-    ("dm", "d\u{e9}cim\u{e8}tre (dm)"),
-    ("m", "m\u{e8}tre (m)"),
-    ("km", "kilom\u{e8}tre (km)"),
+    ("in", fr!("pouce (in)")),
+    ("ft", fr!("pied (ft)")),
+    ("yd", fr!("verge (yd)")),
+    ("mm", fr!("millim\u{e8}tre (mm)")),
+    ("cm", fr!("centim\u{e8}tre (cm)")),
+    ("dm", fr!("d\u{e9}cim\u{e8}tre (dm)")),
+    ("m", fr!("m\u{e8}tre (m)")),
+    ("km", fr!("kilom\u{e8}tre (km)")),
 ];
 
 const IMPERIAL_STYLES: [(&str, &str); 6] = [
     (
         "ft_in_fraction",
-        "pieds + pouces fractionnaires (80' 8 1/2\")",
+        fr!("pieds + pouces fractionnaires (80' 8 1/2\")"),
     ),
-    ("ft_in_decimal", "pieds + pouces d\u{e9}cimaux (80' 8.5\")"),
-    ("ft_decimal", "pieds d\u{e9}cimaux (80.71')"),
-    ("in_decimal", "pouces d\u{e9}cimaux (968.50\")"),
-    ("in_fraction", "pouces fractionnaires (968 1/2\")"),
-    ("yd", "verges (26.90 yd)"),
+    (
+        "ft_in_decimal",
+        fr!("pieds + pouces d\u{e9}cimaux (80' 8.5\")"),
+    ),
+    ("ft_decimal", fr!("pieds d\u{e9}cimaux (80.71')")),
+    ("in_decimal", fr!("pouces d\u{e9}cimaux (968.50\")")),
+    ("in_fraction", fr!("pouces fractionnaires (968 1/2\")")),
+    ("yd", fr!("verges (26.90 yd)")),
 ];
 
 const METRIC_STYLES: [(&str, &str); 4] = [
-    ("m", "m\u{e8}tres (24.600 m)"),
-    ("mm", "millim\u{e8}tres (24600 mm)"),
-    ("cm", "centim\u{e8}tres (2460.0 cm)"),
-    ("km", "kilom\u{e8}tres (0.025 km)"),
+    ("m", fr!("m\u{e8}tres (24.600 m)")),
+    ("mm", fr!("millim\u{e8}tres (24600 mm)")),
+    ("cm", fr!("centim\u{e8}tres (2460.0 cm)")),
+    ("km", fr!("kilom\u{e8}tres (0.025 km)")),
 ];
 
 const ROUNDINGS: [(&str, &str); 3] = [
-    ("up", "sup\u{e9}rieur (jamais plus court)"),
-    ("nearest", "au plus proche"),
-    ("down", "inf\u{e9}rieur"),
+    ("up", fr!("sup\u{e9}rieur (jamais plus court)")),
+    ("nearest", fr!("au plus proche")),
+    ("down", fr!("inf\u{e9}rieur")),
 ];
 
 /// The same length in the draft settings, through the shared formatter
@@ -1659,13 +1693,13 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
                     list.into_iter()
                         .map(|(c, l)| {
                             let s = c == sel;
-                            view! { <option value=c selected=s>{l}</option> }
+                            view! { <option value=c selected=s>{tr(l)}</option> }
                         })
                         .collect_view()
                 };
                 view! {
                     <div class="form-grid">
-                        <label>"Syst\u{e8}me"
+                        <label>{tr("Syst\u{e8}me")}
                             <select data-testid="ms-system" on:change=edit(|d, v| {
                                 d.system = v.clone();
                                 d.input_unit = if v == "metric" { "m".into() } else { "ft".into() };
@@ -1675,33 +1709,33 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
                                 <option value="metric" selected=d.system == "metric">{tr("M\u{e9}trique (m\u{e8}tres)")}</option>
                             </select>
                         </label>
-                        <label>"Format imp\u{e9}rial"
+                        <label>{tr("Format imp\u{e9}rial")}
                             <select data-testid="ms-imperial-style" on:change=edit(|d, v| d.imperial.style = v)>
                                 {options(&IMPERIAL_STYLES, d.imperial.style.clone())}
                             </select>
                         </label>
-                        <label>"Fraction de pouce"
+                        <label>{tr("Fraction de pouce")}
                             <select data-testid="ms-fraction" on:change=edit(|d, v| d.imperial.fraction_den = v.parse().unwrap_or(16))>
                                 {opt(fractions.clone(), d.imperial.fraction_den.to_string())}
                             </select>
                         </label>
-                        <label>"D\u{e9}cimales (imp\u{e9}rial)"
+                        <label>{tr("D\u{e9}cimales (imp\u{e9}rial)")}
                             <select on:change=edit(|d, v| d.imperial.decimals = v.parse().unwrap_or(2))>
                                 {opt(decimals.clone(), d.imperial.decimals.to_string())}
                             </select>
                         </label>
-                        <label>"Arrondi (imp\u{e9}rial)"
+                        <label>{tr("Arrondi (imp\u{e9}rial)")}
                             <select on:change=edit(|d, v| d.imperial.rounding = v)>
                                 {options(&ROUNDINGS, d.imperial.rounding.clone())}
                             </select>
                         </label>
-                        <label>"Notation"
+                        <label>{tr("Notation")}
                             <select on:change=edit(|d, v| d.imperial.notation = v)>
                                 <option value="primes" selected=d.imperial.notation == "primes">"80' 8\""</option>
                                 <option value="words" selected=d.imperial.notation == "words">{tr("80 ft 8 in")}</option>
                             </select>
                         </label>
-                        <label>"Format m\u{e9}trique"
+                        <label>{tr("Format m\u{e9}trique")}
                             <select data-testid="ms-metric-style" on:change=edit(|d, v| {
                                 // A sensible precision for the new unit: whole mm, 0.1 cm, mm in m/km.
                                 d.metric.decimals = match v.as_str() { "mm" => 0, "cm" => 1, _ => 3 };
@@ -1710,17 +1744,17 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
                                 {options(&METRIC_STYLES, d.metric.style.clone())}
                             </select>
                         </label>
-                        <label>"D\u{e9}cimales (m\u{e9}trique)"
+                        <label>{tr("D\u{e9}cimales (m\u{e9}trique)")}
                             <select on:change=edit(|d, v| d.metric.decimals = v.parse().unwrap_or(3))>
                                 {opt(decimals, d.metric.decimals.to_string())}
                             </select>
                         </label>
-                        <label>"Arrondi (m\u{e9}trique)"
+                        <label>{tr("Arrondi (m\u{e9}trique)")}
                             <select on:change=edit(|d, v| d.metric.rounding = v)>
                                 {options(&ROUNDINGS, d.metric.rounding.clone())}
                             </select>
                         </label>
-                        <label>"Nombre sans unit\u{e9} ="
+                        <label>{tr("Nombre sans unit\u{e9} =")}
                             <select data-testid="ms-input-unit" on:change=edit(|d, v| d.input_unit = v)>
                                 {options(&UNIT_CHOICES, d.input_unit.clone())}
                             </select>
@@ -1743,11 +1777,11 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
                             ctl.on_set_measurement.run(d);
                         }
                     }>
-                    "Enregistrer les mesures"
+                    {tr("Enregistrer les mesures")}
                 </button>
                 <button type="button" class="btn" disabled=move || !dirty()
                     on:click=move |_| edits.set(None)>
-                    "Annuler"
+                    {tr("Annuler")}
                 </button>
             </div>
         </section>
