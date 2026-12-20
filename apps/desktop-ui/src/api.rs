@@ -577,6 +577,23 @@ mod tauri_ipc {
             .map_err(|e| js_to_string(&e))
     }
 
+    /// The saved language text of this computer, `None` before any choice.
+    pub async fn load_language() -> Result<Option<String>, String> {
+        let out = tauri_invoke("load_language", js_sys::Object::new().into())
+            .await
+            .map_err(|e| js_to_string(&e))?;
+        Ok(out.as_string())
+    }
+
+    pub async fn save_language(text: &str) -> Result<(), String> {
+        let args = js_sys::JSON::parse(&serde_json::json!({ "text": text }).to_string())
+            .map_err(|e| js_to_string(&e))?;
+        tauri_invoke("save_language", args)
+            .await
+            .map(|_| ())
+            .map_err(|e| js_to_string(&e))
+    }
+
     pub async fn close_plan() -> Result<(), String> {
         // Returns nothing (`undefined`), so it is not parsed as JSON.
         tauri_invoke("close_plan", js_sys::Object::new().into())
@@ -589,9 +606,10 @@ mod tauri_ipc {
 #[cfg(feature = "tauri")]
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
-    load_shortcuts, plan_command, preview_inventory, project_command, project_snapshot,
-    save_shortcuts, today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet,
-    ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf,
-    ws_export_labels, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
-    ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
+    load_language, load_shortcuts, plan_command, preview_inventory, project_command,
+    project_snapshot, save_language, save_shortcuts, today_iso, ws_cancel_inventory,
+    ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive,
+    ws_create_backup, ws_export, ws_export_annotated_dxf, ws_export_labels, ws_export_library,
+    ws_export_pull_list, ws_export_selection, ws_list_backups, ws_preview_inventory,
+    ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };
