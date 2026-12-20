@@ -19,17 +19,17 @@ Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice
 | 12 | Power circuits, breaker/derate, 120/208/230/240 V | `circuit_capacity` | DONE |
 | 13 | 2-4 fers, link limit per leg, leg labels | `analyze` | DONE (incl. per-circuit overrides) |
 | 14 | Socapex grouping and positions | `analyze` | DONE (breakout BOM PLANNED 3) |
-| 15 | Three-phase balancing, line amps | `analyze` | DONE (feeder size PLANNED 3) |
+| 15 | Three-phase balancing, line amps | `analyze` | DONE (feeder size PLANNED 5, with the UI) |
 | 16 | Wall split across processors / inside one canvas / painted zones | feeds | DONE (slice 2) |
 | 17 | Rigging hardware, attach columns, weights | `Wall`, `RigItem` | DONE (tag drawing PLANNED 5) |
 | 18 | Fiber to CVT10, optical outputs, converter labels, port limits | `analyze` | DONE (backup-fiber cable lines PLANNED 3) |
-| 19 | Curves, hinges, headers, corner wings (geometry) | geometry | PLANNED 2 |
+| 19 | Curves, hinges, headers, corner wings (geometry) | `geometry` | DONE (slice 3) |
 | 20 | Inputs: media server, computer, switcher, SDI; mosaic and checks | `MediaServer`, `mosaic` | DONE |
 | 21 | Comp: stage layout, hand placement, slices | `comp` | DONE (mask and template images PLANNED 6) |
-| 22 | Equipment placement (processors, distros, converters, power distros) | System Designer | PLANNED 3 |
-| 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | PLANNED 3 (explainable, imperial) |
-| 24 | Cable schedule, BOM, pull list CSV | exports | PLANNED 3 |
-| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `crates/labels` | PLANNED 4 |
+| 22 | Equipment placement (processors, distros, converters, power distros), default spots | `equipment` | DONE (dragging is UI, PLANNED 5) |
+| 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | DONE (slice 3): route, slack, loops, stock rounding, override, imperial default |
+| 24 | Cable schedule and BOM (cables, fibers, trunks, backfeed, Socapex, fers, jumpers, spares) | `schedule` | DONE (CSV/PDF output PLANNED 6) |
+| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `labels.rs` | DONE (engine: 10 sheet presets, 5 built-in templates, fields, colours, CSV; designer UI PLANNED 5) |
 | 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PLANNED 5 |
 | 27 | Drawing set PDF (title block, revisions, audience/rear views), pixel maps | `crates/export` | PLANNED 6 |
 | 28 | `.ledwall` file open/import | read-only adapter | PLANNED 6 |
