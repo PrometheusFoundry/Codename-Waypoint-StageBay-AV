@@ -718,7 +718,9 @@ fn sf_delete_record(
     note: String,
     ws: State<'_, Workspace>,
 ) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
-    with_ws(&ws, |w| w.sf_delete_record(&id, base_revision, &actor, &note))
+    with_ws(&ws, |w| {
+        w.sf_delete_record(&id, base_revision, &actor, &note)
+    })
 }
 
 #[tauri::command]

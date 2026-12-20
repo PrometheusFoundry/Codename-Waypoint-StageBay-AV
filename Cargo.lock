@@ -533,6 +533,7 @@ dependencies = [
  "cablepath-domain",
  "cablepath-inventory",
  "cablepath-labels",
+ "cablepath-ledwall",
  "cablepath-showctl",
  "cablepath-signalflow",
  "cablepath-timing",
