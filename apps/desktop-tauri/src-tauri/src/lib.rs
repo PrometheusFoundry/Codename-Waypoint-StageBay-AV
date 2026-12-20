@@ -634,6 +634,94 @@ fn ws_set_cue_list(
 }
 
 #[tauri::command]
+fn sf_state(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.showfile_state())
+}
+
+#[tauri::command]
+fn sf_create_master(
+    info: cablepath_app_dto::showfile::ShowInfoDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_create_master(&info, &actor))
+}
+
+#[tauri::command]
+fn sf_update_info(
+    info: cablepath_app_dto::showfile::ShowInfoDto,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_update_info(&info, &actor, &note))
+}
+
+#[tauri::command]
+fn sf_add_department(
+    department: cablepath_app_dto::showfile::DepartmentDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_add_department(&department, &actor))
+}
+
+#[tauri::command]
+fn sf_seed_templates(
+    keys: Vec<String>,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_seed_templates(&keys, &actor))
+}
+
+#[tauri::command]
+fn sf_update_department(
+    department: cablepath_app_dto::showfile::DepartmentDto,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_update_department(&department, &actor, &note))
+}
+
+#[tauri::command]
+fn sf_set_department_archived(
+    id: String,
+    archived: bool,
+    base_revision: i64,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_set_department_archived(&id, archived, base_revision, &actor, &note)
+    })
+}
+
+#[tauri::command]
+fn sf_put_record(
+    record: cablepath_app_dto::showfile::ShowRecordWriteDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_put_record(&record, &actor))
+}
+
+#[tauri::command]
+fn sf_delete_record(
+    id: String,
+    base_revision: i64,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_delete_record(&id, base_revision, &actor, &note))
+}
+
+#[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
     ws: State<'_, Workspace>,
@@ -1046,6 +1134,15 @@ pub fn run() {
             ws_set_led_project,
             ws_set_show,
             ws_set_cue_list,
+            sf_state,
+            sf_create_master,
+            sf_update_info,
+            sf_add_department,
+            sf_seed_templates,
+            sf_update_department,
+            sf_set_department_archived,
+            sf_put_record,
+            sf_delete_record,
             ws_remove_slack,
             ws_confirm_drawing_units,
             ws_calibrate_drawing,

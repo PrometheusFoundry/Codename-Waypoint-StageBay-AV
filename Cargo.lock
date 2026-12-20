@@ -486,6 +486,7 @@ dependencies = [
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-showctl",
+ "cablepath-showfile",
  "cablepath-signalflow",
  "serde",
  "serde_json",
