@@ -98,6 +98,26 @@ impl Space {
         }
     }
 
+    /// Stable code used in saved files (never translated).
+    pub fn code(self) -> &'static str {
+        match self {
+            Space::Project => "project",
+            Space::SystemDesign => "system",
+            Space::CablePath => "cablepath",
+            Space::VideoLed => "videoled",
+            Space::MediaServer => "media",
+            Space::Audio => "audio",
+            Space::ShowControl => "show",
+            Space::Network => "network",
+            Space::Documentation => "docs",
+            Space::Deliver => "deliver",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Space> {
+        Space::ALL.into_iter().find(|s| s.code() == code)
+    }
+
     /// The workspace a page belongs to. Settings belongs to none (gear button).
     pub fn of(section: Section) -> Option<Space> {
         Space::ALL
@@ -151,6 +171,8 @@ pub struct Workspace {
     pub sidebar_width: RwSignal<f64>,
     pub context_width: RwSignal<f64>,
     pub search: RwSignal<String>,
+    /// Named layouts saved per workspace (display only, saved by `layout_prefs`).
+    pub layouts: RwSignal<Vec<crate::layout_prefs::NamedLayout>>,
     /// Sidebar folded to its 52 px icon rail.
     pub sidebar_collapsed: RwSignal<bool>,
     /// The "Vue" menu is open (Escape closes it before anything else).
@@ -210,6 +232,7 @@ impl Workspace {
             sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
             context_width: RwSignal::new(crate::pane_resize::CONTEXT_DEFAULT),
             search: RwSignal::new(String::new()),
+            layouts: RwSignal::new(Vec::new()),
             sidebar_collapsed: RwSignal::new(false),
             view_open: RwSignal::new(false),
             filter: RwSignal::new(TakeoffFilter::default()),
