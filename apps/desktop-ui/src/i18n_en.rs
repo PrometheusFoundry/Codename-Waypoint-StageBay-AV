@@ -248,4 +248,172 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Nom du top", "Cue name"),
     ("Dur\u{e9}e estim\u{e9}e", "Estimated duration"),
     ("Dur\u{e9}e (30 ou 12:30)", "Duration (30 or 12:30)"),
+    (
+        "avertissement(s)",
+        "warning(s)",
+    ),
+    (
+        "avertissement(s) dont",
+        "warning(s), of which",
+    ),
+    (
+        "accept\u{e9}(s)",
+        "accepted",
+    ),
+    (
+        "Validation OK",
+        "Validation OK",
+    ),
+    (
+        "avert.",
+        "warn.",
+    ),
+    (
+        "err.",
+        "err.",
+    ),
+    (
+        "Aller au plan",
+        "Go to the drawing",
+    ),
+    (
+        "Ouvrir sur le plan",
+        "Open on the drawing",
+    ),
+    (
+        "Tracer",
+        "Trace",
+    ),
+    (
+        "Ouvrir dans Takeoff",
+        "Open in Takeoff",
+    ),
+    (
+        "Ouvrir R\u{e9}glages",
+        "Open Settings",
+    ),
+    (
+        "Ligne de feuille",
+        "Sheet line",
+    ),
+    (
+        "R\u{e8}gle",
+        "Rule",
+    ),
+    (
+        "Accept\u{e9} par",
+        "Accepted by",
+    ),
+    (
+        "le",
+        "on",
+    ),
+    (
+        "Retirer l'acceptation",
+        "Withdraw acceptance",
+    ),
+    (
+        "Accepter\u{2026}",
+        "Accept\u{2026}",
+    ),
+    (
+        "R\u{e9}viseur",
+        "Reviewer",
+    ),
+    (
+        "Retirer : l'avertissement redevient ouvert",
+        "Withdraw: the warning becomes open again",
+    ),
+    (
+        "Pourquoi cet avertissement est acceptable",
+        "Why this warning is acceptable",
+    ),
+    (
+        "Accepter l'avertissement",
+        "Accept the warning",
+    ),
+    (
+        "Accept\u{e9}",
+        "Accepted",
+    ),
+    (
+        "Retir\u{e9}",
+        "Withdrawn",
+    ),
+    (
+        " par ",
+        " by ",
+    ),
+    (
+        "Historique des acceptations",
+        "Acceptance history",
+    ),
+    (
+        "Ouvrez un projet : la validation lit ses donn\u{e9}es enregistr\u{e9}es (plan, parcours, feuille de tirage, fichiers).",
+        "Open a project: validation reads its saved data (drawing, routes, pull sheet, files).",
+    ),
+    (
+        "erreur(s)",
+        "error(s)",
+    ),
+    (
+        "info(s)",
+        "info",
+    ),
+    (
+        "Aucun probl\u{e8}me trouv\u{e9} dans le projet enregistr\u{e9}.",
+        "No problem found in the saved project.",
+    ),
+    (
+        "Aucun probl\u{e8}me de cette gravit\u{e9}.",
+        "No problem of this severity.",
+    ),
+    (
+        "Erreur",
+        "Error",
+    ),
+    (
+        "Avertissement accept\u{e9}",
+        "Accepted warning",
+    ),
+    (
+        "Avertissement",
+        "Warning",
+    ),
+    (
+        "Info",
+        "Info",
+    ),
+    (
+        "Correction : ",
+        "Fix: ",
+    ),
+    (
+        "Calcul\u{e9}e \u{e0} chaque enregistrement \u{e0} partir des donn\u{e9}es du projet : plan, parcours, r\u{e9}sultats du moteur, feuille de tirage et fichiers d'origine. Un avertissement peut \u{ea}tre accept\u{e9} par un r\u{e9}viseur, avec une raison ; une erreur se corrige.",
+        "Computed at every save from the project data: drawing, routes, engine results, pull sheet and original files. A warning can be accepted by a reviewer, with a reason; an error must be fixed.",
+    ),
+    (
+        "Gravit\u{e9}",
+        "Severity",
+    ),
+    (
+        "Tous",
+        "All",
+    ),
+    (
+        "Erreurs",
+        "Errors",
+    ),
+    (
+        "Avertissements",
+        "Warnings",
+    ),
+    (
+        "Infos",
+        "Info",
+    ),
+    (
+        "Plan",
+        "Drawing",
+    ),
 ];
