@@ -2,6 +2,7 @@
 //! errors first, each with its object, suggested correction and a button
 //! that takes the operator where it is fixed. Counts only; no lengths.
 
+use crate::i18n::tr;
 use crate::icons;
 use cablepath_app_dto::{SeverityDto, ValidationHistoryDto, ValidationIssueDto};
 use leptos::prelude::*;
@@ -32,8 +33,12 @@ pub fn open_counts(issues: &[ValidationIssueDto]) -> (usize, usize, usize) {
 pub fn warnings_text(issues: &[ValidationIssueDto]) -> String {
     let w = counts(issues).1;
     match accepted_count(issues) {
-        0 => format!("{w} avertissement(s)"),
-        a => format!("{w} avertissement(s) dont {a} accept\u{e9}(s)"),
+        0 => format!("{w} {}", tr("avertissement(s)")),
+        a => format!(
+            "{w} {} {a} {}",
+            tr("avertissement(s) dont"),
+            tr("accept\u{e9}(s)")
+        ),
     }
 }
 
@@ -41,11 +46,22 @@ pub fn warnings_text(issues: &[ValidationIssueDto]) -> String {
 /// `warn` or `ok`). Info alone counts as OK; so do accepted warnings.
 pub fn status_text(issues: &[ValidationIssueDto]) -> (String, &'static str) {
     match open_counts(issues) {
-        (0, 0, _) => ("Validation OK".into(), "ok"),
-        (0, w, _) => (format!("Validation \u{b7} {w} avert."), "warn"),
-        (e, 0, _) => (format!("Validation \u{b7} {e} err."), "bad"),
+        (0, 0, _) => (tr("Validation OK").into(), "ok"),
+        (0, w, _) => (
+            format!("{} \u{b7} {w} {}", tr("Validation"), tr("avert.")),
+            "warn",
+        ),
+        (e, 0, _) => (
+            format!("{} \u{b7} {e} {}", tr("Validation"), tr("err.")),
+            "bad",
+        ),
         (e, w, _) => (
-            format!("Validation \u{b7} {e} err. \u{b7} {w} avert."),
+            format!(
+                "{} \u{b7} {e} {} \u{b7} {w} {}",
+                tr("Validation"),
+                tr("err."),
+                tr("avert.")
+            ),
             "bad",
         ),
     }
@@ -54,22 +70,22 @@ pub fn status_text(issues: &[ValidationIssueDto]) -> (String, &'static str) {
 /// Label of the panel's button for a fix (`None`: no button).
 pub fn fix_label(fix: &str) -> Option<&'static str> {
     Some(match fix {
-        "open_drawing" => "Aller au plan",
-        "open_route" => "Ouvrir sur le plan",
-        "trace_line" => "Tracer",
-        "open_takeoff" => "Ouvrir dans Takeoff",
-        "open_settings" => "Ouvrir R\u{e9}glages",
+        "open_drawing" => tr("Aller au plan"),
+        "open_route" => tr("Ouvrir sur le plan"),
+        "trace_line" => tr("Tracer"),
+        "open_takeoff" => tr("Ouvrir dans Takeoff"),
+        "open_settings" => tr("Ouvrir R\u{e9}glages"),
         _ => return None,
     })
 }
 
 fn object_label(i: &ValidationIssueDto) -> String {
     let kind = match i.object_kind.as_str() {
-        "drawing" => "Plan",
-        "route" => "C\u{e2}ble",
-        "sheet_line" => "Ligne de feuille",
-        "rule" => "R\u{e8}gle",
-        _ => "Projet",
+        "drawing" => tr("Plan"),
+        "route" => tr("C\u{e2}ble"),
+        "sheet_line" => tr("Ligne de feuille"),
+        "rule" => tr("R\u{e8}gle"),
+        _ => tr("Projet"),
     };
     match &i.object_id {
         Some(id) => format!("{kind} {id}"),
@@ -157,14 +173,14 @@ fn review_form(review: ValidationReview, issue: &ValidationIssueDto) -> AnyView 
         view! {
             <p class="v-accepted small" data-testid="validation-accepted">
                 {icons::check_circle()}
-                {format!(" Accept\u{e9} par {} le {} : {}", d.reviewer, d.accepted_at.replace('T', " ").trim_end_matches('Z'), d.reason)}
+                {format!(" {} {} {} {} : {}", tr("Accept\u{e9} par"), d.reviewer, tr("le"), d.accepted_at.replace('T', " ").trim_end_matches('Z'), d.reason)}
             </p>
         }
     });
     let label = if accepted.is_some() {
-        "Retirer l'acceptation"
+        tr("Retirer l'acceptation")
     } else {
-        "Accepter\u{2026}"
+        tr("Accepter\u{2026}")
     };
     let toggle_id = if accepted.is_some() {
         "validation-withdraw"
@@ -178,8 +194,8 @@ fn review_form(review: ValidationReview, issue: &ValidationIssueDto) -> AnyView 
             let id2 = id.clone();
             let reviewer = review.reviewer;
             let reviewer_field = view! {
-                <label class="v-field">"R\u{e9}viseur"
-                    <input type="text" data-testid="validation-reviewer" placeholder="Nom"
+                <label class="v-field">{tr("R\u{e9}viseur")}
+                    <input type="text" data-testid="validation-reviewer" placeholder=tr("Nom")
                         prop:value=move || reviewer.get()
                         on:input=move |ev| reviewer.set(event_target_value(&ev)) />
                 </label>
@@ -191,22 +207,22 @@ fn review_form(review: ValidationReview, issue: &ValidationIssueDto) -> AnyView 
                         <button type="button" class="btn" data-testid="validation-withdraw-confirm"
                             disabled=move || reviewer.with(|r| r.trim().is_empty())
                             on:click=move |_| review.on_withdraw.run((id.clone(), reviewer.get_untracked()))>
-                            "Retirer : l'avertissement redevient ouvert"</button>
+                            {tr("Retirer : l'avertissement redevient ouvert")}</button>
                     </div>
                 }.into_any();
             }
             view! {
                 <div class="v-form" data-testid="validation-form">
                     {reviewer_field}
-                    <label class="v-field grow">"Raison"
-                        <input type="text" data-testid="validation-reason" placeholder="Pourquoi cet avertissement est acceptable"
+                    <label class="v-field grow">{tr("Raison")}
+                        <input type="text" data-testid="validation-reason" placeholder=tr("Pourquoi cet avertissement est acceptable")
                             prop:value=move || reason.get()
                             on:input=move |ev| reason.set(event_target_value(&ev)) />
                     </label>
                     <button type="button" class="btn primary" data-testid="validation-accept-confirm"
                         disabled=move || reviewer.with(|r| r.trim().is_empty()) || reason.with(|r| r.trim().is_empty())
                         on:click=move |_| review.on_accept.run((id2.clone(), reviewer.get_untracked(), reason.get_untracked()))>
-                        "Accepter l'avertissement"</button>
+                        {tr("Accepter l'avertissement")}</button>
                 </div>
             }.into_any()
         })
@@ -232,11 +248,11 @@ fn history_view(review: ValidationReview) -> impl IntoView {
                 .into_iter()
                 .rev()
                 .map(|h| {
-                    let what = if h.action == "accepted" { "Accept\u{e9}" } else { "Retir\u{e9}" };
+                    let what = if h.action == "accepted" { tr("Accept\u{e9}") } else { tr("Retir\u{e9}") };
                     view! {
                         <li data-testid="validation-history-row" data-action=h.action.clone()>
                             <span class="mono small">{h.recorded_at.replace('T', " ").trim_end_matches('Z').to_string()}</span>
-                            " "<strong>{what}</strong>" par "{h.reviewer.clone()}" \u{b7} "
+                            " "<strong>{what}</strong>{tr(" par ")}{h.reviewer.clone()}" \u{b7} "
                             <span class="mono">{h.issue_id.clone()}</span>
                             <span class="muted">{format!(" \u{2014} {} ({})", h.message, h.reason)}</span>
                         </li>
@@ -245,7 +261,7 @@ fn history_view(review: ValidationReview) -> impl IntoView {
                 .collect_view();
             view! {
                 <details class="v-history" data-testid="validation-history">
-                    <summary>{format!("Historique des acceptations ({n})")}</summary>
+                    <summary>{format!("{} ({n})", tr("Historique des acceptations"))}</summary>
                     <ul>{items}</ul>
                 </details>
             }
@@ -265,8 +281,8 @@ pub fn ValidationSection(
     let Some(issues) = issues else {
         return view! {
             <div class="page" data-testid="section-validation">
-                <div class="page-head"><h2>"Validation"</h2></div>
-                <p class="muted">"Ouvrez un projet : la validation lit ses donn\u{e9}es enregistr\u{e9}es (plan, parcours, feuille de tirage, fichiers)."</p>
+                <div class="page-head"><h2>{tr("Validation")}</h2></div>
+                <p class="muted">{tr("Ouvrez un projet : la validation lit ses donn\u{e9}es enregistr\u{e9}es (plan, parcours, feuille de tirage, fichiers).")}</p>
             </div>
         }
         .into_any();
@@ -275,7 +291,11 @@ pub fn ValidationSection(
     let summary = move || {
         let (e, _, i) = issues.with(|v| counts(v));
         let w = issues.with(|v| warnings_text(v));
-        format!("{e} erreur(s) \u{b7} {w} \u{b7} {i} info(s)")
+        format!(
+            "{e} {} \u{b7} {w} \u{b7} {i} {}",
+            tr("erreur(s)"),
+            tr("info(s)")
+        )
     };
     let filter_button = move |f: SeverityFilter, text: &'static str| {
         view! {
@@ -293,9 +313,9 @@ pub fn ValidationSection(
         });
         if list.is_empty() {
             let text = if issues.with(Vec::is_empty) {
-                "Aucun probl\u{e8}me trouv\u{e9} dans le projet enregistr\u{e9}."
+                tr("Aucun probl\u{e8}me trouv\u{e9} dans le projet enregistr\u{e9}.")
             } else {
-                "Aucun probl\u{e8}me de cette gravit\u{e9}."
+                tr("Aucun probl\u{e8}me de cette gravit\u{e9}.")
             };
             return view! { <p class="chip ok" data-testid="validation-clean">{text}</p> }
                 .into_any();
@@ -303,10 +323,10 @@ pub fn ValidationSection(
         list.into_iter()
             .map(|i| {
                 let (class, icon, sev) = match i.severity {
-                    SeverityDto::Error => ("v-issue error", icons::x_circle().into_any(), "Erreur"),
-                    SeverityDto::Warning if i.accepted() => ("v-issue accepted", icons::check_circle().into_any(), "Avertissement accept\u{e9}"),
-                    SeverityDto::Warning => ("v-issue warning", icons::alert_triangle().into_any(), "Avertissement"),
-                    SeverityDto::Info => ("v-issue info", icons::minus_circle().into_any(), "Info"),
+                    SeverityDto::Error => ("v-issue error", icons::x_circle().into_any(), tr("Erreur")),
+                    SeverityDto::Warning if i.accepted() => ("v-issue accepted", icons::check_circle().into_any(), tr("Avertissement accept\u{e9}")),
+                    SeverityDto::Warning => ("v-issue warning", icons::alert_triangle().into_any(), tr("Avertissement")),
+                    SeverityDto::Info => ("v-issue info", icons::minus_circle().into_any(), tr("Info")),
                 };
                 let reviewing = review
                     .filter(|_| i.severity == SeverityDto::Warning)
@@ -328,7 +348,7 @@ pub fn ValidationSection(
                                 <span class="v-code mono muted">{i.code.clone()}</span>
                             </div>
                             <p class="v-message">{i.message.clone()}</p>
-                            <p class="v-action muted"><strong>"Correction : "</strong>{i.action.clone()}</p>
+                            <p class="v-action muted"><strong>{tr("Correction : ")}</strong>{i.action.clone()}</p>
                             {reviewing}
                         </div>
                         {button}
@@ -342,16 +362,16 @@ pub fn ValidationSection(
     view! {
         <div class="page" data-testid="section-validation">
             <div class="page-head">
-                <h2>"Validation"</h2>
+                <h2>{tr("Validation")}</h2>
                 <span class="muted" data-testid="validation-summary">{summary}</span>
             </div>
-            <p class="muted small">"Calcul\u{e9}e \u{e0} chaque enregistrement \u{e0} partir des donn\u{e9}es du projet : plan, parcours, r\u{e9}sultats du moteur, feuille de tirage et fichiers d'origine. Un avertissement peut \u{ea}tre accept\u{e9} par un r\u{e9}viseur, avec une raison ; une erreur se corrige."</p>
+            <p class="muted small">{tr("Calcul\u{e9}e \u{e0} chaque enregistrement \u{e0} partir des donn\u{e9}es du projet : plan, parcours, r\u{e9}sultats du moteur, feuille de tirage et fichiers d'origine. Un avertissement peut \u{ea}tre accept\u{e9} par un r\u{e9}viseur, avec une raison ; une erreur se corrige.")}</p>
             <div class="tk-tools">
-                <div class="seg-control" role="group" aria-label="Gravit\u{e9}" data-testid="validation-filter">
-                    {filter_button(SeverityFilter::All, "Tous")}
-                    {filter_button(SeverityFilter::Errors, "Erreurs")}
-                    {filter_button(SeverityFilter::Warnings, "Avertissements")}
-                    {filter_button(SeverityFilter::Info, "Infos")}
+                <div class="seg-control" role="group" aria-label=tr("Gravit\u{e9}") data-testid="validation-filter">
+                    {filter_button(SeverityFilter::All, tr("Tous"))}
+                    {filter_button(SeverityFilter::Errors, tr("Erreurs"))}
+                    {filter_button(SeverityFilter::Warnings, tr("Avertissements"))}
+                    {filter_button(SeverityFilter::Info, tr("Infos"))}
                 </div>
             </div>
             {move || review.and_then(|r| r.error.get()).map(|e| view! { <p class="blockers" role="alert" data-testid="validation-error">{e}</p> })}

@@ -54,7 +54,7 @@ pub fn LabelSheetForm(opts: RwSignal<LabelOpts>, count: Signal<usize>) -> impl I
         Some(view! {
             <div class="lbl-preview">
                 <svg viewBox=format!("0 0 {} {}", h(sheet.page_w), h(sheet.page_h)) role="img"
-                    aria-label="Aper\u{e7}u de la premi\u{e8}re page" data-testid="labels-preview">
+                    aria-label=tr("Aper\u{e7}u de la premi\u{e8}re page") data-testid="labels-preview">
                     <rect class="lbl-page" x="0" y="0" width=h(sheet.page_w) height=h(sheet.page_h) />
                     {rects}
                 </svg>

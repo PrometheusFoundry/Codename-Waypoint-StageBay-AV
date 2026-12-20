@@ -2,7 +2,7 @@
 
 use crate::components::*;
 use crate::format::UnitMode;
-use crate::i18n::tr;
+use crate::i18n::{fr, tr};
 use crate::icons;
 use crate::sections::*;
 use crate::workspace_state::{Section, Selection, Space, Tool, Workspace};
@@ -56,26 +56,26 @@ pub fn ProjectToolbar(
         }
     };
     view! {
-        <section aria-label="Projet" class="project-toolbar">
+        <section aria-label=tr("Projet") class="project-toolbar">
             <label>
-                <span class="eyebrow">"Projet (.cablepath)"</span>
+                <span class="eyebrow">{tr("Projet (.cablepath)")}</span>
                 <input
                     type="text"
                     class="mono"
                     data-testid="project-path"
-                    placeholder="Chemin absolu du projet, se terminant par .cablepath"
+                    placeholder=tr("Chemin absolu du projet, se terminant par .cablepath")
                     value=path.get_untracked()
                     prop:value=move || path.get()
                     on:input=move |ev| set_path.set(event_target_value(&ev))
                 />
             </label>
-            {button(ProjectAction::New, "Nouveau projet")}
+            {button(ProjectAction::New, tr("Nouveau projet"))}
             {button(ProjectAction::Open, "Ouvrir")}
-            {button(ProjectAction::SaveDemo, "Enregistrer la d\u{e9}mo synth\u{e9}tique")}
+            {button(ProjectAction::SaveDemo, tr("Enregistrer la d\u{e9}mo synth\u{e9}tique"))}
             <p class="muted small" data-testid="active-project">
                 {move || match active_path.get() {
-                    Some(p) => format!("Projet actif : {p}"),
-                    None => "Projet actif : \u{e9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9} (non enregistr\u{e9})".to_string(),
+                    Some(p) => format!("{} : {p}", tr("Projet actif")),
+                    None => tr("Projet actif : \u{e9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9} (non enregistr\u{e9})").to_string(),
                 }}
             </p>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{e}</p> })}
@@ -177,9 +177,9 @@ fn top_bar(
             </span>
             <span class="spacer"></span>
             {synthetic.then(|| view! {
-                <span class="chip warn synthetic" role="note" title=SYNTHETIC_FULL aria-label=SYNTHETIC_FULL>
-                    <span class="syn-long" aria-hidden="true">{SYNTHETIC_FULL}</span>
-                    <span class="syn-short" aria-hidden="true">"SYNTHETIC \u{b7} EXEMPLE"</span>
+                <span class="chip warn synthetic" role="note" title=tr(SYNTHETIC_FULL) aria-label=tr(SYNTHETIC_FULL)>
+                    <span class="syn-long" aria-hidden="true">{tr(SYNTHETIC_FULL)}</span>
+                    <span class="syn-short" aria-hidden="true">{tr("SYNTHETIC \u{b7} EXEMPLE")}</span>
                 </span>
             })}
             {if saved {
@@ -191,7 +191,7 @@ fn top_bar(
                 let status = move || v.with(|l| crate::validation_ui::status_text(l));
                 view! {
                     <button type="button" class=move || format!("chip v-status {}", status().1) data-testid="validation-status"
-                        title=move || { let (e, w, i) = v.with(|l| crate::validation_ui::counts(l)); format!("Validation du projet : {e} erreur(s), {w} avertissement(s), {i} info(s). Ouvrir le panneau.") }
+                        title=move || { let (e, w, i) = v.with(|l| crate::validation_ui::counts(l)); format!("{} : {e} {}, {w} {}, {i} {}. {}", tr("Validation du projet"), tr("erreur(s)"), tr("avertissement(s)"), tr("info(s)"), tr("Ouvrir le panneau.")) }
                         on:click=move |_| section.set(Section::Validation)>
                         {move || status().0}
                     </button>
@@ -208,7 +208,7 @@ fn top_bar(
 
 /// The bilingual sample-data warning, always readable in full (title, label).
 const SYNTHETIC_FULL: &str =
-    "SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES";
+    fr!("SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES");
 
 /// Navigation list of the sidebar: icon and label per section, plus Aide as a
 /// disabled concept.
@@ -308,7 +308,7 @@ fn sidebar(
             </Show>
             <div class="sb-brand">
                 <span class="logo" aria-hidden="true">{icons::brand()}</span>
-                <div class="sb-title"><h1>"StageBay"</h1><span class="muted small">"CablePath"</span></div>
+                <div class="sb-title"><h1>{tr("StageBay")}</h1><span class="muted small">{tr("CablePath")}</span></div>
                 <button type="button" class="sb-toggle" data-testid="sidebar-toggle" aria-keyshortcuts="["
                     aria-expanded=move || (!collapsed.get()).to_string()
                     aria-label=move || if collapsed.get() { tr("D\u{e9}velopper le menu") } else { tr("R\u{e9}duire le menu") }
@@ -327,7 +327,7 @@ fn sidebar(
                         <button type="button" class="qa" data-testid="qa-palette" data-tip=tr("Commandes (Ctrl+K)")
                             title=tr("Palette de commandes (Ctrl+K)") aria-keyshortcuts="Control+K"
                             on:click=move |_| ws.palette_open.set(true)>
-                            {icons::search()}<span class="nav-label">{tr("Commandes")}</span><kbd class="pal-key nav-label">"Ctrl+K"</kbd>
+                            {icons::search()}<span class="nav-label">{tr("Commandes")}</span><kbd class="pal-key nav-label">{tr("Ctrl+K")}</kbd>
                         </button>
                         {import}
                         <button type="button" class="qa" disabled=true data-tip=tr("Nouveau projet") data-testid="qa-new"
@@ -409,23 +409,23 @@ fn status_bar(
     total: usize,
 ) -> impl IntoView {
     view! {
-        <footer class="statusbar" aria-label="Barre d'\u{e9}tat">
-            <span data-testid="pill-coords" title="Position du curseur sur le plan, en unit\u{e9}s du dessin">
+        <footer class="statusbar" aria-label=tr("Barre d'\u{e9}tat")>
+            <span data-testid="pill-coords" title=tr("Position du curseur sur le plan, en unit\u{e9}s du dessin")>
                 "X, Y : "
                 <span class="mono">{move || match ws.cursor.get() {
                     Some([x, y]) if drawing_open => format!("{x:.1}, {y:.1}"),
                     _ => "\u{2014}".to_string(),
                 }}</span>
             </span>
-            <span data-testid="pill-units">{move || format!("Unit\u{e9}s : {}", units.get().label())}</span>
-            <span data-testid="pill-zoom" title="Zoom d'affichage du plan (100 % = dessin ajust\u{e9})">
-                "Zoom : "
+            <span data-testid="pill-units">{move || format!("{} : {}", tr("Unit\u{e9}s"), units.get().label())}</span>
+            <span data-testid="pill-zoom" title=tr("Zoom d'affichage du plan (100 % = dessin ajust\u{e9})")>
+                {tr("Zoom : ")}
                 <span class="mono">{move || if drawing_open { format!("{:.0} %", ws.zoom.get() * 100.0) } else { "\u{2014}".to_string() }}</span>
             </span>
             <span class="spacer"></span>
-            <span data-testid="status-cables">{format!("C\u{e2}bles {resolved} r\u{e9}solus / {total}")}</span>
-            {(total > resolved).then(|| view! { <span class="warn" data-testid="status-unresolved">{format!("{} non r\u{e9}solu(s)", total - resolved)}</span> })}
-            <span class="ok" title="Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application"><span class="dot ok" aria-hidden="true"></span>"Hors-ligne"</span>
+            <span data-testid="status-cables">{format!("{} {resolved} {} / {total}", tr("C\u{e2}bles"), tr("r\u{e9}solus"))}</span>
+            {(total > resolved).then(|| view! { <span class="warn" data-testid="status-unresolved">{format!("{} {}", total - resolved, tr("non r\u{e9}solu(s)"))}</span> })}
+            <span class="ok" title=tr("Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application")><span class="dot ok" aria-hidden="true"></span>{tr("Hors-ligne")}</span>
         </footer>
     }
 }
@@ -436,27 +436,27 @@ fn ribbon_view_group(ws: Workspace, view_open: RwSignal<bool>, blocking: usize) 
     let units = ws.units;
     let show_tags = ws.show_tags;
     view! {
-        {(blocking > 0).then(|| view! { <span class="pill bad" data-testid="blocking-count">{format!("{blocking} c\u{e2}ble(s) non r\u{e9}solu(s)")}</span> })}
-        <div class="seg-control" role="group" aria-label="Fond de plan">
+        {(blocking > 0).then(|| view! { <span class="pill bad" data-testid="blocking-count">{format!("{blocking} {}", tr("c\u{e2}ble(s) non r\u{e9}solu(s)"))}</span> })}
+        <div class="seg-control" role="group" aria-label=tr("Fond de plan")>
             <button type="button" aria-pressed="true">"DXF"</button>
-            <button type="button" disabled=true title="fond PDF : \u{e0} venir">"PDF"</button>
+            <button type="button" disabled=true title=tr("fond PDF : \u{e0} venir")>"PDF"</button>
         </div>
-        <span class="chip concept mini" title="fond PDF : \u{e0} venir">"\u{e0} venir"</span>
+        <span class="chip concept mini" title=tr("fond PDF : \u{e0} venir")>{tr("\u{e0} venir")}</span>
         <div class="pop-wrap vue-wrap">
             <button type="button" class="btn" data-testid="vue-toggle" aria-haspopup="true"
                 aria-expanded=move || view_open.get().to_string()
                 on:click=move |_| view_open.update(|o| *o = !*o)>
                 "Vue"{icons::chevron_down()}
             </button>
-            <div class="popover vue-pop" data-testid="vue-popover" role="group" aria-label="Options d'affichage"
+            <div class="popover vue-pop" data-testid="vue-popover" role="group" aria-label=tr("Options d'affichage")
                 class:hidden=move || !view_open.get()>
-                <p class="eyebrow">"Unit\u{e9}s d'affichage"</p>
+                <p class="eyebrow">{tr("Unit\u{e9}s d'affichage")}</p>
                 <UnitControl units=units />
                 <label class="vue-opt">
                     <input type="checkbox" data-testid="toggle-tags"
                         prop:checked=move || show_tags.get()
                         on:change=move |ev| show_tags.set(event_target_checked(&ev)) />
-                    "\u{c9}tiquettes des \u{e9}quipements"
+                    {tr("\u{c9}tiquettes des \u{e9}quipements")}
                 </label>
             </div>
         </div>
@@ -765,9 +765,9 @@ pub fn AppView(
     let project_path = project_name.clone();
     let project_name = project_name.unwrap_or_else(|| {
         if synthetic {
-            "\u{c9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9}".into()
+            tr("\u{c9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9}").into()
         } else {
-            "Aucun projet".into()
+            tr("Aucun projet").into()
         }
     });
     let drawing_open = drawing.is_some();
@@ -781,7 +781,7 @@ pub fn AppView(
     let units_signal: Signal<UnitMode> = units.into();
     let at = move |s: Section| move || section.get() != s;
     let context = view! {
-        <aside class="context" aria-label="D\u{e9}tails">
+        <aside class="context" aria-label=tr("D\u{e9}tails")>
             <crate::pane_resize::PaneResize width=ws.context_width edge=crate::pane_resize::Edge::Left
                 min=crate::pane_resize::CONTEXT_MIN max=crate::pane_resize::CONTEXT_MAX default=crate::pane_resize::CONTEXT_DEFAULT
                 other=Signal::derive(move || ws.sidebar_width.get())
@@ -789,12 +789,12 @@ pub fn AppView(
             <div class="ctx-head">
                 <h2>{move || match ws.selection.get() {
                     Selection::None => "Plan",
-                    Selection::Route(_) => "D\u{e9}tails du parcours",
-                    Selection::Object(_) => "D\u{e9}tails de l'objet",
+                    Selection::Route(_) => tr("D\u{e9}tails du parcours"),
+                    Selection::Object(_) => tr("D\u{e9}tails de l'objet"),
                 }}</h2>
                 {move || (ws.selection.get() != Selection::None).then(|| view! {
                     <button type="button" class="btn icon-btn" data-testid="ctx-back"
-                        aria-label="Fermer le d\u{e9}tail" title="Fermer (\u{c9}chap)"
+                        aria-label=tr("Fermer le d\u{e9}tail") title=tr("Fermer (\u{c9}chap)")
                         on:click=move |_| ws.selection.set(Selection::None)>{icons::close()}</button>
                 })}
             </div>
@@ -805,8 +805,8 @@ pub fn AppView(
                     {match inventory {
                         Some(v) => v,
                         None => view! {
-                            <NotBuilt title="Calques CAO (DXF)" note="Import DXF dans l'application : M2.3. Validation sur un vrai plan bloqu\u{e9}e par B1 (\u{e9}chantillon autoris\u{e9})." />
-                            <NotBuilt title="Blocs \u{e9}quipements (INSERT)" note="Liste des blocs, poign\u{e9}es CAO et empreinte SHA-256 de l'original : M1.3 et M2.3." />
+                            <NotBuilt title=tr("Calques CAO (DXF)") note=tr("Import DXF dans l'application : M2.3. Validation sur un vrai plan bloqu\u{e9}e par B1 (\u{e9}chantillon autoris\u{e9}).") />
+                            <NotBuilt title=tr("Blocs \u{e9}quipements (INSERT)") note=tr("Liste des blocs, poign\u{e9}es CAO et empreinte SHA-256 de l'original : M1.3 et M2.3.") />
                         }.into_any(),
                     }}
                 </div>
@@ -817,7 +817,7 @@ pub fn AppView(
                     }
                     (None, Selection::Object(id)) => match object_panel {
                         Some(cb) => cb.run(id),
-                        None => view! { <NotBuilt title="Objet du dessin" note="Le panneau d'objet n'est pas encore branch\u{e9}." /> }.into_any(),
+                        None => view! { <NotBuilt title=tr("Objet du dessin") note=tr("Le panneau d'objet n'est pas encore branch\u{e9}.") /> }.into_any(),
                     },
                     _ => ().into_any(),
                 }}
@@ -825,24 +825,24 @@ pub fn AppView(
         </aside>
     }.into_any();
     let ribbon = view! {
-        <div class="ribbon" role="toolbar" aria-label="Outils du plan">
+        <div class="ribbon" role="toolbar" aria-label=tr("Outils du plan")>
             <div class="tool-slot" data-testid="tool-slot">{tools}</div>
             <span class="spacer"></span>
             {ribbon_view_group(ws, view_open, blocking_routes)}
         </div>
     }
     .into_any();
-    let centre_drawing = drawing.clone().unwrap_or_else(|| "Aucun dessin".into());
+    let centre_drawing = drawing.clone().unwrap_or_else(|| tr("Aucun dessin").into());
     let centre = view! {
         <div class="ws-centre">
             <div class="pane-head" data-testid="plan-pane-head">
-                <h2>"Vue du plan"</h2>
+                <h2>{tr("Vue du plan")}</h2>
                 <span class="mono muted">{centre_drawing}</span>
             </div>
             <div class="plan">
                 {match plan {
                     Some(p) => p,
-                    None => view! { <NotBuilt title="Plan CAO 2D" note="Aucun dessin ouvert. Le plan, les calques et le tra\u{e7}age des c\u{e2}bles s'affichent quand un DXF est import\u{e9}. Rien n'est dessin\u{e9} sans g\u{e9}om\u{e9}trie r\u{e9}elle." /> }.into_any(),
+                    None => view! { <NotBuilt title=tr("Plan CAO 2D") note=tr("Aucun dessin ouvert. Le plan, les calques et le tra\u{e7}age des c\u{e2}bles s'affichent quand un DXF est import\u{e9}. Rien n'est dessin\u{e9} sans g\u{e9}om\u{e9}trie r\u{e9}elle.") /> }.into_any(),
                 }}
             </div>
         </div>

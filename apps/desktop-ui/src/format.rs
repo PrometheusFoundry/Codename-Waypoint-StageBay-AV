@@ -1,5 +1,6 @@
 //! Display-only formatting. Never used for arithmetic.
 
+use crate::i18n::tr;
 use cablepath_app_dto::units::measure::{
     self, LengthFormat, LengthStyle, MeasurementSettings, MeasurementSystem,
 };
@@ -173,9 +174,9 @@ pub fn format_length(um: i64, mode: UnitMode) -> String {
 /// "1 raccord" / "2 raccords" for a count of joints (a count, not a length).
 pub fn joint_label(joints: usize) -> String {
     if joints == 1 {
-        "1 raccord".to_string()
+        tr("1 raccord").to_string()
     } else {
-        format!("{joints} raccords")
+        format!("{joints} {}", tr("raccords"))
     }
 }
 
@@ -192,10 +193,10 @@ pub use cablepath_app_dto::units::format_feet_inches;
 pub fn rule_kind_label(kind: cablepath_app_dto::RuleKindDto) -> &'static str {
     use cablepath_app_dto::RuleKindDto::*;
     match kind {
-        VerticalTransition => "\u{c9}l\u{e9}vation Z",
-        Slack => "Mou de tirage",
-        ServiceLoop => "Boucle de service",
-        Allowance => "Tol\u{e9}rance",
+        VerticalTransition => tr("\u{c9}l\u{e9}vation Z"),
+        Slack => tr("Mou de tirage"),
+        ServiceLoop => tr("Boucle de service"),
+        Allowance => tr("Tol\u{e9}rance"),
     }
 }
 
@@ -227,7 +228,9 @@ pub fn parse_length_text(input: &str) -> Result<i64, String> {
     parse_length(input, None)
         .map(|p| p.length.um())
         .map_err(|e| match e {
-            LengthParseError::OutOfRange => "Longueur trop grande (max. 2^53 \u{b5}m).".to_string(),
+            LengthParseError::OutOfRange => {
+                tr("Longueur trop grande (max. 2^53 \u{b5}m).").to_string()
+            }
             e => {
                 let msg = e.to_string();
                 let mut c = msg.chars();
@@ -247,21 +250,23 @@ pub use parse_length_text as parse_feet_inches;
 pub fn parse_percent_bp(input: &str) -> Result<u32, String> {
     let s = input.trim().trim_end_matches('%').trim().replace(',', ".");
     if s.is_empty() {
-        return Err("Pourcentage vide : saisissez par exemple 10 ou 10,5.".to_string());
+        return Err(tr("Pourcentage vide : saisissez par exemple 10 ou 10,5.").to_string());
     }
     if s.starts_with('-') {
-        return Err("Un pourcentage n\u{e9}gatif est refus\u{e9}.".to_string());
+        return Err(tr("Un pourcentage n\u{e9}gatif est refus\u{e9}.").to_string());
     }
     let (whole, frac) = s.split_once('.').unwrap_or((s.as_str(), ""));
     let digits = |t: &str| t.chars().all(|c| c.is_ascii_digit());
     if (whole.is_empty() && frac.is_empty()) || !digits(whole) || !digits(frac) || whole.len() > 4 {
         return Err(format!(
-            "Pourcentage non reconnu \u{ab} {} \u{bb} : utilisez 10 ou 10,5.",
-            input.trim()
+            "{} \u{ab} {} \u{bb} : {}",
+            tr("Pourcentage non reconnu"),
+            input.trim(),
+            tr("utilisez 10 ou 10,5.")
         ));
     }
     if frac.len() > 2 {
-        return Err("Au plus deux d\u{e9}cimales (0,01 %).".to_string());
+        return Err(tr("Au plus deux d\u{e9}cimales (0,01 %).").to_string());
     }
     let w: u32 = if whole.is_empty() {
         0
@@ -276,7 +281,7 @@ pub fn parse_percent_bp(input: &str) -> Result<u32, String> {
     let scale = if frac.len() == 1 { 10 } else { 1 };
     let bp = w.saturating_mul(100).saturating_add(f * scale);
     if bp > 10_000 {
-        return Err("Le pourcentage ne peut pas d\u{e9}passer 100 %.".to_string());
+        return Err(tr("Le pourcentage ne peut pas d\u{e9}passer 100 %.").to_string());
     }
     Ok(bp)
 }

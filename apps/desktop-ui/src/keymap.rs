@@ -11,6 +11,7 @@
 //! edit), and the clipboard and undo chords (Ctrl+A/C/V/X/Z/Y) stay with the
 //! text fields.
 
+use crate::i18n::tr;
 use crate::palette::CommandId;
 
 /// Where a shortcut works.
@@ -107,22 +108,22 @@ impl Action {
 
     pub fn label(self) -> &'static str {
         match self {
-            Action::Palette => "Palette de commandes",
-            Action::ToggleSidebar => "Replier la barre lat\u{e9}rale",
-            Action::Select => "Outil S\u{e9}lection",
-            Action::Pan => "Outil Panoramique",
-            Action::ZoomIn => "Zoom avant",
-            Action::ZoomOut => "Zoom arri\u{e8}re",
-            Action::Command(c) => c.command().label,
+            Action::Palette => tr("Palette de commandes"),
+            Action::ToggleSidebar => tr("Replier la barre lat\u{e9}rale"),
+            Action::Select => tr("Outil S\u{e9}lection"),
+            Action::Pan => tr("Outil Panoramique"),
+            Action::ZoomIn => tr("Zoom avant"),
+            Action::ZoomOut => tr("Zoom arri\u{e8}re"),
+            Action::Command(c) => tr(c.command().label),
         }
     }
 
     pub fn group(self) -> &'static str {
         match self {
-            Action::Palette | Action::ToggleSidebar => "G\u{e9}n\u{e9}ral",
-            _ if self.scope() == Scope::Plan => "Plan",
-            Action::Command(c) => c.command().group,
-            _ => "G\u{e9}n\u{e9}ral",
+            Action::Palette | Action::ToggleSidebar => tr("G\u{e9}n\u{e9}ral"),
+            _ if self.scope() == Scope::Plan => tr("Plan"),
+            Action::Command(c) => tr(c.command().group),
+            _ => tr("G\u{e9}n\u{e9}ral"),
         }
     }
 }
@@ -256,7 +257,7 @@ impl Chord {
             ));
         }
         if self.alt && !self.ctrl && self.key == "F4" {
-            return Some("Alt+F4 ferme la fen\u{ea}tre.".into());
+            return Some(tr("Alt+F4 ferme la fen\u{ea}tre.").into());
         }
         // Quit, close, hide, minimise: the system (Cmd on Mac, Ctrl on
         // Windows) keeps them, so the same file works on both.
@@ -362,21 +363,21 @@ impl Chord {
             s.push_str("Alt+");
         }
         if self.shift {
-            s.push_str("Maj+");
+            s.push_str(tr("Maj+"));
         }
         s.push_str(match self.key.as_str() {
-            " " => "Espace",
+            " " => tr("Espace"),
             "-" => "\u{2212}",
-            "Delete" => "Suppr",
-            "Insert" => "Inser",
-            "Home" => "D\u{e9}but",
-            "End" => "Fin",
-            "PageUp" => "Pg pr\u{e9}c.",
-            "PageDown" => "Pg suiv.",
-            "Escape" => "\u{c9}chap",
-            "Enter" => "Entr\u{e9}e",
+            "Delete" => tr("Suppr"),
+            "Insert" => tr("Inser"),
+            "Home" => tr("D\u{e9}but"),
+            "End" => tr("Fin"),
+            "PageUp" => tr("Pg pr\u{e9}c."),
+            "PageDown" => tr("Pg suiv."),
+            "Escape" => tr("\u{c9}chap"),
+            "Enter" => tr("Entr\u{e9}e"),
             "Tab" => "Tab",
-            "Backspace" => "Retour arri\u{e8}re",
+            "Backspace" => tr("Retour arri\u{e8}re"),
             k => k,
         });
         s
@@ -584,7 +585,7 @@ impl Keymap {
         if let Some(other) = self.resolve(&chord).filter(|o| *o != a) {
             if other == Action::Palette && self.chords(other).len() == 1 {
                 return Err(BindError::Refused(
-                    "La palette de commandes doit garder un raccourci : donnez-lui d'abord une autre touche.".into(),
+                    tr("La palette de commandes doit garder un raccourci : donnez-lui d'abord une autre touche.").into(),
                 ));
             }
             self.slot(other).retain(|c| *c != chord);
@@ -597,7 +598,7 @@ impl Keymap {
     pub fn clear(&mut self, a: Action) -> Result<(), BindError> {
         if a == Action::Palette {
             return Err(BindError::Refused(
-                "La palette de commandes doit garder un raccourci.".into(),
+                tr("La palette de commandes doit garder un raccourci.").into(),
             ));
         }
         self.slot(a).clear();
@@ -659,7 +660,8 @@ impl Keymap {
             }
             _ => {
                 warnings.push(
-                    "Fichier de raccourcis d'un autre format : raccourcis par d\u{e9}faut.".into(),
+                    tr("Fichier de raccourcis d'un autre format : raccourcis par d\u{e9}faut.")
+                        .into(),
                 );
                 return (km, warnings);
             }

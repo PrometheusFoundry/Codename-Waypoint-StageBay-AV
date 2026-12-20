@@ -3,6 +3,7 @@
 //! Display and selection only: nothing here measures anything.
 
 use crate::canvas;
+use crate::i18n::tr;
 use crate::icons;
 use crate::keymap::Action;
 use crate::palette::CommandId;
@@ -72,10 +73,12 @@ pub fn calibration_preview(
             .with_rounding(Rounding::Nearest),
     );
     Ok(format!(
-        "{:.3} unit\u{e9}s = {} ({}) \u{b7} 1 unit\u{e9} = {mm:.4} mm = {inch:.5} in",
+        "{:.3} {} = {} ({}) \u{b7} 1 {} = {mm:.4} mm = {inch:.5} in",
         c.drawing_distance,
+        tr("unit\u{e9}s"),
         shown.marked(),
-        exact.text
+        exact.text,
+        tr("unit\u{e9}")
     ))
 }
 
@@ -373,55 +376,64 @@ pub fn WorkspaceTools(
     let status = move || match (count(), ws.pick_cursor.get()) {
         (n, Some(c)) if c < n => {
             format!(
-                "{n} points \u{b7} insertion apr\u{e8}s le point {c} \u{b7} Entr\u{e9}e pour terminer"
+                "{n} {} \u{b7} {} {c} \u{b7} {}",
+                tr("points"),
+                tr("insertion apr\u{e8}s le point"),
+                tr("Entr\u{e9}e pour terminer")
             )
         }
-        (0, _) => "Cliquez l'\u{e9}quipement de d\u{e9}part".to_string(),
-        (1, _) => "Cliquez l'\u{e9}quipement d'arriv\u{e9}e (ou un point de passage)".to_string(),
-        (n, _) => format!("{n} points \u{b7} Entr\u{e9}e pour terminer"),
+        (0, _) => tr("Cliquez l'\u{e9}quipement de d\u{e9}part").to_string(),
+        (1, _) => {
+            tr("Cliquez l'\u{e9}quipement d'arriv\u{e9}e (ou un point de passage)").to_string()
+        }
+        (n, _) => format!(
+            "{n} {} \u{b7} {}",
+            tr("points"),
+            tr("Entr\u{e9}e pour terminer")
+        ),
     };
     view! {
-        <div class="tools" role="group" aria-label="Outils">
+        <div class="tools" role="group" aria-label=tr("Outils")>
             {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", Action::Select, "tool-select", icons::select().into_any())}
             {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", Action::Pan, "tool-pan", icons::pan().into_any())}
             {concept_button("Mesure", "Mesure", "tool-measure", icons::ruler().into_any())}
             {match calibrate {
-                Some(_) => tool_button(ws, picks, Tool::Calibrate, "\u{c9}talonner le dessin", "\u{c9}talonner", Action::Command(CommandId::Calibrate), "tool-calibrate", icons::ruler().into_any()).into_any(),
+                Some(_) => tool_button(ws, picks, Tool::Calibrate, tr("\u{c9}talonner le dessin"), tr("\u{c9}talonner"), Action::Command(CommandId::Calibrate), "tool-calibrate", icons::ruler().into_any()).into_any(),
                 None => view! {
                     <button type="button" class="tool" data-testid="tool-calibrate" disabled
-                        aria-label="\u{c9}talonner le dessin"
-                        title="\u{c9}talonner : ouvrez ou cr\u{e9}ez un projet enregistr\u{e9}">
-                        {icons::ruler()}<span class="tl">"\u{c9}talonner"</span>
+                        aria-label=tr("\u{c9}talonner le dessin")
+                        title=tr("\u{c9}talonner : ouvrez ou cr\u{e9}ez un projet enregistr\u{e9}")>
+                        {icons::ruler()}<span class="tl">{tr("\u{c9}talonner")}</span>
                     </button>
                 }.into_any(),
             }}
-            <button type="button" class="tool" data-testid="start-trace" aria-label="Tracer un parcours"
-                title=keyed_title(ws, "Tracer un parcours", Action::Command(CommandId::NewRoute))
+            <button type="button" class="tool" data-testid="start-trace" aria-label=tr("Tracer un parcours")
+                title=keyed_title(ws, tr("Tracer un parcours"), Action::Command(CommandId::NewRoute))
                 aria-keyshortcuts=aria_keys(ws, Action::Command(CommandId::NewRoute))
                 aria-pressed=move || routing().to_string()
                 on:click=move |_| set_tool(ws, picks, Tool::Route)>
                 {icons::route()}
-                <span class="tl">"Parcours"</span>
+                <span class="tl">{tr("Parcours")}</span>
             </button>
-            {concept_button("C\u{e2}ble (type de c\u{e2}ble, M1.4)", "C\u{e2}ble", "tool-cable", icons::cable().into_any())}
+            {concept_button(tr("C\u{e2}ble (type de c\u{e2}ble, M1.4)"), tr("C\u{e2}ble"), "tool-cable", icons::cable().into_any())}
             {concept_button("Annotation", "Annoter", "tool-annotate", icons::annotate().into_any())}
             <span class="tool-sep" aria-hidden="true"></span>
-            {action_button(ws, "Zoom +", "Zoom +", Action::ZoomIn, "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
-            {action_button(ws, "Zoom \u{2212}", "Zoom \u{2212}", Action::ZoomOut, "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
-            {action_button(ws, "Ajuster au dessin", "Ajuster", Action::Command(CommandId::FitDrawing), "zoom-fit", icons::fit().into_any(), reset_view)}
+            {action_button(ws, tr("Zoom +"), tr("Zoom +"), Action::ZoomIn, "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
+            {action_button(ws, tr("Zoom \u{2212}"), tr("Zoom \u{2212}"), Action::ZoomOut, "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
+            {action_button(ws, tr("Ajuster au dessin"), tr("Ajuster"), Action::Command(CommandId::FitDrawing), "zoom-fit", icons::fit().into_any(), reset_view)}
             <span class="tool-sep" aria-hidden="true"></span>
             <div class="pop-wrap">
-                <button type="button" class="tool" data-testid="layers-toggle" aria-label="Calques"
-                    title="Calques" aria-haspopup="true"
+                <button type="button" class="tool" data-testid="layers-toggle" aria-label=tr("Calques")
+                    title=tr("Calques") aria-haspopup="true"
                     aria-expanded=move || layers_open.get().to_string()
                     aria-pressed=move || layers_open.get().to_string()
                     on:click=move |_| layers_open.update(|o| *o = !*o)>
                     {icons::layers()}
-                    <span class="tl">"Calques"</span>
+                    <span class="tl">{tr("Calques")}</span>
                 </button>
-                <div class="popover" data-testid="layers-popover" role="group" aria-label="Visibilit\u{e9} des calques"
+                <div class="popover" data-testid="layers-popover" role="group" aria-label=tr("Visibilit\u{e9} des calques")
                     class:hidden=move || !layers_open.get()>
-                    <p class="eyebrow">"Calques affich\u{e9}s"</p>
+                    <p class="eyebrow">{tr("Calques affich\u{e9}s")}</p>
                     <ul>{layer_rows}</ul>
                 </div>
             </div>
@@ -431,11 +443,11 @@ pub fn WorkspaceTools(
             }))}
             {move || routing().then(|| view! {
                 <span class="tool-sep" aria-hidden="true"></span>
-                <button type="button" class="tool" aria-label="Retirer le point" data-testid="remove-pick"
-                    title="Retirer le point avant le curseur, le dernier par d\u{e9}faut (Retour arri\u{e8}re)" disabled=move || count() == 0
-                    on:click=move |_| remove_before_cursor(ws, picks)>{icons::undo()}<span class="tl">"Retirer"</span></button>
-                <button type="button" class="tool" aria-label="Annuler le trac\u{e9}" title="Annuler (\u{c9}chap)"
-                    on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
+                <button type="button" class="tool" aria-label=tr("Retirer le point") data-testid="remove-pick"
+                    title=tr("Retirer le point avant le curseur, le dernier par d\u{e9}faut (Retour arri\u{e8}re)") disabled=move || count() == 0
+                    on:click=move |_| remove_before_cursor(ws, picks)>{icons::undo()}<span class="tl">{tr("Retirer")}</span></button>
+                <button type="button" class="tool" aria-label=tr("Annuler le trac\u{e9}") title=tr("Annuler (\u{c9}chap)")
+                    on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">{tr("Annuler")}</span></button>
                 {move || {
                     let runs = ws.runs.get();
                     (!runs.is_empty() && ws.editing_run.get().is_none()).then(|| {
@@ -447,8 +459,8 @@ pub fn WorkspaceTools(
                             })
                             .collect_view();
                         view! {
-                            <select class="field compact" data-testid="insert-run" aria-label="Ins\u{e9}rer un parcours commun"
-                                title="Ins\u{e9}rer un parcours commun au curseur (pris dans le sens du point pr\u{e9}c\u{e9}dent)"
+                            <select class="field compact" data-testid="insert-run" aria-label=tr("Ins\u{e9}rer un parcours commun")
+                                title=tr("Ins\u{e9}rer un parcours commun au curseur (pris dans le sens du point pr\u{e9}c\u{e9}dent)")
                                 prop:value=""
                                 on:change=move |ev| {
                                     let v = event_target_value(&ev);
@@ -462,17 +474,17 @@ pub fn WorkspaceTools(
                                         el.set_value("");
                                     }
                                 }>
-                                <option value="">"Parcours commun\u{2026}"</option>
+                                <option value="">{tr("Parcours commun\u{2026}")}</option>
                                 {opts}
                             </select>
                         }
                     })
                 }}
                 <button type="button" class="btn primary compact" data-testid="finish-trace"
-                    title="Terminer le parcours (Entr\u{e9}e)" disabled=move || count() < 2
-                    on:click=move |_| finish()>{icons::check()}"Terminer"</button>
+                    title=tr("Terminer le parcours (Entr\u{e9}e)") disabled=move || count() < 2
+                    on:click=move |_| finish()>{icons::check()}{tr("Terminer")}</button>
                 <span class="route-status" role="status"
-                    title="Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. Un clic hors d'un point d'accroche pose un point libre (Maj : horizontal ou vertical). L'aper\u{e7}u en pointill\u{e9} relie seulement les clics. Points du trac\u{e9} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer.">
+                    title=tr("Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. Un clic hors d'un point d'accroche pose un point libre (Maj : horizontal ou vertical). L'aper\u{e7}u en pointill\u{e9} relie seulement les clics. Points du trac\u{e9} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer.")>
                     {status}
                 </span>
             })}
@@ -497,7 +509,7 @@ pub fn ObjectPanel(
     let Some(snap) = plan.snaps.iter().find(|s| s.id == snap_id).cloned() else {
         return view! {
             <section class="inspector obj-panel" data-testid="object-panel">
-                <p class="muted">"Objet introuvable dans ce dessin."</p>
+                <p class="muted">{tr("Objet introuvable dans ce dessin.")}</p>
             </section>
         }
         .into_any();
@@ -513,9 +525,9 @@ pub fn ObjectPanel(
         .or_else(|| block.as_ref().and_then(|b| b.tag.clone()));
     let title = tag.clone().unwrap_or_else(|| {
         if block.is_some() {
-            "(sans TAG)".to_string()
+            tr("(sans TAG)").to_string()
         } else {
-            "Sommet de chemin".to_string()
+            tr("Sommet de chemin").to_string()
         }
     });
     let [x, y] = snap.at;
@@ -528,16 +540,16 @@ pub fn ObjectPanel(
             <dl class="facts">
                 <dt>"TAG"</dt>
                 <dd class="mono">{tag.unwrap_or_else(|| "\u{2014}".into())}</dd>
-                <dt>"Bloc"</dt>
+                <dt>{tr("Bloc")}</dt>
                 <dd class="mono">{block.map_or_else(|| "\u{2014}".to_string(), |b| b.block)}</dd>
-                <dt>"Calque"</dt>
+                <dt>{tr("Calque")}</dt>
                 <dd class="mono">{snap.layer}</dd>
-                <dt>"Position"</dt>
-                <dd class="mono" data-testid="object-position">{format!("X {x:.1} \u{b7} Y {y:.1}")}<br /><span class="muted">{format!("unit\u{e9}s du dessin : {units}")}</span></dd>
-                <dt>"Poign\u{e9}e CAO"</dt>
+                <dt>{tr("Position")}</dt>
+                <dd class="mono" data-testid="object-position">{format!("X {x:.1} \u{b7} Y {y:.1}")}<br /><span class="muted">{format!("{} : {units}", tr("unit\u{e9}s du dessin"))}</span></dd>
+                <dt>{tr("Poign\u{e9}e CAO")}</dt>
                 <dd class="mono">{cad_handle(&snap_id)}</dd>
             </dl>
-            <p class="muted small">"Attributs : TAG uniquement pour l'instant (M2.5)"</p>
+            <p class="muted small">{tr("Attributs : TAG uniquement pour l'instant (M2.5)")}</p>
             {is_equipment.then(|| view! {
                 <button type="button" class="btn primary" data-testid="trace-from-object"
                     on:click=move |_| {
@@ -545,7 +557,7 @@ pub fn ObjectPanel(
                         picks.set(vec![start_id.clone()]);
                         ws.selection.set(Selection::None);
                     }>
-                    {icons::route()}"Tracer depuis cet \u{e9}quipement"
+                    {icons::route()}{tr("Tracer depuis cet \u{e9}quipement")}
                 </button>
             })}
         </section>
@@ -592,7 +604,7 @@ pub fn DrawingInfo(
                     <button type="button" class="inv-row"
                         aria-current=move || matches!(ws.selection.get(), Selection::Object(ref s) if *s == id).then_some("true")
                         on:click=move |_| ws.selection.set(Selection::Object(id2.clone()))>
-                        <span class="mono"><strong>{b.tag.clone().unwrap_or_else(|| "(sans TAG)".into())}</strong></span>
+                        <span class="mono"><strong>{b.tag.clone().unwrap_or_else(|| tr("(sans TAG)").into())}</strong></span>
                         <span class="muted small mono">{b.block.clone()}</span>
                     </button>
                 </li>
@@ -602,32 +614,32 @@ pub fn DrawingInfo(
     let unknown_units = !plan.units_known;
     view! {
         <section class="pane-section" data-testid="plan-info">
-            <h2 class="pane-title">"Dessin"</h2>
+            <h2 class="pane-title">{tr("Dessin")}</h2>
             <dl class="facts">
-                <dt>"Fichier"</dt>
+                <dt>{tr("Fichier")}</dt>
                 <dd class="mono" data-testid="plan-file">{plan.file_name.clone()}</dd>
-                <dt>"Version DXF"</dt>
+                <dt>{tr("Version DXF")}</dt>
                 <dd class="mono">{plan.dxf_version.clone()}</dd>
-                <dt>"Unit\u{e9}s"</dt>
+                <dt>{tr("Unit\u{e9}s")}</dt>
                 <dd class=if unknown_units { "mono bad-text" } else { "mono" } data-testid="plan-units">
-                    {format!("Unit\u{e9}s : {}", plan.units_label)}
+                    {format!("{} : {}", tr("Unit\u{e9}s"), plan.units_label)}
                 </dd>
-                <dt>"Chemins"</dt>
-                <dd class="mono" data-testid="plan-route-layers">{format!("Chemins suivis : {}", route_layers.join(", "))}</dd>
+                <dt>{tr("Chemins")}</dt>
+                <dd class="mono" data-testid="plan-route-layers">{format!("{} : {}", tr("Chemins suivis"), route_layers.join(", "))}</dd>
             </dl>
             {project.map(|ctl| view! { <DrawingScaleForm plan=plan.clone() ctl=ctl /> })}
             {(plan.unsupported_count > 0).then(|| view! {
-                <p class="muted small" title="Entit\u{e9}s affich\u{e9}es ou ignor\u{e9}es, jamais mesur\u{e9}es">
-                    {format!("{} entit\u{e9}(s) non prise(s) en charge", plan.unsupported_count)}
+                <p class="muted small" title=tr("Entit\u{e9}s affich\u{e9}es ou ignor\u{e9}es, jamais mesur\u{e9}es")>
+                    {format!("{} {}", plan.unsupported_count, tr("entit\u{e9}(s) non prise(s) en charge"))}
                 </p>
             })}
         </section>
         <section class="pane-section" data-testid="plan-layers">
-            <h2 class="pane-title">"Calques CAO (DXF)" <span class="muted">{plan.layers.len()}</span></h2>
+            <h2 class="pane-title">{tr("Calques CAO (DXF)")}" "<span class="muted">{plan.layers.len()}</span></h2>
             <ul class="inv-list layer-list">{layers}</ul>
         </section>
         <section class="pane-section" data-testid="plan-equipment">
-            <h2 class="pane-title">"Blocs \u{e9}quipements (INSERT)" <span class="muted">{plan.equipment.len()}</span></h2>
+            <h2 class="pane-title">{tr("Blocs \u{e9}quipements (INSERT)")}" "<span class="muted">{plan.equipment.len()}</span></h2>
             <ul class="inv-list">{blocks}</ul>
         </section>
     }
@@ -654,7 +666,7 @@ pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> im
         .collect_view();
     let form = view! {
         <div class="scale-form">
-            <label>"1 unit\u{e9} du dessin ="
+            <label>{tr("1 unit\u{e9} du dessin =")}
                 <select data-testid="scale-unit" on:change=move |ev| unit.set(event_target_value(&ev))>
                     {choices}
                 </select>
@@ -662,7 +674,7 @@ pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> im
             <button type="button" class="btn primary" data-testid="scale-confirm"
                 disabled=move || ctl.busy.get()
                 on:click=move |_| ctl.on_confirm_units.run(unit.get_untracked())>
-                {if unknown { "Confirmer l'unit\u{e9}" } else { "Corriger l'unit\u{e9}" }}
+                {if unknown { tr("Confirmer l'unit\u{e9}") } else { tr("Corriger l'unit\u{e9}") }}
             </button>
         </div>
     };
@@ -670,7 +682,7 @@ pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> im
         <div class="scale-box" data-testid="drawing-scale">
             {unknown.then(|| view! {
                 <p class="chip bad" role="alert" data-testid="scale-unknown">
-                    "Dessin non \u{e9}talonn\u{e9} : toutes les longueurs restent non r\u{e9}solues. Indiquez l'unit\u{e9} du dessin (jamais devin\u{e9}e)."
+                    {tr("Dessin non \u{e9}talonn\u{e9} : toutes les longueurs restent non r\u{e9}solues. Indiquez l'unit\u{e9} du dessin (jamais devin\u{e9}e).")}
                 </p>
             })}
             {if unknown {
@@ -678,7 +690,7 @@ pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> im
             } else {
                 view! {
                     <details>
-                        <summary class="small">"L'unit\u{e9} du fichier est fausse ?"</summary>
+                        <summary class="small">{tr("L'unit\u{e9} du fichier est fausse ?")}</summary>
                         {form}
                     </details>
                 }
@@ -688,7 +700,7 @@ pub fn DrawingScaleForm(plan: PlanDto, ctl: crate::project_ui::ProjectCtl) -> im
                 <button type="button" class="btn small" data-testid="scale-clear"
                     disabled=move || ctl.busy.get()
                     on:click=move |_| ctl.on_clear_scale.run(())>
-                    "Revenir \u{e0} l'en-t\u{ea}te du fichier"
+                    {tr("Revenir \u{e0} l'en-t\u{ea}te du fichier")}
                 </button>
             })}
             {move || ctl.scale_error.get().map(|e| view! { <p class="alert" role="alert">{e}</p> })}
@@ -724,24 +736,24 @@ pub fn CalibrateBar(
         }
     };
     let status = move || match ws.calib.with(Vec::len) {
-        0 => "Cliquez le 1er point d'une distance connue",
-        1 => "Cliquez le 2e point",
-        _ => "Distance r\u{e9}elle :",
+        0 => tr("Cliquez le 1er point d'une distance connue"),
+        1 => tr("Cliquez le 2e point"),
+        _ => tr("Distance r\u{e9}elle :"),
     };
     view! {
         <span class="route-status" class:sr-only={move || ws.calib.with(Vec::len) > 1} role="status" data-testid="calib-status">{status}</span>
         <span class="calib-form">
-            <input type="text" class="mono" data-testid="calib-distance" placeholder="ex. 20 ft, 6096 mm"
-                aria-label="Distance r\u{e9}elle entre les deux points"
+            <input type="text" class="mono" data-testid="calib-distance" placeholder=tr("ex. 20 ft, 6096 mm")
+                aria-label=tr("Distance r\u{e9}elle entre les deux points")
                 disabled=move || ws.calib.with(Vec::len) < 2
                 prop:value=move || typed.get()
                 on:input=move |ev| typed.set(event_target_value(&ev))
                 on:keydown=move |ev| if ev.key() == "Enter" { apply() } />
             <button type="button" class="btn primary compact" data-testid="calib-apply"
                 disabled=move || !ready() || ctl.busy.get()
-                on:click=move |_| apply()>"Appliquer"</button>
-            <button type="button" class="tool" aria-label="Annuler l'\u{e9}talonnage"
-                on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">"Annuler"</span></button>
+                on:click=move |_| apply()>{tr("Appliquer")}</button>
+            <button type="button" class="tool" aria-label=tr("Annuler l'\u{e9}talonnage")
+                on:click=move |_| set_tool(ws, picks, Tool::Select)>{icons::close()}<span class="tl">{tr("Annuler")}</span></button>
             <span class="mono small" data-testid="calib-preview"
                 title=move || match preview() { Some(Ok(t)) | Some(Err(t)) => t, None => String::new() }>
                 {move || match preview() {

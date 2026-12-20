@@ -3,6 +3,8 @@
 //! key; a refused key says why; a key used elsewhere offers "Remplacer".
 //! Each change is saved on this computer at once.
 
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+use crate::i18n::fr;
 use crate::i18n::tr;
 use crate::keymap::{Action, BindError, Chord, Keymap};
 use crate::workspace_state::Workspace;
@@ -27,8 +29,10 @@ pub fn persist(ws: Workspace) {
             match crate::api::save_shortcuts(&text).await {
                 Ok(()) => ws
                     .keymap_notes
-                    .update(|n| n.retain(|m| !m.starts_with(SAVE_FAILED))),
-                Err(e) => ws.keymap_notes.set(vec![format!("{SAVE_FAILED} : {e}")]),
+                    .update(|n| n.retain(|m| !m.starts_with(tr(SAVE_FAILED)))),
+                Err(e) => ws
+                    .keymap_notes
+                    .set(vec![format!("{} : {e}", tr(SAVE_FAILED))]),
             }
         });
     }
@@ -37,7 +41,7 @@ pub fn persist(ws: Workspace) {
 }
 
 #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
-const SAVE_FAILED: &str = "Raccourcis non enregistr\u{e9}s";
+const SAVE_FAILED: &str = fr!("Raccourcis non enregistr\u{e9}s");
 
 /// Reads this computer's shortcuts when the app starts (desktop app only).
 pub fn load(ws: Workspace) {
@@ -52,7 +56,8 @@ pub fn load(ws: Workspace) {
             }
             Ok(None) => {}
             Err(e) => ws.keymap_notes.set(vec![format!(
-                "Raccourcis illisibles, raccourcis par d\u{e9}faut : {e}"
+                "{} : {e}",
+                tr("Raccourcis illisibles, raccourcis par d\u{e9}faut")
             )]),
         }
     });
@@ -117,7 +122,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                 pending.set(Some(Pending {
                     action,
                     chord,
-                    message: format!("{} Remplacer ?", e.message()),
+                    message: format!("{} {}", e.message(), tr("Remplacer ?")),
                 }));
             }
         }
@@ -139,7 +144,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                 <td>{a.label()}</td>
                 <td>
                     <kbd class="pal-key" class:capturing=waiting data-testid="sc-keys">
-                        {move || if waiting() { "Appuyez sur une touche\u{2026}".to_string() } else { keys() }}
+                        {move || if waiting() { tr("Appuyez sur une touche\u{2026}").to_string() } else { keys() }}
                     </kbd>
                 </td>
                 <td class="sc-actions">
@@ -153,7 +158,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                         }
                         on:keydown=on_capture_key
                         on:blur=move |_| if capturing.get_untracked() == Some(a) { stop_capture() }>
-                        {move || if waiting() { "\u{c9}chap pour annuler" } else { "Modifier" }}
+                        {move || if waiting() { tr("\u{c9}chap pour annuler") } else { tr("Modifier") }}
                     </button>
                     <button type="button" class="btn compact" data-testid="sc-clear"
                         disabled=move || a == Action::Palette || ws.keymap.with(|km| km.chords(a).is_empty())
@@ -178,7 +183,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
         <section class="card" aria-label=tr("Raccourcis clavier") data-testid="shortcuts-card">
             <h3>{tr("Raccourcis clavier")}</h3>
             <p class="muted small">
-                "Enregistr\u{e9}s sur cet ordinateur (pr\u{e9}f\u{e9}rence de l'op\u{e9}rateur, pas du projet). Les touches Plan agissent sur le plan ; les autres partout. \u{c9}chap, Entr\u{e9}e, Tab, Retour arri\u{e8}re, les fl\u{e8}ches, Espace et Ctrl+A/C/V/X/Z/Y gardent leur r\u{f4}le."
+                {tr("Enregistr\u{e9}s sur cet ordinateur (pr\u{e9}f\u{e9}rence de l'op\u{e9}rateur, pas du projet). Les touches Plan agissent sur le plan ; les autres partout. \u{c9}chap, Entr\u{e9}e, Tab, Retour arri\u{e8}re, les fl\u{e8}ches, Espace et Ctrl+A/C/V/X/Z/Y gardent leur r\u{f4}le.")}
             </p>
             {move || pending.get().map(|p| {
                 let (a, c) = (p.action, p.chord.clone());
@@ -207,7 +212,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
             </table>
             <div class="sc-foot">
                 <span class="muted small" data-testid="sc-changed">
-                    {move || match changed() { 0 => "Raccourcis par d\u{e9}faut".to_string(), 1 => "1 raccourci modifi\u{e9}".to_string(), n => format!("{n} raccourcis modifi\u{e9}s") }}
+                    {move || match changed() { 0 => tr("Raccourcis par d\u{e9}faut").to_string(), 1 => tr("1 raccourci modifi\u{e9}").to_string(), n => format!("{n} {}", tr("raccourcis modifi\u{e9}s")) }}
                 </span>
                 <button type="button" class="btn small ghost" data-testid="sc-reset-all"
                     disabled=move || changed() == 0

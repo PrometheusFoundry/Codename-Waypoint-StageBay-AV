@@ -4,7 +4,7 @@
 
 use crate::components::*;
 use crate::format::{UnitMode, UnitView, format_length};
-use crate::i18n::tr;
+use crate::i18n::{fr, tr};
 use crate::icons;
 use crate::takeoff::{BulkBar, GroupBy, RowEdit, TakeoffGrouping, TakeoffTable};
 use crate::workspace_state::TakeoffFilter;
@@ -13,7 +13,7 @@ use leptos::prelude::*;
 
 /// A "Concept" tag for panels that show a design, not working behaviour.
 fn concept_chip() -> impl IntoView {
-    view! { <span class="chip concept" title="Maquette : aucun comportement derri\u{e8}re">{tr("Concept \u{b7} non construit")}</span> }
+    view! { <span class="chip concept" title=tr("Maquette : aucun comportement derri\u{e8}re")>{tr("Concept \u{b7} non construit")}</span> }
 }
 
 /// Dashboard: the active project, the open drawing and the core's counts.
@@ -35,13 +35,13 @@ pub fn Dashboard(
                     <dl class="facts">
                         <dt>{tr("Nom")}</dt><dd class="mono" data-testid="dash-project">{project}</dd>
                         <dt>{tr("Dossier")}</dt>
-                        <dd class="mono" data-testid="dash-path">{project_path.unwrap_or_else(|| "\u{2014} (en m\u{e9}moire)".into())}</dd>
+                        <dd class="mono" data-testid="dash-path">{project_path.unwrap_or_else(|| tr("\u{2014} (en m\u{e9}moire)").into())}</dd>
                         <dt>{tr("Dessin ouvert")}</dt>
-                        <dd class="mono" data-testid="dash-drawing">{drawing.unwrap_or_else(|| "Aucun dessin ouvert".into())}</dd>
+                        <dd class="mono" data-testid="dash-drawing">{drawing.unwrap_or_else(|| tr("Aucun dessin ouvert").into())}</dd>
                     </dl>
                 </section>
-                <section class="card" aria-label="Projets r\u{e9}cents">
-                    <NotBuilt title="Projets r\u{e9}cents" note="Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant." />
+                <section class="card" aria-label=tr("Projets r\u{e9}cents")>
+                    <NotBuilt title=tr("Projets r\u{e9}cents") note=tr("Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant.") />
                 </section>
             </div>
             <KpiRibbon summary=summary units=units />
@@ -64,13 +64,13 @@ pub fn ProjectsSection(
             {if has_toolbar {
                 view! { <p class="muted" data-testid="projects-toolbar-note">{tr("Nouveau, Ouvrir et Enregistrer la d\u{e9}mo : barre de commandes au-dessus de cette page.")}</p> }.into_any()
             } else {
-                view! { <NotBuilt title=tr("Magasin de projets") note="Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes." /> }.into_any()
+                view! { <NotBuilt title=tr("Magasin de projets") note=tr("Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes.") /> }.into_any()
             }}
             <section class="concept-block" aria-label=tr("Fiche projet")>
                 <h3>{tr("Fiche projet")} {concept_chip()}</h3>
                 <div class="concept-rows">
                     <div class="concept-row"><span class="grow">{tr("Client")}</span><input class="field" disabled=true aria-label=tr("Client") /></div>
-                    <div class="concept-row"><span class="grow">{tr("\u{c9}v\u{e9}nement")}</span><input class="field" disabled=true aria-label="\u{c9}v\u{e9}nement" /></div>
+                    <div class="concept-row"><span class="grow">{tr("\u{c9}v\u{e9}nement")}</span><input class="field" disabled=true aria-label=tr("\u{c9}v\u{e9}nement") /></div>
                     <div class="concept-row"><span class="grow">{tr("Salle / site")}</span><input class="field" disabled=true aria-label=tr("Salle ou site") /></div>
                 </div>
             </section>
@@ -80,7 +80,7 @@ pub fn ProjectsSection(
                 <div class="concept-rows">
                     <div class="concept-row"><span class="grow">{tr("Importer")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Importer\u{2026}")}</button></div>
                     <div class="concept-row"><span class="grow">{tr("Rapprocher")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Rapprocher")}</button></div>
-                    <div class="concept-row"><span class="grow">{tr("Conflits")}</span><span class="muted small">"\u{2014}"</span></div>
+                    <div class="concept-row"><span class="grow">{tr("Conflits")}</span><span class="muted small">{tr("\u{2014}")}</span></div>
                 </div>
             </section>
         </div>
@@ -158,25 +158,25 @@ pub fn TakeoffSection(
     let filter_button = move |f: TakeoffFilter, text: &'static str| {
         view! {
             <button type="button" aria-pressed=move || (filter.get() == f).to_string()
-                on:click=move |_| filter.set(f)>{text}</button>
+                on:click=move |_| filter.set(f)>{tr(text)}</button>
         }
     };
     view! {
         <div class="page" data-testid="section-takeoff">
-            <div class="page-head"><h2>{tr("Takeoff")}</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
+            <div class="page-head"><h2>{tr("Takeoff")}</h2><span class="muted">{format!("{n} {}", tr("c\u{e2}ble(s)"))}</span></div>
             {project.map(|ctl| view! { <ReconciliationPanel findings=ctl.reconciliation ids=ids on_select=on_select /> })}
             <div class="tk-tools">
                 <label class="search">
                     {crate::icons::search()}
-                    <input type="search" class="mono" aria-label="Rechercher un c\u{e2}ble" data-testid="tk-search"
-                        placeholder="ID, De, \u{c0}, type ou libell\u{e9}"
+                    <input type="search" class="mono" aria-label=tr("Rechercher un c\u{e2}ble") data-testid="tk-search"
+                        placeholder=tr("ID, De, \u{c0}, type ou libell\u{e9}")
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>
                 <div class="seg-control" role="group" aria-label=tr("Filtre") data-testid="tk-filter">
-                    {filter_button(TakeoffFilter::All, "Tous")}
-                    {filter_button(TakeoffFilter::Resolved, "R\u{e9}solus")}
-                    {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
+                    {filter_button(TakeoffFilter::All, fr!("Tous"))}
+                    {filter_button(TakeoffFilter::Resolved, fr!("R\u{e9}solus"))}
+                    {filter_button(TakeoffFilter::Unresolved, fr!("Non r\u{e9}solus"))}
                 </div>
                 {group_select}
                 <span class="muted small">{tr("Cliquez un c\u{e2}ble pour l'ouvrir sur le plan.")}</span>
@@ -200,15 +200,15 @@ pub fn TakeoffSection(
 /// Label of a reconciliation finding code.
 pub fn recon_label(code: &str) -> &'static str {
     match code {
-        "SHEET_ITEM_NO_ROUTE" => "Lignes de la feuille sans parcours",
-        "ROUTE_NO_SHEET_REF" => "Parcours sans ligne de feuille",
-        "CABLE_TYPE_MISMATCH" => "Types de c\u{e2}ble diff\u{e9}rents",
-        "QUANTITY_MISMATCH" => "Quantit\u{e9}s diff\u{e9}rentes",
-        "QUANTITY_UNREADABLE" => "Quantit\u{e9}s illisibles",
-        "MISSING_ENDPOINT" => "Origine ou destination manquante",
-        "DUPLICATE_RECORD" => "Doublons possibles",
-        "UNRESOLVED_ASSIGNMENT" => "Types de c\u{e2}ble non r\u{e9}solus",
-        _ => "Autres",
+        "SHEET_ITEM_NO_ROUTE" => fr!("Lignes de la feuille sans parcours"),
+        "ROUTE_NO_SHEET_REF" => fr!("Parcours sans ligne de feuille"),
+        "CABLE_TYPE_MISMATCH" => fr!("Types de c\u{e2}ble diff\u{e9}rents"),
+        "QUANTITY_MISMATCH" => fr!("Quantit\u{e9}s diff\u{e9}rentes"),
+        "QUANTITY_UNREADABLE" => fr!("Quantit\u{e9}s illisibles"),
+        "MISSING_ENDPOINT" => fr!("Origine ou destination manquante"),
+        "DUPLICATE_RECORD" => fr!("Doublons possibles"),
+        "UNRESOLVED_ASSIGNMENT" => fr!("Types de c\u{e2}ble non r\u{e9}solus"),
+        _ => fr!("Autres"),
     }
 }
 
@@ -258,7 +258,7 @@ pub fn ReconciliationPanel(
                         .collect_view();
                     view! {
                         <details class="recon-group" data-testid="recon-group" data-code=*code>
-                            <summary>{format!("{} ({n})", recon_label(code))}</summary>
+                            <summary>{format!("{} ({n})", tr(recon_label(code)))}</summary>
                             <ul class="recon-list">{items}</ul>
                         </details>
                     }
@@ -270,7 +270,7 @@ pub fn ReconciliationPanel(
     let count = move || findings.with(Vec::len);
     view! {
         <section class="card recon" data-testid="recon" aria-label=tr("Rapprochement feuille de tirage")>
-            <h3>{icons::alert_triangle()}"Rapprochement feuille de tirage"
+            <h3>{icons::alert_triangle()}{tr("Rapprochement feuille de tirage")}
                 <span class="chip mini" data-testid="recon-count">{count}</span></h3>
             <p class="muted small">{tr("Compare la feuille appliqu\u{e9}e aux parcours. Rien n'est modifi\u{e9} automatiquement.")}</p>
             {body}
@@ -279,12 +279,12 @@ pub fn ReconciliationPanel(
 }
 
 const REPORT_COLUMNS: [&str; 6] = [
-    "C\u{e2}ble",
-    "Libell\u{e9}",
-    "Requis",
-    "Touret",
-    "Marge",
-    "Statut",
+    fr!("C\u{e2}ble"),
+    fr!("Libell\u{e9}"),
+    fr!("Requis"),
+    fr!("Touret"),
+    fr!("Marge"),
+    fr!("Statut"),
 ];
 
 /// Reports: export column chooser and formats (all concept, disabled) with a
@@ -299,7 +299,7 @@ pub fn ReportsSection(
 ) -> impl IntoView {
     let columns = REPORT_COLUMNS
         .iter()
-        .map(|c| view! { <label><input type="checkbox" checked=true disabled=true />{*c}</label> })
+        .map(|c| view! { <label><input type="checkbox" checked=true disabled=true />{tr(c)}</label> })
         .collect_view();
     let rows = entries
         .into_iter()
@@ -310,7 +310,7 @@ pub fn ReportsSection(
                 <tr>
                     <td class="mono">{e.route_id.clone()}</td>
                     <td>{e.label.clone()}</td>
-                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
+                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => unresolved().to_string() }}</td>
                     <td>{if ok { view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
                 </tr>
             }
@@ -339,7 +339,7 @@ pub fn ReportsSection(
                     </section>
                 }.into_any(),
             }}
-            <section class="card" aria-label="Aper\u{e7}u">
+            <section class="card" aria-label=tr("Aper\u{e7}u")>
                 <p class="eyebrow">{tr("Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff")}</p>
                 <div class="table-page">
                     <table class="table" data-testid="report-preview">
@@ -393,16 +393,16 @@ pub fn SettingsSection(
     let concept_row = |label: &'static str, hint: &'static str| {
         view! {
             <div class="concept-row">
-                <span class="grow">{label}</span>
-                <span class="muted small">{hint}</span>
+                <span class="grow">{tr(label)}</span>
+                <span class="muted small">{tr(hint)}</span>
             </div>
         }
     };
     view! {
         <div class="page" data-testid="section-settings">
             <div class="page-head"><h2>{tr("R\u{e9}glages")}</h2></div>
-            <section class="card" aria-label="Unit\u{e9}s">
-                <h3>{icons::sliders()}"Unit\u{e9}s d'affichage"</h3>
+            <section class="card" aria-label=tr("Unit\u{e9}s")>
+                <h3>{icons::sliders()}{tr("Unit\u{e9}s d'affichage")}</h3>
                 <p class="muted small">{tr("Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur.")}</p>
                 <UnitControl units=units />
             </section>
@@ -416,12 +416,12 @@ pub fn SettingsSection(
             {project.map(|ctl| view! { <crate::show_ui::ShowCard ctl=ctl /> })}
             {project.map(|ctl| view! { <crate::backups_ui::BackupsSection open=ctl.open /> })}
             {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
-            <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
+            <section class="concept-block" aria-label=tr("Param\u{e8}tres du moteur")>
                 <h3>{tr("Param\u{e8}tres du moteur")} {concept_chip()}</h3>
                 <div class="concept-rows">
-                    {project.is_none().then(|| concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir"))}
-                    {concept_row("Longueurs de touret (stock)", if project.is_some() { "inventaire ci-dessus, enregistr\u{e9} dans le projet" } else { "inventaire ci-dessus, en m\u{e9}moire" })}
-                    {concept_row("Catalogue de c\u{e2}bles enregistr\u{e9} dans le projet", "migration du magasin : \u{e0} venir")}
+                    {project.is_none().then(|| concept_row(fr!("Mou de tirage (% min / max)"), fr!("d\u{e9}cid\u{e9}, moteur \u{e0} venir")))}
+                    {concept_row(fr!("Longueurs de touret (stock)"), if project.is_some() { fr!("inventaire ci-dessus, enregistr\u{e9} dans le projet") } else { fr!("inventaire ci-dessus, en m\u{e9}moire") })}
+                    {concept_row(fr!("Catalogue de c\u{e2}bles enregistr\u{e9} dans le projet"), fr!("migration du magasin : \u{e0} venir"))}
                 </div>
             </section>
         </div>
@@ -440,7 +440,7 @@ pub fn UnitControl(units: RwSignal<UnitMode>) -> impl IntoView {
         }
     };
     view! {
-        <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
+        <div class="seg-control" role="group" aria-label=tr("Unit\u{e9}s")>
             <span class="eyebrow">{tr("Unit\u{e9}")}</span>
             {UnitMode::VIEWS.map(button).collect_view()}
         </div>

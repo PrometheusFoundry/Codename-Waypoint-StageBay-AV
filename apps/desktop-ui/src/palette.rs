@@ -6,6 +6,7 @@
 //! The catalogue, availability rules and ranking are pure (tested without a
 //! browser); the shell runs the chosen item.
 
+use crate::i18n::{fr, tr};
 use crate::icons;
 use crate::keymap::{Action, Keymap};
 use leptos::prelude::*;
@@ -49,154 +50,164 @@ pub struct Command {
     pub keywords: &'static str,
 }
 
-const NOT_BUILT: &str = "Pas encore disponible dans StageBay.";
+const NOT_BUILT: &str = fr!("Pas encore disponible dans StageBay.");
 
 const CATALOG: &[Command] = &[
     Command {
         id: CommandId::NewRoute,
-        label: "Nouveau parcours",
-        description: "Outil Tracer sur le plan : cliquez l'\u{e9}quipement de d\u{e9}part puis l'arriv\u{e9}e.",
-        group: "Plan",
+        label: fr!("Nouveau parcours"),
+        description: fr!(
+            "Outil Tracer sur le plan : cliquez l'\u{e9}quipement de d\u{e9}part puis l'arriv\u{e9}e."
+        ),
+        group: fr!("Plan"),
         keywords: "new route tracer trace dessiner",
     },
     Command {
         id: CommandId::Calibrate,
-        label: "\u{c9}talonner le dessin",
-        description: "Deux points et une distance connue fixent l'\u{e9}chelle du plan.",
-        group: "Plan",
+        label: fr!("\u{c9}talonner le dessin"),
+        description: fr!("Deux points et une distance connue fixent l'\u{e9}chelle du plan."),
+        group: fr!("Plan"),
         keywords: "calibrate echelle scale",
     },
     Command {
         id: CommandId::Measure,
-        label: "Mesurer une distance",
-        description: "Mesure libre sur le plan, hors parcours.",
-        group: "Plan",
+        label: fr!("Mesurer une distance"),
+        description: fr!("Mesure libre sur le plan, hors parcours."),
+        group: fr!("Plan"),
         keywords: "measure distance mesure",
     },
     Command {
         id: CommandId::FitDrawing,
-        label: "Ajuster au dessin",
-        description: "Recadre la vue sur tout le plan.",
-        group: "Plan",
+        label: fr!("Ajuster au dessin"),
+        description: fr!("Recadre la vue sur tout le plan."),
+        group: fr!("Plan"),
         keywords: "fit zoom vue reset",
     },
     Command {
         id: CommandId::FrameRoute,
-        label: "Cadrer le parcours s\u{e9}lectionn\u{e9}",
-        description: "Ouvre le plan sur le parcours et affiche ses d\u{e9}tails.",
-        group: "Parcours",
+        label: fr!("Cadrer le parcours s\u{e9}lectionn\u{e9}"),
+        description: fr!("Ouvre le plan sur le parcours et affiche ses d\u{e9}tails."),
+        group: fr!("Parcours"),
         keywords: "zoom route selection focus",
     },
     Command {
         id: CommandId::AssignCable,
-        label: "Attribuer un c\u{e2}ble",
-        description: "Type de c\u{e2}ble du parcours s\u{e9}lectionn\u{e9} (d\u{e9}tails), ou des c\u{e2}bles coch\u{e9}s (Takeoff, en lot).",
-        group: "Parcours",
+        label: fr!("Attribuer un c\u{e2}ble"),
+        description: fr!(
+            "Type de c\u{e2}ble du parcours s\u{e9}lectionn\u{e9} (d\u{e9}tails), ou des c\u{e2}bles coch\u{e9}s (Takeoff, en lot)."
+        ),
+        group: fr!("Parcours"),
         keywords: "assign cable type attribuer",
     },
     Command {
         id: CommandId::DuplicateRoute,
-        label: "Dupliquer le parcours",
-        description: "Copie du parcours s\u{e9}lectionn\u{e9}.",
-        group: "Parcours",
+        label: fr!("Dupliquer le parcours"),
+        description: fr!("Copie du parcours s\u{e9}lectionn\u{e9}."),
+        group: fr!("Parcours"),
         keywords: "duplicate copy copier",
     },
     Command {
         id: CommandId::SplitRoute,
-        label: "Scinder le parcours",
-        description: "Coupe un parcours en deux.",
-        group: "Parcours",
+        label: fr!("Scinder le parcours"),
+        description: fr!("Coupe un parcours en deux."),
+        group: fr!("Parcours"),
         keywords: "split couper diviser",
     },
     Command {
         id: CommandId::MergeRoutes,
-        label: "Fusionner des parcours",
-        description: "Joint deux parcours bout \u{e0} bout.",
-        group: "Parcours",
+        label: fr!("Fusionner des parcours"),
+        description: fr!("Joint deux parcours bout \u{e0} bout."),
+        group: fr!("Parcours"),
         keywords: "merge joindre fusion",
     },
     Command {
         id: CommandId::FindCable,
-        label: "Rechercher dans la liste des c\u{e2}bles",
-        description: "Ouvre la liste sous le plan avec sa recherche. Tapez aussi un n\u{b0} de c\u{e2}ble ici.",
-        group: "Rechercher",
+        label: fr!("Rechercher dans la liste des c\u{e2}bles"),
+        description: fr!(
+            "Ouvre la liste sous le plan avec sa recherche. Tapez aussi un n\u{b0} de c\u{e2}ble ici."
+        ),
+        group: fr!("Rechercher"),
         keywords: "find route cable chercher trouver search",
     },
     Command {
         id: CommandId::OpenPlans,
-        label: "Ouvrir Plans",
-        description: "L'espace de travail du dessin.",
-        group: "Aller \u{e0}",
+        label: fr!("Ouvrir Plans"),
+        description: fr!("L'espace de travail du dessin."),
+        group: fr!("Aller \u{e0}"),
         keywords: "drawing plan dessin workspace",
     },
     Command {
         id: CommandId::OpenTakeoff,
-        label: "Ouvrir Takeoff",
-        description: "La liste de c\u{e2}bles compl\u{e8}te : tri, groupes, actions en lot.",
-        group: "Aller \u{e0}",
+        label: fr!("Ouvrir Takeoff"),
+        description: fr!("La liste de c\u{e2}bles compl\u{e8}te : tri, groupes, actions en lot."),
+        group: fr!("Aller \u{e0}"),
         keywords: "takeoff liste cables schedule",
     },
     Command {
         id: CommandId::OpenLibrary,
-        label: "Ouvrir la biblioth\u{e8}que de c\u{e2}bles",
-        description: "Types de c\u{e2}bles, longueurs standard, mod\u{e8}les.",
-        group: "Aller \u{e0}",
+        label: fr!("Ouvrir la biblioth\u{e8}que de c\u{e2}bles"),
+        description: fr!("Types de c\u{e2}bles, longueurs standard, mod\u{e8}les."),
+        group: fr!("Aller \u{e0}"),
         keywords: "library bibliotheque types",
     },
     Command {
         id: CommandId::OpenReports,
-        label: "Ouvrir Rapports",
-        description: "Exports et r\u{e9}sum\u{e9} du projet.",
-        group: "Aller \u{e0}",
+        label: fr!("Ouvrir Rapports"),
+        description: fr!("Exports et r\u{e9}sum\u{e9} du projet."),
+        group: fr!("Aller \u{e0}"),
         keywords: "reports rapports",
     },
     Command {
         id: CommandId::OpenSettings,
-        label: "Ouvrir R\u{e9}glages",
-        description: "Unit\u{e9}s, inventaire, r\u{e8}gles de mou, feuille de tirage.",
-        group: "Aller \u{e0}",
+        label: fr!("Ouvrir R\u{e9}glages"),
+        description: fr!("Unit\u{e9}s, inventaire, r\u{e8}gles de mou, feuille de tirage."),
+        group: fr!("Aller \u{e0}"),
         keywords: "settings reglages preferences",
     },
     Command {
         id: CommandId::OpenProjects,
-        label: "Ouvrir Projets",
-        description: "Cr\u{e9}er, ouvrir ou fermer un projet.",
-        group: "Aller \u{e0}",
+        label: fr!("Ouvrir Projets"),
+        description: fr!("Cr\u{e9}er, ouvrir ou fermer un projet."),
+        group: fr!("Aller \u{e0}"),
         keywords: "projects projet open ouvrir",
     },
     Command {
         id: CommandId::ImportDrawing,
-        label: "Importer un dessin",
-        description: "DXF export\u{e9} d'AutoCAD LT ; l'original est conserv\u{e9}.",
-        group: "Fichiers",
+        label: fr!("Importer un dessin"),
+        description: fr!("DXF export\u{e9} d'AutoCAD LT ; l'original est conserv\u{e9}."),
+        group: fr!("Fichiers"),
         keywords: "import drawing dxf dessin",
     },
     Command {
         id: CommandId::ImportPullSheet,
-        label: "Importer une feuille de tirage",
-        description: "CSV, Excel ou PDF, avec revue avant application (R\u{e9}glages).",
-        group: "Fichiers",
+        label: fr!("Importer une feuille de tirage"),
+        description: fr!("CSV, Excel ou PDF, avec revue avant application (R\u{e9}glages)."),
+        group: fr!("Fichiers"),
         keywords: "import pull sheet feuille tirage csv xlsx",
     },
     Command {
         id: CommandId::ExportSchedule,
-        label: "Exporter la liste de c\u{e2}bles",
-        description: "CSV, Excel ou PDF apr\u{e8}s le r\u{e9}sum\u{e9} de validation (Rapports).",
-        group: "Fichiers",
+        label: fr!("Exporter la liste de c\u{e2}bles"),
+        description: fr!(
+            "CSV, Excel ou PDF apr\u{e8}s le r\u{e9}sum\u{e9} de validation (Rapports)."
+        ),
+        group: fr!("Fichiers"),
         keywords: "export schedule cable csv excel pdf",
     },
     Command {
         id: CommandId::ValidateProject,
-        label: "Valider le projet",
-        description: "Erreurs, avertissements et infos du projet enregistr\u{e9}, avec leurs corrections.",
-        group: "Projet",
+        label: fr!("Valider le projet"),
+        description: fr!(
+            "Erreurs, avertissements et infos du projet enregistr\u{e9}, avec leurs corrections."
+        ),
+        group: fr!("Projet"),
         keywords: "validate verify verifier validation",
     },
     Command {
         id: CommandId::SaveProject,
-        label: "Enregistrer le projet",
-        description: "Le projet s'enregistre \u{e0} chaque modification.",
-        group: "Projet",
+        label: fr!("Enregistrer le projet"),
+        description: fr!("Le projet s'enregistre \u{e0} chaque modification."),
+        group: fr!("Projet"),
         keywords: "save enregistrer sauvegarder",
     },
 ];
@@ -265,7 +276,7 @@ pub fn availability(id: CommandId, ctx: &PaletteContext) -> Result<(), String> {
         if ctx.project_open {
             Ok(())
         } else {
-            Err("Ouvrez ou cr\u{e9}ez un projet d'abord (Projets).".to_string())
+            Err(tr("Ouvrez ou cr\u{e9}ez un projet d'abord (Projets).").to_string())
         }
     };
     let need_drawing = || {
@@ -273,32 +284,34 @@ pub fn availability(id: CommandId, ctx: &PaletteContext) -> Result<(), String> {
         if ctx.drawing_open {
             Ok(())
         } else {
-            Err("Importez un dessin dans le projet d'abord.".to_string())
+            Err(tr("Importez un dessin dans le projet d'abord.").to_string())
         }
     };
     match id {
         CommandId::Measure
         | CommandId::DuplicateRoute
         | CommandId::SplitRoute
-        | CommandId::MergeRoutes => Err(NOT_BUILT.to_string()),
+        | CommandId::MergeRoutes => Err(tr(NOT_BUILT).to_string()),
         CommandId::NewRoute | CommandId::Calibrate | CommandId::ExportSchedule => need_drawing(),
         CommandId::FitDrawing => {
             if ctx.drawing_open {
                 Ok(())
             } else {
-                Err("Aucun dessin ouvert.".to_string())
+                Err(tr("Aucun dessin ouvert.").to_string())
             }
         }
         CommandId::FrameRoute => match &ctx.selected_route {
             Some(_) => Ok(()),
-            None => Err("S\u{e9}lectionnez un parcours sur le plan ou dans la liste.".to_string()),
+            None => {
+                Err(tr("S\u{e9}lectionnez un parcours sur le plan ou dans la liste.").to_string())
+            }
         },
         CommandId::AssignCable => {
             if ctx.selected_route.is_some() || ctx.ticked > 0 {
                 Ok(())
             } else {
                 Err(
-                    "S\u{e9}lectionnez un parcours, ou cochez des c\u{e2}bles dans Takeoff."
+                    tr("S\u{e9}lectionnez un parcours, ou cochez des c\u{e2}bles dans Takeoff.")
                         .to_string(),
                 )
             }
@@ -308,16 +321,16 @@ pub fn availability(id: CommandId, ctx: &PaletteContext) -> Result<(), String> {
             if ctx.can_import {
                 Ok(())
             } else {
-                Err("Import indisponible dans cette version.".to_string())
+                Err(tr("Import indisponible dans cette version.").to_string())
             }
         }
         CommandId::ImportPullSheet | CommandId::ValidateProject => need_project(),
         CommandId::SaveProject => {
             need_project()?;
-            Err(
-                "Inutile : chaque modification est d\u{e9}j\u{e0} enregistr\u{e9}e dans le projet."
-                    .to_string(),
+            Err(tr(
+                "Inutile : chaque modification est d\u{e9}j\u{e0} enregistr\u{e9}e dans le projet.",
             )
+            .to_string())
         }
         CommandId::FindCable
         | CommandId::OpenPlans
@@ -448,8 +461,16 @@ pub fn results(
     }
     let mut scored: Vec<(u32, usize, PaletteItem)> = Vec::new();
     for (i, c) in CATALOG.iter().enumerate() {
-        let hay = format!("{} {} {} {}", c.label, c.group, c.keywords, c.description);
-        let label_score = score(q, c.label);
+        let hay = format!(
+            "{} {} {} {} {} {}",
+            c.label,
+            tr(c.label),
+            tr(c.group),
+            c.keywords,
+            c.description,
+            tr(c.description)
+        );
+        let label_score = score(q, c.label).max(score(q, tr(c.label)));
         if let Some(s) = label_score.or_else(|| score(q, &hay).map(|s| s / 2)) {
             let it = item(c.id);
             let bonus =
@@ -499,9 +520,12 @@ pub fn push_recent(recent: &[CommandId], id: CommandId) -> Vec<CommandId> {
 /// Keys with a fixed meaning, listed after the keymap's in the palette's
 /// reference list.
 pub const FIXED_SHORTCUTS: &[(&str, &str)] = &[
-    ("Entr\u{e9}e", "Terminer le parcours"),
-    ("Retour arri\u{e8}re", "Retirer le dernier point"),
-    ("\u{c9}chap", "Annuler l'outil, d\u{e9}s\u{e9}lectionner"),
+    (fr!("Entr\u{e9}e"), fr!("Terminer le parcours")),
+    (fr!("Retour arri\u{e8}re"), fr!("Retirer le dernier point")),
+    (
+        fr!("\u{c9}chap"),
+        fr!("Annuler l'outil, d\u{e9}s\u{e9}lectionner"),
+    ),
 ];
 
 /// The palette's "Raccourcis clavier" list: every bound action (current
@@ -515,7 +539,7 @@ pub fn shortcut_list(km: &Keymap) -> Vec<(String, String)> {
     v.extend(
         FIXED_SHORTCUTS
             .iter()
-            .map(|(k, w)| (k.to_string(), w.to_string())),
+            .map(|(k, w)| (tr(k).to_string(), tr(w).to_string())),
     );
     v
 }
@@ -536,22 +560,22 @@ fn item_view(
         } => {
             let c = id.command();
             let (detail, disabled) = match available {
-                Ok(()) => (c.description.to_string(), false),
+                Ok(()) => (tr(c.description).to_string(), false),
                 Err(why) => (why.clone(), true),
             };
             let shortcut = km
                 .label(Action::Command(*id))
                 .map(|k| view! { <kbd class="pal-key">{k}</kbd> });
-            let tag = recent.then(|| view! { <span class="pal-tag">"r\u{e9}cent"</span> });
+            let tag = recent.then(|| view! { <span class="pal-tag">{tr("r\u{e9}cent")}</span> });
             view! {
                 <li role="option" id=format!("pal-opt-{idx}") class="pal-item" class:active=is_active
                     class:disabled=disabled aria-selected=move || is_active().to_string()
                     aria-disabled=disabled.to_string() data-testid="palette-item" data-command=id.as_str()
                     on:mousemove=move |_| active.set(idx)
                     on:mousedown=move |ev| { ev.prevent_default(); run.run(idx) }>
-                    <span class="pal-group">{c.group}</span>
+                    <span class="pal-group">{tr(c.group)}</span>
                     <span class="pal-main">
-                        <span class="pal-label">{c.label}</span>
+                        <span class="pal-label">{tr(c.label)}</span>
                         <span class="pal-desc">{detail}</span>
                     </span>
                     {tag}
@@ -567,9 +591,17 @@ fn item_view(
                 h.to.as_deref().unwrap_or("?")
             );
             let detail = match (&h.cable_type, h.traced) {
-                (Some(t), true) => format!("{ends} \u{b7} {t} \u{b7} ouvrir sur le plan"),
-                (None, true) => format!("{ends} \u{b7} sans type \u{b7} ouvrir sur le plan"),
-                (_, false) => format!("{ends} \u{b7} non trac\u{e9} \u{b7} ouvrir dans Takeoff"),
+                (Some(t), true) => format!("{ends} \u{b7} {t} \u{b7} {}", tr("ouvrir sur le plan")),
+                (None, true) => format!(
+                    "{ends} \u{b7} {} \u{b7} {}",
+                    tr("sans type"),
+                    tr("ouvrir sur le plan")
+                ),
+                (_, false) => format!(
+                    "{ends} \u{b7} {} \u{b7} {}",
+                    tr("non trac\u{e9}"),
+                    tr("ouvrir dans Takeoff")
+                ),
             };
             view! {
                 <li role="option" id=format!("pal-opt-{idx}") class="pal-item" class:active=is_active
@@ -577,7 +609,7 @@ fn item_view(
                     data-cable=h.route_id.clone()
                     on:mousemove=move |_| active.set(idx)
                     on:mousedown=move |ev| { ev.prevent_default(); run.run(idx) }>
-                    <span class="pal-group">"C\u{e2}ble"</span>
+                    <span class="pal-group">{tr("C\u{e2}ble")}</span>
                     <span class="pal-main">
                         <span class="pal-label mono">{h.route_id.clone()}</span>
                         <span class="pal-desc">{detail}</span>
@@ -675,7 +707,7 @@ pub fn CommandPalette(
     let list = move || {
         let v = items.get();
         if v.is_empty() {
-            return view! { <li class="pal-empty" data-testid="palette-empty">"Aucune commande ni aucun c\u{e2}ble ne correspond."</li> }.into_any();
+            return view! { <li class="pal-empty" data-testid="palette-empty">{tr("Aucune commande ni aucun c\u{e2}ble ne correspond.")}</li> }.into_any();
         }
         v.iter()
             .enumerate()
@@ -694,14 +726,14 @@ pub fn CommandPalette(
     view! {
         <div class="pal-backdrop" class:hidden=move || !open.get() data-testid="palette"
             on:mousedown=move |_| close()>
-            <div class="pal" role="dialog" aria-modal="true" aria-label="Palette de commandes"
+            <div class="pal" role="dialog" aria-modal="true" aria-label=tr("Palette de commandes")
                 on:mousedown=|ev| ev.stop_propagation()>
                 <div class="pal-search">
                     {icons::search()}
                     <input type="text" node_ref=input_ref data-testid="palette-input"
                         role="combobox" aria-expanded="true" aria-controls="pal-list"
                         aria-activedescendant=move || format!("pal-opt-{}", active.get())
-                        placeholder="Commande, n\u{b0} de c\u{e2}ble, \u{e9}quipement\u{2026}"
+                        placeholder=tr("Commande, n\u{b0} de c\u{e2}ble, \u{e9}quipement\u{2026}")
                         autocomplete="off" spellcheck="false"
                         prop:value=move || query.get()
                         on:input=move |ev| {
@@ -710,14 +742,14 @@ pub fn CommandPalette(
                             active.set(0);
                         }
                         on:keydown=on_key />
-                    <kbd class="pal-key">"\u{c9}chap"</kbd>
+                    <kbd class="pal-key">{tr("\u{c9}chap")}</kbd>
                 </div>
                 <ul class="pal-list" id="pal-list" role="listbox" data-testid="palette-list">{list}</ul>
                 <details class="pal-keys" data-testid="palette-shortcuts">
-                    <summary>"Raccourcis clavier"</summary>
+                    <summary>{tr("Raccourcis clavier")}</summary>
                     <ul>{keys}</ul>
                 </details>
-                <p class="pal-foot muted small">"\u{2191}\u{2193} choisir \u{b7} Entr\u{e9}e ex\u{e9}cuter \u{b7} \u{c9}chap fermer"</p>
+                <p class="pal-foot muted small">{tr("\u{2191}\u{2193} choisir \u{b7} Entr\u{e9}e ex\u{e9}cuter \u{b7} \u{c9}chap fermer")}</p>
             </div>
         </div>
     }

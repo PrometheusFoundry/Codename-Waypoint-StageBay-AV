@@ -3,6 +3,7 @@
 //! (layout idea only). Counts and ids come from the core's results; nothing is
 //! computed here.
 
+use crate::i18n::tr;
 use crate::workspace_state::Section;
 use leptos::prelude::*;
 
@@ -31,7 +32,7 @@ pub fn project_objects(
             .into_any()
         }
         None => {
-            view! { <p class="muted small obj-empty" data-testid="obj-no-drawing">"Aucun plan"</p> }
+            view! { <p class="muted small obj-empty" data-testid="obj-no-drawing">{tr("Aucun plan")}</p> }
                 .into_any()
         }
     };
@@ -57,22 +58,22 @@ pub fn project_objects(
         })
         .collect_view();
     view! {
-        <section class="objects" aria-label="Explorateur de projet" data-testid="sb-objects">
+        <section class="objects" aria-label=tr("Objets du projet") data-testid="sb-objects">
             <details class="tree-node" open=true>
-                <summary><span class="obj-name">"Plans"</span><span class="mono obj-count">{usize::from(has_drawing)}</span></summary>
+                <summary><span class="obj-name">{tr("Plans")}</span><span class="mono obj-count">{usize::from(has_drawing)}</span></summary>
                 {drawing_row}
             </details>
             <details class="tree-node" open=true>
-                <summary><span class="obj-name">"Groupes de c\u{e2}bles"</span>
+                <summary><span class="obj-name">{tr("Groupes de c\u{e2}bles")}</span>
                     <span class="mono obj-count" data-testid="obj-cable-count">{format!("{resolved}/{total}")}</span></summary>
                 {if total == 0 {
-                    view! { <p class="muted small obj-empty">"Aucun c\u{e2}ble"</p> }.into_any()
+                    view! { <p class="muted small obj-empty">{tr("Aucun c\u{e2}ble")}</p> }.into_any()
                 } else {
                     group_views.into_any()
                 }}
             </details>
             <details class="tree-node">
-                <summary><span class="obj-name">"Tous les c\u{e2}bles"</span><span class="mono obj-count">{total}</span></summary>
+                <summary><span class="obj-name">{tr("Tous les c\u{e2}bles")}</span><span class="mono obj-count">{total}</span></summary>
                 <ul class="obj-list">{rows}</ul>
             </details>
         </section>
