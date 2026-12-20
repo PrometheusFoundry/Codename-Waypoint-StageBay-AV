@@ -8,6 +8,8 @@ pub mod i18n_msg;
 pub mod picks;
 pub mod units;
 
+pub mod showcontrol;
+
 use cablepath_domain as d;
 use serde::{Deserialize, Deserializer, Serialize};
 

@@ -51,6 +51,11 @@ pub struct ProjectCtl {
     pub show_start: RwSignal<String>,
     pub show_error: RwSignal<Option<String>>,
     pub on_set_show: Callback<cablepath_app_dto::ShowDto>,
+    /// Show control cue list and patch as saved, their problems, the last refusal and the save.
+    pub cue_list: RwSignal<cablepath_app_dto::CueListDto>,
+    pub cue_problems: RwSignal<Vec<cablepath_app_dto::CueProblemDto>>,
+    pub cue_error: RwSignal<Option<String>>,
+    pub on_set_cue_list: Callback<cablepath_app_dto::CueListDto>,
     /// Saves the whole flow (all or nothing).
     pub on_set_signal_flow: Callback<cablepath_app_dto::SignalFlowDto>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
@@ -154,6 +159,10 @@ impl ProjectCtl {
             show_start: RwSignal::new("09:00".to_string()),
             show_error: RwSignal::new(None),
             on_set_show: Callback::new(|_: cablepath_app_dto::ShowDto| {}),
+            cue_list: RwSignal::new(Default::default()),
+            cue_problems: RwSignal::new(Vec::new()),
+            cue_error: RwSignal::new(None),
+            on_set_cue_list: Callback::new(|_: cablepath_app_dto::CueListDto| {}),
             on_set_signal_flow: Callback::new(|_: cablepath_app_dto::SignalFlowDto| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),
