@@ -5,6 +5,11 @@
 pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
     ("Typographie", "Typography"),
+    ("Redimensionner le menu lat\u{e9}ral", "Resize the sidebar"),
+    (
+        "Redimensionner le panneau de d\u{e9}tails",
+        "Resize the details panel",
+    ),
     ("Compact", "Compact"),
     ("Standard", "Standard"),
     ("Grand", "Large"),
