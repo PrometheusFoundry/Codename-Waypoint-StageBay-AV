@@ -30,6 +30,9 @@ Port the planning logic natively to Rust in a new crate `cablepath-ledwall` (pur
 | SceneKit 3D view | **Left for later**: canvas/WebGL view over the same geometry | after 6 |
 | Update check, About, WhatsNew, Xcode project, icons | **Left out**: network or macOS packaging, not needed | n/a |
 
+## Floating point in geometry
+`geometry` uses f64 rigid transforms (sin/cos) and is the only floating-point code in the crate. Every value leaving it is rounded to whole micrometres (`to_um`) before any length is computed, so estimates, stock rounding and totals are integer and repeatable. Cross-platform last-bit differences in trigonometry can change a point only at the 1 um level; this is a known limit, not tested on Windows or macOS.
+
 ## Rules kept
 - Lengths and totals come only from the engine; missing evidence stays unresolved. Port capacity maths floors, circuit currents round up (never hide an overload by rounding).
 - Spec figures are planning inputs. `verified: Some(false)` stays visible in the UI as "check specs".

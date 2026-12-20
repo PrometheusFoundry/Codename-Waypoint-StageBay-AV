@@ -14,7 +14,11 @@
 pub mod analysis;
 pub mod catalog;
 pub mod comp;
+pub mod equipment;
+pub mod geometry;
+pub mod lengths;
 pub mod routing;
+pub mod schedule;
 
 pub use analysis::{
     CanvasSlot, CapacityBasis, DataRun, Finding, FindingKind, Level, MosaicCell, PortLoad,
@@ -181,7 +185,15 @@ pub struct Wall {
     /// Panels driven by other processors; later zones win over earlier ones.
     pub zones: Vec<WallZone>,
     pub rig: Vec<RigItem>,
+    /// Position of the wall's bottom-left corner in micrometres (x right, y up, z toward the audience).
     pub position: [i64; 3],
+    pub yaw_mdeg: i32,
+    pub pitch_mdeg: i32,
+    pub roll_mdeg: i32,
+    /// Hinge angle after each column / row, thousandths of a degree; missing = 0.
+    pub col_angles: Vec<i32>,
+    pub row_angles: Vec<i32>,
+    pub color_hex: String,
     pub attach: Option<Attachment>,
     pub comp: Option<CompPlacement>,
 }
@@ -306,6 +318,12 @@ impl Wall {
             zones: Vec::new(),
             rig: Vec::new(),
             position: [0; 3],
+            yaw_mdeg: 0,
+            pitch_mdeg: 0,
+            roll_mdeg: 0,
+            col_angles: Vec::new(),
+            row_angles: Vec::new(),
+            color_hex: "4F8CFF".to_string(),
             attach: None,
             comp: None,
         }
@@ -628,6 +646,21 @@ pub struct Settings {
     pub derate_pct: u32,
     pub three_phase: bool,
     pub socapex: bool,
+    pub units: UnitSystem,
+    /// Estimate a length for every cable (overrides still apply when off).
+    pub cable_lengths: bool,
+    /// Extra run length for sag and routing, in percent.
+    pub cable_slack_percent: u32,
+    /// Service loop left at each end of a cable.
+    pub cable_service_loop: Length,
+}
+
+/// Display and stock-length system. Imperial is StageBay's default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnitSystem {
+    #[default]
+    Imperial,
+    Metric,
 }
 
 impl Default for Settings {
@@ -640,6 +673,10 @@ impl Default for Settings {
             derate_pct: 80,
             three_phase: true,
             socapex: false,
+            units: UnitSystem::Imperial,
+            cable_lengths: true,
+            cable_slack_percent: 10,
+            cable_service_loop: Length::from_um(1_000_000),
         }
     }
 }
@@ -744,6 +781,12 @@ pub struct LedProject {
     pub processors: Vec<Processor>,
     pub servers: Vec<MediaServer>,
     pub comp: CompSettings,
+    /// Gear the user has moved; everything else in use gets a default position behind its wall.
+    pub equipment: Vec<equipment::Equipment>,
+    /// Hand-typed cable lengths by cable key (see `schedule::CableLine::key`).
+    pub cable_overrides: BTreeMap<String, Length>,
+    /// Custom stock lengths per medium; empty = the defaults for the project's units.
+    pub cable_stock: BTreeMap<lengths::CableMedium, Vec<Length>>,
 }
 
 impl LedProject {
