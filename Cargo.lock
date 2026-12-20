@@ -587,6 +587,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-showctl"
+version = "0.1.0"
+
+[[package]]
 name = "cablepath-signalflow"
 version = "0.1.0"
 
