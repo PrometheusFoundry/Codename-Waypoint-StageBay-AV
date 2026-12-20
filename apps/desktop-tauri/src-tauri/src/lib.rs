@@ -610,6 +610,14 @@ fn ws_set_signal_flow(
 }
 
 #[tauri::command]
+fn ws_set_led_project(
+    project: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_led_project(project.as_deref()))
+}
+
+#[tauri::command]
 fn ws_set_show(
     show: cablepath_app_dto::ShowDto,
     ws: State<'_, Workspace>,
@@ -1027,6 +1035,7 @@ pub fn run() {
             ws_cancel_inventory,
             ws_set_slack,
             ws_set_signal_flow,
+            ws_set_led_project,
             ws_set_show,
             ws_remove_slack,
             ws_confirm_drawing_units,

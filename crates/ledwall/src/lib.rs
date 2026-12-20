@@ -30,6 +30,7 @@ use cablepath_domain::Length;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One panel position. `r = 0` is the bottom row, `c = 0` the left column.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Cell {
     pub c: u32,
@@ -42,6 +43,7 @@ impl Cell {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PanelSpec {
     pub mfr: String,
@@ -71,6 +73,7 @@ impl PanelSpec {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternPreset {
     Recommend,
@@ -98,6 +101,7 @@ impl PatternPreset {
     ];
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartCorner {
     Auto,
@@ -107,6 +111,7 @@ pub enum StartCorner {
     TopRight,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Chunking {
     /// Whole lines per run.
@@ -121,6 +126,7 @@ impl Chunking {
     pub const ALL: [Chunking; 3] = [Self::Lines, Self::Fill, Self::Balanced];
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunPattern {
     pub preset: PatternPreset,
@@ -145,12 +151,14 @@ impl Default for RunPattern {
 }
 
 /// A hand-wired run; `port` pins it to a processor port (0-based).
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub cells: Vec<Cell>,
     pub port: Option<u32>,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Wiring {
     pub custom: bool,
@@ -160,12 +168,14 @@ pub struct Wiring {
     pub fer_overrides: BTreeMap<usize, u32>,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WiringKind {
     Data,
     Power,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wall {
     pub name: String,
@@ -200,6 +210,7 @@ pub struct Wall {
 }
 
 /// Rigging hardware: a ground stack base or flying bumper, at a set of columns.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RigItem {
     pub name: String,
@@ -235,6 +246,7 @@ impl RigItem {
 }
 
 /// Panels of a wall driven by another processor (any shape).
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WallZone {
     pub id: u32,
@@ -245,6 +257,7 @@ pub struct WallZone {
 }
 
 /// A resolved region of a wall and the processor driving it. Feed 0 is the wall's own processor.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Feed {
     pub index: usize,
@@ -272,6 +285,7 @@ impl Feed {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edge {
     Top,
@@ -280,6 +294,7 @@ pub enum Edge {
 }
 
 /// A header or wing attached to another wall.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attachment {
     /// Parent wall index.
@@ -293,6 +308,7 @@ pub struct Attachment {
     pub angle_mdeg: i32,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CompPlacement {
     pub x: i64,
@@ -511,6 +527,7 @@ impl Wall {
 }
 
 /// Pixels per port for one operating mode. Empty fields match every mode.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PortModeOverride {
     pub frame_rate_mhz: Option<u32>,
@@ -528,6 +545,7 @@ impl PortModeOverride {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProcessorSpec {
     pub vendor: String,
@@ -567,6 +585,7 @@ impl ProcessorSpec {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Processor {
     pub id: u32,
@@ -636,6 +655,7 @@ impl Processor {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     /// 60 Hz = 60_000, 59.94 Hz = 59_940.
@@ -657,6 +677,7 @@ pub struct Settings {
 }
 
 /// Display and stock-length system. Imperial is StageBay's default.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UnitSystem {
     #[default]
@@ -683,6 +704,7 @@ impl Default for Settings {
 }
 
 /// What kind of source feeds the processors.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputKind {
     MediaServer,
@@ -692,6 +714,7 @@ pub enum InputKind {
     Other,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VideoOutput {
     pub w: u32,
@@ -710,6 +733,7 @@ impl Default for VideoOutput {
 }
 
 /// An input: a media server, computer, switcher or SDI feed.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MediaServer {
     pub id: u32,
@@ -758,6 +782,7 @@ impl MediaServer {
 }
 
 /// The media-server composition content is built at.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CompSettings {
     pub width: u32,
@@ -773,6 +798,7 @@ impl Default for CompSettings {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LedProject {
     pub name: String,
