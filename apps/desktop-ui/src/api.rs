@@ -125,6 +125,11 @@ pub fn ws_signal_flow_args(flow: &cablepath_app_dto::SignalFlowDto) -> serde_jso
     serde_json::json!({ "flow": flow })
 }
 
+/// Arguments of `ws_set_show`.
+pub fn ws_show_args(show: &cablepath_app_dto::ShowDto) -> serde_json::Value {
+    serde_json::json!({ "show": show })
+}
+
 /// Arguments of `ws_set_measurement`.
 pub fn ws_measurement_args(m: &cablepath_app_dto::MeasurementSettingsDto) -> serde_json::Value {
     serde_json::json!({ "settings": m })

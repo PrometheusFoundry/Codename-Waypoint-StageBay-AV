@@ -27,6 +27,7 @@ use cablepath_app_dto::{
     WorkspaceStateDto,
 };
 use cablepath_app_dto::{SeverityDto, ValidationDispositionDto, ValidationHistoryDto};
+use cablepath_app_dto::{ShowCueDto, ShowDto};
 use cablepath_app_dto::{SignalDeviceDto, SignalFlowDto, SignalLimitDto, SignalLinkDto};
 use cablepath_domain::LinearUnit;
 use cablepath_domain::measure::{
@@ -545,6 +546,30 @@ impl ProjectWorkspace {
         Ok((routes, core))
     }
 
+    fn show_dto(&self) -> Result<ShowDto, AppError> {
+        let r = self.store.load_show().map_err(store_err)?;
+        Ok(ShowDto {
+            cues: r
+                .cues
+                .into_iter()
+                .map(|(name, duration_ms)| ShowCueDto { name, duration_ms })
+                .collect(),
+        })
+    }
+
+    /// Replace the run of show (all or nothing) and return the new state.
+    pub fn set_show(&mut self, s: &ShowDto) -> Result<WorkspaceStateDto, AppError> {
+        let rec = cablepath_project_store::ShowRecord {
+            cues: s
+                .cues
+                .iter()
+                .map(|c| (c.name.clone(), c.duration_ms))
+                .collect(),
+        };
+        self.store.save_show(&rec).map_err(store_err)?;
+        self.state()
+    }
+
     fn signal_flow_dto(&self) -> Result<SignalFlowDto, AppError> {
         let r = self.store.load_signal_flow().map_err(store_err)?;
         Ok(SignalFlowDto {
@@ -668,6 +693,7 @@ impl ProjectWorkspace {
             pull_list: Default::default(),
             validation_history: Vec::new(),
             signal_flow: self.signal_flow_dto()?,
+            show: self.show_dto()?,
         };
         st.pull_list = self.pull_list_of(&st.cable_list.summary);
         st.validation = crate::validation::validate(&st);

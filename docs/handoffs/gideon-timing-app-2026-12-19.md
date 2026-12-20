@@ -1,0 +1,4 @@
+# Handoff: Conduite (run of show) in the app — 2026-12-19
+`WorkspaceStateDto.show` (serde default), `ProjectWorkspace::set_show` (whole list, all or nothing), Tauri command `ws_set_show`, and a Réglages card "Conduite" (`show_ui.rs`, test id `show-card`): add or remove cues with an estimated length (30 = minutes, 12:30, 1:02:03; 0 = marker), and a typed start time (HH:MM) from which each cue's start and end are shown. Parsing and formatting live in `cablepath-timing` (tested: 4 tests). Storage is migration 15 (this same PR).
+Checks: timing 4 tests pass; app-core test `the_run_of_show_is_saved_whole_and_reopens` passes with the rest of takeoff_bulk (6); clippy `-D warnings` clean on app-core, app-dto, desktop-ui, timing; tauri-feature and desktop-tauri checks pass.
+NOT DONE: live countdown (needs a clock source in the page), move up/down, edit in place. NOT RUN: desktop-ui tests, real window.

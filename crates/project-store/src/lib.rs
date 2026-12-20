@@ -523,6 +523,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         max_um INTEGER NOT NULL CHECK (max_um > 0)
     ) STRICT;
     ",
+    ),    (
+        15,
+        "run of show: ordered cues with estimated lengths",
+        "
+    CREATE TABLE show_cues (
+        position    INTEGER PRIMARY KEY,
+        name        TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0)
+    ) STRICT;
+    ",
     ),
 ];
 
@@ -623,6 +633,7 @@ pub struct ProjectStore {
 mod archive;
 mod backups;
 mod measurement;
+mod show;
 mod signal;
 mod sources;
 mod validation;
@@ -632,6 +643,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use show::ShowRecord;
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
