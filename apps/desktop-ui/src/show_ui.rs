@@ -2,6 +2,7 @@
 //! lengths) with each cue's start and end from a typed start time. Times are
 //! computed by `cablepath-timing`; the page only shows them.
 
+use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{ShowCueDto, ShowDto};
 use cablepath_timing::{
@@ -24,12 +25,12 @@ pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
         let n = name.get_untracked().trim().to_string();
         let Some(ms) = parse_duration(&len.get_untracked()) else {
             form_error.set(Some(
-                "Dur\u{e9}e invalide : saisissez 30 (minutes), 12:30 ou 1:02:03.".into(),
+                tr("Dur\u{e9}e invalide : saisissez 30 (minutes), 12:30 ou 1:02:03.").into(),
             ));
             return;
         };
         if n.is_empty() {
-            form_error.set(Some("Nom du top requis.".into()));
+            form_error.set(Some(tr("Nom du top requis.").into()));
             return;
         }
         let mut s = show();
@@ -44,7 +45,7 @@ pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
     let rows = move || {
         let s = show();
         let Some(t0) = parse_time_of_day(&start.get()) else {
-            return view! { <p class="muted small" data-testid="show-bad-start">"Heure de d\u{e9}but invalide : saisissez HH:MM."</p> }.into_any();
+            return view! { <p class="muted small" data-testid="show-bad-start">{tr("Heure de d\u{e9}but invalide : saisissez HH:MM.")}</p> }.into_any();
         };
         let cues: Vec<Cue> = s
             .cues
@@ -64,7 +65,7 @@ pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
                     <li class="sf-row show-row" data-testid="show-cue">
                         <span class="mono">{format!("{} \u{2192} {}", format_hms(slot.start_ms), format_hms(slot.end_ms))}</span>
                         <span>{format!("{} \u{b7} {}", c.name, format_length(c.duration_ms))}</span>
-                        <button type="button" class="btn" aria-label=format!("Supprimer le top {}", c.name)
+                        <button type="button" class="btn" aria-label=format!("{} {}", tr("Supprimer le top"), c.name)
                             disabled=move || ctl.busy.get()
                             on:click=move |_| {
                                 let mut s = show();
@@ -72,7 +73,7 @@ pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
                                     s.cues.remove(i);
                                 }
                                 save(s);
-                            }>"Supprimer"</button>
+                            }>{tr("Supprimer")}</button>
                     </li>
                 }
             })
@@ -80,21 +81,21 @@ pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
         view! { <ul class="sf-list">{items}</ul> }.into_any()
     };
     view! {
-        <section class="card" aria-label="Conduite" data-testid="show-card">
-            <h2>"Conduite"</h2>
-            <p class="muted small">"Les tops dans l'ordre, avec une dur\u{e9}e estim\u{e9}e. L'heure de chaque top est calcul\u{e9}e \u{e0} partir de l'heure de d\u{e9}but."</p>
+        <section class="card" aria-label=tr("Conduite") data-testid="show-card">
+            <h2>{tr("Conduite")}</h2>
+            <p class="muted small">{tr("Les tops dans l'ordre, avec une dur\u{e9}e estim\u{e9}e. L'heure de chaque top est calcul\u{e9}e \u{e0} partir de l'heure de d\u{e9}but.")}</p>
             <label>
-                <span class="rd-label">"Heure de d\u{e9}but"</span>
+                <span class="rd-label">{tr("Heure de d\u{e9}but")}</span>
                 <input class="field compact mono" type="text" data-testid="show-start" prop:value=move || start.get()
                     on:input=move |ev| start.set(event_target_value(&ev)) />
             </label>
             {rows}
             <div class="rd-row">
-                <input class="field compact" type="text" data-testid="show-name" aria-label="Nom du top" placeholder="Nom du top"
+                <input class="field compact" type="text" data-testid="show-name" aria-label=tr("Nom du top") placeholder=tr("Nom du top")
                     prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev)) />
-                <input class="field compact mono" type="text" data-testid="show-len" aria-label="Dur\u{e9}e estim\u{e9}e" placeholder="Dur\u{e9}e (30 ou 12:30)"
+                <input class="field compact mono" type="text" data-testid="show-len" aria-label=tr("Dur\u{e9}e estim\u{e9}e") placeholder=tr("Dur\u{e9}e (30 ou 12:30)")
                     prop:value=move || len.get() on:input=move |ev| len.set(event_target_value(&ev)) />
-                <button type="button" class="btn" data-testid="show-add" disabled=move || ctl.busy.get() on:click=add>"Ajouter"</button>
+                <button type="button" class="btn" data-testid="show-add" disabled=move || ctl.busy.get() on:click=add>{tr("Ajouter")}</button>
             </div>
             {move || form_error.get().or_else(|| ctl.show_error.get()).map(|e| view! { <p role="alert" class="blockers" data-testid="show-error">{e}</p> })}
         </section>

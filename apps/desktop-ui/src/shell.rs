@@ -2,6 +2,7 @@
 
 use crate::components::*;
 use crate::format::UnitMode;
+use crate::i18n::tr;
 use crate::icons;
 use crate::sections::*;
 use crate::workspace_state::{Section, Selection, Tool, Workspace};
@@ -90,16 +91,30 @@ fn is_drawing_name(name: &str) -> bool {
     n.ends_with(".dxf") || n.ends_with(".dwg")
 }
 
-const TABS: [(Section, &str); 8] = [
-    (Section::Dashboard, "Accueil"),
-    (Section::Projects, "Projet"),
-    (Section::Drawings, "Plans"),
-    (Section::Takeoff, "Takeoff c\u{e2}bles"),
-    (Section::Library, "Biblioth\u{e8}que"),
-    (Section::Reports, "Rapports"),
-    (Section::Validation, "Validation"),
-    (Section::Settings, "R\u{e9}glages"),
+const TABS: [Section; 8] = [
+    Section::Dashboard,
+    Section::Projects,
+    Section::Drawings,
+    Section::Takeoff,
+    Section::Library,
+    Section::Reports,
+    Section::Validation,
+    Section::Settings,
 ];
+
+/// Workspace bar label, translated when drawn.
+fn tab_label(s: Section) -> &'static str {
+    match s {
+        Section::Dashboard => tr("Accueil"),
+        Section::Projects => tr("Projet"),
+        Section::Drawings => tr("Plans"),
+        Section::Takeoff => tr("Takeoff c\u{e2}bles"),
+        Section::Library => tr("Biblioth\u{e8}que"),
+        Section::Reports => tr("Rapports"),
+        Section::Validation => tr("Validation"),
+        Section::Settings => tr("R\u{e9}glages"),
+    }
+}
 
 /// Top bar: what is true now, never the design's target state. The save chip
 /// is honest: traced routes live in memory only today.
@@ -120,17 +135,17 @@ fn top_bar(
     };
     view! {
         <header class="topbar">
-            <span class="eyebrow">"Projet"</span>
+            <span class="eyebrow">{tr("Projet")}</span>
             <button type="button" class="proj-select" data-testid="project-select" title=project.clone()
-                aria-label="Ouvrir la section Projets"
+                aria-label=tr("Ouvrir la section Projets")
                 on:click=move |_| section.set(Section::Projects)>
                 <span class="name mono" data-testid="project-name">{crate::format::project_folder_name(&project).to_string()}</span>
                 {icons::chevron_down()}
             </button>
             <span class="crumb">
-                <span class="eyebrow">"Dessin"</span>
+                <span class="eyebrow">{tr("Dessin")}</span>
                 <span class=drawing_class data-testid="drawing-name" title=drawing_title>
-                    {drawing.unwrap_or_else(|| "Aucun dessin".into())}
+                    {drawing.unwrap_or_else(|| tr("Aucun dessin").into())}
                 </span>
             </span>
             <span class="spacer"></span>
@@ -141,9 +156,9 @@ fn top_bar(
                 </span>
             })}
             {if saved {
-                view! { <span class="chip ok" data-testid="save-state" title="Chaque modification est enregistr\u{e9}e dans le dossier du projet">"Enregistr\u{e9} dans le projet"</span> }.into_any()
+                view! { <span class="chip ok" data-testid="save-state" title=tr("Chaque modification est enregistr\u{e9}e dans le dossier du projet")>{tr("Enregistr\u{e9} dans le projet")}</span> }.into_any()
             } else {
-                view! { <span class="chip warn" data-testid="save-state" title="Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite">"Non enregistr\u{e9} \u{b7} en m\u{e9}moire"</span> }.into_any()
+                view! { <span class="chip warn" data-testid="save-state" title=tr("Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite")>{tr("Non enregistr\u{e9} \u{b7} en m\u{e9}moire")}</span> }.into_any()
             }}
             {issues.map(|v| {
                 let status = move || v.with(|l| crate::validation_ui::status_text(l));
@@ -155,8 +170,8 @@ fn top_bar(
                     </button>
                 }
             })}
-            <span class="chip warn" title="Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5">"Brouillon \u{b7} non fig\u{e9}"</span>
-            <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("Moteur {v}"))}</span>
+            <span class="chip warn" title=tr("Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5")>{tr("Brouillon \u{b7} non fig\u{e9}")}</span>
+            <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("{} {v}", tr("Moteur")))}</span>
         </header>
     }
 }
@@ -182,10 +197,10 @@ fn section_icon(s: Section) -> AnyView {
 /// disabled concept.
 fn nav(_section: RwSignal<Section>) -> impl IntoView {
     view! {
-        <nav class="sb-nav" aria-label="Navigation">
-            <button type="button" disabled=true data-tip="Aide" data-testid="rail-help"
-                title="Aide : \u{e0} venir">
-                {icons::help()}<span class="nav-label">"Aide"</span>
+        <nav class="sb-nav" aria-label=tr("Navigation")>
+            <button type="button" disabled=true data-tip=tr("Aide") data-testid="rail-help"
+                title=tr("Aide : \u{e0} venir")>
+                {icons::help()}<span class="nav-label">{tr("Aide")}</span>
             </button>
         </nav>
     }
@@ -200,13 +215,13 @@ fn project_card(
     thumb: Option<AnyView>,
 ) -> impl IntoView {
     let status = if total == 0 {
-        view! { <span class="chip concept" data-testid="pc-status">"Aucun c\u{e2}ble"</span> }
+        view! { <span class="chip concept" data-testid="pc-status">{tr("Aucun c\u{e2}ble")}</span> }
             .into_any()
     } else if resolved == total {
-        view! { <span class="chip ok" data-testid="pc-status">{format!("{resolved}/{total} r\u{e9}solus")}</span> }
+        view! { <span class="chip ok" data-testid="pc-status">{format!("{resolved}/{total} {}", tr("r\u{e9}solus"))}</span> }
             .into_any()
     } else {
-        view! { <span class="chip warn" data-testid="pc-status">{format!("{} non r\u{e9}solu(s)", total - resolved)}</span> }
+        view! { <span class="chip warn" data-testid="pc-status">{format!("{} {}", total - resolved, tr("non r\u{e9}solu(s)"))}</span> }
             .into_any()
     };
     let pct = if total == 0 {
@@ -216,20 +231,20 @@ fn project_card(
     };
     let project_title = project.clone();
     view! {
-        <section class="proj-card" aria-label="Aper\u{e7}u du projet" data-testid="project-card">
-            <h2 class="eyebrow">"Aper\u{e7}u du projet"</h2>
+        <section class="proj-card" aria-label=tr("Aper\u{e7}u du projet") data-testid="project-card">
+            <h2 class="eyebrow">{tr("Aper\u{e7}u du projet")}</h2>
             <div class="pc-thumb">
-                {thumb.unwrap_or_else(|| view! { <span class="pc-empty" title="Aucun plan ouvert">{icons::map()}</span> }.into_any())}
+                {thumb.unwrap_or_else(|| view! { <span class="pc-empty" title=tr("Aucun plan ouvert")>{icons::map()}</span> }.into_any())}
             </div>
             <p class="pc-name mono" title=project_title data-testid="pc-project">{project}</p>
             {drawing.map(|d| { let t = d.clone(); view! { <p class="pc-draw mono muted" data-testid="pc-drawing" title=t>{d}</p> } })}
-            <div class="pc-row"><span class="muted">"Statut"</span>{status}</div>
-            <div class="progress" role="progressbar" aria-label="C\u{e2}bles r\u{e9}solus"
+            <div class="pc-row"><span class="muted">{tr("Statut")}</span>{status}</div>
+            <div class="progress" role="progressbar" aria-label=tr("C\u{e2}bles r\u{e9}solus")
                 aria-valuemin="0" aria-valuemax=total.to_string() aria-valuenow=resolved.to_string()>
                 <div class="bar" style:width=format!("{pct:.0}%")></div>
             </div>
-            <p class="small"><span class="mono" data-testid="pc-progress">{format!("{resolved}/{total}")}</span>" c\u{e2}bles r\u{e9}solus"</p>
-            <p class="muted small">"Derni\u{e8}re sauvegarde : aucune"</p>
+            <p class="small"><span class="mono" data-testid="pc-progress">{format!("{resolved}/{total}")}</span>{format!(" {}", tr("c\u{e2}bles r\u{e9}solus"))}</p>
+            <p class="muted small">{tr("Derni\u{e8}re sauvegarde : aucune")}</p>
         </section>
     }
 }
@@ -252,29 +267,29 @@ fn sidebar(
     let collapsed = ws.sidebar_collapsed;
     let import = match on_import {
         Some(cb) => view! {
-            <button type="button" class="qa" data-testid="qa-import" data-tip="Importer un DXF"
-                title="Importer un DXF" on:click=move |_| cb.run(())>
-                {icons::upload()}<span class="nav-label">"Importer un DXF"</span>
+            <button type="button" class="qa" data-testid="qa-import" data-tip=tr("Importer un DXF")
+                title=tr("Importer un DXF") on:click=move |_| cb.run(())>
+                {icons::upload()}<span class="nav-label">{tr("Importer un DXF")}</span>
             </button>
         }
         .into_any(),
         None => view! {
-            <button type="button" class="qa" data-testid="qa-import" data-tip="Importer un DXF" disabled=true
-                title="Importer un DXF : pas de source de plans dans cette version">
-                {icons::upload()}<span class="nav-label">"Importer un DXF"</span>
+            <button type="button" class="qa" data-testid="qa-import" data-tip=tr("Importer un DXF") disabled=true
+                title=tr("Importer un DXF : pas de source de plans dans cette version")>
+                {icons::upload()}<span class="nav-label">{tr("Importer un DXF")}</span>
             </button>
         }
         .into_any(),
     };
     view! {
-        <aside class="sidebar" aria-label="Menu lat\u{e9}ral">
+        <aside class="sidebar" aria-label=tr("Menu lat\u{e9}ral")>
             <div class="sb-brand">
                 <span class="logo" aria-hidden="true">{icons::brand()}</span>
                 <div class="sb-title"><h1>"StageBay"</h1><span class="muted small">"CablePath"</span></div>
                 <button type="button" class="sb-toggle" data-testid="sidebar-toggle" aria-keyshortcuts="["
                     aria-expanded=move || (!collapsed.get()).to_string()
-                    aria-label=move || if collapsed.get() { "D\u{e9}velopper le menu" } else { "R\u{e9}duire le menu" }
-                    title="Menu ([)"
+                    aria-label=move || if collapsed.get() { tr("D\u{e9}velopper le menu") } else { tr("R\u{e9}duire le menu") }
+                    title=tr("Menu ([)")
                     on:click=move |_| collapsed.update(|c| *c = !*c)>
                     {move || if collapsed.get() { icons::chevron_right().into_any() } else { icons::chevron_left().into_any() }}
                 </button>
@@ -283,23 +298,23 @@ fn sidebar(
                 {nav(section)}
                 {objects}
                 {project_card(project, drawing, resolved, total, thumb)}
-                <section class="quick" aria-label="Actions rapides">
-                    <h2 class="eyebrow">"Actions rapides"</h2>
+                <section class="quick" aria-label=tr("Actions rapides")>
+                    <h2 class="eyebrow">{tr("Actions rapides")}</h2>
                     <div class="qa-grid">
-                        <button type="button" class="qa" data-testid="qa-palette" data-tip="Commandes (Ctrl+K)"
-                            title="Palette de commandes (Ctrl+K)" aria-keyshortcuts="Control+K"
+                        <button type="button" class="qa" data-testid="qa-palette" data-tip=tr("Commandes (Ctrl+K)")
+                            title=tr("Palette de commandes (Ctrl+K)") aria-keyshortcuts="Control+K"
                             on:click=move |_| ws.palette_open.set(true)>
-                            {icons::search()}<span class="nav-label">"Commandes"</span><kbd class="pal-key nav-label">"Ctrl+K"</kbd>
+                            {icons::search()}<span class="nav-label">{tr("Commandes")}</span><kbd class="pal-key nav-label">"Ctrl+K"</kbd>
                         </button>
                         {import}
-                        <button type="button" class="qa" disabled=true data-tip="Nouveau projet" data-testid="qa-new"
-                            title="Nouveau projet : concept, magasin de projets \u{e0} venir">
-                            {icons::file_plus()}<span class="nav-label">"Nouveau projet"</span>
+                        <button type="button" class="qa" disabled=true data-tip=tr("Nouveau projet") data-testid="qa-new"
+                            title=tr("Nouveau projet : concept, magasin de projets \u{e0} venir")>
+                            {icons::file_plus()}<span class="nav-label">{tr("Nouveau projet")}</span>
                         </button>
-                        <button type="button" class="qa" disabled=on_report.is_none() data-tip="Exporter le rapport" data-testid="qa-report"
-                            title=if on_report.is_some() { "Exporter le rapport : CSV, Excel ou PDF" } else { "Exporter le rapport : \u{e0} venir (M3)" }
+                        <button type="button" class="qa" disabled=on_report.is_none() data-tip=tr("Exporter le rapport") data-testid="qa-report"
+                            title=if on_report.is_some() { tr("Exporter le rapport : CSV, Excel ou PDF") } else { tr("Exporter le rapport : \u{e0} venir (M3)") }
                             on:click=move |_| if let Some(cb) = on_report { cb.run(()) }>
-                            {icons::download()}<span class="nav-label">"Exporter le rapport"</span>
+                            {icons::download()}<span class="nav-label">{tr("Exporter le rapport")}</span>
                         </button>
                     </div>
                 </section>
@@ -314,19 +329,19 @@ fn sidebar(
 fn workspace_bar(section: RwSignal<Section>) -> impl IntoView {
     let tabs = TABS
         .iter()
-        .map(|(s, label)| {
+        .map(|s| {
             let s = *s;
             view! {
                 <button type="button" data-testid=format!("tab-{s:?}").to_lowercase()
                     aria-current=move || (section.get() == s).then_some("page")
                     on:click=move |_| section.set(s)>
                     {section_icon(s)}
-                    <span>{*label}</span>
+                    <span>{tab_label(s)}</span>
                 </button>
             }
         })
         .collect_view();
-    view! { <nav class="wsbar" aria-label="Espaces de travail">{tabs}</nav> }
+    view! { <nav class="wsbar" aria-label=tr("Espaces de travail")>{tabs}</nav> }
 }
 
 fn status_bar(
