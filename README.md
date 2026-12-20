@@ -438,8 +438,7 @@ and help you write an explicit rule, but nothing silently adjusts a calculated l
 <details>
 <summary><b>Mac or Linux?</b></summary>
 <br>
-Windows first. macOS is planned but not supported today. Continuous integration (CI) has NOT run while GitHub billing is unresolved. The automated tests and the cloud checks run on Linux, but the latest stages have not been run on Windows yet,
-so we don't claim Windows support for them, and we don't claim Mac support at all.
+Windows first. Windows is tested on a real PC (main @ 0492f6c: 380 workspace and 210 UI tests pass; installers built and the app run on synthetic data). There is no paid CI: GitHub-hosted runs are off (manual trigger only). macOS is planned but NOT RUN and not supported today. The free way to check it is by hand on a Mac you own: install Rust, Trunk and `wasm-bindgen-cli 0.2.129`, run `cargo test --workspace --locked`, then `cargo tauri build` (the `.app`/`.dmg` config is in `tauri.macos.conf.json`). Details: [docs/platforms.md](docs/platforms.md).
 </details>
 
 ## Credits and references
