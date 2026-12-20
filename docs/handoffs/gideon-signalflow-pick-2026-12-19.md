@@ -1,0 +1,2 @@
+# Handoff: signal flow cable pick list — 2026-12-19
+In the "Flux de signal" card the link's cable field is now a drop-down of the project's cables (from the core's takeoff status groups, which hold every cable once), minus cables that already have a link. Test id `sf-link-cable` kept (input became a select). Checks: clippy `-D warnings` and the tauri-feature check pass. NOT RUN: desktop-ui tests, real window.
