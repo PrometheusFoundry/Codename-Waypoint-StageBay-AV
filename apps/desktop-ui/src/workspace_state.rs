@@ -142,6 +142,8 @@ pub struct Workspace {
     pub tab: RwSignal<crate::inspector::InspectorTab>,
     pub drawer: RwSignal<bool>,
     pub dock_height: RwSignal<f64>,
+    /// Table shown in the bottom panel of the drawing workspace.
+    pub bottom_tab: RwSignal<crate::schedule_tabs::BottomTab>,
     /// Sidebar and details widths in px (drag handles; display only).
     pub sidebar_width: RwSignal<f64>,
     pub context_width: RwSignal<f64>,
@@ -200,6 +202,7 @@ impl Workspace {
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
             drawer: RwSignal::new(true),
             dock_height: RwSignal::new(180.0),
+            bottom_tab: RwSignal::new(crate::schedule_tabs::BottomTab::default()),
             sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
             context_width: RwSignal::new(crate::pane_resize::CONTEXT_DEFAULT),
             search: RwSignal::new(String::new()),

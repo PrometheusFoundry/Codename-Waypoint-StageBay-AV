@@ -1046,3 +1046,31 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .cw-tab { min-height: 0; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-2); padding: 0 var(--s3); }
 .cw-tab[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .cw-tab:disabled { cursor: default; opacity: 1; }
+
+/* Explorer tree (details/summary) and the bottom panel tab strip. */
+.tree-node > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 24px; padding: 0 var(--s2); cursor: pointer; color: var(--text-2); font-size: var(--fs-sec, 11px); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; list-style: none; border-radius: var(--r1); }
+.tree-node > summary::-webkit-details-marker { display: none; }
+.tree-node > summary::before { content: "\25B8"; margin-right: var(--s1); }
+.tree-node[open] > summary::before { content: "\25BE"; }
+.tree-node > summary:hover { background: var(--bg-2); color: var(--text); }
+.tree-node .tree-node { margin-left: var(--s2); }
+.tree-node .tree-node > summary { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text); font-size: var(--fs-menu, 12px); }
+.tk-tabs { display: flex; gap: 2px; padding: 0 var(--s3); border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.tk-tabs button { min-height: 0; height: 26px; padding: 0 var(--s3); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-2); font-size: var(--fs-menu, 12px); transition: none; }
+.tk-tabs button:hover { color: var(--text); }
+.tk-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tk-empty { padding: var(--s3); }
+
+/* Explorer tree (details/summary) and the bottom panel tab strip. */
+.tree-node > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 24px; padding: 0 var(--s2); cursor: pointer; color: var(--text-2); font-size: var(--fs-sec, 11px); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; list-style: none; border-radius: var(--r1); }
+.tree-node > summary::-webkit-details-marker { display: none; }
+.tree-node > summary::before { content: "\25B8"; margin-right: var(--s1); }
+.tree-node[open] > summary::before { content: "\25BE"; }
+.tree-node > summary:hover { background: var(--bg-2); color: var(--text); }
+.tree-node .tree-node { margin-left: var(--s2); }
+.tree-node .tree-node > summary { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text); font-size: var(--fs-menu, 12px); }
+.tk-tabs { display: flex; gap: 2px; padding: 0 var(--s3); border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.tk-tabs button { min-height: 0; height: 26px; padding: 0 var(--s3); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-2); font-size: var(--fs-menu, 12px); transition: none; }
+.tk-tabs button:hover { color: var(--text); }
+.tk-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tk-empty { padding: var(--s3); }
