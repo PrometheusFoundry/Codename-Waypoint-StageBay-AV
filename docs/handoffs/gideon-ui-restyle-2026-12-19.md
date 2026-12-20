@@ -1,0 +1,5 @@
+# Handoff: ledwalltool-style restyle — 2026-12-19
+One visual pass, mostly one marked CSS block at the end of `apps/desktop-ui/style.css` ("Restyle 2026-12-19"): neutral graphite palette with a system-blue accent, a centred segmented workspace switcher in the top bar (the existing `top-tabs`), a source-list sidebar (compact rows, accent-filled selection, small section headers), grouped inspector cards with label/value rows, quiet status bar. The extra tab bar added in stage 3 is removed because it duplicated the top-bar tabs and their test ids. No test id changed or added. Revert = delete the block.
+Checked in a browser: `trunk build` of the demo build served locally at 1440x900; before and after looked at. Screenshot: `docs/design/restyle-after-2026-12-19.jpg`.
+Checks: clippy `-D warnings` clean. NOT RUN: desktop-ui tests (rustc crashes on this PC; the PC session ran them on main), the real Tauri window, other sections (Takeoff page, Validation, Réglages) at this style, narrow widths below 1100 px.
+Next: real-window check through the PC session, then tune from Mubeen's screenshots.

@@ -199,32 +199,6 @@ fn section_icon(s: Section) -> AnyView {
     }
 }
 
-/// Workspace tabs above the content (layout idea from LED Wall Tool's
-/// workspace switcher). They set the same `Section` signal as the rail.
-fn workspace_tabs(section: RwSignal<Section>) -> impl IntoView {
-    let tabs = [
-        Section::Drawings,
-        Section::Takeoff,
-        Section::Library,
-        Section::Reports,
-        Section::Validation,
-    ]
-    .into_iter()
-    .map(|s| {
-        let label = SECTIONS
-            .iter()
-            .find(|(x, _)| *x == s)
-            .map_or("", |(_, l)| *l);
-        view! {
-            <button type="button" role="tab" data-testid=format!("tab-{s:?}").to_lowercase()
-                aria-selected=move || if section.get() == s { "true" } else { "false" }
-                on:click=move |_| section.set(s)>{label}</button>
-        }
-    })
-    .collect_view();
-    view! { <div class="ws-tabs" role="tablist" aria-label="Espaces de travail">{tabs}</div> }
-}
-
 /// Navigation list of the sidebar: icon and label per section, plus Aide as a
 /// disabled concept.
 fn nav(section: RwSignal<Section>) -> impl IntoView {
@@ -910,7 +884,6 @@ pub fn AppView(
     };
     let main = view! {
         <div class="main">
-            {workspace_tabs(section)}
             {error.map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
             <div class="cmd-strip" class:hidden=move || !matches!(section.get(), Section::Drawings | Section::Projects)>{toolbar}</div>
             // The drawing workspace stays mounted (hidden) while another
