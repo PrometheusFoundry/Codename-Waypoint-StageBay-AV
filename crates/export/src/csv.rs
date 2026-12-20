@@ -18,7 +18,13 @@ enum Cell<'a> {
 }
 
 fn guard(s: &str) -> String {
-    if matches!(s.chars().next(), Some('=' | '+' | '-' | '@' | '\t' | '\r')) {
+    // Leading blanks/NUL/newlines are skipped: spreadsheets still read the
+    // formula behind them.
+    if matches!(
+        s.trim_start_matches([' ', '\0', '\n']).chars().next(),
+        Some('=' | '+' | '-' | '@' | '\t' | '\r')
+    ) || s.starts_with(['\0', '\n'])
+    {
         format!("'{s}")
     } else {
         s.to_string()

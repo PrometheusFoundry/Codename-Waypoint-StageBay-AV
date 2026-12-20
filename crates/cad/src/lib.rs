@@ -198,7 +198,10 @@ pub fn drawing_as_dxf(bytes: &[u8]) -> Result<Vec<u8>, CadError> {
 /// Read a DXF (ASCII) from bytes. Model-space LINE, LWPOLYLINE and simple
 /// POLYLINE become paths; INSERTs become equipment; TEXT is kept for display.
 pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
-    let drawing = Drawing::load(&mut &bytes[..]).map_err(|e| CadError::Parse(e.to_string()))?;
+    // The third-party reader may panic on a damaged file: refuse it instead.
+    let drawing = std::panic::catch_unwind(|| Drawing::load(&mut &bytes[..]))
+        .map_err(|_| CadError::Parse("fichier DXF illisible ou endommagé".into()))?
+        .map_err(|e| CadError::Parse(e.to_string()))?;
     let version = drawing.header.version;
     let (insunits_raw, um) = if has_insunits(version) {
         let u = drawing.header.default_drawing_units;

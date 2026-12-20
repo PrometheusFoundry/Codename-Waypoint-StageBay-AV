@@ -79,7 +79,7 @@ impl InventoryState {
                 MAX_INVENTORY_BYTES / (1024 * 1024)
             )));
         }
-        let bytes = std::fs::read(path).map_err(|e| {
+        let bytes = crate::read_capped(path, MAX_INVENTORY_BYTES).map_err(|e| {
             AppError::Inventory(format!("lecture impossible : {shown} (détail : {e})"))
         })?;
         self.preview_bytes(&bytes)

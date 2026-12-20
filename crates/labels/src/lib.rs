@@ -190,7 +190,13 @@ pub fn first_page_usage(sheet: &LabelSheet, labels: u32, start_slot: u32) -> (u3
 
 fn guard(s: &str) -> String {
     // Same formula-injection guard as cablepath-export's CSV.
-    if matches!(s.chars().next(), Some('=' | '+' | '-' | '@' | '\t' | '\r')) {
+    // Leading blanks/NUL/newlines are skipped: spreadsheets still read the
+    // formula behind them.
+    if matches!(
+        s.trim_start_matches([' ', '\0', '\n']).chars().next(),
+        Some('=' | '+' | '-' | '@' | '\t' | '\r')
+    ) || s.starts_with(['\0', '\n'])
+    {
         format!("'{s}")
     } else {
         s.to_string()
