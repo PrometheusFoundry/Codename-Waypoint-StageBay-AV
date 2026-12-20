@@ -12,10 +12,11 @@ docs/research/
   README.md                    this file: conventions and status
   software-audits/<app>.md     one audit report per application
   feature-matrix/<app>.csv     one CSV per application, section 26.5 columns
-  feature-matrix.xlsx          built from the CSVs by the assembly step (not yet present)
-  architecture-analysis.md     assembly step (not yet present)
-  integration-strategy.md      assembly step (not yet present)
-  development-roadmap.md       assembly step (not yet present)
+  feature-matrix.xlsx          built from the CSVs by scripts/build-research-workbook.py (master, one sheet per app, summary, licensing)
+  licensing-questions.csv      open licensing questions, also a sheet in the workbook
+  architecture-analysis.md     existing state, shared services, expanded architecture
+  integration-strategy.md      A/B/C classification, protocol and API assessment, file formats, licences, improvement opportunities
+  development-roadmap.md       phases, testing and verification strategy
 ```
 
 Each thread adds only its own `software-audits/` and `feature-matrix/` files. The assembly step builds the workbook from the CSVs, so no two pull requests touch the same file.
@@ -52,16 +53,14 @@ Where a StageBay status comes from `docs/roadmap/master-spec-2026-12-20.md` or a
 - No proprietary file format is claimed to be supported or compatible. Similar names are never assumed compatible.
 - Licensing is recorded per application. Where a licence or terms page was not read, the audit says so.
 
-## Applications and owners
+## Applications and audits
 
-| Application | Audit | Owner thread | State |
-|---|---|---|---|
-| DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Waypoint | `software-audits/` and `feature-matrix/` | assembly (this thread) | PR 1 |
-| QLab, Resolume Arena, PlaybackPro, MadMapper, Ableton Live, Flashback Player | same | research group B | separate PR |
-| Mixing Station, TouchDesigner, Companion, OBS Studio, Dante Controller, LED Wall Tool | same | research group C | separate PR |
+All 17 audits and CSVs are on main: DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Waypoint (assembly thread); QLab, Resolume Arena, PlaybackPro, MadMapper, Ableton Live, Flashback Player (group B); Mixing Station, TouchDesigner, Companion, OBS Studio, Dante Controller, LED Wall Tool (group C). The LED Wall Tool and Flashback Player audits link to the parity matrices kept by their own threads.
 
-The LED Wall Tool and Flashback Player audits link to the parity matrices kept by the ledwalltool and Flashback and Media Server threads. They are not duplicated here.
+## Rebuilding the workbook
 
-## Not done yet
+`python3 scripts/build-research-workbook.py` reads `feature-matrix/*.csv` and `licensing-questions.csv` and writes `feature-matrix.xlsx`. It needs `openpyxl` (MIT, developer tool only, no network, not shipped with the app). Edit the CSVs, never the workbook. `.gitignore` excludes `*.xlsx` to keep client files out, with one exception for this research workbook.
 
-The assembly deliverables (workbook, architecture analysis, integration strategy, roadmap) wait for the other two groups' pull requests. Section 26.9 says development must not start before Mubeen has reviewed the findings.
+## Next
+
+Section 26.9 says development does not start until Mubeen has reviewed the findings and the architecture. See `development-roadmap.md` for decisions needed and hands-on sessions that are NOT RUN.
