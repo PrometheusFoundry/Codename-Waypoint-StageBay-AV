@@ -101,6 +101,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Library => tr("Biblioth\u{e8}que"),
         Section::Reports => tr("Rapports"),
         Section::Validation => tr("Validation"),
+        Section::Cues => tr("Cues"),
         Section::Live => tr("En direct"),
         Section::Settings => tr("R\u{e9}glages"),
         Section::SystemDesign => tr("Conception du syst\u{e8}me"),
@@ -942,6 +943,7 @@ pub fn AppView(
                 None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
             }
         }
+        Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::VideoLed | Section::MediaServer | Section::Audio | Section::Network | Section::Documentation => {

@@ -6,6 +6,7 @@ description = "Serde DTO mirror of the domain CalculationResult for the desktop 
 publish = false
 
 [dependencies]
+cablepath-showctl = { path = "../showctl" }
 cablepath-domain = { path = "../domain" }
 cablepath-inventory = { path = "../inventory" }
 serde = { version = "1.0.229", features = ["derive"] }

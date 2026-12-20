@@ -6,6 +6,7 @@ pub mod backups_ui;
 pub mod canvas;
 pub mod components;
 pub mod concept_ui;
+pub mod cue_ui;
 pub mod details;
 pub mod findings;
 pub mod format;

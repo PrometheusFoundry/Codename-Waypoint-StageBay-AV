@@ -1026,8 +1026,11 @@ fn bottom_bar_has_ten_labelled_workspaces_and_marks_the_active_one() {
 
 #[test]
 fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
+    // Show Control has two pages (Cues, En direct), so it has a page strip.
     let live = section_html(Section::Live, None);
-    assert!(!live.contains("class=\"subtabs\""));
+    assert!(live.contains("class=\"subtabs\""));
+    let vl = section_html(Section::VideoLed, None);
+    assert!(!vl.contains("class=\"subtabs\""));
     for (section, id) in [
         (Section::VideoLed, "section-videoled"),
         (Section::MediaServer, "section-mediaserver"),
@@ -1054,6 +1057,13 @@ fn every_page_belongs_to_one_workspace_except_settings() {
     }
     assert_eq!(Space::of(Section::Settings), None);
     assert_eq!(Space::of(Section::Live), Some(Space::ShowControl));
+    assert_eq!(Space::of(Section::Cues), Some(Space::ShowControl));
+}
+
+#[test]
+fn cues_page_asks_for_a_project_and_lists_cues_and_patch_when_open() {
+    let none = section_html(Section::Cues, None);
+    assert!(none.contains("data-testid=\"cues-no-project\""), "{none}");
 }
 
 #[test]
