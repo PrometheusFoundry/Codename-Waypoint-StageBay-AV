@@ -14,6 +14,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("R\u{e9}tablir (\u{e0} venir)", "Redo (coming)"),
     ("Affichage", "View"),
+    ("Vue", "View"),
+    ("Ouvrir", "Open"),
     ("Dispositions", "Layouts"),
     ("Nom de la disposition", "Layout name"),
     ("Supprimer la disposition", "Delete layout"),
@@ -101,6 +103,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Effets", "Effects"),
     ("M\u{e9}dias", "Media"),
     ("Calques", "Layers"),
+    (
+        "Le dernier projet n'a pas pu \u{ea}tre rouvert",
+        "The last project could not be reopened",
+    ),
     ("Mappage", "Mapping"),
     ("Console", "Console"),
     ("Connexion \u{e0} la console", "Console connection"),
@@ -834,6 +840,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     (
         "Chemin absolu du fichier .dxf ou .dwg",
         "Absolute path of the .dxf or .dwg file",
+    ),
+    (
+        "Lecture du dessin\u{2026} un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire.",
+        "Reading the drawing\u{2026} a large DWG can take a minute and several GB of memory.",
     ),
     ("Ouvrir le DXF", "Open the DXF"),
     ("Plan de d\u{e9}mo", "Demo drawing"),

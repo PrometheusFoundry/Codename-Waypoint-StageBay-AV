@@ -1082,7 +1082,7 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .menu-title { min-height: 0; padding: 0 var(--s3); background: transparent; border: 0; border-radius: 0; color: var(--text-2); font-size: inherit; transition: none; }
 .menu-title:hover, .menu-title[aria-expanded="true"] { background: var(--bg-2); color: var(--text); }
 .menu-drop { position: absolute; top: 100%; left: 0; z-index: 2; min-width: 14rem; padding: 4px; display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r1); box-shadow: 0 6px 16px rgb(0 0 0 / 0.45); }
-.menu-item { display: block; width: 100%; min-height: 0; height: 26px; padding: 0 var(--s3); text-align: left; background: transparent; border: 0; border-radius: var(--r1); color: var(--text); font-size: inherit; transition: none; }
+.menu-item { display: block; flex: none; width: 100%; min-height: 0; height: 26px; padding: 0 var(--s3); text-align: left; background: transparent; border: 0; border-radius: var(--r1); color: var(--text); font-size: inherit; transition: none; }
 .menu-item:hover, .menu-item:focus-visible { background: var(--accent-fill); }
 .menu-row { display: flex; align-items: center; gap: 4px; }
 .menu-row .menu-item { flex: 1; }
@@ -1094,7 +1094,7 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .menu-note.err { color: var(--danger, #e5484d); }
 .menu-item:disabled { color: var(--text-2); opacity: 0.55; cursor: default; background: transparent; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 0; }
-.menu > * { position: relative; z-index: 1; }
+.menu > .menu-title { position: relative; z-index: 1; }
 .menu .menu-drop { z-index: 2; }
 .integrations { display: inline-flex; gap: var(--s1); flex: none; }
 @media (max-width: 1500px) { .integrations { display: none; } }
