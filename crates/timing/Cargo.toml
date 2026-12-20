@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-timing"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline run of show: cue durations in order, start and end times, time left"
+publish = false
+
+[dependencies]
