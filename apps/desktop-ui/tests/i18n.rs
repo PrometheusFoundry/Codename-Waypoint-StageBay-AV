@@ -147,3 +147,21 @@ fn the_language_card_names_both_languages_and_follows_the_choice() {
     assert!(en.contains("Interface language."), "{en}");
     i18n::set(Lang::Fr);
 }
+
+#[test]
+fn the_typography_card_offers_three_sizes_and_follows_the_choice() {
+    use cablepath_desktop_ui::typography::{self, TextSize, TypographyCard};
+    use leptos::prelude::*;
+    let html = view! { <TypographyCard /> }.to_html();
+    for code in ["text-compact", "text-standard", "text-large"] {
+        assert!(html.contains(&format!("data-testid=\"{code}\"")), "{html}");
+    }
+    assert!(
+        html.contains("12 px") && html.contains("13 px") && html.contains("11 px"),
+        "{html}"
+    );
+    assert_eq!(typography::current(), TextSize::Standard);
+    typography::set(TextSize::Large);
+    assert_eq!(typography::signal().get_untracked().code(), "large");
+    typography::set(TextSize::Standard);
+}

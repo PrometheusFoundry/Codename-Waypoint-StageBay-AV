@@ -4,6 +4,18 @@
 
 pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
+    ("Typographie", "Typography"),
+    ("Compact", "Compact"),
+    ("Standard", "Standard"),
+    ("Grand", "Large"),
+    ("Menus", "Menus"),
+    ("Titres de panneau", "Panel titles"),
+    ("Tableaux", "Tables"),
+    ("Texte secondaire", "Secondary text"),
+    (
+        "Taille du texte de l'interface. Les quatre r\u{f4}les changent ensemble ; le choix n'est pas encore enregistr\u{e9} et revient \u{e0} Standard au red\u{e9}marrage.",
+        "Interface text size. The four roles change together; the choice is not saved yet and returns to Standard on restart.",
+    ),
     (
         "Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les nombres, les identifiants et les longueurs ne changent jamais.",
         "Interface language. Saved on this computer; French is the default. Numbers, identifiers and lengths never change.",
