@@ -148,9 +148,9 @@ pub fn RouteList(
             let haystack = format!("{} {}", e.route_id, e.label).to_lowercase();
             let ok = shows_resolved(&e.result);
             let (dot, badge) = if let Some(state) = untraced_state(&e) {
-                ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state}</span> }.into_any())
+                ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state_label(state)}</span> }.into_any())
             } else if ok {
-                ("dot ok", view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any())
+                ("dot ok", view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any())
             } else {
                 ("dot bad", unresolved_badge().into_any())
             };
@@ -177,8 +177,8 @@ pub fn RouteList(
         })
         .collect_view();
     view! {
-        <nav aria-label="C\u{e2}bles" class="pane-section">
-            <h2 class="pane-title">"C\u{e2}bles du projet" <span class="muted">{count}</span></h2>
+        <nav aria-label=tr("C\u{e2}bles") class="pane-section">
+            <h2 class="pane-title">{tr("C\u{e2}bles du projet")}" "<span class="muted">{count}</span></h2>
             <ul class="route-list">{items}</ul>
         </nav>
     }
