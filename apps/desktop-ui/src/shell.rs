@@ -5,7 +5,7 @@ use crate::format::UnitMode;
 use crate::i18n::tr;
 use crate::icons;
 use crate::sections::*;
-use crate::workspace_state::{Section, Selection, Tool, Workspace};
+use crate::workspace_state::{Section, Selection, Space, Tool, Workspace};
 use cablepath_app_dto::TakeoffSummaryDto;
 use leptos::prelude::*;
 
@@ -91,18 +91,6 @@ fn is_drawing_name(name: &str) -> bool {
     n.ends_with(".dxf") || n.ends_with(".dwg")
 }
 
-const TABS: [Section; 9] = [
-    Section::Dashboard,
-    Section::Projects,
-    Section::Drawings,
-    Section::Takeoff,
-    Section::Library,
-    Section::Reports,
-    Section::Validation,
-    Section::Live,
-    Section::Settings,
-];
-
 /// Workspace bar label, translated when drawn.
 fn tab_label(s: Section) -> &'static str {
     match s {
@@ -115,6 +103,43 @@ fn tab_label(s: Section) -> &'static str {
         Section::Validation => tr("Validation"),
         Section::Live => tr("En direct"),
         Section::Settings => tr("R\u{e9}glages"),
+        Section::SystemDesign => tr("Conception du syst\u{e8}me"),
+        Section::VideoLed => tr("Vid\u{e9}o et LED"),
+        Section::MediaServer => tr("Serveur m\u{e9}dia"),
+        Section::Audio => tr("Audio"),
+        Section::Network => tr("R\u{e9}seau"),
+        Section::Documentation => tr("Documentation"),
+    }
+}
+
+/// Bottom bar label of a workspace.
+fn space_label(s: Space) -> &'static str {
+    match s {
+        Space::Project => tr("Projet"),
+        Space::SystemDesign => tr("Conception"),
+        Space::CablePath => tr("Cable Path"),
+        Space::VideoLed => tr("Vid\u{e9}o et LED"),
+        Space::MediaServer => tr("Serveur m\u{e9}dia"),
+        Space::Audio => tr("Audio"),
+        Space::ShowControl => tr("Conduite"),
+        Space::Network => tr("R\u{e9}seau"),
+        Space::Documentation => tr("Documentation"),
+        Space::Deliver => tr("Livraison"),
+    }
+}
+
+fn space_icon(s: Space) -> AnyView {
+    match s {
+        Space::Project => icons::folder().into_any(),
+        Space::SystemDesign => icons::route().into_any(),
+        Space::CablePath => icons::map().into_any(),
+        Space::VideoLed => icons::layers().into_any(),
+        Space::MediaServer => icons::panel_left().into_any(),
+        Space::Audio => icons::sliders().into_any(),
+        Space::ShowControl => icons::clock().into_any(),
+        Space::Network => icons::cable().into_any(),
+        Space::Documentation => icons::report().into_any(),
+        Space::Deliver => icons::download().into_any(),
     }
 }
 
@@ -173,6 +198,9 @@ fn top_bar(
                 }
             })}
             <span class="chip warn" title=tr("Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5")>{tr("Brouillon \u{b7} non fig\u{e9}")}</span>
+            <button type="button" class="chip gear" data-testid="open-settings" aria-label=tr("R\u{e9}glages") title=tr("R\u{e9}glages")
+                aria-current=move || (section.get() == Section::Settings).then_some("page")
+                on:click=move |_| section.set(Section::Settings)>{icons::sliders()}</button>
             <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("{} {v}", tr("Moteur")))}</span>
         </header>
     }
@@ -181,20 +209,6 @@ fn top_bar(
 /// The bilingual sample-data warning, always readable in full (title, label).
 const SYNTHETIC_FULL: &str =
     "SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES";
-
-fn section_icon(s: Section) -> AnyView {
-    match s {
-        Section::Dashboard => icons::dashboard().into_any(),
-        Section::Projects => icons::folder().into_any(),
-        Section::Drawings => icons::map().into_any(),
-        Section::Takeoff => icons::table().into_any(),
-        Section::Library => icons::cable().into_any(),
-        Section::Reports => icons::report().into_any(),
-        Section::Validation => icons::check_circle().into_any(),
-        Section::Live => icons::clock().into_any(),
-        Section::Settings => icons::sliders().into_any(),
-    }
-}
 
 /// Navigation list of the sidebar: icon and label per section, plus Aide as a
 /// disabled concept.
@@ -336,21 +350,55 @@ fn sidebar(
 /// Bottom workspace bar (after a video editor's page bar): one button per
 /// workspace, icon over label. Same `tab-*` test ids as the former top tabs.
 fn workspace_bar(section: RwSignal<Section>) -> impl IntoView {
-    let tabs = TABS
-        .iter()
-        .map(|s| {
-            let s = *s;
+    // Last page shown in each workspace, so coming back lands where you were.
+    let last = StoredValue::new(Space::ALL.map(|s| s.sections()[0]));
+    let tabs = Space::ALL
+        .into_iter()
+        .enumerate()
+        .map(|(at, s)| {
             view! {
                 <button type="button" data-testid=format!("tab-{s:?}").to_lowercase()
-                    aria-current=move || (section.get() == s).then_some("page")
-                    on:click=move |_| section.set(s)>
-                    {section_icon(s)}
-                    <span>{tab_label(s)}</span>
+                    aria-current=move || (Space::of(section.get()) == Some(s)).then_some("page")
+                    on:click=move |_| {
+                        // Remember the page being left, then open the last one used here.
+                        let cur = section.get_untracked();
+                        if let Some(from) = Space::of(cur).and_then(|sp| Space::ALL.iter().position(|x| *x == sp)) {
+                            last.update_value(|l| l[from] = cur);
+                        }
+                        section.set(last.with_value(|l| l[at]));
+                    }>
+                    {space_icon(s)}
+                    <span>{space_label(s)}</span>
                 </button>
             }
         })
         .collect_view();
     view! { <nav class="wsbar" aria-label=tr("Espaces de travail")>{tabs}</nav> }
+}
+
+/// Pages of the current workspace, when it has more than one.
+fn sub_tabs(section: RwSignal<Section>) -> impl IntoView {
+    move || {
+        let sp = Space::of(section.get())?;
+        let list = sp.sections();
+        if list.len() < 2 {
+            return None;
+        }
+        let items = list
+            .iter()
+            .map(|s| {
+                let s = *s;
+                view! {
+                    <button type="button" data-testid=format!("subtab-{s:?}").to_lowercase()
+                        aria-current=move || (section.get() == s).then_some("page")
+                        on:click=move |_| section.set(s)>{tab_label(s)}</button>
+                }
+            })
+            .collect_view();
+        Some(
+            view! { <nav class="subtabs" aria-label=tr("Pages de l'espace de travail")>{items}</nav> },
+        )
+    }
 }
 
 fn status_bar(
@@ -893,12 +941,17 @@ pub fn AppView(
             }
         }
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::VideoLed | Section::MediaServer | Section::Audio | Section::Network | Section::Documentation => {
+            view! { <crate::concept_ui::ConceptWorkspace section=section.get() /> }.into_any()
+        }
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl keys=Some(ws) /> }.into_any(),
     }
     };
     let main = view! {
         <div class="main">
             {error.map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
+            {sub_tabs(section)}
             <div class="cmd-strip" class:hidden=move || !matches!(section.get(), Section::Drawings | Section::Projects)>{toolbar}</div>
             // The drawing workspace stays mounted (hidden) while another
             // section shows, so the canvas and its state are not rebuilt.

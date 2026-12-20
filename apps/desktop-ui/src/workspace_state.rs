@@ -42,6 +42,68 @@ pub enum Section {
     /// Live Mode: clock and cue countdown for the show.
     Live,
     Settings,
+    /// Workspaces of the master UI prompt (System Design has the signal-flow
+    /// editor; the others are labelled concept layouts).
+    SystemDesign,
+    VideoLed,
+    MediaServer,
+    Audio,
+    Network,
+    Documentation,
+}
+
+/// The ten workspaces of the bottom bar (master UI prompt, section 4). Each
+/// groups the pages that belong to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Space {
+    Project,
+    SystemDesign,
+    CablePath,
+    VideoLed,
+    MediaServer,
+    Audio,
+    ShowControl,
+    Network,
+    Documentation,
+    Deliver,
+}
+
+impl Space {
+    pub const ALL: [Space; 10] = [
+        Space::Project,
+        Space::SystemDesign,
+        Space::CablePath,
+        Space::VideoLed,
+        Space::MediaServer,
+        Space::Audio,
+        Space::ShowControl,
+        Space::Network,
+        Space::Documentation,
+        Space::Deliver,
+    ];
+
+    /// Pages of the workspace, first one shown when it is chosen.
+    pub fn sections(self) -> &'static [Section] {
+        match self {
+            Space::Project => &[Section::Dashboard, Section::Projects, Section::Validation],
+            Space::SystemDesign => &[Section::SystemDesign],
+            Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
+            Space::VideoLed => &[Section::VideoLed],
+            Space::MediaServer => &[Section::MediaServer],
+            Space::Audio => &[Section::Audio],
+            Space::ShowControl => &[Section::Live],
+            Space::Network => &[Section::Network],
+            Space::Documentation => &[Section::Documentation],
+            Space::Deliver => &[Section::Reports],
+        }
+    }
+
+    /// The workspace a page belongs to. Settings belongs to none (gear button).
+    pub fn of(section: Section) -> Option<Space> {
+        Space::ALL
+            .into_iter()
+            .find(|s| s.sections().contains(&section))
+    }
 }
 
 /// Row filter of the takeoff panel (display only).
