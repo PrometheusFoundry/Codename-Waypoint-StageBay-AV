@@ -212,6 +212,7 @@ pub fn App() -> impl IntoView {
     let picks = RwSignal::new(Vec::<String>::new());
     let ws = Workspace::new();
     crate::shortcuts_ui::load(ws);
+    crate::layout_prefs::install(ws);
     let section = RwSignal::new(Section::default());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -1098,6 +1099,7 @@ pub fn App() -> impl IntoView {
         signal_error,
         show,
         show_error,
+        show_start: RwSignal::new("09:00".to_string()),
         on_set_show: Callback::new(move |s: cablepath_app_dto::ShowDto| {
             invoke_ws(
                 "ws_set_show",

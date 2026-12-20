@@ -407,6 +407,7 @@ pub fn SettingsSection(
                 <UnitControl units=units />
             </section>
             <crate::language_ui::LanguageCard />
+            <crate::typography::TypographyCard />
             {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) saved=project.is_some() /> })}
             {project.map(|ctl| view! { <crate::project_ui::MeasurementCard ctl=ctl /> })}
             {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}

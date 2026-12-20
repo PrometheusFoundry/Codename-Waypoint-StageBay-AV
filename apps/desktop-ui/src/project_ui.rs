@@ -47,6 +47,8 @@ pub struct ProjectCtl {
     pub signal_error: RwSignal<Option<String>>,
     /// Run of show as saved, its last refusal, and the save of the whole list.
     pub show: RwSignal<cablepath_app_dto::ShowDto>,
+    /// Start time (HH:MM) of the run of show, shared by Conduite and Live Mode.
+    pub show_start: RwSignal<String>,
     pub show_error: RwSignal<Option<String>>,
     pub on_set_show: Callback<cablepath_app_dto::ShowDto>,
     /// Saves the whole flow (all or nothing).
@@ -149,6 +151,7 @@ impl ProjectCtl {
             signal_flow: RwSignal::new(Default::default()),
             signal_error: RwSignal::new(None),
             show: RwSignal::new(Default::default()),
+            show_start: RwSignal::new("09:00".to_string()),
             show_error: RwSignal::new(None),
             on_set_show: Callback::new(|_: cablepath_app_dto::ShowDto| {}),
             on_set_signal_flow: Callback::new(|_: cablepath_app_dto::SignalFlowDto| {}),

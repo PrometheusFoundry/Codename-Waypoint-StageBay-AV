@@ -988,17 +988,19 @@ fn plan_ipc_payloads_use_the_command_argument_names() {
 // ---- Waypoint shell and sections (append only) ----
 
 #[test]
-fn bottom_bar_has_eight_labelled_workspaces_and_marks_the_active_one() {
+fn bottom_bar_has_ten_labelled_workspaces_and_marks_the_active_one() {
     let html = section_html(Section::Drawings, None);
     for (id, label) in [
-        ("dashboard", "Accueil"),
-        ("projects", "Projet"),
-        ("drawings", "Plans"),
-        ("takeoff", "Takeoff c\u{e2}bles"),
-        ("library", "Biblioth\u{e8}que"),
-        ("reports", "Rapports"),
-        ("validation", "Validation"),
-        ("settings", "R\u{e9}glages"),
+        ("project", "Projet"),
+        ("systemdesign", "Conception"),
+        ("cablepath", "Cable Path"),
+        ("videoled", "Vid\u{e9}o et LED"),
+        ("mediaserver", "Serveur m\u{e9}dia"),
+        ("audio", "Audio"),
+        ("showcontrol", "Conduite"),
+        ("network", "R\u{e9}seau"),
+        ("documentation", "Documentation"),
+        ("deliver", "Livraison"),
     ] {
         let at = html.find(&format!("data-testid=\"tab-{id}\"")).expect(id);
         assert!(
@@ -1006,19 +1008,52 @@ fn bottom_bar_has_eight_labelled_workspaces_and_marks_the_active_one() {
             "{label}"
         );
     }
-    // The workspace bar is the one place sections are chosen: one current
-    // item, Plans. The sidebar no longer repeats the sections.
+    // The bar is the one place workspaces are chosen: one current item, and
+    // the pages of Cable Path show as a strip inside it.
     assert!(html.contains("class=\"wsbar\""));
-    assert!(!html.contains("data-testid=\"rail-drawings\""));
-    let current: Vec<&str> = html
-        .match_indices("aria-current=\"page\"")
-        .map(|(at, _)| &html[html[..at].rfind("<button").unwrap()..at])
-        .collect();
-    assert_eq!(current.len(), 1, "{current:?}");
-    assert!(
-        current[0].contains("data-testid=\"tab-drawings\""),
-        "{current:?}"
-    );
+    let bar = &html[html.find("class=\"wsbar\"").unwrap()..];
+    let bar = &bar[..bar.find("</nav>").unwrap()];
+    assert_eq!(bar.matches("aria-current=\"page\"").count(), 1, "{bar}");
+    assert!(bar[..bar.find("aria-current=\"page\"").unwrap()].contains("tab-cablepath"));
+    for page in ["drawings", "takeoff", "library"] {
+        assert!(
+            html.contains(&format!("data-testid=\"subtab-{page}\"")),
+            "{page}"
+        );
+    }
+    assert!(html.contains("data-testid=\"open-settings\""));
+}
+
+#[test]
+fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
+    let live = section_html(Section::Live, None);
+    assert!(!live.contains("class=\"subtabs\""));
+    for (section, id) in [
+        (Section::VideoLed, "section-videoled"),
+        (Section::MediaServer, "section-mediaserver"),
+        (Section::Audio, "section-audio"),
+        (Section::Network, "section-network"),
+        (Section::Documentation, "section-documentation"),
+    ] {
+        let html = section_html(section, None);
+        assert!(html.contains(&format!("data-testid=\"{id}\"")), "{id}");
+        assert!(html.contains("Concept \u{b7} non construit"), "{id}");
+        assert!(html.contains("\u{e0} venir"), "{id}");
+    }
+    let sd = section_html(Section::SystemDesign, None);
+    assert!(sd.contains("data-testid=\"sd-no-project\""), "{sd}");
+}
+
+#[test]
+fn every_page_belongs_to_one_workspace_except_settings() {
+    use cablepath_desktop_ui::workspace_state::Space;
+    for s in Space::ALL {
+        for page in s.sections() {
+            assert_eq!(Space::of(*page), Some(s), "{page:?}");
+        }
+    }
+    assert_eq!(Space::of(Section::Settings), None);
+    assert_eq!(Space::of(Section::Live), Some(Space::ShowControl));
 }
 
 #[test]
@@ -1379,18 +1414,15 @@ fn sidebar_project_card_shows_core_counts_and_quick_actions_are_honest() {
         let at = html.find(&format!("data-testid=\"{id}\"")).expect(id);
         assert!(tag_at(&html, at).contains("disabled"), "{id}");
     }
-    // Help is a disabled concept; the tabs name the five sections.
+    // Help is a disabled concept; the bar names the workspaces, the page
+    // strip the pages of Cable Path, and the gear opens Settings.
     let at = html.find("data-testid=\"rail-help\"").unwrap();
     assert!(tag_at(&html, at).contains("disabled"));
-    for tab in [
-        "Projet",
-        "Plans",
-        "Takeoff c\u{e2}bles",
-        "Rapports",
-        "R\u{e9}glages",
-    ] {
+    for tab in ["Projet", "Cable Path", "Livraison"] {
         assert!(html.contains(&format!("<span>{tab}</span>")), "{tab}");
     }
+    assert!(html.contains(">Takeoff c\u{e2}bles<"));
+    assert!(html.contains("data-testid=\"open-settings\""));
     assert!(html.contains("data-testid=\"project-select\""));
 }
 
@@ -2057,4 +2089,12 @@ fn route_details_list_the_linked_lines_and_offer_the_others() {
     assert!(html.contains("SPK-R \u{b7} ligne 4 (valeurs d'origine)"));
     // No sheet applied: no links block.
     assert!(!details_with(entry(resolved()), None).contains("rd-links"));
+}
+
+#[test]
+fn live_mode_without_a_project_says_so_and_never_invents_a_clock() {
+    let html = section_html(Section::Live, None);
+    assert!(html.contains("data-testid=\"section-live\""), "{html}");
+    assert!(html.contains("data-testid=\"live-no-project\""), "{html}");
+    assert!(!html.contains("data-testid=\"live-clock\""), "{html}");
 }

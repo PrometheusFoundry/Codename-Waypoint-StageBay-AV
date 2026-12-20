@@ -935,7 +935,7 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
   font-size: 12px;
 }
 .cc {
-  grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) 52px 24px;
+  grid-template-columns: var(--sb-w, 232px) minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) 52px 24px;
   grid-template-areas: "side top" "side main" "wsbar wsbar" "status status";
 }
 .cc.sb-collapsed { grid-template-columns: 52px minmax(0, 1fr); }
@@ -963,7 +963,7 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
    panes (plan, details, takeoff, export) on a darker ground, each with a
    compact title bar. Deleting this block restores the flat layout.
    =================================================================== */
-.ws { gap: 6px; padding: 6px; background: var(--bg-0); grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 44px minmax(0, 1fr) auto; }
+.ws { gap: 6px; padding: 6px; background: var(--bg-0); grid-template-columns: minmax(0, 1fr) var(--ctx-w, 300px); grid-template-rows: 44px minmax(0, 1fr) auto; }
 .ribbon, .ws-centre, .context, .takeoff, .export-card {
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg-1); overflow: hidden;
 }
@@ -977,3 +977,72 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .pane-head .muted { margin-left: auto; font-size: 11px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx-body { padding: var(--s2); gap: var(--s2); }
 .plan-view { border-radius: 0; }
+
+/* ===================================================================
+   Typography 2026-12-20: four size roles as tokens, scaled together by the
+   text-size choice (Réglages > Typographie, data-text on .cc). Roles per the
+   Resolve-style brief: menus 12, panel titles 13, tables 12, secondary
+   10-11. Later rules win on purpose; deleting this block restores the
+   previous sizes.
+   =================================================================== */
+.cc { --type-scale: 1; --fs-menu: calc(12px * var(--type-scale)); --fs-title: calc(13px * var(--type-scale));
+  --fs-table: calc(12px * var(--type-scale)); --fs-sec: calc(11px * var(--type-scale)); --fs-micro: calc(10px * var(--type-scale));
+  font-size: var(--fs-menu); }
+.cc[data-text="compact"] { --type-scale: 0.9167; }
+.cc[data-text="large"] { --type-scale: 1.1667; }
+.top-tabs button, .sb-nav button, .tabs button, .btn, .project-toolbar button, .seg-control button, .linklike { font-size: var(--fs-menu); }
+.pane-head h2, .ctx-head h2 { font-size: var(--fs-title); text-transform: none; letter-spacing: 0.01em; }
+.card h3, .concept-block h3 { font-size: var(--fs-title); }
+.page-head h2 { font-size: calc(var(--fs-title) * 1.5); }
+.table, .table td, .route-list button { font-size: var(--fs-table); }
+.table th { font-size: var(--fs-sec); }
+.small, .hint, .legend-item, .chip, .eyebrow, .kpi-card .label, .pane-head .muted, .statusbar { font-size: var(--fs-sec); }
+.chip.mini, .crumb .eyebrow, .wsbar button { font-size: var(--fs-micro); }
+.type-scale { display: grid; gap: var(--s1); }
+.type-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--line); }
+.type-sample.role-12 { font-size: var(--fs-menu); }
+.type-sample.role-13 { font-size: var(--fs-title); font-weight: 600; }
+.type-sample.role-11 { font-size: var(--fs-sec); color: var(--text-2); }
+
+/* Drag handles between docked panes (sidebar, details). */
+.context { position: relative; }
+.pane-resize { position: absolute; top: 0; bottom: 0; width: 7px; z-index: var(--z-dock); cursor: ew-resize; touch-action: none; background: transparent; }
+.pane-resize.on-right { right: -4px; }
+.pane-resize.on-left { left: -4px; }
+.pane-resize:hover, .pane-resize.dragging, .pane-resize:focus-visible { background: var(--accent); outline: none; opacity: 0.8; }
+
+/* Live Mode: the sidebar folds away and the show takes the screen. */
+.cc.live { grid-template-columns: 0 minmax(0, 1fr); }
+.cc.live .sidebar { visibility: hidden; border: 0; }
+.live { align-items: center; text-align: center; gap: var(--s4); justify-content: flex-start; }
+.live .page-head { align-self: stretch; }
+.live-clock { font-size: 72px; font-weight: 600; letter-spacing: 0.02em; line-height: 1; }
+.live-current { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s4) var(--s5); min-width: min(36rem, 100%); background: var(--bg-1); border: 1px solid var(--accent); border-radius: var(--r2); }
+.live-current.idle { border-color: var(--line); }
+.live-name { font-size: 32px; font-weight: 600; }
+.live-count { font-size: 56px; color: var(--accent-2); line-height: 1; }
+.live-next { display: flex; gap: var(--s3); align-items: baseline; color: var(--text-2); font-size: 16px; }
+.live-next strong { color: var(--text); }
+.live-list { width: min(36rem, 100%); display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.live-row { display: flex; gap: var(--s4); padding: 6px var(--s3); border-radius: var(--r1); color: var(--text-2); }
+.live-row.now { background: var(--accent-soft); color: var(--text); box-shadow: inset 2px 0 0 var(--accent-2); }
+.live-row.done { opacity: 0.5; }
+
+/* Workspaces: page strip inside a workspace, gear, and the concept layouts. */
+.subtabs { flex: none; display: flex; gap: 2px; padding: 0 var(--s3); background: var(--bg-1); border-bottom: 1px solid var(--line); }
+.subtabs button { min-height: 0; height: 28px; padding: 0 var(--s3); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-2); font-size: var(--fs-menu, 12px); transition: none; }
+.subtabs button:hover { color: var(--text); }
+.subtabs button[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
+.chip.gear { height: 24px; padding: 0 6px; cursor: pointer; color: var(--text-2); background: transparent; border-color: var(--line); }
+.chip.gear[aria-current="page"], .chip.gear:hover { color: var(--text); border-color: var(--accent); }
+.concept-ws { flex: 1; min-height: 0; display: grid; gap: 6px; padding: 6px; background: var(--bg-0);
+  grid-template-columns: 240px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) 40px; }
+.cw-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-1); overflow: hidden; }
+.cw-list { padding: var(--s2); display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.cw-list li { display: flex; align-items: center; gap: var(--s2); padding: 5px var(--s2); border-radius: var(--r1); color: var(--text-2); }
+.cw-canvas { flex: 1; display: grid; place-items: center; padding: var(--s4); text-align: center; background: var(--bg-0); }
+.cw-bottom { grid-column: 1 / -1; display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-1); overflow: hidden; }
+.cw-tabs { display: flex; gap: 2px; padding: 0 var(--s2); }
+.cw-tab { min-height: 0; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-2); padding: 0 var(--s3); }
+.cw-tab[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.cw-tab:disabled { cursor: default; opacity: 1; }

@@ -39,7 +39,71 @@ pub enum Section {
     Reports,
     /// Project validation (spec §12).
     Validation,
+    /// Live Mode: clock and cue countdown for the show.
+    Live,
     Settings,
+    /// Workspaces of the master UI prompt (System Design has the signal-flow
+    /// editor; the others are labelled concept layouts).
+    SystemDesign,
+    VideoLed,
+    MediaServer,
+    Audio,
+    Network,
+    Documentation,
+}
+
+/// The ten workspaces of the bottom bar (master UI prompt, section 4). Each
+/// groups the pages that belong to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Space {
+    Project,
+    SystemDesign,
+    CablePath,
+    VideoLed,
+    MediaServer,
+    Audio,
+    ShowControl,
+    Network,
+    Documentation,
+    Deliver,
+}
+
+impl Space {
+    pub const ALL: [Space; 10] = [
+        Space::Project,
+        Space::SystemDesign,
+        Space::CablePath,
+        Space::VideoLed,
+        Space::MediaServer,
+        Space::Audio,
+        Space::ShowControl,
+        Space::Network,
+        Space::Documentation,
+        Space::Deliver,
+    ];
+
+    /// Pages of the workspace, first one shown when it is chosen.
+    pub fn sections(self) -> &'static [Section] {
+        match self {
+            Space::Project => &[Section::Dashboard, Section::Projects, Section::Validation],
+            Space::SystemDesign => &[Section::SystemDesign],
+            Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
+            Space::VideoLed => &[Section::VideoLed],
+            Space::MediaServer => &[Section::MediaServer],
+            Space::Audio => &[Section::Audio],
+            Space::ShowControl => &[Section::Live],
+            Space::Network => &[Section::Network],
+            Space::Documentation => &[Section::Documentation],
+            Space::Deliver => &[Section::Reports],
+        }
+    }
+
+    /// The workspace a page belongs to. Settings belongs to none (gear button).
+    pub fn of(section: Section) -> Option<Space> {
+        Space::ALL
+            .into_iter()
+            .find(|s| s.sections().contains(&section))
+    }
 }
 
 /// Row filter of the takeoff panel (display only).
@@ -78,6 +142,9 @@ pub struct Workspace {
     pub tab: RwSignal<crate::inspector::InspectorTab>,
     pub drawer: RwSignal<bool>,
     pub dock_height: RwSignal<f64>,
+    /// Sidebar and details widths in px (drag handles; display only).
+    pub sidebar_width: RwSignal<f64>,
+    pub context_width: RwSignal<f64>,
     pub search: RwSignal<String>,
     /// Sidebar folded to its 52 px icon rail.
     pub sidebar_collapsed: RwSignal<bool>,
@@ -133,6 +200,8 @@ impl Workspace {
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
             drawer: RwSignal::new(true),
             dock_height: RwSignal::new(180.0),
+            sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
+            context_width: RwSignal::new(crate::pane_resize::CONTEXT_DEFAULT),
             search: RwSignal::new(String::new()),
             sidebar_collapsed: RwSignal::new(false),
             view_open: RwSignal::new(false),

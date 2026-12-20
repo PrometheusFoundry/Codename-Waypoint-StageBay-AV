@@ -1,0 +1,105 @@
+//! Type system for the shell: one set of size roles (CSS tokens `--fs-*` in
+//! `style.css`) and a per-session text-size choice (Compact, Standard, Large)
+//! that scales every role together. The choice is NOT saved yet: it resets
+//! when the app restarts.
+
+use crate::i18n::tr;
+use leptos::prelude::*;
+use std::cell::Cell;
+
+/// Text size choice. Menus stay at 12 px in Standard (spec: compact 12 px).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TextSize {
+    Compact,
+    Standard,
+    Large,
+}
+
+impl TextSize {
+    pub const ALL: [TextSize; 3] = [TextSize::Compact, TextSize::Standard, TextSize::Large];
+
+    /// Value of the `data-text` attribute on the app root.
+    pub fn code(self) -> &'static str {
+        match self {
+            TextSize::Compact => "compact",
+            TextSize::Standard => "standard",
+            TextSize::Large => "large",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<TextSize> {
+        TextSize::ALL.into_iter().find(|t| t.code() == code)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TextSize::Compact => tr("Compact"),
+            TextSize::Standard => tr("Standard"),
+            TextSize::Large => tr("Grand"),
+        }
+    }
+}
+
+/// The size roles shown on the Réglages card: (role, px at Standard).
+pub const ROLES: [(u8, u8); 4] = [(0, 12), (1, 13), (2, 12), (3, 11)];
+
+fn role_label(role: u8) -> &'static str {
+    match role {
+        0 => tr("Menus"),
+        1 => tr("Titres de panneau"),
+        2 => tr("Tableaux"),
+        _ => tr("Texte secondaire"),
+    }
+}
+
+thread_local! {
+    static CURRENT: Cell<TextSize> = const { Cell::new(TextSize::Standard) };
+    static SIGNAL: RwSignal<TextSize> = RwSignal::new(TextSize::Standard);
+}
+
+/// Reactive text size; the app root reads it.
+pub fn signal() -> RwSignal<TextSize> {
+    SIGNAL.with(|s| *s)
+}
+
+pub fn current() -> TextSize {
+    CURRENT.with(Cell::get)
+}
+
+pub fn set(size: TextSize) {
+    CURRENT.with(|c| c.set(size));
+    SIGNAL.with(|s| s.set(size));
+}
+
+/// Réglages card "Typographie".
+#[component]
+pub fn TypographyCard() -> impl IntoView {
+    let size = signal();
+    let button = move |t: TextSize| {
+        view! {
+            <button type="button" data-testid=format!("text-{}", t.code())
+                aria-pressed=move || if size.get() == t { "true" } else { "false" }
+                on:click=move |_| set(t)>
+                {t.label()}
+            </button>
+        }
+    };
+    let samples = ROLES.map(|(role, px)| {
+        view! {
+            <div class="type-row">
+                <span class=format!("type-sample role-{px}")>{role_label(role)}</span>
+                <span class="muted small mono">{format!("{px} px")}</span>
+            </div>
+        }
+    });
+    view! {
+        <section class="card" aria-label=tr("Typographie") data-testid="typography-card">
+            <h3>{tr("Typographie")}</h3>
+            <p class="muted small">{tr("Taille du texte de l'interface. Les quatre r\u{f4}les changent ensemble ; le choix n'est pas encore enregistr\u{e9} et revient \u{e0} Standard au red\u{e9}marrage.")}</p>
+            <div class="seg-control" role="group" aria-label=tr("Typographie")>
+                {TextSize::ALL.map(button).collect_view()}
+            </div>
+            <div class="type-scale" data-testid="type-scale">{samples.collect_view()}</div>
+        </section>
+    }
+}
