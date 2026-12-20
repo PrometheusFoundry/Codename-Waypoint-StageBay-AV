@@ -416,4 +416,268 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Plan",
         "Drawing",
     ),
+    (
+        "d\u{e9}faut",
+        "default",
+    ),
+    (
+        "non approuv\u{e9}e",
+        "not approved",
+    ),
+    (
+        "nouveau",
+        "new",
+    ),
+    (
+        "modifi\u{e9}",
+        "changed",
+    ),
+    (
+        "inchang\u{e9}",
+        "unchanged",
+    ),
+    (
+        "type(s) \u{e9}crit(s)",
+        "type(s) written",
+    ),
+    (
+        "nouveau(x)",
+        "new",
+    ),
+    (
+        "modifi\u{e9}(s)",
+        "changed",
+    ),
+    (
+        "inchang\u{e9}(s)",
+        "unchanged",
+    ),
+    (
+        "gard\u{e9}(s) tel(s) quel(s)",
+        "kept as is",
+    ),
+    (
+        "erreur(s) : rien ne peut \u{ea}tre appliqu\u{e9}",
+        "error(s): nothing can be applied",
+    ),
+    (
+        "Gard\u{e9}s tels quels (absents du fichier)",
+        "Kept as is (not in the file)",
+    ),
+    (
+        "Ligne",
+        "Line",
+    ),
+    (
+        "Changement",
+        "Change",
+    ),
+    (
+        "Champs",
+        "Fields",
+    ),
+    (
+        "Appliquer",
+        "Apply",
+    ),
+    (
+        "Fichiers de biblioth\u{e8}que",
+        "Library files",
+    ),
+    (
+        "Importer, exporter, mod\u{e8}les",
+        "Import, export, templates",
+    ),
+    (
+        "Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais.",
+        "A company template is a library file (.csv) kept outside the project: save it here, load it in another project. An import is checked and shown before it is applied; it adds or updates types (by name) and never deletes any.",
+    ),
+    (
+        "Fichier de biblioth\u{e8}que",
+        "Library file",
+    ),
+    (
+        "Chemin absolu du fichier .csv",
+        "Absolute path of the .csv file",
+    ),
+    (
+        "Charger / importer",
+        "Load / import",
+    ),
+    (
+        "Enregistrer comme mod\u{e8}le",
+        "Save as template",
+    ),
+    (
+        "Exporter (dossier du projet)",
+        "Export (project folder)",
+    ),
+    (
+        "Modifier",
+        "Edit",
+    ),
+    (
+        "Nouveau type de c\u{e2}ble",
+        "New cable type",
+    ),
+    (
+        "Cat\u{e9}gorie",
+        "Category",
+    ),
+    (
+        "Connecteur",
+        "Connector",
+    ),
+    (
+        "Fabricant",
+        "Manufacturer",
+    ),
+    (
+        "R\u{e9}f\u{e9}rence",
+        "Part number",
+    ),
+    (
+        "Description",
+        "Description",
+    ),
+    (
+        "Notes",
+        "Notes",
+    ),
+    (
+        "Longueurs standard",
+        "Standard lengths",
+    ),
+    (
+        "Source des longueurs",
+        "Length source",
+    ),
+    (
+        "Propres \u{e0} ce type",
+        "Specific to this type",
+    ),
+    (
+        "Famille de l'inventaire (m\u{ea}me nom)",
+        "Inventory family (same name)",
+    ),
+    (
+        "Longueurs (s\u{e9}par\u{e9}es par ;)",
+        "Lengths (separated by ;)",
+    ),
+    (
+        "Couleur",
+        "Colour",
+    ),
+    (
+        "Quantit\u{e9} par d\u{e9}faut",
+        "Default quantity",
+    ),
+    (
+        "Les longueurs viennent de l'inventaire appliqu\u{e9} (famille de m\u{ea}me nom). ",
+        "Lengths come from the applied inventory (family of the same name). ",
+    ),
+    (
+        "Famille trouv\u{e9}e.",
+        "Family found.",
+    ),
+    (
+        "Aucune famille de ce nom pour l'instant : le c\u{e2}ble restera NON R\u{c9}SOLU.",
+        "No family of this name yet: the cable will stay UNRESOLVED.",
+    ),
+    (
+        "Biblioth\u{e8}que de c\u{e2}bles",
+        "Cable library",
+    ),
+    (
+        "Ouvrez ou cr\u{e9}ez un projet : la biblioth\u{e8}que est enregistr\u{e9}e dans le projet.",
+        "Open or create a project: the library is saved in the project.",
+    ),
+    (
+        "Aucun type de c\u{e2}ble : cr\u{e9}ez le premier.",
+        "No cable type: create the first one.",
+    ),
+    (
+        "Aucun type ne correspond au filtre.",
+        "No type matches the filter.",
+    ),
+    (
+        "aucune longueur",
+        "no length",
+    ),
+    (
+        "propres",
+        "own",
+    ),
+    (
+        "inventaire",
+        "inventory",
+    ),
+    (
+        "archiv\u{e9}",
+        "archived",
+    ),
+    (
+        "aucune longueur : c\u{e2}ble NON R\u{c9}SOLU",
+        "no length: cable UNRESOLVED",
+    ),
+    (
+        "Dupliquer",
+        "Duplicate",
+    ),
+    (
+        "Rendre ce type de nouveau disponible",
+        "Make this type available again",
+    ),
+    (
+        "Masquer pour les nouveaux c\u{e2}bles ; les c\u{e2}bles qui l'utilisent le gardent",
+        "Hide for new cables; cables that use it keep it",
+    ),
+    (
+        "Archiver",
+        "Archive",
+    ),
+    (
+        "Nouveau type",
+        "New type",
+    ),
+    (
+        "Enregistr\u{e9}e dans le projet. Le type choisi pour un c\u{e2}ble fixe ses longueurs standard ; chaque modification cr\u{e9}e une r\u{e9}vision, not\u{e9}e dans le r\u{e9}sultat du c\u{e2}ble.",
+        "Saved in the project. The type chosen for a cable sets its standard lengths; every change creates a revision, noted in the cable's result.",
+    ),
+    (
+        "Rechercher un type",
+        "Search for a type",
+    ),
+    (
+        "Rechercher (nom, cat\u{e9}gorie, connecteur, r\u{e9}f\u{e9}rence)",
+        "Search (name, category, connector, part number)",
+    ),
+    (
+        "Toutes les cat\u{e9}gories",
+        "All categories",
+    ),
+    (
+        " Afficher les archiv\u{e9}s",
+        " Show archived",
+    ),
+    (
+        "Fabricant \u{b7} r\u{e9}f.",
+        "Manufacturer \u{b7} part no.",
+    ),
+    (
+        "R\u{e8}gle de mou (R\u{e9}glages), par nom de type",
+        "Slack rule (Settings), by type name",
+    ),
+    (
+        "Mou",
+        "Slack",
+    ),
+    (
+        "C\u{e2}bles",
+        "Cables",
+    ),
+    (
+        "R\u{e9}v.",
+        "Rev.",
+    ),
 ];
