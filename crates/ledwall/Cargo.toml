@@ -1,0 +1,9 @@
+[package]
+name = "cablepath-ledwall"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline LED wall planner core: panels, walls, processors, data and power runs, checks"
+publish = false
+
+[dependencies]
+cablepath-domain = { path = "../domain" }

@@ -8,8 +8,10 @@
 //!
 //! Arcs from polyline bulges are measured exactly as geometry (arc length
 //! `c·θ / (2·sin(θ/2))` with `θ = 4·atan(bulge)`), then converted like any
-//! straight span. Not supported yet (reported, never measured): splines,
-//! block/OCS transforms, paper space, xrefs, DWG.
+//! straight span. A DXF ARC entity is measured the same way (see
+//! [`arc_as_span`]): one span with a bulge, for a +Z extrusion and a real
+//! sweep only. Not supported yet (reported, never measured): circles,
+//! ellipses, splines, block/OCS transforms, paper space, xrefs, DWG.
 
 use cablepath_domain::{
     DrawingScale, LinearUnit, Route, RouteSegment, ScaleError, ScaleOrigin, SegmentStatus,
@@ -275,6 +277,16 @@ pub fn parse_dxf(bytes: &[u8], file_name: &str) -> Result<Plan, CadError> {
                     p.is_closed(),
                 ))
             }
+            EntityType::Arc(a) => match arc_as_span(
+                (a.center.x, a.center.y),
+                a.radius,
+                a.start_angle,
+                a.end_angle,
+                (a.normal.x, a.normal.y, a.normal.z),
+            ) {
+                Some((start, end, bulge)) => paths.push(path(vec![start, end], vec![bulge], false)),
+                None => skip("Arc (not measurable)", &mut unsupported),
+            },
             EntityType::Insert(ins) => {
                 let attributes: Vec<(String, String)> = ins
                     .attributes()
@@ -417,6 +429,47 @@ pub fn span_length(a: Pt, b: Pt, bulge: f64) -> f64 {
     }
     let theta = 4.0 * bulge.abs().atan();
     c * theta / (2.0 * (theta / 2.0).sin())
+}
+
+/// A DXF ARC as one polyline span: start point, end point and the bulge
+/// (`tan(sweep / 4)`, positive counter-clockwise, as ARCs always run). Pure
+/// geometry in drawing units; the length then comes from [`span_length`].
+///
+/// `None` (so the arc is reported as unsupported, never measured) when the
+/// radius or angles are not finite, the radius is not positive, the sweep is
+/// empty or a full turn (a circle is not an ARC), or the extrusion normal is
+/// not +Z (a mirrored or tilted plane needs an OCS transform, not supported).
+pub fn arc_as_span(
+    center: (f64, f64),
+    radius: f64,
+    start_deg: f64,
+    end_deg: f64,
+    normal: (f64, f64, f64),
+) -> Option<(Pt, Pt, f64)> {
+    let finite_all = [center.0, center.1, radius, start_deg, end_deg]
+        .iter()
+        .all(|v| v.is_finite());
+    if !finite_all || radius <= 0.0 {
+        return None;
+    }
+    // Default normal is exactly +Z; allow only float noise around it.
+    if normal.0.abs() > 1e-9 || normal.1.abs() > 1e-9 || normal.2 < 1.0 - 1e-9 {
+        return None;
+    }
+    let sweep = (end_deg - start_deg).rem_euclid(360.0);
+    if !(1e-9..=360.0 - 1e-9).contains(&sweep) {
+        return None;
+    }
+    // Endpoints are rounded to 1e-9 drawing units so that trigonometry noise
+    // (1e-13 on a 1000-unit radius) does not stop an arc that ends exactly
+    // where a line starts from joining it: the network joins by exact
+    // coordinates. 1e-9 is far below any measurable cable length.
+    let snap = |v: f64| (v * 1e9).round() / 1e9;
+    let at = |deg: f64| Pt {
+        x: snap(center.0 + radius * deg.to_radians().cos()),
+        y: snap(center.1 + radius * deg.to_radians().sin()),
+    };
+    Some((at(start_deg), at(end_deg), (sweep.to_radians() / 4.0).tan()))
 }
 
 /// A path's vertices with its arcs drawn as short chords (display only;

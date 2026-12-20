@@ -2250,3 +2250,13 @@ fn english_mode_translates_the_path_placeholders_and_the_bare_labels() {
     );
     assert!(page.contains("View") && !page.contains(">Vue<"), "{page}");
 }
+
+#[test]
+fn typography_readouts_change_with_the_text_size() {
+    use cablepath_desktop_ui::typography::{self, TextSize};
+    typography::set(TextSize::Large);
+    let html = section_html(Section::Settings, None);
+    typography::set(TextSize::Standard);
+    assert!(html.contains("14 px") && html.contains("15 px"), "{html}");
+    assert!(!html.contains(">12 px<"), "{html}");
+}
