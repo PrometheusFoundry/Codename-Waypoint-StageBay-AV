@@ -612,6 +612,27 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Replace the LED wall project. The text must parse as a planner project; the stored form is
+    /// the canonical re-serialisation, so a hand-edited file cannot slip in unknown shapes.
+    /// `None` removes it.
+    pub fn set_led_project(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = match json {
+            None => None,
+            Some(j) => {
+                let p: cablepath_ledwall::LedProject = serde_json::from_str(j)
+                    .map_err(|e| AppError::Rules(format!("projet mur LED refus\u{e9} : {e}")))?;
+                Some(
+                    serde_json::to_string(&p)
+                        .map_err(|e| AppError::Rules(format!("projet mur LED : {e}")))?,
+                )
+            }
+        };
+        self.store
+            .save_led_project(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
     fn signal_flow_dto(&self) -> Result<SignalFlowDto, AppError> {
         let r = self.store.load_signal_flow().map_err(store_err)?;
         Ok(SignalFlowDto {
@@ -738,6 +759,7 @@ impl ProjectWorkspace {
             show: self.show_dto()?,
             cue_list: crate::showcontrol::to_dto(&self.store.load_cue_list().map_err(store_err)?),
             cue_problems: Vec::new(),
+            led_project: self.store.load_led_project().map_err(store_err)?,
         };
         st.cue_problems = crate::showcontrol::problems(&st.cue_list);
         st.pull_list = self.pull_list_of(&st.cable_list.summary);

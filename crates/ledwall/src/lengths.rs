@@ -9,6 +9,7 @@ use cablepath_domain::Length;
 pub const FOOT_UM: i64 = 304_800;
 pub const METRE_UM: i64 = 1_000_000;
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CableMedium {
     Cat,

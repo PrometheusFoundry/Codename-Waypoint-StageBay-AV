@@ -10,6 +10,7 @@ apps/desktop-ui/dist/
 # Client deliverables and CAD lock/backup files never go in git.
 *.pdf
 *.xlsx
+!docs/research/feature-matrix.xlsx
 *.xls
 *.dwl
 *.dwl2

@@ -5,4 +5,9 @@ edition = "2024"
 description = "Pure, deterministic cable-length calculation core for StageBay"
 publish = false
 
+[features]
+# Optional: a Length is stored as an integer number of micrometres.
+serde = ["dep:serde"]
+
 [dependencies]
+serde = { version = "1.0.229", optional = true }

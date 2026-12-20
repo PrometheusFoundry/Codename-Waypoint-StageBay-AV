@@ -130,6 +130,11 @@ pub fn ws_cue_list_args(cue_list: &cablepath_app_dto::CueListDto) -> serde_json:
     serde_json::json!({ "cueList": cue_list })
 }
 
+/// Arguments of `ws_set_led_project`: the planner project as JSON text, or null to remove it.
+pub fn ws_led_project_args(project: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "project": project })
+}
+
 /// Arguments of `ws_set_show`.
 pub fn ws_show_args(show: &cablepath_app_dto::ShowDto) -> serde_json::Value {
     serde_json::json!({ "show": show })

@@ -19,7 +19,21 @@ pub use measure::{
 
 /// A non-negative length in integer micrometres.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct Length(i64);
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for Length {
+    /// Rejects a negative number of micrometres instead of storing it.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Length, D::Error> {
+        let um = i64::deserialize(d)?;
+        if um < 0 {
+            return Err(serde::de::Error::custom("length must not be negative"));
+        }
+        Ok(Length(um))
+    }
+}
 
 impl Length {
     pub const ZERO: Length = Length(0);

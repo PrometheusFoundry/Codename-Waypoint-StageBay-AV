@@ -484,3 +484,23 @@ fn sheet_edits_are_saved_beside_the_sheet_and_every_change_is_in_the_history() {
     w.sheet_edits = vec![edit("length", "9", "")];
     assert!(store.save_workspace(&w).is_err());
 }
+
+#[test]
+fn led_project_json_round_trips_and_clears() {
+    let mut store = ProjectStore::create(&tmp("led-project").join("p.cablepath")).unwrap();
+    assert_eq!(store.load_led_project().unwrap(), None);
+    store.save_led_project(Some("{\"name\":\"a\"}")).unwrap();
+    assert_eq!(
+        store.load_led_project().unwrap().as_deref(),
+        Some("{\"name\":\"a\"}")
+    );
+    store.save_led_project(Some("{\"name\":\"b\"}")).unwrap();
+    assert_eq!(
+        store.load_led_project().unwrap().as_deref(),
+        Some("{\"name\":\"b\"}")
+    );
+    // Text that is not JSON is refused by the table, not stored.
+    assert!(store.save_led_project(Some("not json")).is_err());
+    store.save_led_project(None).unwrap();
+    assert_eq!(store.load_led_project().unwrap(), None);
+}
