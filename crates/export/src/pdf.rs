@@ -260,7 +260,11 @@ impl<'a> Layout<'a> {
     fn header(&mut self) {
         let name = fit(&self.meta.project_name, true, 14, 470);
         self.text(true, 14, MARGIN, 574, &name);
-        let when = format!("{} {}", t(self.meta.lang, "Généré le"), self.meta.generated_at);
+        let when = format!(
+            "{} {}",
+            t(self.meta.lang, "Généré le"),
+            self.meta.generated_at
+        );
         let when = fit(&when, false, 9, 470);
         self.text(false, 9, MARGIN, 560, &when);
         self.text(true, 10, MARGIN, 546, t(self.meta.lang, "Liste de câbles"));
@@ -384,7 +388,11 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     l.y -= 10;
     l.ensure_space(5 * ROW_H, None);
     l.para(true, 11, t(lg, "Résumé et stock"));
-    l.para(false, 9, &format!("{} : {}", t(lg, "Longueurs"), format_line(fmt, lg)));
+    l.para(
+        false,
+        9,
+        &format!("{} : {}", t(lg, "Longueurs"), format_line(fmt, lg)),
+    );
     l.para(
         false,
         9,
@@ -405,7 +413,10 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     l.para(
         false,
         9,
-        &format!("{}: {total}", t(lg, "Longueur requise totale (câbles résolus)")),
+        &format!(
+            "{}: {total}",
+            t(lg, "Longueur requise totale (câbles résolus)")
+        ),
     );
     if !s.unresolved_route_ids.is_empty() {
         l.para(true, 9, &format!("{}:", t(lg, "Câbles non résolus")));
@@ -453,7 +464,11 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     l.para(
         false,
         9,
-        &format!("{} : {}", t(lg, "Validation"), validation_summary(&meta.validation, lg)),
+        &format!(
+            "{} : {}",
+            t(lg, "Validation"),
+            validation_summary(&meta.validation, lg)
+        ),
     );
     if meta.validation.is_empty() {
         l.para(false, 9, t(lg, "Aucun problème de validation."));
@@ -524,13 +539,7 @@ fn assemble(pages: &[String], page_w: i32, page_h: i32, title: &str) -> Vec<u8> 
             .into_bytes(),
         );
     }
-    objs.push(
-        format!(
-            "<< /Title ({}) /Producer (StageBay) >>",
-            escape(title)
-        )
-        .into_bytes(),
-    );
+    objs.push(format!("<< /Title ({}) /Producer (StageBay) >>", escape(title)).into_bytes());
     for (i, content) in pages.iter().enumerate() {
         objs.push(
             format!(

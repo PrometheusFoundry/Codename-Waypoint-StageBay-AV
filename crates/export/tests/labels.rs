@@ -6,6 +6,7 @@ use cablepath_labels::{fill, layout, preset};
 
 fn meta() -> ExportMeta {
     ExportMeta {
+        lang: cablepath_app_dto::i18n_msg::ExportLang::Fr,
         project_name: "Synthétique".into(),
         generated_at: "2026-11-20T09:30:00Z".into(),
         synthetic: true,
@@ -50,7 +51,10 @@ fn label_sheet_pdf_is_a_valid_deterministic_pdf_with_the_cables() {
     assert!(text.starts_with("%PDF-1.4"));
     assert!(text.trim_end().ends_with("%%EOF"));
     assert!(text.contains("/MediaBox [0 0 612 792]"));
-    assert!(text.contains(&format!("({})", recs[0].values["cable"])), "first cable id on the page");
+    assert!(
+        text.contains(&format!("({})", recs[0].values["cable"])),
+        "first cable id on the page"
+    );
     // Start slot 4 on Avery 5160 (3 columns): first label is row 2, column 2.
     let f = sheet.frame(4);
     assert!(f.y > sheet.frame(0).y);

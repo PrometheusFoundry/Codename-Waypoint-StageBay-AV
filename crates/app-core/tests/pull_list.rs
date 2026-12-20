@@ -140,3 +140,20 @@ fn pull_list_export_writes_a_new_csv_and_refuses_an_empty_list() {
     assert_ne!(again.path, out.path);
     assert_eq!(std::fs::read_to_string(&out.path).unwrap(), text);
 }
+
+#[test]
+fn pull_list_export_follows_the_export_language() {
+    use cablepath_app_dto::i18n_msg::ExportLang;
+    let root = tmp("export-en");
+    let (_project, mut ws) = build(&root);
+    ws.set_cable_type_many(&ids(&["C-001"]), Some("XLR3"))
+        .unwrap();
+    assert_eq!(ws.export_lang(), ExportLang::Fr);
+    ws.set_export_lang(ExportLang::En);
+    let out = ws.export_pull_list("2026-12-01T10:00:00Z").unwrap();
+    let text = std::fs::read_to_string(&out.path).unwrap();
+    let header = text.trim_start_matches('\u{feff}').lines().next().unwrap();
+    assert!(header.starts_with("Family,Connector,Length ("), "{header}");
+    assert!(header.contains("Required,Owned,Short,Product no.,Product,Status"));
+    assert!(!text.contains("MANQUE"));
+}

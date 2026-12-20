@@ -232,7 +232,6 @@ pub(crate) fn len_text(um: i64, fmt: &LengthFormat) -> String {
     measure::format_length(um, fmt).text
 }
 
-
 /// The single place that reads stock lengths from a result: none, one, or
 /// several joined cables (ADR-0003), longest first.
 pub(crate) fn stock_lengths(stock: &StockSelectionDto) -> Vec<i64> {
@@ -440,7 +439,10 @@ pub(crate) fn check_generated_at(s: &str) -> Result<(u16, u8, u8, u16, u8, u8), 
 }
 
 /// Source column pair for a contribution: (kind label, id, detail).
-pub(crate) fn source_parts(s: &ContributionSourceDto, l: ExportLang) -> (&'static str, String, String) {
+pub(crate) fn source_parts(
+    s: &ContributionSourceDto,
+    l: ExportLang,
+) -> (&'static str, String, String) {
     match s {
         ContributionSourceDto::Segment { segment_id, source } => {
             (t(l, "Segment"), segment_id.clone(), source.clone())

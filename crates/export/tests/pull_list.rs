@@ -8,6 +8,7 @@ const FT: i64 = 304_800;
 
 fn meta() -> ExportMeta {
     ExportMeta {
+        lang: cablepath_app_dto::i18n_msg::ExportLang::Fr,
         project_name: "Projet synthétique".into(),
         generated_at: "2026-12-01T09:30:00Z".into(),
         synthetic: true,
@@ -84,6 +85,7 @@ fn same_input_same_bytes_and_bad_clock_refused() {
         pull_list_to_csv(&list(), &meta()).unwrap()
     );
     let bad = ExportMeta {
+        lang: cablepath_app_dto::i18n_msg::ExportLang::Fr,
         generated_at: "hier".into(),
         ..meta()
     };

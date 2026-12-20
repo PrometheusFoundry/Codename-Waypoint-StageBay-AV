@@ -6,12 +6,12 @@
 //! integer micrometres; a value above 2^53 would not be exact as a number and
 //! is written as text instead) next to the feet-inches text.
 
-use crate::{
-    CableRow, ExportError, ExportMeta, synthetic_label, approval_label, cable_rows,
-    check_generated_at, disposition_text, format_line, headers, len_opt, len_text, object_text,
-    severity_text, source_parts, validation_summary,
-};
 use crate::texts::t;
+use crate::{
+    CableRow, ExportError, ExportMeta, approval_label, cable_rows, check_generated_at,
+    disposition_text, format_line, headers, len_opt, len_text, object_text, severity_text,
+    source_parts, synthetic_label, validation_summary,
+};
 use cablepath_app_dto::ProjectSnapshotDto;
 use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::units::measure::LengthFormat;
@@ -252,8 +252,13 @@ fn stock_sheet(
         row += 1;
     }
     row += 1;
-    ws.write_string_with_format(row, 0, t(l, "Longueur requise totale (câbles résolus)"), bold)
-        .map_err(xe)?;
+    ws.write_string_with_format(
+        row,
+        0,
+        t(l, "Longueur requise totale (câbles résolus)"),
+        bold,
+    )
+    .map_err(xe)?;
     write_text(ws, row, 1, &len_opt(s.total_required_resolved_um, fmt))?;
     write_um(ws, row, 2, s.total_required_resolved_um)?;
     row += 1;

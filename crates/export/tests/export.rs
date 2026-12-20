@@ -16,6 +16,7 @@ Longueur feuille (preuve seulement),Validation,Problèmes de validation";
 
 fn meta() -> ExportMeta {
     ExportMeta {
+        lang: cablepath_app_dto::i18n_msg::ExportLang::Fr,
         project_name: "Projet synthétique é".into(),
         generated_at: "2026-11-20T09:30:00Z".into(),
         synthetic: true,
@@ -504,6 +505,7 @@ fn joined_cables_list_every_piece_and_the_um_cell_is_the_sum() {
 fn metric_meta() -> ExportMeta {
     use cablepath_app_dto::units::measure::LengthFormat;
     ExportMeta {
+        lang: cablepath_app_dto::i18n_msg::ExportLang::Fr,
         length_format: LengthFormat::METRES_MM,
         validation: Vec::new(),
         ..meta()
@@ -581,6 +583,7 @@ fn v_issue(
 
 fn validated_meta(ids: &[String]) -> ExportMeta {
     ExportMeta {
+        lang: cablepath_app_dto::i18n_msg::ExportLang::Fr,
         validation: vec![
             v_issue(
                 SeverityDto::Error,

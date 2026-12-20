@@ -8,8 +8,8 @@
 
 use crate::texts::t;
 use crate::{CableRow, ExportError, ExportMeta, cable_rows, headers};
-use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::ProjectSnapshotDto;
+use cablepath_app_dto::i18n_msg::ExportLang;
 
 const BOM: &str = "\u{feff}";
 
@@ -157,7 +157,11 @@ pub fn pull_list_to_csv(
             .map(|p| p.name.as_str())
             .collect::<Vec<_>>()
             .join(" | ");
-        let status = if l.shortfall > 0 { t(lang, "MANQUE") } else { "OK" };
+        let status = if l.shortfall > 0 {
+            t(lang, "MANQUE")
+        } else {
+            "OK"
+        };
         let rev = format!("{inv_rev}/{}", l.family);
         push_record(
             &mut out,

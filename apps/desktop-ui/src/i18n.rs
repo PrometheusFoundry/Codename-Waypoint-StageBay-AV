@@ -109,6 +109,11 @@ pub fn load_saved() {
             set(lang);
         }
     });
+    // The backend applies the saved export language to workspaces it opens.
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    leptos::task::spawn_local(async move {
+        let _ = crate::api::load_export_language().await;
+    });
 }
 
 /// Saves the choice on this computer (desktop app only). The language stays

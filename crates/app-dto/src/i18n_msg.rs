@@ -8,7 +8,6 @@
 //! template matches, and the original text otherwise. Values are never
 //! translated, except when they are themselves a known sentence.
 
-
 /// (French template, English template). Both have the same number of `{}`.
 pub const TEMPLATES: &[(&str, &str)] = &[
     // Validation messages (app_core::validation).
@@ -264,7 +263,6 @@ pub fn translate(text: &str) -> String {
     }
     text.to_string()
 }
-
 
 /// Language of exported files and of core sentences shown to the operator.
 /// French is the default; the file format (column names, re-import) stays
