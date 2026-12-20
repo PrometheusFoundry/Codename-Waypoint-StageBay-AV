@@ -101,6 +101,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Effets", "Effects"),
     ("M\u{e9}dias", "Media"),
     ("Calques", "Layers"),
+    (
+        "Le dernier projet n'a pas pu \u{ea}tre rouvert",
+        "The last project could not be reopened",
+    ),
     ("Mappage", "Mapping"),
     ("Console", "Console"),
     ("Connexion \u{e0} la console", "Console connection"),
