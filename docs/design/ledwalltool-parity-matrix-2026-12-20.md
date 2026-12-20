@@ -1,0 +1,44 @@
+# ledwalltool feature-parity matrix (2026-12-20)
+
+Source: `samandrsn/ledwalltool` v1.3.1, MIT, commit 58f0cfa (cloned read-only, nothing run). Plan: ADR-0009.
+Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice n of ADR-0009), **EXTERNAL** (not recreated), **DROPPED** (with reason). Nothing is claimed beyond DONE rows. Manual comparison with the Swift app: NOT RUN (needs a Mac).
+
+| # | ledwalltool feature | StageBay destination | Status |
+|---|---|---|---|
+| 1 | Panel library (67 panels, verified/estimated flag) | Video & LED catalog | DONE (`catalog`) |
+| 2 | Custom panels, My Panels save/share | LED Wall Designer, JSON adapter | PLANNED 5 |
+| 3 | Processor library (27 models: Brompton, Novastar, Colorlight, Artfox) | catalog | DONE |
+| 4 | Processor profiles (own port count, capacity, JSON share) | catalog + project store | PLANNED 5 |
+| 5 | Per-mode port capacity (frame rate, bit depth, card) | `port_capacity_rule` | DONE |
+| 6 | Resolution, physical size, weight, power totals, BTU | `analyze` | DONE |
+| 7 | Data runs: 9 patterns, start corner, chunking, recommend | `routing` | DONE |
+| 8 | Hand-wired (custom) runs, pinned ports | `resolve`, checks | DONE |
+| 9 | Port allocation, labels 1A-3 / 1-P3, distros, auto-distros | `analyze` | DONE |
+| 10 | Backup/backfeed labels | `analyze` | DONE |
+| 11 | Pixel, input, canvas fit and overlap checks | `analyze` findings | DONE |
+| 12 | Power circuits, breaker/derate, 120/208/230/240 V | `circuit_capacity` | DONE |
+| 13 | 2-4 fers, link limit per leg, leg labels | `analyze` | DONE (per-circuit overrides PLANNED 2) |
+| 14 | Socapex grouping and positions | `analyze` | DONE (breakout BOM PLANNED 3) |
+| 15 | Three-phase balancing, line amps | `analyze` | DONE (feeder size PLANNED 2) |
+| 16 | Wall split across processors / inside one canvas / painted zones | feeds | PLANNED 2 |
+| 17 | Rigging hardware, attach tags, weights | `Wall` | PLANNED 2 |
+| 18 | Fiber to CVT10, main/backup optical, converter labels | spec fields present | PLANNED 2 |
+| 19 | Curves, hinges, headers, corner wings (geometry) | geometry | PLANNED 2 |
+| 20 | Inputs: media server, computer, switcher, SDI; mosaic | inputs | PLANNED 2 |
+| 21 | Comp: stage layout, slices, mask, template | Media Server / Mapping | PLANNED 2 |
+| 22 | Equipment placement (processors, distros, converters, power distros) | System Designer | PLANNED 3 |
+| 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | PLANNED 3 (explainable, imperial) |
+| 24 | Cable schedule, BOM, pull list CSV | exports | PLANNED 3 |
+| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `crates/labels` | PLANNED 4 |
+| 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PLANNED 5 |
+| 27 | Drawing set PDF (title block, revisions, audience/rear views), pixel maps | `crates/export` | PLANNED 6 |
+| 28 | `.ledwall` file open/import | read-only adapter | PLANNED 6 |
+| 29 | Demo projects (4 sets) | synthetic fixtures | PLANNED 6 |
+| 30 | 3D view with run paths and cable routes | canvas/WebGL view | PLANNED after 6 |
+| 31 | Units: feet/pounds everywhere, panel sizes in mm | UI formatting, `Length` | DONE in core (integer units); UI PLANNED 5 |
+| 32 | Check for updates (GitHub API), About, What's New | none | DROPPED (network call; StageBay is offline) |
+| 33 | Disclaimer on first launch and on sheets | About, exports | PLANNED 5 (notice file DONE) |
+| 34 | Xcode project, icon tools, macOS entitlements | none | DROPPED (macOS packaging) |
+| 35 | Upstream test suite (487 lines) | golden tests | Re-derived by hand, not copied; Swift tests NOT RUN |
+
+Spec section 21/22 asks for the same for Flashback Player. That repository was not cloned in this slice (it is the user's own private repo and was not in this thread's scope); its matrix is tracked separately.

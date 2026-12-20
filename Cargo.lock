@@ -567,6 +567,13 @@ name = "cablepath-labels"
 version = "0.1.0"
 
 [[package]]
+name = "cablepath-ledwall"
+version = "0.1.0"
+dependencies = [
+ "cablepath-domain",
+]
+
+[[package]]
 name = "cablepath-project-store"
 version = "0.1.0"
 dependencies = [
