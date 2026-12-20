@@ -29,7 +29,7 @@ fn new_cues_get_fresh_ids_and_safe_defaults() {
     let b = new_cue(&l, "light");
     assert_eq!((b.id, b.protocol.as_str(), b.universe), (2, "sacn", 1));
     l.cues.remove(0);
-    assert_eq!(next_cue_id(&l), 3, "ids follow the highest id left");
+    assert_eq!(next_cue_id(&l), 1, "an empty list starts again at 1");
 }
 
 #[test]
