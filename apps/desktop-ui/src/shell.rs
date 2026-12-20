@@ -283,6 +283,12 @@ fn sidebar(
     };
     view! {
         <aside class="sidebar" aria-label=tr("Menu lat\u{e9}ral")>
+            <Show when=move || !collapsed.get()>
+                <crate::pane_resize::PaneResize width=ws.sidebar_width edge=crate::pane_resize::Edge::Right
+                    min=crate::pane_resize::SIDEBAR_MIN max=crate::pane_resize::SIDEBAR_MAX default=crate::pane_resize::SIDEBAR_DEFAULT
+                    other=Signal::derive(move || ws.context_width.get())
+                    label=tr("Redimensionner le menu lat\u{e9}ral") testid="sidebar-resize" />
+            </Show>
             <div class="sb-brand">
                 <span class="logo" aria-hidden="true">{icons::brand()}</span>
                 <div class="sb-title"><h1>"StageBay"</h1><span class="muted small">"CablePath"</span></div>
@@ -725,6 +731,10 @@ pub fn AppView(
     let at = move |s: Section| move || section.get() != s;
     let context = view! {
         <aside class="context" aria-label="D\u{e9}tails">
+            <crate::pane_resize::PaneResize width=ws.context_width edge=crate::pane_resize::Edge::Left
+                min=crate::pane_resize::CONTEXT_MIN max=crate::pane_resize::CONTEXT_MAX default=crate::pane_resize::CONTEXT_DEFAULT
+                other=Signal::derive(move || ws.sidebar_width.get())
+                label=tr("Redimensionner le panneau de d\u{e9}tails") testid="context-resize" />
             <div class="ctx-head">
                 <h2>{move || match ws.selection.get() {
                     Selection::None => "Plan",
@@ -788,7 +798,8 @@ pub fn AppView(
     }.into_any();
     let workspace = view! {
         <div class="section ws-wrap" class:hidden=at(Section::Drawings)>
-            <div class="ws" class:tk-collapsed=move || !drawer.get()>
+            <div class="ws" class:tk-collapsed=move || !drawer.get()
+                style=move || format!("--ctx-w:{:.0}px", ws.context_width.get())>
                 {ribbon}
                 {centre}
                 {context}
@@ -893,7 +904,8 @@ pub fn AppView(
     }.into_any();
     view! {
         <div class="cc" class:sb-collapsed=move || ws.sidebar_collapsed.get()
-            data-text=move || crate::typography::signal().get().code()>
+            data-text=move || crate::typography::signal().get().code()
+            style=move || format!("--sb-w:{:.0}px", ws.sidebar_width.get())>
             {side}
             {top}
             {main}
