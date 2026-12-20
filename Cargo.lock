@@ -586,6 +586,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-domain",
+ "cablepath-showfile",
  "rusqlite",
  "sha2",
  "zip 9.10.0",
@@ -602,6 +603,10 @@ dependencies = [
 
 [[package]]
 name = "cablepath-showctl"
+version = "0.1.0"
+
+[[package]]
+name = "cablepath-showfile"
 version = "0.1.0"
 
 [[package]]

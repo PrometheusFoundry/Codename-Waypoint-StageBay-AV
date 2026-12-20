@@ -323,6 +323,7 @@ fn store_message(e: &StoreError) -> String {
             p.display()
         ),
         StoreError::UnknownSource(id) => format!("source inconnue : {id}"),
+        StoreError::ShowFile(e) => format!("fichier de production refusé : {e}"),
     }
 }
 
