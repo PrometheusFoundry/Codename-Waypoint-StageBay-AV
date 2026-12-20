@@ -90,12 +90,14 @@ fn is_drawing_name(name: &str) -> bool {
     n.ends_with(".dxf") || n.ends_with(".dwg")
 }
 
-const TABS: [(Section, &str); 6] = [
+const TABS: [(Section, &str); 8] = [
+    (Section::Dashboard, "Accueil"),
     (Section::Projects, "Projet"),
     (Section::Drawings, "Plans"),
     (Section::Takeoff, "Takeoff c\u{e2}bles"),
     (Section::Library, "Biblioth\u{e8}que"),
     (Section::Reports, "Rapports"),
+    (Section::Validation, "Validation"),
     (Section::Settings, "R\u{e9}glages"),
 ];
 
@@ -116,17 +118,6 @@ fn top_bar(
     } else {
         "name none"
     };
-    let tabs = TABS
-        .iter()
-        .map(|(s, label)| {
-            let s = *s;
-            view! {
-                <button type="button" data-testid=format!("tab-{s:?}").to_lowercase()
-                    aria-current=move || (section.get() == s).then_some("page")
-                    on:click=move |_| section.set(s)>{*label}</button>
-            }
-        })
-        .collect_view();
     view! {
         <header class="topbar">
             <span class="eyebrow">"Projet"</span>
@@ -142,7 +133,6 @@ fn top_bar(
                     {drawing.unwrap_or_else(|| "Aucun dessin".into())}
                 </span>
             </span>
-            <nav class="top-tabs" aria-label="Sections">{tabs}</nav>
             <span class="spacer"></span>
             {synthetic.then(|| view! {
                 <span class="chip warn synthetic" role="note" title=SYNTHETIC_FULL aria-label=SYNTHETIC_FULL>
@@ -175,17 +165,6 @@ fn top_bar(
 const SYNTHETIC_FULL: &str =
     "SYNTHETIC SAMPLE DATA \u{b7} DONN\u{c9}ES D'EXEMPLE SYNTH\u{c9}TIQUES";
 
-const SECTIONS: [(Section, &str); 8] = [
-    (Section::Dashboard, "Tableau de bord"),
-    (Section::Projects, "Projets"),
-    (Section::Drawings, "Plans"),
-    (Section::Takeoff, "Takeoff c\u{e2}bles"),
-    (Section::Library, "Biblioth\u{e8}que de c\u{e2}bles"),
-    (Section::Reports, "Rapports"),
-    (Section::Validation, "Validation"),
-    (Section::Settings, "R\u{e9}glages"),
-];
-
 fn section_icon(s: Section) -> AnyView {
     match s {
         Section::Dashboard => icons::dashboard().into_any(),
@@ -201,29 +180,9 @@ fn section_icon(s: Section) -> AnyView {
 
 /// Navigation list of the sidebar: icon and label per section, plus Aide as a
 /// disabled concept.
-fn nav(section: RwSignal<Section>) -> impl IntoView {
-    let buttons = SECTIONS
-        .iter()
-        .map(|(s, label)| {
-            let s = *s;
-            view! {
-                <button
-                    type="button"
-                    aria-label=*label
-                    data-tip=*label
-                    data-testid=format!("rail-{s:?}").to_lowercase()
-                    aria-current=move || (section.get() == s).then_some("page")
-                    on:click=move |_| section.set(s)
-                >
-                    {section_icon(s)}
-                    <span class="nav-label">{*label}</span>
-                </button>
-            }
-        })
-        .collect_view();
+fn nav(_section: RwSignal<Section>) -> impl IntoView {
     view! {
         <nav class="sb-nav" aria-label="Navigation">
-            {buttons}
             <button type="button" disabled=true data-tip="Aide" data-testid="rail-help"
                 title="Aide : \u{e0} venir">
                 {icons::help()}<span class="nav-label">"Aide"</span>
@@ -350,6 +309,26 @@ fn sidebar(
 }
 
 /// Bottom status bar: cursor, units, zoom and the core's cable counts.
+/// Bottom workspace bar (after a video editor's page bar): one button per
+/// workspace, icon over label. Same `tab-*` test ids as the former top tabs.
+fn workspace_bar(section: RwSignal<Section>) -> impl IntoView {
+    let tabs = TABS
+        .iter()
+        .map(|(s, label)| {
+            let s = *s;
+            view! {
+                <button type="button" data-testid=format!("tab-{s:?}").to_lowercase()
+                    aria-current=move || (section.get() == s).then_some("page")
+                    on:click=move |_| section.set(s)>
+                    {section_icon(s)}
+                    <span>{*label}</span>
+                </button>
+            }
+        })
+        .collect_view();
+    view! { <nav class="wsbar" aria-label="Espaces de travail">{tabs}</nav> }
+}
+
 fn status_bar(
     ws: Workspace,
     units: Signal<UnitMode>,
@@ -897,6 +876,7 @@ pub fn AppView(
             {side}
             {top}
             {main}
+            {workspace_bar(section)}
             {status}
             {palette}
         </div>

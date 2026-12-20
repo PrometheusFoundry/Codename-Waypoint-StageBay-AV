@@ -915,3 +915,45 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 
 /* Status bar: quiet, one line of totals. */
 .statusbar { background: var(--bg-1); border-top: 1px solid var(--line); font-size: 11px; color: var(--text-2); }
+
+/* ===================================================================
+   Shell 2026-12-20: workspace bar at the bottom (page bar of a video
+   editor), graphite palette #1B1C1E to #2585D8, compact type. Later rules
+   win on purpose; deleting this block restores the previous look.
+   =================================================================== */
+:root {
+  --bg-0: #151618;
+  --bg-1: #1b1c1e;
+  --bg-2: #242528;
+  --line: #34363a;
+  --accent: #2585d8;
+  --accent-fill: #1f6fb7;
+  --accent-fill-hover: #1b629f;
+  --accent-2: #5aa8ec;
+  --accent-soft: rgb(37 133 216 / 0.20);
+  --seg-on: #3a3c41;
+  font-size: 12px;
+}
+.cc {
+  grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) 52px 24px;
+  grid-template-areas: "side top" "side main" "wsbar wsbar" "status status";
+}
+.cc.sb-collapsed { grid-template-columns: 52px minmax(0, 1fr); }
+.topbar { padding: 0 var(--s3); }
+.topbar .spacer { flex: 1; }
+.wsbar {
+  grid-area: wsbar; display: flex; justify-content: center; align-items: stretch; gap: 2px;
+  min-width: 0; padding: 0 var(--s3); background: var(--bg-0); border-top: 1px solid var(--line);
+}
+.wsbar button {
+  position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 84px; padding: 0 var(--s3); background: transparent; border: 0; border-radius: 0; color: var(--text-2);
+  font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+}
+.wsbar button .icon { width: 16px; height: 16px; }
+.wsbar button:hover { color: var(--text); background: var(--bg-1); }
+.wsbar button[aria-current="page"] { color: var(--text); background: var(--bg-1); }
+.wsbar button[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent); }
+.wsbar button[aria-current="page"] .icon { color: var(--accent-2); }
+@media (max-width: 1000px) { .wsbar button { min-width: 0; flex: 1; padding: 0 var(--s1); letter-spacing: 0.04em; } }
+.statusbar { background: var(--bg-0); border-top: 1px solid var(--line); }

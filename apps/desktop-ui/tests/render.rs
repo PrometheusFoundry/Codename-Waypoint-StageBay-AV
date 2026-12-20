@@ -988,33 +988,35 @@ fn plan_ipc_payloads_use_the_command_argument_names() {
 // ---- Waypoint shell and sections (append only) ----
 
 #[test]
-fn rail_has_six_labelled_sections_and_marks_the_active_one() {
+fn bottom_bar_has_eight_labelled_workspaces_and_marks_the_active_one() {
     let html = section_html(Section::Drawings, None);
-    for label in [
-        "Tableau de bord",
-        "Projets",
-        "Plans",
-        "Takeoff c\u{e2}bles",
-        "Rapports",
-        "R\u{e9}glages",
+    for (id, label) in [
+        ("dashboard", "Accueil"),
+        ("projects", "Projet"),
+        ("drawings", "Plans"),
+        ("takeoff", "Takeoff c\u{e2}bles"),
+        ("library", "Biblioth\u{e8}que"),
+        ("reports", "Rapports"),
+        ("validation", "Validation"),
+        ("settings", "R\u{e9}glages"),
     ] {
-        assert!(html.contains(&format!("aria-label=\"{label}\"")), "{label}");
-        assert!(html.contains(&format!("data-tip=\"{label}\"")), "{label}");
+        let at = html.find(&format!("data-testid=\"tab-{id}\"")).expect(id);
+        assert!(
+            html[at..].contains(&format!("<span>{label}</span>")),
+            "{label}"
+        );
     }
-    // One current item in the sidebar and one in the top tabs, both Plans.
+    // The workspace bar is the one place sections are chosen: one current
+    // item, Plans. The sidebar no longer repeats the sections.
+    assert!(html.contains("class=\"wsbar\""));
+    assert!(!html.contains("data-testid=\"rail-drawings\""));
     let current: Vec<&str> = html
         .match_indices("aria-current=\"page\"")
         .map(|(at, _)| &html[html[..at].rfind("<button").unwrap()..at])
         .collect();
-    assert_eq!(current.len(), 2, "{current:?}");
+    assert_eq!(current.len(), 1, "{current:?}");
     assert!(
-        current.iter().any(|t| t.contains("aria-label=\"Plans\"")),
-        "{current:?}"
-    );
-    assert!(
-        current
-            .iter()
-            .any(|t| t.contains("data-testid=\"tab-drawings\"")),
+        current[0].contains("data-testid=\"tab-drawings\""),
         "{current:?}"
     );
 }
@@ -1387,7 +1389,7 @@ fn sidebar_project_card_shows_core_counts_and_quick_actions_are_honest() {
         "Rapports",
         "R\u{e9}glages",
     ] {
-        assert!(html.contains(&format!(">{tab}</button>")), "{tab}");
+        assert!(html.contains(&format!("<span>{tab}</span>")), "{tab}");
     }
     assert!(html.contains("data-testid=\"project-select\""));
 }
