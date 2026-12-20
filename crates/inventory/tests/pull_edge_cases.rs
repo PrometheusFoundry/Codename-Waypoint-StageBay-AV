@@ -277,7 +277,7 @@ fn every_outside_reason_with_an_applied_inventory() {
         ),
     ];
     for (line, want) in cases {
-        let p = pull_list(Some(&i), &[line.clone()]);
+        let p = pull_list(Some(&i), std::slice::from_ref(&line));
         assert!(p.lines.is_empty(), "{line:?}");
         assert_eq!(p.outside.len(), 1, "{line:?}");
         assert_eq!(p.outside[0].reason, want, "{line:?}");

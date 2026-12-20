@@ -47,7 +47,7 @@ fn make_writable(p: &Path) {
 fn zip_names(zip: &Path) -> Vec<String> {
     let mut z = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
     let mut v: Vec<String> = (0..z.len())
-        .map(|i| z.by_index(i).unwrap().name().to_string())
+        .map(|i| z.by_index(i).unwrap().name().unwrap().into_owned())
         .collect();
     v.sort();
     v
