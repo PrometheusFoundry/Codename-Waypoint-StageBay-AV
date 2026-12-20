@@ -55,7 +55,7 @@ impl Lang {
 
 thread_local! {
     static CURRENT: Cell<Lang> = const { Cell::new(Lang::Fr) };
-    static REVISION: RwSignal<u32> = RwSignal::new(0);
+    static REVISION: ArcRwSignal<u32> = ArcRwSignal::new(0);
 }
 
 pub fn current() -> Lang {
@@ -69,9 +69,10 @@ pub fn set(lang: Lang) {
     }
 }
 
-/// Changes at every language change; the app root depends on it.
+/// Changes at every language change; the app root depends on it. Owner-free
+/// (see `typography::signal`): first use inside an Effect must not dispose it.
 pub fn revision() -> RwSignal<u32> {
-    REVISION.with(|r| *r)
+    REVISION.with(|r| RwSignal::from(r.clone()))
 }
 
 fn catalog() -> &'static HashMap<&'static str, &'static str> {
