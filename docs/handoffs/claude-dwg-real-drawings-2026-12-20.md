@@ -25,3 +25,7 @@ Tests: `crates/cad/tests/arc_entities.rs` (5, synthetic, built in memory).
 `cargo fmt`, `cargo clippy -p cablepath-cad --all-targets -D warnings`, `cargo test -p cablepath-cad` (68 tests) and `-p cablepath-app-core`: all pass. NOT RUN: Windows, UI window, CRITIC, ORACLE.
 
 Next step: Windows window test of both files; decide the Polyline3D rule; add a size guard and progress message to import.
+
+## Update: 3D lengths (branch claude/polyline3d-length, Mubeen chose "Measure in 3D")
+`PlanPath.z` (elevation per point) for LINEs and 3D polylines; each span adds its rise, `hypot(plan length, dz)`. Flat drawings are unchanged. On the real files, paths with a rise: 128 (A) and 1,096 (B); summed path length changes +0.41% (A) and +0.25% (B).
+Limits: nodes still join by plan (x, y) only, so a purely vertical span (same x, y at both ends) makes no edge and is not part of any route; a leg off the network stays a flat straight line; free picks have no elevation. 2D polylines keep their plan length (their Z is one constant elevation). Tests: `crates/cad/tests/polyline3d.rs` (synthetic).
