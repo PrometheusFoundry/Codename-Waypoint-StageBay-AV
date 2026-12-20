@@ -17,15 +17,15 @@ Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice
 | 10 | Backup/backfeed labels | `analyze` | DONE |
 | 11 | Pixel, input, canvas fit and overlap checks | `analyze` findings | DONE |
 | 12 | Power circuits, breaker/derate, 120/208/230/240 V | `circuit_capacity` | DONE |
-| 13 | 2-4 fers, link limit per leg, leg labels | `analyze` | DONE (per-circuit overrides PLANNED 2) |
+| 13 | 2-4 fers, link limit per leg, leg labels | `analyze` | DONE (incl. per-circuit overrides) |
 | 14 | Socapex grouping and positions | `analyze` | DONE (breakout BOM PLANNED 3) |
-| 15 | Three-phase balancing, line amps | `analyze` | DONE (feeder size PLANNED 2) |
-| 16 | Wall split across processors / inside one canvas / painted zones | feeds | PLANNED 2 |
-| 17 | Rigging hardware, attach tags, weights | `Wall` | PLANNED 2 |
-| 18 | Fiber to CVT10, main/backup optical, converter labels | spec fields present | PLANNED 2 |
+| 15 | Three-phase balancing, line amps | `analyze` | DONE (feeder size PLANNED 3) |
+| 16 | Wall split across processors / inside one canvas / painted zones | feeds | DONE (slice 2) |
+| 17 | Rigging hardware, attach columns, weights | `Wall`, `RigItem` | DONE (tag drawing PLANNED 5) |
+| 18 | Fiber to CVT10, optical outputs, converter labels, port limits | `analyze` | DONE (backup-fiber cable lines PLANNED 3) |
 | 19 | Curves, hinges, headers, corner wings (geometry) | geometry | PLANNED 2 |
-| 20 | Inputs: media server, computer, switcher, SDI; mosaic | inputs | PLANNED 2 |
-| 21 | Comp: stage layout, slices, mask, template | Media Server / Mapping | PLANNED 2 |
+| 20 | Inputs: media server, computer, switcher, SDI; mosaic and checks | `MediaServer`, `mosaic` | DONE |
+| 21 | Comp: stage layout, hand placement, slices | `comp` | DONE (mask and template images PLANNED 6) |
 | 22 | Equipment placement (processors, distros, converters, power distros) | System Designer | PLANNED 3 |
 | 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | PLANNED 3 (explainable, imperial) |
 | 24 | Cable schedule, BOM, pull list CSV | exports | PLANNED 3 |

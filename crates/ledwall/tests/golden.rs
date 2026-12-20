@@ -19,6 +19,10 @@ fn proc(id: u32, name: &str, number: &str, distros: u32) -> Processor {
         backup: false,
         port_pixels_override: 0,
         receiving_card: String::new(),
+        use_fiber: false,
+        fiber_backup: false,
+        source: None,
+        source_output: 0,
     }
 }
 
@@ -327,12 +331,10 @@ fn backup_halves_ports_and_labels_backfeed() {
 fn unassigned_wall_warns_and_label_codes() {
     let mut p = starter();
     p.walls[0].processor = None;
-    assert!(
-        analyze(&p)
-            .findings
-            .iter()
-            .any(|f| f.kind == FindingKind::NotAssigned && f.level == Level::Warning)
-    );
+    assert!(analyze(&p).findings.iter().any(|f| matches!(
+        f.kind,
+        FindingKind::NotAssigned { section: None }
+    ) && f.level == Level::Warning));
     assert_eq!(Wall::new("Main Wall", 0, 1, 1).label_code(), "MW");
     assert_eq!(Wall::new("Header", 0, 1, 1).label_code(), "HEAD");
     assert_eq!(Wall::new("Wall 2", 0, 1, 1).label_code(), "W2");

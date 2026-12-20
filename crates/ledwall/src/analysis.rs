@@ -4,7 +4,7 @@
 //! French or English so no sentence is stored in the core.
 
 use crate::routing;
-use crate::{Cell, LedProject, PanelSpec, Processor, Run, Wall, WiringKind};
+use crate::{Cell, Feed, LedProject, MediaServer, PanelSpec, Processor, Run, Wall, WiringKind};
 use cablepath_domain::Length;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,7 +40,52 @@ pub enum FindingKind {
         count: usize,
         max: u32,
     },
-    NotAssigned,
+    /// A wall (`section` empty) or one of its sections has no processor.
+    NotAssigned {
+        section: Option<String>,
+    },
+    /// A hand-wired run starts in one section and continues into another.
+    RunCrossesSection {
+        run: usize,
+        section: String,
+    },
+    /// With fiber on, more ports are in use than the main optical outputs carry.
+    FiberPortsExceeded {
+        needed: u32,
+        carried: u32,
+    },
+    SourceOutputMissing {
+        server: u32,
+        output: usize,
+    },
+    InputExceedsOutput {
+        server: u32,
+        output: usize,
+        in_w: u32,
+        in_h: u32,
+        out_w: u32,
+        out_h: u32,
+    },
+    RefreshMismatch {
+        server: u32,
+        output: usize,
+        output_mhz: u32,
+        project_mhz: u32,
+    },
+    /// Info: several processors share one output (needs a splitter, identical canvas).
+    OutputFeedsSeveral {
+        server: u32,
+        output: usize,
+        count: usize,
+    },
+    MosaicTooSmall {
+        server: u32,
+        cols: u32,
+        rows: u32,
+        outputs: usize,
+    },
+    /// Info: no input assigned to the processor.
+    NoInput,
     PortOverCapacity {
         port: String,
         pixels: u64,
@@ -110,6 +155,12 @@ pub struct DataRun {
     pub load_permille: u64,
     /// Port the end of this run loops back to when the processor runs redundant, e.g. "1B-3".
     pub backfeed_label: Option<String>,
+    /// Section of a split wall (0 when not split).
+    pub feed: usize,
+    /// With fiber: the optical output (0-based) carrying this run's port.
+    pub optical: Option<u32>,
+    /// With fiber: converter and Ethernet port feeding this run, e.g. "CVT10 1-1 \u{b7} port 3".
+    pub converter: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,6 +202,10 @@ pub struct WallReport {
     pub w_max: u64,
     pub w_avg: u64,
     pub data_cap: usize,
+    /// Panels-per-port limit for each feed.
+    pub data_caps: Vec<usize>,
+    pub feeds: Vec<Feed>,
+    pub rig_grams: u64,
     pub power_cap: usize,
     pub fer: u32,
     pub leg_cap: usize,
@@ -169,6 +224,8 @@ pub struct PortLoad {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CanvasSlot {
     pub wall: usize,
+    pub feed: usize,
+    pub tag: String,
     pub x: i64,
     pub y: i64,
     pub w: u64,
@@ -186,6 +243,8 @@ pub struct ProcessorReport {
     pub hard_max: u32,
     pub distros_needed: u32,
     pub distros_used: u32,
+    /// Optical outputs in use when fiber is on (0-based main outputs).
+    pub optical_used: Vec<u32>,
     pub pixels_used: u64,
     pub walls: Vec<usize>,
     pub slots: Vec<CanvasSlot>,
@@ -249,6 +308,7 @@ pub struct Report {
     pub walls: BTreeMap<usize, WallReport>,
     /// Keyed by processor id.
     pub processors: BTreeMap<u32, ProcessorReport>,
+    pub servers: BTreeMap<u32, ServerReport>,
     pub findings: Vec<Finding>,
     pub totals: Totals,
 }
@@ -376,6 +436,107 @@ fn mul_len(l: Length, n: u32) -> Length {
     Length::from_um(l.um().saturating_mul(i64::from(n)))
 }
 
+/// The wall with every panel outside `feed` cut out, so patterns stay inside one processor's section.
+fn masked(wall: &Wall, feed: &Feed) -> Wall {
+    let mut w = wall.clone();
+    for c in 0..wall.cols {
+        for r in 0..wall.rows {
+            if !feed.cells.contains(&Cell::new(c, r)) {
+                w.disabled.insert(Cell::new(c, r));
+            }
+        }
+    }
+    w
+}
+
+/// Data runs for a (possibly split) wall, each tagged with the feed it belongs to.
+/// Generated runs never cross sections; a hand-wired run belongs to the section of its first panel.
+pub fn resolve_data(wall: &Wall, feeds: &[Feed], caps: &[usize]) -> Vec<(Run, usize)> {
+    let first_cap = caps.first().copied().unwrap_or(1);
+    if wall.data.custom {
+        return resolve(wall, WiringKind::Data, first_cap)
+            .into_iter()
+            .map(|r| {
+                let f = r.cells.first().map_or(0, |c| {
+                    feeds.iter().position(|f| f.cells.contains(c)).unwrap_or(0)
+                });
+                (r, f)
+            })
+            .collect();
+    }
+    if feeds.len() <= 1 {
+        return resolve(wall, WiringKind::Data, first_cap)
+            .into_iter()
+            .map(|r| (r, 0))
+            .collect();
+    }
+    feeds
+        .iter()
+        .flat_map(|f| {
+            routing::generate(
+                &masked(wall, f),
+                caps.get(f.index).copied().unwrap_or(1),
+                &wall.data.pattern,
+            )
+            .into_iter()
+            .map(|cells| (Run { cells, port: None }, f.index))
+            .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MosaicCell {
+    pub index: usize,
+    pub x: u64,
+    pub y: u64,
+    pub w: u64,
+    pub h: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerReport {
+    /// Output index -> processors fed by it.
+    pub feeds: BTreeMap<usize, Vec<u32>>,
+    pub cells: Vec<MosaicCell>,
+    pub canvas_w: u64,
+    pub canvas_h: u64,
+}
+
+/// Where each output sits: on the mosaic desktop for a media server, otherwise side by side
+/// (separate signals; the positions only lay them out for the comp).
+pub fn mosaic(server: &MediaServer) -> Vec<MosaicCell> {
+    let cols = if server.uses_mosaic() {
+        server.mosaic_cols.max(1) as usize
+    } else {
+        server.outputs.len().max(1)
+    };
+    let mut col_w: BTreeMap<usize, u64> = BTreeMap::new();
+    let mut row_h: BTreeMap<usize, u64> = BTreeMap::new();
+    for (k, o) in server.outputs.iter().enumerate() {
+        let w = col_w.entry(k % cols).or_default();
+        *w = (*w).max(u64::from(o.w));
+        let h = row_h.entry(k / cols).or_default();
+        *h = (*h).max(u64::from(o.h));
+    }
+    server
+        .outputs
+        .iter()
+        .enumerate()
+        .map(|(k, o)| MosaicCell {
+            index: k,
+            x: (0..k % cols)
+                .map(|c| col_w.get(&c).copied().unwrap_or(0))
+                .sum(),
+            y: (0..k / cols)
+                .map(|r| row_h.get(&r).copied().unwrap_or(0))
+                .sum(),
+            w: u64::from(o.w),
+            h: u64::from(o.h),
+        })
+        .collect()
+}
+
 pub fn analyze(project: &LedProject) -> Report {
     let mut rep = Report::default();
     let s = project.settings;
@@ -392,12 +553,20 @@ pub fn analyze(project: &LedProject) -> Report {
             );
             continue;
         };
-        let proc = project.processor(wall.processor);
+        let feeds = wall.feeds();
         let panel_px = spec.pixels().max(1);
-        let mut data_cap = (port_capacity(project, proc) / panel_px) as usize;
-        if spec.max_per_port > 0 {
-            data_cap = data_cap.min(spec.max_per_port as usize);
-        }
+        let data_caps: Vec<usize> = feeds
+            .iter()
+            .map(|f| {
+                let mut cap =
+                    (port_capacity(project, project.processor(f.processor)) / panel_px) as usize;
+                if spec.max_per_port > 0 {
+                    cap = cap.min(spec.max_per_port as usize);
+                }
+                cap
+            })
+            .collect();
+        let data_cap = data_caps.iter().copied().min().unwrap_or(0);
         if data_cap < 1 {
             add(
                 &mut rep,
@@ -408,7 +577,8 @@ pub fn analyze(project: &LedProject) -> Report {
                 Some(WiringKind::Data),
             );
         }
-        let data_runs: Vec<Run> = resolve(wall, WiringKind::Data, data_cap.max(1));
+        let caps_min1: Vec<usize> = data_caps.iter().map(|c| (*c).max(1)).collect();
+        let resolved = resolve_data(wall, &feeds, &caps_min1);
 
         // Power: a fered circuit carries up to `fer` chains; the link limit applies per chain.
         let fer = if wall.power.custom {
@@ -436,7 +606,7 @@ pub fn analyze(project: &LedProject) -> Report {
             .into_iter()
             .map(|r| r.cells)
             .collect();
-        let circuits: Vec<Vec<Vec<Cell>>> = if fer > 1 {
+        let mut circuits: Vec<Vec<Vec<Cell>>> = if fer > 1 {
             chains
                 .chunks(fer as usize)
                 .map(<[Vec<Cell>]>::to_vec)
@@ -444,6 +614,16 @@ pub fn analyze(project: &LedProject) -> Report {
         } else {
             chains.into_iter().map(|c| vec![c]).collect()
         };
+        // A fer on one circuit: split its panels, in chain order, into that many nearly equal chains.
+        for (&i, &f) in &wall.power.fer_overrides {
+            if i < circuits.len() && (1..=4).contains(&f) && f as usize != circuits[i].len() {
+                let cells: Vec<Cell> = circuits[i].iter().flatten().copied().collect();
+                let n = (f as usize).min(cells.len().max(1));
+                circuits[i] = (0..n)
+                    .map(|k| cells[k * cells.len() / n..(k + 1) * cells.len() / n].to_vec())
+                    .collect();
+            }
+        }
         if fer > 1
             && spec.max_per_power_link > 0
             && let Some(long) = circuits
@@ -468,27 +648,60 @@ pub fn analyze(project: &LedProject) -> Report {
             .map(|legs| legs.iter().flatten().copied().collect())
             .collect();
 
-        for (kind, runs, cap) in [
+        let mut feed_of: BTreeMap<Cell, usize> = BTreeMap::new();
+        for f in &feeds {
+            for c in &f.cells {
+                feed_of.insert(*c, f.index);
+            }
+        }
+        for (i, (run, feed)) in resolved.iter().enumerate() {
+            if run
+                .cells
+                .iter()
+                .any(|c| feed_of.get(c).copied().unwrap_or(0) != *feed)
+            {
+                add(
+                    &mut rep,
+                    Level::Error,
+                    FindingKind::RunCrossesSection {
+                        run: i,
+                        section: feeds[*feed].tag.clone(),
+                    },
+                    Some(wi),
+                    None,
+                    Some(WiringKind::Data),
+                );
+            }
+        }
+
+        for (kind, runs) in [
             (
                 WiringKind::Data,
-                data_runs
+                resolved
                     .iter()
-                    .map(|r| r.cells.clone())
+                    .map(|(r, f)| {
+                        (
+                            r.cells.clone(),
+                            data_caps.get(*f).copied().unwrap_or(data_cap),
+                        )
+                    })
                     .collect::<Vec<_>>(),
-                data_cap,
             ),
-            (WiringKind::Power, power_cells.clone(), power_cap),
+            (
+                WiringKind::Power,
+                power_cells.iter().map(|c| (c.clone(), power_cap)).collect(),
+            ),
         ] {
             let mut seen: BTreeMap<Cell, u32> = BTreeMap::new();
-            for (i, run) in runs.iter().enumerate() {
-                if run.len() > cap {
+            for (i, (run, cap)) in runs.iter().enumerate() {
+                if run.len() > *cap {
                     add(
                         &mut rep,
                         Level::Error,
                         FindingKind::RunTooLong {
                             run: i,
                             count: run.len(),
-                            max: cap,
+                            max: *cap,
                         },
                         Some(wi),
                         None,
@@ -536,6 +749,7 @@ pub fn analyze(project: &LedProject) -> Report {
 
         let count = wall.panel_count();
         let n = u64::from(count);
+        let rig_grams = wall.rig_grams();
         let report = WallReport {
             spec: spec.clone(),
             panel_count: count,
@@ -544,24 +758,30 @@ pub fn analyze(project: &LedProject) -> Report {
             res_h: u64::from(wall.rows) * u64::from(spec.px_h),
             width: mul_len(spec.width, wall.cols),
             height: mul_len(spec.height, wall.rows),
-            grams: n * (u64::from(spec.grams) + u64::from(wall.extra_grams_per_panel)),
+            grams: n * (u64::from(spec.grams) + u64::from(wall.extra_grams_per_panel)) + rig_grams,
             w_max: n * u64::from(spec.w_max),
             w_avg: n * u64::from(spec.w_avg),
             data_cap,
+            data_caps: data_caps.clone(),
+            feeds: feeds.clone(),
+            rig_grams,
             power_cap,
             fer,
             leg_cap,
-            data_runs: data_runs
+            data_runs: resolved
                 .iter()
-                .map(|r| DataRun {
+                .map(|(r, f)| DataRun {
                     cells: r.cells.clone(),
                     explicit_port: r.port,
                     pixels: r.cells.len() as u64 * spec.pixels(),
-                    processor: wall.processor.filter(|_| proc.is_some()),
+                    processor: feeds.get(*f).and_then(|x| x.processor),
                     port_index: 0,
                     label: String::new(),
                     load_permille: 0,
                     backfeed_label: None,
+                    feed: *f,
+                    optical: None,
+                    converter: None,
                 })
                 .collect(),
             power_runs: circuits
@@ -582,15 +802,18 @@ pub fn analyze(project: &LedProject) -> Report {
                 .collect(),
         };
         rep.walls.insert(wi, report);
-        if wall.processor.is_none() || proc.is_none() {
-            add(
-                &mut rep,
-                Level::Warning,
-                FindingKind::NotAssigned,
-                Some(wi),
-                None,
-                None,
-            );
+        for f in feeds.iter().filter(|f| !f.is_empty()) {
+            if project.processor(f.processor).is_none() {
+                let section = (!f.tag.is_empty()).then(|| f.tag.clone());
+                add(
+                    &mut rep,
+                    Level::Warning,
+                    FindingKind::NotAssigned { section },
+                    Some(wi),
+                    None,
+                    None,
+                );
+            }
         }
     }
 
@@ -602,7 +825,7 @@ pub fn analyze(project: &LedProject) -> Report {
             .walls
             .iter()
             .enumerate()
-            .filter(|(i, w)| w.processor == Some(proc.id) && rep.walls.contains_key(i))
+            .filter(|(i, w)| w.processor_ids().contains(&proc.id) && rep.walls.contains_key(i))
             .map(|(i, _)| i)
             .collect();
         let mut ports: BTreeMap<u32, PortLoad> = BTreeMap::new();
@@ -612,6 +835,7 @@ pub fn analyze(project: &LedProject) -> Report {
                 rep.walls[&wi]
                     .data_runs
                     .iter()
+                    .filter(|r| r.processor == Some(proc.id))
                     .filter_map(|r| r.explicit_port),
             );
         }
@@ -620,15 +844,29 @@ pub fn analyze(project: &LedProject) -> Report {
         for &wi in &wall_ids {
             let wall = &project.walls[wi];
             let wr = rep.walls.get_mut(&wi).expect("report exists");
-            slots.push(CanvasSlot {
-                wall: wi,
-                x: wall.canvas_x,
-                y: wall.canvas_y,
-                w: wr.res_w,
-                h: wr.res_h,
-                pixels: wr.pixels,
-            });
-            for (ri, run) in wr.data_runs.iter_mut().enumerate() {
+            for f in wr
+                .feeds
+                .iter()
+                .filter(|f| f.processor == Some(proc.id) && !f.is_empty())
+            {
+                let enabled = f.cells.iter().filter(|c| wall.is_enabled(**c)).count() as u64;
+                slots.push(CanvasSlot {
+                    wall: wi,
+                    feed: f.index,
+                    tag: f.tag.clone(),
+                    x: f.canvas_x,
+                    y: f.canvas_y,
+                    w: u64::from(f.col_count()) * u64::from(wr.spec.px_w),
+                    h: u64::from(f.row_count()) * u64::from(wr.spec.px_h),
+                    pixels: enabled * wr.spec.pixels(),
+                });
+            }
+            for (ri, run) in wr
+                .data_runs
+                .iter_mut()
+                .enumerate()
+                .filter(|(_, r)| r.processor == Some(proc.id))
+            {
                 let idx = match run.explicit_port {
                     Some(p) => p,
                     None => {
@@ -675,18 +913,41 @@ pub fn analyze(project: &LedProject) -> Report {
             avail /= 2;
             hard_max /= 2;
         }
-        if proc.backup {
-            for &wi in &wall_ids {
-                for run in rep
-                    .walls
-                    .get_mut(&wi)
-                    .expect("report exists")
-                    .data_runs
-                    .iter_mut()
-                {
+        // Backfeed and fiber labels for each run on this processor.
+        let mut optical_used: BTreeSet<u32> = BTreeSet::new();
+        for &wi in &wall_ids {
+            for run in rep
+                .walls
+                .get_mut(&wi)
+                .expect("report exists")
+                .data_runs
+                .iter_mut()
+                .filter(|r| r.processor == Some(proc.id))
+            {
+                if proc.backup {
                     run.backfeed_label = Some(proc.port_label(run.port_index + full_avail / 2));
                 }
+                if let Some(o) = proc.optical_for_port(run.port_index) {
+                    optical_used.insert(o);
+                    run.optical = Some(o);
+                    run.converter = Some(format!(
+                        "{} \u{b7} port {}",
+                        proc.converter_label(o),
+                        run.port_index % spec.ports_per_optical + 1
+                    ));
+                }
             }
+        }
+        let carried = spec.optical_ports * spec.ports_per_optical;
+        if proc.fiber_active() && needed > carried {
+            add(
+                &mut rep,
+                Level::Error,
+                FindingKind::FiberPortsExceeded { needed, carried },
+                None,
+                Some(proc.id),
+                None,
+            );
         }
         let pixels_used: u64 = slots.iter().map(|x| x.pixels).sum();
         let used_w = slots.iter().map(|x| x.x + x.w as i64).max().unwrap_or(0);
@@ -828,12 +1089,126 @@ pub fn analyze(project: &LedProject) -> Report {
                 hard_max,
                 distros_needed,
                 distros_used,
+                optical_used: optical_used.into_iter().collect(),
                 pixels_used,
                 walls: wall_ids,
                 slots,
                 canvas_used_w: used_w,
                 canvas_used_h: used_h,
             },
+        );
+    }
+
+    // Inputs: media servers, computers, SDI feeds.
+    for server in &project.servers {
+        let mut feeds: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
+        for proc in project
+            .processors
+            .iter()
+            .filter(|p| p.source == Some(server.id))
+        {
+            let Some(o) = server.outputs.get(proc.source_output) else {
+                add(
+                    &mut rep,
+                    Level::Error,
+                    FindingKind::SourceOutputMissing {
+                        server: server.id,
+                        output: proc.source_output,
+                    },
+                    None,
+                    Some(proc.id),
+                    None,
+                );
+                continue;
+            };
+            if proc.input_w > o.w || proc.input_h > o.h {
+                add(
+                    &mut rep,
+                    Level::Error,
+                    FindingKind::InputExceedsOutput {
+                        server: server.id,
+                        output: proc.source_output,
+                        in_w: proc.input_w,
+                        in_h: proc.input_h,
+                        out_w: o.w,
+                        out_h: o.h,
+                    },
+                    None,
+                    Some(proc.id),
+                    None,
+                );
+            }
+            if o.hz_mhz.abs_diff(s.frame_rate_mhz) >= 10 {
+                add(
+                    &mut rep,
+                    Level::Warning,
+                    FindingKind::RefreshMismatch {
+                        server: server.id,
+                        output: proc.source_output,
+                        output_mhz: o.hz_mhz,
+                        project_mhz: s.frame_rate_mhz,
+                    },
+                    None,
+                    Some(proc.id),
+                    None,
+                );
+            }
+            feeds.entry(proc.source_output).or_default().push(proc.id);
+        }
+        for (o, procs) in &feeds {
+            if procs.len() > 1 {
+                add(
+                    &mut rep,
+                    Level::Info,
+                    FindingKind::OutputFeedsSeveral {
+                        server: server.id,
+                        output: *o,
+                        count: procs.len(),
+                    },
+                    None,
+                    None,
+                    None,
+                );
+            }
+        }
+        if server.uses_mosaic()
+            && server.outputs.len() as u32 > server.mosaic_cols * server.mosaic_rows
+        {
+            add(
+                &mut rep,
+                Level::Warning,
+                FindingKind::MosaicTooSmall {
+                    server: server.id,
+                    cols: server.mosaic_cols,
+                    rows: server.mosaic_rows,
+                    outputs: server.outputs.len(),
+                },
+                None,
+                None,
+                None,
+            );
+        }
+        let cells = mosaic(server);
+        let canvas_w = cells.iter().map(|c| c.x + c.w).max().unwrap_or(0);
+        let canvas_h = cells.iter().map(|c| c.y + c.h).max().unwrap_or(0);
+        rep.servers.insert(
+            server.id,
+            ServerReport {
+                feeds,
+                cells,
+                canvas_w,
+                canvas_h,
+            },
+        );
+    }
+    for proc in project.processors.iter().filter(|p| p.source.is_none()) {
+        add(
+            &mut rep,
+            Level::Info,
+            FindingKind::NoInput,
+            None,
+            Some(proc.id),
+            None,
         );
     }
 
