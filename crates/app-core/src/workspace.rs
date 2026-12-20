@@ -99,6 +99,16 @@ pub struct ProjectWorkspace {
     export_lang: ExportLang,
 }
 
+impl ProjectWorkspace {
+    /// The open project's store, for the show file layer (ADR-0010).
+    pub(crate) fn store_ref(&self) -> &ProjectStore {
+        &self.store
+    }
+    pub(crate) fn store_mut(&mut self) -> &mut ProjectStore {
+        &mut self.store
+    }
+}
+
 fn store_err(e: cablepath_project_store::StoreError) -> AppError {
     AppError::from(e)
 }
@@ -550,19 +560,49 @@ impl ProjectWorkspace {
         Ok((routes, core))
     }
 
+    /// The run of show Live Mode reads: the show control cue list, each cue
+    /// with its own running length (ADR-0009).
     fn show_dto(&self) -> Result<ShowDto, AppError> {
-        let r = self.store.load_show().map_err(store_err)?;
+        let l = self.store.load_cue_list().map_err(store_err)?;
         Ok(ShowDto {
-            cues: r
+            cues: l
                 .cues
-                .into_iter()
-                .map(|(name, duration_ms)| ShowCueDto { name, duration_ms })
+                .iter()
+                .map(|c| ShowCueDto {
+                    name: c.name.clone(),
+                    duration_ms: crate::showcontrol::run_ms(c),
+                })
                 .collect(),
         })
     }
 
+    /// Replace the show control cue list and lighting patch (all or nothing)
+    /// and return the new state. A bad patch or a cue that names a missing
+    /// fixture is refused with the reason; nothing is half saved.
+    pub fn set_cue_list(
+        &mut self,
+        l: &cablepath_app_dto::CueListDto,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let rec = crate::showcontrol::to_record(l)?;
+        crate::showcontrol::check_saveable(l)?;
+        self.store.save_cue_list(&rec).map_err(store_err)?;
+        self.state()
+    }
+
     /// Replace the run of show (all or nothing) and return the new state.
     pub fn set_show(&mut self, s: &ShowDto) -> Result<WorkspaceStateDto, AppError> {
+        // The old run-of-show card only knows names and lengths: it must not
+        // silently flatten a show control cue list into memos.
+        let cur = self.store.load_cue_list().map_err(store_err)?;
+        if cur
+            .cues
+            .iter()
+            .any(|c| c.kind != "memo" || c.cont != "none" || !c.armed || c.pre_wait_ms != 0)
+        {
+            return Err(AppError::Rules(
+                "ce d\u{e9}roul\u{e9} contient des cues de show control : modifiez-le dans Show Control".into(),
+            ));
+        }
         let rec = cablepath_project_store::ShowRecord {
             cues: s
                 .cues
@@ -571,6 +611,14 @@ impl ProjectWorkspace {
                 .collect(),
         };
         self.store.save_show(&rec).map_err(store_err)?;
+        // Memo-only lists fall back to the run of show, so clear the stored cues
+        // and keep the patch.
+        self.store
+            .save_cue_list(&cablepath_project_store::CueListRecord {
+                cues: Vec::new(),
+                fixtures: cur.fixtures,
+            })
+            .map_err(store_err)?;
         self.state()
     }
 
@@ -719,8 +767,11 @@ impl ProjectWorkspace {
             validation_history: Vec::new(),
             signal_flow: self.signal_flow_dto()?,
             show: self.show_dto()?,
+            cue_list: crate::showcontrol::to_dto(&self.store.load_cue_list().map_err(store_err)?),
+            cue_problems: Vec::new(),
             led_project: self.store.load_led_project().map_err(store_err)?,
         };
+        st.cue_problems = crate::showcontrol::problems(&st.cue_list);
         st.pull_list = self.pull_list_of(&st.cable_list.summary);
         st.validation = crate::validation::validate(&st);
         let accepted: Vec<_> = self
@@ -1019,6 +1070,9 @@ impl ProjectWorkspace {
             .as_ref()
             .is_some_and(|old| *old != reg.source.id);
         self.notices.clear();
+        if let Some(n) = large_drawing_notice(&name, bytes.len() as u64) {
+            self.notices.push(n);
+        }
         if changed && !records.is_empty() {
             self.notices.push(format!(
                 "nouveau plan {name} : {} câble(s) retracé(s) avec les mêmes points ; vérifiez les longueurs (CRITIC DT-022 #6)",
@@ -2728,5 +2782,41 @@ fn sheet_line(p: &PlannedRecord, edits: &[SheetEditRecord]) -> SheetLineDto {
         room: p.room.clone(),
         system: p.system.clone(),
         notes: p.notes.clone(),
+    }
+}
+
+/// A drawing at or above this size is read slowly and with a lot of memory
+/// (a real 85 MB DWG took about 30 s and 3.5 GB; ADR-0008).
+pub const LARGE_DRAWING_BYTES: u64 = 30 * 1024 * 1024;
+
+/// The warning shown after reading a large drawing, `None` for a small one.
+/// A DWG is converted to DXF in memory first, so it is named as the slower case.
+pub fn large_drawing_notice(name: &str, bytes: u64) -> Option<String> {
+    if bytes < LARGE_DRAWING_BYTES {
+        return None;
+    }
+    let dwg = name.to_ascii_lowercase().ends_with(".dwg");
+    Some(format!(
+        "gros dessin {name} ({} Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire{}",
+        bytes / (1024 * 1024),
+        if dwg {
+            " (le DWG est converti en DXF en mémoire)"
+        } else {
+            ""
+        }
+    ))
+}
+
+#[cfg(test)]
+mod large_drawing_tests {
+    use super::*;
+
+    #[test]
+    fn only_drawings_from_30_mib_get_a_notice() {
+        assert_eq!(large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES - 1), None);
+        let dxf = large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES).unwrap();
+        assert!(dxf.contains("30 Mo") && !dxf.contains("converti"), "{dxf}");
+        let dwg = large_drawing_notice("PLAN.DWG", 85 * 1024 * 1024).unwrap();
+        assert!(dwg.contains("85 Mo") && dwg.contains("converti"), "{dwg}");
     }
 }

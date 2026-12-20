@@ -16,6 +16,8 @@ pub mod plan;
 pub mod prefs;
 pub mod reconcile;
 pub mod rules;
+pub mod showcontrol;
+pub mod showfile;
 pub mod validation;
 pub mod workspace;
 pub use inventory::InventoryState;
@@ -322,6 +324,7 @@ fn store_message(e: &StoreError) -> String {
             p.display()
         ),
         StoreError::UnknownSource(id) => format!("source inconnue : {id}"),
+        StoreError::ShowFile(e) => showfile::write_error_fr(e),
     }
 }
 

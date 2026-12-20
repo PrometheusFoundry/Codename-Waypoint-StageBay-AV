@@ -233,6 +233,9 @@ pub fn App() -> impl IntoView {
     let signal_error: RwSignal<Option<String>> = RwSignal::new(None);
     let show: RwSignal<cablepath_app_dto::ShowDto> = RwSignal::new(Default::default());
     let show_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let cue_list: RwSignal<cablepath_app_dto::CueListDto> = RwSignal::new(Default::default());
+    let cue_problems: RwSignal<Vec<cablepath_app_dto::CueProblemDto>> = RwSignal::new(Vec::new());
+    let cue_error: RwSignal<Option<String>> = RwSignal::new(None);
     // Cable library (spec §8), saved in the project.
     let lib_types: RwSignal<Vec<cablepath_app_dto::CableTypeDto>> = RwSignal::new(Vec::new());
     let lib_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -290,6 +293,8 @@ pub fn App() -> impl IntoView {
         signal_flow.set(st.signal_flow.clone());
         led_project.set(st.led_project.clone());
         show.set(st.show.clone());
+        cue_list.set(st.cue_list.clone());
+        cue_problems.set(st.cue_problems.clone());
         lib_types.set(st.library.clone());
         sheet_lines.set(st.sheet_lines.clone());
         reconciliation.set(st.reconciliation.clone());
@@ -363,6 +368,22 @@ pub fn App() -> impl IntoView {
         if let Ok(Some(st)) = crate::api::ws_state().await {
             active.set(Some(st.project_path.clone()));
             apply_ws.run(st);
+        } else if let Ok(Some(text)) = crate::api::load_last_project().await
+            && let Some(last) = crate::last_project::from_text(&text)
+        {
+            // Reopen the last project; if it no longer opens, say so and
+            // start on the sample (the saved path is kept).
+            match crate::api::ws_command("ws_open", crate::api::ws_path_args(&last)).await {
+                Ok(st) => {
+                    path.set(last.clone());
+                    active.set(Some(last));
+                    apply_ws.run(st);
+                }
+                Err(e) => toolbar_error.set(Some(format!(
+                    "{} ({last}) : {e}",
+                    tr("Le dernier projet n'a pas pu \u{ea}tre rouvert")
+                ))),
+            }
         }
         let loaded = crate::api::project_snapshot()
             .await
@@ -468,6 +489,12 @@ pub fn App() -> impl IntoView {
                         Ok(st) => {
                             toolbar_error.set(None);
                             reset_view();
+                            if let Err(e) =
+                                crate::api::save_last_project(&crate::last_project::to_text(&typed))
+                                    .await
+                            {
+                                leptos::logging::warn!("last project not saved: {e}");
+                            }
                             active.set(Some(typed));
                             apply_ws.run(st);
                         }
@@ -679,6 +706,8 @@ pub fn App() -> impl IntoView {
                     signal_flow.set(Default::default());
                     led_project.set(None);
                     show.set(Default::default());
+                    cue_list.set(Default::default());
+                    cue_problems.set(Vec::new());
                     lib_types.set(Vec::new());
                     sheet_lines.set(Vec::new());
                     reconciliation.set(Vec::new());
@@ -703,7 +732,18 @@ pub fn App() -> impl IntoView {
             }
         });
     });
+    // "Lecture du dessin…" shows from the import click until the command ends
+    // (`busy` goes back to false), because a large DWG takes tens of seconds.
+    let reading: RwSignal<bool> = RwSignal::new(false);
+    Effect::new(move |_| {
+        if !busy.get() {
+            reading.set(false);
+        }
+    });
     let on_import_drawing = Callback::new(move |(p, copy): (String, bool)| {
+        if !busy.get_untracked() {
+            reading.set(true);
+        }
         invoke_ws(
             "ws_import_drawing",
             crate::api::ws_import_args(p.trim(), copy),
@@ -1114,6 +1154,17 @@ pub fn App() -> impl IntoView {
         show,
         show_error,
         show_start: RwSignal::new("09:00".to_string()),
+        cue_list,
+        cue_problems,
+        cue_error,
+        on_set_cue_list: Callback::new(move |l: cablepath_app_dto::CueListDto| {
+            invoke_ws(
+                "ws_set_cue_list",
+                crate::api::ws_cue_list_args(&l),
+                cue_error,
+                true,
+            )
+        }),
         on_set_show: Callback::new(move |s: cablepath_app_dto::ShowDto| {
             invoke_ws(
                 "ws_set_show",
@@ -1296,7 +1347,7 @@ pub fn App() -> impl IntoView {
             />
             {move || if wst.with(Option::is_some) {
                 view! {
-                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() can_undo=can_undo
+                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into() can_undo=can_undo
                         on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
                     <WorkspaceNotices ctl=project_ctl />
                 }

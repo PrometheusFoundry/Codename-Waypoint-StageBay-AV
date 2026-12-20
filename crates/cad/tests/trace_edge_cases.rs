@@ -21,6 +21,7 @@ fn path(handle: &str, layer: &str, pts: &[(f64, f64)], bulges: &[f64], closed: b
         layer: layer.into(),
         points: pts.iter().map(|&(x, y)| Pt { x, y }).collect(),
         bulges: bulges.to_vec(),
+        z: Vec::new(),
         closed,
     }
 }

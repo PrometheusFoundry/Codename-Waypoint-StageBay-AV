@@ -544,6 +544,126 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        17,
+        "show control: cue list and lighting patch (ADR-0009)",
+        "
+    CREATE TABLE cues (
+        id           INTEGER PRIMARY KEY,
+        position     INTEGER NOT NULL UNIQUE,
+        number       TEXT NOT NULL DEFAULT '',
+        name         TEXT NOT NULL DEFAULT '',
+        kind         TEXT NOT NULL CHECK (kind IN ('memo','wait','light','osc')),
+        duration_ms  INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        pre_wait_ms  INTEGER NOT NULL DEFAULT 0 CHECK (pre_wait_ms >= 0),
+        post_wait_ms INTEGER NOT NULL DEFAULT 0 CHECK (post_wait_ms >= 0),
+        cont         TEXT NOT NULL DEFAULT 'none' CHECK (cont IN ('none','continue','follow')),
+        armed        INTEGER NOT NULL DEFAULT 1 CHECK (armed IN (0,1)),
+        protocol     TEXT NOT NULL DEFAULT '' CHECK (protocol IN ('','sacn','artnet')),
+        universe     INTEGER NOT NULL DEFAULT 0 CHECK (universe BETWEEN 0 AND 63999),
+        host         TEXT NOT NULL DEFAULT '',
+        channels     TEXT NOT NULL DEFAULT '',
+        fade_ms      INTEGER NOT NULL DEFAULT 0 CHECK (fade_ms >= 0),
+        osc_address  TEXT NOT NULL DEFAULT '',
+        osc_args     TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    CREATE TABLE light_fixtures (
+        id       TEXT PRIMARY KEY,
+        position INTEGER NOT NULL UNIQUE,
+        name     TEXT NOT NULL,
+        protocol TEXT NOT NULL CHECK (protocol IN ('sacn','artnet')),
+        universe INTEGER NOT NULL CHECK (universe BETWEEN 0 AND 63999),
+        host     TEXT NOT NULL DEFAULT '',
+        address  INTEGER NOT NULL,
+        attrs    TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    ",
+    ),
+    (
+        18,
+        "show file: master show info, departments, records with append-only revisions (ADR-0010)",
+        "
+    CREATE TABLE sf_department (
+        id         TEXT PRIMARY KEY,
+        key        TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(key)) > 0),
+        name_fr    TEXT NOT NULL CHECK (length(trim(name_fr)) > 0),
+        name_en    TEXT NOT NULL CHECK (length(trim(name_en)) > 0),
+        lead       TEXT NOT NULL DEFAULT '',
+        status     TEXT NOT NULL DEFAULT 'active',
+        archived   INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER sf_department_no_delete BEFORE DELETE ON sf_department
+        BEGIN SELECT RAISE(ABORT, 'departments are archived, never deleted'); END;
+    CREATE TABLE sf_record (
+        id         TEXT PRIMARY KEY,
+        kind       TEXT NOT NULL,
+        owner_dept TEXT REFERENCES sf_department(id),
+        source_ref TEXT,
+        revision   INTEGER NOT NULL CHECK (revision >= 1),
+        payload    TEXT NOT NULL CHECK (CASE WHEN json_valid(payload) THEN json_type(payload) = 'object' ELSE 0 END),
+        deleted    INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE INDEX sf_record_kind ON sf_record(kind);
+    CREATE INDEX sf_record_owner ON sf_record(owner_dept);
+    CREATE INDEX sf_record_source ON sf_record(source_ref);
+    CREATE TRIGGER sf_record_no_delete BEFORE DELETE ON sf_record
+        BEGIN SELECT RAISE(ABORT, 'records are tombstoned, never deleted'); END;
+    CREATE TABLE sf_record_revision (
+        record_id     TEXT NOT NULL REFERENCES sf_record(id),
+        revision      INTEGER NOT NULL CHECK (revision >= 1),
+        kind          TEXT NOT NULL,
+        owner_dept    TEXT,
+        source_ref    TEXT,
+        payload       TEXT NOT NULL,
+        deleted       INTEGER NOT NULL CHECK (deleted IN (0, 1)),
+        actor         TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        note          TEXT NOT NULL DEFAULT '',
+        base_revision INTEGER,
+        at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (record_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_record_revision_no_update BEFORE UPDATE ON sf_record_revision
+        BEGIN SELECT RAISE(ABORT, 'sf_record_revision is append-only'); END;
+    CREATE TRIGGER sf_record_revision_no_delete BEFORE DELETE ON sf_record_revision
+        BEGIN SELECT RAISE(ABORT, 'sf_record_revision is append-only'); END;
+    ",
+    ),
+    (
+        19,
+        "show file departments: revision, modules and an append-only history (ADR-0010 phase 2)",
+        "
+    ALTER TABLE sf_department ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE sf_department ADD COLUMN modules TEXT NOT NULL DEFAULT '[]'
+        CHECK (CASE WHEN json_valid(modules) THEN json_type(modules) = 'array' ELSE 0 END);
+    CREATE TABLE sf_department_history (
+        dept_id  TEXT NOT NULL REFERENCES sf_department(id),
+        revision INTEGER NOT NULL CHECK (revision >= 1),
+        key      TEXT NOT NULL,
+        name_fr  TEXT NOT NULL,
+        name_en  TEXT NOT NULL,
+        lead     TEXT NOT NULL,
+        status   TEXT NOT NULL,
+        archived INTEGER NOT NULL,
+        modules  TEXT NOT NULL,
+        actor    TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        note     TEXT NOT NULL DEFAULT '',
+        at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (dept_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_department_history_no_update BEFORE UPDATE ON sf_department_history
+        BEGIN SELECT RAISE(ABORT, 'sf_department_history is append-only'); END;
+    CREATE TRIGGER sf_department_history_no_delete BEFORE DELETE ON sf_department_history
+        BEGIN SELECT RAISE(ABORT, 'sf_department_history is append-only'); END;
+    INSERT INTO sf_department_history
+        (dept_id, revision, key, name_fr, name_en, lead, status, archived, modules, actor, note)
+        SELECT id, 1, key, name_fr, name_en, lead, status, archived, modules,
+               'migration', 'existing department at migration 18'
+        FROM sf_department;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -589,6 +709,8 @@ pub enum StoreError {
     SourceInsideProject(PathBuf),
     /// No registered source has this id.
     UnknownSource(String),
+    /// A show file rule refused the write (ADR-0010). Nothing was written.
+    ShowFile(cablepath_showfile::WriteError),
 }
 
 impl std::fmt::Display for StoreError {
@@ -615,6 +737,7 @@ impl std::fmt::Display for StoreError {
                 write!(f, "{} is inside the project folder", p.display())
             }
             StoreError::UnknownSource(id) => write!(f, "unknown source id: {id}"),
+            StoreError::ShowFile(e) => write!(f, "show file: {e}"),
         }
     }
 }
@@ -624,6 +747,12 @@ impl std::error::Error for StoreError {}
 impl From<rusqlite::Error> for StoreError {
     fn from(e: rusqlite::Error) -> Self {
         StoreError::Sqlite(e)
+    }
+}
+
+impl From<cablepath_showfile::WriteError> for StoreError {
+    fn from(e: cablepath_showfile::WriteError) -> Self {
+        StoreError::ShowFile(e)
     }
 }
 
@@ -642,9 +771,11 @@ pub struct ProjectStore {
 
 mod archive;
 mod backups;
+mod cuelist;
 mod ledwall;
 mod measurement;
 mod show;
+mod showfile;
 mod signal;
 mod sources;
 mod validation;
@@ -654,7 +785,12 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use show::ShowRecord;
+pub use showfile::{
+    DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,
+    SfRevision, SfWrite, ShowInfo,
+};
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};

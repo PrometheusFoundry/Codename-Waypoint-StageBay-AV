@@ -485,6 +485,8 @@ dependencies = [
  "cablepath-ledwall",
  "cablepath-project-store",
  "cablepath-pullsheet",
+ "cablepath-showctl",
+ "cablepath-showfile",
  "cablepath-signalflow",
  "serde",
  "serde_json",
@@ -496,6 +498,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-domain",
  "cablepath-inventory",
+ "cablepath-showctl",
  "serde",
  "serde_json",
 ]
@@ -531,6 +534,7 @@ dependencies = [
  "cablepath-inventory",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-showctl",
  "cablepath-signalflow",
  "cablepath-timing",
  "js-sys",
@@ -586,6 +590,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-domain",
+ "cablepath-showfile",
  "rusqlite",
  "sha2",
  "zip 9.10.0",
@@ -599,6 +604,14 @@ dependencies = [
  "pdf-extract",
  "sha2",
 ]
+
+[[package]]
+name = "cablepath-showctl"
+version = "0.1.0"
+
+[[package]]
+name = "cablepath-showfile"
+version = "0.1.0"
 
 [[package]]
 name = "cablepath-signalflow"

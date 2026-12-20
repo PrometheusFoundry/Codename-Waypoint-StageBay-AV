@@ -259,7 +259,9 @@ fn ws_close(ws: State<'_, Workspace>) {
     *lock_ws(&ws) = None;
 }
 
-#[tauri::command]
+// `async`: a sync command runs on the main thread, and reading a large DWG
+// takes tens of seconds, which would freeze the window.
+#[tauri::command(async)]
 fn ws_import_drawing(
     path: String,
     copy: bool,
@@ -624,6 +626,104 @@ fn ws_set_show(
 }
 
 #[tauri::command]
+fn ws_set_cue_list(
+    cue_list: cablepath_app_dto::CueListDto,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_cue_list(&cue_list))
+}
+
+#[tauri::command]
+fn sf_state(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.showfile_state())
+}
+
+#[tauri::command]
+fn sf_create_master(
+    info: cablepath_app_dto::showfile::ShowInfoDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_create_master(&info, &actor))
+}
+
+#[tauri::command]
+fn sf_update_info(
+    info: cablepath_app_dto::showfile::ShowInfoDto,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_update_info(&info, &actor, &note))
+}
+
+#[tauri::command]
+fn sf_add_department(
+    department: cablepath_app_dto::showfile::DepartmentDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_add_department(&department, &actor))
+}
+
+#[tauri::command]
+fn sf_seed_templates(
+    keys: Vec<String>,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_seed_templates(&keys, &actor))
+}
+
+#[tauri::command]
+fn sf_update_department(
+    department: cablepath_app_dto::showfile::DepartmentDto,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_update_department(&department, &actor, &note))
+}
+
+#[tauri::command]
+fn sf_set_department_archived(
+    id: String,
+    archived: bool,
+    base_revision: i64,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_set_department_archived(&id, archived, base_revision, &actor, &note)
+    })
+}
+
+#[tauri::command]
+fn sf_put_record(
+    record: cablepath_app_dto::showfile::ShowRecordWriteDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_put_record(&record, &actor))
+}
+
+#[tauri::command]
+fn sf_delete_record(
+    id: String,
+    base_revision: i64,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_delete_record(&id, base_revision, &actor, &note)
+    })
+}
+
+#[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
     ws: State<'_, Workspace>,
@@ -930,6 +1030,30 @@ fn save_layout(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
     cablepath_app_core::prefs::save_text(&layout_path(&app)?, &text)
 }
 
+/// The last project opened or created (`<app config dir>/last-project.txt`):
+/// one absolute path, reopened at start.
+fn last_project_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    use tauri::Manager;
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("last-project.txt"))
+        .map_err(|e| {
+            AppError::Prefs(format!(
+                "dossier de pr\u{e9}f\u{e9}rences introuvable ; d\u{e9}tail : {e}"
+            ))
+        })
+}
+
+#[tauri::command]
+fn load_last_project(app: tauri::AppHandle) -> Result<Option<String>, AppError> {
+    cablepath_app_core::prefs::load_text(&last_project_path(&app)?)
+}
+
+#[tauri::command]
+fn save_last_project(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
+    cablepath_app_core::prefs::save_text(&last_project_path(&app)?, &text)
+}
+
 pub fn run() {
     // Starts on SYNTHETIC data; open_project switches to a saved project.
     let source: Source = Mutex::new(Box::new(SyntheticProject::new()));
@@ -1011,6 +1135,16 @@ pub fn run() {
             ws_set_signal_flow,
             ws_set_led_project,
             ws_set_show,
+            ws_set_cue_list,
+            sf_state,
+            sf_create_master,
+            sf_update_info,
+            sf_add_department,
+            sf_seed_templates,
+            sf_update_department,
+            sf_set_department_archived,
+            sf_put_record,
+            sf_delete_record,
             ws_remove_slack,
             ws_confirm_drawing_units,
             ws_calibrate_drawing,
@@ -1036,7 +1170,9 @@ pub fn run() {
             load_export_language,
             set_export_language,
             load_layout,
-            save_layout
+            save_layout,
+            load_last_project,
+            save_last_project
         ])
         .run(tauri::generate_context!())
         .expect("error while running the StageBay desktop shell");

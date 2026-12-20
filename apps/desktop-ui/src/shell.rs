@@ -70,7 +70,7 @@ pub fn ProjectToolbar(
                 />
             </label>
             {button(ProjectAction::New, tr("Nouveau projet"))}
-            {button(ProjectAction::Open, "Ouvrir")}
+            {button(ProjectAction::Open, tr("Ouvrir"))}
             {button(ProjectAction::SaveDemo, tr("Enregistrer la d\u{e9}mo synth\u{e9}tique"))}
             <p class="muted small" data-testid="active-project">
                 {move || match active_path.get() {
@@ -101,6 +101,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Library => tr("Biblioth\u{e8}que"),
         Section::Reports => tr("Rapports"),
         Section::Validation => tr("Validation"),
+        Section::Cues => tr("Cues"),
         Section::Live => tr("En direct"),
         Section::Settings => tr("R\u{e9}glages"),
         Section::SystemDesign => tr("Conception du syst\u{e8}me"),
@@ -447,7 +448,7 @@ fn ribbon_view_group(ws: Workspace, view_open: RwSignal<bool>, blocking: usize) 
             <button type="button" class="btn" data-testid="vue-toggle" aria-haspopup="true"
                 aria-expanded=move || view_open.get().to_string()
                 on:click=move |_| view_open.update(|o| *o = !*o)>
-                "Vue"{icons::chevron_down()}
+                {tr("Vue")}{icons::chevron_down()}
             </button>
             <div class="popover vue-pop" data-testid="vue-popover" role="group" aria-label=tr("Options d'affichage")
                 class:hidden=move || !view_open.get()>
@@ -942,6 +943,7 @@ pub fn AppView(
                 None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
             }
         }
+        Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),

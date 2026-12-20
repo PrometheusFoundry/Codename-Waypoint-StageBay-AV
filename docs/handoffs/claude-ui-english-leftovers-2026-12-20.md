@@ -1,0 +1,5 @@
+# Handoff: leftover French in English mode — 2026-12-20
+Owner: Claude (thread "Continue StageBay Resolve-style UI"). Defect from the Windows walkthrough: "Ouvrir" (project toolbar) and "Vue" (view menu button) were bare literals, never passed through `tr()`; both now are, with English entries ("Open", "View"). New render tests render every page, the project toolbar and the plan toolbar in English and fail on any accented French text (the language name "Français" is allowed), and check the .dxf and project path placeholders and the two labels.
+Plan field placeholders: they were reported as French in the real window, but in the server-rendered HTML they already come out in English (`Absolute path of the .dxf or .dwg file`), so I could not reproduce that part. Possible cause: a timing issue in the Tauri window (saved language applied after first render). Not fixed; needs a look in the real window.
+Checks: desktop-ui tests all pass, clippy -D warnings clean, fmt clean.
+NOT RUN: the installed Windows app, wasm check. Limits of the scan: it catches accented text only, so an unaccented bare French word (like "Ouvrir") is caught only if listed.
