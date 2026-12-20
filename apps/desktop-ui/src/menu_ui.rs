@@ -15,12 +15,15 @@ use leptos::prelude::*;
 struct Item {
     label: &'static str,
     run: Callback<()>,
+    /// True when the item cannot run now (shown disabled).
+    off: Signal<bool>,
 }
 
 fn item(label: &'static str, f: impl Fn() + Send + Sync + 'static) -> Item {
     Item {
         label,
         run: Callback::new(move |()| f()),
+        off: Signal::stored(false),
     }
 }
 
@@ -41,6 +44,29 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
                 item(tr("Projets"), go(Section::Projects)),
                 item(tr("Exporter"), go(Section::Reports)),
                 item(tr("R\u{e9}glages"), go(Section::Settings)),
+            ],
+        ),
+        (
+            tr("\u{c9}dition"),
+            vec![
+                Item {
+                    label: tr("Retirer le dernier c\u{e2}ble trac\u{e9}"),
+                    run: Callback::new(move |()| {
+                        if let Some((undo, can)) = ws.edit_undo.get_untracked()
+                            && can.get_untracked()
+                        {
+                            undo.run(());
+                        }
+                    }),
+                    off: Signal::derive(move || {
+                        ws.edit_undo.get().is_none_or(|(_, can)| !can.get())
+                    }),
+                },
+                Item {
+                    label: tr("R\u{e9}tablir (\u{e0} venir)"),
+                    run: Callback::new(|()| {}),
+                    off: Signal::stored(true),
+                },
             ],
         ),
         (
@@ -83,9 +109,10 @@ pub fn MenuBar(ws: Workspace, section: RwSignal<Section>) -> impl IntoView {
             let rows = items
                 .into_iter()
                 .map(|it| {
-                    let run = it.run;
+                    let (run, off) = (it.run, it.off);
                     view! {
                         <button type="button" role="menuitem" class="menu-item" data-testid="menu-item"
+                            disabled=move || off.get()
                             on:click=move |_| { open.set(None); run.run(()); }>{it.label}</button>
                     }
                 })
