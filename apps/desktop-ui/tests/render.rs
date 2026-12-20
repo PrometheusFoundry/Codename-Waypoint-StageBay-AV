@@ -2098,3 +2098,29 @@ fn live_mode_without_a_project_says_so_and_never_invents_a_clock() {
     assert!(html.contains("data-testid=\"live-no-project\""), "{html}");
     assert!(!html.contains("data-testid=\"live-clock\""), "{html}");
 }
+
+#[test]
+fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
+    let html = section_html(Section::Drawings, None);
+    assert!(html.contains("data-testid=\"menubar\""), "{html}");
+    for i in 0..4 {
+        assert!(
+            html.contains(&format!("data-testid=\"menu-{i}\"")),
+            "menu {i}"
+        );
+    }
+    for label in [
+        "Fichier",
+        "Affichage",
+        "Espace de travail",
+        "Aide",
+        "Palette de commandes",
+        "Livraison",
+    ] {
+        assert!(html.contains(label), "{label}");
+    }
+    assert_eq!(html.matches("data-testid=\"integration-chip\"").count(), 4);
+    assert!(html.contains("non configur\u{e9}"));
+    // No integration claims a connection.
+    assert!(!html.contains("Dante : OK") && !html.contains("Connected"));
+}

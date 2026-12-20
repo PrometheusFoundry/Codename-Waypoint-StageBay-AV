@@ -5,6 +5,23 @@
 pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
     ("Typographie", "Typography"),
+    ("Affichage", "View"),
+    ("Console audio", "Audio console"),
+    ("Espace de travail", "Workspace"),
+    (
+        "Int\u{e9}gration \u{e0} venir : aucun lien n'existe encore",
+        "Integration coming: no link exists yet",
+    ),
+    ("Menu de l'application", "Application menu"),
+    ("Replier le menu lat\u{e9}ral", "Fold the sidebar"),
+    (
+        "R\u{e9}initialiser la largeur des panneaux",
+        "Reset panel widths",
+    ),
+    ("Texte compact", "Compact text"),
+    ("Texte grand", "Large text"),
+    ("Texte standard", "Standard text"),
+    ("non configur\u{e9}", "not configured"),
     ("Tous les c\u{e2}bles", "All cables"),
     ("Groupes de c\u{e2}bles", "Cable groups"),
     ("Conception du syst\u{e8}me", "System design"),
