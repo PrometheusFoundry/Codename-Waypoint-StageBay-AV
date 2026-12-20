@@ -5,6 +5,8 @@
 pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
     ("Typographie", "Typography"),
+    ("Cadrer sur le plan", "Frame on the plan"),
+    ("Copier l\u{2019}identifiant", "Copy the ID"),
     ("Affichage", "View"),
     ("Console audio", "Audio console"),
     ("Espace de travail", "Workspace"),
