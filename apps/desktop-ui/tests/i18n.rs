@@ -78,23 +78,33 @@ fn used_keys() -> Vec<(String, String)> {
             continue;
         }
         let text = std::fs::read_to_string(&path).unwrap();
-        let mut rest = text.as_str();
-        while let Some(i) = rest.find("tr(\"") {
-            // Not the tail of another name (`str(`, `attr(`).
-            let before = rest[..i].chars().last();
-            let body_start = i + 4;
-            let mut end = body_start;
-            let bytes = rest.as_bytes();
-            while bytes[end] != b'"' {
-                end += if bytes[end] == b'\\' { 2 } else { 1 };
-            }
-            if !before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+        // `tr("..")` shows a text; `fr!("..")` marks one kept in a const.
+        // rustfmt may move the literal to the next line.
+        for (open, is_marker) in [("tr(", false), ("fr!(", true)] {
+            let mut rest = text.as_str();
+            while let Some(i) = rest.find(open) {
+                // Not the tail of another name (`str(`, `attr(`).
+                let before = rest[..i].chars().last();
+                let after = &rest[i + open.len()..];
+                let trimmed = after.trim_start();
+                let body_start = i + open.len() + (after.len() - trimmed.len()) + 1;
+                if !trimmed.starts_with('"')
+                    || (!is_marker && before.is_some_and(|c| c.is_alphanumeric() || c == '_'))
+                {
+                    rest = &rest[i + open.len()..];
+                    continue;
+                }
+                let mut end = body_start;
+                let bytes = rest.as_bytes();
+                while bytes[end] != b'"' {
+                    end += if bytes[end] == b'\\' { 2 } else { 1 };
+                }
                 keys.push((
                     path.file_name().unwrap().to_string_lossy().into_owned(),
                     unescape(&rest[body_start..end]),
                 ));
+                rest = &rest[end + 1..];
             }
-            rest = &rest[end + 1..];
         }
     }
     keys

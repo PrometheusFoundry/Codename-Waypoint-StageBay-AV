@@ -787,4 +787,169 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Le type s'attribue aux parcours trac\u{e9}s seulement : tracez-les ou retirez-les de la s\u{e9}lection.",
         "The type can only be assigned to traced routes: trace them or remove them from the selection.",
     ),
+    ("Nouveau parcours", "New route"),
+    (
+        "Outil Tracer sur le plan : cliquez l'\u{e9}quipement de d\u{e9}part puis l'arriv\u{e9}e.",
+        "Trace tool on the drawing: click the starting equipment, then the destination.",
+    ),
+    ("\u{c9}talonner le dessin", "Calibrate the drawing"),
+    (
+        "Deux points et une distance connue fixent l'\u{e9}chelle du plan.",
+        "Two points and a known distance set the drawing's scale.",
+    ),
+    ("Mesurer une distance", "Measure a distance"),
+    (
+        "Mesure libre sur le plan, hors parcours.",
+        "Free measurement on the drawing, outside any route.",
+    ),
+    (
+        "Recadre la vue sur tout le plan.",
+        "Reframes the view on the whole drawing.",
+    ),
+    (
+        "Cadrer le parcours s\u{e9}lectionn\u{e9}",
+        "Frame the selected route",
+    ),
+    (
+        "Ouvre le plan sur le parcours et affiche ses d\u{e9}tails.",
+        "Opens the drawing on the route and shows its details.",
+    ),
+    ("Parcours", "Routes"),
+    ("Attribuer un c\u{e2}ble", "Assign a cable"),
+    (
+        "Type de c\u{e2}ble du parcours s\u{e9}lectionn\u{e9} (d\u{e9}tails), ou des c\u{e2}bles coch\u{e9}s (Takeoff, en lot).",
+        "Cable type of the selected route (details), or of the ticked cables (Takeoff, in bulk).",
+    ),
+    ("Dupliquer le parcours", "Duplicate the route"),
+    (
+        "Copie du parcours s\u{e9}lectionn\u{e9}.",
+        "Copy of the selected route.",
+    ),
+    ("Scinder le parcours", "Split the route"),
+    ("Coupe un parcours en deux.", "Cuts a route in two."),
+    ("Fusionner des parcours", "Merge routes"),
+    (
+        "Joint deux parcours bout \u{e0} bout.",
+        "Joins two routes end to end.",
+    ),
+    (
+        "Rechercher dans la liste des c\u{e2}bles",
+        "Search the cable list",
+    ),
+    (
+        "Ouvre la liste sous le plan avec sa recherche. Tapez aussi un n\u{b0} de c\u{e2}ble ici.",
+        "Opens the list under the drawing with its search. You can also type a cable number here.",
+    ),
+    ("Rechercher", "Search"),
+    ("Ouvrir Plans", "Open Drawings"),
+    ("L'espace de travail du dessin.", "The drawing workspace."),
+    ("Aller \u{e0}", "Go to"),
+    ("Ouvrir Takeoff", "Open Takeoff"),
+    (
+        "La liste de c\u{e2}bles compl\u{e8}te : tri, groupes, actions en lot.",
+        "The full cable list: sorting, groups, bulk actions.",
+    ),
+    (
+        "Ouvrir la biblioth\u{e8}que de c\u{e2}bles",
+        "Open the cable library",
+    ),
+    (
+        "Types de c\u{e2}bles, longueurs standard, mod\u{e8}les.",
+        "Cable types, standard lengths, templates.",
+    ),
+    ("Ouvrir Rapports", "Open Reports"),
+    (
+        "Exports et r\u{e9}sum\u{e9} du projet.",
+        "Exports and project summary.",
+    ),
+    (
+        "Unit\u{e9}s, inventaire, r\u{e8}gles de mou, feuille de tirage.",
+        "Units, inventory, slack rules, pull sheet.",
+    ),
+    ("Ouvrir Projets", "Open Projects"),
+    (
+        "Cr\u{e9}er, ouvrir ou fermer un projet.",
+        "Create, open or close a project.",
+    ),
+    ("Importer un dessin", "Import a drawing"),
+    (
+        "DXF export\u{e9} d'AutoCAD LT ; l'original est conserv\u{e9}.",
+        "DXF exported from AutoCAD LT; the original is kept.",
+    ),
+    ("Fichiers", "Files"),
+    ("Importer une feuille de tirage", "Import a pull sheet"),
+    (
+        "CSV, Excel ou PDF, avec revue avant application (R\u{e9}glages).",
+        "CSV, Excel or PDF, with review before applying (Settings).",
+    ),
+    ("Exporter la liste de c\u{e2}bles", "Export the cable list"),
+    (
+        "CSV, Excel ou PDF apr\u{e8}s le r\u{e9}sum\u{e9} de validation (Rapports).",
+        "CSV, Excel or PDF after the validation summary (Reports).",
+    ),
+    ("Valider le projet", "Validate the project"),
+    (
+        "Erreurs, avertissements et infos du projet enregistr\u{e9}, avec leurs corrections.",
+        "Errors, warnings and info of the saved project, with their fixes.",
+    ),
+    ("Enregistrer le projet", "Save the project"),
+    (
+        "Le projet s'enregistre \u{e0} chaque modification.",
+        "The project is saved at every change.",
+    ),
+    (
+        "Pas encore disponible dans StageBay.",
+        "Not available in StageBay yet.",
+    ),
+    (
+        "Ouvrez ou cr\u{e9}ez un projet d'abord (Projets).",
+        "Open or create a project first (Projects).",
+    ),
+    (
+        "Importez un dessin dans le projet d'abord.",
+        "Import a drawing into the project first.",
+    ),
+    ("Aucun dessin ouvert.", "No drawing open."),
+    (
+        "S\u{e9}lectionnez un parcours sur le plan ou dans la liste.",
+        "Select a route on the drawing or in the list.",
+    ),
+    (
+        "S\u{e9}lectionnez un parcours, ou cochez des c\u{e2}bles dans Takeoff.",
+        "Select a route, or tick cables in Takeoff.",
+    ),
+    (
+        "Import indisponible dans cette version.",
+        "Import not available in this version.",
+    ),
+    (
+        "Inutile : chaque modification est d\u{e9}j\u{e0} enregistr\u{e9}e dans le projet.",
+        "Not needed: every change is already saved in the project.",
+    ),
+    ("Entr\u{e9}e", "Enter"),
+    ("Terminer le parcours", "Finish the route"),
+    ("Retour arri\u{e8}re", "Backspace"),
+    ("Retirer le dernier point", "Remove the last point"),
+    ("\u{c9}chap", "Esc"),
+    (
+        "Annuler l'outil, d\u{e9}s\u{e9}lectionner",
+        "Cancel the tool, deselect",
+    ),
+    ("r\u{e9}cent", "recent"),
+    ("ouvrir sur le plan", "open on the drawing"),
+    ("sans type", "no type"),
+    ("ouvrir dans Takeoff", "open in Takeoff"),
+    (
+        "Aucune commande ni aucun c\u{e2}ble ne correspond.",
+        "No command or cable matches.",
+    ),
+    ("Palette de commandes", "Command palette"),
+    (
+        "Commande, n\u{b0} de c\u{e2}ble, \u{e9}quipement\u{2026}",
+        "Command, cable no., equipment\u{2026}",
+    ),
+    (
+        "\u{2191}\u{2193} choisir \u{b7} Entr\u{e9}e ex\u{e9}cuter \u{b7} \u{c9}chap fermer",
+        "\u{2191}\u{2193} choose \u{b7} Enter run \u{b7} Esc close",
+    ),
 ];
