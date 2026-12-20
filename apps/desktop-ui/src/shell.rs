@@ -851,7 +851,7 @@ pub fn AppView(
     let workspace = view! {
         <div class="section ws-wrap" class:hidden=at(Section::Drawings)>
             <div class="ws" class:tk-collapsed=move || !drawer.get()
-                style=move || format!("--ctx-w:{:.0}px", ws.context_width.get())>
+                style:--ctx-w=move || format!("{:.0}px", ws.context_width.get())>
                 {ribbon}
                 {centre}
                 {context}
@@ -965,7 +965,7 @@ pub fn AppView(
         <div class="cc" class:sb-collapsed=move || ws.sidebar_collapsed.get()
             class:live=move || section.get() == Section::Live
             data-text=move || crate::typography::signal().get().code()
-            style=move || format!("--sb-w:{:.0}px", ws.sidebar_width.get())>
+            style:--sb-w=move || format!("{:.0}px", ws.sidebar_width.get())>
             <crate::menu_ui::MenuBar ws=ws section=section />
             {side}
             {top}
