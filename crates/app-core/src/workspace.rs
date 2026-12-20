@@ -99,6 +99,16 @@ pub struct ProjectWorkspace {
     export_lang: ExportLang,
 }
 
+impl ProjectWorkspace {
+    /// The open project's store, for the show file layer (ADR-0010).
+    pub(crate) fn store_ref(&self) -> &ProjectStore {
+        &self.store
+    }
+    pub(crate) fn store_mut(&mut self) -> &mut ProjectStore {
+        &mut self.store
+    }
+}
+
 fn store_err(e: cablepath_project_store::StoreError) -> AppError {
     AppError::from(e)
 }

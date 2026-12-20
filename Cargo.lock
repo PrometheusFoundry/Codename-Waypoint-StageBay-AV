@@ -486,6 +486,7 @@ dependencies = [
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-showctl",
+ "cablepath-showfile",
  "cablepath-signalflow",
  "serde",
  "serde_json",
@@ -497,6 +498,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-domain",
  "cablepath-inventory",
+ "cablepath-showctl",
  "serde",
  "serde_json",
 ]
@@ -531,6 +533,7 @@ dependencies = [
  "cablepath-domain",
  "cablepath-inventory",
  "cablepath-labels",
+ "cablepath-showctl",
  "cablepath-signalflow",
  "cablepath-timing",
  "js-sys",
