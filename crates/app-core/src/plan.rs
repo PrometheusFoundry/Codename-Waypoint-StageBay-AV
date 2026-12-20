@@ -103,7 +103,7 @@ impl PlanSession {
                 MAX_DXF_BYTES / (1024 * 1024)
             )));
         }
-        let bytes = std::fs::read(path)
+        let bytes = crate::read_capped(path, MAX_DXF_BYTES)
             .map_err(|e| AppError::Plan(format!("lecture impossible : {shown} (détail : {e})")))?;
         let name = path
             .file_name()

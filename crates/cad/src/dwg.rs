@@ -31,10 +31,13 @@ pub fn dwg_to_dxf(bytes: &[u8]) -> Result<(Vec<u8>, DwgConversion), CadError> {
         return Err(CadError::Parse("pas un fichier DWG".into()));
     }
     let version = String::from_utf8_lossy(&bytes[..6]).into_owned();
-    let mut reader = DwgReader::from_stream(Cursor::new(bytes.to_vec()));
-    let doc = reader
-        .read()
-        .map_err(|e| CadError::Parse(format!("DWG illisible : {e}")))?;
+    // The third-party reader may panic on a damaged file: refuse it instead.
+    let doc = std::panic::catch_unwind(|| {
+        let mut reader = DwgReader::from_stream(Cursor::new(bytes.to_vec()));
+        reader.read()
+    })
+    .map_err(|_| CadError::Parse("DWG illisible ou endommagé".into()))?
+    .map_err(|e| CadError::Parse(format!("DWG illisible : {e}")))?;
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for e in doc.entities() {
         let dbg = format!("{e:?}");

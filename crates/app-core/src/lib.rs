@@ -351,6 +351,23 @@ pub(crate) fn is_remote_path(path: &Path) -> bool {
 
 /// Project folders are always `<name>.cablepath`; anything else is refused
 /// before the file system is touched.
+/// Reads at most `max` bytes of `path`; a file that grew past `max` after
+/// the size check (or a special file) is refused, never read whole.
+pub(crate) fn read_capped(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(max.saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "fichier plus gros que la limite",
+        ));
+    }
+    Ok(bytes)
+}
+
 pub(crate) fn check_project_path(path: &Path) -> Result<(), AppError> {
     use std::path::Component;
     let text = path.to_string_lossy();
