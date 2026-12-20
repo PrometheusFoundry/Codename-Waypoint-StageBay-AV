@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-showctl"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline show control: cue list and GO engine, lighting patch, channel levels and fades, Art-Net and sACN packets"
+publish = false
+
+[dependencies]
