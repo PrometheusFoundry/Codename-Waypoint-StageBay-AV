@@ -5,4 +5,4 @@ Files: `crates/ledwall/**`, `Cargo.toml`, `Cargo.lock`, `docs/decisions/ADR-0009
 Checks: `cargo test -p cablepath-ledwall` 16 passed; `cargo clippy --all-targets -D warnings` clean; fmt clean (VERIFIED, Linux). Swift upstream tests NOT RUN. Windows/macOS, UI NOT RUN.
 Decisions: integer units, structured findings (no prose in the core), circuit currents round up, MIT notice kept.
 Known: feeds/splits, geometry, fiber logic, inputs/comp, lengths, labels, UI, exports not done yet (see matrix).
-Next: slice 2 (feeds, rigging, fiber, geometry, inputs, comp).
+Next: slice 3.

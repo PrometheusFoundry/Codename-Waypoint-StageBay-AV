@@ -13,11 +13,13 @@
 
 pub mod analysis;
 pub mod catalog;
+pub mod comp;
 pub mod routing;
 
 pub use analysis::{
-    CanvasSlot, DataRun, Finding, FindingKind, Level, PortLoad, PowerRun, ProcessorReport, Report,
-    Totals, WallReport, analyze, circuit_capacity, port_capacity, port_capacity_rule,
+    CanvasSlot, CapacityBasis, DataRun, Finding, FindingKind, Level, MosaicCell, PortLoad,
+    PowerRun, ProcessorReport, Report, ServerReport, Totals, WallReport, analyze, circuit_capacity,
+    mosaic, port_capacity, port_capacity_rule,
 };
 use cablepath_domain::Length;
 use std::collections::{BTreeMap, BTreeSet};
@@ -149,6 +151,8 @@ pub struct Wiring {
     pub custom: bool,
     pub pattern: RunPattern,
     pub runs: Vec<Run>,
+    /// Power only: circuit index (0-based) -> chains on that one circuit (1 to 4).
+    pub fer_overrides: BTreeMap<usize, u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,6 +178,113 @@ pub struct Wall {
     pub canvas_y: i64,
     pub data: Wiring,
     pub power: Wiring,
+    /// Panels driven by other processors; later zones win over earlier ones.
+    pub zones: Vec<WallZone>,
+    pub rig: Vec<RigItem>,
+    pub position: [i64; 3],
+    pub attach: Option<Attachment>,
+    pub comp: Option<CompPlacement>,
+}
+
+/// Rigging hardware: a ground stack base or flying bumper, at a set of columns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RigItem {
+    pub name: String,
+    /// One attach point every this many columns from the first, plus one at the last.
+    pub every: u32,
+    pub per_point: u32,
+    pub grams: u32,
+    /// Hand-set attach columns (0-based); `None` = spaced by `every`.
+    pub columns: Option<Vec<u32>>,
+}
+
+impl RigItem {
+    pub fn attach_columns(&self, wall: &Wall) -> Vec<u32> {
+        let used: Vec<u32> = (0..wall.cols)
+            .filter(|&c| (0..wall.rows).any(|r| wall.is_enabled(Cell::new(c, r))))
+            .collect();
+        if let Some(cols) = &self.columns {
+            let set: BTreeSet<u32> = cols.iter().copied().filter(|c| used.contains(c)).collect();
+            return set.into_iter().collect();
+        }
+        let (Some(&first), Some(&last)) = (used.first(), used.last()) else {
+            return Vec::new();
+        };
+        let mut out: Vec<u32> = (first..=last).step_by(self.every.max(1) as usize).collect();
+        if out.last() != Some(&last) {
+            out.push(last);
+        }
+        out.into_iter().filter(|c| used.contains(c)).collect()
+    }
+    pub fn quantity(&self, wall: &Wall) -> u32 {
+        self.attach_columns(wall).len() as u32 * self.per_point.max(1)
+    }
+}
+
+/// Panels of a wall driven by another processor (any shape).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WallZone {
+    pub id: u32,
+    pub processor: Option<u32>,
+    pub canvas_x: i64,
+    pub canvas_y: i64,
+    pub cells: BTreeSet<Cell>,
+}
+
+/// A resolved region of a wall and the processor driving it. Feed 0 is the wall's own processor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Feed {
+    pub index: usize,
+    pub zone: Option<u32>,
+    pub processor: Option<u32>,
+    pub canvas_x: i64,
+    pub canvas_y: i64,
+    pub cells: BTreeSet<Cell>,
+    /// Bounding box of `cells`, half-open (start, end): the feed's footprint on its processor's canvas.
+    pub cols: (u32, u32),
+    pub rows: (u32, u32),
+    /// "S1", "S2"... when the wall has more than one feed, empty otherwise.
+    pub tag: String,
+}
+
+impl Feed {
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+    pub fn col_count(&self) -> u32 {
+        self.cols.1 - self.cols.0
+    }
+    pub fn row_count(&self) -> u32 {
+        self.rows.1 - self.rows.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    Top,
+    Left,
+    Right,
+}
+
+/// A header or wing attached to another wall.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Attachment {
+    /// Parent wall index.
+    pub parent: usize,
+    pub edge: Edge,
+    /// Top: columns the header is shifted along its parent.
+    pub offset_cols: i32,
+    /// Left/right: height of the wing's bottom above its parent's bottom.
+    pub offset: Length,
+    /// Hinge angle in thousandths of a degree (used by the geometry slice).
+    pub angle_mdeg: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompPlacement {
+    pub x: i64,
+    pub y: i64,
+    pub hidden: bool,
 }
 
 impl Wall {
@@ -192,6 +303,11 @@ impl Wall {
             canvas_y: 0,
             data: Wiring::default(),
             power: Wiring::default(),
+            zones: Vec::new(),
+            rig: Vec::new(),
+            position: [0; 3],
+            attach: None,
+            comp: None,
         }
     }
     pub fn is_enabled(&self, cell: Cell) -> bool {
@@ -200,6 +316,150 @@ impl Wall {
     pub fn panel_count(&self) -> u32 {
         (self.cols * self.rows).saturating_sub(self.disabled.len() as u32)
     }
+    pub fn rig_grams(&self) -> u64 {
+        self.rig
+            .iter()
+            .map(|r| u64::from(r.quantity(self)) * u64::from(r.grams))
+            .sum()
+    }
+
+    /// Which zone (1-based; 0 = the wall's own processor) owns each panel position.
+    pub fn feed_owner(&self) -> BTreeMap<Cell, usize> {
+        let mut owner = BTreeMap::new();
+        for (i, z) in self.zones.iter().enumerate() {
+            for c in &z.cells {
+                if c.c < self.cols && c.r < self.rows {
+                    owner.insert(*c, i + 1);
+                }
+            }
+        }
+        owner
+    }
+
+    /// The regions of this wall and the processor driving each. Empty zones are dropped.
+    pub fn feeds(&self) -> Vec<Feed> {
+        let owner = self.feed_owner();
+        let mut buckets: Vec<BTreeSet<Cell>> = vec![BTreeSet::new(); self.zones.len() + 1];
+        for c in 0..self.cols {
+            for r in 0..self.rows {
+                let cell = Cell::new(c, r);
+                buckets[owner.get(&cell).copied().unwrap_or(0)].insert(cell);
+            }
+        }
+        let bbox = |s: &BTreeSet<Cell>| -> ((u32, u32), (u32, u32)) {
+            if s.is_empty() {
+                return ((0, 0), (0, 0));
+            }
+            let c0 = s.iter().map(|c| c.c).min().unwrap_or(0);
+            let c1 = s.iter().map(|c| c.c).max().unwrap_or(0);
+            let r0 = s.iter().map(|c| c.r).min().unwrap_or(0);
+            let r1 = s.iter().map(|c| c.r).max().unwrap_or(0);
+            ((c0, c1 + 1), (r0, r1 + 1))
+        };
+        let (c0, r0) = bbox(&buckets[0]);
+        let mut out = vec![Feed {
+            index: 0,
+            zone: None,
+            processor: self.processor,
+            canvas_x: self.canvas_x,
+            canvas_y: self.canvas_y,
+            cells: buckets[0].clone(),
+            cols: c0,
+            rows: r0,
+            tag: String::new(),
+        }];
+        for (i, z) in self.zones.iter().enumerate() {
+            if buckets[i + 1].is_empty() {
+                continue;
+            }
+            let (cols, rows) = bbox(&buckets[i + 1]);
+            out.push(Feed {
+                index: out.len(),
+                zone: Some(z.id),
+                processor: z.processor,
+                canvas_x: z.canvas_x,
+                canvas_y: z.canvas_y,
+                cells: buckets[i + 1].clone(),
+                cols,
+                rows,
+                tag: String::new(),
+            });
+        }
+        if out.len() > 1 {
+            for (i, f) in out.iter_mut().enumerate() {
+                f.tag = format!("S{}", i + 1);
+            }
+        }
+        out
+    }
+
+    pub fn feed_index(&self, cell: Cell) -> usize {
+        self.feeds()
+            .iter()
+            .position(|f| f.cells.contains(&cell))
+            .unwrap_or(0)
+    }
+
+    /// Every processor driving any part of this wall.
+    pub fn processor_ids(&self) -> Vec<u32> {
+        let mut out = Vec::new();
+        for f in self.feeds() {
+            if let Some(id) = f.processor.filter(|_| !f.is_empty())
+                && !out.contains(&id)
+            {
+                out.push(id);
+            }
+        }
+        out
+    }
+
+    /// Splits the wall by columns: each `(start_column, processor, canvas_x, canvas_y)` takes the columns
+    /// from `start` up to the next start (or the end).
+    pub fn split_columns(&mut self, sections: &[(u32, Option<u32>, i64, i64)]) {
+        let mut secs: Vec<_> = sections
+            .iter()
+            .filter(|s| s.0 > 0 && s.0 < self.cols)
+            .copied()
+            .collect();
+        secs.sort_by_key(|s| s.0);
+        let next_id = self.zones.iter().map(|z| z.id).max().map_or(1, |m| m + 1);
+        for (i, s) in secs.iter().enumerate() {
+            let end = secs.get(i + 1).map_or(self.cols, |n| n.0);
+            let cells = (s.0..end)
+                .flat_map(|c| (0..self.rows).map(move |r| Cell::new(c, r)))
+                .collect();
+            self.zones.push(WallZone {
+                id: next_id + i as u32,
+                processor: s.1,
+                canvas_x: s.2,
+                canvas_y: s.3,
+                cells,
+            });
+        }
+    }
+
+    /// Hands panels to a processor: the wall's own processor takes them back, any other gets (or grows) its zone.
+    pub fn assign(&mut self, cells: &BTreeSet<Cell>, processor: Option<u32>) {
+        for z in &mut self.zones {
+            z.cells = z.cells.difference(cells).copied().collect();
+        }
+        if processor != self.processor {
+            if let Some(z) = self.zones.iter_mut().find(|z| z.processor == processor) {
+                z.cells.extend(cells.iter().copied());
+            } else {
+                let id = self.zones.iter().map(|z| z.id).max().map_or(1, |m| m + 1);
+                self.zones.push(WallZone {
+                    id,
+                    processor,
+                    canvas_x: 0,
+                    canvas_y: 0,
+                    cells: cells.clone(),
+                });
+            }
+        }
+        self.zones.retain(|z| !z.cells.is_empty());
+    }
+
     /// "Main Wall" -> MW, "Header" -> HEAD, "Wall 2" -> W2.
     pub fn label_code(&self) -> String {
         if !self.code.is_empty() {
@@ -303,9 +563,45 @@ pub struct Processor {
     pub backup: bool,
     pub port_pixels_override: u64,
     pub receiving_card: String,
+    /// Run fiber from the optical outputs to converters, then Cat5e to the wall.
+    pub use_fiber: bool,
+    /// Also run the backup optical outputs to the converters.
+    pub fiber_backup: bool,
+    /// Input (media server id) feeding this processor, and which of its outputs.
+    pub source: Option<u32>,
+    pub source_output: usize,
+}
+
+impl ProcessorSpec {
+    pub fn has_optical(&self) -> bool {
+        self.optical_ports > 0 && self.ports_per_optical > 0
+    }
 }
 
 impl Processor {
+    pub fn fiber_active(&self) -> bool {
+        self.spec.has_optical() && self.use_fiber
+    }
+    /// Optical output (0-based) carrying Ethernet port `i`, when fiber is in use.
+    pub fn optical_for_port(&self, i: u32) -> Option<u32> {
+        let s = &self.spec;
+        (self.fiber_active() && i < s.optical_ports * s.ports_per_optical)
+            .then(|| i / s.ports_per_optical)
+    }
+    /// "1-OPT1" for optical output 0.
+    pub fn optical_label(&self, o: u32) -> String {
+        format!("{}-OPT{}", self.number, o + 1)
+    }
+    /// "CVT10 1-2": converter fed by optical output `o`.
+    pub fn converter_label(&self, o: u32) -> String {
+        let n = if self.spec.converter_name.is_empty() {
+            "Converter"
+        } else {
+            &self.spec.converter_name
+        };
+        format!("{n} {}-{}", self.number, o + 1)
+    }
+
     /// "1A", "1B"...
     pub fn distro_name(&self, d: u32) -> String {
         format!("{}{}", self.number, char::from(b'A' + (d % 26) as u8))
@@ -348,6 +644,97 @@ impl Default for Settings {
     }
 }
 
+/// What kind of source feeds the processors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputKind {
+    MediaServer,
+    Computer,
+    Switcher,
+    Sdi,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VideoOutput {
+    pub w: u32,
+    pub h: u32,
+    pub hz_mhz: u32,
+}
+
+impl Default for VideoOutput {
+    fn default() -> Self {
+        VideoOutput {
+            w: 3840,
+            h: 2160,
+            hz_mhz: 60_000,
+        }
+    }
+}
+
+/// An input: a media server, computer, switcher or SDI feed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaServer {
+    pub id: u32,
+    pub name: String,
+    pub kind: InputKind,
+    pub outputs: Vec<VideoOutput>,
+    pub mosaic_cols: u32,
+    pub mosaic_rows: u32,
+}
+
+impl MediaServer {
+    /// Defaults per kind: a media server has four 4K outputs on a mosaic; the rest one HD output.
+    pub fn new(id: u32, name: &str, kind: InputKind) -> MediaServer {
+        let (outputs, cols) = match kind {
+            InputKind::MediaServer => (vec![VideoOutput::default(); 4], 4),
+            InputKind::Sdi => (
+                vec![VideoOutput {
+                    w: 1920,
+                    h: 1080,
+                    hz_mhz: 59_940,
+                }],
+                1,
+            ),
+            _ => (
+                vec![VideoOutput {
+                    w: 1920,
+                    h: 1080,
+                    hz_mhz: 60_000,
+                }],
+                1,
+            ),
+        };
+        MediaServer {
+            id,
+            name: name.to_string(),
+            kind,
+            outputs,
+            mosaic_cols: cols,
+            mosaic_rows: 1,
+        }
+    }
+    /// Only a media server spans its outputs as one mosaic desktop.
+    pub fn uses_mosaic(&self) -> bool {
+        self.kind == InputKind::MediaServer && self.outputs.len() > 1
+    }
+}
+
+/// The media-server composition content is built at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompSettings {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Default for CompSettings {
+    fn default() -> Self {
+        CompSettings {
+            width: 3840,
+            height: 2160,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LedProject {
     pub name: String,
@@ -355,6 +742,8 @@ pub struct LedProject {
     pub panel_types: Vec<PanelSpec>,
     pub walls: Vec<Wall>,
     pub processors: Vec<Processor>,
+    pub servers: Vec<MediaServer>,
+    pub comp: CompSettings,
 }
 
 impl LedProject {
