@@ -56,3 +56,9 @@ enabled on the claude.ai account.
   blocked; policy and review cover that.
 - Personal `~/.claude/skills/` on the PC: outside this repo's control. Not
   enforced by anything here.
+
+## Refresh 2026-12-20 (docs thread)
+
+- Account and bundled skills were listed in the session (including `superpowers:*`, `anthropic-skills:verify`, `code-review`, `handoff`, `docs`); the table above (checked 2026-10-24) was **not** re-checked skill by skill, so its AVAILABLE/UNAVAILABLE entries are stale for cloud sessions: `superpowers:using-superpowers`, `brainstorming`, `writing-plans`, `test-driven-development`, `systematic-debugging` and `verification-before-completion` appeared in this session's skill list. Treat as UNVERIFIED until a session invokes each one.
+- Skills actually invoked by the docs-refresh thread: see its handoff `docs/handoffs/gideon-docs-refresh-2026-12-20.md` (only invoked skills are listed there).
+- Agent-generated skills: still none. `docs/skills-proposals/` holds only its README (VERIFIED by listing the folder, 2026-12-20). No `.claude/skills/` directory exists in the repo (VERIFIED by listing `.claude/`: `agents`, `settings.json`).
