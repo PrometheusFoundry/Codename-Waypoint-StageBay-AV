@@ -1257,6 +1257,7 @@ pub fn App() -> impl IntoView {
     };
     let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
     let can_undo = Signal::derive(move || plan_view().is_some_and(|p| !p.traced.is_empty()));
+    ws.edit_undo.set(Some((on_undo, can_undo)));
     let traced = Signal::derive(move || plan_view().map(|p| p.traced).unwrap_or_default());
     let unresolved = Signal::derive(move || {
         let snapshot = wst
