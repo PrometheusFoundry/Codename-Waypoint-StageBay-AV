@@ -770,3 +770,24 @@ pub fn bom(p: &LedProject, rep: &Report, walls: &[usize], spares_percent: u32) -
     }
     lines
 }
+
+/// A fixed example cable for designing labels without a project (data run 1A-3 on "Main Wall").
+pub fn sample_line() -> CableLine {
+    let mut l = line(
+        "Main Wall",
+        "1A-3".into(),
+        WiringKind::Data,
+        CableMedium::Cat,
+        "1A-3".into(),
+        "5.8".into(),
+        "sample".into(),
+    );
+    l.panels = 14;
+    l.jumpers = 13;
+    l.load_permille = Some(920);
+    l.source = "XD 1A".into();
+    l.color_hex = Some(run_hex(2, false));
+    l.source_color_hex = Some(distro_hex(0));
+    l.fiber_cores = vec![1, 2];
+    l
+}

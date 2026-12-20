@@ -16,6 +16,7 @@ pub mod catalog;
 pub mod comp;
 pub mod equipment;
 pub mod geometry;
+pub mod labels;
 pub mod lengths;
 pub mod routing;
 pub mod schedule;
@@ -787,6 +788,15 @@ pub struct LedProject {
     pub cable_overrides: BTreeMap<String, Length>,
     /// Custom stock lengths per medium; empty = the defaults for the project's units.
     pub cable_stock: BTreeMap<lengths::CableMedium, Vec<Length>>,
+    pub client: String,
+    pub venue: String,
+    pub designer: String,
+    /// Company name printed on labels and drawings when there is no logo.
+    pub company: String,
+    /// Company logo (PNG bytes) for labels.
+    pub label_logo: Option<Vec<u8>>,
+    /// Label templates saved with the project (the built-ins are in `labels::built_ins`).
+    pub label_templates: Vec<labels::LabelTemplate>,
 }
 
 impl LedProject {

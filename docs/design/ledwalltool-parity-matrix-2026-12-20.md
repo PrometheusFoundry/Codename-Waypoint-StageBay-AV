@@ -29,7 +29,7 @@ Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice
 | 22 | Equipment placement (processors, distros, converters, power distros), default spots | `equipment` | DONE (dragging is UI, PLANNED 5) |
 | 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | DONE (slice 3): route, slack, loops, stock rounding, override, imperial default |
 | 24 | Cable schedule and BOM (cables, fibers, trunks, backfeed, Socapex, fers, jumpers, spares) | `schedule` | DONE (CSV/PDF output PLANNED 6) |
-| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `crates/labels` | PLANNED 4 |
+| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `labels.rs` | DONE (engine: 10 sheet presets, 5 built-in templates, fields, colours, CSV; designer UI PLANNED 5) |
 | 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PLANNED 5 |
 | 27 | Drawing set PDF (title block, revisions, audience/rear views), pixel maps | `crates/export` | PLANNED 6 |
 | 28 | `.ledwall` file open/import | read-only adapter | PLANNED 6 |
