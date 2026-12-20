@@ -2,12 +2,12 @@
 
 - **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
 - **Class (spec section 23):** the spec asks for a **native Mapping Designer** (category A) informed by MadMapper. StageBay can also exchange data with MadMapper over OSC, Art-Net and Spout, Syphon or NDI (category B). Neither claim means StageBay recreates MadMapper.
-- **Feature rows:** `docs/research/feature-matrix/madmapper.csv` (41 rows).
+- **Feature rows:** `docs/research/feature-matrix/madmapper.csv` (55 rows).
 - **Overlap to avoid:** the Resolume audit covers edge blending and Advanced Output; the LED wall thread owns LED data. Share one geometry and blend model across them (spec 26.8: one routing model).
 
 ## Verification labels
-Documentation verified = read on `madmapper.com` this session. Not yet verified = named but not read. Source-code verified, Behaviour observed, Hands-on tested: **none**. MadMapper is closed source, and this container has no GPU, display or licence.
-**Gap to report:** the vendor's documentation site `docs.madmapper.com` was **not reachable** from this environment (the network allowlist covers `madmapper.com` but the proxy rejected `docs.madmapper.com`, HTTP 403 twice). So no manual page was read: the OSC address list, project file notes, projector setup steps and surface parameters are all missing from this audit. Everything below comes from the product, features, pricing, MiniMad, extension and 6.2 release-note pages.
+Documentation verified = read on `madmapper.com` or `docs.madmapper.com` (vendor manual, MadMapper 6 pages, read 2026-12-20). Not yet verified = named but not read. Source-code verified, Behaviour observed, Hands-on tested: **none**. MadMapper is closed source, and this container has no GPU, display or licence.
+**Update 2026-12-20 (follow-up pass):** `docs.madmapper.com` was blocked when the first version of this audit was written and is now allowed. This pass read these manual pages: Project File Structure, Project Backup & Recovery, Licensing Options, Soft Edge Blending, DMX Fixtures, DMX Fixture Definitions and OSC Commands & Channels List. Other manual pages (Surface Types, Warping, Space Scanner, Timelines, Modules, Preferences, Release Notes) are still unread. See section 13.
 
 ## 1. Sources actually read
 | Page | Used for |
@@ -61,7 +61,7 @@ No algorithm text was available. Where behaviour is not documented, StageBay mus
 | TouchDesigner module (.tox) and Notch blocks | Yes (6.2) | Shared with the TouchDesigner audit (other thread) |
 | Ableton Link | Yes | Timing/sync |
 | PJLink via Mad Projector Control | Yes (pricing page) | Projector power and shutter from StageBay is possible through the extension or directly over PJLink; direct PJLink was not researched |
-| Plug-in or scripting SDK | None found in pages read | NOT YET VERIFIED |
+| Plug-in or scripting SDK | None found in pages read; the manual has an Arduino/Firmata page (not read) | NOT YET VERIFIED |
 
 ## 8. Workflows (reconstructed from the tour, not run)
 1. Configure projector outputs; set resolution and which screen each drives.
@@ -87,11 +87,29 @@ Proprietary, MadMapper sàrl. Site content is copyrighted: "Any other use, inclu
 |---|---|
 | Feature list (surfaces, DMX, networking, formats) | Documentation verified (vendor feature page) |
 | 6.2 additions including task OSC addresses | Documentation verified |
-| Project file format, OSC dictionary, parameter ranges | Not yet verified (docs site unreachable; file not examined) |
+| Project workspace layout, backups, autosave | Documentation verified (docs.madmapper.com) |
+| OSC address dictionary and OSC Query | Documentation verified (docs.madmapper.com). Parameter ranges are not listed per address; not verified |
+| Fixture definition files (`.mmfl`) | Documentation verified for existence and editor fields; the byte-level file layout is not documented, not verified |
+| Internal layout of `.mad` project files | Not yet verified (manual describes the folder, not the file contents; no file examined) |
 | Performance claims such as 16 full-HD outputs | Not yet verified (vendor claim) |
 | Anything needing a running MadMapper | Not yet verified |
 
 ## 12. Next steps (proposals)
-1. Read `docs.madmapper.com` (needs the host allowed) for OSC, project and fixture formats, and update the CSV rows labelled Not yet verified.
+1. Read the remaining `docs.madmapper.com` pages listed in section 13 and update the CSV rows.
 2. Use the free demo on a PC to export one sanitised project and inspect its container.
 3. Agree one shared geometry and blend model for Resolume and MadMapper interchange before building the Mapping Designer.
+
+## 13. Follow-up: findings from docs.madmapper.com (2026-12-20)
+All items below are **Documentation verified** against the vendor manual for MadMapper 6, paraphrased. Nothing was run.
+
+**Project container.** MadMapper 6 replaces the single `.mad` file with a workspace folder named `<Project>.madproject` (default `Documents/MadMapper/`). It holds the `.mad` project files (current and earlier saves), an Auto-Saves folder and a Resources folder for imported materials, generators and 3D objects. File > Collect External Resources copies referenced media into Resources, and File > Export Project To copies the whole project, optionally with resources. The `.mad` internal format is not described.
+
+**Backups.** AutoSave writes a recovery snapshot at a configurable interval and never overwrites the saved project; a 10 second countdown lets an operator cancel it while live. Saving keeps the previous version as a backup, with a configurable maximum count. After a crash, the next launch offers to recover. The backup page names a `MadMapperProjectData/` sub-folder, while the workspace page names an Auto-Saves folder; the pages differ and which applies to which version was not verified. StageBay already has manual-only backup retention (project memory); the AutoSave countdown idea fits Live Mode.
+
+**OSC.** Every parameter has a predefined address, and MadMapper supports OSC Query so tools such as Chataigne can browse the address tree. Documented groups: `/application/*` (view, preview mode, media add and remove, MadLight recorder), `/master/*` (levels, engine speed, Global BPM with Ableton Link switch and tap, freeze engine and outputs, test pattern), `/media/*` (select, restart, assign, per-parameter paths), `/modules/*`, `/outputs/*` (video, laser and DMX output enable, NDI, Spout/Syphon publish, snapshots) and `/timelines/Bank-N/*` (conductor transport, markers, columns, cue grid cells with fade time and position). Argument types: bool, float, int, string, nil. The page says the usual incoming port is 8000 and that predefined addresses bypass input and output range and filtering; ports are set in Preferences, so treat 8000 as a default to confirm. The page also lists `/application/exit`, `shutdown_computer` and `restart_computer`; a StageBay control surface must gate these behind confirmation. The `/show/<bank>/tasks/...` addresses from section 3 do not appear on this page, so that naming should be re-checked against the Tasks manual page.
+
+**DMX fixtures.** Fixture types are fixture, line, circle and Bezier. Sampling filters are None, Box and Anamorphic. Definitions are `.mmfl` files, importable and exportable, with pixel grid size, size mode (fixed, LED strip, matrix), pixel type (RGB, RGBW, custom), pixel size, 16 addressing patterns, per-channel type, label and bit depth, and an option to skip channels 511 and 512. This maps well onto the LED wall thread's pixel-map data; interchange with `.mmfl` would need the byte layout, which is not published.
+
+**Soft edge.** Applies to quads only. The manual recommends 10 to 20 percent overlap, an Auto Setup button for selected quads, width and power (gamma) per edge, and mask feathering for non-straight overlaps. Stacking uses 100 percent overlap. This gives the Mapping Designer concrete defaults and a gap: curved overlaps need mask-based blending.
+
+**Licensing.** A seat is one computer. Temporary licences start at one seat for one month and never auto-renew; perpetual licences start at two seats, up to 20. Features are identical across tiers. Updates inside a major version are free; a new major version has an upgrade fee. MadLaser and Mad Projector Control are separate licences.

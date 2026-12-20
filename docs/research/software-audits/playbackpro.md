@@ -1,8 +1,8 @@
 # Software audit: PlaybackPro and PlaybackPro Plus X (DT Videolabs)
 
 - **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
-- **Class (spec section 23):** A for the ideas (Preview/Program playback model, run list). B only if StageBay ever controls a PlaybackPro Plus X machine over TCP or UDP; that command set is **unknown** until the Plus X guide is read.
-- **Feature rows:** `docs/research/feature-matrix/playbackpro.csv` (29 rows).
+- **Class (spec section 23):** A for the ideas (Preview/Program playback model, run list). B only if StageBay ever controls a PlaybackPro Plus X machine over TCP or UDP; the command set is now documented from the Plus X guide (section 13) but is untested.
+- **Feature rows:** `docs/research/feature-matrix/playbackpro.csv` (33 rows).
 - **Relationship to Flashback Player:** both are nonlinear playlist/cue players for live events. Flashback is the product StageBay actually integrates (ADR-0009); PlaybackPro is a reference for operator ergonomics. See `docs/research/software-audits/flashback-player.md`.
 
 ## Verification labels
@@ -13,7 +13,7 @@ Documentation verified = read on `dtvideolabs.com` or in the public PlaybackPro 
 |---|---|
 | `dtvideolabs.com/playbackpro/`, `/playbackpro-plus-3/` (PlaybackPro Plus X), `/faq/`, `/license-info/`, `/playbackpro-playbackpro-plus-controllers/` | Product pages, FAQ, licensing, controllers. The home page names PlaybackPro, PlaybackPro Plus X, InstaCue, SpeakerTimerPro and controllers. |
 | **PlaybackPro 2.4 User Guide** PDF (`/resources/PlaybackProUserGuide.pdf`, 16 pages) | Read in full text. It describes version 2.4 (the older 32-bit line), not Plus X. |
-| PlaybackPro Plus X User Guide | **Not downloaded.** The product page says it holds the complete remote-command list. |
+| PlaybackPro Plus X User Guide | Read 2026-12-20 as the online HTML edition at `dtvideolabs.com/user-guide-playbackproplus-x` (guide for 4.0+). The PDF was not downloaded. See section 13. |
 | System Recommendations, PreFlight, Downloads, Versions pages | Only the recommendations text embedded in the product pages. |
 | Price and terms | Not recorded. |
 Version note: PlaybackPro 2.4.0 targets macOS 10.10 to 10.14.6 (Mojave). Plus X 4.0.11 targets macOS Catalina (10.15) up to the release the site calls "Golden Gate (27.x)". Do not mix the two when quoting features.
@@ -45,7 +45,7 @@ Not published. Observable behaviour from the guide: Preview-to-Program roll-thro
 - No import or export of PlaybackPro runlists should be promised. A CSV from the printed playlist is the safe human-readable interchange; the Title, Comment, Section and TRT fields map to StageBay cue name, notes, group and duration.
 
 ## 7. Integration and API
-- **Plus X only:** remote control over Ethernet using TCP or UDP commands, the DT18 Multi-System Controller, or the free SimpleSync utility. The product page says "a complete list of commands is available in the PlaybackPro Plus X User Guide". That guide was **not read**, so no command is documented here and none may be invented. Next step: read it.
+- **Plus X only:** remote control over Ethernet using TCP or UDP commands, the DT18 Multi-System Controller, or the free SimpleSync utility. The product page says "a complete list of commands is available in the PlaybackPro Plus X User Guide". The guide was read in the follow-up pass; see section 13 for the commands.
 - Base PlaybackPro 2.4: no network control in the guide read; controllers are USB.
 - No MIDI, OSC, REST or scripting interface is mentioned in anything read.
 
@@ -72,11 +72,24 @@ Proprietary, DT Videolabs, Inc. Licence options (License-info page): USB Enabler
 |---|---|
 | Preview/Program model, playlist fields, keyboard list (v2.4) | Documentation verified |
 | Plus X mixer, stills, freeze frame, TCP/UDP remote existence | Documentation verified (product page) |
-| Plus X command syntax | Not yet verified (guide not read) |
+| Plus X remote ports and command codes | Documentation verified (Plus X online guide, section 13); never sent to a running system, so replies and timing are not verified |
 | macOS only, no Windows | Documentation verified (FAQ) |
 | File format, internals, runtime behaviour | Not yet verified |
 
 ## 12. Next steps (proposals)
-1. Download and read the PlaybackPro Plus X User Guide to capture the TCP and UDP command list; only then decide whether StageBay should control Plus X.
+1. Decide whether StageBay should control Plus X, using section 13, and test the commands on a real Mac before any claim.
 2. Decide whether a Preview lane belongs in Live Mode.
 3. Check stills-with-duration and timecode as StageBay advantages in the Flashback bridge.
+
+## 13. Follow-up: Plus X remote control (2026-12-20)
+Source: DT Videolabs online user guide for PlaybackPro Plus X 4.0+ (Documentation verified). The guide's own text is not reproduced; command codes are interface facts and the descriptions below are paraphrased.
+
+**Transport.** Remote options in the Network Setup menu: No Control, UDP Listen, TCP/IP Listen, DT18 and SimpleSync. UDP listens on port **7000**. TCP listens on port **4647**; the controller connects and the status line changes from Listening to Connected. The guide advises a static IP and says to disconnect the remote source before switching options. Note that port 7000 is also Resolume's default OSC port, so StageBay should not assume one port per machine.
+
+**Commands** (plain short codes, not OSC; the guide does not state a line terminator, so framing is not verified):
+- Preview: `GOxxx` load clip xxx, `TA` take to Program, `EP` play or pause, `ES` and `EE` mark in and out, `EI` and `EO` go to in and out, `E+` and `E-` step one frame, `EF` and `ER` set fast forward and reverse speed.
+- Program: `GTxxx` load and take, `KL` end all playback, `PL` play, `PA` pause, `OP` toggle, `10`, `20`, `30` jump to that many seconds, `OI` and `OO` in and out points, `SL` and `EL` enable and disable the temporary loop, `O+` and `O-` step, `OF` and `OR` speeds.
+- Show controls: `NX` and `PR` next and previous preview clip, `SIxxx` select clip by ID, `TIxxx` take clip by ID, `CL` clear preview, `SA` save show file, toggles and duration steppers for freeze (`FT`), link (`IT`, `I+`, `I-`), loop (`LT`, `L+`, `L-`), take duration (`T+`, `T-`), fade on take (`F+`, `F-`) and end-all fade (`K+`, `K-`).
+- Inquiries (return text): all clip durations, names, numbers or IDs (`AD`, `AN`, `AU`, `ID`), loop status (`LS`), playback status (`PS`, 0 paused, 1 playing), preview clip duration, name, number (`VD`, `VN`, `VU`), program clip duration, name, number (`GD`, `GN`, `GU`), time elapsed and remaining (`TE`, `TR`) in 00:00:00:00 form, and show file name (`SF`). Commas inside returned names are replaced with periods.
+
+**Implications for StageBay.** The command set is small and has a clean Preview/Program split that maps onto the cue types in Flashback and QLab. Inquiries give a polling feedback path, with no push events documented. Gaps for a rehearsal tool: no timecode, no per-clip volume or layer commands, and clip addressing by number or ID only. Nothing here was sent to a real unit.
