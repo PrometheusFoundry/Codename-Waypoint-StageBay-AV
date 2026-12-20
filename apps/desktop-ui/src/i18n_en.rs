@@ -1864,4 +1864,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Aucune source de donn\u{e9}es compil\u{e9}e (activer la fonctionnalit\u{e9} `demo` ou `tauri`).",
         "No data source compiled in (enable the `demo` or `tauri` feature).",
     ),
+    ("Feuilles de tirage", "Pull sheets"),
+    ("Statistiques", "Statistics"),
+    (
+        "Aucune ligne de feuille de tirage dans ce projet.",
+        "No pull sheet line in this project.",
+    ),
+    ("Trac\u{e9}", "Traced"),
+    ("Non trac\u{e9}", "Not traced"),
+    ("ID", "ID"),
+    ("Longueur de la feuille", "Sheet length"),
+    ("Aucun c\u{e2}ble.", "No cables."),
+    ("Trac\u{e9}s", "Traced"),
+    ("Total", "Total"),
+    ("Tableaux du panneau", "Panel tables"),
 ];

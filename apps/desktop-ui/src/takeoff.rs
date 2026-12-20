@@ -1017,11 +1017,11 @@ pub fn TakeoffPanel(
                     {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
                 </button>
             </header>
-            <div class="tk-tabs" role="tablist" aria-label="Tableaux du panneau" class:hidden=move || !open.get()>
+            <div class="tk-tabs" role="tablist" aria-label=tr("Tableaux du panneau") class:hidden=move || !open.get()>
                 {crate::schedule_tabs::BottomTab::ALL.map(|t| view! {
                     <button type="button" role="tab" data-testid=format!("bottom-tab-{}", t.code())
                         aria-selected=move || if tab.get() == t { "true" } else { "false" }
-                        on:click=move |_| tab.set(t)>{t.label()}</button>
+                        on:click=move |_| tab.set(t)>{tr(t.label())}</button>
                 }).collect_view()}
             </div>
             <div class="drawer-body" data-testid="takeoff-table">
