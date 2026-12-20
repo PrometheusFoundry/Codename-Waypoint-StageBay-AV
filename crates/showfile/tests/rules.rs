@@ -111,3 +111,35 @@ fn status_codes_round_trip() {
     }
     assert_eq!(ProjectStatus::from_code("x"), None);
 }
+
+#[test]
+fn department_keys_modules_and_templates() {
+    assert!(check_dept_key("staging_rigging").is_ok());
+    for bad in ["", "Audio", "1a", "a-b", &"k".repeat(33)] {
+        assert!(
+            matches!(check_dept_key(bad), Err(WriteError::BadDepartmentKey(_))),
+            "{bad:?}"
+        );
+    }
+    assert!(check_modules(&["equipment".into(), "task".into()]).is_ok());
+    assert_eq!(
+        check_modules(&["task".into(), "task".into()]),
+        Err(WriteError::DuplicateModule("task".into()))
+    );
+    assert!(matches!(
+        check_modules(&["Bad".into()]),
+        Err(WriteError::BadKind(_))
+    ));
+    let t = templates();
+    assert_eq!(t.len(), 9);
+    for tpl in t {
+        assert!(check_dept_key(tpl.key).is_ok(), "{}", tpl.key);
+        let mods: Vec<String> = tpl.modules.iter().map(|m| m.to_string()).collect();
+        assert!(check_modules(&mods).is_ok(), "{}", tpl.key);
+        assert!(!tpl.name_fr.is_empty() && !tpl.name_en.is_empty());
+    }
+    let keys: std::collections::HashSet<_> = t.iter().map(|x| x.key).collect();
+    assert_eq!(keys.len(), t.len(), "template keys are unique");
+    assert_eq!(template("video").unwrap().name_en, "Video");
+    assert!(template("nope").is_none());
+}
