@@ -50,6 +50,13 @@ pub enum WriteError {
     NoMaster,
     /// Department key already used (ignoring case).
     DuplicateDepartment(String),
+    /// Department keys are lowercase `a-z0-9_`, start with a letter, max 32.
+    BadDepartmentKey(String),
+    DuplicateModule(String),
+    /// No built-in template has this key.
+    UnknownTemplate(String),
+    /// New records cannot be owned by an archived department.
+    DepartmentArchived(String),
 }
 
 impl fmt::Display for WriteError {
@@ -76,6 +83,10 @@ impl fmt::Display for WriteError {
             MasterExists => write!(f, "this project already has a Master Show File"),
             NoMaster => write!(f, "create the Master Show File first"),
             DuplicateDepartment(k) => write!(f, "department {k:?} already exists"),
+            BadDepartmentKey(k) => write!(f, "invalid department key {k:?}"),
+            DuplicateModule(m) => write!(f, "module {m:?} listed twice"),
+            UnknownTemplate(k) => write!(f, "no department template {k:?}"),
+            DepartmentArchived(d) => write!(f, "department {d:?} is archived"),
         }
     }
 }
@@ -210,4 +221,145 @@ impl ProjectStatus {
             _ => return None,
         })
     }
+}
+
+// ---- Departments (phase 2) -------------------------------------------------
+
+pub const MAX_DEPT_KEY_LEN: usize = 32;
+
+/// A department key is a short lowercase name: `a-z0-9_`, starts with a letter.
+pub fn check_dept_key(key: &str) -> Result<(), WriteError> {
+    let mut chars = key.chars();
+    let ok = key.len() <= MAX_DEPT_KEY_LEN
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if ok {
+        Ok(())
+    } else {
+        Err(WriteError::BadDepartmentKey(key.to_string()))
+    }
+}
+
+/// Modules a department workspace shows. Each is a record kind; the list is
+/// the department's own choice, so it may name kinds no template knows.
+pub fn check_modules(modules: &[String]) -> Result<(), WriteError> {
+    for (i, m) in modules.iter().enumerate() {
+        check_kind(m)?;
+        if modules[..i].contains(m) {
+            return Err(WriteError::DuplicateModule(m.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// A starting point for a department. Templates are data: seeding copies one
+/// into an ordinary department row that the user can rename, change or archive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DeptTemplate {
+    pub key: &'static str,
+    pub name_fr: &'static str,
+    pub name_en: &'static str,
+    pub modules: &'static [&'static str],
+}
+
+const TEMPLATES: &[DeptTemplate] = &[
+    DeptTemplate {
+        key: "audio",
+        name_fr: "Audio",
+        name_en: "Audio",
+        modules: &[
+            "equipment",
+            "patch",
+            "io_list",
+            "mic_assignment",
+            "rf_coordination",
+            "signal_flow",
+            "task",
+        ],
+    },
+    DeptTemplate {
+        key: "video",
+        name_fr: "Vidéo",
+        name_en: "Video",
+        modules: &[
+            "equipment",
+            "signal_flow",
+            "led_wall",
+            "projector",
+            "camera",
+            "video_routing",
+            "playback",
+            "task",
+        ],
+    },
+    DeptTemplate {
+        key: "lighting",
+        name_fr: "Éclairage",
+        name_en: "Lighting",
+        modules: &[
+            "equipment",
+            "fixture",
+            "lighting_plot",
+            "dmx_universe",
+            "power_requirement",
+            "task",
+        ],
+    },
+    DeptTemplate {
+        key: "staging_rigging",
+        name_fr: "Scène et gréage",
+        name_en: "Staging / Rigging",
+        modules: &[
+            "stage_config",
+            "rigging",
+            "truss",
+            "weight_load",
+            "ground_support",
+            "task",
+        ],
+    },
+    DeptTemplate {
+        key: "power",
+        name_fr: "Distribution électrique",
+        name_en: "Power distribution",
+        modules: &[
+            "electrical_requirement",
+            "power_distribution",
+            "circuit",
+            "consumption",
+            "task",
+        ],
+    },
+    DeptTemplate {
+        key: "communications",
+        name_fr: "Communications",
+        name_en: "Communications",
+        modules: &["equipment", "task"],
+    },
+    DeptTemplate {
+        key: "scenic",
+        name_fr: "Scénographie",
+        name_en: "Scenic",
+        modules: &["equipment", "task"],
+    },
+    DeptTemplate {
+        key: "it_network",
+        name_fr: "TI et réseau",
+        name_en: "IT / Networking",
+        modules: &["equipment", "task"],
+    },
+    DeptTemplate {
+        key: "broadcast",
+        name_fr: "Diffusion",
+        name_en: "Broadcast",
+        modules: &["equipment", "signal_flow", "task"],
+    },
+];
+
+pub fn templates() -> &'static [DeptTemplate] {
+    TEMPLATES
+}
+
+pub fn template(key: &str) -> Option<&'static DeptTemplate> {
+    TEMPLATES.iter().find(|t| t.key == key)
 }

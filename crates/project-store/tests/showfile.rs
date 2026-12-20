@@ -134,12 +134,13 @@ fn update_before_master_is_refused() {
 #[test]
 fn records_have_owner_revision_and_a_history_that_never_shrinks() {
     let (dir, mut s) = store();
-    s.add_department(&dept("d-video", "video")).unwrap();
-    s.add_department(&dept("d-light", "lighting")).unwrap();
+    s.add_department(&dept("d-video", "video"), "td").unwrap();
+    s.add_department(&dept("d-light", "lighting"), "td")
+        .unwrap();
     assert_eq!(
-        show_err(s.add_department(&dept("d-x", "VIDEO")).unwrap_err()),
-        WriteError::DuplicateDepartment("VIDEO".into()),
-        "keys are unique ignoring case"
+        show_err(s.add_department(&dept("d-x", "video"), "td").unwrap_err()),
+        WriteError::DuplicateDepartment("video".into()),
+        "keys are unique"
     );
     let r1 = s
         .put_record(&w(
@@ -199,7 +200,7 @@ fn records_have_owner_revision_and_a_history_that_never_shrinks() {
 #[test]
 fn stale_writes_and_bad_input_change_nothing() {
     let (_d, mut s) = store();
-    s.add_department(&dept("d-a", "audio")).unwrap();
+    s.add_department(&dept("d-a", "audio"), "td").unwrap();
     s.put_record(&w("r1", "task", Some("d-a"), "{}", None))
         .unwrap();
     s.put_record(&w("r1", "task", Some("d-a"), r#"{"v":2}"#, Some(1)))
@@ -328,7 +329,7 @@ fn delete_is_a_tombstone_that_keeps_history_and_can_be_restored() {
 #[test]
 fn history_and_departments_are_protected_by_the_database() {
     let (dir, mut s) = store();
-    s.add_department(&dept("d1", "audio")).unwrap();
+    s.add_department(&dept("d1", "audio"), "td").unwrap();
     s.put_record(&w("r1", "task", Some("d1"), "{}", None))
         .unwrap();
     drop(s);
@@ -351,8 +352,8 @@ fn history_and_departments_are_protected_by_the_database() {
 fn master_summary_counts_authoritative_rows_without_copies() {
     let (_d, mut s) = store();
     assert_eq!(s.master_summary().unwrap(), MasterSummary::default());
-    s.add_department(&dept("d-v", "video")).unwrap();
-    s.add_department(&dept("d-a", "audio")).unwrap();
+    s.add_department(&dept("d-v", "video"), "td").unwrap();
+    s.add_department(&dept("d-a", "audio"), "td").unwrap();
     s.put_record(&w("a1", "equipment", Some("d-a"), "{}", None))
         .unwrap();
     s.put_record(&w("a2", "equipment", Some("d-a"), "{}", None))
@@ -432,8 +433,8 @@ fn old_projects_migrate_without_touching_existing_data() {
     let db = dir.join("data").join("project.sqlite");
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE sf_record_revision; DROP TABLE sf_record; DROP TABLE sf_department;
-         DELETE FROM schema_migrations WHERE version = 17;",
+        "DROP TABLE sf_department_history; DROP TABLE sf_record_revision; DROP TABLE sf_record;
+         DROP TABLE sf_department; DELETE FROM schema_migrations WHERE version IN (17, 18);",
     )
     .unwrap();
     drop(conn);
