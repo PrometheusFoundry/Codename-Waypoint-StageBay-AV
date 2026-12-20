@@ -450,12 +450,16 @@ fn validation_badge(issues: Signal<Vec<ValidationIssueDto>>, id: String) -> impl
             .map(|i| match &i.disposition {
                 Some(d) => format!(
                     "{} \u{2014} {} {} : {}",
-                    i.message,
+                    crate::i18n_msg::tr_msg(&i.message),
                     tr("accept\u{e9} par"),
                     d.reviewer,
                     d.reason
                 ),
-                None => format!("{} \u{2014} {}", i.message, i.action),
+                None => format!(
+                    "{} \u{2014} {}",
+                    crate::i18n_msg::tr_msg(&i.message),
+                    crate::i18n_msg::tr_msg(&i.action)
+                ),
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -1267,11 +1271,11 @@ pub fn BulkBar(
                     };
                     let after = match &i.disposition {
                         Some(d) => format!(" \u{2014} {} {} : {}", tr("accept\u{e9} par"), d.reviewer, d.reason),
-                        None => format!(" \u{2014} {}", i.action),
+                        None => format!(" \u{2014} {}", crate::i18n_msg::tr_msg(&i.action)),
                     };
                     view! {
                         <li class=class data-testid="tk-validate-issue" data-accepted=i.accepted().to_string()>
-                            <span class="mono">{i.object_id.clone().unwrap_or_default()}</span>" "{i.message.clone()}
+                            <span class="mono">{i.object_id.clone().unwrap_or_default()}</span>" "{crate::i18n_msg::tr_msg(&i.message)}
                             <span class="muted">{after}</span>
                         </li>
                     }

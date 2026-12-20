@@ -253,7 +253,7 @@ pub fn ReconciliationPanel(
                                 view! { <button type="button" class="btn compact mono" data-testid="recon-go"
                                     on:click=move |_| on_select.run(t.clone())>{shown}</button> }
                             });
-                            view! { <li data-testid="recon-item" data-code=f.code.clone()>{link}<span>{f.message.clone()}</span></li> }
+                            view! { <li data-testid="recon-item" data-code=f.code.clone()>{link}<span>{crate::i18n_msg::tr_msg(&f.message)}</span></li> }
                         })
                         .collect_view();
                     view! {

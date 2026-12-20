@@ -254,7 +254,7 @@ fn history_view(review: ValidationReview) -> impl IntoView {
                             <span class="mono small">{h.recorded_at.replace('T', " ").trim_end_matches('Z').to_string()}</span>
                             " "<strong>{what}</strong>{tr(" par ")}{h.reviewer.clone()}" \u{b7} "
                             <span class="mono">{h.issue_id.clone()}</span>
-                            <span class="muted">{format!(" \u{2014} {} ({})", h.message, h.reason)}</span>
+                            <span class="muted">{format!(" \u{2014} {} ({})", crate::i18n_msg::tr_msg(&h.message), h.reason)}</span>
                         </li>
                     }
                 })
@@ -347,8 +347,8 @@ pub fn ValidationSection(
                                 <span class="v-object mono">{object_label(&i)}</span>
                                 <span class="v-code mono muted">{i.code.clone()}</span>
                             </div>
-                            <p class="v-message">{i.message.clone()}</p>
-                            <p class="v-action muted"><strong>{tr("Correction : ")}</strong>{i.action.clone()}</p>
+                            <p class="v-message">{crate::i18n_msg::tr_msg(&i.message)}</p>
+                            <p class="v-action muted"><strong>{tr("Correction : ")}</strong>{crate::i18n_msg::tr_msg(&i.action)}</p>
                             {reviewing}
                         </div>
                         {button}

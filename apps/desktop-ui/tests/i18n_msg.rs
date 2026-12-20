@@ -1,0 +1,42 @@
+//! Core sentences in English: every template is well formed and real sentences
+//! translate.
+
+use cablepath_desktop_ui::i18n_msg::{TEMPLATES, to_english};
+
+#[test]
+fn templates_have_matching_slots_and_no_duplicates() {
+    let mut seen = std::collections::HashSet::new();
+    for (fr, en) in TEMPLATES {
+        assert_eq!(fr.matches("{}").count(), en.matches("{}").count(), "{fr}");
+        assert!(!en.trim().is_empty(), "{fr}");
+        assert!(seen.insert(*fr), "duplicate template {fr}");
+    }
+}
+
+#[test]
+fn core_sentences_translate_and_keep_their_values() {
+    assert_eq!(
+        to_english("PC-01 : 31 m dépasse la limite du signal (15 m)."),
+        "PC-01: 31 m exceeds the signal limit (15 m)."
+    );
+    assert_eq!(
+        to_english("PC-02 : origine (De) sans repère d'équipement."),
+        "PC-02: origin (From) without an equipment tag."
+    );
+    assert_eq!(
+        to_english("PC-03 : mesure invalide (arc) : point manquant"),
+        "PC-03: invalid measurement (arc): point manquant"
+    );
+    assert_eq!(
+        to_english(
+            "PC-04 : parcours sans ligne dans la feuille de tirage (lié à L9, absent de la feuille)"
+        ),
+        "PC-04: route without a line in the pull sheet (linked to L9, missing from the sheet)"
+    );
+    assert_eq!(
+        to_english("Tracez ce câble sur le plan."),
+        "Trace this cable on the plan."
+    );
+    // Unknown text is returned unchanged.
+    assert_eq!(to_english("texte inconnu"), "texte inconnu");
+}
