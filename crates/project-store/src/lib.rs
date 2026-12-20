@@ -534,6 +534,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        16,
+        "LED wall project: one JSON document (versioned by its own format)",
+        "
+    CREATE TABLE led_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -632,6 +642,7 @@ pub struct ProjectStore {
 
 mod archive;
 mod backups;
+mod ledwall;
 mod measurement;
 mod show;
 mod signal;

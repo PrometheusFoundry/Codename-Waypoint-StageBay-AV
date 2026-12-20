@@ -771,6 +771,9 @@ pub struct WorkspaceStateDto {
     /// Run of show: cues in order with estimated lengths.
     #[serde(default)]
     pub show: ShowDto,
+    /// The LED wall project as one JSON document (the planner's own format); `None` = none yet.
+    #[serde(default)]
+    pub led_project: Option<String>,
 }
 
 /// One cue of the run of show. `duration_ms` is an estimate, in ms.
