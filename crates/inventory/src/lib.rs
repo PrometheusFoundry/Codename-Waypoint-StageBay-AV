@@ -324,7 +324,7 @@ fn match_rule(name: &str) -> Option<(usize, bool)> {
 }
 
 /// Length in feet from the last `<int>'` or `<int>’` of the name.
-/// `Ok(None)`: no such length (or zero). A digit run that is part of a
+/// `Ok(None)`: no such length (or zero, or feet followed by inches). A digit run that is part of a
 /// decimal (`1.5'`) is not an integer length and is skipped.
 fn feet_in_name(name: &str) -> Result<Option<i64>, ()> {
     let chars: Vec<char> = name.chars().collect();
@@ -340,6 +340,19 @@ fn feet_in_name(name: &str) -> Result<Option<i64>, ()> {
         }
         if start == i || (start > 0 && matches!(chars[start - 1], '.' | ',')) {
             continue;
+        }
+        // Feet and inches (`25'6"`): the inches are not read, so no whole-foot
+        // length is guessed. The product gets no length.
+        let mut j = i + 1;
+        while chars.get(j) == Some(&' ') {
+            j += 1;
+        }
+        let inch_start = j;
+        while chars.get(j).is_some_and(char::is_ascii_digit) {
+            j += 1;
+        }
+        if j > inch_start && matches!(chars.get(j), Some('"' | '\u{201d}')) {
+            return Ok(None);
         }
         let digits: String = chars[start..i].iter().collect();
         let feet = digits.parse::<i64>().map_err(|_| ())?;
