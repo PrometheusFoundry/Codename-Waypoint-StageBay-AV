@@ -1554,7 +1554,7 @@ impl ProjectWorkspace {
             for (r, _) in &mut self.unrestored {
                 if r.cable_type
                     .as_deref()
-                    .is_some_and(|t| t.eq_ignore_ascii_case(&old))
+                    .is_some_and(|t| crate::library::names_match(t, &old))
                 {
                     r.cable_type = Some(new.clone());
                 }
