@@ -433,8 +433,9 @@ fn old_projects_migrate_without_touching_existing_data() {
     let db = dir.join("data").join("project.sqlite");
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE sf_department_history; DROP TABLE sf_record_revision; DROP TABLE sf_record;
-         DROP TABLE sf_department; DELETE FROM schema_migrations WHERE version IN (18, 19);",
+        "DROP TABLE sf_sync_log; DROP TABLE sf_conflict; DROP TABLE sf_package_base;
+         DROP TABLE sf_department_history; DROP TABLE sf_record_revision; DROP TABLE sf_record;
+         DROP TABLE sf_department; DELETE FROM schema_migrations WHERE version IN (18, 19, 20);",
     )
     .unwrap();
     drop(conn);

@@ -664,6 +664,49 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         FROM sf_department;
     ",
     ),
+    (
+        20,
+        "show file sync: package baselines, conflicts and an append-only import log (ADR-0010 phase 3)",
+        "
+    CREATE TABLE sf_package_base (
+        record_id TEXT PRIMARY KEY REFERENCES sf_record(id),
+        revision  INTEGER NOT NULL CHECK (revision >= 1)
+    ) STRICT;
+    CREATE TABLE sf_conflict (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id      TEXT NOT NULL,
+        dept_id        TEXT NOT NULL,
+        reason         TEXT NOT NULL,
+        local_revision INTEGER,
+        theirs         TEXT NOT NULL CHECK (json_valid(theirs)),
+        package_sha    TEXT NOT NULL,
+        status         TEXT NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open', 'kept_local', 'took_theirs')),
+        resolved_by    TEXT,
+        resolved_at    TEXT,
+        created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE INDEX sf_conflict_record ON sf_conflict(record_id);
+    CREATE TRIGGER sf_conflict_no_delete BEFORE DELETE ON sf_conflict
+        BEGIN SELECT RAISE(ABORT, 'conflicts are resolved, never deleted'); END;
+    CREATE TABLE sf_sync_log (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind           TEXT NOT NULL,
+        dept_id        TEXT NOT NULL,
+        package_sha    TEXT NOT NULL,
+        created        INTEGER NOT NULL,
+        fast_forwarded INTEGER NOT NULL,
+        noop           INTEGER NOT NULL,
+        conflicts      INTEGER NOT NULL,
+        actor          TEXT NOT NULL,
+        at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER sf_sync_log_no_update BEFORE UPDATE ON sf_sync_log
+        BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
+    CREATE TRIGGER sf_sync_log_no_delete BEFORE DELETE ON sf_sync_log
+        BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -774,10 +817,12 @@ mod backups;
 mod cuelist;
 mod ledwall;
 mod measurement;
+mod package_file;
 mod show;
 mod showfile;
 mod signal;
 mod sources;
+mod sync;
 mod validation;
 mod workspace;
 pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, publish_new_file, verify_archive};
@@ -786,6 +831,7 @@ pub use backups::{
     restore_backup,
 };
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
+pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,
@@ -793,6 +839,7 @@ pub use showfile::{
 };
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use sync::{ConflictRecord, PreviewItem, Resolution, SyncLogRecord, SyncReport};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{
     CableTypeRecord, PlannedRecord, SharedRunRecord, SheetEditHistoryRecord, SheetEditRecord,
