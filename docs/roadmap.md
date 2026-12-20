@@ -1,6 +1,6 @@
 # StageBay roadmap
 
-- **Date:** 2026-11-07
+- **Date:** 2026-11-07, status refreshed 2026-12-20 (section 0)
 - **Owner:** GIDEON (cloud project thread), for Mubeen
 - **Status of this document:** PROPOSED. The phases and exit criteria come from
   `docs/av-cable-calculator-implementation-plan.md` §10. Item statuses come from the
@@ -16,7 +16,88 @@
 Status words: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, BLOCKED, FAILED, NOT RUN, PROPOSED,
 AWAITING USER APPROVAL. "PROPOSED" on a deliverable means the work has not started.
 
-## 1. Where the project is (2026-11-07)
+## 0. Status refresh (2026-12-20)
+
+- **Refreshed by:** GIDEON docs thread (SCRIBE-style work; see `docs/handoffs/gideon-docs-refresh-2026-12-20.md`).
+- **Evidence read:** `main` at a815e6e (merge of PR #100); every handoff in `docs/handoffs/` (read by three ORACLE runs and spot-checked by GIDEON); `docs/platforms.md`; `docs/roadmap/master-spec-2026-12-20.md`. Sections 1 to 7 below are the **2026-11-07 snapshot** and were left as written, so a stale row there is superseded by this section.
+- **What this is not:** new test results. Counts are what each handoff recorded. The one fresh run is listed in the handoff.
+- **Where the later work lives:** the platform modules and the wider scope are tracked in `docs/roadmap/master-spec-2026-12-20.md` (PROPOSED, awaiting Mubeen's review), not here.
+
+### 0.1 Milestone status now
+
+| ID | Item | Status now | Evidence |
+|---|---|---|---|
+| M1.0a | DTO, Leptos UI, Tauri shell | VERIFIED on Linux | Many handoffs; real Tauri window driven on Linux with synthetic data. Windows run of the newest stages NOT RUN |
+| M1.2 | Project store | PARTIALLY VERIFIED | Migrations 1 to 15 in `crates/project-store` (cloud tests, synthetic); backup before migrating. `gideon-project-store-2026-11-17.md` records M1.2 as PARTIALLY VERIFIED; later stages in `gideon-backups-2026-12-19.md` (also PARTIALLY VERIFIED) |
+| M1.3 | Source registration (SHA-256, originals kept) | PARTIALLY VERIFIED | `gideon-m1-3-source-registration-2026-11-17.md`; the archive zip carries originals and a manifest (`gideon-archive-2026-12-19.md`) |
+| M1.4 | Entities beyond routes | PARTIALLY VERIFIED | Cable library and signal-flow devices/links exist; no equipment/port model (master roadmap phase B) |
+| M1.5, M1.6 | Immutable revisions, audit events, stale invalidation | PROPOSED | No frozen revision in the app (README, validation handoffs) |
+| M1.7 | Backup and restore | PARTIALLY VERIFIED | Checked backup, restore as new project (`gideon-restore-2026-12-19.md`); real Tauri window NOT RUN; retention is manual only |
+| M2.1 | CSV and XLSX pull sheets | VERIFIED (cloud, synthetic) | ADR-0005; mapping, links, reconciliation and manual-edit handoffs (2026-11-25 to 2026-11-28). Real client workbooks NOT RUN |
+| M2.3 | DXF adapter and tracing | VERIFIED (cloud, synthetic) | Arcs, free points, calibration (2026-11-22); annotated DXF export `gideon-dxf-annotations-2026-12-19.md` (CAD viewer NOT RUN) |
+| M2.4 | DXF acceptance on a real drawing | BLOCKED | B1 still open |
+| M2.6 | PDF pull sheets | PARTIALLY VERIFIED | ADR-0006, experimental; only synthetic PDFs, scans refused |
+| M0.8 | DWG spike | PARTIALLY VERIFIED | ADR-0008 and `gideon-dwg-spike-2026-12-19.md`: synthetic DWG only; real AutoCAD DWG NOT RUN; ship decision open |
+| M3.2 | Route editing, shared runs | VERIFIED (cloud, synthetic) | `gideon-route-editing-2026-11-25.md`, `gideon-shared-runs-2026-11-25.md` |
+| M3.3 | Rule editor | PARTIALLY VERIFIED | Slack percent with approval (ADR-0003); full rule editor not claimed |
+| M3.5 | Calibration | PARTIALLY VERIFIED | Calibration tool for DXF drawings (`gideon-calibration-tool-2026-11-22.md`). PDF drawings are still planned |
+| M4.1 | Editable cable list | VERIFIED (cloud, synthetic) | Takeoff manager: sort, group, bulk edits (`gideon-takeoff-*`) |
+| M4.2 | Validation dispositions | PARTIALLY VERIFIED | Validation engine, takeoff badges, warning acceptances, export gating (`gideon-validation-*-2026-12-01.md`). No frozen revision yet |
+| M4.3 | Approve a frozen revision | PROPOSED | Not built |
+| M4.4 | Historical comparison | PROPOSED | Not built |
+| M5.2 | Installers | PARTIALLY VERIFIED | NSIS/MSI built earlier on the PC (`docs/platforms.md`); macOS `.app`/`.dmg` config NOT RUN |
+| M5.3 | Clean offline machine install | NOT RUN | |
+| M5.4 to M5.6 | CSV, XLSX, PDF export | PARTIALLY VERIFIED | In the project's units, synthetic data; XLSX opened in Excel earlier (`gideon-core-flow-2026-11-20.md`); exports of edited values NOT RUN |
+| M5.7 | Code signing and notarisation | PROPOSED | Needs Mubeen's approval; not done |
+| M5.9, B1 | Real-project acceptance | BLOCKED | Needs an authorised, sanitised sample |
+| Q3 | Windows only? | DECIDED differently | Windows first, macOS requested; CI jobs exist but run manually only (no paid minutes); macOS NOT RUN |
+| Q1 | Approve ADR-0001 | AWAITING USER APPROVAL | Still "Proposed" |
+| M6.x | Team rollout | PROPOSED | Unchanged |
+
+### 0.2 Work that came after the 2026-11-07 plan
+
+Not in the original milestones; each is partial and synthetic-only. Evidence is the handoff of the same name in `docs/handoffs/`.
+
+| Area | What exists on `main` | Status |
+|---|---|---|
+| Revamp stages 1 to 7 | Measurement service (ADR-0004), units, calibration, library, pull-sheet links | VERIFIED (cloud) |
+| Pull list (*liste de sortie*) | From gear inventory with shortage check, CSV | VERIFIED (cloud); device profiles not started |
+| Command palette, shortcuts | 21 commands, configurable keys saved per computer | Palette VERIFIED (cloud); shortcuts PARTIALLY VERIFIED (real window NOT RUN) |
+| Backups, restore, archive | Checked copies, restore as new project, zip with SHA-256 manifest (ADR-0007) | Archive VERIFIED on a Linux window; backups PARTIALLY VERIFIED |
+| Labels | `crates/labels`, label rows from the takeoff, label-sheet PDF, export from the app | PARTIALLY VERIFIED; Avery sizes UNVERIFIED on paper |
+| Signal flow | `crates/signalflow`, migration 14, findings in Validation, a screen | PARTIALLY VERIFIED; limits UNVERIFIED |
+| Run of show and Live Mode | `crates/timing`, migration 15, Conduite card, Live Mode workspace | PARTIALLY VERIFIED; no cue triggering |
+| Workspace shell | Restyle, ten workspaces, resizable panes, text size, explorer tree | UI tests only; screenshots NOT RUN for most |
+| French and English | Selector and catalogue, slices 1 to 4a | PARTIALLY VERIFIED; export files stay French |
+| Show playback (Flashback Player) | Nothing on `main` | NOT STARTED. Older README text mentioning `crates/showplayer` was wrong and is corrected |
+| LED wall and the rest of the master spec | Nothing | NOT STARTED; see the master roadmap |
+
+### 0.3 Merged pull requests, 2026-11-29 to 2026-12-20 (#38 to #100)
+
+Titles are the head-commit subjects of each merged branch. Numbers missing from the range (#42, #54, #56 to #58, #61, #91) were not found as merges in `main`'s history; they were not checked on GitHub, so their state is UNVERIFIED. Earlier PRs (#1 to #37) are covered by sections 1 to 7 and the older handoffs.
+
+| PRs | Content |
+|---|---|
+| #38, #39, #41, #44, #45 | Pull sheet manual edits (9f), 9g handoff note, takeoff manager 10a, 10b, 10c |
+| #40, #43 | README brought up to date, French README |
+| #46, #47, #48 | Validation engine 12a, takeoff and export 12b, dispositions 12c |
+| #49, #50, #51 | Pull list merge, command palette 11a, configurable shortcuts 11b |
+| #52, #60, #62, #63, #64, #78, #83 | Integration plan, credits, StageBay rename and links, acadrust credit, honest platform status |
+| #53, #55 | Project backups 13a and a handoff correction |
+| #59, #92 | Merges of main into working branches |
+| #65, #67, #68 | Labels from takeoff, label-sheet PDF, label UI |
+| #66 | Stage 14 annotated DXF export |
+| #69 to #73, #82, #87, #90 | UI spec, UI stages 1 to 4, restyle, shell bar, Cable Path panes |
+| #74, #75, #79, #80, #84 | Signal flow core, store, validation, UI, cable pick |
+| #76, #77 | DWG spike (ADR-0008) and DWG drawing name |
+| #81 | Window title shows version, commit and date |
+| #85, #86 | Timing core and store |
+| #88 | Master functional spec status map and phased roadmap |
+| #89, #97, #100 | Language selector slices 1, 3 and 4a |
+| #93, #94, #95, #96 | Typography, pane resize, Live Mode workspace, saved layout |
+| #98, #99 | Ten workspaces, explorer tree and bottom tabs |
+
+## 1. Where the project is (2026-11-07 snapshot)
 
 | Area | Status | Evidence |
 |---|---|---|

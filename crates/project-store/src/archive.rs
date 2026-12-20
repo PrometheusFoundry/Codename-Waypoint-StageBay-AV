@@ -252,7 +252,7 @@ pub fn verify_archive(path: &Path) -> Result<u32, StoreError> {
         want.push((name.to_string(), h.to_string()));
     }
     let names: Vec<String> = (0..zip.len())
-        .map(|i| zip.by_index(i).map(|f| f.name().to_string()))
+        .map(|i| zip.by_index(i).and_then(|f| f.name().map(|n| n.into_owned())))
         .collect::<Result<_, _>>()
         .map_err(zip_err)?;
     let mut extra: Vec<&String> = names

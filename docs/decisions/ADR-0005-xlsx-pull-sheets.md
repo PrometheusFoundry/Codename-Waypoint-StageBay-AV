@@ -75,3 +75,14 @@ Option 1. Adopt `calamine = "=0.38.0"` (exact pin) with default features
 - `docs/format-support-matrix.md` moves XLSX/XLS from Candidate to
   Demonstrated only for the synthetic fixtures that tests cover.
 - PDF stays out of scope for now: it is a separate decision.
+
+## Amendment 2026-12-20: pin raised to `calamine =0.39.0`
+
+- Why: RUSTSEC-2026-0628 affects 0.38.0 (fixed in 0.39.0) and the reader opens
+  user-supplied .xls/.xlsb/.ods files. Found by the security audit
+  (`docs/handoffs/gideon-security-audit-2026-12-20.md`).
+- Same license (MIT), still pure Rust, no network. One new transitive crate:
+  `cfb` 0.16.0 (OLE container reader, used for .xls).
+- Still an exact pin. Checks: `cargo audit` no longer lists calamine;
+  pullsheet and app-core tests pass (127 tests, 30 suites).
+- Status: PROPOSED, AWAITING USER APPROVAL (draft PR; never merged by the agent).

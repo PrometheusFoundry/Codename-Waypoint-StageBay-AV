@@ -3,7 +3,7 @@
 //! stays a core value and nothing here adds lengths up.
 
 use crate::components::{RouteEntry, shows_resolved};
-use crate::i18n::{fr, tr};
+use crate::i18n::tr;
 use leptos::prelude::*;
 
 /// Which table the bottom panel shows.
@@ -26,10 +26,10 @@ impl BottomTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            BottomTab::Schedule => fr!("Takeoff c\u{e2}bles"),
-            BottomTab::PullSheets => fr!("Feuilles de tirage"),
-            BottomTab::Groups => fr!("Groupes de c\u{e2}bles"),
-            BottomTab::Statistics => fr!("Statistiques"),
+            BottomTab::Schedule => tr("Takeoff c\u{e2}bles"),
+            BottomTab::PullSheets => tr("Feuilles de tirage"),
+            BottomTab::Groups => tr("Groupes de c\u{e2}bles"),
+            BottomTab::Statistics => tr("Statistiques"),
         }
     }
 
@@ -45,6 +45,16 @@ impl BottomTab {
 
 /// Name shown for a cable without a family.
 pub const NO_TYPE: &str = "Sans type";
+
+/// Display name of a group: the "no type" bucket is translated, a cable type
+/// is shown as typed.
+fn group_label(name: &str) -> String {
+    if name == NO_TYPE {
+        tr(NO_TYPE).to_string()
+    } else {
+        name.to_string()
+    }
+}
 
 /// One cable type with its counts.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,7 +145,7 @@ pub fn GroupsTab(entries: Vec<RouteEntry>) -> impl IntoView {
                 .join(", ");
             view! {
                 <tr data-testid="group-row">
-                    <td>{g.name.clone()}</td>
+                    <td>{group_label(&g.name)}</td>
                     <td class="mono">{g.cables.len()}</td>
                     <td class="mono muted">{ids}</td>
                 </tr>
@@ -167,7 +177,7 @@ pub fn StatsTab(entries: Vec<RouteEntry>) -> impl IntoView {
         .map(|g| {
             view! {
                 <tr data-testid="stat-row">
-                    <td>{g.name.clone()}</td>
+                    <td>{group_label(&g.name)}</td>
                     <td class="mono">{g.cables.len()}</td>
                     <td class="mono">{g.resolved()}</td>
                     <td class="mono">{g.cables.len() - g.resolved()}</td>

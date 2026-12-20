@@ -103,7 +103,7 @@ impl PlanSession {
                 MAX_DXF_BYTES / (1024 * 1024)
             )));
         }
-        let bytes = std::fs::read(path)
+        let bytes = crate::read_capped(path, MAX_DXF_BYTES)
             .map_err(|e| AppError::Plan(format!("lecture impossible : {shown} (détail : {e})")))?;
         let name = path
             .file_name()
@@ -200,7 +200,7 @@ impl PlanSession {
     /// Rename a cable type on every route that uses it (library rename).
     pub fn rename_cable_type(&mut self, old: &str, new: &str) {
         for t in self.cable_types.iter_mut().flatten() {
-            if t.eq_ignore_ascii_case(old) {
+            if crate::library::names_match(t, old) {
                 *t = new.to_string();
             }
         }

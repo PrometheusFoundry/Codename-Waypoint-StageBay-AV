@@ -1569,7 +1569,7 @@ impl ProjectWorkspace {
             for (r, _) in &mut self.unrestored {
                 if r.cable_type
                     .as_deref()
-                    .is_some_and(|t| t.eq_ignore_ascii_case(&old))
+                    .is_some_and(|t| crate::library::names_match(t, &old))
                 {
                     r.cable_type = Some(new.clone());
                 }
@@ -1989,7 +1989,7 @@ impl ProjectWorkspace {
                 "ce n'est pas un fichier de 16 Mo au plus : {shown}"
             )));
         }
-        let bytes = std::fs::read(path).map_err(|e| {
+        let bytes = crate::read_capped(path, 16 * 1024 * 1024).map_err(|e| {
             AppError::Inventory(format!("lecture impossible : {shown} (détail : {e})"))
         })?;
         let options = ReadOptions {
@@ -2625,7 +2625,8 @@ fn read_library_file(path: &Path) -> Result<Vec<u8>, AppError> {
             crate::library_csv::MAX_BYTES
         )));
     }
-    std::fs::read(path).map_err(|e| lib_err(&format!("lecture impossible (détail : {e})")))
+    crate::read_capped(path, crate::library_csv::MAX_BYTES as u64)
+        .map_err(|e| lib_err(&format!("lecture impossible (détail : {e})")))
 }
 
 /// A sheet row as a planned line, values as written.

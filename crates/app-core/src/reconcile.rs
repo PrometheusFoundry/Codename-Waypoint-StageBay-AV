@@ -168,7 +168,7 @@ pub fn reconcile(
         if !sheet_type.is_empty() {
             for r in linked.iter().filter(|r| r.traced) {
                 if let Some(t) = &r.cable_type
-                    && !t.trim().eq_ignore_ascii_case(sheet_type)
+                    && !crate::library::names_match(t, sheet_type)
                 {
                     out.push(finding(
                         "CABLE_TYPE_MISMATCH",

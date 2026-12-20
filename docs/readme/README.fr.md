@@ -14,11 +14,11 @@ des routes mesurées sur le plan, une liste de câbles propre pour l'équipe, et
 | Module | Contenu | État |
 |---|---|---|
 | **CablePath** (noyau) | Plans, routes mesurées, métré, feuilles de tirage, stock, validation, exports, sauvegardes | ✅ Livré · données synthétiques |
-| **Étiquettes** | Étiquettes de câble sur planches Avery, remplissage `{champ}`, CSV des champs | 🧪 Modèle livré (`crates/labels`). Pas d'écran ni de PDF |
-| **Lecture de spectacle** | Écrire un spectacle [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) de cues mémo | 🧪 Écriture livrée (`crates/showplayer`). Ouverture dans l'application NON EXÉCUTÉE |
-| **Schéma de signal** | Équipement, ports, connexions, étiquettes, listes de brassage | 📋 Prévu |
-| **Mur DEL** | Dimensionnement, processeurs, lignes de données et d'alimentation | 📋 Prévu |
-| **Minuteries et synchro** | Déroulement du spectacle, comptes à rebours | 📋 Prévu |
+| **Étiquettes** | Étiquettes de câble sur planches Avery, remplissage `{champ}`, CSV des champs | 🧪 Livré (`crates/labels`) : modèle, lignes du métré vers étiquettes, PDF de planche, export depuis l'application. Dimensions imprimées NON VÉRIFIÉES ; fenêtre et impression NON EXÉCUTÉES |
+| **Lecture de spectacle** | Échange avec [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) | 📋 Prévu. Aucun écrivain n'est sur `main` (un ancien README citait `crates/showplayer`, absent du dépôt). Portée à confirmer ([plan d'intégration](../design/integration-plan-2026-12-19.md)) |
+| **Schéma de signal** | Appareils, liens avec limites en mètres, constats dans Validation | 🧪 Partiel (`crates/signalflow`, migration 14, un écran). Pas de ports, de baie ni de canevas. Limites HDMI, SDI et Dante NON VÉRIFIÉES |
+| **Mur DEL** | Dimensionnement, processeurs, lignes de données et d'alimentation | 📋 Prévu. Seul le restylage de la fenêtre s'est inspiré de ledwalltool |
+| **Minuteries et synchro** | Déroulement du spectacle, comptes à rebours | 🧪 Partiel (`crates/timing`, migration 15, une carte Conduite, un espace Mode direct avec horloge et compte à rebours). Pas de déclenchement de cues ; horloge en direct NON EXÉCUTÉE dans une vraie fenêtre |
 
 Le plan et la revue des licences des dépôts de référence sont dans [`docs/design/integration-plan-2026-12-19.md`](../design/integration-plan-2026-12-19.md). Les crédits sont [au bas de cette page](#crédits-et-références).
 
@@ -166,21 +166,28 @@ Des étiquettes honnêtes, rien de plus. « Livré » signifie des tests automat
 | ✏️ | Édition de route : re-tracer, glisser, insérer et supprimer des poignées | ✅ Livré · données synthétiques |
 | 🔗 | Runs partagés (`PC-nn`) réutilisés par plusieurs câbles | ✅ Livré · données synthétiques |
 | 📚 | Bibliothèque de câbles : types et longueurs propres, archivage, historique, import/export CSV | ✅ Livré · données synthétiques |
-| 💾 | Stockage de projet : dossier `*.cablepath`, SQLite, migrations 1–12, sauvegarde avant migration, enregistrer/rouvrir, annuler | ✅ Livré · données synthétiques |
+| 💾 | Stockage de projet : dossier `*.cablepath`, SQLite, migrations 1–15, sauvegarde avant migration, enregistrer/rouvrir, annuler | ✅ Livré · données synthétiques |
 | 🧾 | Feuilles de tirage : aperçu préparé et diff avant application, choix de l'en-tête, correspondance manuelle des colonnes, lecture enregistrée par modèle | ✅ Livré · CSV/TXT, XLSX/XLS/ODS (ADR-0005) |
 | 🔗 | Liens feuille de tirage ↔ route, constats de rapprochement (extrémité manquante, écart de quantité, pas de route) | ✅ Livré · données synthétiques |
 | ✍️ | Éditions manuelles conservées à côté des valeurs d'origine, avec historique en ajout seul | ✅ Livré · données synthétiques |
 | 📄 | Feuilles de tirage en PDF texte | 🧪 Expérimental (ADR-0006). Scans refusés. Aucun vrai PDF client testé |
 | 📤 | Exports : CSV, XLSX, PDF dans les unités du projet | ✅ Livré · données synthétiques. Export des valeurs éditées NON EXÉCUTÉ |
 | 🖥️ | UI de bureau en français : tableau de bord, projets, plans, métré, bibliothèque, rapports, réglages | ✅ Livré · données synthétiques |
-| 🪟 | Enveloppe Tauri 2 avec environ 58 commandes minces au-dessus du cœur applicatif | ✅ Livré · vérifié dans une vraie fenêtre Linux. Exécution Windows des dernières étapes NON EXÉCUTÉE |
-| 💾 | Sauvegardes : copie vérifiée sur demande (Réglages), sauvegarde avant mise à jour, restauration comme nouveau projet | ✅ Livré · données synthétiques. Vraie fenêtre Tauri NON EXÉCUTÉE ([handoff](../handoffs/gideon-restore-2026-12-19.md)) |
+| 🪟 | Enveloppe Tauri 2 avec 78 commandes minces `#[tauri::command]` (comptées dans `apps/desktop-tauri/src-tauri/src/lib.rs`) au-dessus du cœur applicatif | ✅ Livré · vérifié dans une vraie fenêtre Linux. Exécution Windows des dernières étapes NON EXÉCUTÉE |
+| 💾 | Sauvegardes : copie vérifiée sur demande (Réglages), sauvegarde avant mise à jour, restauration comme nouveau projet | 🧪 Livré, partiel (PARTIELLEMENT VÉRIFIÉ dans ses handoffs) · données synthétiques. Vraie fenêtre Tauri NON EXÉCUTÉE ([handoff](../handoffs/gideon-restore-2026-12-19.md)) |
 | 🗂️ | Gestionnaire de métré : tri, groupes, multisélection, type en lot, De/À en lot, export de la sélection | ✅ Livré · données synthétiques |
 | ✅ | Validation : vérifications du projet avec correctifs, dans le métré et avant l'export, dispositions des avertissements dans les exports | ✅ Livré · données synthétiques |
 | ⌨️ | Palette de commandes et raccourcis clavier configurables | ✅ Livré · données synthétiques |
-| 🏷️ | Étiquettes de câble : planches Avery 5160/5163/5167, remplissage `{champ}`, CSV | 🧪 Modèle seulement. Dimensions NON VÉRIFIÉES sur une page imprimée. Pas d'interface ni de PDF |
-| 🎬 | Export Flashback Player : fichier de spectacle en cues mémo | 🧪 Écriture seulement. Une cue passe le `normalize` de Flashback ; ouverture dans l'application NON EXÉCUTÉE |
-| 🔌 | Modules schéma de signal, mur DEL, minuteries et synchro | 📋 Prévu |
+| 🏷️ | Étiquettes de câble : planches Avery, remplissage `{champ}`, CSV, lignes du métré, PDF de planche, export depuis l'application | 🧪 Livré · données synthétiques. Dimensions NON VÉRIFIÉES sur une page imprimée. Fenêtre, impression et lecteur PDF NON EXÉCUTÉS. Le handoff de l'UI des étiquettes n'a pas exécuté les tests desktop-ui (plantage du compilateur sur ce PC) |
+| 🗄️ | Archive de projet : zip avec base, originaux, exports et manifeste SHA-256, avec vérification | ✅ Livré · vérifié dans une vraie fenêtre Linux, données synthétiques (ADR-0007). Windows et macOS NON EXÉCUTÉS. Pas de restauration depuis une archive |
+| 📑 | Liste de sortie depuis l'inventaire du matériel avec vérification des manques, CSV | ✅ Livré · données synthétiques. Profils d'appareils (étape 2) non commencés. Windows NON EXÉCUTÉ |
+| 📤 | Export DXF annoté : polylignes de routes et longueurs sur un calque | 🧪 Livré · ouverture dans un visualiseur CAO NON EXÉCUTÉE |
+| 🧱 | Essai DWG : lire un DWG synthétique par conversion ([ADR-0008](../decisions/ADR-0008-dwg-import-spike.md)) | 🧪 Essai seulement. Vrai DWG AutoCAD NON EXÉCUTÉ. Non livré ; décision ouverte |
+| 🔌 | Schéma de signal : appareils, liens, limites en mètres, constats dans Validation | 🧪 Partiel · données synthétiques. Tests UI et vraie fenêtre NON EXÉCUTÉS |
+| ⏱️ | Conduite et espace Mode direct | 🧪 Partiel · données synthétiques. Pas de déclenchement de cues. Heure de début et horloge en fenêtre NON EXÉCUTÉES |
+| 🌐 | Interface français et anglais (sélecteur, catalogue à clés françaises, tranches 1 à 4a) | 🧪 Partiel. Les fichiers d'export restent en français (décision en attente). Fenêtre anglaise sous Windows NON EXÉCUTÉE |
+| 🧭 | Coque de travail : dix espaces dans la barre du bas, volets redimensionnables, taille du texte, arbre de l'explorateur et onglets du métré | 🧪 Livré dans les handoffs, testé en unitaire/SSR. Captures en vraie fenêtre NON EXÉCUTÉES pour la plupart ; plusieurs espaces sont des maquettes marquées *à venir* |
+| 🧩 | Mur DEL, projection, serveur média, audio, conception réseau, gestionnaire d'équipement | 📋 Prévu ([feuille de route maîtresse](../roadmap/master-spec-2026-12-20.md), PROPOSÉ) |
 | 🕰️ | Révisions de métré immuables et flux d'approbation | 📋 Prévu |
 | 📜 | Affichage de l'historique des éditions dans l'UI | 📋 Prévu |
 | 📄 | Dessins PDF (import, étalonnage, tracé) | 📋 Prévu |
@@ -275,14 +282,15 @@ Ce sont les non-négociables. Elles sont dans [`CLAUDE.md`](../../CLAUDE.md) et 
 
 - 🧠 **Cœur de calcul :** Rust pur, micromètres entiers, mesuré avant stock. Les sommes au-dessus de 2^53 µm sont refusées, jamais arrondies.
 - 📐 **Vue en plan et tracé :** import DXF dans l'application, routes tracées sur le plan, arcs de bombement mesurés, confirmation d'unité et étalonnage. Démontré sur DXF synthétique seulement.
-- 💾 **Stockage de projet :** dossier `*.cablepath` avec SQLite, migrations 1–12, une sauvegarde avant toute migration, enregistrer, rouvrir et annuler.
+- 💾 **Stockage de projet :** dossier `*.cablepath` avec SQLite, migrations 1–15, une sauvegarde avant toute migration, enregistrer, rouvrir et annuler.
 - 📚 **Bibliothèques et stock :** bibliothèque de câbles avec import et export CSV, et import du stock de parc de location.
 - 🧾 **Feuilles de tirage :** lecture préparée avec un diff avant application, correspondance des colonnes, constats de rapprochement, et éditions manuelles conservées à côté des valeurs d'origine.
 - 📤 **Exports :** CSV, XLSX et PDF dans les unités du projet. Les PDF de feuilles de tirage sont expérimentaux.
-- 🧪 **Vérifications :** `cargo test --workspace --exclude cablepath-desktop-tauri` donne 476 passés, 0 échec (2026-11-28, nuage Linux). Les derniers handoffs rapportent aussi clippy, une compilation wasm32 et une vraie fenêtre Tauri pilotée sous Linux avec des entrées synthétiques.
+- 🧪 **Vérifications :** `cargo test --workspace --exclude cablepath-desktop-tauri` a donné 476 passés, 0 échec le 2026-11-28 (nuage Linux). Les handoffs plus récents notent des nombres plus élevés, le dernier étant 553 passés, 0 échec dans le handoff de l'archive (2026-12-19) ; un essai frais le 2026-12-20 (main à a815e6e, nuage Linux, `--locked`) a donné 618 passés, 0 échec ([handoff](../handoffs/gideon-docs-refresh-2026-12-20.md)). Les derniers handoffs rapportent aussi clippy, une compilation wasm32 et une vraie fenêtre Tauri pilotée sous Linux avec des entrées synthétiques.
 - 💾 **Sauvegardes et reprise :** sauvegarde sur demande, avant mise à jour, et restauration comme nouveau projet. Autour : gestionnaire de métré, validation, palette de commandes, raccourcis.
 - ⚠️ **Non exécuté :** les dernières étapes sous Windows (NON EXÉCUTÉ). Tout vrai fichier client (NON EXÉCUTÉ).
-- 📋 **Encore ouvert :** révisions immuables et approbation, affichage de l'historique des éditions, dessins PDF, DWG, comparaison historique, métré en direct (spéc. de refonte §10).
+- 🧩 **Modules de plateforme (PR 52 à 100) :** étiquettes avec export PDF, schéma de signal, conduite, espace Mode direct, liste de sortie, archive de projet, export DXF annoté, essai DWG, sélecteur français/anglais et coque de travail restylée. Chacun est partiel et synthétique seulement ; voir le tableau plus haut et les [handoffs](../handoffs/).
+- 📋 **Encore ouvert :** révisions immuables et approbation, affichage de l'historique des éditions, dessins PDF, livraison du DWG, comparaison historique, métré en direct (spéc. de refonte §10), et tout ce que la [feuille de route maîtresse](../roadmap/master-spec-2026-12-20.md) contient au-delà.
 - ⛔ **Blocage :** la vraie acceptation requiert un dessin et une feuille de tirage autorisés et assainis sur le PC. Rien venant d'un client n'est jamais commité.
 
 Tout ici fonctionne sur des **données synthétiques**. Aucun vrai dessin de site ou de client n'a encore été importé,
@@ -299,12 +307,12 @@ Ensuite, par ordre de dépendance :
 1. **Révisions et approbation :** révisions de métré immuables, une révision gelée qu'une personne approuve, et l'export de la sortie approuvée.
 2. **Historique des éditions dans l'UI :** montrer la piste des dérogations que le stockage conserve déjà.
 3. **Métré en direct** (spéc. de refonte §10) et les jalons restants.
-4. **Modules de plateforme :** étiquettes (écran et PDF), puis schéma de signal, mur DEL, minuteries et synchro, et l'échange avec Flashback Player.
-5. **Plus tard :** dessins PDF, DWG direct (seulement après la décision de licence), comparaison avec listes historiques, une exécution Windows des dernières étapes, et l'acceptation sur de vrais échantillons.
+4. **Modules de plateforme :** terminer le schéma de signal (ports, baie, canevas) et la conduite (déclenchement de cues), puis le mur DEL, et l'échange avec Flashback Player une fois sa portée confirmée. L'ordre de phases proposé (A à J) est dans [`docs/roadmap/master-spec-2026-12-20.md`](../roadmap/master-spec-2026-12-20.md) ; il attend la révision de Mubeen.
+5. **Plus tard :** dessins PDF, DWG direct (seulement après la décision de licence), comparaison avec listes historiques, une exécution Windows des dernières étapes, une vérification macOS à la main, et l'acceptation sur de vrais échantillons.
 
 Le plan jalon par jalon, avec dépendances, preuves et blocages, est dans
-[`docs/roadmap.md`](../roadmap.md). Ses propres étiquettes de statut sont plus anciennes que ce résumé, alors vérifiez les
-handoffs pour la dernière preuve. Le plan d'origine est
+[`docs/roadmap.md`](../roadmap.md). Les statuts de ses jalons ont été rafraîchis le 2026-12-20 (voir sa section 0) ; les
+handoffs restent la preuve. Le plan d'origine est
 [`docs/av-cable-calculator-implementation-plan.md`](../av-cable-calculator-implementation-plan.md).
 
 ---
@@ -356,13 +364,14 @@ StageBay/
 ├─ 📐 crates/cad/               adaptateur plan DXF : géométrie pour l'affichage et les routes tracées (pur)
 ├─ 🔗 crates/app-dto/           le contrat entre le cœur et l'UI
 ├─ ⚙️ crates/app-core/          couche applicative : ProjectWorkspace, rapprochement, bibliothèque, inventaire, flux de feuille de tirage
-├─ 💾 crates/project-store/     dossier de projet SQLite versionné (*.cablepath), 12 migrations
+├─ 💾 crates/project-store/     dossier de projet SQLite versionné (*.cablepath), 15 migrations
 ├─ 🧾 crates/pullsheet/         lecteur de feuille de tirage : CSV/TXT, Excel/OpenDocument, PDF texte (pur)
 ├─ 📦 crates/inventory/         liste de produits de parc de location → familles de câbles avec longueurs de stock (pur)
 ├─ 📤 crates/export/            export CSV, XLSX et PDF (pur, déterministe)
 ├─ 🏷️ crates/labels/            planches d'étiquettes de câble, champs, CSV (pur)
-├─ 🎬 crates/showplayer/        écrit un spectacle Flashback Player en cues mémo (pur)
-├─ 🖥️ apps/desktop-ui/          UI Leptos 0.8 (CSR → WASM), libellés en français, tests de rendu
+├─ 🔌 crates/signalflow/        appareils, liens, constats de limites en mètres (pur)
+├─ ⏱️ crates/timing/            conduite : cues, horaire, cue en cours (pur)
+├─ 🖥️ apps/desktop-ui/          UI Leptos 0.8 (CSR → WASM), libellés français et anglais, tests de rendu
 ├─ 🪟 apps/desktop-tauri/       enveloppe Tauri 2 (src-tauri) : commandes minces, installeurs
 ├─ 📐 spikes/cad-ingest-spike/  lecteur DXF hors ligne jetable (Phase 0, hors du workspace)
 ├─ 🧪 fixtures/synthetic/       dessins fabriqués avec réponses vérifiées à la main
@@ -372,7 +381,7 @@ StageBay/
    ├─ cablepath-av-claude-code-starter-brief.md   brief produit (source de vérité)
    ├─ av-cable-calculator-implementation-plan.md  plan d'implémentation
    ├─ roadmap.md                jalons et dépendances
-   ├─ decisions/                ADR 0001–0006
+   ├─ decisions/                ADR 0001–0008
    ├─ handoffs/                 rapport de statut de chaque worker
    ├─ format-support-matrix.md  ce qu'on peut lire, et notre degré de certitude
    ├─ screenshots/              captures synthétiques utilisées dans ce README
@@ -438,8 +447,7 @@ et vous aider à écrire une règle explicite, mais rien n'ajuste en silence une
 <details>
 <summary><b>Mac ou Linux ?</b></summary>
 <br>
-Windows d'abord, macOS est prévu mais n'est pas pris en charge aujourd'hui. L'intégration continue (CI) n'a PAS été exécutée tant que la facturation GitHub n'est pas réglée. Les tests automatisés et les vérifications dans le nuage tournent sous Linux, mais les dernières étapes n'ont pas encore été exécutées sous Windows,
-donc nous ne revendiquons pas la prise en charge de Windows pour elles, et nous ne revendiquons pas du tout la prise en charge de Mac.
+Windows d'abord. Les anciennes étapes ont été testées sur un vrai PC (main @ 0492f6c : 380 tests de l'espace de travail et 210 tests UI réussis ; installeurs construits et application lancée sur des données synthétiques). Il n'y a pas de CI payante : les exécutions hébergées par GitHub sont désactivées (déclenchement manuel seulement). macOS est prévu mais NON EXÉCUTÉ et non pris en charge aujourd'hui. La façon gratuite de le vérifier est à la main sur un Mac que vous possédez : installer Rust, Trunk et `wasm-bindgen-cli 0.2.129`, lancer `cargo test --workspace --locked`, puis `cargo tauri build` (la config `.app`/`.dmg` est dans `tauri.macos.conf.json`). Détails : [docs/platforms.md](../platforms.md). Les dernières étapes n'ont pas encore été exécutées sous Windows.
 </details>
 
 ## Crédits et références

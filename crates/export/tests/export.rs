@@ -234,6 +234,16 @@ fn csv_guards_formula_injection_on_text_cells_only() {
 }
 
 #[test]
+fn csv_guards_formula_behind_leading_blanks() {
+    let mut s = hand_built();
+    s.routes[1].from = Some("  =1+1".into());
+    s.routes[1].to = Some("\n@x".into());
+    let t = csv_text(&s);
+    assert!(t.contains("'  =1+1"), "{t:?}");
+    assert!(t.contains("\"'\n@x\""), "{t:?}");
+}
+
+#[test]
 fn rejects_mismatched_snapshots_and_bad_dates() {
     let mut s = sample();
     s.results.pop();

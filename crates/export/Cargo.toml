@@ -12,4 +12,4 @@ rust_xlsxwriter = { version = "=0.94.0", default-features = false }
 
 [dev-dependencies]
 cablepath-app-core = { path = "../app-core" }
-zip = { version = "=7.4.0", default-features = false, features = ["deflate"] }
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }
