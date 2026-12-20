@@ -14,6 +14,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("R\u{e9}tablir (\u{e0} venir)", "Redo (coming)"),
     ("Affichage", "View"),
+    ("Vue", "View"),
+    ("Ouvrir", "Open"),
     ("Dispositions", "Layouts"),
     ("Nom de la disposition", "Layout name"),
     ("Supprimer la disposition", "Delete layout"),

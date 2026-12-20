@@ -70,7 +70,7 @@ pub fn ProjectToolbar(
                 />
             </label>
             {button(ProjectAction::New, tr("Nouveau projet"))}
-            {button(ProjectAction::Open, "Ouvrir")}
+            {button(ProjectAction::Open, tr("Ouvrir"))}
             {button(ProjectAction::SaveDemo, tr("Enregistrer la d\u{e9}mo synth\u{e9}tique"))}
             <p class="muted small" data-testid="active-project">
                 {move || match active_path.get() {
@@ -447,7 +447,7 @@ fn ribbon_view_group(ws: Workspace, view_open: RwSignal<bool>, blocking: usize) 
             <button type="button" class="btn" data-testid="vue-toggle" aria-haspopup="true"
                 aria-expanded=move || view_open.get().to_string()
                 on:click=move |_| view_open.update(|o| *o = !*o)>
-                "Vue"{icons::chevron_down()}
+                {tr("Vue")}{icons::chevron_down()}
             </button>
             <div class="popover vue-pop" data-testid="vue-popover" role="group" aria-label=tr("Options d'affichage")
                 class:hidden=move || !view_open.get()>
