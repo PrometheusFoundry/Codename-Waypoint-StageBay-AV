@@ -2122,6 +2122,14 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
             "menu {i}"
         );
     }
+    // Keyboard navigation reads the menu index from the page.
+    for i in 0..6 {
+        assert!(
+            html.contains(&format!("data-menu=\"{i}\"")),
+            "data-menu {i}"
+        );
+    }
+    assert!(html.contains("aria-orientation=\"vertical\""), "{html}");
     for label in [
         "Fichier",
         "\u{c9}dition",
