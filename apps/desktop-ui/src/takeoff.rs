@@ -2,6 +2,7 @@
 
 use crate::components::*;
 use crate::format::{UnitMode, format_length};
+use crate::i18n::tr;
 use crate::icons;
 use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::{
@@ -15,12 +16,13 @@ use leptos::prelude::*;
 #[component]
 pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) -> impl IntoView {
     let Some(s) = summary else {
-        return view! { <section class="kpi-grid" aria-label="Indicateurs"></section> }.into_any();
+        return view! { <section class="kpi-grid" aria-label=tr("Indicateurs")></section> }
+            .into_any();
     };
     let total = match (s.resolved_count, s.total_required_resolved_um) {
         (0, _) => view! { <span class="value muted">"\u{2014}"</span> }.into_any(),
         (_, Some(t)) => view! { <span class="value mono" data-testid="takeoff-total">{move || format_length(t, units.get())}</span> }.into_any(),
-        (_, None) => view! { <span class="value unresolved" data-testid="takeoff-total">"D\u{c9}PASSEMENT 2^53 \u{b5}m"</span> }.into_any(),
+        (_, None) => view! { <span class="value unresolved" data-testid="takeoff-total">{tr("D\u{c9}PASSEMENT 2^53 \u{b5}m")}</span> }.into_any(),
     };
     let lines = s.stock.clone();
     let stock = move || {
@@ -43,16 +45,16 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
     };
     let unresolved = s.unresolved_route_ids.len();
     view! {
-        <section class="kpi-grid" aria-label="Indicateurs">
-            <div class="kpi-card total"><span class="label">"C\u{e2}bles"</span><span class="value" data-testid="kpi-routes">{s.route_count}</span></div>
-            <div class="kpi-card verified"><span class="label">"R\u{e9}solus"</span><span class="value" data-testid="kpi-resolved">{s.resolved_count}</span></div>
+        <section class="kpi-grid" aria-label=tr("Indicateurs")>
+            <div class="kpi-card total"><span class="label">{tr("C\u{e2}bles")}</span><span class="value" data-testid="kpi-routes">{s.route_count}</span></div>
+            <div class="kpi-card verified"><span class="label">{tr("R\u{e9}solus")}</span><span class="value" data-testid="kpi-resolved">{s.resolved_count}</span></div>
             <div class="kpi-card blocked">
-                <span class="label">"Non r\u{e9}solus"</span>
+                <span class="label">{tr("Non r\u{e9}solus")}</span>
                 <span class="value" data-testid="takeoff-unresolved">{unresolved}</span>
-                <span class="hint">"exclus du total"</span>
+                <span class="hint">{tr("exclus du total")}</span>
             </div>
-            <div class="kpi-card overall"><span class="label">"Total requis (r\u{e9}solus)"</span>{total}</div>
-            <div class="kpi-card proposed"><span class="label">"Stock requis"</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
+            <div class="kpi-card overall"><span class="label">{tr("Total requis (r\u{e9}solus)")}</span>{total}</div>
+            <div class="kpi-card proposed"><span class="label">{tr("Stock requis")}</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>
         </section>
     }
     .into_any()
@@ -74,16 +76,16 @@ pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
     };
     let (ok, bad) = (arc(resolved), arc(unresolved));
     view! {
-        <section class="pane-section donut-panel" aria-label="Distribution des statuts">
+        <section class="pane-section donut-panel" aria-label=tr("Distribution des statuts")>
             <div class="chart-container">
-                <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} r\u{e9}solus, {unresolved} non r\u{e9}solus")>
+                <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} {}, {unresolved} {}", tr("r\u{e9}solus"), tr("non r\u{e9}solus"))>
                     <circle class="donut-circle track" cx="50" cy="50" r="34"></circle>
                     <circle class="donut-circle ok" cx="50" cy="50" r="34" stroke-dasharray=format!("{ok:.1} {circ:.1}") stroke-dashoffset="0"></circle>
                     <circle class="donut-circle bad" cx="50" cy="50" r="34" stroke-dasharray=format!("{bad:.1} {circ:.1}") stroke-dashoffset=format!("{:.1}", -ok)></circle>
                 </svg>
                 <ul class="legend">
-                    <li class="legend-item"><span><span class="legend-indicator ok"></span>"R\u{e9}solus"</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
-                    <li class="legend-item"><span><span class="legend-indicator bad"></span>"Non r\u{e9}solus"</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
+                    <li class="legend-item"><span><span class="legend-indicator ok"></span>{tr("R\u{e9}solus")}</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
+                    <li class="legend-item"><span><span class="legend-indicator bad"></span>{tr("Non r\u{e9}solus")}</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
                 </ul>
             </div>
         </section>
@@ -285,11 +287,11 @@ impl GroupBy {
 
     pub fn label(self) -> &'static str {
         match self {
-            GroupBy::None => "Aucun",
-            GroupBy::CableType => "Type de c\u{e2}ble",
-            GroupBy::From => "De",
-            GroupBy::To => "\u{c0}",
-            GroupBy::Status => "Statut",
+            GroupBy::None => tr("Aucun"),
+            GroupBy::CableType => tr("Type de c\u{e2}ble"),
+            GroupBy::From => tr("De"),
+            GroupBy::To => tr("\u{c0}"),
+            GroupBy::Status => tr("Statut"),
         }
     }
 }
@@ -297,13 +299,13 @@ impl GroupBy {
 /// Heading of one group: its value, or what the lines lack.
 pub fn group_title(by: GroupBy, key: Option<&str>) -> String {
     match (by, key) {
-        (GroupBy::Status, Some("resolved")) => "R\u{e9}solus".into(),
-        (GroupBy::Status, Some("unresolved")) => "Non r\u{e9}solus".into(),
-        (GroupBy::Status, Some("untraced")) => "Non trac\u{e9}s".into(),
+        (GroupBy::Status, Some("resolved")) => tr("R\u{e9}solus").into(),
+        (GroupBy::Status, Some("unresolved")) => tr("Non r\u{e9}solus").into(),
+        (GroupBy::Status, Some("untraced")) => tr("Non trac\u{e9}s").into(),
         (_, Some(k)) => k.to_string(),
-        (GroupBy::CableType, None) => "Sans type".into(),
-        (GroupBy::From, None) => "Sans origine (De)".into(),
-        (GroupBy::To, None) => "Sans destination (\u{c0})".into(),
+        (GroupBy::CableType, None) => tr("Sans type").into(),
+        (GroupBy::From, None) => tr("Sans origine (De)").into(),
+        (GroupBy::To, None) => tr("Sans destination (\u{c0})").into(),
         _ => dash(),
     }
 }
@@ -363,7 +365,7 @@ pub fn summary_total(s: &TakeoffSummaryDto, units: UnitMode) -> String {
     match (s.resolved_count, s.total_required_resolved_um) {
         (0, _) => dash(),
         (_, Some(t)) => format_length(t, units),
-        (_, None) => "D\u{c9}PASSEMENT 2^53 \u{b5}m".to_string(),
+        (_, None) => tr("D\u{c9}PASSEMENT 2^53 \u{b5}m").to_string(),
     }
 }
 
@@ -392,7 +394,7 @@ pub fn summary_stock_sources(s: &TakeoffSummaryDto) -> String {
     if revs.is_empty() {
         String::new()
     } else {
-        format!("Catalogue : {}", revs.join(", "))
+        format!("{} : {}", tr("Catalogue"), revs.join(", "))
     }
 }
 
@@ -447,8 +449,11 @@ fn validation_badge(issues: Signal<Vec<ValidationIssueDto>>, id: String) -> impl
             .iter()
             .map(|i| match &i.disposition {
                 Some(d) => format!(
-                    "{} \u{2014} accept\u{e9} par {} : {}",
-                    i.message, d.reviewer, d.reason
+                    "{} \u{2014} {} {} : {}",
+                    i.message,
+                    tr("accept\u{e9} par"),
+                    d.reviewer,
+                    d.reason
                 ),
                 None => format!("{} \u{2014} {}", i.message, i.action),
             })
@@ -461,7 +466,7 @@ fn validation_badge(issues: Signal<Vec<ValidationIssueDto>>, id: String) -> impl
         };
         Some(view! {
             <span class=class data-testid="tk-row-validation" data-severity=sev
-                title=title aria-label=format!("{n} probl\u{e8}me(s) de validation")>
+                title=title aria-label=format!("{n} {}", tr("probl\u{e8}me(s) de validation"))>
                 {icon}{(n > 1).then(|| n.to_string())}
             </span>
         })
@@ -532,9 +537,9 @@ fn takeoff_row(
     };
     let cable_type = e.cable_type.clone().unwrap_or_else(dash);
     let cable_title = match (&e.cable_type, &e.connector) {
-        (Some(t), Some(c)) => format!("{t} \u{b7} connecteur {c}"),
+        (Some(t), Some(c)) => format!("{t} \u{b7} {} {c}", tr("connecteur")),
         (Some(t), None) => t.clone(),
-        _ => "Type de c\u{e2}ble : non choisi (catalogue par d\u{e9}faut)".to_string(),
+        _ => tr("Type de c\u{e2}ble : non choisi (catalogue par d\u{e9}faut)").to_string(),
     };
     let notes_text = if e.notes.is_empty() {
         dash()
@@ -570,7 +575,7 @@ fn takeoff_row(
         "mono num unresolved"
     };
     let sheet_length = e.sheet_length.clone().unwrap_or_else(dash);
-    let label = format!("S\u{e9}lectionner {}", e.route_id);
+    let label = format!("{} {}", tr("S\u{e9}lectionner"), e.route_id);
     view! {
         <tr class:sel=is_sel class:hidden=hidden class:ticked=ticked_row data-route-row=e.route_id.clone()
             on:click=move |_| on_select.run(id.clone())>
@@ -626,7 +631,7 @@ fn type_cell(ed: RowEdit, id: String, current: Option<String>, title: String) ->
             view! { <option value=t.clone() selected=on>{t.clone()}</option> }
         })
         .collect_view();
-    let label = format!("Type de c\u{e2}ble de {id}");
+    let label = format!("{} {id}", tr("Type de c\u{e2}ble de"));
     let change = move |ev: leptos::ev::Event| {
         let v = event_target_value(&ev);
         if v != now {
@@ -648,7 +653,7 @@ fn type_cell(ed: RowEdit, id: String, current: Option<String>, title: String) ->
 /// Inline notes of a traced row: saved when the field loses focus (Enter
 /// too), only when the text changed.
 fn notes_cell(ed: RowEdit, id: String, notes: String) -> impl IntoView {
-    let label = format!("Notes de {id}");
+    let label = format!("{} {id}", tr("Notes de"));
     let original = notes.clone();
     let save = move |ev: leptos::ev::FocusEvent| {
         let typed = event_target_value(&ev);
@@ -765,28 +770,28 @@ pub fn TakeoffTable(
                     <td class="chk">
                         <button type="button" class="th-sort" data-testid="tk-group-toggle"
                             aria-expanded=move || (!is_folded.get()).to_string()
-                            aria-label=format!("Replier ou d\u{e9}plier : {title}")
+                            aria-label=format!("{} : {title}", tr("Replier ou d\u{e9}plier"))
                             on:click=toggle>{move || if is_folded.get() { "\u{25b8}" } else { "\u{25be}" }}</button>
                     </td>
                     <td colspan="4">
                         <strong data-testid="tk-group-title">{title.clone()}</strong>
                         <span class="muted small" data-testid="tk-group-count">{move || {
                             let s = shown();
-                            let base = if n == 1 { "1 c\u{e2}ble".to_string() } else { format!("{n} c\u{e2}bles") };
-                            if s == n { format!(" \u{b7} {base}") } else { format!(" \u{b7} {s} affich\u{e9}(s) sur {base}") }
+                            let base = if n == 1 { tr("1 c\u{e2}ble").to_string() } else { format!("{n} {}", tr("c\u{e2}bles")) };
+                            if s == n { format!(" \u{b7} {base}") } else { format!(" \u{b7} {s} {} {base}", tr("affich\u{e9}(s) sur")) }
                         }}</span>
                     </td>
                     <td></td>
                     <td></td>
                     <td class="mono num" data-testid="tk-group-total"
-                        title="Total du groupe calcul\u{e9} par le moteur (c\u{e2}bles r\u{e9}solus du groupe, ind\u{e9}pendant du filtre)">
+                        title=tr("Total du groupe calcul\u{e9} par le moteur (c\u{e2}bles r\u{e9}solus du groupe, ind\u{e9}pendant du filtre)")>
                         {move || summary_total(&summary, units.get())}
                     </td>
                     <td class="mono num" colspan="2" data-testid="tk-group-stock" title=stock_title>{move || summary_stock(&summary2, units.get())}</td>
                     <td class="muted small" data-testid="tk-group-unresolved">{match unresolved {
                         0 => String::new(),
-                        1 => "1 non r\u{e9}solu".to_string(),
-                        k => format!("{k} non r\u{e9}solus"),
+                        1 => tr("1 non r\u{e9}solu").to_string(),
+                        k => format!("{k} {}", tr("non r\u{e9}solus")),
                     }}</td>
                 </tr>
             }.into_any());
@@ -823,7 +828,7 @@ pub fn TakeoffTable(
         view! {
             <th class:num=num aria-sort=aria>
                 <button type="button" class="th-sort" data-sort=key.attr() on:click=click
-                    title="Trier (encore : inverser, puis ordre de la liste)">{text}{arrow}</button>
+                    title=tr("Trier (encore : inverser, puis ordre de la liste)")>{text}{arrow}</button>
             </th>
         }
     };
@@ -858,18 +863,18 @@ pub fn TakeoffTable(
     view! {
         <table class="table takeoff-table">
             <thead><tr>
-                <th class="chk"><input type="checkbox" disabled=selection.is_none() aria-label="Tout s\u{e9}lectionner (lignes affich\u{e9}es)"
+                <th class="chk"><input type="checkbox" disabled=selection.is_none() aria-label=tr("Tout s\u{e9}lectionner (lignes affich\u{e9}es)")
                     data-testid="tk-check-all" prop:checked=all_ticked on:change=tick_all /></th>
                 {head("#", SortKey::Id, false)}
-                {head("Type de c\u{e2}ble", SortKey::CableType, false)}
-                {head("De", SortKey::From, false)}
-                {head("\u{c0}", SortKey::To, false)}
-                {head("Longueur mesur\u{e9}e", SortKey::Measured, true)}
-                <th class="num">"R\u{e8}gles"</th>
-                {head("Longueur totale", SortKey::Total, true)}
-                <th class="num">"Touret"</th>
-                <th class="num" title="Texte de la feuille de tirage : preuve seulement, jamais utilis\u{e9} dans un calcul">"Longueur feuille"</th>
-                <th>"Notes"</th>
+                {head(tr("Type de c\u{e2}ble"), SortKey::CableType, false)}
+                {head(tr("De"), SortKey::From, false)}
+                {head(tr("\u{c0}"), SortKey::To, false)}
+                {head(tr("Longueur mesur\u{e9}e"), SortKey::Measured, true)}
+                <th class="num">{tr("R\u{e8}gles")}</th>
+                {head(tr("Longueur totale"), SortKey::Total, true)}
+                <th class="num">{tr("Touret")}</th>
+                <th class="num" title=tr("Texte de la feuille de tirage : preuve seulement, jamais utilis\u{e9} dans un calcul")>{tr("Longueur feuille")}</th>
+                <th>{tr("Notes")}</th>
             </tr></thead>
             <tbody>{rows}</tbody>
         </table>
@@ -952,7 +957,7 @@ pub fn TakeoffPanel(
         Some(s) => match (s.resolved_count, s.total_required_resolved_um) {
             (0, _) => dash(),
             (_, Some(t)) => format_length(t, units.get()),
-            (_, None) => "D\u{c9}PASSEMENT 2^53 \u{b5}m".to_string(),
+            (_, None) => tr("D\u{c9}PASSEMENT 2^53 \u{b5}m").to_string(),
         },
     };
     let filter_button = move |f: TakeoffFilter, text: &'static str| {
@@ -962,13 +967,13 @@ pub fn TakeoffPanel(
         }
     };
     view! {
-        <section class="takeoff" class:open=move || open.get() aria-label="Takeoff c\u{e2}bles" data-testid="takeoff-panel">
+        <section class="takeoff" class:open=move || open.get() aria-label=tr("Takeoff c\u{e2}bles") data-testid="takeoff-panel">
             <div
                 class="dock-handle"
                 class:hidden=move || !open.get()
                 role="separator"
                 aria-orientation="horizontal"
-                aria-label="Redimensionner le panneau takeoff"
+                aria-label=tr("Redimensionner le panneau takeoff")
                 tabindex="0"
                 data-testid="dock-handle"
                 on:pointerdown=move |ev| {
@@ -978,27 +983,27 @@ pub fn TakeoffPanel(
                 on:keydown=on_key
             ></div>
             <header class="tk-head">
-                <h2>{icons::table()}"Takeoff c\u{e2}bles"</h2>
+                <h2>{icons::table()}{tr("Takeoff c\u{e2}bles")}</h2>
                 <label class="search">
                     {icons::search()}
-                    <input type="search" class="mono" node_ref=search_ref aria-label="Rechercher un c\u{e2}ble"
-                        placeholder="ID, De, \u{c0} ou libell\u{e9}"
+                    <input type="search" class="mono" node_ref=search_ref aria-label=tr("Rechercher un c\u{e2}ble")
+                        placeholder=tr("ID, De, \u{c0} ou libell\u{e9}")
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>
-                <div class="seg-control" role="group" aria-label="Filtre" data-testid="takeoff-filter">
-                    <span class="eyebrow">{icons::filter()}"Filtre"</span>
-                    {filter_button(TakeoffFilter::All, "Tous")}
-                    {filter_button(TakeoffFilter::Resolved, "R\u{e9}solus")}
-                    {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
+                <div class="seg-control" role="group" aria-label=tr("Filtre") data-testid="takeoff-filter">
+                    <span class="eyebrow">{icons::filter()}{tr("Filtre")}</span>
+                    {filter_button(TakeoffFilter::All, tr("Tous"))}
+                    {filter_button(TakeoffFilter::Resolved, tr("R\u{e9}solus"))}
+                    {filter_button(TakeoffFilter::Unresolved, tr("Non r\u{e9}solus"))}
                 </div>
                 <span class="spacer"></span>
                 <button type="button" class="btn" disabled=on_export.is_none() data-testid="takeoff-export"
-                    title=if on_export.is_some() { "Exporter : CSV, Excel ou PDF (section Rapports)" } else { "Exports : \u{e0} venir (M3)" }
-                    on:click=move |_| if let Some(cb) = on_export { cb.run(()) }>"Exporter"{icons::chevron_down()}</button>
+                    title=if on_export.is_some() { tr("Exporter : CSV, Excel ou PDF (section Rapports)") } else { tr("Exports : \u{e0} venir (M3)") }
+                    on:click=move |_| if let Some(cb) = on_export { cb.run(()) }>{tr("Exporter")}{icons::chevron_down()}</button>
                 <button type="button" class="btn icon-btn" data-testid="takeoff-collapse"
                     aria-expanded=move || if open.get() { "true" } else { "false" }
-                    aria-label=move || if open.get() { "R\u{e9}duire le panneau takeoff" } else { "D\u{e9}velopper le panneau takeoff" }
+                    aria-label=move || if open.get() { tr("R\u{e9}duire le panneau takeoff") } else { tr("D\u{e9}velopper le panneau takeoff") }
                     on:click=move |_| open.update(|o| *o = !*o)>
                     {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
                 </button>
@@ -1016,9 +1021,9 @@ pub fn TakeoffPanel(
                         }}
                     </div>
                     <footer class="tk-foot" data-testid="takeoff-footer">
-                        <span data-testid="footer-count">{move || match shown() { 1 => "1 c\u{e2}ble".to_string(), n => format!("{n} c\u{e2}bles") }}</span>
+                        <span data-testid="footer-count">{move || match shown() { 1 => tr("1 c\u{e2}ble").to_string(), n => format!("{n} {}", tr("c\u{e2}bles")) }}</span>
                         <span class="sep" aria-hidden="true">"|"</span>
-                        <span title="Total du projet calcul\u{e9} par le moteur, ind\u{e9}pendant du filtre et de la recherche">"total projet "<span class="mono" data-testid="footer-total">{total}</span>" (r\u{e9}solus)"</span>
+                        <span title=tr("Total du projet calcul\u{e9} par le moteur, ind\u{e9}pendant du filtre et de la recherche")>{tr("total projet ")}<span class="mono" data-testid="footer-total">{total}</span>{tr(" (r\u{e9}solus)")}</span>
                     </footer>
                 </div>
             </div>
@@ -1034,16 +1039,16 @@ pub fn ExportOptions() -> impl IntoView {
         view! { <label><input type="checkbox" disabled=true />{label}</label> }
     };
     view! {
-        <aside class="export-card" aria-label="Options d'export" data-testid="export-options">
+        <aside class="export-card" aria-label=tr("Options d'export") data-testid="export-options">
             <div class="ex-inner">
-                <h2>{icons::download()}"Options d'export"</h2>
+                <h2>{icons::download()}{tr("Options d'export")}</h2>
                 <div class="ex-list">
-                    {option("Takeoff CSV")}
-                    {option("Rapport d\u{e9}taill\u{e9} PDF")}
-                    {option("Annotations du plan PDF")}
+                    {option(tr("Takeoff CSV"))}
+                    {option(tr("Rapport d\u{e9}taill\u{e9} PDF"))}
+                    {option(tr("Annotations du plan PDF"))}
                 </div>
-                <button type="button" class="btn primary" disabled=true title="Exports : \u{e0} venir (M3)">"Tout exporter"</button>
-                <span class="chip concept mini">"M3 : exports \u{e0} venir"</span>
+                <button type="button" class="btn primary" disabled=true title=tr("Exports : \u{e0} venir (M3)")>{tr("Tout exporter")}</button>
+                <span class="chip concept mini">{tr("M3 : exports \u{e0} venir")}</span>
             </div>
         </aside>
     }
@@ -1173,43 +1178,43 @@ pub fn BulkBar(
         ctl.exported.get().map(|r| match r {
             Ok(x) => view! {
                 <p class="chip ok" role="status" data-testid="tk-export-sel-done">
-                    {format!("{} c\u{e2}ble(s) export\u{e9}(s) \u{b7} {} non r\u{e9}solu(s) : {}", x.route_count, x.unresolved_count, x.path)}
+                    {format!("{} {} \u{b7} {} {} : {}", x.route_count, tr("c\u{e2}ble(s) export\u{e9}(s)"), x.unresolved_count, tr("non r\u{e9}solu(s)"), x.path)}
                 </p>
             }.into_any(),
             Err(e) => view! { <p class="chip warn" role="alert" data-testid="tk-bulk-error">{e}</p> }.into_any(),
         })
     };
     view! {
-        <section class="bulk-bar" aria-label="Actions sur la s\u{e9}lection" data-testid="tk-bulk">
+        <section class="bulk-bar" aria-label=tr("Actions sur la s\u{e9}lection") data-testid="tk-bulk">
             <div class="bulk-row">
                 <strong data-testid="tk-selected-count">{move || match count() {
-                    0 => "Aucun c\u{e2}ble s\u{e9}lectionn\u{e9}".to_string(),
-                    1 => "1 c\u{e2}ble s\u{e9}lectionn\u{e9}".to_string(),
-                    n => format!("{n} c\u{e2}bles s\u{e9}lectionn\u{e9}s"),
+                    0 => tr("Aucun c\u{e2}ble s\u{e9}lectionn\u{e9}").to_string(),
+                    1 => tr("1 c\u{e2}ble s\u{e9}lectionn\u{e9}").to_string(),
+                    n => format!("{n} {}", tr("c\u{e2}bles s\u{e9}lectionn\u{e9}s")),
                 }}</strong>
                 <button type="button" class="btn" data-testid="tk-clear"
-                    disabled=move || count() == 0 on:click=move |_| selection.set(Vec::new())>"D\u{e9}s\u{e9}lectionner"</button>
+                    disabled=move || count() == 0 on:click=move |_| selection.set(Vec::new())>{tr("D\u{e9}s\u{e9}lectionner")}</button>
                 <span class="sep" aria-hidden="true"></span>
                 <label class="bulk-field">
-                    <span>"Type de c\u{e2}ble"</span>
-                    <select data-testid="tk-bulk-type" aria-label="Type de c\u{e2}ble \u{e0} attribuer"
+                    <span>{tr("Type de c\u{e2}ble")}</span>
+                    <select data-testid="tk-bulk-type" aria-label=tr("Type de c\u{e2}ble \u{e0} attribuer")
                         disabled=move || !has_types || ctl.busy.get()
                         prop:value=move || choice.get()
                         on:change=move |ev| choice.set(event_target_value(&ev))>
-                        <option value="">{if has_types { "\u{2014} choisir \u{2014}" } else { "aucun type (biblioth\u{e8}que ou inventaire)" }}</option>
-                        <option value=CLEAR_TYPE>"Retirer le type"</option>
+                        <option value="">{if has_types { tr("\u{2014} choisir \u{2014}") } else { tr("aucun type (biblioth\u{e8}que ou inventaire)") }}</option>
+                        <option value=CLEAR_TYPE>{tr("Retirer le type")}</option>
                         {options}
                     </select>
                 </label>
                 <button type="button" class="btn primary" data-testid="tk-bulk-assign"
-                    disabled=blocked on:click=assign>"Attribuer \u{e0} la s\u{e9}lection"</button>
+                    disabled=blocked on:click=assign>{tr("Attribuer \u{e0} la s\u{e9}lection")}</button>
                 <button type="button" class="btn" data-testid="tk-validate"
                     aria-pressed=move || checked.get().to_string()
                     disabled=move || count() == 0
-                    title="Afficher les probl\u{e8}mes de validation des c\u{e2}bles coch\u{e9}s"
-                    on:click=move |_| checked.update(|c| *c = !*c)>"Valider la s\u{e9}lection"</button>
+                    title=tr("Afficher les probl\u{e8}mes de validation des c\u{e2}bles coch\u{e9}s")
+                    on:click=move |_| checked.update(|c| *c = !*c)>{tr("Valider la s\u{e9}lection")}</button>
                 <span class="sep" aria-hidden="true"></span>
-                <span class="eyebrow">"Exporter la s\u{e9}lection"</span>
+                <span class="eyebrow">{tr("Exporter la s\u{e9}lection")}</span>
                 {export_button("csv", "CSV")}
                 {export_button("xlsx", "Excel")}
                 {export_button("pdf", "PDF")}
@@ -1227,7 +1232,7 @@ pub fn BulkBar(
                 if mine.is_empty() {
                     return view! {
                         <p class="chip ok" role="status" data-testid="tk-validate-clean">
-                            {format!("Aucun probl\u{e8}me de validation sur les {} c\u{e2}ble(s) s\u{e9}lectionn\u{e9}(s).", ids.len())}
+                            {format!("{} {} {}", tr("Aucun probl\u{e8}me de validation sur les"), ids.len(), tr("c\u{e2}ble(s) s\u{e9}lectionn\u{e9}(s)."))}
                         </p>
                     }.into_any();
                 }
@@ -1239,7 +1244,7 @@ pub fn BulkBar(
                         SeverityDto::Info => "v-mini info",
                     };
                     let after = match &i.disposition {
-                        Some(d) => format!(" \u{2014} accept\u{e9} par {} : {}", d.reviewer, d.reason),
+                        Some(d) => format!(" \u{2014} {} {} : {}", tr("accept\u{e9} par"), d.reviewer, d.reason),
                         None => format!(" \u{2014} {}", i.action),
                     };
                     view! {
@@ -1251,7 +1256,7 @@ pub fn BulkBar(
                 }).collect_view();
                 view! {
                     <div class="bulk-validate" data-testid="tk-validate-result" role="status">
-                        <strong>{format!("S\u{e9}lection : {e} erreur(s) \u{b7} {w} \u{b7} {n} info(s)")}</strong>
+                        <strong>{format!("{} : {e} {} \u{b7} {w} \u{b7} {n} {}", tr("S\u{e9}lection"), tr("erreur(s)"), tr("info(s)"))}</strong>
                         <ul>{rows}</ul>
                     </div>
                 }.into_any()
@@ -1260,29 +1265,29 @@ pub fn BulkBar(
                 let field_attr = move || end_field.get();
                 view! {
                     <div class="bulk-row" data-testid="tk-bulk-ends">
-                        <span class="eyebrow">"Feuille de tirage"</span>
+                        <span class="eyebrow">{tr("Feuille de tirage")}</span>
                         <label class="bulk-field">
-                            <select data-testid="tk-bulk-end-field" aria-label="Champ \u{e0} modifier"
+                            <select data-testid="tk-bulk-end-field" aria-label=tr("Champ \u{e0} modifier")
                                 prop:value=field_attr
                                 on:change=move |ev| end_field.set(if event_target_value(&ev) == "to" { "to" } else { "from" })>
-                                <option value="from">"De"</option>
-                                <option value="to">"\u{c0}"</option>
+                                <option value="from">{tr("De")}</option>
+                                <option value="to">{tr("\u{c0}")}</option>
                             </select>
                         </label>
                         <input type="text" class="mono" data-testid="tk-bulk-end-value"
-                            aria-label="Nouvelle valeur" placeholder="ex. RACK-02"
+                            aria-label=tr("Nouvelle valeur") placeholder=tr("ex. RACK-02")
                             prop:value=move || end_value.get()
                             on:input=move |ev| end_value.set(event_target_value(&ev)) />
                         <button type="button" class="btn primary" data-testid="tk-bulk-end-apply"
                             disabled=move || ends_blocked() || end_value.with(|v| v.trim().is_empty())
                             on:click=move |_| ctl.on_edit_ends.run((ids(), end_field.get_untracked(), Some(end_value.get_untracked())))>
-                            "Appliquer aux lignes"</button>
+                            {tr("Appliquer aux lignes")}</button>
                         <button type="button" class="btn" data-testid="tk-bulk-end-revert"
-                            title="Remettre la valeur de la feuille sur les lignes s\u{e9}lectionn\u{e9}es"
+                            title=tr("Remettre la valeur de la feuille sur les lignes s\u{e9}lectionn\u{e9}es")
                             disabled=ends_blocked
                             on:click=move |_| ctl.on_edit_ends.run((ids(), end_field.get_untracked(), None))>
-                            "R\u{e9}tablir la feuille"</button>
-                        <span class="muted small">"Modification manuelle : la valeur de la feuille est conserv\u{e9}e."</span>
+                            {tr("R\u{e9}tablir la feuille")}</button>
+                        <span class="muted small">{tr("Modification manuelle : la valeur de la feuille est conserv\u{e9}e.")}</span>
                     </div>
                 }
             })}
@@ -1290,7 +1295,7 @@ pub fn BulkBar(
                 let n = not_sheet();
                 (count() > 0 && !n.is_empty() && ctl.sheet_ids.with(|v| !v.is_empty())).then(|| view! {
                     <p class="chip warn" role="note" data-testid="tk-bulk-not-sheet">
-                        {format!("Pas des lignes de la feuille : {}. De et \u{c0} d'un parcours trac\u{e9} viennent du plan : retirez-les de la s\u{e9}lection pour modifier De ou \u{c0}.", n.join(", "))}
+                        {format!("{} : {}. {}", tr("Pas des lignes de la feuille"), n.join(", "), tr("De et \u{c0} d'un parcours trac\u{e9} viennent du plan : retirez-les de la s\u{e9}lection pour modifier De ou \u{c0}."))}
                     </p>
                 })
             }}
@@ -1298,7 +1303,7 @@ pub fn BulkBar(
                 let u = untraced();
                 (!u.is_empty()).then(|| view! {
                     <p class="chip warn" role="note" data-testid="tk-bulk-untraced">
-                        {format!("Non trac\u{e9}(s) dans la s\u{e9}lection : {}. Le type s'attribue aux parcours trac\u{e9}s seulement : tracez-les ou retirez-les de la s\u{e9}lection.", u.join(", "))}
+                        {format!("{} : {}. {}", tr("Non trac\u{e9}(s) dans la s\u{e9}lection"), u.join(", "), tr("Le type s'attribue aux parcours trac\u{e9}s seulement : tracez-les ou retirez-les de la s\u{e9}lection."))}
                     </p>
                 })
             }}
