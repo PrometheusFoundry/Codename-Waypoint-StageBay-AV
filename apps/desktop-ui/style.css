@@ -1090,3 +1090,7 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .menu .menu-drop { z-index: 2; }
 .integrations { display: inline-flex; gap: var(--s1); flex: none; }
 @media (max-width: 1500px) { .integrations { display: none; } }
+
+/* Right-click menu of a cable row (fixed at the pointer). */
+.ctx-backdrop { position: fixed; inset: 0; z-index: var(--z-tip); }
+.ctx-menu { position: fixed; z-index: calc(var(--z-tip) + 1); min-width: 12rem; }
