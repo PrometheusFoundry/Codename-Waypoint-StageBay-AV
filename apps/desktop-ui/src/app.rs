@@ -227,6 +227,8 @@ pub fn App() -> impl IntoView {
     let slack_error: RwSignal<Option<String>> = RwSignal::new(None);
     let signal_flow: RwSignal<cablepath_app_dto::SignalFlowDto> = RwSignal::new(Default::default());
     let signal_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let show: RwSignal<cablepath_app_dto::ShowDto> = RwSignal::new(Default::default());
+    let show_error: RwSignal<Option<String>> = RwSignal::new(None);
     // Cable library (spec §8), saved in the project.
     let lib_types: RwSignal<Vec<cablepath_app_dto::CableTypeDto>> = RwSignal::new(Vec::new());
     let lib_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -282,6 +284,7 @@ pub fn App() -> impl IntoView {
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());
+        show.set(st.show.clone());
         lib_types.set(st.library.clone());
         sheet_lines.set(st.sheet_lines.clone());
         reconciliation.set(st.reconciliation.clone());
@@ -669,6 +672,7 @@ pub fn App() -> impl IntoView {
                     unrestored.set(Vec::new());
                     slack.set(Vec::new());
                     signal_flow.set(Default::default());
+                    show.set(Default::default());
                     lib_types.set(Vec::new());
                     sheet_lines.set(Vec::new());
                     reconciliation.set(Vec::new());
@@ -1089,6 +1093,16 @@ pub fn App() -> impl IntoView {
         slack_error,
         signal_flow,
         signal_error,
+        show,
+        show_error,
+        on_set_show: Callback::new(move |s: cablepath_app_dto::ShowDto| {
+            invoke_ws(
+                "ws_set_show",
+                crate::api::ws_show_args(&s),
+                show_error,
+                true,
+            )
+        }),
         on_set_signal_flow: Callback::new(move |flow: cablepath_app_dto::SignalFlowDto| {
             invoke_ws(
                 "ws_set_signal_flow",

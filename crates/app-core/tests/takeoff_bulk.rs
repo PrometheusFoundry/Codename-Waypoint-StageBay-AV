@@ -257,7 +257,9 @@ fn signal_flow_findings_use_measured_lengths_and_entered_limits() {
     use cablepath_app_dto::{SignalDeviceDto, SignalFlowDto, SignalLimitDto, SignalLinkDto};
     let root = tmp("signal");
     let (_project, mut ws) = build(&root);
-    let st = ws.set_cable_type_many(&ids(&["C-001"]), Some("xlr3")).unwrap();
+    let st = ws
+        .set_cable_type_many(&ids(&["C-001"]), Some("xlr3"))
+        .unwrap();
     let traced: Vec<(String, i64)> = st
         .cable_list
         .routes
@@ -314,5 +316,33 @@ fn signal_flow_findings_use_measured_lengths_and_entered_limits() {
     drop(ws);
     let ws = ProjectWorkspace::open(&_project).unwrap();
     assert_eq!(ws.state().unwrap().signal_flow, ok);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_run_of_show_is_saved_whole_and_reopens() {
+    use cablepath_app_dto::{ShowCueDto, ShowDto};
+    let root = tmp("show");
+    let (project, mut ws) = build(&root);
+    assert!(ws.state().unwrap().show.cues.is_empty());
+    let cue = |n: &str, ms: i64| ShowCueDto {
+        name: n.into(),
+        duration_ms: ms,
+    };
+    let show = ShowDto {
+        cues: vec![cue("Message", 1_800_000), cue("Marker", 0)],
+    };
+    assert_eq!(ws.set_show(&show).unwrap().show, show);
+    // a refused list (blank name) changes nothing
+    assert!(
+        ws.set_show(&ShowDto {
+            cues: vec![cue(" ", 5)]
+        })
+        .is_err()
+    );
+    assert_eq!(ws.state().unwrap().show, show);
+    drop(ws);
+    let ws = ProjectWorkspace::open(&project).unwrap();
+    assert_eq!(ws.state().unwrap().show, show);
     let _ = std::fs::remove_dir_all(root);
 }

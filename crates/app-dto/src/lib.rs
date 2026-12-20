@@ -767,6 +767,21 @@ pub struct WorkspaceStateDto {
     /// Devices, links and length limits of the signal flow.
     #[serde(default)]
     pub signal_flow: SignalFlowDto,
+    /// Run of show: cues in order with estimated lengths.
+    #[serde(default)]
+    pub show: ShowDto,
+}
+
+/// One cue of the run of show. `duration_ms` is an estimate, in ms.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShowCueDto {
+    pub name: String,
+    pub duration_ms: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShowDto {
+    pub cues: Vec<ShowCueDto>,
 }
 
 /// A device of the signal flow.
