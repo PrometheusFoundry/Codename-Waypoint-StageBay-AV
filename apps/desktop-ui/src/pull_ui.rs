@@ -120,7 +120,7 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
     };
     view! {
         <section class="card" aria-label=tr("Liste de sortie") data-testid="pull-list">
-            <h3>{icons::download()}"Liste de sortie"</h3>
+            <h3>{icons::download()}{tr("Liste de sortie")}</h3>
             <p class="muted small">{tr("Les c\u{e2}bles \u{e0} sortir de l'entrep\u{f4}t pour ce takeoff, par produit de l'inventaire. Chaque morceau d'un c\u{e2}ble joint compte. \u{ab} Poss\u{e9}d\u{e9} \u{bb} vient de l'export d'inventaire ; rien n'est r\u{e9}serv\u{e9}.")}</p>
             <div class="plan-bar" data-testid="pull-summary">
                 {move || {

@@ -5,6 +5,7 @@
 //! is a display count and never feeds a length.
 
 use crate::format::{UnitMode, format_length};
+use crate::i18n::tr;
 use cablepath_app_dto::{
     FamilyChangeDto, InventoryFamilyDto, InventoryPreviewDto, InventoryStatusDto,
 };
@@ -118,7 +119,7 @@ fn change_chip(f: &InventoryFamilyDto) -> AnyView {
             view! { <span class="muted small" data-diff="changed">{format!("+{a} / \u{2212}{r}")}</span> }.into_any()
         }
         FamilyChangeDto::Unchanged => {
-            view! { <span class="muted small">"inchang\u{e9}"</span> }.into_any()
+            view! { <span class="muted small">{tr("inchang\u{e9}")}</span> }.into_any()
         }
     }
 }
@@ -169,8 +170,8 @@ pub fn InventoryReview(
                             lengths.iter().map(|um| view! { <span class="chip bad mini inv-len">{format!("\u{2212} {}", format_length(*um, u))}</span> }).collect_view()
                         }}</span>
                     </td>
-                    <td class="mono num">"\u{2014}"</td>
-                    <td><span class="chip bad mini" data-diff="removed-family">"retir\u{e9}"</span></td>
+                    <td class="mono num">{tr("\u{2014}")}</td>
+                    <td><span class="chip bad mini" data-diff="removed-family">{tr("retir\u{e9}")}</span></td>
                 </tr>
             }
         })
@@ -192,7 +193,7 @@ pub fn InventoryReview(
         }
     });
     let unchanged = preview.unchanged.then(|| {
-        view! { <p class="chip ok" data-testid="inv-unchanged">"Identique \u{e0} l'inventaire appliqu\u{e9} : aucun changement"</p> }
+        view! { <p class="chip ok" data-testid="inv-unchanged">{tr("Identique \u{e0} l'inventaire appliqu\u{e9} : aucun changement")}</p> }
     });
     let disabled = move || busy.is_some_and(|b| b.get());
     view! {
@@ -210,9 +211,9 @@ pub fn InventoryReview(
             <div class="table-page inv-table-wrap">
                 <table class="table" data-testid="inv-table">
                     <thead><tr>
-                        <th>"Famille"</th><th>"Connecteur"</th><th>"Longueurs"</th>
-                        <th class="num" title="Affichage seulement : jamais utilis\u{e9} dans un calcul">"Poss\u{e9}d\u{e9}"</th>
-                        <th>"Changement"</th>
+                        <th>{tr("Famille")}</th><th>{tr("Connecteur")}</th><th>{tr("Longueurs")}</th>
+                        <th class="num" title=tr("Affichage seulement : jamais utilis\u{e9} dans un calcul")>{tr("Poss\u{e9}d\u{e9}")}</th>
+                        <th>{tr("Changement")}</th>
                     </tr></thead>
                     <tbody>{rows}{removed}</tbody>
                 </table>
@@ -220,8 +221,8 @@ pub fn InventoryReview(
             {no_length_block}
             <p class="muted small" data-testid="inv-ignored">{format!("{} produit(s) ignor\u{e9}(s) : hors des familles de c\u{e2}bles.", preview.ignored_count)}</p>
             <div class="plan-bar">
-                <button type="button" class="btn primary" data-testid="inv-apply" disabled=disabled on:click=move |_| on_apply.run(())>"Appliquer"</button>
-                <button type="button" class="btn" data-testid="inv-cancel" on:click=move |_| on_cancel.run(())>"Annuler"</button>
+                <button type="button" class="btn primary" data-testid="inv-apply" disabled=disabled on:click=move |_| on_apply.run(())>{tr("Appliquer")}</button>
+                <button type="button" class="btn" data-testid="inv-cancel" on:click=move |_| on_cancel.run(())>{tr("Annuler")}</button>
             </div>
         </div>
     }
@@ -241,19 +242,19 @@ pub fn InventoryCard(
         (Some(preview), _) => view! {
             <div class="plan-bar">
                 <input class="field inv-path" type="text" data-testid="inv-path"
-                    placeholder="Chemin absolu du fichier .csv" aria-label="Chemin du fichier d'inventaire"
+                    placeholder=tr("Chemin absolu du fichier .csv") aria-label=tr("Chemin du fichier d'inventaire")
                     prop:value=move || ctl.path.get()
                     on:input=move |ev| ctl.path.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="inv-preview"
                     disabled=move || ctl.busy.get() || ctl.path.with(|p| p.trim().is_empty())
-                    on:click=move |_| preview.run(ctl.path.get_untracked())>"Pr\u{e9}visualiser"</button>
+                    on:click=move |_| preview.run(ctl.path.get_untracked())>{tr("Pr\u{e9}visualiser")}</button>
             </div>
         }
         .into_any(),
         (None, Some(demo)) => view! {
             <div class="plan-bar">
                 <button type="button" class="btn" data-testid="inv-demo" disabled=move || ctl.busy.get()
-                    on:click=move |_| demo.run(())>"Inventaire de d\u{e9}mo (synth\u{e9}tique)"</button>
+                    on:click=move |_| demo.run(())>{tr("Inventaire de d\u{e9}mo (synth\u{e9}tique)")}</button>
             </div>
         }
         .into_any(),
@@ -266,7 +267,7 @@ pub fn InventoryCard(
             let label = if saved { label.replace("en m\u{e9}moire", "enregistr\u{e9} dans le projet") } else { label };
             view! { <span class="chip ok" data-testid="inv-applied">{label}</span> }.into_any()
         }
-        None => view! { <span class="chip concept" data-testid="inv-none">"Aucun inventaire appliqu\u{e9}"</span> }.into_any(),
+        None => view! { <span class="chip concept" data-testid="inv-none">{tr("Aucun inventaire appliqu\u{e9}")}</span> }.into_any(),
     }
     };
     let review = move || {
@@ -275,8 +276,8 @@ pub fn InventoryCard(
         })
     };
     view! {
-        <section class="card" aria-label="Inventaire des c\u{e2}bles" data-testid="inventory-card">
-            <h3>"Inventaire des c\u{e2}bles"</h3>
+        <section class="card" aria-label=tr("Inventaire des c\u{e2}bles") data-testid="inventory-card">
+            <h3>{tr("Inventaire des c\u{e2}bles")}</h3>
             <p class="muted small">"Le fichier est lu en local, hors ligne ; pr\u{e9}visualiser ne le copie pas. Vous v\u{e9}rifiez les familles et les longueurs (en pieds dans le fichier) avant de les appliquer. Aucune longueur n'est ajout\u{e9}e ni estim\u{e9}e. "{if saved { "Le fichier appliqu\u{e9} est copi\u{e9} dans le projet : il revient \u{e0} la r\u{e9}ouverture." } else { "L'inventaire appliqu\u{e9} reste en m\u{e9}moire : il n'est pas encore enregistr\u{e9} dans le projet." }}</p>
             <div class="plan-bar">{applied}</div>
             {source}

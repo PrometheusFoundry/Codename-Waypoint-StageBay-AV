@@ -194,7 +194,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
             <h3 class="pane-title">{tr("Liaisons")}</h3>
             <ul class="sf-list">{link_rows}</ul>
             <div class="rd-row">
-                <select class="field compact" data-testid="sf-link-cable" aria-label="C\u{e2}ble"
+                <select class="field compact" data-testid="sf-link-cable" aria-label=tr("C\u{e2}ble")
                     on:change=move |ev| l_cable.set(event_target_value(&ev))>
                     <option value="">{tr("C\u{e2}ble\u{2026}")}</option>{cable_options}
                 </select>
@@ -215,7 +215,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
             <div class="rd-row">
                 <input class="field compact" type="text" data-testid="sf-lim-signal" aria-label=tr("Signal") placeholder=tr("Signal")
                     prop:value=move || lim_signal.get() on:input=move |ev| lim_signal.set(event_target_value(&ev)) />
-                <input class="field compact mono" type="text" inputmode="decimal" data-testid="sf-lim-m" aria-label="Limite en m\u{e8}tres" placeholder=tr("Limite (m)")
+                <input class="field compact mono" type="text" inputmode="decimal" data-testid="sf-lim-m" aria-label=tr("Limite en m\u{e8}tres") placeholder=tr("Limite (m)")
                     prop:value=move || lim_m.get() on:input=move |ev| lim_m.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="sf-lim-add" disabled=move || ctl.busy.get() on:click=add_limit>{tr("Enregistrer")}</button>
             </div>

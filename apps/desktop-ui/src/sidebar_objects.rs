@@ -3,6 +3,7 @@
 //! (layout idea only). Counts and ids come from the core's results; nothing is
 //! computed here.
 
+use crate::i18n::tr;
 use crate::workspace_state::Section;
 use leptos::prelude::*;
 
@@ -30,7 +31,7 @@ pub fn project_objects(
             .into_any()
         }
         None => {
-            view! { <p class="muted small obj-empty" data-testid="obj-no-drawing">"Aucun plan"</p> }
+            view! { <p class="muted small obj-empty" data-testid="obj-no-drawing">{tr("Aucun plan")}</p> }
                 .into_any()
         }
     };
@@ -52,13 +53,13 @@ pub fn project_objects(
         })
         .collect_view();
     view! {
-        <section class="objects" aria-label="Objets du projet" data-testid="sb-objects">
-            <h2 class="eyebrow obj-head"><span>"Plans"</span><span class="mono obj-count">{usize::from(has_drawing)}</span></h2>
+        <section class="objects" aria-label=tr("Objets du projet") data-testid="sb-objects">
+            <h2 class="eyebrow obj-head"><span>{tr("Plans")}</span><span class="mono obj-count">{usize::from(has_drawing)}</span></h2>
             {drawing_row}
-            <h2 class="eyebrow obj-head"><span>"C\u{e2}bles"</span>
+            <h2 class="eyebrow obj-head"><span>{tr("C\u{e2}bles")}</span>
                 <span class="mono obj-count" data-testid="obj-cable-count">{format!("{resolved}/{total}")}</span></h2>
             {if total == 0 {
-                view! { <p class="muted small obj-empty">"Aucun c\u{e2}ble"</p> }.into_any()
+                view! { <p class="muted small obj-empty">{tr("Aucun c\u{e2}ble")}</p> }.into_any()
             } else {
                 view! { <ul class="obj-list">{rows}</ul> }.into_any()
             }}

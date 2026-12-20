@@ -13,7 +13,7 @@ use leptos::prelude::*;
 
 /// A "Concept" tag for panels that show a design, not working behaviour.
 fn concept_chip() -> impl IntoView {
-    view! { <span class="chip concept" title="Maquette : aucun comportement derri\u{e8}re">{tr("Concept \u{b7} non construit")}</span> }
+    view! { <span class="chip concept" title=tr("Maquette : aucun comportement derri\u{e8}re")>{tr("Concept \u{b7} non construit")}</span> }
 }
 
 /// Dashboard: the active project, the open drawing and the core's counts.
@@ -40,8 +40,8 @@ pub fn Dashboard(
                         <dd class="mono" data-testid="dash-drawing">{drawing.unwrap_or_else(|| "Aucun dessin ouvert".into())}</dd>
                     </dl>
                 </section>
-                <section class="card" aria-label="Projets r\u{e9}cents">
-                    <NotBuilt title="Projets r\u{e9}cents" note="Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant." />
+                <section class="card" aria-label=tr("Projets r\u{e9}cents")>
+                    <NotBuilt title=tr("Projets r\u{e9}cents") note="Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant." />
                 </section>
             </div>
             <KpiRibbon summary=summary units=units />
@@ -70,7 +70,7 @@ pub fn ProjectsSection(
                 <h3>{tr("Fiche projet")} {concept_chip()}</h3>
                 <div class="concept-rows">
                     <div class="concept-row"><span class="grow">{tr("Client")}</span><input class="field" disabled=true aria-label=tr("Client") /></div>
-                    <div class="concept-row"><span class="grow">{tr("\u{c9}v\u{e9}nement")}</span><input class="field" disabled=true aria-label="\u{c9}v\u{e9}nement" /></div>
+                    <div class="concept-row"><span class="grow">{tr("\u{c9}v\u{e9}nement")}</span><input class="field" disabled=true aria-label=tr("\u{c9}v\u{e9}nement") /></div>
                     <div class="concept-row"><span class="grow">{tr("Salle / site")}</span><input class="field" disabled=true aria-label=tr("Salle ou site") /></div>
                 </div>
             </section>
@@ -80,7 +80,7 @@ pub fn ProjectsSection(
                 <div class="concept-rows">
                     <div class="concept-row"><span class="grow">{tr("Importer")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Importer\u{2026}")}</button></div>
                     <div class="concept-row"><span class="grow">{tr("Rapprocher")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Rapprocher")}</button></div>
-                    <div class="concept-row"><span class="grow">{tr("Conflits")}</span><span class="muted small">"\u{2014}"</span></div>
+                    <div class="concept-row"><span class="grow">{tr("Conflits")}</span><span class="muted small">{tr("\u{2014}")}</span></div>
                 </div>
             </section>
         </div>
@@ -168,8 +168,8 @@ pub fn TakeoffSection(
             <div class="tk-tools">
                 <label class="search">
                     {crate::icons::search()}
-                    <input type="search" class="mono" aria-label="Rechercher un c\u{e2}ble" data-testid="tk-search"
-                        placeholder="ID, De, \u{c0}, type ou libell\u{e9}"
+                    <input type="search" class="mono" aria-label=tr("Rechercher un c\u{e2}ble") data-testid="tk-search"
+                        placeholder=tr("ID, De, \u{c0}, type ou libell\u{e9}")
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>
@@ -339,7 +339,7 @@ pub fn ReportsSection(
                     </section>
                 }.into_any(),
             }}
-            <section class="card" aria-label="Aper\u{e7}u">
+            <section class="card" aria-label=tr("Aper\u{e7}u")>
                 <p class="eyebrow">{tr("Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff")}</p>
                 <div class="table-page">
                     <table class="table" data-testid="report-preview">
@@ -401,8 +401,8 @@ pub fn SettingsSection(
     view! {
         <div class="page" data-testid="section-settings">
             <div class="page-head"><h2>{tr("R\u{e9}glages")}</h2></div>
-            <section class="card" aria-label="Unit\u{e9}s">
-                <h3>{icons::sliders()}"Unit\u{e9}s d'affichage"</h3>
+            <section class="card" aria-label=tr("Unit\u{e9}s")>
+                <h3>{icons::sliders()}{tr("Unit\u{e9}s d'affichage")}</h3>
                 <p class="muted small">{tr("Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur.")}</p>
                 <UnitControl units=units />
             </section>
@@ -415,7 +415,7 @@ pub fn SettingsSection(
             {project.map(|ctl| view! { <crate::show_ui::ShowCard ctl=ctl /> })}
             {project.map(|ctl| view! { <crate::backups_ui::BackupsSection open=ctl.open /> })}
             {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
-            <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
+            <section class="concept-block" aria-label=tr("Param\u{e8}tres du moteur")>
                 <h3>{tr("Param\u{e8}tres du moteur")} {concept_chip()}</h3>
                 <div class="concept-rows">
                     {project.is_none().then(|| concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir"))}
@@ -439,7 +439,7 @@ pub fn UnitControl(units: RwSignal<UnitMode>) -> impl IntoView {
         }
     };
     view! {
-        <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
+        <div class="seg-control" role="group" aria-label=tr("Unit\u{e9}s")>
             <span class="eyebrow">{tr("Unit\u{e9}")}</span>
             {UnitMode::VIEWS.map(button).collect_view()}
         </div>

@@ -118,7 +118,7 @@ pub fn BackupsCard(
                     on:input=move |ev| archive_dest.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="archive-create"
                     disabled=move || !open.get() || busy.get()
-                    title="Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s"
+                    title=tr("Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s")
                     on:click=move |_| { archived.set(None); on_archive.run(archive_dest.get_untracked()) }>{tr("Archiver le projet")}</button>
             </div>
             {move || archived.get().map(|a| view! {
