@@ -699,7 +699,18 @@ pub fn App() -> impl IntoView {
             }
         });
     });
+    // "Lecture du dessin…" shows from the import click until the command ends
+    // (`busy` goes back to false), because a large DWG takes tens of seconds.
+    let reading: RwSignal<bool> = RwSignal::new(false);
+    Effect::new(move |_| {
+        if !busy.get() {
+            reading.set(false);
+        }
+    });
     let on_import_drawing = Callback::new(move |(p, copy): (String, bool)| {
+        if !busy.get_untracked() {
+            reading.set(true);
+        }
         invoke_ws(
             "ws_import_drawing",
             crate::api::ws_import_args(p.trim(), copy),
@@ -1282,7 +1293,7 @@ pub fn App() -> impl IntoView {
             />
             {move || if wst.with(Option::is_some) {
                 view! {
-                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() can_undo=can_undo
+                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into() can_undo=can_undo
                         on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
                     <WorkspaceNotices ctl=project_ctl />
                 }

@@ -835,6 +835,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Chemin absolu du fichier .dxf ou .dwg",
         "Absolute path of the .dxf or .dwg file",
     ),
+    (
+        "Lecture du dessin\u{2026} un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire.",
+        "Reading the drawing\u{2026} a large DWG can take a minute and several GB of memory.",
+    ),
     ("Ouvrir le DXF", "Open the DXF"),
     ("Plan de d\u{e9}mo", "Demo drawing"),
     ("Retirer le dernier c\u{e2}ble", "Remove the last cable"),
