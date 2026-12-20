@@ -977,3 +977,29 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .pane-head .muted { margin-left: auto; font-size: 11px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx-body { padding: var(--s2); gap: var(--s2); }
 .plan-view { border-radius: 0; }
+
+/* ===================================================================
+   Typography 2026-12-20: four size roles as tokens, scaled together by the
+   text-size choice (Réglages > Typographie, data-text on .cc). Roles per the
+   Resolve-style brief: menus 12, panel titles 13, tables 12, secondary
+   10-11. Later rules win on purpose; deleting this block restores the
+   previous sizes.
+   =================================================================== */
+.cc { --type-scale: 1; --fs-menu: calc(12px * var(--type-scale)); --fs-title: calc(13px * var(--type-scale));
+  --fs-table: calc(12px * var(--type-scale)); --fs-sec: calc(11px * var(--type-scale)); --fs-micro: calc(10px * var(--type-scale));
+  font-size: var(--fs-menu); }
+.cc[data-text="compact"] { --type-scale: 0.9167; }
+.cc[data-text="large"] { --type-scale: 1.1667; }
+.top-tabs button, .sb-nav button, .tabs button, .btn, .project-toolbar button, .seg-control button, .linklike { font-size: var(--fs-menu); }
+.pane-head h2, .ctx-head h2 { font-size: var(--fs-title); text-transform: none; letter-spacing: 0.01em; }
+.card h3, .concept-block h3 { font-size: var(--fs-title); }
+.page-head h2 { font-size: calc(var(--fs-title) * 1.5); }
+.table, .table td, .route-list button { font-size: var(--fs-table); }
+.table th { font-size: var(--fs-sec); }
+.small, .hint, .legend-item, .chip, .eyebrow, .kpi-card .label, .pane-head .muted, .statusbar { font-size: var(--fs-sec); }
+.chip.mini, .crumb .eyebrow, .wsbar button { font-size: var(--fs-micro); }
+.type-scale { display: grid; gap: var(--s1); }
+.type-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--line); }
+.type-sample.role-12 { font-size: var(--fs-menu); }
+.type-sample.role-13 { font-size: var(--fs-title); font-weight: 600; }
+.type-sample.role-11 { font-size: var(--fs-sec); color: var(--text-2); }

@@ -31,6 +31,7 @@ pub mod show_ui;
 pub mod sidebar_objects;
 pub mod signal_ui;
 pub mod takeoff;
+pub mod typography;
 pub mod validation_ui;
 pub mod workspace;
 pub mod workspace_state;

@@ -892,7 +892,8 @@ pub fn AppView(
         </div>
     }.into_any();
     view! {
-        <div class="cc" class:sb-collapsed=move || ws.sidebar_collapsed.get()>
+        <div class="cc" class:sb-collapsed=move || ws.sidebar_collapsed.get()
+            data-text=move || crate::typography::signal().get().code()>
             {side}
             {top}
             {main}
