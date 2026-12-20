@@ -405,6 +405,7 @@ pub fn SettingsSection(
                 <p class="muted small">"Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur."</p>
                 <UnitControl units=units />
             </section>
+            <crate::language_ui::LanguageCard />
             {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) saved=project.is_some() /> })}
             {project.map(|ctl| view! { <crate::project_ui::MeasurementCard ctl=ctl /> })}
             {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
