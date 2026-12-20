@@ -259,7 +259,9 @@ fn ws_close(ws: State<'_, Workspace>) {
     *lock_ws(&ws) = None;
 }
 
-#[tauri::command]
+// `async`: a sync command runs on the main thread, and reading a large DWG
+// takes tens of seconds, which would freeze the window.
+#[tauri::command(async)]
 fn ws_import_drawing(
     path: String,
     copy: bool,
