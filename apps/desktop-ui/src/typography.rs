@@ -1,7 +1,7 @@
 //! Type system for the shell: one set of size roles (CSS tokens `--fs-*` in
 //! `style.css`) and a per-session text-size choice (Compact, Standard, Large)
-//! that scales every role together. The choice is NOT saved yet: it resets
-//! when the app restarts.
+//! that scales every role together. The choice is saved with the layout
+//! (`layout_prefs`) in the desktop app.
 
 use crate::i18n::tr;
 use leptos::prelude::*;
@@ -95,7 +95,7 @@ pub fn TypographyCard() -> impl IntoView {
     view! {
         <section class="card" aria-label=tr("Typographie") data-testid="typography-card">
             <h3>{tr("Typographie")}</h3>
-            <p class="muted small">{tr("Taille du texte de l'interface. Les quatre r\u{f4}les changent ensemble ; le choix n'est pas encore enregistr\u{e9} et revient \u{e0} Standard au red\u{e9}marrage.")}</p>
+            <p class="muted small">{tr("Taille du texte de l'interface. Les quatre r\u{f4}les changent ensemble ; le choix est enregistr\u{e9} sur cet ordinateur (application de bureau).")}</p>
             <div class="seg-control" role="group" aria-label=tr("Typographie")>
                 {TextSize::ALL.map(button).collect_view()}
             </div>

@@ -1,6 +1,6 @@
 //! Drag handle between docked panes (sidebar and details). Pointer drag, arrow
 //! keys, and a double-click that restores the default width. Display geometry
-//! only: widths never touch a calculation. Not saved across restarts yet.
+//! only: widths never touch a calculation. Saved by `layout_prefs`.
 
 use leptos::prelude::*;
 
