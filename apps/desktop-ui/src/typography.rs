@@ -54,12 +54,15 @@ fn role_label(role: u8) -> &'static str {
 
 thread_local! {
     static CURRENT: Cell<TextSize> = const { Cell::new(TextSize::Standard) };
-    static SIGNAL: RwSignal<TextSize> = RwSignal::new(TextSize::Standard);
+    static SIGNAL: ArcRwSignal<TextSize> = ArcRwSignal::new(TextSize::Standard);
 }
 
-/// Reactive text size; the app root reads it.
+/// Reactive text size; the app root reads it. The value lives in an
+/// owner-free `ArcRwSignal`: a plain `RwSignal` made on first use would be
+/// owned by whoever called first (an Effect, a component) and disposed with
+/// it, and the next read would panic.
 pub fn signal() -> RwSignal<TextSize> {
-    SIGNAL.with(|s| *s)
+    SIGNAL.with(|s| RwSignal::from(s.clone()))
 }
 
 pub fn current() -> TextSize {
