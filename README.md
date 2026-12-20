@@ -11,11 +11,11 @@
 | Module | What it covers | Status |
 |---|---|---|
 | **CablePath** (core) | Drawings, measured routes, takeoff, pull sheets, stock, validation, exports, backups | ✅ Built · synthetic data |
-| **Labels** | Cable labels on Avery sheets, `{field}` fill, CSV of fields | 🧪 Model built (`crates/labels`). No screen or PDF yet |
-| **Show playback** | Write a [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) show of memo cues | 🧪 Writer built (`crates/showplayer`). Opening a file in the app NOT RUN |
-| **Signal flow** | Gear, ports, connections, tags, patch lists | 📋 Planned |
-| **LED wall** | Wall sizing, processors, data and power runs | 📋 Planned |
-| **Timing and sync** | Run of show, countdown clocks | 📋 Planned |
+| **Labels** | Cable labels on Avery sheets, `{field}` fill, CSV of fields | 🧪 Built (`crates/labels`): model, takeoff rows to labels, label-sheet PDF, export from the app. Printed sheet sizes UNVERIFIED; window and printing NOT RUN |
+| **Show playback** | Exchange with [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) | 📋 Planned. No writer is on `main` (an earlier README listed `crates/showplayer`, which is not in the repository). Scope still to be confirmed ([integration plan](docs/design/integration-plan-2026-12-19.md)) |
+| **Signal flow** | Devices, links with metre limits, findings in Validation | 🧪 Partial (`crates/signalflow`, migration 14, a screen). No ports, rack or drag-and-drop canvas. Limits for HDMI, SDI and Dante UNVERIFIED |
+| **LED wall** | Wall sizing, processors, data and power runs | 📋 Planned. Only the window restyle took ideas from ledwalltool |
+| **Timing and sync** | Run of show, countdown clocks | 🧪 Partial (`crates/timing`, migration 15, a Conduite card, a Live Mode workspace with clock and cue countdown). No cue triggering; the live clock NOT RUN in a real window |
 
 The plan and the licence review of the reference repos are in [`docs/design/integration-plan-2026-12-19.md`](docs/design/integration-plan-2026-12-19.md). Credits are at the [bottom of this page](#credits-and-references).
 
@@ -166,21 +166,28 @@ Honest labels only. Built means automated tests and cloud runs on synthetic data
 | ✏️ | Route editing: retrace, drag, insert and delete handles | ✅ Built · synthetic data |
 | 🔗 | Shared runs (`PC-nn`) reused by several cables | ✅ Built · synthetic data |
 | 📚 | Cable library: own types and lengths, archive, history, CSV import/export | ✅ Built · synthetic data |
-| 💾 | Project store: `*.cablepath` folder, SQLite, migrations 1–12, backup before migrating, save/reopen, undo | ✅ Built · synthetic data |
+| 💾 | Project store: `*.cablepath` folder, SQLite, migrations 1–15, backup before migrating, save/reopen, undo | ✅ Built · synthetic data |
 | 🧾 | Pull sheets: staged preview and diff before apply, header choice, manual column mapping, saved reading per template | ✅ Built · CSV/TXT, XLSX/XLS/ODS (ADR-0005) |
 | 🔗 | Pull sheet ↔ route links, reconciliation findings (missing endpoint, quantity mismatch, no route) | ✅ Built · synthetic data |
 | ✍️ | Manual edits kept beside original values, with append-only history | ✅ Built · synthetic data |
 | 📄 | Text PDF pull sheets | 🧪 Experimental (ADR-0006). Scans refused. No real client PDF tested |
 | 📤 | Exports: CSV, XLSX, PDF in the project's units | ✅ Built · synthetic data. Exports of edited values NOT RUN |
 | 🖥️ | Desktop UI in French: dashboard, projects, plans, takeoff, library, reports, settings | ✅ Built · synthetic data |
-| 🪟 | Tauri 2 shell with about 58 thin commands over the application core | ✅ Built · checked in a real Linux window. Windows run of latest stages NOT RUN |
-| 💾 | Backups: a checked copy on demand (Settings), a backup before updates, restore as a new project | ✅ Built · synthetic data. Real Tauri window NOT RUN ([handoff](docs/handoffs/gideon-restore-2026-12-19.md)) |
+| 🪟 | Tauri 2 shell with 78 thin `#[tauri::command]` functions (counted in `apps/desktop-tauri/src-tauri/src/lib.rs`) over the application core | ✅ Built · checked in a real Linux window. Windows run of latest stages NOT RUN |
+| 💾 | Backups: a checked copy on demand (Settings), a backup before updates, restore as a new project | 🧪 Built, partial (PARTIALLY VERIFIED in its handoffs) · synthetic data. Real Tauri window NOT RUN ([handoff](docs/handoffs/gideon-restore-2026-12-19.md)) |
 | 🗂️ | Takeoff manager: sort, group, multi-select, bulk type, bulk from/to, selection export | ✅ Built · synthetic data |
 | ✅ | Validation: project checks with fixes, shown in the takeoff and before export, warning dispositions in exports | ✅ Built · synthetic data |
 | ⌨️ | Command palette and configurable keyboard shortcuts | ✅ Built · synthetic data |
-| 🏷️ | Cable labels: Avery 5160/5163/5167 layouts, `{field}` fill, CSV | 🧪 Model only. Sheet sizes UNVERIFIED on a printed page. No UI or PDF |
-| 🎬 | Flashback Player export: memo-cue show file | 🧪 Writer only. A cue passes Flashback's own `normalize`; opening in the app NOT RUN |
-| 🔌 | Signal flow, LED wall, timing and sync modules | 📋 Planned |
+| 🏷️ | Cable labels: Avery layouts, `{field}` fill, CSV, rows from the takeoff, label-sheet PDF, export from the app | 🧪 Built · synthetic data. Sheet sizes UNVERIFIED on a printed page. Window, printing and PDF viewer NOT RUN. The labels-UI handoff did not run the desktop-ui tests (a compiler crash on that PC) |
+| 🗄️ | Project archive: zip with database, originals, exports and a SHA-256 manifest, with verify | ✅ Built · checked in a real Linux window with synthetic data (ADR-0007). Windows and macOS NOT RUN. No restore from an archive |
+| 📑 | Pull list (*liste de sortie*) from gear inventory with a shortage check, CSV | ✅ Built · synthetic data. Device profiles (stage 2) not started. Windows NOT RUN |
+| 📤 | Annotated DXF export: route polylines and length labels on a layer | 🧪 Built · opening in a CAD viewer NOT RUN |
+| 🧱 | DWG spike: read a synthetic DWG by conversion ([ADR-0008](docs/decisions/ADR-0008-dwg-import-spike.md)) | 🧪 Spike only. Real AutoCAD DWG NOT RUN. Not shipped; decision open |
+| 🔌 | Signal flow: devices, links, metre limits, findings in Validation | 🧪 Partial · synthetic data. UI tests and a real window NOT RUN |
+| ⏱️ | Run of show (*Conduite*) and Live Mode workspace | 🧪 Partial · synthetic data. No cue triggering. Start time and window clock NOT RUN |
+| 🌐 | French and English interface (selector, French-keyed catalogue, slices 1 to 4a) | 🧪 Partial. Exports files stay French (decision pending). English window on Windows NOT RUN |
+| 🧭 | Workspace shell: ten bottom-bar workspaces, resizable panes, text size, explorer tree and takeoff tabs | 🧪 Built in handoffs as unit/SSR-tested UI. Real-window screenshots NOT RUN for most; several workspaces are concept layouts marked *à venir* |
+| 🧩 | LED wall, projection, media server, audio, network design, equipment manager | 📋 Planned ([master roadmap](docs/roadmap/master-spec-2026-12-20.md), PROPOSED) |
 | 🕰️ | Immutable takeoff revisions and approval workflow | 📋 Planned |
 | 📜 | Edit-history display in the UI | 📋 Planned |
 | 📄 | PDF drawings (import, calibration, tracing) | 📋 Planned |
@@ -275,14 +282,15 @@ These are the non-negotiables. They're in [`CLAUDE.md`](CLAUDE.md) and enforced 
 
 - 🧠 **Calculation core:** pure Rust, integer micrometres, measured before stock. Sums above 2^53 µm are refused, never rounded.
 - 📐 **Plan view and tracing:** DXF import in the app, routes traced on the drawing, bulge arcs measured, unit confirmation and calibration. Demonstrated on synthetic DXF only.
-- 💾 **Project store:** `*.cablepath` folder with SQLite, migrations 1–12, a backup before any migration, save, reopen and undo.
+- 💾 **Project store:** `*.cablepath` folder with SQLite, migrations 1–15, a backup before any migration, save, reopen and undo.
 - 📚 **Libraries and stock:** cable library with CSV import and export, and rental-house stock import.
 - 🧾 **Pull sheets:** staged reading with a diff before apply, column mapping, reconciliation findings, and manual edits kept beside the original values.
 - 📤 **Exports:** CSV, XLSX and PDF in the project's units. PDF pull sheets are experimental.
-- 🧪 **Checks:** `cargo test --workspace --exclude cablepath-desktop-tauri` gives 476 passed, 0 failed (2026-11-28, cloud Linux). The latest handoffs also report clippy, a wasm32 build and a real Tauri window driven on Linux with synthetic inputs.
+- 🧪 **Checks:** `cargo test --workspace --exclude cablepath-desktop-tauri` gave 476 passed, 0 failed on 2026-11-28 (cloud Linux). Later handoffs record higher counts, the newest being 553 passed, 0 failed in the archive handoff (2026-12-19); a fresh run on 2026-12-20 (main at a815e6e, cloud Linux, `--locked`) gave 618 passed, 0 failed ([handoff](docs/handoffs/gideon-docs-refresh-2026-12-20.md)). The latest handoffs also report clippy, a wasm32 build and a real Tauri window driven on Linux with synthetic inputs.
 - 💾 **Backups and around:** checked backup on demand, backup before updates, restore as a new project. Also the takeoff manager, validation, command palette and shortcuts.
 - ⚠️ **Not run:** the latest stages on Windows (NOT RUN). Any real client file (NOT RUN).
-- 📋 **Still open:** immutable revisions and approval, edit-history display, PDF drawings, DWG, historical comparison, live takeoff (revamp spec §10).
+- 🧩 **Platform modules (PRs 52 to 100):** labels with PDF export, signal flow, run of show, a Live Mode workspace, a pull list, a project archive, an annotated DXF export, a DWG spike, a French/English selector and a restyled workspace shell. Each is partial and synthetic-only; see the table above and the [handoffs](docs/handoffs/).
+- 📋 **Still open:** immutable revisions and approval, edit-history display, PDF drawings, shipping DWG, historical comparison, live takeoff (revamp spec §10), and everything in the [master roadmap](docs/roadmap/master-spec-2026-12-20.md) beyond the above.
 - ⛔ **Blocker:** real acceptance needs one authorised, sanitised sample drawing and pull sheet on the PC. Nothing from a client is ever committed.
 
 Everything here runs on **synthetic data**. No real venue or client drawing has been imported yet,
@@ -299,12 +307,12 @@ Next, in order of dependency:
 1. **Revisions and approval:** immutable takeoff revisions, a frozen revision that a person approves, and export of approved output.
 2. **Edit history in the UI:** show the override trail that the store already keeps.
 3. **Live takeoff** (revamp spec §10) and the remaining milestones.
-4. **Platform modules:** labels (screen and PDF), then signal flow, LED wall, timing and sync, and the Flashback Player exchange.
-5. **Later:** PDF drawings, direct DWG (only after the licensing decision), historical list comparison, a Windows run of the latest stages, and acceptance on real samples.
+4. **Platform modules:** finish signal flow (ports, rack, canvas) and the run of show (cue triggering), then the LED wall, and the Flashback Player exchange once its scope is confirmed. The proposed phase order (A to J) is in [`docs/roadmap/master-spec-2026-12-20.md`](docs/roadmap/master-spec-2026-12-20.md); it awaits Mubeen's review.
+5. **Later:** PDF drawings, direct DWG (only after the licensing decision), historical list comparison, a Windows run of the latest stages, a macOS check by hand, and acceptance on real samples.
 
 The milestone-by-milestone plan, with dependencies, evidence and blockers, is in
-[`docs/roadmap.md`](docs/roadmap.md). Its own status labels are older than this summary, so check the
-handoffs for the latest evidence. The original plan is
+[`docs/roadmap.md`](docs/roadmap.md). Its item statuses were refreshed on 2026-12-20 (see its section 0); the
+handoffs remain the evidence. The original plan is
 [`docs/av-cable-calculator-implementation-plan.md`](docs/av-cable-calculator-implementation-plan.md).
 
 ---
@@ -356,13 +364,14 @@ StageBay/
 ├─ 📐 crates/cad/               DXF plan adapter: geometry for display and traced routes (pure)
 ├─ 🔗 crates/app-dto/           the contract between core and UI
 ├─ ⚙️ crates/app-core/          application layer: ProjectWorkspace, reconciliation, library, inventory, pull sheet flow
-├─ 💾 crates/project-store/     versioned SQLite project folder (*.cablepath), 12 migrations
+├─ 💾 crates/project-store/     versioned SQLite project folder (*.cablepath), 15 migrations
 ├─ 🧾 crates/pullsheet/         pull sheet reader: CSV/TXT, Excel/OpenDocument, text PDF (pure)
 ├─ 📦 crates/inventory/         rental-house product list → cable families with stock lengths (pure)
 ├─ 📤 crates/export/            CSV, XLSX and PDF export (pure, deterministic)
 ├─ 🏷️ crates/labels/            cable label sheets, field fill, CSV (pure)
-├─ 🎬 crates/showplayer/        writes a Flashback Player memo-cue show (pure)
-├─ 🖥️ apps/desktop-ui/          Leptos 0.8 UI (CSR → WASM), French labels, render tests
+├─ 🔌 crates/signalflow/        devices, links, metre-limit findings (pure)
+├─ ⏱️ crates/timing/            run of show: cues, schedule, running cue (pure)
+├─ 🖥️ apps/desktop-ui/          Leptos 0.8 UI (CSR → WASM), French and English labels, render tests
 ├─ 🪟 apps/desktop-tauri/       Tauri 2 shell (src-tauri): thin commands, installers
 ├─ 📐 spikes/cad-ingest-spike/  throwaway offline DXF reader (Phase 0, not in the workspace)
 ├─ 🧪 fixtures/synthetic/       fabricated drawings with hand-checked answers
@@ -372,7 +381,7 @@ StageBay/
    ├─ cablepath-av-claude-code-starter-brief.md   product brief (source of truth)
    ├─ av-cable-calculator-implementation-plan.md  implementation plan
    ├─ roadmap.md                milestones and dependencies
-   ├─ decisions/                ADRs 0001–0006
+   ├─ decisions/                ADRs 0001–0008
    ├─ handoffs/                 every worker's status report
    ├─ format-support-matrix.md  what we can read, and how sure we are
    ├─ screenshots/              synthetic screenshots used in this README
@@ -438,7 +447,7 @@ and help you write an explicit rule, but nothing silently adjusts a calculated l
 <details>
 <summary><b>Mac or Linux?</b></summary>
 <br>
-Windows first. Windows is tested on a real PC (main @ 0492f6c: 380 workspace and 210 UI tests pass; installers built and the app run on synthetic data). There is no paid CI: GitHub-hosted runs are off (manual trigger only). macOS is planned but NOT RUN and not supported today. The free way to check it is by hand on a Mac you own: install Rust, Trunk and `wasm-bindgen-cli 0.2.129`, run `cargo test --workspace --locked`, then `cargo tauri build` (the `.app`/`.dmg` config is in `tauri.macos.conf.json`). Details: [docs/platforms.md](docs/platforms.md).
+Windows first. Older stages were tested on a real PC (main @ 0492f6c: 380 workspace and 210 UI tests pass; installers built and the app run on synthetic data). There is no paid CI: GitHub-hosted runs are off (manual trigger only). macOS is planned but NOT RUN and not supported today. The free way to check it is by hand on a Mac you own: install Rust, Trunk and `wasm-bindgen-cli 0.2.129`, run `cargo test --workspace --locked`, then `cargo tauri build` (the `.app`/`.dmg` config is in `tauri.macos.conf.json`). Details: [docs/platforms.md](docs/platforms.md).
 </details>
 
 ## Credits and references

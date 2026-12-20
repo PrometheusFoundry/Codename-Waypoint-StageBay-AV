@@ -3,6 +3,7 @@
 //! stays a core value and nothing here adds lengths up.
 
 use crate::components::{RouteEntry, shows_resolved};
+use crate::i18n::tr;
 use leptos::prelude::*;
 
 /// Which table the bottom panel shows.
@@ -25,10 +26,10 @@ impl BottomTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            BottomTab::Schedule => "Takeoff c\u{e2}bles",
-            BottomTab::PullSheets => "Feuilles de tirage",
-            BottomTab::Groups => "Groupes de c\u{e2}bles",
-            BottomTab::Statistics => "Statistiques",
+            BottomTab::Schedule => tr("Takeoff c\u{e2}bles"),
+            BottomTab::PullSheets => tr("Feuilles de tirage"),
+            BottomTab::Groups => tr("Groupes de c\u{e2}bles"),
+            BottomTab::Statistics => tr("Statistiques"),
         }
     }
 
@@ -44,6 +45,16 @@ impl BottomTab {
 
 /// Name shown for a cable without a family.
 pub const NO_TYPE: &str = "Sans type";
+
+/// Display name of a group: the "no type" bucket is translated, a cable type
+/// is shown as typed.
+fn group_label(name: &str) -> String {
+    if name == NO_TYPE {
+        tr(NO_TYPE).to_string()
+    } else {
+        name.to_string()
+    }
+}
 
 /// One cable type with its counts.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,7 +104,7 @@ pub fn sheet_lines(entries: &[RouteEntry]) -> Vec<&RouteEntry> {
 pub fn PullSheetsTab(entries: Vec<RouteEntry>) -> impl IntoView {
     let lines = sheet_lines(&entries);
     if lines.is_empty() {
-        return view! { <p class="muted small tk-empty" data-testid="tab-pullsheets-empty">"Aucune ligne de feuille de tirage dans ce projet."</p> }.into_any();
+        return view! { <p class="muted small tk-empty" data-testid="tab-pullsheets-empty">{tr("Aucune ligne de feuille de tirage dans ce projet.")}</p> }.into_any();
     }
     let rows = lines
         .into_iter()
@@ -103,14 +114,14 @@ pub fn PullSheetsTab(entries: Vec<RouteEntry>) -> impl IntoView {
                     <td class="mono">{e.route_id.clone()}</td>
                     <td>{e.label.clone()}</td>
                     <td class="mono">{e.sheet_length.clone().unwrap_or_else(|| "\u{2014}".into())}</td>
-                    <td>{if e.traced { "Trac\u{e9}" } else { "Non trac\u{e9}" }}</td>
+                    <td>{if e.traced { tr("Trac\u{e9}") } else { tr("Non trac\u{e9}") }}</td>
                 </tr>
             }
         })
         .collect_view();
     view! {
         <table class="table" data-testid="tab-pullsheets">
-            <thead><tr><th>"ID"</th><th>"Libell\u{e9}"</th><th>"Longueur de la feuille"</th><th>"\u{c9}tat"</th></tr></thead>
+            <thead><tr><th>{tr("ID")}</th><th>{tr("Libell\u{e9}")}</th><th>{tr("Longueur de la feuille")}</th><th>{tr("\u{c9}tat")}</th></tr></thead>
             <tbody>{rows}</tbody>
         </table>
     }
@@ -121,7 +132,7 @@ pub fn PullSheetsTab(entries: Vec<RouteEntry>) -> impl IntoView {
 pub fn GroupsTab(entries: Vec<RouteEntry>) -> impl IntoView {
     let groups = group_by_type(&entries);
     if groups.is_empty() {
-        return view! { <p class="muted small tk-empty">"Aucun c\u{e2}ble."</p> }.into_any();
+        return view! { <p class="muted small tk-empty">{tr("Aucun c\u{e2}ble.")}</p> }.into_any();
     }
     let items = groups
         .into_iter()
@@ -134,7 +145,7 @@ pub fn GroupsTab(entries: Vec<RouteEntry>) -> impl IntoView {
                 .join(", ");
             view! {
                 <tr data-testid="group-row">
-                    <td>{g.name.clone()}</td>
+                    <td>{group_label(&g.name)}</td>
                     <td class="mono">{g.cables.len()}</td>
                     <td class="mono muted">{ids}</td>
                 </tr>
@@ -143,7 +154,7 @@ pub fn GroupsTab(entries: Vec<RouteEntry>) -> impl IntoView {
         .collect_view();
     view! {
         <table class="table" data-testid="tab-groups">
-            <thead><tr><th>"Type de c\u{e2}ble"</th><th>"C\u{e2}bles"</th><th>"ID"</th></tr></thead>
+            <thead><tr><th>{tr("Type de c\u{e2}ble")}</th><th>{tr("C\u{e2}bles")}</th><th>{tr("ID")}</th></tr></thead>
             <tbody>{items}</tbody>
         </table>
     }
@@ -166,7 +177,7 @@ pub fn StatsTab(entries: Vec<RouteEntry>) -> impl IntoView {
         .map(|g| {
             view! {
                 <tr data-testid="stat-row">
-                    <td>{g.name.clone()}</td>
+                    <td>{group_label(&g.name)}</td>
                     <td class="mono">{g.cables.len()}</td>
                     <td class="mono">{g.resolved()}</td>
                     <td class="mono">{g.cables.len() - g.resolved()}</td>
@@ -177,9 +188,9 @@ pub fn StatsTab(entries: Vec<RouteEntry>) -> impl IntoView {
         .collect_view();
     view! {
         <table class="table" data-testid="tab-stats">
-            <thead><tr><th>"Type de c\u{e2}ble"</th><th>"C\u{e2}bles"</th><th>"R\u{e9}solus"</th><th>"Non r\u{e9}solus"</th><th>"Trac\u{e9}s"</th></tr></thead>
+            <thead><tr><th>{tr("Type de c\u{e2}ble")}</th><th>{tr("C\u{e2}bles")}</th><th>{tr("R\u{e9}solus")}</th><th>{tr("Non r\u{e9}solus")}</th><th>{tr("Trac\u{e9}s")}</th></tr></thead>
             <tbody>{rows}</tbody>
-            <tfoot><tr data-testid="stat-total"><td>"Total"</td><td class="mono">{total}</td><td class="mono">{resolved}</td><td class="mono">{total - resolved}</td><td></td></tr></tfoot>
+            <tfoot><tr data-testid="stat-total"><td>{tr("Total")}</td><td class="mono">{total}</td><td class="mono">{resolved}</td><td class="mono">{total - resolved}</td><td></td></tr></tfoot>
         </table>
     }
     .into_any()
