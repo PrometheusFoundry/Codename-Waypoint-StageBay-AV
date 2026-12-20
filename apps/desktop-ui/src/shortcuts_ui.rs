@@ -3,7 +3,9 @@
 //! key; a refused key says why; a key used elsewhere offers "Remplacer".
 //! Each change is saved on this computer at once.
 
-use crate::i18n::{fr, tr};
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+use crate::i18n::fr;
+use crate::i18n::tr;
 use crate::keymap::{Action, BindError, Chord, Keymap};
 use crate::workspace_state::Workspace;
 use leptos::prelude::*;
