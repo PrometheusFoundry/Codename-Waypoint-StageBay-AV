@@ -167,3 +167,26 @@ fn built_in_templates_fit_their_labels() {
         }
     }
 }
+
+#[test]
+fn findings_read_in_both_languages() {
+    use cablepath_ledwall::analysis::{Finding, FindingKind, Level};
+    use cablepath_ledwall::text::finding_text;
+    let p = project();
+    let f = Finding {
+        level: Level::Error,
+        kind: FindingKind::PortOverCapacity {
+            port: "1A".into(),
+            pixels: 1_234_567,
+            capacity: 650_000,
+        },
+        wall: Some(0),
+        processor: Some(1),
+        wiring: None,
+    };
+    assert_eq!(
+        finding_text(&f, &p, Lang::En),
+        "Main Wall \u{b7} Port 1A carries 1\u{202f}234\u{202f}567 px; its capacity is 650\u{202f}000 px."
+    );
+    assert!(finding_text(&f, &p, Lang::Fr).starts_with("Main Wall \u{b7} Le port 1A porte"));
+}

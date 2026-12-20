@@ -19,6 +19,7 @@ pub mod keymap;
 pub mod label_ui;
 pub mod language_ui;
 pub mod layout_prefs;
+pub mod ledwall_ui;
 pub mod library_ui;
 pub mod live_ui;
 pub mod menu_ui;

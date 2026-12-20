@@ -1028,8 +1028,11 @@ fn bottom_bar_has_ten_labelled_workspaces_and_marks_the_active_one() {
 fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     let live = section_html(Section::Live, None);
     assert!(!live.contains("class=\"subtabs\""));
+    // Video & LED has a real planner: without a project it says so instead of showing a concept.
+    let led = section_html(Section::VideoLed, None);
+    assert!(led.contains("data-testid=\"section-videoled\""), "{led}");
+    assert!(led.contains("data-testid=\"led-no-project\""), "{led}");
     for (section, id) in [
-        (Section::VideoLed, "section-videoled"),
         (Section::MediaServer, "section-mediaserver"),
         (Section::Audio, "section-audio"),
         (Section::Network, "section-network"),
