@@ -23,6 +23,7 @@ pub mod last_project;
 pub mod layout_prefs;
 pub mod library_ui;
 pub mod live_ui;
+pub mod menu_nav;
 pub mod menu_ui;
 pub mod palette;
 pub mod pane_resize;
