@@ -27,6 +27,10 @@ impl TextSize {
         }
     }
 
+    pub fn from_code(code: &str) -> Option<TextSize> {
+        TextSize::ALL.into_iter().find(|t| t.code() == code)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             TextSize::Compact => tr("Compact"),

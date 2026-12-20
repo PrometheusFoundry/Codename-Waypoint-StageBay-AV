@@ -829,6 +829,29 @@ fn save_language(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
     cablepath_app_core::prefs::save_text(&language_path(&app)?, &text)
 }
 
+/// The saved layout (`<app config dir>/layout.txt`): pane widths and text size.
+fn layout_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    use tauri::Manager;
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("layout.txt"))
+        .map_err(|e| {
+            AppError::Prefs(format!(
+                "dossier de pr\u{e9}f\u{e9}rences introuvable ; d\u{e9}tail : {e}"
+            ))
+        })
+}
+
+#[tauri::command]
+fn load_layout(app: tauri::AppHandle) -> Result<Option<String>, AppError> {
+    cablepath_app_core::prefs::load_text(&layout_path(&app)?)
+}
+
+#[tauri::command]
+fn save_layout(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
+    cablepath_app_core::prefs::save_text(&layout_path(&app)?, &text)
+}
+
 pub fn run() {
     // Starts on SYNTHETIC data; open_project switches to a saved project.
     let source: Source = Mutex::new(Box::new(SyntheticProject::new()));
@@ -930,7 +953,9 @@ pub fn run() {
             load_shortcuts,
             save_shortcuts,
             load_language,
-            save_language
+            save_language,
+            load_layout,
+            save_layout
         ])
         .run(tauri::generate_context!())
         .expect("error while running the StageBay desktop shell");

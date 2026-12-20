@@ -211,6 +211,7 @@ pub fn App() -> impl IntoView {
     let picks = RwSignal::new(Vec::<String>::new());
     let ws = Workspace::new();
     crate::shortcuts_ui::load(ws);
+    crate::layout_prefs::install(ws);
     let section = RwSignal::new(Section::default());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
