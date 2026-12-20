@@ -6,7 +6,9 @@
 //! spreadsheet never evaluates it. Computed length cells (display text and
 //! integer micrometres) are never prefixed.
 
-use crate::{CableRow, ExportError, ExportMeta, cable_rows, headers, status_text};
+use crate::texts::t;
+use crate::{CableRow, ExportError, ExportMeta, cable_rows, headers};
+use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::ProjectSnapshotDto;
 
 const BOM: &str = "\u{feff}";
@@ -64,7 +66,7 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3]) -> Vec<Cell<'a>> {
         Cell::Raw(&um[1]),
         Cell::Raw(&um[2]),
         Cell::Text(&r.revision),
-        Cell::Raw(status_text(r.resolved)),
+        Cell::Raw(r.status),
         Cell::Text(&r.unmeasured),
         Cell::Text(&r.findings),
         Cell::Text(&r.engine),
@@ -79,7 +81,7 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3]) -> Vec<Cell<'a>> {
 pub fn to_csv(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8>, ExportError> {
     let rows = cable_rows(snapshot, meta)?;
     let mut out = String::from(BOM);
-    let names = headers(&meta.length_format);
+    let names = headers(&meta.length_format, meta.lang);
     let header: Vec<Cell<'_>> = names.iter().map(|h| Cell::Raw(h)).collect();
     push_record(&mut out, &header);
     for r in &rows {
@@ -94,13 +96,13 @@ pub fn to_csv(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
 }
 
 /// Reason text of a pull list line outside the applied inventory.
-fn outside_text(reason: &str) -> &'static str {
+fn outside_text(reason: &str, l: ExportLang) -> &'static str {
     match reason {
-        "no_inventory" => "HORS INVENTAIRE : aucun inventaire appliqué",
-        "library" => "HORS INVENTAIRE : longueurs propres de la bibliothèque",
-        "other_inventory" => "HORS INVENTAIRE : autre révision d'inventaire",
-        "not_in_inventory" => "HORS INVENTAIRE : longueur absente de l'inventaire",
-        _ => "HORS INVENTAIRE : autre catalogue",
+        "no_inventory" => t(l, "HORS INVENTAIRE : aucun inventaire appliqué"),
+        "library" => t(l, "HORS INVENTAIRE : longueurs propres de la bibliothèque"),
+        "other_inventory" => t(l, "HORS INVENTAIRE : autre révision d'inventaire"),
+        "not_in_inventory" => t(l, "HORS INVENTAIRE : longueur absente de l'inventaire"),
+        _ => t(l, "HORS INVENTAIRE : autre catalogue"),
     }
 }
 
@@ -117,19 +119,20 @@ pub fn pull_list_to_csv(
     let fmt = &meta.length_format;
     let u = fmt.unit_label();
     let mut out = String::from(BOM);
+    let lang = meta.lang;
     let header = [
-        "Famille".to_string(),
-        "Connecteur".into(),
-        format!("Longueur ({u})"),
-        "Longueur (µm)".into(),
-        "Requis".into(),
-        "Possédé".into(),
-        "Manque".into(),
-        "No produit".into(),
-        "Produit".into(),
-        "Statut".into(),
-        "Révision catalogue".into(),
-        "Règles".into(),
+        t(lang, "Famille").to_string(),
+        t(lang, "Connecteur").into(),
+        format!("{} ({u})", t(lang, "Longueur")),
+        t(lang, "Longueur (µm)").into(),
+        t(lang, "Requis").into(),
+        t(lang, "Possédé").into(),
+        t(lang, "Manque").into(),
+        t(lang, "No produit").into(),
+        t(lang, "Produit").into(),
+        t(lang, "Statut").into(),
+        t(lang, "Révision catalogue").into(),
+        t(lang, "Règles").into(),
     ];
     push_record(
         &mut out,
@@ -154,7 +157,7 @@ pub fn pull_list_to_csv(
             .map(|p| p.name.as_str())
             .collect::<Vec<_>>()
             .join(" | ");
-        let status = if l.shortfall > 0 { "MANQUE" } else { "OK" };
+        let status = if l.shortfall > 0 { t(lang, "MANQUE") } else { "OK" };
         let rev = format!("{inv_rev}/{}", l.family);
         push_record(
             &mut out,
@@ -190,7 +193,7 @@ pub fn pull_list_to_csv(
                 Cell::Raw(""),
                 Cell::Raw(""),
                 Cell::Raw(""),
-                Cell::Raw(outside_text(&o.reason)),
+                Cell::Raw(outside_text(&o.reason, meta.lang)),
                 Cell::Text(&o.catalog_revision),
                 Cell::Text(&list.rules_version),
             ],

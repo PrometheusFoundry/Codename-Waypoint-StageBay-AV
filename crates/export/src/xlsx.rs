@@ -7,11 +7,13 @@
 //! is written as text instead) next to the feet-inches text.
 
 use crate::{
-    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows,
+    CableRow, ExportError, ExportMeta, synthetic_label, approval_label, cable_rows,
     check_generated_at, disposition_text, format_line, headers, len_opt, len_text, object_text,
-    severity_text, source_parts, status_text, validation_summary,
+    severity_text, source_parts, validation_summary,
 };
+use crate::texts::t;
 use cablepath_app_dto::ProjectSnapshotDto;
+use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::units::measure::LengthFormat;
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 use std::collections::BTreeSet;
@@ -64,13 +66,14 @@ fn cable_sheet(
     rows: &[CableRow],
     fmt: &LengthFormat,
     bold: &Format,
+    l: ExportLang,
 ) -> Result<(), ExportError> {
-    ws.set_name("Liste de câbles").map_err(xe)?;
+    ws.set_name(t(l, "Liste de câbles")).map_err(xe)?;
     let widths = [
         14.0, 14.0, 14.0, 18.0, 14.0, 22.0, 22.0, 20.0, 18.0, 18.0, 16.0, 18.0, 12.0, 20.0, 50.0,
         14.0, 30.0, 18.0, 16.0, 60.0,
     ];
-    let names = headers(fmt);
+    let names = headers(fmt, l);
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     header_row(ws, &names, &widths, bold)?;
     for (i, r) in rows.iter().enumerate() {
@@ -87,7 +90,7 @@ fn cable_sheet(
         write_um(ws, row, 9, r.required_um)?;
         write_um(ws, row, 10, r.stock_um)?;
         write_text(ws, row, 11, &r.revision)?;
-        write_text(ws, row, 12, status_text(r.resolved))?;
+        write_text(ws, row, 12, r.status)?;
         write_text(ws, row, 13, &r.unmeasured)?;
         write_text(ws, row, 14, &r.findings)?;
         write_text(ws, row, 15, &r.engine)?;
@@ -109,18 +112,19 @@ fn detail_sheet(
     snapshot: &ProjectSnapshotDto,
     fmt: &LengthFormat,
     bold: &Format,
+    l: ExportLang,
 ) -> Result<(), ExportError> {
-    ws.set_name("Détail des parcours").map_err(xe)?;
-    let len_header = format!("Longueur ({})", fmt.unit_label());
+    ws.set_name(t(l, "Détail des parcours")).map_err(xe)?;
+    let len_header = format!("{} ({})", t(l, "Longueur"), fmt.unit_label());
     let headers = [
-        "Câble",
-        "Ordre",
-        "Libellé",
-        "Source (type)",
-        "Source (identifiant)",
-        "Source (détail)",
+        t(l, "Câble"),
+        t(l, "Ordre"),
+        t(l, "Libellé"),
+        t(l, "Source (type)"),
+        t(l, "Source (identifiant)"),
+        t(l, "Source (détail)"),
         len_header.as_str(),
-        "Longueur (µm)",
+        t(l, "Longueur (µm)"),
     ];
     header_row(
         ws,
@@ -131,7 +135,7 @@ fn detail_sheet(
     let mut row = 1u32;
     for (route, r) in snapshot.routes.iter().zip(&snapshot.results) {
         for (order, c) in r.contributions.iter().enumerate() {
-            let (kind, id, detail) = source_parts(&c.source);
+            let (kind, id, detail) = source_parts(&c.source, l);
             write_text(ws, row, 0, &route.route_id)?;
             ws.write_number(row, 1, (order + 1) as f64).map_err(xe)?;
             write_text(ws, row, 2, &c.label)?;
@@ -158,31 +162,32 @@ fn validation_sheet(
     meta: &ExportMeta,
     bold: &Format,
 ) -> Result<(), ExportError> {
-    ws.set_name("Validation").map_err(xe)?;
+    let l = meta.lang;
+    ws.set_name(t(l, "Validation")).map_err(xe)?;
     let headers = [
-        "Sévérité",
-        "Code",
-        "Objet",
-        "Message",
-        "Correction",
-        "Disposition",
+        t(l, "Sévérité"),
+        t(l, "Code"),
+        t(l, "Objet"),
+        t(l, "Message"),
+        t(l, "Correction"),
+        t(l, "Disposition"),
     ];
     header_row(ws, &headers, &[14.0, 24.0, 22.0, 60.0, 50.0, 50.0], bold)?;
     let mut row = 1u32;
     for i in &meta.validation {
-        write_text(ws, row, 0, severity_text(i.severity))?;
+        write_text(ws, row, 0, severity_text(i.severity, l))?;
         write_text(ws, row, 1, &i.code)?;
-        write_text(ws, row, 2, &object_text(i))?;
-        write_text(ws, row, 3, &i.message)?;
-        write_text(ws, row, 4, &i.action)?;
-        write_text(ws, row, 5, &disposition_text(i))?;
+        write_text(ws, row, 2, &object_text(i, l))?;
+        write_text(ws, row, 3, &l.msg(&i.message))?;
+        write_text(ws, row, 4, &l.msg(&i.action))?;
+        write_text(ws, row, 5, &disposition_text(i, l))?;
         row += 1;
     }
     if row > 1 {
         ws.autofilter(0, 0, row - 1, headers.len() as u16 - 1)
             .map_err(xe)?;
     } else {
-        write_text(ws, 1, 0, "Aucun problème de validation.")?;
+        write_text(ws, 1, 0, t(l, "Aucun problème de validation."))?;
     }
     Ok(())
 }
@@ -192,15 +197,22 @@ fn findings_sheet(
     ws: &mut Worksheet,
     snapshot: &ProjectSnapshotDto,
     bold: &Format,
+    l: ExportLang,
 ) -> Result<(), ExportError> {
-    ws.set_name("Constats du moteur").map_err(xe)?;
-    let headers = ["Câble", "Sévérité", "Code", "Sujet", "Message"];
+    ws.set_name(t(l, "Constats du moteur")).map_err(xe)?;
+    let headers = [
+        t(l, "Câble"),
+        t(l, "Sévérité"),
+        t(l, "Code"),
+        t(l, "Sujet"),
+        t(l, "Message"),
+    ];
     header_row(ws, &headers, &[14.0, 14.0, 24.0, 24.0, 80.0], bold)?;
     let mut row = 1u32;
     for (route, r) in snapshot.routes.iter().zip(&snapshot.results) {
         for f in &r.findings {
             write_text(ws, row, 0, &route.route_id)?;
-            write_text(ws, row, 1, severity_text(f.severity))?;
+            write_text(ws, row, 1, severity_text(f.severity, l))?;
             write_text(ws, row, 2, &f.code)?;
             write_text(ws, row, 3, &f.subject)?;
             write_text(ws, row, 4, &f.message)?;
@@ -219,15 +231,16 @@ fn stock_sheet(
     snapshot: &ProjectSnapshotDto,
     fmt: &LengthFormat,
     bold: &Format,
+    l: ExportLang,
 ) -> Result<(), ExportError> {
-    ws.set_name("Stock").map_err(xe)?;
+    ws.set_name(t(l, "Stock")).map_err(xe)?;
     let s = &snapshot.summary;
-    let len_header = format!("Longueur ({})", fmt.unit_label());
+    let len_header = format!("{} ({})", t(l, "Longueur"), fmt.unit_label());
     let headers = [
-        "Révision catalogue",
+        t(l, "Révision catalogue"),
         len_header.as_str(),
-        "Longueur (µm)",
-        "Quantité",
+        t(l, "Longueur (µm)"),
+        t(l, "Quantité"),
     ];
     header_row(ws, &headers, &[22.0, 22.0, 18.0, 12.0], bold)?;
     let mut row = 1u32;
@@ -239,22 +252,22 @@ fn stock_sheet(
         row += 1;
     }
     row += 1;
-    ws.write_string_with_format(row, 0, "Longueur requise totale (câbles résolus)", bold)
+    ws.write_string_with_format(row, 0, t(l, "Longueur requise totale (câbles résolus)"), bold)
         .map_err(xe)?;
     write_text(ws, row, 1, &len_opt(s.total_required_resolved_um, fmt))?;
     write_um(ws, row, 2, s.total_required_resolved_um)?;
     row += 1;
-    ws.write_string_with_format(row, 0, "Câbles résolus", bold)
+    ws.write_string_with_format(row, 0, t(l, "Câbles résolus"), bold)
         .map_err(xe)?;
     ws.write_number(row, 1, f64::from(s.resolved_count))
         .map_err(xe)?;
     row += 1;
-    ws.write_string_with_format(row, 0, "Câbles au total", bold)
+    ws.write_string_with_format(row, 0, t(l, "Câbles au total"), bold)
         .map_err(xe)?;
     ws.write_number(row, 1, f64::from(s.route_count))
         .map_err(xe)?;
     row += 2;
-    ws.write_string_with_format(row, 0, "Câbles non résolus", bold)
+    ws.write_string_with_format(row, 0, t(l, "Câbles non résolus"), bold)
         .map_err(xe)?;
     row += 1;
     for id in &s.unresolved_route_ids {
@@ -270,7 +283,8 @@ fn info_sheet(
     meta: &ExportMeta,
     bold: &Format,
 ) -> Result<(), ExportError> {
-    ws.set_name("Info").map_err(xe)?;
+    let l = meta.lang;
+    ws.set_name(t(l, "Info")).map_err(xe)?;
     ws.set_column_width(0, 24.0).map_err(xe)?;
     ws.set_column_width(1, 60.0).map_err(xe)?;
     let engines: BTreeSet<&str> = snapshot
@@ -285,26 +299,26 @@ fn info_sheet(
         .map(|l| l.catalog_revision.as_str())
         .collect();
     let mut lines: Vec<(&str, String)> = vec![
-        ("Projet", meta.project_name.clone()),
-        ("Généré le", meta.generated_at.clone()),
-        ("Longueurs", format_line(&meta.length_format)),
+        (t(l, "Projet"), meta.project_name.clone()),
+        (t(l, "Généré le"), meta.generated_at.clone()),
+        (t(l, "Longueurs"), format_line(&meta.length_format, l)),
         (
-            "Moteur de calcul",
+            t(l, "Moteur de calcul"),
             engines.into_iter().collect::<Vec<_>>().join(", "),
         ),
         (
-            "Révision(s) catalogue",
+            t(l, "Révision(s) catalogue"),
             revisions.into_iter().collect::<Vec<_>>().join(", "),
         ),
-        ("Statut", approval_label(meta).to_string()),
-        ("Validation", validation_summary(&meta.validation)),
+        (t(l, "Statut"), approval_label(meta).to_string()),
+        (t(l, "Validation"), validation_summary(&meta.validation, l)),
     ];
     if meta.synthetic {
-        lines.push(("Données", SYNTHETIC_LABEL.to_string()));
+        lines.push((t(l, "Données"), synthetic_label(l).to_string()));
     }
     lines.push((
-        "Arrondi",
-        "ft-in arrondi au 1/16 po supérieur; les µm sont exacts".to_string(),
+        t(l, "Arrondi"),
+        t(l, "ft-in arrondi au 1/16 po supérieur; les µm sont exacts").to_string(),
     ));
     for (i, (k, v)) in lines.iter().enumerate() {
         ws.write_string_with_format(i as u32, 0, *k, bold)
@@ -330,11 +344,11 @@ pub fn to_xlsx(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u
     );
     let bold = Format::new().set_bold();
     let fmt = &meta.length_format;
-    cable_sheet(wb.add_worksheet(), &rows, fmt, &bold)?;
-    detail_sheet(wb.add_worksheet(), snapshot, fmt, &bold)?;
+    cable_sheet(wb.add_worksheet(), &rows, fmt, &bold, meta.lang)?;
+    detail_sheet(wb.add_worksheet(), snapshot, fmt, &bold, meta.lang)?;
     validation_sheet(wb.add_worksheet(), meta, &bold)?;
-    findings_sheet(wb.add_worksheet(), snapshot, &bold)?;
-    stock_sheet(wb.add_worksheet(), snapshot, fmt, &bold)?;
+    findings_sheet(wb.add_worksheet(), snapshot, &bold, meta.lang)?;
+    stock_sheet(wb.add_worksheet(), snapshot, fmt, &bold, meta.lang)?;
     info_sheet(wb.add_worksheet(), snapshot, meta, &bold)?;
     wb.save_to_buffer().map_err(xe)
 }

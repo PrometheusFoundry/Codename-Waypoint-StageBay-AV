@@ -1,0 +1,302 @@
+//! English text for the sentences the Rust core writes in French (validation
+//! issues and fixes, reconciliation findings). The core keeps one French
+//! sentence per finding: reviewer acceptances are stored against that exact
+//! text, so it must not change. The UI maps it here instead.
+//!
+//! A template is the French sentence with `{}` where a value goes (cable id,
+//! length, name). `tr_msg` returns English when the language is English and a
+//! template matches, and the original text otherwise. Values are never
+//! translated, except when they are themselves a known sentence.
+
+
+/// (French template, English template). Both have the same number of `{}`.
+pub const TEMPLATES: &[(&str, &str)] = &[
+    // Validation messages (app_core::validation).
+    (
+        "{} : {} dépasse la limite du signal ({}).",
+        "{}: {} exceeds the signal limit ({}).",
+    ),
+    (
+        "{} : pas de longueur mesurée, limite du signal non vérifiée.",
+        "{}: no measured length, signal limit not checked.",
+    ),
+    (
+        "{} : aucune limite saisie pour le signal {}, rien n'est vérifié.",
+        "{}: no limit entered for signal {}, nothing is checked.",
+    ),
+    (
+        "{} : l'appareil {} n'existe pas dans le flux de signal.",
+        "{}: device {} does not exist in the signal flow.",
+    ),
+    (
+        "Aucun plan importé : aucun parcours ne peut être mesuré.",
+        "No plan imported: no route can be measured.",
+    ),
+    (
+        "Plan {} non étalonné : unités inconnues, aucune longueur n'est calculée.",
+        "Plan {} not calibrated: unknown units, no length is calculated.",
+    ),
+    (
+        "Échelle de {} lue dans l'en-tête du fichier ({}), ni confirmée ni étalonnée.",
+        "Scale of {} read from the file header ({}), neither confirmed nor calibrated.",
+    ),
+    (
+        "{} : parcours enregistré mais non retracé sur le plan actuel ({})",
+        "{}: saved route but not retraced on the current plan ({})",
+    ),
+    (
+        "{} : aucun type de câble attribué, longueur requise non calculée.",
+        "{}: no cable type assigned, required length not calculated.",
+    ),
+    (
+        "{} : origine et destination sans repère d'équipement.",
+        "{}: origin and destination without an equipment tag.",
+    ),
+    (
+        "{} : origine (De) sans repère d'équipement.",
+        "{}: origin (From) without an equipment tag.",
+    ),
+    (
+        "{} : destination (À) sans repère d'équipement.",
+        "{}: destination (To) without an equipment tag.",
+    ),
+    (
+        "{} : mesure invalide ({}) : {}",
+        "{}: invalid measurement ({}): {}",
+    ),
+    (
+        "{} : aucune longueur standard n'atteint la longueur requise ({})",
+        "{}: no standard length reaches the required length ({})",
+    ),
+    (
+        "{} : type {} sans longueurs standard utilisables",
+        "{}: type {} has no usable standard lengths",
+    ),
+    ("Règle {} : {}", "Rule {}: {}"),
+    (
+        "{} · {} : modifié en « {} » quand la feuille disait « {} » ; elle dit maintenant « {} ».",
+        "{} · {}: changed to “{}” when the sheet said “{}”; it now says “{}”.",
+    ),
+    // Validation fixes.
+    (
+        "Raccourcissez le parcours, changez de support de signal ou corrigez la limite.",
+        "Shorten the route, change the signal medium or correct the limit.",
+    ),
+    (
+        "Tracez ce câble sur le plan.",
+        "Trace this cable on the plan.",
+    ),
+    (
+        "Saisissez la limite de ce signal (fiche du fabricant).",
+        "Enter this signal's limit (manufacturer data sheet).",
+    ),
+    (
+        "Ajoutez l'appareil ou corrigez la liaison.",
+        "Add the device or correct the link.",
+    ),
+    (
+        "Importez le plan DXF exporté d'AutoCAD LT (section Plans).",
+        "Import the DXF plan exported from AutoCAD LT (Plans section).",
+    ),
+    (
+        "Confirmez l'unité du dessin ou étalonnez avec deux points de distance connue.",
+        "Confirm the drawing unit or calibrate with two points of known distance.",
+    ),
+    (
+        "Vérifiez une cote connue du plan (outil Étalonner) ou confirmez l'unité.",
+        "Check a known dimension on the plan (Calibrate tool) or confirm the unit.",
+    ),
+    (
+        "Retracez le câble sur le plan, ou retirez le parcours enregistré (section Plans).",
+        "Retrace the cable on the plan, or remove the saved route (Plans section).",
+    ),
+    (
+        "Choisissez le type de câble (détails du parcours, ou Takeoff en lot).",
+        "Choose the cable type (route details, or bulk Takeoff).",
+    ),
+    (
+        "Terminez le parcours sur un bloc équipement (TAG) ou liez-le à sa ligne de feuille.",
+        "End the route on an equipment block (TAG) or link it to its sheet line.",
+    ),
+    (
+        "Modifiez le parcours (points, échelle) jusqu'à une mesure complète.",
+        "Edit the route (points, scale) until the measurement is complete.",
+    ),
+    (
+        "Ajoutez une longueur plus grande au type (bibliothèque ou inventaire), ou un raccord approuvé.",
+        "Add a longer length to the type (library or inventory), or an approved splice.",
+    ),
+    (
+        "Ajoutez des longueurs à ce type (Bibliothèque) ou appliquez l'inventaire (Réglages).",
+        "Add lengths to this type (Library) or apply the inventory (Settings).",
+    ),
+    (
+        "Approuvez la règle (nom et date) ou corrigez-la dans Réglages.",
+        "Approve the rule (name and date) or correct it in Settings.",
+    ),
+    (
+        "Vérifiez que le raccord de longueurs est acceptable sur place.",
+        "Check that the length splice is acceptable on site.",
+    ),
+    (
+        "Ouvrez le détail du calcul du parcours.",
+        "Open the route's calculation detail.",
+    ),
+    (
+        "Tracez ce câble sur le plan, ou liez-le à un parcours existant.",
+        "Trace this cable on the plan, or link it to an existing route.",
+    ),
+    (
+        "Liez le parcours à sa ligne de feuille (détails du parcours).",
+        "Link the route to its sheet line (route details).",
+    ),
+    (
+        "Corrigez la valeur par une modification manuelle (Takeoff, ou revue de la feuille).",
+        "Correct the value with a manual edit (Takeoff, or sheet review).",
+    ),
+    (
+        "Vérifiez s'il s'agit d'un doublon ; retirez le lien ou le parcours en trop.",
+        "Check whether this is a duplicate; remove the extra link or route.",
+    ),
+    (
+        "Comparez la feuille et le parcours, puis corrigez l'un ou l'autre.",
+        "Compare the sheet and the route, then correct one or the other.",
+    ),
+    (
+        "Gardez la modification (modifiez-la à nouveau) ou rétablissez la valeur de la feuille.",
+        "Keep the edit (edit it again) or restore the sheet's value.",
+    ),
+    (
+        "Remettez l'original dans le dossier du projet, ou réimportez-le.",
+        "Put the original back in the project folder, or import it again.",
+    ),
+    ("Vérifiez le point signalé.", "Check the flagged point."),
+    // Reconciliation findings (app_core::reconcile).
+    (
+        "{} : origine manquante sur la feuille (ligne {})",
+        "{}: missing origin on the sheet (row {})",
+    ),
+    (
+        "{} : destination manquante sur la feuille (ligne {})",
+        "{}: missing destination on the sheet (row {})",
+    ),
+    (
+        "{} : même origine, destination, type et description que {} (doublon possible)",
+        "{}: same origin, destination, type and description as {} (possible duplicate)",
+    ),
+    (
+        "{} : ligne de la feuille sans parcours tracé",
+        "{}: sheet line without a traced route",
+    ),
+    (
+        "{} : quantité « {} » illisible sur la feuille (nombre entier attendu)",
+        "{}: quantity “{}” unreadable on the sheet (whole number expected)",
+    ),
+    (
+        "{} : quantité {} sur la feuille, {} parcours lié(s)",
+        "{}: quantity {} on the sheet, {} linked route(s)",
+    ),
+    (
+        "{} : type « {} » sur la feuille, « {} » sur le parcours",
+        "{}: type “{}” on the sheet, “{}” on the route",
+    ),
+    (
+        "{} : parcours sans ligne dans la feuille de tirage",
+        "{}: route without a line in the pull sheet",
+    ),
+    (
+        "{} : parcours sans ligne dans la feuille de tirage (lié à {}, absent de la feuille)",
+        "{}: route without a line in the pull sheet (linked to {}, missing from the sheet)",
+    ),
+    (
+        "{} : aucun type de câble choisi",
+        "{}: no cable type chosen",
+    ),
+    (
+        "{} : type « {} » sans longueurs standard (bibliothèque ou inventaire)",
+        "{}: type “{}” has no standard lengths (library or inventory)",
+    ),
+];
+
+/// Matches `text` against a template with `{}` slots and returns the values.
+fn capture<'a>(template: &str, text: &'a str) -> Option<Vec<&'a str>> {
+    let parts: Vec<&str> = template.split("{}").collect();
+    let (first, rest) = parts.split_first()?;
+    let mut pos = text.strip_prefix(first)?.as_ptr() as usize - text.as_ptr() as usize;
+    let mut values = Vec::new();
+    for (i, part) in rest.iter().enumerate() {
+        let tail = &text[pos..];
+        let last = i + 1 == rest.len();
+        let at = if last {
+            if !tail.ends_with(part) {
+                return None;
+            }
+            tail.len() - part.len()
+        } else {
+            tail.find(part)?
+        };
+        values.push(&tail[..at]);
+        pos += at + part.len();
+    }
+    (pos == text.len()).then_some(values)
+}
+
+fn fill(template: &str, values: &[&str]) -> String {
+    let mut out = String::new();
+    let mut it = values.iter();
+    for (i, piece) in template.split("{}").enumerate() {
+        if i > 0 {
+            out.push_str(&translate(it.next().copied().unwrap_or("")));
+        }
+        out.push_str(piece);
+    }
+    out
+}
+
+/// English for a known French core sentence; the text itself otherwise.
+pub fn translate(text: &str) -> String {
+    for (fr, en) in TEMPLATES {
+        if let Some(values) = capture(fr, text)
+            && values.len() == fr.matches("{}").count()
+        {
+            return fill(en, &values);
+        }
+    }
+    text.to_string()
+}
+
+
+/// Language of exported files and of core sentences shown to the operator.
+/// French is the default; the file format (column names, re-import) stays
+/// French unless the operator picks English for exports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ExportLang {
+    #[default]
+    Fr,
+    En,
+}
+
+impl ExportLang {
+    pub fn code(self) -> &'static str {
+        match self {
+            ExportLang::Fr => "fr",
+            ExportLang::En => "en",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<ExportLang> {
+        match code.trim() {
+            "fr" => Some(ExportLang::Fr),
+            "en" => Some(ExportLang::En),
+            _ => None,
+        }
+    }
+
+    /// The core sentence in this language (French: unchanged).
+    pub fn msg(self, text: &str) -> String {
+        match self {
+            ExportLang::Fr => text.to_string(),
+            ExportLang::En => translate(text),
+        }
+    }
+}

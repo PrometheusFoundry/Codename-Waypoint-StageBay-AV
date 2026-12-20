@@ -1045,6 +1045,23 @@ impl LengthFormat {
         format!("{} {precision}, {rounding}", self.unit_label())
     }
 
+    /// English version of [`Self::summary_fr`].
+    pub fn summary_en(&self) -> String {
+        let precision = match self.style {
+            LengthStyle::FeetFractionalInches | LengthStyle::FractionalInches => {
+                format!("to 1/{} in", self.fraction_den)
+            }
+            _ if self.decimals == 0 => "to the unit".to_string(),
+            _ => format!("to {} decimal(s)", self.decimals),
+        };
+        let rounding = match self.rounding {
+            Rounding::Up => "rounded up (never shorter)",
+            Rounding::Nearest => "rounded to nearest",
+            Rounding::Down => "rounded down",
+        };
+        format!("{} {precision}, {rounding}", self.unit_label())
+    }
+
     /// Checks a format read from a file or a form: decimals 0 to 6 and a
     /// fraction denominator of 2, 4, 8, 16, 32 or 64.
     pub fn validate(&self) -> Result<(), String> {

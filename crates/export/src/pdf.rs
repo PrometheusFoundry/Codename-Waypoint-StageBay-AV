@@ -13,10 +13,10 @@
 //! - Content streams are uncompressed, there is no `/CreationDate` and no
 //!   clock: the same input gives the same bytes.
 
+use crate::texts::t;
 use crate::{
-    CableRow, ExportError, ExportMeta, SYNTHETIC_LABEL, approval_label, cable_rows,
-    disposition_text, format_line, len_opt, len_text, object_text, severity_text, status_text,
-    validation_summary,
+    CableRow, ExportError, ExportMeta, approval_label, cable_rows, disposition_text, format_line,
+    len_opt, len_text, object_text, severity_text, synthetic_label, validation_summary,
 };
 use cablepath_app_dto::ProjectSnapshotDto;
 
@@ -260,13 +260,13 @@ impl<'a> Layout<'a> {
     fn header(&mut self) {
         let name = fit(&self.meta.project_name, true, 14, 470);
         self.text(true, 14, MARGIN, 574, &name);
-        let when = format!("Généré le {}", self.meta.generated_at);
+        let when = format!("{} {}", t(self.meta.lang, "Généré le"), self.meta.generated_at);
         let when = fit(&when, false, 9, 470);
         self.text(false, 9, MARGIN, 560, &when);
-        self.text(true, 10, MARGIN, 546, "Liste de câbles");
+        self.text(true, 10, MARGIN, 546, t(self.meta.lang, "Liste de câbles"));
         self.right_text(true, 28, 566, approval_label(self.meta));
         if self.meta.synthetic {
-            self.right_text(true, 12, 550, SYNTHETIC_LABEL);
+            self.right_text(true, 12, 550, synthetic_label(self.meta.lang));
         }
         self.line(RULE_Y, "1");
     }
@@ -326,7 +326,7 @@ fn route_cells(r: &CableRow) -> Vec<String> {
         r.cable_type.clone(),
         r.required_txt.clone(),
         r.stock_txt.clone(),
-        status_text(r.resolved).to_string(),
+        r.status.to_string(),
         r.validation.to_string(),
     ]
 }
@@ -360,17 +360,18 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     let mut l = Layout::new(meta);
     let fmt = &meta.length_format;
     let u = fmt.unit_label();
+    let lg = meta.lang;
 
     let routes = Table {
         cols: vec![
-            ("Câble".to_string(), 80),
-            ("De".to_string(), 90),
-            ("À".to_string(), 90),
-            ("Type".to_string(), 100),
-            (format!("Requise ({u})"), 100),
-            (format!("Stock ({u})"), 110),
-            ("Statut".to_string(), 70),
-            ("Validation".to_string(), 80),
+            (t(lg, "Câble").to_string(), 80),
+            (t(lg, "De").to_string(), 90),
+            (t(lg, "À").to_string(), 90),
+            (t(lg, "Type").to_string(), 100),
+            (format!("{} ({u})", t(lg, "Requise")), 100),
+            (format!("{} ({u})", t(lg, "Stock")), 110),
+            (t(lg, "Statut").to_string(), 70),
+            (t(lg, "Validation").to_string(), 80),
         ],
     };
     l.table_header(&routes);
@@ -382,48 +383,51 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     let s = &snapshot.summary;
     l.y -= 10;
     l.ensure_space(5 * ROW_H, None);
-    l.para(true, 11, "Résumé et stock");
-    l.para(false, 9, &format!("Longueurs : {}", format_line(fmt)));
+    l.para(true, 11, t(lg, "Résumé et stock"));
+    l.para(false, 9, &format!("{} : {}", t(lg, "Longueurs"), format_line(fmt, lg)));
     l.para(
         false,
         9,
         &format!(
-            "Câbles: {} (résolus: {}, non résolus: {})",
+            "{}: {} ({}: {}, {}: {})",
+            t(lg, "Câbles"),
             s.route_count,
+            t(lg, "résolus"),
             s.resolved_count,
+            t(lg, "non résolus"),
             s.unresolved_route_ids.len()
         ),
     );
     let total = match s.total_required_resolved_um {
         Some(um) => format!("{} ({um} µm)", len_text(um, fmt)),
-        None => "non calculée".to_string(),
+        None => t(lg, "non calculée").to_string(),
     };
     l.para(
         false,
         9,
-        &format!("Longueur requise totale (câbles résolus): {total}"),
+        &format!("{}: {total}", t(lg, "Longueur requise totale (câbles résolus)")),
     );
     if !s.unresolved_route_ids.is_empty() {
-        l.para(true, 9, "Câbles non résolus:");
+        l.para(true, 9, &format!("{}:", t(lg, "Câbles non résolus")));
         let lines = wrap_ids(&s.unresolved_route_ids);
         let shown = lines.len().min(MAX_UNRESOLVED_LINES);
         for line in &lines[..shown] {
             l.para(false, 9, line);
         }
         if lines.len() > shown {
-            l.para(false, 9, "... liste complète dans l'export XLSX");
+            l.para(false, 9, t(lg, "... liste complète dans l'export XLSX"));
         }
     }
     l.y -= 6;
     if s.stock.is_empty() {
-        l.para(false, 9, "Aucun stock sélectionné.");
+        l.para(false, 9, t(lg, "Aucun stock sélectionné."));
     } else {
         let stock = Table {
             cols: vec![
-                ("Révision catalogue".to_string(), 200),
-                (format!("Longueur ({u})"), 200),
-                ("Longueur (µm)".to_string(), 160),
-                ("Quantité".to_string(), 100),
+                (t(lg, "Révision catalogue").to_string(), 200),
+                (format!("{} ({u})", t(lg, "Longueur")), 200),
+                (t(lg, "Longueur (µm)").to_string(), 160),
+                (t(lg, "Quantité").to_string(), 100),
             ],
         };
         l.ensure_space(3 * ROW_H, None);
@@ -445,22 +449,22 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     // errors first, with what the reviewer did.
     l.y -= 10;
     l.ensure_space(4 * ROW_H, None);
-    l.para(true, 11, "Rapport de validation");
+    l.para(true, 11, t(lg, "Rapport de validation"));
     l.para(
         false,
         9,
-        &format!("Validation : {}", validation_summary(&meta.validation)),
+        &format!("{} : {}", t(lg, "Validation"), validation_summary(&meta.validation, lg)),
     );
     if meta.validation.is_empty() {
-        l.para(false, 9, "Aucun problème de validation.");
+        l.para(false, 9, t(lg, "Aucun problème de validation."));
     } else {
         let report = Table {
             cols: vec![
-                ("Gravité".to_string(), 70),
-                ("Code".to_string(), 120),
-                ("Objet".to_string(), 100),
-                ("Message".to_string(), 250),
-                ("Disposition".to_string(), 180),
+                (t(lg, "Gravité").to_string(), 70),
+                (t(lg, "Code").to_string(), 120),
+                (t(lg, "Objet").to_string(), 100),
+                (t(lg, "Message").to_string(), 250),
+                (t(lg, "Disposition").to_string(), 180),
             ],
         };
         l.ensure_space(3 * ROW_H, None);
@@ -469,11 +473,11 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
             l.row(
                 &report,
                 &[
-                    severity_text(i.severity).to_string(),
+                    severity_text(i.severity, lg).to_string(),
                     i.code.clone(),
-                    object_text(i),
-                    i.message.clone(),
-                    disposition_text(i),
+                    object_text(i, lg),
+                    lg.msg(&i.message),
+                    disposition_text(i, lg),
                 ],
             );
         }
@@ -490,7 +494,7 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
     let mut pages = build_pages(snapshot, meta, &rows);
     let total = pages.len();
     for (i, p) in pages.iter_mut().enumerate() {
-        let label = format!("Page {} / {}", i + 1, total);
+        let label = format!("{} {} / {}", t(meta.lang, "Page"), i + 1, total);
         let w = (text_width(&label, false) * 8).div_ceil(1000) as i32;
         p.push_str(&format!(
             "BT /F1 8 Tf {} 24 Td ({}) Tj ET\n",

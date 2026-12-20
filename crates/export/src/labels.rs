@@ -25,7 +25,7 @@ pub fn label_records(
             } else {
                 r.required_txt
             };
-            let status = if r.resolved { "ok" } else { "non résolu" };
+            let status = if r.resolved { "ok" } else { crate::texts::t(meta.lang, "non résolu") };
             let values = [
                 ("cable", r.cable),
                 ("from", r.from),
