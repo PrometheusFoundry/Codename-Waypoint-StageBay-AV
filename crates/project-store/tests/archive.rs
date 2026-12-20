@@ -34,7 +34,7 @@ fn project(name: &str) -> (std::path::PathBuf, ProjectStore) {
 fn names(zip: &std::path::Path) -> Vec<String> {
     let mut z = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
     let mut v: Vec<String> = (0..z.len())
-        .map(|i| z.by_index(i).unwrap().name().to_string())
+        .map(|i| z.by_index(i).unwrap().name().unwrap().to_string())
         .collect();
     v.sort();
     v
@@ -111,7 +111,7 @@ fn rewrite(
     let opts = zip::write::SimpleFileOptions::default();
     for i in 0..z.len() {
         let mut e = z.by_index(i).unwrap();
-        let name = e.name().to_string();
+        let name = e.name().unwrap().to_string();
         let mut b = Vec::new();
         e.read_to_end(&mut b).unwrap();
         if let Some(b) = f(&name, b) {
