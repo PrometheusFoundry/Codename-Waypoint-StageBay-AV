@@ -1,0 +1,16 @@
+[package]
+name = "cablepath-ledwall"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline LED wall planner core: panels, walls, processors, data and power runs, checks"
+publish = false
+
+[features]
+serde = ["dep:serde", "cablepath-domain/serde"]
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+serde = { version = "1.0.229", features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde_json = "1.0.154"

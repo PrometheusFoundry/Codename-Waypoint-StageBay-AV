@@ -1,4 +1,4 @@
-//! The unified show file (migration 17, ADR-0010): the Master Show File info,
+//! The unified show file (migration 18, ADR-0010): the Master Show File info,
 //! departments, and records with an append-only revision history.
 //!
 //! Every write is one transaction: the record row and its revision row land

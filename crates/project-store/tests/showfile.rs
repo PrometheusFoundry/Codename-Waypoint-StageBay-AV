@@ -433,13 +433,13 @@ fn old_projects_migrate_without_touching_existing_data() {
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "DROP TABLE sf_record_revision; DROP TABLE sf_record; DROP TABLE sf_department;
-         DELETE FROM schema_migrations WHERE version = 17;",
+         DELETE FROM schema_migrations WHERE version = 18;",
     )
     .unwrap();
     drop(conn);
     let s = ProjectStore::open(&dir).unwrap();
     assert_eq!(s.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
-    const { assert!(LATEST_SCHEMA_VERSION >= 17) };
+    const { assert!(LATEST_SCHEMA_VERSION >= 18) };
     assert_eq!(
         s.load_show().unwrap().cues,
         vec![("Intro".to_string(), 1000)]

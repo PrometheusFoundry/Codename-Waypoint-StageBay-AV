@@ -18,6 +18,7 @@ pub mod inventory;
 pub mod keymap;
 pub mod label_ui;
 pub mod language_ui;
+pub mod last_project;
 pub mod layout_prefs;
 pub mod library_ui;
 pub mod live_ui;

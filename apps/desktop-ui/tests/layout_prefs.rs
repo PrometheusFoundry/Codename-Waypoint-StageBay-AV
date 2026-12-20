@@ -112,3 +112,11 @@ mod named {
         assert_eq!(list.len(), PER_SPACE_MAX + 1);
     }
 }
+
+#[test]
+fn role_pixel_readouts_follow_the_text_size() {
+    let all = |t: TextSize| cablepath_desktop_ui::typography::ROLES.map(|(_, px)| t.px(px));
+    assert_eq!(all(TextSize::Standard), [12, 13, 12, 11]);
+    assert_eq!(all(TextSize::Compact), [11, 12, 11, 10]);
+    assert_eq!(all(TextSize::Large), [14, 15, 14, 13]);
+}

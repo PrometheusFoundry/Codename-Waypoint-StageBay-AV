@@ -482,6 +482,7 @@ dependencies = [
  "cablepath-export",
  "cablepath-inventory",
  "cablepath-labels",
+ "cablepath-ledwall",
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-showctl",
@@ -543,6 +544,9 @@ dependencies = [
 [[package]]
 name = "cablepath-domain"
 version = "0.2.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "cablepath-export"
@@ -566,6 +570,15 @@ dependencies = [
 [[package]]
 name = "cablepath-labels"
 version = "0.1.0"
+
+[[package]]
+name = "cablepath-ledwall"
+version = "0.1.0"
+dependencies = [
+ "cablepath-domain",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cablepath-project-store"
