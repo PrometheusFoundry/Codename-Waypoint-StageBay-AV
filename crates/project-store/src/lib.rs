@@ -631,6 +631,39 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'sf_record_revision is append-only'); END;
     ",
     ),
+    (
+        19,
+        "show file departments: revision, modules and an append-only history (ADR-0010 phase 2)",
+        "
+    ALTER TABLE sf_department ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE sf_department ADD COLUMN modules TEXT NOT NULL DEFAULT '[]'
+        CHECK (CASE WHEN json_valid(modules) THEN json_type(modules) = 'array' ELSE 0 END);
+    CREATE TABLE sf_department_history (
+        dept_id  TEXT NOT NULL REFERENCES sf_department(id),
+        revision INTEGER NOT NULL CHECK (revision >= 1),
+        key      TEXT NOT NULL,
+        name_fr  TEXT NOT NULL,
+        name_en  TEXT NOT NULL,
+        lead     TEXT NOT NULL,
+        status   TEXT NOT NULL,
+        archived INTEGER NOT NULL,
+        modules  TEXT NOT NULL,
+        actor    TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        note     TEXT NOT NULL DEFAULT '',
+        at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (dept_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_department_history_no_update BEFORE UPDATE ON sf_department_history
+        BEGIN SELECT RAISE(ABORT, 'sf_department_history is append-only'); END;
+    CREATE TRIGGER sf_department_history_no_delete BEFORE DELETE ON sf_department_history
+        BEGIN SELECT RAISE(ABORT, 'sf_department_history is append-only'); END;
+    INSERT INTO sf_department_history
+        (dept_id, revision, key, name_fr, name_en, lead, status, archived, modules, actor, note)
+        SELECT id, 1, key, name_fr, name_en, lead, status, archived, modules,
+               'migration', 'existing department at migration 18'
+        FROM sf_department;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -755,7 +788,8 @@ pub use backups::{
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use show::ShowRecord;
 pub use showfile::{
-    MasterSummary, RecordFilter, SfDepartment, SfRecord, SfRevision, SfWrite, ShowInfo,
+    DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,
+    SfRevision, SfWrite, ShowInfo,
 };
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};

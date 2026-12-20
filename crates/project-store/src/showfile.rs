@@ -1,4 +1,4 @@
-//! The unified show file (migration 18, ADR-0010): the Master Show File info,
+//! The unified show file (migrations 18 and 19, ADR-0010): the Master Show File info,
 //! departments, and records with an append-only revision history.
 //!
 //! Every write is one transaction: the record row and its revision row land
@@ -7,8 +7,9 @@
 
 use crate::{ProjectStore, StoreError};
 use cablepath_showfile::{
-    Current, ProjectStatus, SHOW_INFO_ID, SHOW_INFO_KIND, WriteError, check_actor, check_id,
-    check_kind, check_kind_syntax, check_source_ref, next_revision, next_revision_for_delete,
+    Current, ProjectStatus, SHOW_INFO_ID, SHOW_INFO_KIND, WriteError, check_actor, check_dept_key,
+    check_id, check_kind, check_kind_syntax, check_modules, check_source_ref, next_revision,
+    next_revision_for_delete, template,
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 
@@ -30,6 +31,30 @@ pub struct SfDepartment {
     pub lead: String,
     pub status: String,
     pub archived: bool,
+    /// Record kinds this department's workspace shows, in order.
+    pub modules: Vec<String>,
+    /// Filled when read; ignored on write.
+    pub revision: i64,
+}
+
+/// One revision of a department, from the append-only history.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SfDepartmentRevision {
+    pub revision: i64,
+    pub department: SfDepartment,
+    pub actor: String,
+    pub note: String,
+    pub at: String,
+}
+
+/// What a department sees in its own workspace: its modules with live record
+/// counts (zero included), plus owned kinds that no module lists.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DepartmentWorkspace {
+    pub department: SfDepartment,
+    pub modules: Vec<(String, i64)>,
+    pub other_kinds: Vec<(String, i64)>,
+    pub live_records: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -120,15 +145,15 @@ fn current(tx: &Transaction, id: &str) -> Result<Option<Current>, StoreError> {
         .optional()?)
 }
 
-fn dept_exists(tx: &Transaction, id: &str) -> Result<bool, StoreError> {
+/// `None` = no such department, `Some(archived)` otherwise.
+fn dept_archived(tx: &Transaction, id: &str) -> Result<Option<bool>, StoreError> {
     Ok(tx
         .query_row(
-            "SELECT 1 FROM sf_department WHERE id = ?1",
+            "SELECT archived FROM sf_department WHERE id = ?1",
             [id],
-            |_| Ok(()),
+            |r| Ok(r.get::<_, i64>(0)? != 0),
         )
-        .optional()?
-        .is_some())
+        .optional()?)
 }
 
 /// Shared by `put_record` and the Master info write. `reserved_ok` lets the
@@ -145,12 +170,19 @@ fn put(tx: &Transaction, w: &SfWrite, reserved_ok: bool) -> Result<i64, StoreErr
     }
     check_actor(w.actor)?;
     json_check(tx, w.payload)?;
-    if let Some(d) = w.owner_dept
-        && !dept_exists(tx, d)?
-    {
-        return Err(WriteError::UnknownDepartment(d.to_string()).into());
+    let cur = current(tx, w.id)?;
+    if let Some(d) = w.owner_dept {
+        match dept_archived(tx, d)? {
+            None => return Err(WriteError::UnknownDepartment(d.to_string()).into()),
+            // An archived department keeps the records it already owns
+            // editable; it cannot take new ones.
+            Some(true) if !record_owned_by(tx, w.id, d)? => {
+                return Err(WriteError::DepartmentArchived(d.to_string()).into());
+            }
+            Some(_) => {}
+        }
     }
-    let rev = next_revision(current(tx, w.id)?, w.base_revision)?;
+    let rev = next_revision(cur, w.base_revision)?;
     if rev == 1 {
         tx.execute(
             "INSERT INTO sf_record (id, kind, owner_dept, source_ref, revision, payload)
@@ -173,6 +205,17 @@ fn put(tx: &Transaction, w: &SfWrite, reserved_ok: bool) -> Result<i64, StoreErr
         params![w.id, rev, w.kind, w.owner_dept, w.source_ref, w.payload, w.actor, w.note, w.base_revision],
     )?;
     Ok(rev)
+}
+
+fn record_owned_by(tx: &Transaction, id: &str, dept: &str) -> Result<bool, StoreError> {
+    Ok(tx
+        .query_row(
+            "SELECT 1 FROM sf_record WHERE id = ?1 AND owner_dept = ?2",
+            [id, dept],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 fn map_record(r: &rusqlite::Row) -> rusqlite::Result<SfRecord> {
@@ -280,57 +323,205 @@ impl ProjectStore {
         Ok(rev)
     }
 
-    /// Add a department. Phase 2 adds templates, edits and archiving.
-    pub fn add_department(&mut self, d: &SfDepartment) -> Result<(), StoreError> {
-        check_id(&d.id)?;
-        if d.key.trim().is_empty() || d.name_fr.trim().is_empty() || d.name_en.trim().is_empty() {
+    /// Add a department (revision 1). The id and key are the caller's; keys
+    /// are unique ignoring case. The modules default to none.
+    pub fn add_department(&mut self, d: &SfDepartment, actor: &str) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        insert_department(&tx, d, actor, "created")?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Create departments from built-in templates, all or nothing. A template
+    /// whose key already exists is skipped, so seeding twice changes nothing.
+    /// Returns the ids it created.
+    pub fn seed_templates(
+        &mut self,
+        keys: &[&str],
+        actor: &str,
+    ) -> Result<Vec<String>, StoreError> {
+        let tpls = keys
+            .iter()
+            .map(|k| template(k).ok_or_else(|| WriteError::UnknownTemplate((*k).to_string())))
+            .collect::<Result<Vec<_>, _>>()?;
+        let tx = self.conn.transaction()?;
+        let mut made = Vec::new();
+        for t in tpls {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sf_department WHERE key = ?1 COLLATE NOCASE)",
+                [t.key],
+                |r| r.get(0),
+            )?;
+            if exists {
+                continue;
+            }
+            let d = SfDepartment {
+                id: format!("dept-{}", t.key),
+                key: t.key.to_string(),
+                name_fr: t.name_fr.to_string(),
+                name_en: t.name_en.to_string(),
+                modules: t.modules.iter().map(|m| m.to_string()).collect(),
+                ..Default::default()
+            };
+            insert_department(&tx, &d, actor, "from template")?;
+            made.push(d.id);
+        }
+        tx.commit()?;
+        Ok(made)
+    }
+
+    /// Change a department's name, key, lead, status and modules. The caller
+    /// passes the revision it read; a stale one is refused. Archiving has its
+    /// own call.
+    pub fn update_department(
+        &mut self,
+        d: &SfDepartment,
+        base_revision: i64,
+        actor: &str,
+        note: &str,
+    ) -> Result<i64, StoreError> {
+        check_actor(actor)?;
+        check_dept_key(&d.key)?;
+        check_modules(&d.modules)?;
+        if d.name_fr.trim().is_empty() || d.name_en.trim().is_empty() {
             return Err(WriteError::BlankName.into());
         }
         let tx = self.conn.transaction()?;
-        let dup: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sf_department WHERE key = ?1 COLLATE NOCASE)",
-            [&d.key],
+        let rev = next_dept_revision(&tx, &d.id, base_revision)?;
+        let clash: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sf_department WHERE key = ?1 COLLATE NOCASE AND id <> ?2)",
+            [&d.key, &d.id],
             |r| r.get(0),
         )?;
-        if dup {
+        if clash {
             return Err(WriteError::DuplicateDepartment(d.key.clone()).into());
         }
         tx.execute(
-            "INSERT INTO sf_department (id, key, name_fr, name_en, lead, status, archived)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "UPDATE sf_department SET key = ?2, name_fr = ?3, name_en = ?4, lead = ?5,
+                    status = ?6, modules = ?7, revision = ?8 WHERE id = ?1",
             params![
                 d.id,
                 d.key,
                 d.name_fr,
                 d.name_en,
                 d.lead,
-                d.status_or_active(),
-                d.archived
+                status_or_active(&d.status),
+                modules_json(&d.modules),
+                rev
             ],
         )?;
+        dept_history(&tx, &d.id, rev, actor, note)?;
         tx.commit()?;
-        Ok(())
+        Ok(rev)
+    }
+
+    /// Archive or restore a department. Its records and history stay; an
+    /// archived department cannot take new records.
+    pub fn set_department_archived(
+        &mut self,
+        id: &str,
+        archived: bool,
+        base_revision: i64,
+        actor: &str,
+        note: &str,
+    ) -> Result<i64, StoreError> {
+        check_actor(actor)?;
+        let tx = self.conn.transaction()?;
+        let rev = next_dept_revision(&tx, id, base_revision)?;
+        tx.execute(
+            "UPDATE sf_department SET archived = ?2, revision = ?3 WHERE id = ?1",
+            params![id, archived, rev],
+        )?;
+        dept_history(&tx, id, rev, actor, note)?;
+        tx.commit()?;
+        Ok(rev)
+    }
+
+    pub fn get_department(&self, id: &str) -> Result<Option<SfDepartment>, StoreError> {
+        read_departments(&self.conn, Some(id)).map(|mut v| v.pop())
     }
 
     pub fn list_departments(&self) -> Result<Vec<SfDepartment>, StoreError> {
-        Ok(self
+        read_departments(&self.conn, None)
+    }
+
+    pub fn department_history(&self, id: &str) -> Result<Vec<SfDepartmentRevision>, StoreError> {
+        self
             .conn
             .prepare(
-                "SELECT id, key, name_fr, name_en, lead, status, archived
-                 FROM sf_department ORDER BY rowid",
+                "SELECT revision, key, name_fr, name_en, lead, status, archived, modules, actor, note, at
+                 FROM sf_department_history WHERE dept_id = ?1 ORDER BY revision",
             )?
-            .query_map([], |r| {
-                Ok(SfDepartment {
-                    id: r.get(0)?,
-                    key: r.get(1)?,
-                    name_fr: r.get(2)?,
-                    name_en: r.get(3)?,
-                    lead: r.get(4)?,
-                    status: r.get(5)?,
-                    archived: r.get::<_, i64>(6)? != 0,
-                })
+            .query_map([id], |r| {
+                let modules: String = r.get(7)?;
+                Ok((
+                    SfDepartmentRevision {
+                        revision: r.get(0)?,
+                        department: SfDepartment {
+                            id: id.to_string(),
+                            key: r.get(1)?,
+                            name_fr: r.get(2)?,
+                            name_en: r.get(3)?,
+                            lead: r.get(4)?,
+                            status: r.get(5)?,
+                            archived: r.get::<_, i64>(6)? != 0,
+                            modules: Vec::new(),
+                            revision: r.get(0)?,
+                        },
+                        actor: r.get(8)?,
+                        note: r.get(9)?,
+                        at: r.get(10)?,
+                    },
+                    modules,
+                ))
             })?
-            .collect::<Result<_, _>>()?)
+            .map(|x| {
+                let (mut rev, m) = x?;
+                rev.department.modules = parse_modules(&self.conn, &m)?;
+                Ok(rev)
+            })
+            .collect::<Result<_, StoreError>>()
+    }
+
+    /// The department's own workspace: its modules with live counts, and the
+    /// owned kinds that no module lists. Counts come from the authoritative
+    /// rows; nothing is copied.
+    pub fn department_workspace(
+        &self,
+        id: &str,
+    ) -> Result<Option<DepartmentWorkspace>, StoreError> {
+        let Some(department) = self.get_department(id)? else {
+            return Ok(None);
+        };
+        let counts: Vec<(String, i64)> = self
+            .conn
+            .prepare(
+                "SELECT kind, COUNT(*) FROM sf_record
+                 WHERE owner_dept = ?1 AND deleted = 0 GROUP BY kind ORDER BY kind",
+            )?
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let live_records = counts.iter().map(|c| c.1).sum();
+        let modules = department
+            .modules
+            .iter()
+            .map(|m| {
+                (
+                    m.clone(),
+                    counts.iter().find(|c| &c.0 == m).map_or(0, |c| c.1),
+                )
+            })
+            .collect();
+        let other_kinds = counts
+            .into_iter()
+            .filter(|c| !department.modules.contains(&c.0))
+            .collect();
+        Ok(Some(DepartmentWorkspace {
+            department,
+            modules,
+            other_kinds,
+            live_records,
+        }))
     }
 
     /// Create or change a record. Returns its new revision. A stale
@@ -472,16 +663,6 @@ impl ProjectStore {
     }
 }
 
-impl SfDepartment {
-    fn status_or_active(&self) -> &str {
-        if self.status.trim().is_empty() {
-            "active"
-        } else {
-            &self.status
-        }
-    }
-}
-
 fn json_esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
@@ -530,4 +711,127 @@ fn put_info(
         },
         true,
     )
+}
+
+fn status_or_active(s: &str) -> &str {
+    if s.trim().is_empty() { "active" } else { s }
+}
+
+fn modules_json(modules: &[String]) -> String {
+    // Module names are validated lowercase `a-z0-9_.`, so no escaping is needed.
+    format!(
+        "[{}]",
+        modules
+            .iter()
+            .map(|m| format!("\"{m}\""))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
+}
+
+fn parse_modules(conn: &rusqlite::Connection, json: &str) -> Result<Vec<String>, StoreError> {
+    Ok(conn
+        .prepare("SELECT value FROM json_each(?1) ORDER BY key")?
+        .query_map([json], |r| r.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+
+fn read_departments(
+    conn: &rusqlite::Connection,
+    id: Option<&str>,
+) -> Result<Vec<SfDepartment>, StoreError> {
+    let rows = conn
+        .prepare(
+            "SELECT id, key, name_fr, name_en, lead, status, archived, revision, modules
+             FROM sf_department WHERE (?1 IS NULL OR id = ?1) ORDER BY rowid",
+        )?
+        .query_map([id], |r| {
+            Ok((
+                SfDepartment {
+                    id: r.get(0)?,
+                    key: r.get(1)?,
+                    name_fr: r.get(2)?,
+                    name_en: r.get(3)?,
+                    lead: r.get(4)?,
+                    status: r.get(5)?,
+                    archived: r.get::<_, i64>(6)? != 0,
+                    revision: r.get(7)?,
+                    modules: Vec::new(),
+                },
+                r.get::<_, String>(8)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    rows.into_iter()
+        .map(|(mut d, m)| {
+            d.modules = parse_modules(conn, &m)?;
+            Ok(d)
+        })
+        .collect()
+}
+
+fn insert_department(
+    tx: &Transaction,
+    d: &SfDepartment,
+    actor: &str,
+    note: &str,
+) -> Result<(), StoreError> {
+    check_actor(actor)?;
+    check_id(&d.id)?;
+    check_dept_key(&d.key)?;
+    check_modules(&d.modules)?;
+    if d.name_fr.trim().is_empty() || d.name_en.trim().is_empty() {
+        return Err(WriteError::BlankName.into());
+    }
+    let dup: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sf_department WHERE key = ?1 COLLATE NOCASE)",
+        [&d.key],
+        |r| r.get(0),
+    )?;
+    if dup {
+        return Err(WriteError::DuplicateDepartment(d.key.clone()).into());
+    }
+    tx.execute(
+        "INSERT INTO sf_department (id, key, name_fr, name_en, lead, status, archived, modules, revision)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1)",
+        params![d.id, d.key, d.name_fr, d.name_en, d.lead, status_or_active(&d.status), d.archived, modules_json(&d.modules)],
+    )?;
+    dept_history(tx, &d.id, 1, actor, note)
+}
+
+fn next_dept_revision(tx: &Transaction, id: &str, base: i64) -> Result<i64, StoreError> {
+    let cur: Option<i64> = tx
+        .query_row(
+            "SELECT revision FROM sf_department WHERE id = ?1",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(cur) = cur else {
+        return Err(WriteError::UnknownDepartment(id.to_string()).into());
+    };
+    Ok(next_revision(
+        Some(Current {
+            revision: cur,
+            deleted: false,
+        }),
+        Some(base),
+    )?)
+}
+
+fn dept_history(
+    tx: &Transaction,
+    id: &str,
+    rev: i64,
+    actor: &str,
+    note: &str,
+) -> Result<(), StoreError> {
+    tx.execute(
+        "INSERT INTO sf_department_history
+           (dept_id, revision, key, name_fr, name_en, lead, status, archived, modules, actor, note)
+         SELECT id, ?2, key, name_fr, name_en, lead, status, archived, modules, ?3, ?4
+         FROM sf_department WHERE id = ?1",
+        params![id, rev, actor, note],
+    )?;
+    Ok(())
 }
