@@ -100,21 +100,21 @@ pub fn tr(fr: &'static str) -> &'static str {
 }
 
 /// Reads this computer's saved language when the app starts (desktop app
-/// only) and applies it.
-pub fn load_saved() {
+/// only) and applies it. Await it BEFORE mounting: setting the language
+/// after the mount rebuilds the whole app and disposes the signals that the
+/// first load tasks still use (panic, black window).
+pub async fn load_saved() {
     #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
-    leptos::task::spawn_local(async move {
-        if let Ok(Some(text)) = crate::api::load_language().await
-            && let Some(lang) = Lang::from_text(&text)
-        {
-            set(lang);
-        }
-    });
+    if let Ok(Some(text)) = crate::api::load_language().await
+        && let Some(lang) = Lang::from_text(&text)
+    {
+        set(lang);
+    }
     // The backend applies the saved export language to workspaces it opens.
     #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
-    leptos::task::spawn_local(async move {
+    {
         let _ = crate::api::load_export_language().await;
-    });
+    }
 }
 
 /// Saves the choice on this computer (desktop app only). The language stays
