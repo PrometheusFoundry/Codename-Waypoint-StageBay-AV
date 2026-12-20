@@ -12,6 +12,7 @@ pub fn project_objects(
     section: RwSignal<Section>,
     drawing: Option<String>,
     cables: Vec<(String, bool)>,
+    groups: Vec<crate::schedule_tabs::TypeGroup>,
     selected: Signal<Option<String>>,
     focus: Callback<String>,
 ) -> impl IntoView {
@@ -36,32 +37,64 @@ pub fn project_objects(
     };
     let rows = cables
         .into_iter()
-        .map(|(id, ok)| {
-            let (id_cur, id_click) = (id.clone(), id.clone());
+        .map(|(id, ok)| cable_row(id, ok, selected, focus))
+        .collect_view();
+    let group_views = groups
+        .into_iter()
+        .map(|g| {
+            let n_cables = g.cables.len();
+            let rows = g
+                .cables
+                .into_iter()
+                .map(|(id, ok)| cable_row(id, ok, selected, focus))
+                .collect_view();
             view! {
-                <li>
-                    <button type="button" class="obj-row" data-testid="obj-cable"
-                        aria-current=move || (selected.get().as_deref() == Some(id_cur.as_str())).then_some("true")
-                        on:click=move |_| focus.run(id_click.clone())>
-                        <span class=if ok { "dot ok" } else { "dot err" }
-                            title=if ok { "R\u{e9}solu" } else { "Non r\u{e9}solu" } aria-hidden="true"></span>
-                        <span class="mono obj-name">{id}</span>
-                    </button>
-                </li>
+                <details class="tree-node" data-testid="obj-group">
+                    <summary><span class="obj-name">{g.name}</span><span class="mono obj-count">{n_cables}</span></summary>
+                    <ul class="obj-list">{rows}</ul>
+                </details>
             }
         })
         .collect_view();
     view! {
-        <section class="objects" aria-label="Objets du projet" data-testid="sb-objects">
-            <h2 class="eyebrow obj-head"><span>"Plans"</span><span class="mono obj-count">{usize::from(has_drawing)}</span></h2>
-            {drawing_row}
-            <h2 class="eyebrow obj-head"><span>"C\u{e2}bles"</span>
-                <span class="mono obj-count" data-testid="obj-cable-count">{format!("{resolved}/{total}")}</span></h2>
-            {if total == 0 {
-                view! { <p class="muted small obj-empty">"Aucun c\u{e2}ble"</p> }.into_any()
-            } else {
-                view! { <ul class="obj-list">{rows}</ul> }.into_any()
-            }}
+        <section class="objects" aria-label="Explorateur de projet" data-testid="sb-objects">
+            <details class="tree-node" open=true>
+                <summary><span class="obj-name">"Plans"</span><span class="mono obj-count">{usize::from(has_drawing)}</span></summary>
+                {drawing_row}
+            </details>
+            <details class="tree-node" open=true>
+                <summary><span class="obj-name">"Groupes de c\u{e2}bles"</span>
+                    <span class="mono obj-count" data-testid="obj-cable-count">{format!("{resolved}/{total}")}</span></summary>
+                {if total == 0 {
+                    view! { <p class="muted small obj-empty">"Aucun c\u{e2}ble"</p> }.into_any()
+                } else {
+                    group_views.into_any()
+                }}
+            </details>
+            <details class="tree-node">
+                <summary><span class="obj-name">"Tous les c\u{e2}bles"</span><span class="mono obj-count">{total}</span></summary>
+                <ul class="obj-list">{rows}</ul>
+            </details>
         </section>
+    }
+}
+
+fn cable_row(
+    id: String,
+    ok: bool,
+    selected: Signal<Option<String>>,
+    focus: Callback<String>,
+) -> impl IntoView {
+    let (id_cur, id_click) = (id.clone(), id.clone());
+    view! {
+        <li>
+            <button type="button" class="obj-row" data-testid="obj-cable"
+                aria-current=move || (selected.get().as_deref() == Some(id_cur.as_str())).then_some("true")
+                on:click=move |_| focus.run(id_click.clone())>
+                <span class=if ok { "dot ok" } else { "dot err" }
+                    title=if ok { "R\u{e9}solu" } else { "Non r\u{e9}solu" } aria-hidden="true"></span>
+                <span class="mono obj-name">{id}</span>
+            </button>
+        </li>
     }
 }

@@ -854,7 +854,7 @@ pub fn AppView(
                 {ribbon}
                 {centre}
                 {context}
-                <TakeoffPanel summary=summary entries=table units=units_signal open=drawer height=ws.dock_height
+                <TakeoffPanel summary=summary entries=table units=units_signal open=drawer height=ws.dock_height tab=ws.bottom_tab
                     on_select=select selected=selected filter=ws.filter search=search search_ref=search_ref
                     on_export=go_reports
                     issues=project_ctl.filter(|c| c.open.get_untracked()).map(|c| c.takeoff.issues) />
@@ -877,6 +877,7 @@ pub fn AppView(
                 .map(|e| (e.route_id.clone(), shows_resolved(&e.result)))
                 .collect()
         }),
+        all.with_value(|v| crate::schedule_tabs::group_by_type(v)),
         selected,
         focus,
     )
