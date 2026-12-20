@@ -536,6 +536,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (
         16,
+        "LED wall project: one JSON document (versioned by its own format)",
+        "
+    CREATE TABLE led_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
+    (
+        17,
         "show control: cue list and lighting patch (ADR-0009)",
         "
     CREATE TABLE cues (
@@ -668,6 +678,7 @@ pub struct ProjectStore {
 mod archive;
 mod backups;
 mod cuelist;
+mod ledwall;
 mod measurement;
 mod show;
 mod signal;

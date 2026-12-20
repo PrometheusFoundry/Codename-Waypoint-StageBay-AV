@@ -40,7 +40,7 @@ Not documented. Observable behaviour only: GO fires the playhead cue; auto-conti
 
 ## 6. File formats
 - Workspace documents use the extension **`.qlab5`**; backups use **`.qlab5backup`** (older ones `.qlab4backup`). Automatic backups are copies named "{workspace} (Backup {date_time})" in a "{workspace} backups" folder. QLab "never saves or changes your workspace file itself" when making backups. Autosave interval is 5 to 600 s (ch. 2.2). Media can be copied into a project folder so the whole folder moves between computers.
-- **The internal format of `.qlab5` was not found in the manual and was not examined.** Do not assume it is text, JSON or a package. No import or export of QLab workspaces is promised. Interchange should go through OSC (live) or plain cue lists in CSV (for a human to rebuild), and only after a real file is inspected on a Mac.
+- **The internal format of `.qlab5` was not found in the manual and was not examined.** Do not assume it is text, JSON or a package. No import or export of QLab workspaces is promised. Interchange should go through OSC (live) or plain cue lists in CSV (for a human to rebuild), and only after a real file is inspected on a Mac. *Re-checked 2026-12-20 against the full manual text: the manual describes the extensions, backups and the AppleScript dictionary, but not the internal layout of `.qlab5`. Still Not yet verified.*
 
 ## 7. Integration and API
 | Method | Facts (all Documentation verified) | StageBay use |

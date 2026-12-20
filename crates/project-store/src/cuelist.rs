@@ -1,4 +1,4 @@
-//! Show control (migration 16): the cue list and the lighting patch (ADR-0009).
+//! Show control (migration 17): the cue list and the lighting patch (ADR-0009).
 //! Plain records, no show-control types: the app core maps them. A project that
 //! has no stored cues yet reads its run of show (migration 15) as memo cues, so
 //! nothing saved earlier is lost.

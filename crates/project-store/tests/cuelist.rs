@@ -1,4 +1,4 @@
-//! Migration 16: cue list and lighting patch. Synthetic data only.
+//! Migration 17: cue list and lighting patch. Synthetic data only.
 
 use cablepath_project_store::*;
 
@@ -50,7 +50,7 @@ fn cue_list_and_patch_round_trip_in_order() {
     let dir = root.join("p");
     let mut store = ProjectStore::create(&dir).unwrap();
     assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
-    const { assert!(LATEST_SCHEMA_VERSION >= 16) };
+    const { assert!(LATEST_SCHEMA_VERSION >= 17) };
     assert_eq!(store.load_cue_list().unwrap(), CueListRecord::default());
     let r = CueListRecord {
         cues: vec![

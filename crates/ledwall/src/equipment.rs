@@ -8,6 +8,7 @@ use crate::geometry::{self, Frame, WallGeometry, from_um, to_um};
 use crate::{LedProject, Wall};
 use std::collections::BTreeMap;
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EquipmentKind {
     Processor(u32),
@@ -19,6 +20,7 @@ pub enum EquipmentKind {
     Other,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Equipment {
     pub kind: EquipmentKind,

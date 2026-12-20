@@ -15,6 +15,7 @@ use crate::{LedProject, UnitSystem, WiringKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Language of the words a label prints (medium names, notes). French is the default.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Lang {
     #[default]
@@ -23,6 +24,7 @@ pub enum Lang {
 }
 
 /// Where an element's color comes from.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LabelColor {
     None,
@@ -52,6 +54,7 @@ impl LabelColor {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LabelShape {
     Rect,
@@ -63,6 +66,7 @@ pub enum LabelShape {
     Logo,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LabelAlign {
     Left,
@@ -70,6 +74,7 @@ pub enum LabelAlign {
     Right,
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelElement {
     pub shape: LabelShape,
@@ -129,6 +134,7 @@ impl LabelElement {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelTemplate {
     pub id: String,
@@ -166,6 +172,7 @@ impl LabelTemplate {
 }
 
 /// A sheet of labels in micrometres; pitch = distance from one label's left/top edge to the next.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelSheet {
     pub id: String,
