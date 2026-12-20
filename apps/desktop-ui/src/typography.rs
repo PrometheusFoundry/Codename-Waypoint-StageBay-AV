@@ -31,18 +31,6 @@ impl TextSize {
         TextSize::ALL.into_iter().find(|t| t.code() == code)
     }
 
-    /// Pixel size of a role whose Standard size is `base` px, rounded to the
-    /// nearest whole pixel. Mirrors the `--type-scale` steps in `style.css`
-    /// (compact 11/12, large 7/6).
-    pub fn px(self, base: u8) -> u32 {
-        let base = u32::from(base);
-        match self {
-            TextSize::Compact => (base * 11 + 6) / 12,
-            TextSize::Standard => base,
-            TextSize::Large => (base * 7 + 3) / 6,
-        }
-    }
-
     pub fn label(self) -> &'static str {
         match self {
             TextSize::Compact => tr("Compact"),
@@ -103,7 +91,7 @@ pub fn TypographyCard() -> impl IntoView {
         view! {
             <div class="type-row">
                 <span class=format!("type-sample role-{px}")>{role_label(role)}</span>
-                <span class="muted small mono" data-testid="type-px">{move || format!("{} px", size.get().px(px))}</span>
+                <span class="muted small mono">{format!("{px} px")}</span>
             </div>
         }
     });
