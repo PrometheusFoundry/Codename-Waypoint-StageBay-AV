@@ -707,6 +707,54 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
     ",
     ),
+    (
+        21,
+        "show file dependencies: record references, dependency rules with history (ADR-0010 phase 4)",
+        "
+    CREATE TABLE sf_ref (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_record TEXT NOT NULL REFERENCES sf_record(id),
+        to_record   TEXT NOT NULL REFERENCES sf_record(id),
+        role        TEXT NOT NULL,
+        created_by  TEXT NOT NULL CHECK (length(trim(created_by)) > 0),
+        created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        removed_by  TEXT,
+        removed_at  TEXT,
+        CHECK (from_record <> to_record)
+    ) STRICT;
+    CREATE UNIQUE INDEX sf_ref_active ON sf_ref(from_record, to_record, role)
+        WHERE removed_at IS NULL;
+    CREATE INDEX sf_ref_to ON sf_ref(to_record);
+    CREATE TRIGGER sf_ref_no_delete BEFORE DELETE ON sf_ref
+        BEGIN SELECT RAISE(ABORT, 'references are removed (kept), never deleted'); END;
+    CREATE TABLE sf_dependency_rule (
+        id        TEXT PRIMARY KEY,
+        from_dept TEXT NOT NULL REFERENCES sf_department(id),
+        from_kind TEXT NOT NULL,
+        field     TEXT,
+        to_dept   TEXT NOT NULL REFERENCES sf_department(id),
+        note      TEXT NOT NULL DEFAULT '',
+        active    INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        revision  INTEGER NOT NULL DEFAULT 1,
+        CHECK (from_dept <> to_dept)
+    ) STRICT;
+    CREATE TRIGGER sf_dependency_rule_no_delete BEFORE DELETE ON sf_dependency_rule
+        BEGIN SELECT RAISE(ABORT, 'rules are switched off, never deleted'); END;
+    CREATE TABLE sf_dependency_rule_history (
+        rule_id  TEXT NOT NULL REFERENCES sf_dependency_rule(id),
+        revision INTEGER NOT NULL,
+        active   INTEGER NOT NULL,
+        note     TEXT NOT NULL,
+        actor    TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (rule_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_dependency_rule_history_no_update BEFORE UPDATE ON sf_dependency_rule_history
+        BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
+    CREATE TRIGGER sf_dependency_rule_history_no_delete BEFORE DELETE ON sf_dependency_rule_history
+        BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -815,6 +863,7 @@ pub struct ProjectStore {
 mod archive;
 mod backups;
 mod cuelist;
+mod deps;
 mod ledwall;
 mod measurement;
 mod package_file;
@@ -831,6 +880,7 @@ pub use backups::{
     restore_backup,
 };
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
+pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use show::ShowRecord;
 pub use showfile::{

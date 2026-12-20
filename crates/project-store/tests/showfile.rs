@@ -432,12 +432,19 @@ fn old_projects_migrate_without_touching_existing_data() {
     drop(s);
     let db = dir.join("data").join("project.sqlite");
     let conn = rusqlite::Connection::open(&db).unwrap();
-    conn.execute_batch(
-        "DROP TABLE sf_sync_log; DROP TABLE sf_conflict; DROP TABLE sf_package_base;
-         DROP TABLE sf_department_history; DROP TABLE sf_record_revision; DROP TABLE sf_record;
-         DROP TABLE sf_department; DELETE FROM schema_migrations WHERE version IN (18, 19, 20);",
-    )
-    .unwrap();
+    // Rewind to before the show file: drop every sf_ table, forget 18+.
+    let names: Vec<String> = conn
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'sf\\_%' ESCAPE '\\'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    for n in names {
+        conn.execute_batch(&format!("DROP TABLE {n};")).unwrap();
+    }
+    conn.execute_batch("DELETE FROM schema_migrations WHERE version >= 18;")
+        .unwrap();
     drop(conn);
     let s = ProjectStore::open(&dir).unwrap();
     assert_eq!(s.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
