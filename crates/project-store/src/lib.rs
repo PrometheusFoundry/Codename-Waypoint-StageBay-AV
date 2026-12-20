@@ -534,6 +534,41 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        16,
+        "show control: cue list and lighting patch (ADR-0009)",
+        "
+    CREATE TABLE cues (
+        id           INTEGER PRIMARY KEY,
+        position     INTEGER NOT NULL UNIQUE,
+        number       TEXT NOT NULL DEFAULT '',
+        name         TEXT NOT NULL DEFAULT '',
+        kind         TEXT NOT NULL CHECK (kind IN ('memo','wait','light','osc')),
+        duration_ms  INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        pre_wait_ms  INTEGER NOT NULL DEFAULT 0 CHECK (pre_wait_ms >= 0),
+        post_wait_ms INTEGER NOT NULL DEFAULT 0 CHECK (post_wait_ms >= 0),
+        cont         TEXT NOT NULL DEFAULT 'none' CHECK (cont IN ('none','continue','follow')),
+        armed        INTEGER NOT NULL DEFAULT 1 CHECK (armed IN (0,1)),
+        protocol     TEXT NOT NULL DEFAULT '' CHECK (protocol IN ('','sacn','artnet')),
+        universe     INTEGER NOT NULL DEFAULT 0 CHECK (universe BETWEEN 0 AND 63999),
+        host         TEXT NOT NULL DEFAULT '',
+        channels     TEXT NOT NULL DEFAULT '',
+        fade_ms      INTEGER NOT NULL DEFAULT 0 CHECK (fade_ms >= 0),
+        osc_address  TEXT NOT NULL DEFAULT '',
+        osc_args     TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    CREATE TABLE light_fixtures (
+        id       TEXT PRIMARY KEY,
+        position INTEGER NOT NULL UNIQUE,
+        name     TEXT NOT NULL,
+        protocol TEXT NOT NULL CHECK (protocol IN ('sacn','artnet')),
+        universe INTEGER NOT NULL CHECK (universe BETWEEN 0 AND 63999),
+        host     TEXT NOT NULL DEFAULT '',
+        address  INTEGER NOT NULL,
+        attrs    TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -632,6 +667,7 @@ pub struct ProjectStore {
 
 mod archive;
 mod backups;
+mod cuelist;
 mod measurement;
 mod show;
 mod signal;
@@ -643,6 +679,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use show::ShowRecord;
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
