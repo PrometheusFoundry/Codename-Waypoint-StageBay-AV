@@ -360,6 +360,22 @@ pub fn App() -> impl IntoView {
         if let Ok(Some(st)) = crate::api::ws_state().await {
             active.set(Some(st.project_path.clone()));
             apply_ws.run(st);
+        } else if let Ok(Some(text)) = crate::api::load_last_project().await
+            && let Some(last) = crate::last_project::from_text(&text)
+        {
+            // Reopen the last project; if it no longer opens, say so and
+            // start on the sample (the saved path is kept).
+            match crate::api::ws_command("ws_open", crate::api::ws_path_args(&last)).await {
+                Ok(st) => {
+                    path.set(last.clone());
+                    active.set(Some(last));
+                    apply_ws.run(st);
+                }
+                Err(e) => toolbar_error.set(Some(format!(
+                    "{} ({last}) : {e}",
+                    tr("Le dernier projet n'a pas pu \u{ea}tre rouvert")
+                ))),
+            }
         }
         let loaded = crate::api::project_snapshot()
             .await
@@ -465,6 +481,12 @@ pub fn App() -> impl IntoView {
                         Ok(st) => {
                             toolbar_error.set(None);
                             reset_view();
+                            if let Err(e) =
+                                crate::api::save_last_project(&crate::last_project::to_text(&typed))
+                                    .await
+                            {
+                                leptos::logging::warn!("last project not saved: {e}");
+                            }
                             active.set(Some(typed));
                             apply_ws.run(st);
                         }
