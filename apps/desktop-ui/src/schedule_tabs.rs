@@ -49,7 +49,11 @@ pub const NO_TYPE: &str = "Sans type";
 /// Display name of a group: the "no type" bucket is translated, a cable type
 /// is shown as typed.
 fn group_label(name: &str) -> String {
-    if name == NO_TYPE { tr(NO_TYPE).to_string() } else { name.to_string() }
+    if name == NO_TYPE {
+        tr(NO_TYPE).to_string()
+    } else {
+        name.to_string()
+    }
 }
 
 /// One cable type with its counts.
