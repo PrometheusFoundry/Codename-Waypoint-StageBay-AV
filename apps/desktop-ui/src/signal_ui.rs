@@ -2,6 +2,7 @@
 //! signal type. The limits are typed by the operator (manufacturer sheet);
 //! nothing is built in. The core checks them and reports in Validation.
 
+use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{SignalDeviceDto, SignalFlowDto, SignalLimitDto, SignalLinkDto};
 use cablepath_signalflow::parse_metres_um;
@@ -125,7 +126,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
                                 let mut f = flow();
                                 f.devices.retain(|x| x.id != id);
                                 save(f);
-                            }>"Supprimer"</button>
+                            }>{tr("Supprimer")}</button>
                     </li>
                 }
             })
@@ -147,7 +148,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
                                 let mut f = flow();
                                 f.links.retain(|x| x.cable_id != c);
                                 save(f);
-                            }>"Supprimer"</button>
+                            }>{tr("Supprimer")}</button>
                     </li>
                 }
             })
@@ -171,52 +172,52 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
                                 let mut f = flow();
                                 f.limits.retain(|x| x.signal != s);
                                 save(f);
-                            }>"Supprimer"</button>
+                            }>{tr("Supprimer")}</button>
                     </li>
                 }
             })
             .collect_view()
     };
     view! {
-        <section class="card" aria-label="Flux de signal" data-testid="signal-flow-card">
-            <h2>"Flux de signal"</h2>
-            <p class="muted small">"Appareils, liaisons et limite de longueur par signal. Les limites viennent de la fiche du fabricant : aucune n'est int\u{e9}gr\u{e9}e. Les d\u{e9}passements apparaissent dans Validation."</p>
-            <h3 class="pane-title">"Appareils"</h3>
+        <section class="card" aria-label=tr("Flux de signal") data-testid="signal-flow-card">
+            <h2>{tr("Flux de signal")}</h2>
+            <p class="muted small">{tr("Appareils, liaisons et limite de longueur par signal. Les limites viennent de la fiche du fabricant : aucune n'est int\u{e9}gr\u{e9}e. Les d\u{e9}passements apparaissent dans Validation.")}</p>
+            <h3 class="pane-title">{tr("Appareils")}</h3>
             <ul class="sf-list">{device_rows}</ul>
             <div class="rd-row">
-                <input class="field compact" type="text" data-testid="sf-dev-id" aria-label="Identifiant de l'appareil" placeholder="Identifiant"
+                <input class="field compact" type="text" data-testid="sf-dev-id" aria-label=tr("Identifiant de l'appareil") placeholder=tr("Identifiant")
                     prop:value=move || dev_id.get() on:input=move |ev| dev_id.set(event_target_value(&ev)) />
-                <input class="field compact" type="text" data-testid="sf-dev-name" aria-label="Nom de l'appareil" placeholder="Nom"
+                <input class="field compact" type="text" data-testid="sf-dev-name" aria-label=tr("Nom de l'appareil") placeholder=tr("Nom")
                     prop:value=move || dev_name.get() on:input=move |ev| dev_name.set(event_target_value(&ev)) />
-                <button type="button" class="btn" data-testid="sf-dev-add" disabled=move || ctl.busy.get() on:click=add_device>"Ajouter"</button>
+                <button type="button" class="btn" data-testid="sf-dev-add" disabled=move || ctl.busy.get() on:click=add_device>{tr("Ajouter")}</button>
             </div>
-            <h3 class="pane-title">"Liaisons"</h3>
+            <h3 class="pane-title">{tr("Liaisons")}</h3>
             <ul class="sf-list">{link_rows}</ul>
             <div class="rd-row">
                 <select class="field compact" data-testid="sf-link-cable" aria-label="C\u{e2}ble"
                     on:change=move |ev| l_cable.set(event_target_value(&ev))>
-                    <option value="">"C\u{e2}ble\u{2026}"</option>{cable_options}
+                    <option value="">{tr("C\u{e2}ble\u{2026}")}</option>{cable_options}
                 </select>
-                <select class="field compact" data-testid="sf-link-from" aria-label="Appareil source"
+                <select class="field compact" data-testid="sf-link-from" aria-label=tr("Appareil source")
                     on:change=move |ev| l_from.set(event_target_value(&ev))>
-                    <option value="">"De\u{2026}"</option>{device_options}
+                    <option value="">{tr("De\u{2026}")}</option>{device_options}
                 </select>
-                <select class="field compact" data-testid="sf-link-to" aria-label="Appareil destination"
+                <select class="field compact" data-testid="sf-link-to" aria-label=tr("Appareil destination")
                     on:change=move |ev| l_to.set(event_target_value(&ev))>
-                    <option value="">"\u{c0}\u{2026}"</option>{device_options}
+                    <option value="">{tr("\u{c0}\u{2026}")}</option>{device_options}
                 </select>
-                <input class="field compact" type="text" data-testid="sf-link-signal" aria-label="Type de signal" placeholder="Signal"
+                <input class="field compact" type="text" data-testid="sf-link-signal" aria-label=tr("Type de signal") placeholder=tr("Signal")
                     prop:value=move || l_signal.get() on:input=move |ev| l_signal.set(event_target_value(&ev)) />
-                <button type="button" class="btn" data-testid="sf-link-add" disabled=move || ctl.busy.get() on:click=add_link>"Ajouter"</button>
+                <button type="button" class="btn" data-testid="sf-link-add" disabled=move || ctl.busy.get() on:click=add_link>{tr("Ajouter")}</button>
             </div>
-            <h3 class="pane-title">"Limites de longueur"</h3>
+            <h3 class="pane-title">{tr("Limites de longueur")}</h3>
             <ul class="sf-list">{limit_rows}</ul>
             <div class="rd-row">
-                <input class="field compact" type="text" data-testid="sf-lim-signal" aria-label="Signal" placeholder="Signal"
+                <input class="field compact" type="text" data-testid="sf-lim-signal" aria-label=tr("Signal") placeholder=tr("Signal")
                     prop:value=move || lim_signal.get() on:input=move |ev| lim_signal.set(event_target_value(&ev)) />
-                <input class="field compact mono" type="text" inputmode="decimal" data-testid="sf-lim-m" aria-label="Limite en m\u{e8}tres" placeholder="Limite (m)"
+                <input class="field compact mono" type="text" inputmode="decimal" data-testid="sf-lim-m" aria-label="Limite en m\u{e8}tres" placeholder=tr("Limite (m)")
                     prop:value=move || lim_m.get() on:input=move |ev| lim_m.set(event_target_value(&ev)) />
-                <button type="button" class="btn" data-testid="sf-lim-add" disabled=move || ctl.busy.get() on:click=add_limit>"Enregistrer"</button>
+                <button type="button" class="btn" data-testid="sf-lim-add" disabled=move || ctl.busy.get() on:click=add_limit>{tr("Enregistrer")}</button>
             </div>
             {move || form_error.get().or_else(|| ctl.signal_error.get()).map(|e| view! { <p role="alert" class="blockers" data-testid="sf-error">{e}</p> })}
         </section>

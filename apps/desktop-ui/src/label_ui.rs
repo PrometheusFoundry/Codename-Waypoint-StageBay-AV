@@ -4,6 +4,7 @@
 //! sheet. The preview is drawn from the sheet geometry only; it never shows a
 //! length.
 
+use crate::i18n::tr;
 use cablepath_labels::{PRESETS, first_page_usage, preset};
 use leptos::prelude::*;
 
@@ -67,20 +68,20 @@ pub fn LabelSheetForm(opts: RwSignal<LabelOpts>, count: Signal<usize>) -> impl I
         <div class="lbl-form" data-testid="labels-form">
             <div class="lbl-fields">
                 <label>
-                    <span class="rd-label">"Planche"</span>
+                    <span class="rd-label">{tr("Planche")}</span>
                     <select class="field" data-testid="labels-sheet" prop:value=move || opts.get().sheet_id
                         on:change=move |ev| opts.update(|o| { o.sheet_id = event_target_value(&ev); o.start_slot = 0; })>
                         {sheet_options}
                     </select>
                 </label>
                 <label>
-                    <span class="rd-label">"Copies par c\u{e2}ble"</span>
+                    <span class="rd-label">{tr("Copies par c\u{e2}ble")}</span>
                     <input class="field mono" type="number" min="1" max="99" data-testid="labels-copies"
                         prop:value=move || opts.get().copies.to_string()
                         on:input=move |ev| opts.update(|o| o.copies = event_target_value(&ev).parse().unwrap_or(1).clamp(1, 99)) />
                 </label>
                 <label>
-                    <span class="rd-label">"Premi\u{e8}re \u{e9}tiquette libre"</span>
+                    <span class="rd-label">{tr("Premi\u{e8}re \u{e9}tiquette libre")}</span>
                     <input class="field mono" type="number" min="1" data-testid="labels-start"
                         prop:value=move || (opts.get().start_slot + 1).to_string()
                         on:input=move |ev| opts.update(|o| {

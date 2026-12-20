@@ -4,6 +4,7 @@
 //! writes a checked backup into a NEW project folder (never over the open
 //! project or an existing folder). Nothing is deleted here.
 
+use crate::i18n::tr;
 use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
 use leptos::prelude::*;
 
@@ -50,7 +51,7 @@ pub fn BackupsCard(
                 let name = b.file_name.clone();
                 let can_restore = b.ok;
                 let state = match (&b.ok, &b.problem) {
-                    (true, _) => view! { <span class="chip ok">"v\u{e9}rifi\u{e9}e"</span> }.into_any(),
+                    (true, _) => view! { <span class="chip ok">{tr("v\u{e9}rifi\u{e9}e")}</span> }.into_any(),
                     (false, p) => view! { <span class="chip warn" role="note">{p.clone().unwrap_or_else(|| "illisible".into())}</span> }.into_any(),
                 };
                 view! {
@@ -63,7 +64,7 @@ pub fn BackupsCard(
                             let n = name.clone();
                             view! {
                                 <button type="button" class="btn compact" data-testid="backup-restore"
-                                    on:click=move |_| { restored.set(None); restore.set(Some(n.clone())) }>"Restaurer\u{2026}"</button>
+                                    on:click=move |_| { restored.set(None); restore.set(Some(n.clone())) }>{tr("Restaurer\u{2026}")}</button>
                             }
                         })}</td>
                     </tr>
@@ -72,34 +73,34 @@ pub fn BackupsCard(
             .collect_view()
     };
     view! {
-        <section class="card" aria-label="Sauvegardes du projet" data-testid="backups-card">
-            <h3>"Sauvegardes du projet"</h3>
+        <section class="card" aria-label=tr("Sauvegardes du projet") data-testid="backups-card">
+            <h3>{tr("Sauvegardes du projet")}</h3>
             <p class="muted small">
                 "Chaque modification est d\u{e9}j\u{e0} enregistr\u{e9}e. Une sauvegarde est une copie coh\u{e9}rente du projet (base de donn\u{e9}es, sans les originaux) dans le dossier backups/ du projet : elle n'est jamais remplac\u{e9}e ni supprim\u{e9}e par l'application. La base seule est copi\u{e9}e ; les copies des originaux restent dans sources/ du projet et suivent une restauration."
             </p>
-            {move || (!open.get()).then(|| view! { <p class="muted" data-testid="backups-closed">"Ouvrez un projet enregistr\u{e9} pour le sauvegarder."</p> })}
+            {move || (!open.get()).then(|| view! { <p class="muted" data-testid="backups-closed">{tr("Ouvrez un projet enregistr\u{e9} pour le sauvegarder.")}</p> })}
             {move || error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="backup-error">{e}</p> })}
             <div class="row">
                 <button type="button" class="btn primary" data-testid="backup-create"
                     disabled=move || !open.get() || busy.get()
-                    on:click=move |_| on_backup.run(())>"Sauvegarder maintenant"</button>
+                    on:click=move |_| on_backup.run(())>{tr("Sauvegarder maintenant")}</button>
             </div>
             {move || restore.get().map(|file| {
                 let f = file.clone();
                 view! {
-                    <div class="chip" role="group" aria-label="Restaurer une sauvegarde" data-testid="backup-restore-form">
+                    <div class="chip" role="group" aria-label=tr("Restaurer une sauvegarde") data-testid="backup-restore-form">
                         <span class="grow">
                             "Restaurer "<span class="mono">{file}</span>" dans un nouveau projet (le projet ouvert ne change pas) : "
                             <input type="text" class="mono" data-testid="backup-dest" spellcheck="false"
-                                placeholder="Chemin absolu du nouveau projet, se terminant par .cablepath"
+                                placeholder=tr("Chemin absolu du nouveau projet, se terminant par .cablepath")
                                 prop:value=move || dest.get()
                                 on:input=move |ev| dest.set(event_target_value(&ev)) />
                         </span>
                         <button type="button" class="btn primary compact" data-testid="backup-restore-go"
                             disabled=move || busy.get() || dest.with(|d| d.trim().is_empty())
-                            on:click=move |_| on_restore.run((f.clone(), dest.get_untracked()))>"Restaurer"</button>
+                            on:click=move |_| on_restore.run((f.clone(), dest.get_untracked()))>{tr("Restaurer")}</button>
                         <button type="button" class="btn compact" data-testid="backup-restore-cancel"
-                            on:click=move |_| restore.set(None)>"Annuler"</button>
+                            on:click=move |_| restore.set(None)>{tr("Annuler")}</button>
                     </div>
                 }
             })}
@@ -108,27 +109,27 @@ pub fn BackupsCard(
                     (n, 0) => format!("{n} copie(s) d'original reprise(s)."),
                     (_, n) => format!("{n} copie(s) d'original manquante(s) ou modifi\u{e9}e(s) : l'ouverture les signalera."),
                 };
-                view! { <p class="chip ok" role="status" data-testid="backup-restored">"Projet restaur\u{e9} : "<span class="mono">{r.path}</span>". "{extra}" Ouvrez-le depuis Projets."</p> }
+                view! { <p class="chip ok" role="status" data-testid="backup-restored">{tr("Projet restaur\u{e9} : ")}<span class="mono">{r.path}</span>". "{extra}" Ouvrez-le depuis Projets."</p> }
             })}
             <div class="row" data-testid="archive-row">
                 <input type="text" class="mono grow" data-testid="archive-dest" spellcheck="false"
-                    placeholder="Archive .zip : vide = dossier archives/ du projet, ou chemin absolu d'un nouveau fichier .zip"
+                    placeholder=tr("Archive .zip : vide = dossier archives/ du projet, ou chemin absolu d'un nouveau fichier .zip")
                     prop:value=move || archive_dest.get()
                     on:input=move |ev| archive_dest.set(event_target_value(&ev)) />
                 <button type="button" class="btn" data-testid="archive-create"
                     disabled=move || !open.get() || busy.get()
                     title="Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s"
-                    on:click=move |_| { archived.set(None); on_archive.run(archive_dest.get_untracked()) }>"Archiver le projet"</button>
+                    on:click=move |_| { archived.set(None); on_archive.run(archive_dest.get_untracked()) }>{tr("Archiver le projet")}</button>
             </div>
             {move || archived.get().map(|a| view! {
                 <p class="chip ok" role="status" data-testid="archive-done">
                     "Archive v\u{e9}rifi\u{e9}e : "<span class="mono">{a.path}</span>" ("{a.files}" fichiers, "{size_label(a.bytes)}")."
                 </p>
             })}
-            {move || (open.get() && backups.with(Vec::is_empty)).then(|| view! { <p class="muted small" data-testid="backups-empty">"Aucune sauvegarde pour l'instant."</p> })}
+            {move || (open.get() && backups.with(Vec::is_empty)).then(|| view! { <p class="muted small" data-testid="backups-empty">{tr("Aucune sauvegarde pour l'instant.")}</p> })}
             {move || (!backups.with(Vec::is_empty)).then(|| view! {
                 <table class="table" data-testid="backups-table">
-                    <thead><tr><th>"Fichier"</th><th>"Taille"</th><th>"Version"</th><th>"V\u{e9}rification"</th><th></th></tr></thead>
+                    <thead><tr><th>{tr("Fichier")}</th><th>{tr("Taille")}</th><th>{tr("Version")}</th><th>{tr("V\u{e9}rification")}</th><th></th></tr></thead>
                     <tbody>{rows()}</tbody>
                 </table>
             })}

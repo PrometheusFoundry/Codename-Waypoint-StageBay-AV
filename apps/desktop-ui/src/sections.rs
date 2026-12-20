@@ -4,6 +4,7 @@
 
 use crate::components::*;
 use crate::format::{UnitMode, UnitView, format_length};
+use crate::i18n::tr;
 use crate::icons;
 use crate::takeoff::{BulkBar, GroupBy, RowEdit, TakeoffGrouping, TakeoffTable};
 use crate::workspace_state::TakeoffFilter;
@@ -12,7 +13,7 @@ use leptos::prelude::*;
 
 /// A "Concept" tag for panels that show a design, not working behaviour.
 fn concept_chip() -> impl IntoView {
-    view! { <span class="chip concept" title="Maquette : aucun comportement derri\u{e8}re">"Concept \u{b7} non construit"</span> }
+    view! { <span class="chip concept" title="Maquette : aucun comportement derri\u{e8}re">{tr("Concept \u{b7} non construit")}</span> }
 }
 
 /// Dashboard: the active project, the open drawing and the core's counts.
@@ -27,15 +28,15 @@ pub fn Dashboard(
     let has_summary = summary.is_some();
     view! {
         <div class="page" data-testid="section-dashboard">
-            <div class="page-head"><h2>"Tableau de bord"</h2></div>
+            <div class="page-head"><h2>{tr("Tableau de bord")}</h2></div>
             <div class="page-grid">
-                <section class="card" aria-label="Projet actif">
-                    <p class="eyebrow">"Projet actif"</p>
+                <section class="card" aria-label=tr("Projet actif")>
+                    <p class="eyebrow">{tr("Projet actif")}</p>
                     <dl class="facts">
-                        <dt>"Nom"</dt><dd class="mono" data-testid="dash-project">{project}</dd>
-                        <dt>"Dossier"</dt>
+                        <dt>{tr("Nom")}</dt><dd class="mono" data-testid="dash-project">{project}</dd>
+                        <dt>{tr("Dossier")}</dt>
                         <dd class="mono" data-testid="dash-path">{project_path.unwrap_or_else(|| "\u{2014} (en m\u{e9}moire)".into())}</dd>
-                        <dt>"Dessin ouvert"</dt>
+                        <dt>{tr("Dessin ouvert")}</dt>
                         <dd class="mono" data-testid="dash-drawing">{drawing.unwrap_or_else(|| "Aucun dessin ouvert".into())}</dd>
                     </dl>
                 </section>
@@ -44,7 +45,7 @@ pub fn Dashboard(
                 </section>
             </div>
             <KpiRibbon summary=summary units=units />
-            {(!has_summary).then(|| view! { <p class="muted">"Aucun total du moteur : aucun projet charg\u{e9}."</p> })}
+            {(!has_summary).then(|| view! { <p class="muted">{tr("Aucun total du moteur : aucun projet charg\u{e9}.")}</p> })}
         </div>
     }
 }
@@ -59,27 +60,27 @@ pub fn ProjectsSection(
 ) -> impl IntoView {
     view! {
         <div class="page" data-testid="section-projects">
-            <div class="page-head"><h2>"Projets"</h2></div>
+            <div class="page-head"><h2>{tr("Projets")}</h2></div>
             {if has_toolbar {
-                view! { <p class="muted" data-testid="projects-toolbar-note">"Nouveau, Ouvrir et Enregistrer la d\u{e9}mo : barre de commandes au-dessus de cette page."</p> }.into_any()
+                view! { <p class="muted" data-testid="projects-toolbar-note">{tr("Nouveau, Ouvrir et Enregistrer la d\u{e9}mo : barre de commandes au-dessus de cette page.")}</p> }.into_any()
             } else {
-                view! { <NotBuilt title="Magasin de projets" note="Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes." /> }.into_any()
+                view! { <NotBuilt title=tr("Magasin de projets") note="Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes." /> }.into_any()
             }}
-            <section class="concept-block" aria-label="Fiche projet">
-                <h3>"Fiche projet" {concept_chip()}</h3>
+            <section class="concept-block" aria-label=tr("Fiche projet")>
+                <h3>{tr("Fiche projet")} {concept_chip()}</h3>
                 <div class="concept-rows">
-                    <div class="concept-row"><span class="grow">"Client"</span><input class="field" disabled=true aria-label="Client" /></div>
-                    <div class="concept-row"><span class="grow">"\u{c9}v\u{e9}nement"</span><input class="field" disabled=true aria-label="\u{c9}v\u{e9}nement" /></div>
-                    <div class="concept-row"><span class="grow">"Salle / site"</span><input class="field" disabled=true aria-label="Salle ou site" /></div>
+                    <div class="concept-row"><span class="grow">{tr("Client")}</span><input class="field" disabled=true aria-label=tr("Client") /></div>
+                    <div class="concept-row"><span class="grow">{tr("\u{c9}v\u{e9}nement")}</span><input class="field" disabled=true aria-label="\u{c9}v\u{e9}nement" /></div>
+                    <div class="concept-row"><span class="grow">{tr("Salle / site")}</span><input class="field" disabled=true aria-label=tr("Salle ou site") /></div>
                 </div>
             </section>
-            <section class="concept-block" aria-label="Pull sheets" data-testid="pull-sheets">
-                <h3>"Pull sheets" {concept_chip()}</h3>
-                <p class="muted small">"Importer une liste de pr\u{e9}paration, la rapprocher des c\u{e2}bles calcul\u{e9}s et traiter les conflits. Les listes historiques ne servent que de comparaison : elles ne modifient jamais une longueur."</p>
+            <section class="concept-block" aria-label=tr("Pull sheets") data-testid="pull-sheets">
+                <h3>{tr("Pull sheets")} {concept_chip()}</h3>
+                <p class="muted small">{tr("Importer une liste de pr\u{e9}paration, la rapprocher des c\u{e2}bles calcul\u{e9}s et traiter les conflits. Les listes historiques ne servent que de comparaison : elles ne modifient jamais une longueur.")}</p>
                 <div class="concept-rows">
-                    <div class="concept-row"><span class="grow">"Importer"</span><button type="button" class="btn" disabled=true title="Pas encore construit">"Importer\u{2026}"</button></div>
-                    <div class="concept-row"><span class="grow">"Rapprocher"</span><button type="button" class="btn" disabled=true title="Pas encore construit">"Rapprocher"</button></div>
-                    <div class="concept-row"><span class="grow">"Conflits"</span><span class="muted small">"\u{2014}"</span></div>
+                    <div class="concept-row"><span class="grow">{tr("Importer")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Importer\u{2026}")}</button></div>
+                    <div class="concept-row"><span class="grow">{tr("Rapprocher")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Rapprocher")}</button></div>
+                    <div class="concept-row"><span class="grow">{tr("Conflits")}</span><span class="muted small">"\u{2014}"</span></div>
                 </div>
             </section>
         </div>
@@ -145,8 +146,8 @@ pub fn TakeoffSection(
             .collect_view();
         view! {
             <label class="bulk-field">
-                <span>"Grouper par"</span>
-                <select data-testid="tk-group-by" aria-label="Grouper le takeoff par"
+                <span>{tr("Grouper par")}</span>
+                <select data-testid="tk-group-by" aria-label=tr("Grouper le takeoff par")
                     prop:value=move || g.by.get().attr()
                     on:change=move |ev| g.by.set(GroupBy::from_attr(&event_target_value(&ev)))>
                     {options}
@@ -162,7 +163,7 @@ pub fn TakeoffSection(
     };
     view! {
         <div class="page" data-testid="section-takeoff">
-            <div class="page-head"><h2>"Takeoff"</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
+            <div class="page-head"><h2>{tr("Takeoff")}</h2><span class="muted">{format!("{n} c\u{e2}ble(s)")}</span></div>
             {project.map(|ctl| view! { <ReconciliationPanel findings=ctl.reconciliation ids=ids on_select=on_select /> })}
             <div class="tk-tools">
                 <label class="search">
@@ -172,13 +173,13 @@ pub fn TakeoffSection(
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>
-                <div class="seg-control" role="group" aria-label="Filtre" data-testid="tk-filter">
+                <div class="seg-control" role="group" aria-label=tr("Filtre") data-testid="tk-filter">
                     {filter_button(TakeoffFilter::All, "Tous")}
                     {filter_button(TakeoffFilter::Resolved, "R\u{e9}solus")}
                     {filter_button(TakeoffFilter::Unresolved, "Non r\u{e9}solus")}
                 </div>
                 {group_select}
-                <span class="muted small">"Cliquez un c\u{e2}ble pour l'ouvrir sur le plan."</span>
+                <span class="muted small">{tr("Cliquez un c\u{e2}ble pour l'ouvrir sur le plan.")}</span>
             </div>
             {bulk}
             <div class="table-page" data-testid="takeoff-full">
@@ -235,7 +236,7 @@ pub fn ReconciliationPanel(
     let body = move || {
         let all = findings.get();
         if all.is_empty() {
-            return view! { <p class="chip ok" data-testid="recon-clean">"Feuille et parcours concordent : rien \u{e0} signaler"</p> }.into_any();
+            return view! { <p class="chip ok" data-testid="recon-clean">{tr("Feuille et parcours concordent : rien \u{e0} signaler")}</p> }.into_any();
         }
         RECON_ORDER
             .iter()
@@ -268,10 +269,10 @@ pub fn ReconciliationPanel(
     };
     let count = move || findings.with(Vec::len);
     view! {
-        <section class="card recon" data-testid="recon" aria-label="Rapprochement feuille de tirage">
+        <section class="card recon" data-testid="recon" aria-label=tr("Rapprochement feuille de tirage")>
             <h3>{icons::alert_triangle()}"Rapprochement feuille de tirage"
                 <span class="chip mini" data-testid="recon-count">{count}</span></h3>
-            <p class="muted small">"Compare la feuille appliqu\u{e9}e aux parcours. Rien n'est modifi\u{e9} automatiquement."</p>
+            <p class="muted small">{tr("Compare la feuille appliqu\u{e9}e aux parcours. Rien n'est modifi\u{e9} automatiquement.")}</p>
             {body}
         </section>
     }
@@ -310,39 +311,39 @@ pub fn ReportsSection(
                     <td class="mono">{e.route_id.clone()}</td>
                     <td>{e.label.clone()}</td>
                     <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
-                    <td>{if ok { view! { <span class="chip ok">"R\u{e9}solu"</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
+                    <td>{if ok { view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
                 </tr>
             }
         })
         .collect_view();
     view! {
         <div class="page" data-testid="section-reports">
-            <div class="page-head"><h2>"Rapports"</h2>{project.is_none().then(concept_chip)}</div>
+            <div class="page-head"><h2>{tr("Rapports")}</h2>{project.is_none().then(concept_chip)}</div>
             {match project {
                 Some(ctl) => view! {
                     <ExportCard ctl=ctl />
                     <crate::pull_ui::PullListCard ctl=ctl units=units />
                 }.into_any(),
                 None => view! {
-                    <section class="concept-block" aria-label="Colonnes export">
-                        <h3>"Colonnes de l'export"</h3>
+                    <section class="concept-block" aria-label=tr("Colonnes export")>
+                        <h3>{tr("Colonnes de l'export")}</h3>
                         <div class="check-list">{columns}</div>
                     </section>
-                    <section class="concept-block" aria-label="Formats">
-                        <h3>"Formats"</h3>
+                    <section class="concept-block" aria-label=tr("Formats")>
+                        <h3>{tr("Formats")}</h3>
                         <div class="plan-bar">
-                            <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"CSV"</button>
-                            <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"XLSX"</button>
-                            <button type="button" class="btn" disabled=true title="Pas encore construit (M5)">"PDF"</button>
+                            <button type="button" class="btn" disabled=true title=tr("Pas encore construit (M5)")>{tr("CSV")}</button>
+                            <button type="button" class="btn" disabled=true title=tr("Pas encore construit (M5)")>{tr("XLSX")}</button>
+                            <button type="button" class="btn" disabled=true title=tr("Pas encore construit (M5)")>{tr("PDF")}</button>
                         </div>
                     </section>
                 }.into_any(),
             }}
             <section class="card" aria-label="Aper\u{e7}u">
-                <p class="eyebrow">"Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff"</p>
+                <p class="eyebrow">{tr("Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff")}</p>
                 <div class="table-page">
                     <table class="table" data-testid="report-preview">
-                        <thead><tr><th>"C\u{e2}ble"</th><th>"Libell\u{e9}"</th><th class="num">"Requis"</th><th>"Statut"</th></tr></thead>
+                        <thead><tr><th>{tr("C\u{e2}ble")}</th><th>{tr("Libell\u{e9}")}</th><th class="num">{tr("Requis")}</th><th>{tr("Statut")}</th></tr></thead>
                         <tbody>{rows}</tbody>
                     </table>
                 </div>
@@ -399,10 +400,10 @@ pub fn SettingsSection(
     };
     view! {
         <div class="page" data-testid="section-settings">
-            <div class="page-head"><h2>"R\u{e9}glages"</h2></div>
+            <div class="page-head"><h2>{tr("R\u{e9}glages")}</h2></div>
             <section class="card" aria-label="Unit\u{e9}s">
                 <h3>{icons::sliders()}"Unit\u{e9}s d'affichage"</h3>
-                <p class="muted small">"Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur."</p>
+                <p class="muted small">{tr("Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur.")}</p>
                 <UnitControl units=units />
             </section>
             <crate::language_ui::LanguageCard />
@@ -415,7 +416,7 @@ pub fn SettingsSection(
             {project.map(|ctl| view! { <crate::backups_ui::BackupsSection open=ctl.open /> })}
             {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
             <section class="concept-block" aria-label="Param\u{e8}tres du moteur">
-                <h3>"Param\u{e8}tres du moteur" {concept_chip()}</h3>
+                <h3>{tr("Param\u{e8}tres du moteur")} {concept_chip()}</h3>
                 <div class="concept-rows">
                     {project.is_none().then(|| concept_row("Mou de tirage (% min / max)", "d\u{e9}cid\u{e9}, moteur \u{e0} venir"))}
                     {concept_row("Longueurs de touret (stock)", if project.is_some() { "inventaire ci-dessus, enregistr\u{e9} dans le projet" } else { "inventaire ci-dessus, en m\u{e9}moire" })}
@@ -439,7 +440,7 @@ pub fn UnitControl(units: RwSignal<UnitMode>) -> impl IntoView {
     };
     view! {
         <div class="seg-control" role="group" aria-label="Unit\u{e9}s">
-            <span class="eyebrow">"Unit\u{e9}"</span>
+            <span class="eyebrow">{tr("Unit\u{e9}")}</span>
             {UnitMode::VIEWS.map(button).collect_view()}
         </div>
     }
