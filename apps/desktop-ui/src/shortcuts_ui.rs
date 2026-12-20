@@ -3,6 +3,7 @@
 //! key; a refused key says why; a key used elsewhere offers "Remplacer".
 //! Each change is saved on this computer at once.
 
+use crate::i18n::tr;
 use crate::keymap::{Action, BindError, Chord, Keymap};
 use crate::workspace_state::Workspace;
 use leptos::prelude::*;
@@ -156,10 +157,10 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                     </button>
                     <button type="button" class="btn compact" data-testid="sc-clear"
                         disabled=move || a == Action::Palette || ws.keymap.with(|km| km.chords(a).is_empty())
-                        on:click=move |_| apply(&|km| km.clear(a))>"Aucun"</button>
+                        on:click=move |_| apply(&|km| km.clear(a))>{tr("Aucun")}</button>
                     <button type="button" class="btn compact" data-testid="sc-reset"
                         disabled=is_default
-                        on:click=move |_| apply(&|km| km.reset(a))>"Par d\u{e9}faut"</button>
+                        on:click=move |_| apply(&|km| km.reset(a))>{tr("Par d\u{e9}faut")}</button>
                 </td>
             </tr>
         }
@@ -174,8 +175,8 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
         })
     };
     view! {
-        <section class="card" aria-label="Raccourcis clavier" data-testid="shortcuts-card">
-            <h3>"Raccourcis clavier"</h3>
+        <section class="card" aria-label=tr("Raccourcis clavier") data-testid="shortcuts-card">
+            <h3>{tr("Raccourcis clavier")}</h3>
             <p class="muted small">
                 "Enregistr\u{e9}s sur cet ordinateur (pr\u{e9}f\u{e9}rence de l'op\u{e9}rateur, pas du projet). Les touches Plan agissent sur le plan ; les autres partout. \u{c9}chap, Entr\u{e9}e, Tab, Retour arri\u{e8}re, les fl\u{e8}ches, Espace et Ctrl+A/C/V/X/Z/Y gardent leur r\u{f4}le."
             </p>
@@ -185,9 +186,9 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                     <div class="chip warn sc-pending" role="alert" data-testid="sc-conflict">
                         <span class="grow">{p.message}</span>
                         <button type="button" class="btn small" data-testid="sc-replace"
-                            on:click=move |_| { let c = c.clone(); apply(&move |km| km.bind_replacing(a, c.clone())) }>"Remplacer"</button>
+                            on:click=move |_| { let c = c.clone(); apply(&move |km| km.bind_replacing(a, c.clone())) }>{tr("Remplacer")}</button>
                         <button type="button" class="btn small ghost" data-testid="sc-cancel"
-                            on:click=move |_| pending.set(None)>"Annuler"</button>
+                            on:click=move |_| pending.set(None)>{tr("Annuler")}</button>
                     </div>
                 }
             })}
@@ -201,7 +202,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                 })
             }}
             <table class="table sc-table">
-                <thead><tr><th>"Groupe"</th><th>"Action"</th><th>"Touches"</th><th></th></tr></thead>
+                <thead><tr><th>{tr("Groupe")}</th><th>{tr("Action")}</th><th>{tr("Touches")}</th><th></th></tr></thead>
                 <tbody>{rows}</tbody>
             </table>
             <div class="sc-foot">
@@ -210,7 +211,7 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
                 </span>
                 <button type="button" class="btn small ghost" data-testid="sc-reset-all"
                     disabled=move || changed() == 0
-                    on:click=move |_| apply(&|km| { *km = Keymap::default_for(km.is_mac()); Ok(()) })>"Tout r\u{e9}initialiser"</button>
+                    on:click=move |_| apply(&|km| { *km = Keymap::default_for(km.is_mac()); Ok(()) })>{tr("Tout r\u{e9}initialiser")}</button>
             </div>
         </section>
     }

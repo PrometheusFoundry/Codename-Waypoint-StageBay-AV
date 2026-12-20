@@ -4,6 +4,7 @@
 //! this view adds nothing up.
 
 use crate::format::{UnitMode, format_length};
+use crate::i18n::tr;
 use crate::icons;
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{PullListDto, PullOutsideDto};
@@ -81,7 +82,7 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
                         <td>{if short {
                             view! { <span class="chip warn" data-testid="pull-short">{format!("Manque {}", l.shortfall)}</span> }.into_any()
                         } else {
-                            view! { <span class="chip ok">"OK"</span> }.into_any()
+                            view! { <span class="chip ok">{tr("OK")}</span> }.into_any()
                         }}</td>
                         <td class="pull-products">{products}</td>
                     </tr>
@@ -93,9 +94,9 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
         let o = list.get().outside;
         (!o.is_empty()).then(|| {
             view! {
-                <p class="eyebrow">"Hors inventaire"</p>
+                <p class="eyebrow">{tr("Hors inventaire")}</p>
                 <table class="table" data-testid="pull-outside">
-                    <thead><tr><th>"Catalogue"</th><th class="num">"Longueur"</th><th class="num">"Requis"</th><th colspan="3">"Raison"</th></tr></thead>
+                    <thead><tr><th>{tr("Catalogue")}</th><th class="num">{tr("Longueur")}</th><th class="num">{tr("Requis")}</th><th colspan="3">{tr("Raison")}</th></tr></thead>
                     <tbody>{o.into_iter().map(|x| outside_row(x, units)).collect_view()}</tbody>
                 </table>
             }
@@ -106,7 +107,7 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
         ctl.pull_export.get().map(|r| match r {
             Ok(r) => view! {
                 <div class="export-result" data-testid="pull-export-result">
-                    <p class="chip ok">"Liste de sortie \u{e9}crite"</p>
+                    <p class="chip ok">{tr("Liste de sortie \u{e9}crite")}</p>
                     <p class="mono small">{r.path}</p>
                 </div>
             }
@@ -118,9 +119,9 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
         })
     };
     view! {
-        <section class="card" aria-label="Liste de sortie" data-testid="pull-list">
+        <section class="card" aria-label=tr("Liste de sortie") data-testid="pull-list">
             <h3>{icons::download()}"Liste de sortie"</h3>
-            <p class="muted small">"Les c\u{e2}bles \u{e0} sortir de l'entrep\u{f4}t pour ce takeoff, par produit de l'inventaire. Chaque morceau d'un c\u{e2}ble joint compte. \u{ab} Poss\u{e9}d\u{e9} \u{bb} vient de l'export d'inventaire ; rien n'est r\u{e9}serv\u{e9}."</p>
+            <p class="muted small">{tr("Les c\u{e2}bles \u{e0} sortir de l'entrep\u{f4}t pour ce takeoff, par produit de l'inventaire. Chaque morceau d'un c\u{e2}ble joint compte. \u{ab} Poss\u{e9}d\u{e9} \u{bb} vient de l'export d'inventaire ; rien n'est r\u{e9}serv\u{e9}.")}</p>
             <div class="plan-bar" data-testid="pull-summary">
                 {move || {
                     let (inv, pieces, lines, short, unresolved) = summary();
@@ -133,12 +134,12 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
                 }}
             </div>
             {move || if empty() {
-                view! { <p class="muted small" data-testid="pull-empty">"Aucun c\u{e2}ble r\u{e9}solu : assignez un type de c\u{e2}ble aux parcours trac\u{e9}s."</p> }.into_any()
+                view! { <p class="muted small" data-testid="pull-empty">{tr("Aucun c\u{e2}ble r\u{e9}solu : assignez un type de c\u{e2}ble aux parcours trac\u{e9}s.")}</p> }.into_any()
             } else {
                 view! {
                     <div class="table-page">
                         <table class="table" data-testid="pull-table">
-                            <thead><tr><th>"Famille"</th><th class="num">"Longueur"</th><th class="num">"Requis"</th><th class="num">"Poss\u{e9}d\u{e9}"</th><th>"Statut"</th><th>"Produits"</th></tr></thead>
+                            <thead><tr><th>{tr("Famille")}</th><th class="num">{tr("Longueur")}</th><th class="num">{tr("Requis")}</th><th class="num">{tr("Poss\u{e9}d\u{e9}")}</th><th>{tr("Statut")}</th><th>{tr("Produits")}</th></tr></thead>
                             <tbody>{rows}</tbody>
                         </table>
                     </div>
@@ -148,7 +149,7 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
             <div class="plan-bar">
                 <button type="button" class="btn" data-testid="pull-export-csv"
                     disabled=move || ctl.busy.get() || empty()
-                    on:click=move |_| ctl.on_export_pull.run(())>"Exporter la liste (CSV)"</button>
+                    on:click=move |_| ctl.on_export_pull.run(())>{tr("Exporter la liste (CSV)")}</button>
             </div>
             {result}
         </section>
