@@ -957,3 +957,23 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .wsbar button[aria-current="page"] .icon { color: var(--accent-2); }
 @media (max-width: 1000px) { .wsbar button { min-width: 0; flex: 1; padding: 0 var(--s1); letter-spacing: 0.04em; } }
 .statusbar { background: var(--bg-0); border-top: 1px solid var(--line); }
+
+/* ===================================================================
+   Cable Path panes 2026-12-20: the drawing workspace is a set of rounded
+   panes (plan, details, takeoff, export) on a darker ground, each with a
+   compact title bar. Deleting this block restores the flat layout.
+   =================================================================== */
+.ws { gap: 6px; padding: 6px; background: var(--bg-0); grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 44px minmax(0, 1fr) auto; }
+.ribbon, .ws-centre, .context, .takeoff, .export-card {
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg-1); overflow: hidden;
+}
+.ribbon { border-bottom: 1px solid var(--line); }
+.ws-centre { padding: 0; }
+.pane-head, .ctx-head {
+  flex: none; display: flex; align-items: center; gap: var(--s2); height: 30px; padding: 0 var(--s3);
+  background: var(--bg-2); border-bottom: 1px solid var(--line);
+}
+.pane-head h2, .ctx-head h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+.pane-head .muted { margin-left: auto; font-size: 11px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-body { padding: var(--s2); gap: var(--s2); }
+.plan-view { border-radius: 0; }

@@ -756,8 +756,13 @@ pub fn AppView(
         </div>
     }
     .into_any();
+    let centre_drawing = drawing.clone().unwrap_or_else(|| "Aucun dessin".into());
     let centre = view! {
         <div class="ws-centre">
+            <div class="pane-head" data-testid="plan-pane-head">
+                <h2>"Vue du plan"</h2>
+                <span class="mono muted">{centre_drawing}</span>
+            </div>
             <div class="plan">
                 {match plan {
                     Some(p) => p,
