@@ -34,7 +34,11 @@ pub fn warnings_text(issues: &[ValidationIssueDto]) -> String {
     let w = counts(issues).1;
     match accepted_count(issues) {
         0 => format!("{w} {}", tr("avertissement(s)")),
-        a => format!("{w} {} {a} {}", tr("avertissement(s) dont"), tr("accept\u{e9}(s)")),
+        a => format!(
+            "{w} {} {a} {}",
+            tr("avertissement(s) dont"),
+            tr("accept\u{e9}(s)")
+        ),
     }
 }
 
@@ -287,7 +291,11 @@ pub fn ValidationSection(
     let summary = move || {
         let (e, _, i) = issues.with(|v| counts(v));
         let w = issues.with(|v| warnings_text(v));
-        format!("{e} {} \u{b7} {w} \u{b7} {i} {}", tr("erreur(s)"), tr("info(s)"))
+        format!(
+            "{e} {} \u{b7} {w} \u{b7} {i} {}",
+            tr("erreur(s)"),
+            tr("info(s)")
+        )
     };
     let filter_button = move |f: SeverityFilter, text: &'static str| {
         view! {

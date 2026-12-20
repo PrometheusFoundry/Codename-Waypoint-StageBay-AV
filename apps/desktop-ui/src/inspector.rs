@@ -9,7 +9,7 @@ use leptos::prelude::*;
 fn value(id: &'static str, um: Option<i64>, units: UnitMode) -> impl IntoView {
     match um {
         None => {
-            view! { <strong data-testid=id class="unresolved">{UNRESOLVED}</strong> }.into_any()
+            view! { <strong data-testid=id class="unresolved">{unresolved()}</strong> }.into_any()
         }
         Some(v) => view! { <strong data-testid=id class="mono">{format_length(v, units)}</strong> }
             .into_any(),
@@ -67,7 +67,7 @@ pub fn Breakdown(
                 <li class="term unresolved-row" data-testid="unresolved-segment">
                     <span class="term-label">{format!("segment {}", u.segment_id)}<br /><span class="muted">{u.reason.clone()}</span></span>
                     <span class="muted mono src">{format!("{} \u{b7} {}", u.segment_id, u.source)}</span>
-                    <strong class="unresolved">{UNRESOLVED}</strong>
+                    <strong class="unresolved">{unresolved()}</strong>
                 </li>
             }
         })
@@ -89,7 +89,7 @@ pub fn Breakdown(
             .into_any()
         }
         None => {
-            view! { <strong data-testid="selected-stock" class="unresolved">{UNRESOLVED}</strong> }
+            view! { <strong data-testid="selected-stock" class="unresolved">{unresolved()}</strong> }
                 .into_any()
         }
     };
@@ -122,7 +122,7 @@ pub fn Breakdown(
         }
     });
     let marker = not_resolved.then(|| {
-        view! { <p class="unresolved not-resolved" data-testid="not-resolved">{UNRESOLVED}</p> }
+        view! { <p class="unresolved not-resolved" data-testid="not-resolved">{unresolved()}</p> }
     });
     view! {
         <section aria-label="Formule" class="formula">
@@ -323,7 +323,7 @@ pub fn RouteStrip(result: CalculationResultDto) -> impl IntoView {
             view! {
                 <div class="strip-part gap" title=u.reason.clone()>
                     <span class="mono">{format!("segment {}", u.segment_id)}</span>
-                    <span class="small">{UNRESOLVED}</span>
+                    <span class="small">{unresolved()}</span>
                 </div>
             }
         })

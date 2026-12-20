@@ -310,7 +310,7 @@ pub fn ReportsSection(
                 <tr>
                     <td class="mono">{e.route_id.clone()}</td>
                     <td>{e.label.clone()}</td>
-                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => UNRESOLVED.to_string() }}</td>
+                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => unresolved().to_string() }}</td>
                     <td>{if ok { view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
                 </tr>
             }

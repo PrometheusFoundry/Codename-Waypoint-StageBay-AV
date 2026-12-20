@@ -548,14 +548,14 @@ fn takeoff_row(
     let len = move |um: Option<i64>| match (state, ok, um) {
         (Some(s), _, _) => s.to_string(),
         (None, true, Some(v)) => format_length(v, units.get()),
-        _ => UNRESOLVED.to_string(),
+        _ => unresolved().to_string(),
     };
     // The measured path shows once the geometry is measured, even while
     // the total is unresolved (no cable type yet).
     let measured_len = move |um: Option<i64>| match (state, um) {
         (Some(s), _) => s.to_string(),
         (None, Some(v)) => format_length(v, units.get()),
-        _ => UNRESOLVED.to_string(),
+        _ => unresolved().to_string(),
     };
     let measured_class = match (state, measured) {
         (Some(_), _) => "mono num muted",
