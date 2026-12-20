@@ -11,6 +11,7 @@ pub mod findings;
 pub mod format;
 pub mod i18n;
 pub mod i18n_en;
+pub mod i18n_msg;
 pub mod icons;
 pub mod inspector;
 pub mod inventory;
