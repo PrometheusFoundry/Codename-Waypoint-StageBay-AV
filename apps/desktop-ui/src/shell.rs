@@ -113,7 +113,7 @@ fn tab_label(s: Section) -> &'static str {
 }
 
 /// Bottom bar label of a workspace.
-fn space_label(s: Space) -> &'static str {
+pub fn space_label(s: Space) -> &'static str {
     match s {
         Space::Project => tr("Projet"),
         Space::SystemDesign => tr("Conception"),
@@ -198,6 +198,7 @@ fn top_bar(
                 }
             })}
             <span class="chip warn" title=tr("Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5")>{tr("Brouillon \u{b7} non fig\u{e9}")}</span>
+            <crate::menu_ui::IntegrationChips />
             <button type="button" class="chip gear" data-testid="open-settings" aria-label=tr("R\u{e9}glages") title=tr("R\u{e9}glages")
                 aria-current=move || (section.get() == Section::Settings).then_some("page")
                 on:click=move |_| section.set(Section::Settings)>{icons::sliders()}</button>
@@ -965,6 +966,7 @@ pub fn AppView(
             class:live=move || section.get() == Section::Live
             data-text=move || crate::typography::signal().get().code()
             style=move || format!("--sb-w:{:.0}px", ws.sidebar_width.get())>
+            <crate::menu_ui::MenuBar ws=ws section=section />
             {side}
             {top}
             {main}

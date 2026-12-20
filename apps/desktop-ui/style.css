@@ -1074,3 +1074,18 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 .tk-tabs button:hover { color: var(--text); }
 .tk-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .tk-empty { padding: var(--s3); }
+
+/* Application menu bar (a row above the sidebar and header) and the header's integration chips. */
+.cc { grid-template-rows: 26px 44px minmax(0, 1fr) 52px 24px; grid-template-areas: "menu menu" "side top" "side main" "wsbar wsbar" "status status"; }
+.menubar { grid-area: menu; position: relative; z-index: calc(var(--z-tip) + 1); display: flex; align-items: stretch; gap: 0; padding: 0 var(--s2); background: var(--bg-0); border-bottom: 1px solid var(--line); font-size: var(--fs-menu, 12px); }
+.menu { position: relative; display: flex; }
+.menu-title { min-height: 0; padding: 0 var(--s3); background: transparent; border: 0; border-radius: 0; color: var(--text-2); font-size: inherit; transition: none; }
+.menu-title:hover, .menu-title[aria-expanded="true"] { background: var(--bg-2); color: var(--text); }
+.menu-drop { position: absolute; top: 100%; left: 0; z-index: 2; min-width: 14rem; padding: 4px; display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r1); box-shadow: 0 6px 16px rgb(0 0 0 / 0.45); }
+.menu-item { display: block; width: 100%; min-height: 0; height: 26px; padding: 0 var(--s3); text-align: left; background: transparent; border: 0; border-radius: var(--r1); color: var(--text); font-size: inherit; transition: none; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--accent-fill); }
+.menu-backdrop { position: fixed; inset: 0; z-index: 0; }
+.menu > * { position: relative; z-index: 1; }
+.menu .menu-drop { z-index: 2; }
+.integrations { display: inline-flex; gap: var(--s1); flex: none; }
+@media (max-width: 1500px) { .integrations { display: none; } }
