@@ -443,8 +443,13 @@ fn old_projects_migrate_without_touching_existing_data() {
     for n in names {
         conn.execute_batch(&format!("DROP TABLE {n};")).unwrap();
     }
-    conn.execute_batch("DELETE FROM schema_migrations WHERE version >= 18;")
-        .unwrap();
+    conn.execute_batch(
+        "DROP TABLE workspace_drawings;
+         ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
+         ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
+         DELETE FROM schema_migrations WHERE version >= 18;",
+    )
+    .unwrap();
     drop(conn);
     let s = ProjectStore::open(&dir).unwrap();
     assert_eq!(s.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
