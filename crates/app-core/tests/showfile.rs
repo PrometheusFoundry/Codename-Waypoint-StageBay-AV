@@ -153,3 +153,92 @@ fn refusals_are_french_and_change_nothing() {
     assert!(e.to_string().contains("département inconnu"), "{e}");
     assert_eq!(w.showfile_state().unwrap().records.len(), 1);
 }
+
+fn grant(person: &str, role: &str, scope: &str, dept: Option<&str>) -> GrantDto {
+    GrantDto {
+        person: person.into(),
+        role: role.into(),
+        effect: "allow".into(),
+        scope: scope.into(),
+        dept: dept.map(String::from),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn permissions_are_enforced_in_the_app_with_french_messages_and_stay_open_until_configured() {
+    let (_d, mut w) = open();
+    w.sf_create_master(&info(), "dee").unwrap();
+    w.sf_seed_templates(&["audio".into(), "video".into()], "dee")
+        .unwrap();
+    // open show: anyone may write
+    w.sf_put_record(
+        &rec("amp-1", "equipment", Some("dept-audio"), None),
+        "anyone",
+    )
+    .unwrap();
+
+    let p = w
+        .sf_add_grant(&grant("dee", "technical_director", "show", None), "dee")
+        .unwrap();
+    assert!(!p.open && !p.cryptographic);
+    w.sf_add_grant(
+        &grant("amy", "department_head", "department", Some("dept-audio")),
+        "dee",
+    )
+    .unwrap();
+    w.sf_add_grant(&grant("vic", "viewer", "show", None), "dee")
+        .unwrap();
+
+    // amy writes in her department, not in video, and cannot configure
+    w.sf_put_record(&rec("amp-2", "equipment", Some("dept-audio"), None), "amy")
+        .unwrap();
+    let e = w
+        .sf_put_record(&rec("wall-1", "led_wall", Some("dept-video"), None), "amy")
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("amy ne peut pas modifier ceci"), "{e}");
+    assert!(e.contains("par l'application seulement"), "{e}");
+    assert!(
+        w.sf_add_department(&DepartmentDto::default(), "amy")
+            .is_err()
+    );
+    assert!(
+        w.sf_add_grant(&grant("amy", "technical_director", "show", None), "amy")
+            .is_err()
+    );
+    // she cannot move a record into another department either
+    assert!(
+        w.sf_put_record(
+            &rec("amp-2", "equipment", Some("dept-video"), Some(1)),
+            "amy"
+        )
+        .is_err()
+    );
+    // a viewer reads but cannot write or delete
+    assert!(
+        w.sf_put_record(&rec("amp-3", "equipment", Some("dept-audio"), None), "vic")
+            .is_err()
+    );
+    assert!(w.sf_delete_record("amp-1", 1, "vic", "").is_err());
+    // reads are filtered per person
+    assert_eq!(w.showfile_state_for("vic").unwrap().records.len(), 2);
+    assert_eq!(w.showfile_state_for("amy").unwrap().records.len(), 2);
+    assert_eq!(w.showfile_state_for("stranger").unwrap().records.len(), 0);
+    // the director revokes; the revoked grant stays visible
+    let vid = w
+        .sf_permissions()
+        .unwrap()
+        .grants
+        .iter()
+        .find(|g| g.person == "vic")
+        .unwrap()
+        .id;
+    let p = w.sf_revoke_grant(vid, "dee").unwrap();
+    assert!(
+        p.grants
+            .iter()
+            .any(|g| g.id == vid && g.revoked_by.as_deref() == Some("dee"))
+    );
+    assert_eq!(w.showfile_state_for("vic").unwrap().records.len(), 0);
+}

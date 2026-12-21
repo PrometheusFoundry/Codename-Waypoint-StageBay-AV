@@ -842,6 +842,45 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         VALUES (1, (SELECT COALESCE(MAX(rowid), 0) FROM sf_record_revision));
     ",
     ),
+    (
+        25,
+        "show file permissions: scoped role grants, revoked once, never deleted (ADR-0010 phase 8)",
+        "
+    CREATE TABLE sf_grant (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        person       TEXT NOT NULL CHECK (length(trim(person)) > 0),
+        role         TEXT NOT NULL CHECK (role IN ('technical_director','department_head','department_member','production_manager','viewer')),
+        effect       TEXT NOT NULL CHECK (effect IN ('allow','deny')),
+        scope        TEXT NOT NULL CHECK (scope IN ('show','department','module','record')),
+        scope_dept   TEXT,
+        scope_kind   TEXT,
+        scope_record TEXT,
+        created_by   TEXT NOT NULL CHECK (length(trim(created_by)) > 0),
+        created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        revoked_by   TEXT,
+        revoked_at   TEXT,
+        CHECK (
+            (scope = 'show'       AND scope_dept IS NULL     AND scope_kind IS NULL     AND scope_record IS NULL) OR
+            (scope = 'department' AND scope_dept IS NOT NULL AND scope_kind IS NULL     AND scope_record IS NULL) OR
+            (scope = 'module'     AND scope_dept IS NOT NULL AND scope_kind IS NOT NULL AND scope_record IS NULL) OR
+            (scope = 'record'     AND scope_dept IS NULL     AND scope_kind IS NULL     AND scope_record IS NOT NULL)
+        ),
+        CHECK ((revoked_at IS NULL) = (revoked_by IS NULL))
+    ) STRICT;
+    CREATE INDEX sf_grant_person ON sf_grant(person);
+    CREATE TRIGGER sf_grant_revoke_once BEFORE UPDATE ON sf_grant
+        WHEN OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL
+             OR NEW.person <> OLD.person OR NEW.role <> OLD.role OR NEW.effect <> OLD.effect
+             OR NEW.scope <> OLD.scope OR NEW.created_by <> OLD.created_by
+             OR NEW.created_at <> OLD.created_at
+             OR IFNULL(NEW.scope_dept,'') <> IFNULL(OLD.scope_dept,'')
+             OR IFNULL(NEW.scope_kind,'') <> IFNULL(OLD.scope_kind,'')
+             OR IFNULL(NEW.scope_record,'') <> IFNULL(OLD.scope_record,'')
+        BEGIN SELECT RAISE(ABORT, 'a grant is revoked once, and nothing else changes'); END;
+    CREATE TRIGGER sf_grant_no_delete BEFORE DELETE ON sf_grant
+        BEGIN SELECT RAISE(ABORT, 'grants are kept'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -956,6 +995,7 @@ mod drawings;
 mod ledwall;
 mod measurement;
 mod package_file;
+mod permissions;
 mod reports;
 mod show;
 mod showfile;
@@ -974,6 +1014,7 @@ pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use drawings::{Clash, OverlayItem};
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
+pub use permissions::GrantRecord;
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,

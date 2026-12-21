@@ -11,6 +11,7 @@ use std::fmt;
 pub mod deps;
 pub mod drawing;
 pub mod package;
+pub mod perm;
 pub mod report;
 
 pub const MAX_ID_LEN: usize = 64;
@@ -62,6 +63,10 @@ pub enum WriteError {
     UnknownTemplate(String),
     /// New records cannot be owned by an archived department.
     DepartmentArchived(String),
+    /// The person's grants do not allow this (ADR-0010 phase 8): who, what, why.
+    NotPermitted(String, &'static str, &'static str),
+    /// A grant is malformed or would leave nobody able to manage the show.
+    BadGrant(String),
 }
 
 impl fmt::Display for WriteError {
@@ -92,6 +97,8 @@ impl fmt::Display for WriteError {
             DuplicateModule(m) => write!(f, "module {m:?} listed twice"),
             UnknownTemplate(k) => write!(f, "no department template {k:?}"),
             DepartmentArchived(d) => write!(f, "department {d:?} is archived"),
+            NotPermitted(who, what, why) => write!(f, "{who:?} may not {what}: {why}"),
+            BadGrant(m) => write!(f, "invalid grant: {m}"),
         }
     }
 }
