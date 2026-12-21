@@ -242,3 +242,110 @@ fn permissions_are_enforced_in_the_app_with_french_messages_and_stay_open_until_
     );
     assert_eq!(w.showfile_state_for("vic").unwrap().records.len(), 0);
 }
+
+#[test]
+fn a_record_write_raises_notices_and_the_inbox_acknowledges_with_permissions() {
+    let (_d, mut w) = open();
+    w.sf_create_master(&info(), "dee").unwrap();
+    let keys: Vec<String> = ["audio", "video", "lighting", "power", "staging_rigging"]
+        .map(String::from)
+        .into();
+    w.sf_seed_templates(&keys, "dee").unwrap();
+    w.sf_add_grant(&grant("dee", "technical_director", "show", None), "dee")
+        .unwrap();
+    w.sf_add_grant(
+        &grant("vera", "department_head", "department", Some("dept-video")),
+        "dee",
+    )
+    .unwrap();
+    w.sf_add_grant(
+        &grant("alan", "department_head", "department", Some("dept-audio")),
+        "dee",
+    )
+    .unwrap();
+
+    // the LED wall change by video flags the other four departments
+    w.sf_put_record(&rec("wall-1", "led_wall", Some("dept-video"), None), "vera")
+        .unwrap();
+    let all = w.sf_change_inbox("dee", None, true).unwrap();
+    assert_eq!(all.open_total, 4);
+    assert_eq!(all.changes.len(), 1);
+    assert_eq!(all.changes[0].changed_by, "vera");
+
+    // audio's inbox shows only audio's notice; video cannot read it
+    let audio = w.sf_change_inbox("alan", Some("dept-audio"), true).unwrap();
+    assert_eq!(audio.changes.len(), 1);
+    assert_eq!(audio.changes[0].notices.len(), 1);
+    assert_eq!(audio.changes[0].notices[0].dept_id, "dept-audio");
+    assert!(w.sf_change_inbox("vera", Some("dept-audio"), true).is_err());
+
+    // video's head cannot close audio's notice; audio's head can, once
+    let nid = audio.changes[0].notices[0].id;
+    let e = w
+        .sf_acknowledge(nid, "acknowledged", "vera", "")
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("vera ne peut pas accuser réception"), "{e}");
+    let after = w
+        .sf_acknowledge(nid, "no_impact", "alan", "pas de son sur le mur")
+        .unwrap();
+    assert!(
+        after.changes.is_empty(),
+        "closed notice leaves the open inbox"
+    );
+    assert!(
+        w.sf_acknowledge(nid, "acknowledged", "alan", "").is_err(),
+        "closed once"
+    );
+    assert_eq!(w.sf_change_inbox("dee", None, true).unwrap().open_total, 3);
+    assert!(w.sf_acknowledge(nid, "maybe", "alan", "").is_err());
+    assert!(w.sf_acknowledge(9999, "acknowledged", "alan", "").is_err());
+}
+
+#[test]
+fn reports_are_written_per_scope_without_replacing_files_and_need_read_rights() {
+    use cablepath_app_dto::ExportFormatDto;
+    let (_d, mut w) = open();
+    w.sf_create_master(&info(), "dee").unwrap();
+    w.sf_seed_templates(&["audio".into(), "video".into()], "dee")
+        .unwrap();
+    w.sf_put_record(&rec("amp-1", "equipment", Some("dept-audio"), None), "dee")
+        .unwrap();
+    let at = "2026-12-21T10:00:00Z";
+    let a = w
+        .sf_export_report("dee", None, ExportFormatDto::Xlsx, at)
+        .unwrap();
+    let b = w
+        .sf_export_report("dee", None, ExportFormatDto::Xlsx, at)
+        .unwrap();
+    assert_ne!(a.path, b.path, "second file gets a free name");
+    assert!(a.size_bytes > 0 && std::path::Path::new(&a.path).exists());
+    let c = w
+        .sf_export_report("dee", Some("dept-audio"), ExportFormatDto::Csv, at)
+        .unwrap();
+    assert!(c.path.contains("rapport-dept_audio"), "{}", c.path);
+    let p = w
+        .sf_export_report("dee", None, ExportFormatDto::Pdf, at)
+        .unwrap();
+    assert!(std::fs::read(&p.path).unwrap().starts_with(b"%PDF"));
+    // once grants exist, a person without Read on the show cannot export it
+    w.sf_add_grant(&grant("dee", "technical_director", "show", None), "dee")
+        .unwrap();
+    w.sf_add_grant(
+        &grant("alan", "department_head", "department", Some("dept-audio")),
+        "dee",
+    )
+    .unwrap();
+    assert!(
+        w.sf_export_report("alan", None, ExportFormatDto::Csv, at)
+            .is_err()
+    );
+    assert!(
+        w.sf_export_report("alan", Some("dept-audio"), ExportFormatDto::Csv, at)
+            .is_ok()
+    );
+    assert!(
+        w.sf_export_report("alan", Some("dept-video"), ExportFormatDto::Csv, at)
+            .is_err()
+    );
+}
