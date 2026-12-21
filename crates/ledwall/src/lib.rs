@@ -20,6 +20,7 @@ pub mod labels;
 pub mod lengths;
 pub mod routing;
 pub mod schedule;
+pub mod text;
 
 pub use analysis::{
     CanvasSlot, CapacityBasis, DataRun, Finding, FindingKind, Level, MosaicCell, PortLoad,

@@ -1,0 +1,485 @@
+//! Video & LED workspace: the LED wall planner on the project's own data. Walls, processors and
+//! panel types are edited here and saved in the project file; every number shown (resolution,
+//! ports, circuits, cable lengths, parts) comes from the planner crate, never from this file.
+//! Findings and parts are worded by `cablepath_ledwall::text` in the interface language.
+
+use crate::i18n::tr;
+use crate::project_ui::ProjectCtl;
+use cablepath_ledwall::analysis::{Level, Report, analyze};
+use cablepath_ledwall::catalog;
+use cablepath_ledwall::labels::{self, Lang as TextLang};
+use cablepath_ledwall::schedule::{self, BomCategory};
+use cablepath_ledwall::text;
+use cablepath_ledwall::{Cell, LedProject, Processor, Wall};
+use leptos::prelude::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tab {
+    Data,
+    Power,
+    Cables,
+    Labels,
+    Parts,
+}
+
+fn text_lang() -> TextLang {
+    match crate::i18n::current() {
+        crate::i18n::Lang::Fr => TextLang::Fr,
+        crate::i18n::Lang::En => TextLang::En,
+    }
+}
+
+/// A small editable starting point: one 16 \u{d7} 8 wall on one processor. Nothing in it is a
+/// length or a total; those come from the planner once it is saved.
+fn starter() -> LedProject {
+    let panel = catalog::panel_named("Unilumin UPAD IV 2.6")
+        .or_else(|| catalog::panels().into_iter().next())
+        .expect("the panel catalog is not empty");
+    let mut wall = Wall::new("Mur principal", 0, 16, 8);
+    wall.processor = Some(1);
+    LedProject {
+        name: "Mur LED".into(),
+        panel_types: vec![panel],
+        walls: vec![wall],
+        processors: vec![new_processor(1, "Tessera SX40")],
+        ..Default::default()
+    }
+}
+
+fn new_processor(id: u32, model: &str) -> Processor {
+    let spec = catalog::processor_named(model).unwrap_or_else(catalog::custom_processor);
+    Processor {
+        id,
+        name: format!("{model} {id}"),
+        number: id.to_string(),
+        spec,
+        input_w: 3840,
+        input_h: 2160,
+        distros: 2,
+        auto_distros: true,
+        backup: false,
+        port_pixels_override: 0,
+        receiving_card: String::new(),
+        use_fiber: false,
+        fiber_backup: false,
+        source: None,
+        source_output: 0,
+    }
+}
+
+/// Edit the saved project and save it back. Does nothing when the saved text does not parse.
+fn edit(
+    ctl: ProjectCtl,
+    parsed: Memo<Option<Result<LedProject, String>>>,
+    f: impl FnOnce(&mut LedProject),
+) {
+    if let Some(Ok(mut p)) = parsed.get_untracked() {
+        f(&mut p);
+        match serde_json::to_string(&p) {
+            Ok(j) => ctl.on_set_led_project.run(Some(j)),
+            Err(e) => ctl.led_error.set(Some(e.to_string())),
+        }
+    }
+}
+
+fn run_color(port_index: u32) -> String {
+    format!("hsl({} 55% 42%)", (port_index * 47) % 360)
+}
+
+#[component]
+pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
+    let Some(ctl) = ctl else {
+        return view! {
+            <div class="page" data-testid="section-videoled">
+                <div class="page-head"><h2>{tr("Vid\u{e9}o et LED")}</h2></div>
+                <p class="muted" data-testid="led-no-project">{tr("Ouvrez un projet pour planifier ses murs LED.")}</p>
+            </div>
+        }
+        .into_any();
+    };
+    let parsed: Memo<Option<Result<LedProject, String>>> = Memo::new(move |_| {
+        ctl.led_project
+            .get()
+            .map(|j| serde_json::from_str::<LedProject>(&j).map_err(|e| e.to_string()))
+    });
+    let report: Memo<Option<Report>> = Memo::new(move |_| match parsed.get() {
+        Some(Ok(p)) => Some(analyze(&p)),
+        _ => None,
+    });
+    let sel = RwSignal::new(0usize);
+    let tab = RwSignal::new(Tab::Data);
+    let nw_name = RwSignal::new(String::new());
+    let nw_cols = RwSignal::new("8".to_string());
+    let nw_rows = RwSignal::new("4".to_string());
+    let nw_panel = RwSignal::new("0".to_string());
+    let np_model = RwSignal::new("Tessera SX40".to_string());
+    let form_error: RwSignal<Option<String>> = RwSignal::new(None);
+
+    let create = move |_| edit_or_create(ctl, parsed);
+    let add_wall = move |_| {
+        form_error.set(None);
+        let (name, cols, rows, panel) = (
+            nw_name.get_untracked().trim().to_string(),
+            nw_cols.get_untracked().trim().parse::<u32>(),
+            nw_rows.get_untracked().trim().parse::<u32>(),
+            nw_panel.get_untracked().parse::<usize>().unwrap_or(0),
+        );
+        let (Ok(cols), Ok(rows)) = (cols, rows) else {
+            form_error.set(Some(
+                tr("Colonnes et rang\u{e9}es : des nombres entiers.").into(),
+            ));
+            return;
+        };
+        if name.is_empty() || cols == 0 || rows == 0 || cols > 512 || rows > 512 {
+            form_error.set(Some(
+                tr("Nom requis ; 1 \u{e0} 512 colonnes et rang\u{e9}es.").into(),
+            ));
+            return;
+        }
+        let at = parsed
+            .get_untracked()
+            .and_then(Result::ok)
+            .map_or(0, |p| p.walls.len());
+        edit(ctl, parsed, |p| {
+            p.walls.push(Wall::new(&name, panel, cols, rows))
+        });
+        nw_name.set(String::new());
+        sel.set(at);
+    };
+    let add_processor = move |_| {
+        let model = np_model.get_untracked();
+        edit(ctl, parsed, |p| {
+            let id = p.processors.iter().map(|x| x.id).max().unwrap_or(0) + 1;
+            p.processors.push(new_processor(id, &model));
+        });
+    };
+    let remove_wall = move |_| {
+        let at = sel.get_untracked();
+        edit(ctl, parsed, |p| {
+            if at < p.walls.len() {
+                p.walls.remove(at);
+            }
+        });
+        sel.set(at.saturating_sub(1));
+    };
+
+    let left = move || {
+        let Some(Ok(p)) = parsed.get() else {
+            return ().into_any();
+        };
+        let walls = p
+            .walls
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let label = format!("{} \u{b7} {}\u{d7}{}", w.name, w.cols, w.rows);
+                let worst = report.get().and_then(|r| r.worst_level_wall(i));
+                let chip = match worst {
+                    Some(Level::Error) => Some("chip bad mini"),
+                    Some(Level::Warning) => Some("chip warn mini"),
+                    _ => None,
+                };
+                view! {
+                    <li>
+                        <button type="button" class="btn grow" data-testid=format!("led-wall-{i}")
+                            aria-current=move || (sel.get() == i).then_some("true")
+                            on:click=move |_| sel.set(i)>{label}</button>
+                        {chip.map(|c| view! { <span class=c>{"\u{25cf}"}</span> })}
+                    </li>
+                }
+            })
+            .collect_view();
+        let procs = p
+            .processors
+            .iter()
+            .map(|x| view! { <li><span class="grow">{x.name.clone()}</span><span class="muted mono">{format!("{}\u{d7}{}", x.input_w, x.input_h)}</span></li> })
+            .collect_view();
+        let panel_opts = p
+            .panel_types
+            .iter()
+            .enumerate()
+            .map(|(i, s)| view! { <option value=i.to_string()>{format!("{} {}", s.mfr, s.name)}</option> })
+            .collect_view();
+        let models: Vec<_> = catalog::processors().into_iter().map(|(n, _)| n).collect();
+        let model_opts = models
+            .into_iter()
+            .map(|n| view! { <option value=n>{n}</option> })
+            .collect_view();
+        view! {
+            <div class="pane-head"><h2>{tr("Murs LED")}</h2></div>
+            <ul class="cw-list" data-testid="led-walls">{walls}</ul>
+            <div class="concept-rows">
+                <input class="field" data-testid="led-nw-name" placeholder=tr("Nom du mur") aria-label=tr("Nom du mur")
+                    prop:value=move || nw_name.get() on:input=move |e| nw_name.set(event_target_value(&e)) />
+                <div class="concept-row">
+                    <input class="field" inputmode="numeric" data-testid="led-nw-cols" aria-label=tr("Colonnes")
+                        prop:value=move || nw_cols.get() on:input=move |e| nw_cols.set(event_target_value(&e)) />
+                    <span>{"\u{d7}"}</span>
+                    <input class="field" inputmode="numeric" data-testid="led-nw-rows" aria-label=tr("Rang\u{e9}es")
+                        prop:value=move || nw_rows.get() on:input=move |e| nw_rows.set(event_target_value(&e)) />
+                </div>
+                <select class="field" aria-label=tr("Type de panneau") data-testid="led-nw-panel"
+                    on:change=move |e| nw_panel.set(event_target_value(&e))>{panel_opts}</select>
+                <div class="concept-row">
+                    <button type="button" class="btn" data-testid="led-add-wall" on:click=add_wall>{tr("Ajouter le mur")}</button>
+                    <button type="button" class="btn" data-testid="led-del-wall" on:click=remove_wall>{tr("Supprimer le mur")}</button>
+                </div>
+                {move || form_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+            </div>
+            <div class="pane-head"><h2>{tr("Processeurs")}</h2></div>
+            <ul class="cw-list" data-testid="led-processors">{procs}</ul>
+            <div class="concept-row">
+                <select class="field grow" aria-label=tr("Mod\u{e8}le de processeur") data-testid="led-np-model"
+                    on:change=move |e| np_model.set(event_target_value(&e))>{model_opts}</select>
+                <button type="button" class="btn" data-testid="led-add-proc" on:click=add_processor>{tr("Ajouter")}</button>
+            </div>
+        }
+        .into_any()
+    };
+
+    let centre = move || {
+        let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
+            return ().into_any();
+        };
+        let at = sel.get().min(p.walls.len().saturating_sub(1));
+        let (Some(w), Some(wr)) = (p.walls.get(at), rep.walls.get(&at)) else {
+            return view! { <p class="muted">{tr("Aucun mur : ajoutez-en un.")}</p> }.into_any();
+        };
+        const S: u32 = 28;
+        let mut cells = Vec::new();
+        for r in 0..w.rows {
+            for c in 0..w.cols {
+                let cell = Cell::new(c, r);
+                let disabled = w.disabled.contains(&cell);
+                let run = wr.data_runs.iter().find(|d| d.cells.contains(&cell));
+                let fill = match (disabled, run) {
+                    (true, _) => "none".to_string(),
+                    (false, Some(d)) => run_color(d.port_index),
+                    (false, None) => "#555".to_string(),
+                };
+                let (x, y) = (c * S, (w.rows - 1 - r) * S);
+                let label = run
+                    .filter(|d| d.cells.first() == Some(&cell))
+                    .map(|d| d.label.clone());
+                cells.push(view! {
+                    <g on:click=move |_| edit(ctl, parsed, |p| {
+                        if let Some(w) = p.walls.get_mut(at)
+                            && !w.disabled.remove(&cell)
+                        {
+                            w.disabled.insert(cell);
+                        }
+                    })>
+                        <rect x=x y=y width=S height=S fill=fill stroke="#111" stroke-width="1"
+                            stroke-dasharray=if disabled { "3 2" } else { "0" } />
+                        {label.map(|l| view! { <text x=x + 2 y=y + 11 font-size="9" fill="#fff">{l}</text> })}
+                    </g>
+                });
+            }
+        }
+        let (vw, vh) = (w.cols * S, w.rows * S);
+        let res = format!("{}\u{d7}{} px", wr.res_w, wr.res_h);
+        let size = format!(
+            "{} \u{d7} {}",
+            labels::length_text(wr.width.um(), p.settings.units),
+            labels::length_text(wr.height.um(), p.settings.units)
+        );
+        view! {
+            <div class="pane-head"><h2>{w.name.clone()}</h2><span class="chip mono">{res}</span><span class="chip mono">{size}</span></div>
+            <div class="cw-canvas">
+                <svg data-testid="led-map" viewBox=format!("0 0 {vw} {vh}") class="led-map" role="img" aria-label=tr("Carte du mur")>
+                    {cells}
+                </svg>
+            </div>
+            <p class="muted small">{tr("Cliquez sur un panneau pour le d\u{e9}sactiver ou le r\u{e9}activer.")}</p>
+        }
+        .into_any()
+    };
+
+    let right = move || {
+        let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
+            return ().into_any();
+        };
+        let t = &rep.totals;
+        let lang = text_lang();
+        let items = rep
+            .findings
+            .iter()
+            .map(|f| {
+                let cls = match f.level {
+                    Level::Error => "chip bad mini",
+                    Level::Warning => "chip warn mini",
+                    Level::Info => "chip mini",
+                };
+                let msg = text::finding_text(f, &p, lang);
+                view! { <li><span class=cls>{text::level_name(f.level, lang)}</span><span class="grow">{msg}</span></li> }
+            })
+            .collect_view();
+        view! {
+            <div class="pane-head"><h2>{tr("Totaux")}</h2></div>
+            <dl class="facts" data-testid="led-totals">
+                <dt>{tr("Panneaux")}</dt><dd class="mono">{t.panels}</dd>
+                <dt>{tr("Pixels")}</dt><dd class="mono">{t.pixels}</dd>
+                <dt>{tr("Poids")}</dt><dd class="mono">{format!("{:.1} kg", t.grams as f64 / 1000.0)}</dd>
+                <dt>{tr("Puissance max")}</dt><dd class="mono">{format!("{:.2} kW", t.w_max as f64 / 1000.0)}</dd>
+                <dt>{tr("Circuits")}</dt><dd class="mono">{t.circuits}</dd>
+                <dt>{tr("Circuits de donn\u{e9}es")}</dt><dd class="mono">{t.data_runs}</dd>
+            </dl>
+            <div class="pane-head"><h2>{tr("V\u{e9}rifications")}</h2></div>
+            {if rep.findings.is_empty() {
+                view! { <p class="muted" data-testid="led-no-findings">{tr("Aucun probl\u{e8}me d\u{e9}tect\u{e9}.")}</p> }.into_any()
+            } else {
+                view! { <ul class="cw-list" data-testid="led-findings">{items}</ul> }.into_any()
+            }}
+            <p class="muted small">{tr("Outil de planification : \u{e0} v\u{e9}rifier avant toute commande ou installation.")}</p>
+        }
+        .into_any()
+    };
+
+    let bottom = move || {
+        let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
+            return ().into_any();
+        };
+        let lang = text_lang();
+        let all: Vec<usize> = (0..p.walls.len()).collect();
+        match tab.get() {
+            Tab::Data => {
+                let rows = all
+                    .iter()
+                    .filter_map(|i| rep.walls.get(i).map(|w| (*i, w)))
+                    .flat_map(|(i, w)| {
+                        w.data_runs.iter().map(move |d| {
+                            view! { <tr><td>{p_name(i)}</td><td class="mono">{d.label.clone()}</td><td class="mono">{d.cells.len()}</td><td class="mono">{d.pixels}</td><td class="mono">{format!("{:.1} %", d.load_permille as f64 / 10.0)}</td></tr> }
+                        })
+                    })
+                    .collect_view();
+                view! { <table class="table" data-testid="led-data"><thead><tr><th>{tr("Mur")}</th><th>{tr("Port")}</th><th>{tr("Panneaux")}</th><th>{tr("Pixels")}</th><th>{tr("Charge")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+            }
+            Tab::Power => {
+                let rows = all
+                    .iter()
+                    .filter_map(|i| rep.walls.get(i).map(|w| (*i, w)))
+                    .flat_map(|(i, w)| {
+                        w.power_runs.iter().map(move |r| {
+                            view! { <tr><td>{p_name(i)}</td><td class="mono">{r.label.clone()}</td><td class="mono">{r.phase.clone().unwrap_or_default()}</td><td class="mono">{r.cells.len()}</td><td class="mono">{format!("{:.1} A", r.milliamps as f64 / 1000.0)}</td></tr> }
+                        })
+                    })
+                    .collect_view();
+                view! { <table class="table" data-testid="led-power"><thead><tr><th>{tr("Mur")}</th><th>{tr("Circuit")}</th><th>{tr("Phase")}</th><th>{tr("Panneaux")}</th><th>{tr("Courant")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+            }
+            Tab::Cables => {
+                let units = p.settings.units;
+                let rows = schedule::cables(&p, &rep, &all)
+                    .into_iter()
+                    .map(|c| {
+                        let len = c.length.map_or("\u{2014}".to_string(), |l| {
+                            let s = labels::length_text(l.um(), units);
+                            if c.length_estimated { format!("{s} \u{2191}") } else { s }
+                        });
+                        let note = labels::note_text(&c.note, lang);
+                        view! { <tr><td>{c.wall.clone()}</td><td class="mono">{c.run.clone()}</td><td>{labels::medium_name(c.medium, lang)}</td><td class="mono">{c.from.clone()}</td><td class="mono">{c.to.clone()}</td><td class="mono">{len}</td><td>{note}</td></tr> }
+                    })
+                    .collect_view();
+                view! { <table class="table" data-testid="led-cables"><thead><tr><th>{tr("Mur")}</th><th>{tr("Circuit")}</th><th>{tr("Type")}</th><th>{tr("De")}</th><th>{tr("\u{c0}")}</th><th>{tr("Longueur")}</th><th>{tr("Note")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+            }
+            Tab::Labels => {
+                let f = labels::Filter::default();
+                let recs = labels::records(&p, &rep, &f, lang);
+                let n = recs.len();
+                let t = labels::cable_flag();
+                let rows = recs
+                    .iter()
+                    .take(60)
+                    .map(|r| {
+                        let first = t
+                            .elements
+                            .iter()
+                            .find(|e| e.text.contains('{'))
+                            .map(|e| labels::fill(&e.text, r))
+                            .unwrap_or_default();
+                        view! { <tr><td class="mono">{r.id()}</td><td>{first}</td></tr> }
+                    })
+                    .collect_view();
+                view! {
+                    <p class="muted small" data-testid="led-labels-count">{format!("{} {}", n, tr("\u{e9}tiquettes (aper\u{e7}u des 60 premi\u{e8}res)"))}</p>
+                    <table class="table" data-testid="led-labels"><thead><tr><th>{tr("C\u{e2}ble")}</th><th>{tr("\u{c9}tiquette")}</th></tr></thead><tbody>{rows}</tbody></table>
+                }.into_any()
+            }
+            Tab::Parts => {
+                let rows = schedule::bom(&p, &rep, &all, 5)
+                    .into_iter()
+                    .map(|b| {
+                        let cat = match b.category {
+                            BomCategory::Led => tr("LED"),
+                            BomCategory::Processing => tr("Traitement"),
+                            BomCategory::Data => tr("Donn\u{e9}es"),
+                            BomCategory::Power => tr("Alimentation"),
+                            _ => tr("Autre"),
+                        };
+                        view! { <tr><td>{cat}</td><td>{text::bom_text(&b.item, lang)}</td><td class="mono">{b.qty}</td><td class="mono">{b.spares}</td><td class="mono">{b.total()}</td></tr> }
+                    })
+                    .collect_view();
+                view! { <table class="table" data-testid="led-parts"><thead><tr><th>{tr("Cat\u{e9}gorie")}</th><th>{tr("Article")}</th><th>{tr("Qt\u{e9}")}</th><th>{tr("Pi\u{e8}ces de rechange")}</th><th>{tr("Total")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+            }
+        }
+    };
+    // Wall names for the tables.
+    fn p_name(i: usize) -> String {
+        format!("#{}", i + 1)
+    }
+
+    let tabs = [
+        (Tab::Data, tr("Donn\u{e9}es")),
+        (Tab::Power, tr("Alimentation")),
+        (Tab::Cables, tr("C\u{e2}bles")),
+        (Tab::Labels, tr("\u{c9}tiquettes")),
+        (Tab::Parts, tr("Nomenclature")),
+    ]
+    .into_iter()
+    .map(|(t, l)| {
+        view! { <button type="button" class="cw-tab" data-testid=format!("led-tab-{t:?}").to_lowercase()
+            aria-pressed=move || if tab.get() == t { "true" } else { "false" } on:click=move |_| tab.set(t)>{l}</button> }
+    })
+    .collect_view();
+
+    view! {
+        <div class="concept-ws led-ws" data-testid="section-videoled">
+            {move || match parsed.get() {
+                None => view! {
+                    <section class="cw-pane cw-centre led-span">
+                        <div class="pane-head"><h2>{tr("Vid\u{e9}o et LED")}</h2></div>
+                        <div class="cw-canvas">
+                            <div>
+                                <p class="muted">{tr("Ce projet n\u{2019}a pas encore de mur LED.")}</p>
+                                <button type="button" class="btn" data-testid="led-create" on:click=create>{tr("Cr\u{e9}er un d\u{e9}part modifiable")}</button>
+                            </div>
+                        </div>
+                    </section>
+                }.into_any(),
+                Some(Err(e)) => view! {
+                    <section class="cw-pane cw-centre led-span">
+                        <div class="cw-canvas"><p role="alert" class="blockers" data-testid="led-bad">{format!("{} {e}", tr("Projet LED illisible :"))}</p></div>
+                    </section>
+                }.into_any(),
+                Some(Ok(_)) => view! {
+                    <section class="cw-pane cw-left" aria-label=tr("Murs et processeurs")>{left}</section>
+                    <section class="cw-pane cw-centre" aria-label=tr("Carte du mur")>{centre}</section>
+                    <section class="cw-pane cw-right" aria-label=tr("Totaux et v\u{e9}rifications")>{right}</section>
+                    <div class="cw-bottom led-bottom">
+                        <div class="cw-tabs" role="tablist">{tabs.clone()}</div>
+                        <div class="led-table">{bottom}</div>
+                    </div>
+                }.into_any(),
+            }}
+            {move || ctl.led_error.get().map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
+        </div>
+    }
+    .into_any()
+}
+
+fn edit_or_create(ctl: ProjectCtl, parsed: Memo<Option<Result<LedProject, String>>>) {
+    if parsed.get_untracked().is_none()
+        && let Ok(j) = serde_json::to_string(&starter())
+    {
+        ctl.on_set_led_project.run(Some(j));
+    }
+}
