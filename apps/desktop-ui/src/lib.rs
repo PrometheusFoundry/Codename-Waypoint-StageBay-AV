@@ -32,6 +32,7 @@ pub mod pick_edit;
 pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;
+pub mod production_ui;
 pub mod project_ui;
 pub mod pull_ui;
 pub mod schedule_tabs;

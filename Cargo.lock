@@ -539,6 +539,7 @@ dependencies = [
  "cablepath-timing",
  "js-sys",
  "leptos",
+ "serde",
  "serde_json",
  "uuid",
  "wasm-bindgen",
