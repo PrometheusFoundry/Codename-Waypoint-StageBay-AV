@@ -664,6 +664,27 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         FROM sf_department;
     ",
     ),
+    (
+        20,
+        "several drawings per project: ordered drawing list, route and run ownership (ADR-0011 stage A)",
+        // Additive. Existing routes and runs belong to the project's one
+        // drawing; the list starts with that drawing. Nothing else changes.
+        // The two ownership columns are plain TEXT (no foreign key) so this
+        // step stays reversible by the migration tests; the core only writes
+        // ids of registered drawings.
+        "
+    CREATE TABLE workspace_drawings (
+        position  INTEGER PRIMARY KEY,
+        source_id TEXT NOT NULL UNIQUE REFERENCES source_files(id)
+    ) STRICT;
+    INSERT INTO workspace_drawings (position, source_id)
+        SELECT 0, drawing_source_id FROM workspace WHERE drawing_source_id IS NOT NULL;
+    ALTER TABLE traced_routes ADD COLUMN drawing_source_id TEXT;
+    ALTER TABLE shared_runs ADD COLUMN drawing_source_id TEXT;
+    UPDATE traced_routes SET drawing_source_id = (SELECT drawing_source_id FROM workspace);
+    UPDATE shared_runs SET drawing_source_id = (SELECT drawing_source_id FROM workspace);
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

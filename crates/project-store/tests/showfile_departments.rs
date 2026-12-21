@@ -309,7 +309,10 @@ fn a_version_18_project_with_departments_gains_history_at_migration_19() {
         "DROP TABLE sf_department_history;
          ALTER TABLE sf_department DROP COLUMN revision;
          ALTER TABLE sf_department DROP COLUMN modules;
-         DELETE FROM schema_migrations WHERE version = 19;",
+         DROP TABLE workspace_drawings;
+         ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
+         ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
+         DELETE FROM schema_migrations WHERE version IN (19, 20);",
     )
     .unwrap();
     drop(conn);

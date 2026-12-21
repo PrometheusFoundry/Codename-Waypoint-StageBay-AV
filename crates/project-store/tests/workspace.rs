@@ -35,6 +35,7 @@ fn policy(rev: u32, bp: u32) -> SlackPolicy {
 fn record() -> WorkspaceRecord {
     WorkspaceRecord {
         drawing_source_id: None,
+        drawings: Vec::new(),
         inventory_source_id: None,
         pullsheet_source_id: None,
         next_route_number: 4,
@@ -69,12 +70,14 @@ fn record() -> WorkspaceRecord {
                 picks: vec!["B:1A".into(), "V:2".into(), "B:2F".into()],
                 cable_type: Some("SDI".into()),
                 notes: "via passerelle, \"court\"".into(),
+                drawing_source_id: None,
             },
             TracedRecord {
                 route_id: "C-002".into(),
                 picks: vec!["B:1A".into(), "B:30".into()],
                 cable_type: None,
                 notes: String::new(),
+                drawing_source_id: None,
             },
         ],
         slack: vec![
@@ -96,6 +99,7 @@ fn record() -> WorkspaceRecord {
             run_id: "PC-01".into(),
             name: "FOH \u{2192} sc\u{e8}ne".into(),
             picks: vec!["B:1A".into(), "p:10,20".into(), "V:2".into()],
+            drawing_source_id: None,
         }],
         next_run_number: 2,
         cable_types: vec![
@@ -503,4 +507,59 @@ fn led_project_json_round_trips_and_clears() {
     assert!(store.save_led_project(Some("not json")).is_err());
     store.save_led_project(None).unwrap();
     assert_eq!(store.load_led_project().unwrap(), None);
+}
+
+#[test]
+fn a_version_19_project_gets_its_drawing_list_and_route_ownership() {
+    // Migration 20 (ADR-0011 stage A): the one drawing becomes the first
+    // entry of the drawing list and owns every existing route and run.
+    let dir = tmp("v19");
+    let project = dir.join("old.cablepath");
+    let data = project.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let conn = rusqlite::Connection::open(data.join("project.sqlite")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+         applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;",
+    )
+    .unwrap();
+    for v in 1..=19 {
+        conn.execute_batch(migration_sql(v).unwrap()).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations (version, name) VALUES (?1, 'old')",
+            [v],
+        )
+        .unwrap();
+    }
+    conn.execute_batch(&format!(
+        "INSERT INTO source_files (id, sha256, original_name, original_path, policy, stored_path,
+                                  media_type, size_bytes)
+         VALUES ('SRC-1', '{}', 'plan.dxf', '/x/plan.dxf', 'copy', 'sources/originals/a', 'image/vnd.dxf', 1);
+         UPDATE workspace SET drawing_source_id = 'SRC-1', next_route_number = 2;
+         INSERT INTO traced_routes (position, route_id, notes) VALUES (0, 'C-001', '');
+         INSERT INTO traced_picks VALUES (0, 0, 'B:1A'), (0, 1, 'B:30');
+         INSERT INTO shared_runs (position, run_id, name) VALUES (0, 'PC-01', 'run');
+         INSERT INTO shared_run_picks VALUES (0, 0, 'B:1A');",
+        "a".repeat(64)
+    ))
+    .unwrap();
+    conn.pragma_update(None, "application_id", APPLICATION_ID)
+        .unwrap();
+    drop(conn);
+    let mut store = ProjectStore::open(&project).unwrap();
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
+    let w = store.load_workspace().unwrap();
+    assert_eq!(w.drawings, ["SRC-1"]);
+    assert_eq!(w.routes[0].drawing_source_id.as_deref(), Some("SRC-1"));
+    assert_eq!(w.runs[0].drawing_source_id.as_deref(), Some("SRC-1"));
+    // Saving it back keeps ownership and the list.
+    store.save_workspace(&w).unwrap();
+    assert_eq!(store.load_workspace().unwrap(), w);
+    // A project with no drawing has an empty list and unowned records.
+    let empty = dir.join("empty.cablepath");
+    let mut s = ProjectStore::create(&empty).unwrap();
+    s.save_workspace(&record()).unwrap();
+    let w = s.load_workspace().unwrap();
+    assert!(w.drawings.is_empty());
+    assert!(w.routes.iter().all(|r| r.drawing_source_id.is_none()));
 }
