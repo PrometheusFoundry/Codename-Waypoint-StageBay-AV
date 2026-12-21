@@ -67,6 +67,9 @@ pub struct ProjectWorkspace {
     store: ProjectStore,
     drawing_source_id: Option<String>,
     drawing_name: Option<String>,
+    /// The project's drawings in tab order (ADR-0011); the open one is
+    /// `drawing_source_id`. Routes of the others are parked in `unrestored`.
+    drawings: Vec<String>,
     inventory_source_id: Option<String>,
     pullsheet_source_id: Option<String>,
     next_route_number: u32,
@@ -107,6 +110,23 @@ impl ProjectWorkspace {
     pub(crate) fn store_mut(&mut self) -> &mut ProjectStore {
         &mut self.store
     }
+}
+
+/// True when a record owned by `owner` is traced on the drawing `active`
+/// (a record with no owner yet belongs to the open drawing).
+fn belongs_to(owner: &Option<String>, active: Option<&str>) -> bool {
+    match owner.as_deref() {
+        None => true,
+        Some(o) => Some(o) == active,
+    }
+}
+
+/// The shared runs a drawing's plan session may use: its own (ADR-0011).
+fn own_runs(runs: &[SharedRunRecord], active: Option<&str>) -> Vec<SharedRunRecord> {
+    runs.iter()
+        .filter(|r| belongs_to(&r.drawing_source_id, active))
+        .cloned()
+        .collect()
 }
 
 fn store_err(e: cablepath_project_store::StoreError) -> AppError {
@@ -264,6 +284,7 @@ impl ProjectWorkspace {
             store,
             drawing_source_id: None,
             drawing_name: None,
+            drawings: Vec::new(),
             inventory_source_id: None,
             pullsheet_source_id: None,
             next_route_number: 1,
@@ -323,6 +344,18 @@ impl ProjectWorkspace {
             }
         }
         ws.drawing_source_id = saved.drawing_source_id.clone();
+        ws.drawings = saved.drawings.clone();
+        if let Some(id) = &saved.drawing_source_id
+            && !ws.drawings.contains(id)
+        {
+            ws.drawings.insert(0, id.clone());
+        }
+        // Routes traced on another drawing stay parked, never retraced here.
+        let (mine, other): (Vec<TracedRecord>, Vec<TracedRecord>) =
+            saved.routes.iter().cloned().partition(|r| {
+                belongs_to(&r.drawing_source_id, saved.drawing_source_id.as_deref())
+            });
+        let parked = ws.parked(other);
         match &saved.drawing_source_id {
             Some(id) => match read_registered(&ws.store, id).and_then(|(name, bytes)| {
                 let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
@@ -337,26 +370,27 @@ impl ProjectWorkspace {
                     let mut session = PlanSession::from_plan(plan, false);
                     session.set_inventory(ws.inventory.applied().cloned());
                     session.set_slack_settings(ws.slack.clone());
-                    session.set_runs(ws.runs.clone());
+                    session.set_runs(own_runs(&ws.runs, saved.drawing_source_id.as_deref()));
                     session.set_library(ws.library.types().to_vec());
-                    ws.unrestored = session.restore(&saved.routes);
+                    ws.unrestored = session.restore(&mine);
+                    ws.unrestored.extend(parked);
                     ws.plan = Some(session);
                 }
                 Err(e) => {
                     ws.notices.push(format!("plan non chargé : {e}"));
-                    ws.unrestored = saved
-                        .routes
+                    ws.unrestored = mine
                         .iter()
                         .map(|r| (r.clone(), "plan non chargé".to_string()))
                         .collect();
+                    ws.unrestored.extend(parked);
                 }
             },
             None => {
-                ws.unrestored = saved
-                    .routes
+                ws.unrestored = mine
                     .iter()
                     .map(|r| (r.clone(), "aucun plan importé".to_string()))
                     .collect();
+                ws.unrestored.extend(parked);
             }
         }
         Ok(ws)
@@ -391,17 +425,22 @@ impl ProjectWorkspace {
             .map(PlanSession::records)
             .unwrap_or_default();
         routes.extend(self.unrestored.iter().map(|(r, _)| r.clone()));
-        // Every route and run belongs to the open drawing (ADR-0011).
+        // A route or run with no owner yet belongs to the open drawing; the
+        // ones parked from other drawings keep theirs (ADR-0011).
         for r in &mut routes {
-            r.drawing_source_id = self.drawing_source_id.clone();
+            if r.drawing_source_id.is_none() {
+                r.drawing_source_id = self.drawing_source_id.clone();
+            }
         }
         let mut runs = self.runs.clone();
         for r in &mut runs {
-            r.drawing_source_id = self.drawing_source_id.clone();
+            if r.drawing_source_id.is_none() {
+                r.drawing_source_id = self.drawing_source_id.clone();
+            }
         }
         WorkspaceRecord {
             drawing_source_id: self.drawing_source_id.clone(),
-            drawings: self.drawing_source_id.iter().cloned().collect(),
+            drawings: self.drawings.clone(),
             inventory_source_id: self.inventory_source_id.clone(),
             pullsheet_source_id: self.pullsheet_source_id.clone(),
             next_route_number: self.next_route_number,
@@ -733,6 +772,7 @@ impl ProjectWorkspace {
             project_path: self.dir.to_string_lossy().into_owned(),
             drawing_source_id: self.drawing_source_id.clone(),
             drawing_name: self.drawing_name.clone(),
+            drawings: self.drawing_dtos(),
             plan,
             inventory: self.inventory.status(),
             inventory_source_id: self.inventory_source_id.clone(),
@@ -1045,6 +1085,83 @@ impl ProjectWorkspace {
         path: &Path,
         copy: bool,
     ) -> Result<WorkspaceStateDto, AppError> {
+        let (id, name, plan, bytes) = self.register_and_parse(path, copy)?;
+        // Replacing the open drawing keeps today's behaviour: its routes are
+        // retraced with the same picks on the new one. An already known
+        // drawing is simply opened.
+        if self.drawings.contains(&id) && self.drawing_source_id.as_ref() != Some(&id) {
+            return self.install_plan(id, name, plan, bytes, false);
+        }
+        self.install_plan(id, name, plan, bytes, true)
+    }
+
+    /// Add a drawing to the project and open it. The routes traced on the
+    /// drawing that was open stay on it (parked, saved, shown as unresolved
+    /// until it is opened again); nothing is retraced.
+    pub fn add_drawing(&mut self, path: &Path, copy: bool) -> Result<WorkspaceStateDto, AppError> {
+        let (id, name, plan, bytes) = self.register_and_parse(path, copy)?;
+        if self.drawing_source_id.as_ref() == Some(&id) {
+            return self.state();
+        }
+        self.install_plan(id, name, plan, bytes, false)
+    }
+
+    /// Open another drawing of the project. Parsed first: if it cannot be
+    /// read (missing or changed original) nothing changes.
+    pub fn activate_drawing(&mut self, source_id: &str) -> Result<WorkspaceStateDto, AppError> {
+        if !self.drawings.iter().any(|d| d == source_id) {
+            return Err(AppError::Plan(format!("plan inconnu : {source_id}")));
+        }
+        if self.drawing_source_id.as_deref() == Some(source_id) {
+            return self.state();
+        }
+        let (name, bytes) = read_registered(&self.store, source_id)?;
+        let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
+            .map_err(|e| AppError::Plan(e.to_string()))?;
+        if let Some(scale) = self.store.drawing_scale(source_id)? {
+            plan.scale = scale;
+        }
+        self.install_plan(source_id.to_string(), name, plan, bytes, false)
+    }
+
+    /// Remove a drawing from the project. Refused for the open drawing and
+    /// for any drawing that still has routes or shared runs: traced routes
+    /// are never deleted by this command.
+    pub fn remove_drawing(&mut self, source_id: &str) -> Result<WorkspaceStateDto, AppError> {
+        if !self.drawings.iter().any(|d| d == source_id) {
+            return Err(AppError::Plan(format!("plan inconnu : {source_id}")));
+        }
+        if self.drawing_source_id.as_deref() == Some(source_id) {
+            return Err(AppError::Plan(
+                "ce plan est ouvert : ouvrez un autre plan d'abord".to_string(),
+            ));
+        }
+        let owned = self
+            .unrestored
+            .iter()
+            .filter(|(r, _)| r.drawing_source_id.as_deref() == Some(source_id))
+            .count();
+        let runs = self
+            .runs
+            .iter()
+            .filter(|r| r.drawing_source_id.as_deref() == Some(source_id))
+            .count();
+        if owned + runs > 0 {
+            return Err(AppError::Plan(format!(
+                "ce plan porte {owned} câble(s) et {runs} parcours commun(s) : retirez-les d'abord"
+            )));
+        }
+        self.drawings.retain(|d| d != source_id);
+        self.commit()?;
+        self.state()
+    }
+
+    /// Register a drawing file (a copy or a link) and read it.
+    fn register_and_parse(
+        &mut self,
+        path: &Path,
+        copy: bool,
+    ) -> Result<(String, String, cablepath_cad::Plan, Vec<u8>), AppError> {
         // Check the file the same way as opening a drawing (path, size, DXF).
         PlanSession::open_dxf(path)?;
         let policy = if copy {
@@ -1061,35 +1178,150 @@ impl ProjectWorkspace {
         if let Some(scale) = self.store.drawing_scale(&reg.source.id)? {
             plan.scale = scale;
         }
+        Ok((reg.source.id, name, plan, bytes))
+    }
+
+    /// The drawing list for the screen: names, which is open, counts.
+    fn drawing_dtos(&self) -> Vec<cablepath_app_dto::DrawingDto> {
+        let traced = self.plan.as_ref().map_or(0, |p| p.list_routes().len()) as u32;
+        self.drawings
+            .iter()
+            .map(|id| {
+                let active = self.drawing_source_id.as_deref() == Some(id.as_str());
+                let parked = self
+                    .unrestored
+                    .iter()
+                    .filter(|(r, _)| r.drawing_source_id.as_deref() == Some(id.as_str()))
+                    .count() as u32;
+                cablepath_app_dto::DrawingDto {
+                    source_id: id.clone(),
+                    name: if active {
+                        self.drawing_name.clone().unwrap_or_else(|| id.clone())
+                    } else {
+                        self.drawing_label(id)
+                    },
+                    active,
+                    route_count: parked + if active { traced } else { 0 },
+                    run_count: self
+                        .runs
+                        .iter()
+                        .filter(|r| r.drawing_source_id.as_deref() == Some(id.as_str()))
+                        .count() as u32,
+                }
+            })
+            .collect()
+    }
+
+    /// File name of a registered drawing (its id when it cannot be read).
+    fn drawing_label(&self, id: &str) -> String {
+        self.store
+            .source_with_path(id)
+            .map(|(s, _)| s.original_name)
+            .unwrap_or_else(|_| id.to_string())
+    }
+
+    /// Routes of other drawings, kept unresolved with the reason.
+    fn parked(&self, records: Vec<TracedRecord>) -> Vec<(TracedRecord, String)> {
+        records
+            .into_iter()
+            .map(|r| {
+                let reason = match r.drawing_source_id.as_deref() {
+                    Some(d) => format!("tracé sur le plan {} : ouvrez-le", self.drawing_label(d)),
+                    None => "plan inconnu".to_string(),
+                };
+                (r, reason)
+            })
+            .collect()
+    }
+
+    /// Make `plan` the open drawing. With `replace` the routes of the open
+    /// drawing are retraced onto it (same picks, with a notice); otherwise
+    /// they stay on their drawing and the target's own routes are restored.
+    fn install_plan(
+        &mut self,
+        id: String,
+        name: String,
+        plan: cablepath_cad::Plan,
+        bytes: Vec<u8>,
+        replace: bool,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let old = self.drawing_source_id.clone();
         let mut records = self
             .plan
             .as_ref()
             .map(PlanSession::records)
             .unwrap_or_default();
+        for r in &mut records {
+            if r.drawing_source_id.is_none() {
+                r.drawing_source_id = old.clone();
+            }
+        }
         records.extend(self.unrestored.drain(..).map(|(r, _)| r));
+        let from = if replace {
+            old.as_deref()
+        } else {
+            Some(id.as_str())
+        };
+        let (mut mine, other): (Vec<TracedRecord>, Vec<TracedRecord>) = records
+            .into_iter()
+            .partition(|r| belongs_to(&r.drawing_source_id, from));
+        if replace {
+            // They move to the new drawing and get its id when saved.
+            for r in &mut mine {
+                r.drawing_source_id = None;
+            }
+            for r in &mut self.runs {
+                if r.drawing_source_id == old {
+                    r.drawing_source_id = None;
+                }
+            }
+        }
+        let retraced = mine.len();
         let mut session = PlanSession::from_plan(plan, false);
         session.set_inventory(self.inventory.applied().cloned());
         session.set_slack_settings(self.slack.clone());
-        session.set_runs(self.runs.clone());
+        session.set_runs(own_runs(
+            &self.runs,
+            if replace { None } else { Some(id.as_str()) },
+        ));
         session.set_library(self.library.types().to_vec());
-        self.unrestored = session.restore(&records);
+        self.unrestored = session.restore(&mine);
+        let parked = self.parked(other);
+        self.unrestored.extend(parked);
         self.plan = Some(session);
-        let changed = self
-            .drawing_source_id
-            .as_ref()
-            .is_some_and(|old| *old != reg.source.id);
+        let changed = replace && old.as_ref().is_some_and(|o| *o != id);
         self.notices.clear();
         if let Some(n) = large_drawing_notice(&name, bytes.len() as u64) {
             self.notices.push(n);
         }
-        if changed && !records.is_empty() {
+        if changed && retraced > 0 {
+            let failed = self
+                .unrestored
+                .iter()
+                .filter(|(r, _)| r.drawing_source_id.is_none())
+                .count();
             self.notices.push(format!(
                 "nouveau plan {name} : {} câble(s) retracé(s) avec les mêmes points ; vérifiez les longueurs (CRITIC DT-022 #6)",
-                records.len() - self.unrestored.len()
+                retraced - failed
             ));
         }
-        self.drawing_source_id = Some(reg.source.id);
+        // The drawing list: a replaced drawing gives its place to the new one.
+        if !self.drawings.contains(&id) {
+            match old
+                .as_ref()
+                .and_then(|o| self.drawings.iter().position(|d| d == o))
+            {
+                Some(i) if replace => self.drawings[i] = id.clone(),
+                _ => self.drawings.push(id.clone()),
+            }
+        }
+        self.drawing_source_id = Some(id);
         self.drawing_name = Some(name);
+        for (r, _) in &mut self.unrestored {
+            if r.drawing_source_id.is_none() {
+                r.drawing_source_id = self.drawing_source_id.clone();
+            }
+        }
         self.commit()?;
         self.state()
     }
@@ -1499,15 +1731,16 @@ impl ProjectWorkspace {
                 name.to_string()
             },
             picks: picks[..=upto].to_vec(),
-            drawing_source_id: None,
+            drawing_source_id: self.drawing_source_id.clone(),
         });
         let mut route = vec![cablepath_app_dto::picks::run_pick_id(&run_id, false)];
         route.extend(picks[upto + 1..].iter().cloned());
+        let active = self.drawing_source_id.clone();
         let plan = self.plan_mut()?;
-        plan.replace_runs(runs.clone())?;
+        plan.replace_runs(own_runs(&runs, active.as_deref()))?;
         if let Err(e) = plan.retrace(route_id, &route) {
             // Cannot happen (same points), but never leave half a change.
-            let old = self.runs.clone();
+            let old = own_runs(&self.runs, active.as_deref());
             self.plan_mut()?.replace_runs(old)?;
             return Err(e);
         }
@@ -1530,7 +1763,9 @@ impl ProjectWorkspace {
             .find(|r| r.run_id == run_id)
             .ok_or_else(|| AppError::Plan(format!("parcours commun inconnu : {run_id}")))?;
         run.picks = picks.to_vec();
-        self.plan_mut()?.replace_runs(runs.clone())?;
+        let active = self.drawing_source_id.clone();
+        self.plan_mut()?
+            .replace_runs(own_runs(&runs, active.as_deref()))?;
         self.runs = runs;
         self.commit()?;
         self.state()
@@ -1551,7 +1786,7 @@ impl ProjectWorkspace {
             .ok_or_else(|| AppError::Plan(format!("parcours commun inconnu : {run_id}")))?;
         run.name = name.to_string();
         if let Some(plan) = self.plan.as_mut() {
-            plan.set_runs(self.runs.clone());
+            plan.set_runs(own_runs(&self.runs, self.drawing_source_id.as_deref()));
         }
         self.commit()?;
         self.state()
@@ -1584,7 +1819,7 @@ impl ProjectWorkspace {
             .collect();
         if let Some(plan) = self.plan.as_mut() {
             plan.inline_run(run_id);
-            plan.replace_runs(runs.clone())?;
+            plan.replace_runs(own_runs(&runs, self.drawing_source_id.as_deref()))?;
         }
         self.runs = runs;
         self.commit()?;
