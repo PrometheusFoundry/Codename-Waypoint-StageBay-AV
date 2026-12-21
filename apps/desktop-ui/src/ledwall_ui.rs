@@ -8,7 +8,7 @@ use crate::project_ui::ProjectCtl;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::catalog;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
-use cablepath_ledwall::schedule::{self, BomCategory};
+use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
 use cablepath_ledwall::{Cell, LedProject, PatternPreset, Processor, Wall};
 use leptos::prelude::*;
@@ -502,13 +502,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 let rows = schedule::bom(&p, &rep, &all, 5)
                     .into_iter()
                     .map(|b| {
-                        let cat = match b.category {
-                            BomCategory::Led => tr("LED"),
-                            BomCategory::Processing => tr("Traitement"),
-                            BomCategory::Data => tr("Donn\u{e9}es"),
-                            BomCategory::Power => tr("Alimentation"),
-                            _ => tr("Autre"),
-                        };
+                        let cat = text::category_name(b.category, lang);
                         view! { <tr><td>{cat}</td><td>{text::bom_text(&b.item, lang)}</td><td class="mono">{b.qty}</td><td class="mono">{b.spares}</td><td class="mono">{b.total()}</td></tr> }
                     })
                     .collect_view();
@@ -559,7 +553,24 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <section class="cw-pane cw-centre" aria-label=tr("Carte du mur")>{centre}</section>
                     <section class="cw-pane cw-right" aria-label=tr("Totaux et v\u{e9}rifications")>{right}</section>
                     <div class="cw-bottom led-bottom">
-                        <div class="cw-tabs" role="tablist">{tabs.clone()}</div>
+                        <div class="cw-tabs" role="tablist">{tabs.clone()}
+                            {move || {
+                                let kind = match tab.get() {
+                                    Tab::Cables => Some("cables"),
+                                    Tab::Labels => Some("labels"),
+                                    Tab::Parts => Some("parts"),
+                                    _ => None,
+                                };
+                                kind.map(|k| view! {
+                                    <button type="button" class="btn" data-testid=format!("led-export-{k}")
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(k)>{tr("Exporter en CSV")}</button>
+                                })
+                            }}
+                            {move || ctl.led_export.get().map(|r| match r {
+                                Ok(x) => view! { <span class="muted small mono" data-testid="led-export-done">{format!("{} {}", tr("Export\u{e9} :"), x.path)}</span> }.into_any(),
+                                Err(e) => view! { <span role="alert" class="blockers" data-testid="led-export-error">{e}</span> }.into_any(),
+                            })}
+                        </div>
                         <div class="led-table">{bottom}</div>
                     </div>
                 }.into_any(),

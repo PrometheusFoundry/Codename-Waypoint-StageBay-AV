@@ -390,3 +390,20 @@ pub fn bom_text(item: &crate::schedule::BomItem, lang: Lang) -> String {
         .into(),
     }
 }
+
+pub fn category_name(c: crate::schedule::BomCategory, lang: Lang) -> &'static str {
+    use crate::schedule::BomCategory as C;
+    match (c, lang) {
+        (C::Led, _) => "LED",
+        (C::Rigging, Lang::Fr) => "Rigging",
+        (C::Rigging, Lang::En) => "Rigging",
+        (C::Processing, Lang::Fr) => "Traitement",
+        (C::Processing, Lang::En) => "Processing",
+        (C::Data, Lang::Fr) => "Donn\u{e9}es",
+        (C::Data, Lang::En) => "Data",
+        (C::Power, Lang::Fr) => "Alimentation",
+        (C::Power, Lang::En) => "Power",
+        (C::Video, Lang::Fr) => "Vid\u{e9}o",
+        (C::Video, Lang::En) => "Video",
+    }
+}

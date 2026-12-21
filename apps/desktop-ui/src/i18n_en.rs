@@ -1957,7 +1957,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Aucun probl\u{e8}me d\u{e9}tect\u{e9}.",
         "No problems found.",
     ),
-    ("Autre", "Other"),
     ("Carte du mur", "Wall map"),
     (
         "Ce projet n\u{2019}a pas encore de mur LED.",
@@ -1982,7 +1981,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Create an editable starting point",
     ),
     ("Donn\u{e9}es", "Data"),
-    ("LED", "LED"),
     ("Mod\u{e8}le de processeur", "Processor model"),
     ("Mur", "Wall"),
     ("Murs et processeurs", "Walls and processors"),
@@ -2014,7 +2012,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Supprimer le mur", "Delete wall"),
     ("Totaux", "Totals"),
     ("Totaux et v\u{e9}rifications", "Totals and checks"),
-    ("Traitement", "Processing"),
     ("Type de panneau", "Panel type"),
     ("V\u{e9}rifications", "Checks"),
     ("\u{c9}tiquette", "Label"),
@@ -2084,4 +2081,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Position sur la toile", "Canvas position"),
     ("Recommand\u{e9}", "Recommended"),
     ("Secours", "Backup"),
+    ("Exporter en CSV", "Export as CSV"),
+    ("Export\u{e9} :", "Exported:"),
 ];

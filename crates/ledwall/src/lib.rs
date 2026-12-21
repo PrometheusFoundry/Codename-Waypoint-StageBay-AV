@@ -14,6 +14,7 @@
 pub mod analysis;
 pub mod catalog;
 pub mod comp;
+pub mod csv;
 pub mod equipment;
 pub mod geometry;
 pub mod labels;

@@ -609,6 +609,13 @@ fn ws_set_signal_flow(
     with_ws(&ws, |w| w.set_signal_flow(&flow))
 }
 
+/// Export the LED wall cable schedule, parts list or labels as CSV (`kind`: cables, parts, labels).
+#[tauri::command]
+fn ws_export_led(kind: String, ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_led(&kind, &at))
+}
+
 #[tauri::command]
 fn ws_set_led_project(
     project: Option<String>,
@@ -1134,6 +1141,7 @@ pub fn run() {
             ws_set_slack,
             ws_set_signal_flow,
             ws_set_led_project,
+            ws_export_led,
             ws_set_show,
             ws_set_cue_list,
             sf_state,

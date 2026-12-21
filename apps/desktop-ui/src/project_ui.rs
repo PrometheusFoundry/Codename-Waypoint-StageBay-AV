@@ -62,6 +62,9 @@ pub struct ProjectCtl {
     pub led_project: RwSignal<Option<String>>,
     pub led_error: RwSignal<Option<String>>,
     pub on_set_led_project: Callback<Option<String>>,
+    /// Result of the last LED CSV export and the export itself (`"cables"`, `"parts"` or `"labels"`).
+    pub led_export: RwSignal<Option<Result<ExportResultDto, String>>>,
+    pub on_export_led: Callback<&'static str>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
     pub on_remove_slack: Callback<Option<String>>,
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
@@ -171,6 +174,8 @@ impl ProjectCtl {
             led_project: RwSignal::new(None),
             led_error: RwSignal::new(None),
             on_set_led_project: Callback::new(|_: Option<String>| {}),
+            led_export: RwSignal::new(None),
+            on_export_led: Callback::new(|_: &'static str| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             export_result: RwSignal::new(None),

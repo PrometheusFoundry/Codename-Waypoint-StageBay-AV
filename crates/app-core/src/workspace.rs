@@ -622,6 +622,67 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Write the LED wall project's cable schedule (`cables`), parts list (`parts`) or cable labels
+    /// (`labels`) as CSV to `<project>/exports/`. Lengths are the planner's, in the project's units;
+    /// an unknown length stays empty. Refused when the project has no LED wall data or nothing to list.
+    pub fn export_led(&self, kind: &str, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        use cablepath_ledwall as led;
+        let Some(json) = self.store.load_led_project().map_err(store_err)? else {
+            return Err(AppError::Export("aucun mur LED dans ce projet".into()));
+        };
+        let p: led::LedProject = serde_json::from_str(&json)
+            .map_err(|e| AppError::Export(format!("projet mur LED illisible : {e}")))?;
+        let lang = match self.export_lang {
+            ExportLang::Fr => led::labels::Lang::Fr,
+            ExportLang::En => led::labels::Lang::En,
+        };
+        let rep = led::analyze(&p);
+        let all: Vec<usize> = (0..p.walls.len()).collect();
+        let (name, rows, unknown, text) = match kind {
+            "cables" => {
+                let lines = led::schedule::cables(&p, &rep, &all);
+                let unknown = lines.iter().filter(|l| l.length.is_none()).count();
+                (
+                    "mur-led-cables",
+                    lines.len(),
+                    unknown,
+                    led::csv::cables_csv(&lines, p.settings.units, lang),
+                )
+            }
+            "parts" => {
+                let lines = led::schedule::bom(&p, &rep, &all, 5);
+                (
+                    "mur-led-nomenclature",
+                    lines.len(),
+                    0,
+                    led::csv::bom_csv(&lines, lang),
+                )
+            }
+            "labels" => {
+                let recs = led::labels::records(&p, &rep, &led::labels::Filter::default(), lang);
+                (
+                    "mur-led-etiquettes",
+                    recs.len(),
+                    0,
+                    led::labels::to_csv(&recs),
+                )
+            }
+            other => return Err(AppError::Export(format!("export LED inconnu : {other}"))),
+        };
+        if rows == 0 {
+            return Err(AppError::Export(
+                "rien \u{e0} exporter : aucun \u{e9}l\u{e9}ment dans cette liste".into(),
+            ));
+        }
+        let path = self.write_export(name, "csv", generated_at, text.as_bytes())?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: text.len() as u64,
+            route_count: rows as u32,
+            unresolved_count: unknown as u32,
+        })
+    }
+
     /// Replace the LED wall project. The text must parse as a planner project; the stored form is
     /// the canonical re-serialisation, so a hand-edited file cannot slip in unknown shapes.
     /// `None` removes it.
