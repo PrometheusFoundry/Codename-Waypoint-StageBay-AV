@@ -1,4 +1,4 @@
-//! Change management (migration 23, ADR-0010 phase 6).
+//! Change management (migration 24, ADR-0010 phase 6).
 //!
 //! `raise_pending_changes` looks at every record revision written since it
 //! last ran, asks `impact_of` who may be affected, and for each revision that

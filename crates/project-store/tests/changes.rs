@@ -1,4 +1,4 @@
-//! Migration 23: changes, notifications and acknowledgements (ADR-0010
+//! Migration 24: changes, notifications and acknowledgements (ADR-0010
 //! phase 6). Synthetic data only.
 
 use cablepath_project_store::*;
@@ -338,7 +338,7 @@ fn history_before_the_migration_does_not_flood_notifications() {
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "DROP TABLE sf_change_cursor; DROP TABLE sf_notification; DROP TABLE sf_change;
-         DELETE FROM schema_migrations WHERE version >= 23;",
+         DELETE FROM schema_migrations WHERE version >= 24;",
     )
     .unwrap();
     drop(conn);

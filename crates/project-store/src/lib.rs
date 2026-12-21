@@ -795,7 +795,7 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ",
     ),
     (
-        23,
+        24,
         "show file change management: changes, per-department notifications, acknowledgements (ADR-0010 phase 6)",
         "
     CREATE TABLE sf_change (
