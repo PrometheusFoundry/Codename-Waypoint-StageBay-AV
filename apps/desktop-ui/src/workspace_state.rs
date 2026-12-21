@@ -52,6 +52,8 @@ pub enum Section {
     Audio,
     Network,
     Documentation,
+    /// Unified show file: Master dashboard, departments, change inbox (ADR-0010).
+    Production,
 }
 
 /// The ten workspaces of the bottom bar (master UI prompt, section 4). Each
@@ -87,7 +89,12 @@ impl Space {
     /// Pages of the workspace, first one shown when it is chosen.
     pub fn sections(self) -> &'static [Section] {
         match self {
-            Space::Project => &[Section::Dashboard, Section::Projects, Section::Validation],
+            Space::Project => &[
+                Section::Dashboard,
+                Section::Projects,
+                Section::Validation,
+                Section::Production,
+            ],
             Space::SystemDesign => &[Section::SystemDesign],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],

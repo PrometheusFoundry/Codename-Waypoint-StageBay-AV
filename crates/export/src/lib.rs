@@ -22,11 +22,13 @@ pub mod texts;
 use texts::t;
 mod labels;
 mod pdf;
+mod report;
 mod xlsx;
 
 pub use csv::{pull_list_to_csv, to_csv};
 pub use labels::label_records;
 pub use pdf::{label_sheet_pdf, to_pdf};
+pub use report::{report_pdf, report_xlsx};
 pub use xlsx::to_xlsx;
 
 use cablepath_app_dto::i18n_msg::ExportLang;

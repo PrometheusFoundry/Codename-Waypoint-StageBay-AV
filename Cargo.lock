@@ -539,6 +539,7 @@ dependencies = [
  "cablepath-timing",
  "js-sys",
  "leptos",
+ "serde",
  "serde_json",
  "uuid",
  "wasm-bindgen",
@@ -559,6 +560,7 @@ dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
  "cablepath-labels",
+ "cablepath-showfile",
  "rust_xlsxwriter",
  "zip 9.10.0",
 ]
@@ -612,6 +614,10 @@ version = "0.1.0"
 [[package]]
 name = "cablepath-showfile"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cablepath-signalflow"
