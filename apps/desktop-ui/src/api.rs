@@ -532,6 +532,22 @@ mod tauri_ipc {
             .map_err(|e| js_to_string(&e))
     }
 
+    /// Current UTC time as `YYYY-MM-DDThh:mm:ssZ` from the JS clock (the
+    /// caller supplies it to reports; the core never reads a clock).
+    pub fn now_iso() -> String {
+        let s: String = js_sys::Date::new_0().to_iso_string().into();
+        format!("{}Z", s.chars().take(19).collect::<String>())
+    }
+
+    /// A backend command whose answer is any JSON shape of the app DTOs.
+    pub async fn sf_call<T: serde::de::DeserializeOwned>(
+        cmd: &str,
+        args: serde_json::Value,
+    ) -> Result<T, String> {
+        let text = invoke_json(cmd, args).await?;
+        serde_json::from_str(&text).map_err(|e| format!("r\u{e9}ponse illisible : {e}"))
+    }
+
     /// Local date `YYYY-MM-DD` from the JS clock.
     pub fn today_iso() -> String {
         let d = js_sys::Date::new_0();
@@ -675,9 +691,9 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, dmx_send, inventory_status,
     list_routes, load_export_language, load_language, load_last_project, load_layout,
-    load_shortcuts, plan_command, preview_inventory, project_command, project_snapshot,
-    save_language, save_last_project, save_layout, save_shortcuts, set_export_language, today_iso,
-    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
+    load_shortcuts, now_iso, plan_command, preview_inventory, project_command, project_snapshot,
+    save_language, save_last_project, save_layout, save_shortcuts, set_export_language, sf_call,
+    today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
     ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf, ws_export_labels,
     ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
     ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,

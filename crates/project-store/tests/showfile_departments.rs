@@ -298,23 +298,45 @@ fn history_and_protections_hold_at_the_database_level() {
 
 #[test]
 fn a_version_18_project_with_departments_gains_history_at_migration_19() {
-    let (dir, mut s) = store();
-    s.add_department(&custom("d1", "audio", &["task"]), "td")
-        .unwrap();
+    let (dir, s) = store();
     drop(s);
-    // Rewind to the version-18 shape: no revision/modules columns, no history.
+    // Rewind to the released version-18 schema: drop every sf_ table, forget
+    // 18 and later, rebuild 18 from its own SQL and put a department in it.
     let db = dir.join("data").join("project.sqlite");
     let conn = rusqlite::Connection::open(&db).unwrap();
+    let names: Vec<String> = conn
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'sf\\_%' ESCAPE '\\'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    for n in names {
+        conn.execute_batch(&format!("DROP TABLE {n};")).unwrap();
+    }
+    // Undo the ADR-0011 migration (22) too: it is not a show-file table.
     conn.execute_batch(
-        "DROP TABLE sf_department_history;
-         ALTER TABLE sf_department DROP COLUMN revision;
-         ALTER TABLE sf_department DROP COLUMN modules;
-         DELETE FROM schema_migrations WHERE version = 19;",
+        "DROP TABLE workspace_drawings;
+         ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
+         ALTER TABLE shared_runs DROP COLUMN drawing_source_id;",
+    )
+    .unwrap();
+    conn.execute_batch("DELETE FROM schema_migrations WHERE version >= 18;")
+        .unwrap();
+    conn.execute_batch(migration_sql(18).unwrap()).unwrap();
+    conn.execute(
+        "INSERT INTO schema_migrations (version, name) VALUES (18, 'show file')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO sf_department (id, key, name_fr, name_en) VALUES ('d1', 'audio', 'Audio', 'Audio')",
+        [],
     )
     .unwrap();
     drop(conn);
     let s = ProjectStore::open(&dir).unwrap();
-    assert!(s.schema_version().unwrap() >= 19);
+    assert_eq!(s.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
     let d = s.get_department("d1").unwrap().unwrap();
     assert_eq!(
         (d.revision, d.modules.len()),

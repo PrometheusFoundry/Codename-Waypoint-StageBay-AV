@@ -19,6 +19,7 @@ cablepath-app-dto = { path = "../../crates/app-dto" }
 cablepath-labels = { path = "../../crates/labels" }
 cablepath-signalflow = { path = "../../crates/signalflow" }
 cablepath-timing = { path = "../../crates/timing" }
+cablepath-ledwall = { path = "../../crates/ledwall", features = ["serde"] }
 cablepath-showctl = { path = "../../crates/showctl" }
 # Demo build only: read and trace the SYNTHETIC venue drawing in the page.
 cablepath-cad = { path = "../../crates/cad", optional = true }
@@ -28,6 +29,7 @@ cablepath-inventory = { path = "../../crates/inventory", optional = true }
 # The DXF reader depends on uuid, which needs a randomness source on wasm.
 uuid = { version = "1.29.0", features = ["js"], optional = true }
 leptos = { version = "=0.8.22", features = ["csr"] }
+serde = "1.0.229"
 serde_json = "1.0.154"
 wasm-bindgen = { version = "=0.2.129", optional = true }
 wasm-bindgen-futures = { version = "=0.4.79", optional = true }

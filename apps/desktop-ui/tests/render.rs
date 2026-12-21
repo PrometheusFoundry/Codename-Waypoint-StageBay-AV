@@ -1031,8 +1031,11 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     assert!(live.contains("class=\"subtabs\""));
     let vl = section_html(Section::VideoLed, None);
     assert!(!vl.contains("class=\"subtabs\""));
+    // Video & LED has a real planner: without a project it says so instead of showing a concept.
+    let led = section_html(Section::VideoLed, None);
+    assert!(led.contains("data-testid=\"section-videoled\""), "{led}");
+    assert!(led.contains("data-testid=\"led-no-project\""), "{led}");
     for (section, id) in [
-        (Section::VideoLed, "section-videoled"),
         (Section::MediaServer, "section-mediaserver"),
         (Section::Audio, "section-audio"),
         (Section::Network, "section-network"),
@@ -2132,6 +2135,14 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
             "menu {i}"
         );
     }
+    // Keyboard navigation reads the menu index from the page.
+    for i in 0..6 {
+        assert!(
+            html.contains(&format!("data-menu=\"{i}\"")),
+            "data-menu {i}"
+        );
+    }
+    assert!(html.contains("aria-orientation=\"vertical\""), "{html}");
     for label in [
         "Fichier",
         "\u{c9}dition",
