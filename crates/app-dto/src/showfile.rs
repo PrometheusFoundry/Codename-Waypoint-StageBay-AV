@@ -95,3 +95,34 @@ pub struct ShowFileStateDto {
     pub summary: MasterSummaryDto,
     pub templates: Vec<DeptTemplateDto>,
 }
+
+/// One role grant (ADR-0010 phase 8). `scope` is `show`, `department`,
+/// `module` or `record`; `dept`, `kind` and `record` are set as the scope needs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GrantDto {
+    pub id: i64,
+    pub person: String,
+    /// `technical_director`, `department_head`, `department_member`,
+    /// `production_manager` or `viewer`.
+    pub role: String,
+    /// `allow` or `deny`.
+    pub effect: String,
+    pub scope: String,
+    pub dept: Option<String>,
+    pub kind: Option<String>,
+    pub record: Option<String>,
+    pub created_by: String,
+    pub created_at: String,
+    pub revoked_by: Option<String>,
+    pub revoked_at: Option<String>,
+}
+
+/// The permission settings and what `person` may do (for the screens).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionsDto {
+    /// No grant exists: nothing is enforced yet.
+    pub open: bool,
+    pub grants: Vec<GrantDto>,
+    /// Always false. The screens show this as a visible note.
+    pub cryptographic: bool,
+}
