@@ -633,6 +633,30 @@ fn ws_set_cue_list(
     with_ws(&ws, |w| w.set_cue_list(&cue_list))
 }
 
+/// Put lighting frames on the local network (Art-Net / sACN). The screen only
+/// calls this while its "Envoyer sur le réseau" switch is on.
+#[tauri::command]
+fn dmx_send(
+    frames: Vec<cablepath_app_dto::FrameDto>,
+    out: State<'_, DmxOut>,
+) -> Result<usize, AppError> {
+    let mut guard = out
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Sortie réseau verrouillée.".into()))?;
+    if guard.is_none() {
+        *guard = Some(cablepath_app_core::dmxout::DmxSender::new().map_err(AppError::Network)?);
+    }
+    guard
+        .as_mut()
+        .expect("sender was just created")
+        .send(&frames)
+        .map_err(AppError::Network)
+}
+
+/// The lazily opened network output.
+struct DmxOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::DmxSender>>);
+
 #[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
@@ -979,6 +1003,7 @@ pub fn run() {
             }
         }))
         .manage(source)
+        .manage(DmxOut(std::sync::Mutex::new(None)))
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
@@ -1046,6 +1071,7 @@ pub fn run() {
             ws_set_led_project,
             ws_set_show,
             ws_set_cue_list,
+            dmx_send,
             ws_remove_slack,
             ws_confirm_drawing_units,
             ws_calibrate_drawing,

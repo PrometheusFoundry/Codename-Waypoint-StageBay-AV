@@ -60,9 +60,93 @@ pub fn sacn_multicast(universe: u16) -> String {
     format!("239.255.{}.{}", (universe >> 8) & 255, universe & 255)
 }
 
+/// Is this address on the local network (private, loopback, link-local,
+/// broadcast, or the sACN multicast block)? Show-control lighting data never
+/// leaves the building: anything else is refused.
+pub fn is_local(ip: std::net::Ipv4Addr) -> bool {
+    let o = ip.octets();
+    ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || (o[0] == 239 && o[1] == 255)
+}
+
+/// What to put on the wire for one frame: destination and bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Datagram {
+    pub addr: std::net::SocketAddrV4,
+    pub bytes: Vec<u8>,
+}
+
+/// Build the datagram for a frame. An empty host means sACN multicast or
+/// Art-Net broadcast. Only IPv4 literals on the local network are accepted;
+/// host names are refused (no DNS lookups). French messages, shown to the user.
+pub fn encode(
+    spec: &crate::UniverseSpec,
+    seq: u8,
+    cid: [u8; 16],
+    data: &[u8],
+) -> Result<Datagram, String> {
+    use crate::Protocol;
+    let port = match spec.protocol {
+        Protocol::ArtNet => ARTNET_PORT,
+        Protocol::Sacn => SACN_PORT,
+    };
+    let ip: std::net::Ipv4Addr = if spec.host.trim().is_empty() {
+        match spec.protocol {
+            Protocol::ArtNet => std::net::Ipv4Addr::BROADCAST,
+            Protocol::Sacn => sacn_multicast(spec.universe)
+                .parse()
+                .map_err(|_| "Univers sACN invalide.".to_string())?,
+        }
+    } else {
+        spec.host.trim().parse().map_err(|_| {
+            format!(
+                "Adresse « {} » refusée : entrez une adresse IPv4 (pas de nom d'hôte).",
+                spec.host
+            )
+        })?
+    };
+    if !is_local(ip) {
+        return Err(format!(
+            "Adresse {ip} refusée : l'éclairage ne sort que sur le réseau local."
+        ));
+    }
+    let bytes = match spec.protocol {
+        Protocol::ArtNet => artnet_packet(spec.universe, seq, data),
+        Protocol::Sacn => sacn_packet(spec.universe, seq, cid, "StageBay", 100, data),
+    };
+    Ok(Datagram {
+        addr: std::net::SocketAddrV4::new(ip, port),
+        bytes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encode_defaults_and_guard() {
+        use crate::{Protocol, UniverseSpec};
+        let s = |p, h: &str| UniverseSpec {
+            protocol: p,
+            universe: 1,
+            host: h.into(),
+        };
+        let a = encode(&s(Protocol::ArtNet, ""), 1, [0; 16], &[1, 2]).unwrap();
+        assert_eq!(a.addr.to_string(), "255.255.255.255:6454");
+        let c = encode(&s(Protocol::Sacn, ""), 1, [0; 16], &[1, 2]).unwrap();
+        assert_eq!(c.addr.to_string(), "239.255.0.1:5568");
+        let d = encode(&s(Protocol::ArtNet, " 192.168.1.20 "), 1, [0; 16], &[1]).unwrap();
+        assert_eq!(d.addr.to_string(), "192.168.1.20:6454");
+        assert!(encode(&s(Protocol::ArtNet, "8.8.8.8"), 0, [0; 16], &[1]).is_err());
+        assert!(encode(&s(Protocol::Sacn, "example.com"), 0, [0; 16], &[1]).is_err());
+        assert!(encode(&s(Protocol::ArtNet, "172.32.0.1"), 0, [0; 16], &[1]).is_err());
+        assert!(encode(&s(Protocol::ArtNet, "172.16.0.1"), 0, [0; 16], &[1]).is_ok());
+        assert!(encode(&s(Protocol::ArtNet, "127.0.0.1"), 0, [0; 16], &[1]).is_ok());
+    }
 
     #[test]
     fn artnet_layout() {

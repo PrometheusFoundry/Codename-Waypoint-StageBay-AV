@@ -824,6 +824,15 @@ pub struct CueListDto {
     pub fixtures: Vec<FixtureDto>,
 }
 
+/// One DMX frame to put on the wire: where, and the slot values.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FrameDto {
+    pub protocol: String,
+    pub universe: i64,
+    pub host: String,
+    pub data: Vec<u8>,
+}
+
 /// A problem with a cue or a fixture. `level` is `bad` (the cue is refused or
 /// would send to the wrong place) or `warn`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

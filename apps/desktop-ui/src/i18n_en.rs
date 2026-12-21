@@ -1977,8 +1977,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("GO", "GO"),
     ("Panique", "Panic"),
     (
-        "Sortie r\u{e9}seau non branch\u{e9}e : les niveaux s'affichent seulement.",
-        "Network output not connected yet: levels are only displayed.",
+        "Sortie r\u{e9}seau coup\u{e9}e : les niveaux s'affichent seulement.",
+        "Network output off: levels are only displayed.",
+    ),
+    (
+        "Envoyer sur le r\u{e9}seau local (Art-Net / sACN)",
+        "Send on the local network (Art-Net / sACN)",
     ),
     ("Type de cue", "Cue type"),
     ("Nom de la cue", "Cue name"),
