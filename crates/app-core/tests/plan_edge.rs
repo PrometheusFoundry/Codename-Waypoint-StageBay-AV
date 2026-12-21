@@ -44,6 +44,7 @@ fn run(id: &str, picks: Vec<String>) -> SharedRunRecord {
         run_id: id.into(),
         name: id.into(),
         picks,
+        drawing_source_id: None,
     }
 }
 

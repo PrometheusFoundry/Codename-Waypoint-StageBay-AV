@@ -394,13 +394,22 @@ impl ProjectWorkspace {
             .map(PlanSession::records)
             .unwrap_or_default();
         routes.extend(self.unrestored.iter().map(|(r, _)| r.clone()));
+        // Every route and run belongs to the open drawing (ADR-0011).
+        for r in &mut routes {
+            r.drawing_source_id = self.drawing_source_id.clone();
+        }
+        let mut runs = self.runs.clone();
+        for r in &mut runs {
+            r.drawing_source_id = self.drawing_source_id.clone();
+        }
         WorkspaceRecord {
             drawing_source_id: self.drawing_source_id.clone(),
+            drawings: self.drawing_source_id.iter().cloned().collect(),
             inventory_source_id: self.inventory_source_id.clone(),
             pullsheet_source_id: self.pullsheet_source_id.clone(),
             next_route_number: self.next_route_number,
             routes,
-            runs: self.runs.clone(),
+            runs,
             next_run_number: self.next_run_number,
             cable_types: self.library.types().to_vec(),
             next_type_number: self.library.next_number(),
@@ -1620,6 +1629,7 @@ impl ProjectWorkspace {
                 name.to_string()
             },
             picks: picks[..=upto].to_vec(),
+            drawing_source_id: None,
         });
         let mut route = vec![cablepath_app_dto::picks::run_pick_id(&run_id, false)];
         route.extend(picks[upto + 1..].iter().cloned());
@@ -2455,7 +2465,7 @@ impl ProjectWorkspace {
 
     /// Write `bytes` to `<project>/exports/<project>-<kind>-<stamp>.<ext>`,
     /// at a free name (`-1`, `-2`... when taken): never overwrites.
-    fn write_export(
+    pub(crate) fn write_export(
         &self,
         kind: &str,
         ext: &str,

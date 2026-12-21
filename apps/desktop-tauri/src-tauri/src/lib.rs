@@ -741,6 +741,77 @@ fn sf_delete_record(
 }
 
 #[tauri::command]
+fn sf_state_for(
+    person: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.showfile_state_for(&person))
+}
+
+#[tauri::command]
+fn sf_permissions(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PermissionsDto, AppError> {
+    with_ws(&ws, |w| w.sf_permissions())
+}
+
+#[tauri::command]
+fn sf_add_grant(
+    grant: cablepath_app_dto::showfile::GrantDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PermissionsDto, AppError> {
+    with_ws(&ws, |w| w.sf_add_grant(&grant, &actor))
+}
+
+#[tauri::command]
+fn sf_revoke_grant(
+    id: i64,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PermissionsDto, AppError> {
+    with_ws(&ws, |w| w.sf_revoke_grant(id, &actor))
+}
+
+#[tauri::command]
+fn sf_change_inbox(
+    person: String,
+    dept: Option<String>,
+    open_only: bool,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ChangeInboxDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_change_inbox(&person, dept.as_deref(), open_only)
+    })
+}
+
+#[tauri::command]
+fn sf_acknowledge(
+    notification_id: i64,
+    outcome: String,
+    person: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ChangeInboxDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_acknowledge(notification_id, &outcome, &person, &note)
+    })
+}
+
+#[tauri::command]
+fn sf_export_report(
+    person: String,
+    dept: Option<String>,
+    format: ExportFormatDto,
+    generated_at: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ReportFileDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_export_report(&person, dept.as_deref(), format, &generated_at)
+    })
+}
+
+#[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
     ws: State<'_, Workspace>,
@@ -1164,6 +1235,13 @@ pub fn run() {
             sf_set_department_archived,
             sf_put_record,
             sf_delete_record,
+            sf_state_for,
+            sf_permissions,
+            sf_add_grant,
+            sf_revoke_grant,
+            sf_change_inbox,
+            sf_acknowledge,
+            sf_export_report,
             ws_remove_slack,
             ws_confirm_drawing_units,
             ws_calibrate_drawing,

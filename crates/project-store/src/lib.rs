@@ -664,6 +664,223 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         FROM sf_department;
     ",
     ),
+    (
+        20,
+        "show file sync: package baselines, conflicts and an append-only import log (ADR-0010 phase 3)",
+        "
+    CREATE TABLE sf_package_base (
+        record_id TEXT PRIMARY KEY REFERENCES sf_record(id),
+        revision  INTEGER NOT NULL CHECK (revision >= 1)
+    ) STRICT;
+    CREATE TABLE sf_conflict (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id      TEXT NOT NULL,
+        dept_id        TEXT NOT NULL,
+        reason         TEXT NOT NULL,
+        local_revision INTEGER,
+        theirs         TEXT NOT NULL CHECK (json_valid(theirs)),
+        package_sha    TEXT NOT NULL,
+        status         TEXT NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open', 'kept_local', 'took_theirs')),
+        resolved_by    TEXT,
+        resolved_at    TEXT,
+        created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE INDEX sf_conflict_record ON sf_conflict(record_id);
+    CREATE TRIGGER sf_conflict_no_delete BEFORE DELETE ON sf_conflict
+        BEGIN SELECT RAISE(ABORT, 'conflicts are resolved, never deleted'); END;
+    CREATE TABLE sf_sync_log (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind           TEXT NOT NULL,
+        dept_id        TEXT NOT NULL,
+        package_sha    TEXT NOT NULL,
+        created        INTEGER NOT NULL,
+        fast_forwarded INTEGER NOT NULL,
+        noop           INTEGER NOT NULL,
+        conflicts      INTEGER NOT NULL,
+        actor          TEXT NOT NULL,
+        at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER sf_sync_log_no_update BEFORE UPDATE ON sf_sync_log
+        BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
+    CREATE TRIGGER sf_sync_log_no_delete BEFORE DELETE ON sf_sync_log
+        BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
+    ",
+    ),
+    (
+        21,
+        "show file dependencies: record references, dependency rules with history (ADR-0010 phase 4)",
+        "
+    CREATE TABLE sf_ref (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_record TEXT NOT NULL REFERENCES sf_record(id),
+        to_record   TEXT NOT NULL REFERENCES sf_record(id),
+        role        TEXT NOT NULL,
+        created_by  TEXT NOT NULL CHECK (length(trim(created_by)) > 0),
+        created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        removed_by  TEXT,
+        removed_at  TEXT,
+        CHECK (from_record <> to_record)
+    ) STRICT;
+    CREATE UNIQUE INDEX sf_ref_active ON sf_ref(from_record, to_record, role)
+        WHERE removed_at IS NULL;
+    CREATE INDEX sf_ref_to ON sf_ref(to_record);
+    CREATE TRIGGER sf_ref_no_delete BEFORE DELETE ON sf_ref
+        BEGIN SELECT RAISE(ABORT, 'references are removed (kept), never deleted'); END;
+    CREATE TABLE sf_dependency_rule (
+        id        TEXT PRIMARY KEY,
+        from_dept TEXT NOT NULL REFERENCES sf_department(id),
+        from_kind TEXT NOT NULL,
+        field     TEXT,
+        to_dept   TEXT NOT NULL REFERENCES sf_department(id),
+        note      TEXT NOT NULL DEFAULT '',
+        active    INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        revision  INTEGER NOT NULL DEFAULT 1,
+        CHECK (from_dept <> to_dept)
+    ) STRICT;
+    CREATE TRIGGER sf_dependency_rule_no_delete BEFORE DELETE ON sf_dependency_rule
+        BEGIN SELECT RAISE(ABORT, 'rules are switched off, never deleted'); END;
+    CREATE TABLE sf_dependency_rule_history (
+        rule_id  TEXT NOT NULL REFERENCES sf_dependency_rule(id),
+        revision INTEGER NOT NULL,
+        active   INTEGER NOT NULL,
+        note     TEXT NOT NULL,
+        actor    TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (rule_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_dependency_rule_history_no_update BEFORE UPDATE ON sf_dependency_rule_history
+        BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
+    CREATE TRIGGER sf_dependency_rule_history_no_delete BEFORE DELETE ON sf_dependency_rule_history
+        BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
+    ",
+    ),
+    (
+        22,
+        "several drawings per project: ordered drawing list, route and run ownership (ADR-0011 stage A)",
+        // Additive. Existing routes and runs belong to the project's one
+        // drawing; the list starts with that drawing. Nothing else changes.
+        // The two ownership columns are plain TEXT (no foreign key) so this
+        // step stays reversible by the migration tests; the core only writes
+        // ids of registered drawings.
+        "
+    CREATE TABLE workspace_drawings (
+        position  INTEGER PRIMARY KEY,
+        source_id TEXT NOT NULL UNIQUE REFERENCES source_files(id)
+    ) STRICT;
+    INSERT INTO workspace_drawings (position, source_id)
+        SELECT 0, drawing_source_id FROM workspace WHERE drawing_source_id IS NOT NULL;
+    ALTER TABLE traced_routes ADD COLUMN drawing_source_id TEXT;
+    ALTER TABLE shared_runs ADD COLUMN drawing_source_id TEXT;
+    UPDATE traced_routes SET drawing_source_id = (SELECT drawing_source_id FROM workspace);
+    UPDATE shared_runs SET drawing_source_id = (SELECT drawing_source_id FROM workspace);
+    ",
+    ),
+    (
+        23,
+        "show file drawings: append-only layer checks against the master plan's source (ADR-0010 phase 5)",
+        "
+    CREATE TABLE sf_layer_check (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        layer_id  TEXT NOT NULL REFERENCES sf_record(id),
+        source_id TEXT NOT NULL,
+        actor     TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE INDEX sf_layer_check_layer ON sf_layer_check(layer_id, id);
+    CREATE TRIGGER sf_layer_check_no_update BEFORE UPDATE ON sf_layer_check
+        BEGIN SELECT RAISE(ABORT, 'sf_layer_check is append-only'); END;
+    CREATE TRIGGER sf_layer_check_no_delete BEFORE DELETE ON sf_layer_check
+        BEGIN SELECT RAISE(ABORT, 'sf_layer_check is append-only'); END;
+    ",
+    ),
+    (
+        24,
+        "show file change management: changes, per-department notifications, acknowledgements (ADR-0010 phase 6)",
+        "
+    CREATE TABLE sf_change (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id      TEXT NOT NULL REFERENCES sf_record(id),
+        revision       INTEGER NOT NULL,
+        kind           TEXT NOT NULL,
+        owner_dept     TEXT,
+        whole_record   INTEGER NOT NULL CHECK (whole_record IN (0, 1)),
+        changed_fields TEXT NOT NULL CHECK (json_valid(changed_fields)),
+        changed_by     TEXT NOT NULL,
+        raised_by      TEXT NOT NULL CHECK (length(trim(raised_by)) > 0),
+        created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        UNIQUE (record_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_change_no_update BEFORE UPDATE ON sf_change
+        BEGIN SELECT RAISE(ABORT, 'sf_change is append-only'); END;
+    CREATE TRIGGER sf_change_no_delete BEFORE DELETE ON sf_change
+        BEGIN SELECT RAISE(ABORT, 'sf_change is append-only'); END;
+    CREATE TABLE sf_notification (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        change_id INTEGER NOT NULL REFERENCES sf_change(id),
+        dept_id  TEXT NOT NULL REFERENCES sf_department(id),
+        via      TEXT NOT NULL,
+        status   TEXT NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open', 'acknowledged', 'no_impact')),
+        ack_by   TEXT,
+        ack_note TEXT NOT NULL DEFAULT '',
+        ack_at   TEXT,
+        UNIQUE (change_id, dept_id)
+    ) STRICT;
+    CREATE INDEX sf_notification_dept ON sf_notification(dept_id, status);
+    CREATE TRIGGER sf_notification_close_once BEFORE UPDATE ON sf_notification
+        WHEN OLD.status <> 'open' OR NEW.change_id <> OLD.change_id OR NEW.dept_id <> OLD.dept_id
+             OR NEW.via <> OLD.via OR NEW.status = 'open'
+        BEGIN SELECT RAISE(ABORT, 'a notification is closed once, and nothing else changes'); END;
+    CREATE TRIGGER sf_notification_no_delete BEFORE DELETE ON sf_notification
+        BEGIN SELECT RAISE(ABORT, 'notifications are kept'); END;
+    CREATE TABLE sf_change_cursor (
+        id         INTEGER PRIMARY KEY CHECK (id = 1),
+        last_rowid INTEGER NOT NULL
+    ) STRICT;
+    INSERT INTO sf_change_cursor (id, last_rowid)
+        VALUES (1, (SELECT COALESCE(MAX(rowid), 0) FROM sf_record_revision));
+    ",
+    ),
+    (
+        25,
+        "show file permissions: scoped role grants, revoked once, never deleted (ADR-0010 phase 8)",
+        "
+    CREATE TABLE sf_grant (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        person       TEXT NOT NULL CHECK (length(trim(person)) > 0),
+        role         TEXT NOT NULL CHECK (role IN ('technical_director','department_head','department_member','production_manager','viewer')),
+        effect       TEXT NOT NULL CHECK (effect IN ('allow','deny')),
+        scope        TEXT NOT NULL CHECK (scope IN ('show','department','module','record')),
+        scope_dept   TEXT,
+        scope_kind   TEXT,
+        scope_record TEXT,
+        created_by   TEXT NOT NULL CHECK (length(trim(created_by)) > 0),
+        created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        revoked_by   TEXT,
+        revoked_at   TEXT,
+        CHECK (
+            (scope = 'show'       AND scope_dept IS NULL     AND scope_kind IS NULL     AND scope_record IS NULL) OR
+            (scope = 'department' AND scope_dept IS NOT NULL AND scope_kind IS NULL     AND scope_record IS NULL) OR
+            (scope = 'module'     AND scope_dept IS NOT NULL AND scope_kind IS NOT NULL AND scope_record IS NULL) OR
+            (scope = 'record'     AND scope_dept IS NULL     AND scope_kind IS NULL     AND scope_record IS NOT NULL)
+        ),
+        CHECK ((revoked_at IS NULL) = (revoked_by IS NULL))
+    ) STRICT;
+    CREATE INDEX sf_grant_person ON sf_grant(person);
+    CREATE TRIGGER sf_grant_revoke_once BEFORE UPDATE ON sf_grant
+        WHEN OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL
+             OR NEW.person <> OLD.person OR NEW.role <> OLD.role OR NEW.effect <> OLD.effect
+             OR NEW.scope <> OLD.scope OR NEW.created_by <> OLD.created_by
+             OR NEW.created_at <> OLD.created_at
+             OR IFNULL(NEW.scope_dept,'') <> IFNULL(OLD.scope_dept,'')
+             OR IFNULL(NEW.scope_kind,'') <> IFNULL(OLD.scope_kind,'')
+             OR IFNULL(NEW.scope_record,'') <> IFNULL(OLD.scope_record,'')
+        BEGIN SELECT RAISE(ABORT, 'a grant is revoked once, and nothing else changes'); END;
+    CREATE TRIGGER sf_grant_no_delete BEFORE DELETE ON sf_grant
+        BEGIN SELECT RAISE(ABORT, 'grants are kept'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -771,13 +988,20 @@ pub struct ProjectStore {
 
 mod archive;
 mod backups;
+mod changes;
 mod cuelist;
+mod deps;
+mod drawings;
 mod ledwall;
 mod measurement;
+mod package_file;
+mod permissions;
+mod reports;
 mod show;
 mod showfile;
 mod signal;
 mod sources;
+mod sync;
 mod validation;
 mod workspace;
 pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, publish_new_file, verify_archive};
@@ -785,7 +1009,12 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
+pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
+pub use drawings::{Clash, OverlayItem};
+pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
+pub use permissions::GrantRecord;
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,
@@ -793,6 +1022,7 @@ pub use showfile::{
 };
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use sync::{ConflictRecord, PreviewItem, Resolution, SyncLogRecord, SyncReport};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{
     CableTypeRecord, PlannedRecord, SharedRunRecord, SheetEditHistoryRecord, SheetEditRecord,
