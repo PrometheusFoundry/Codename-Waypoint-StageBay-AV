@@ -1,4 +1,4 @@
-//! Shared drawings (migration 22, ADR-0010 phase 5).
+//! Shared drawings (migration 23, ADR-0010 phase 5).
 //!
 //! A **master plan** is a record of kind `drawing_plan` that points at one
 //! registered original (`source_files`). Each department adds its own

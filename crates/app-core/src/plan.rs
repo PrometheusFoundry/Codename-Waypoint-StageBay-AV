@@ -487,6 +487,7 @@ impl PlanSession {
                 picks: self.picks[i].clone(),
                 cable_type: self.cable_types[i].clone(),
                 notes: self.notes[i].clone(),
+                drawing_source_id: None,
             })
             .collect()
     }
