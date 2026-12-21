@@ -135,6 +135,11 @@ pub fn ws_led_project_args(project: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "project": project })
 }
 
+/// Arguments of `ws_import_ledwall`.
+pub fn ws_import_ledwall_args(path: &str, replace: bool) -> serde_json::Value {
+    serde_json::json!({ "path": path, "replace": replace })
+}
+
 /// Arguments of `ws_set_show`.
 pub fn ws_show_args(show: &cablepath_app_dto::ShowDto) -> serde_json::Value {
     serde_json::json!({ "show": show })
@@ -466,6 +471,12 @@ mod tauri_ipc {
         )
     }
 
+    pub async fn ws_export_led(kind: &str) -> Result<ExportResultDto, String> {
+        parse_export_result(
+            &invoke_json("ws_export_led", serde_json::json!({ "kind": kind })).await?,
+        )
+    }
+
     pub async fn ws_export_pull_list() -> Result<ExportResultDto, String> {
         parse_export_result(&invoke_json("ws_export_pull_list", serde_json::json!({})).await?)
     }
@@ -695,6 +706,6 @@ pub use tauri_ipc::{
     save_language, save_last_project, save_layout, save_shortcuts, set_export_language, sf_call,
     today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
     ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf, ws_export_labels,
-    ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
+    ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
     ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

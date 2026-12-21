@@ -97,6 +97,8 @@ pub struct ProjectWorkspace {
     measurement: MeasurementSettings,
     /// Language of exported files (operator preference, French by default).
     export_lang: ExportLang,
+    /// Sections of the last imported `.ledwall` file that were not carried over (not saved).
+    led_import_notes: Vec<String>,
 }
 
 impl ProjectWorkspace {
@@ -284,6 +286,7 @@ impl ProjectWorkspace {
             notices: Vec::new(),
             measurement: MeasurementSettings::default(),
             export_lang: ExportLang::default(),
+            led_import_notes: Vec::new(),
         }
     }
 
@@ -631,6 +634,132 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Write the LED wall project's cable schedule (`cables`), parts list (`parts`) or cable labels
+    /// (`labels`) as CSV to `<project>/exports/`. Lengths are the planner's, in the project's units;
+    /// an unknown length stays empty. Refused when the project has no LED wall data or nothing to list.
+    pub fn export_led(&self, kind: &str, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        use cablepath_ledwall as led;
+        let Some(json) = self.store.load_led_project().map_err(store_err)? else {
+            return Err(AppError::Export("aucun mur LED dans ce projet".into()));
+        };
+        let p: led::LedProject = serde_json::from_str(&json)
+            .map_err(|e| AppError::Export(format!("projet mur LED illisible : {e}")))?;
+        let lang = match self.export_lang {
+            ExportLang::Fr => led::labels::Lang::Fr,
+            ExportLang::En => led::labels::Lang::En,
+        };
+        let rep = led::analyze(&p);
+        let all: Vec<usize> = (0..p.walls.len()).collect();
+        let (name, rows, unknown, text) = match kind {
+            "cables" => {
+                let lines = led::schedule::cables(&p, &rep, &all);
+                let unknown = lines.iter().filter(|l| l.length.is_none()).count();
+                (
+                    "mur-led-cables",
+                    lines.len(),
+                    unknown,
+                    led::csv::cables_csv(&lines, p.settings.units, lang),
+                )
+            }
+            "parts" => {
+                let lines = led::schedule::bom(&p, &rep, &all, 5);
+                (
+                    "mur-led-nomenclature",
+                    lines.len(),
+                    0,
+                    led::csv::bom_csv(&lines, lang),
+                )
+            }
+            "labels" => {
+                let recs = led::labels::records(&p, &rep, &led::labels::Filter::default(), lang);
+                (
+                    "mur-led-etiquettes",
+                    recs.len(),
+                    0,
+                    led::labels::to_csv(&recs),
+                )
+            }
+            other => return Err(AppError::Export(format!("export LED inconnu : {other}"))),
+        };
+        if rows == 0 {
+            return Err(AppError::Export(
+                "rien \u{e0} exporter : aucun \u{e9}l\u{e9}ment dans cette liste".into(),
+            ));
+        }
+        let path = self.write_export(name, "csv", generated_at, text.as_bytes())?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: text.len() as u64,
+            route_count: rows as u32,
+            unresolved_count: unknown as u32,
+        })
+    }
+
+    /// Import a ledwalltool `.ledwall` file as the project's LED wall data. The original is kept in
+    /// the project (copied and checksummed like a drawing); the planner's own copy is the converted
+    /// one. Refuses to replace existing LED data unless `replace` is set. What the planner does not
+    /// model comes back as `led_import_notes`, never silently dropped.
+    pub fn import_ledwall(
+        &mut self,
+        path: &Path,
+        replace: bool,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let lib = |m: &str| AppError::Rules(m.to_string());
+        if path
+            .extension()
+            .is_none_or(|e| !e.eq_ignore_ascii_case("ledwall"))
+        {
+            return Err(lib("fichier .ledwall attendu"));
+        }
+        let meta = std::fs::metadata(path).map_err(|e| {
+            lib(&format!(
+                "fichier introuvable : {} (d\u{e9}tail : {e})",
+                path.display()
+            ))
+        })?;
+        const MAX: u64 = 32 * 1024 * 1024;
+        if !meta.is_file() || meta.len() > MAX {
+            return Err(lib(
+                "fichier .ledwall illisible ou trop gros (32 Mo au plus)",
+            ));
+        }
+        if !replace && self.store.load_led_project().map_err(store_err)?.is_some() {
+            return Err(lib(
+                "ce projet a d\u{e9}j\u{e0} un mur LED : confirmez le remplacement pour importer",
+            ));
+        }
+        let bytes = crate::read_capped(path, MAX)
+            .map_err(|e| lib(&format!("lecture impossible (d\u{e9}tail : {e})")))?;
+        let text =
+            String::from_utf8(bytes).map_err(|_| lib("fichier .ledwall : texte UTF-8 attendu"))?;
+        let rep = cablepath_ledwall::import::import_ledwall(&text)
+            .map_err(|e| lib(&format!("fichier .ledwall refus\u{e9} : {e}")))?;
+        let json = serde_json::to_string(&rep.project)
+            .map_err(|e| lib(&format!("projet mur LED : {e}")))?;
+        // Keep the original with the project before replacing anything.
+        self.store
+            .register_source(path, SourcePolicy::Copy)
+            .map_err(store_err)?;
+        self.store
+            .save_led_project(Some(&json))
+            .map_err(store_err)?;
+        self.led_import_notes = rep
+            .skipped
+            .into_iter()
+            .chain(
+                rep.unknown_models
+                    .into_iter()
+                    .map(|m| format!("processor model {m}")),
+            )
+            .chain(
+                rep.bad_overrides
+                    .into_iter()
+                    .map(|k| format!("cable length {k}")),
+            )
+            .collect();
+        self.state()
+    }
+
     /// Replace the LED wall project. The text must parse as a planner project; the stored form is
     /// the canonical re-serialisation, so a hand-edited file cannot slip in unknown shapes.
     /// `None` removes it.
@@ -779,6 +908,7 @@ impl ProjectWorkspace {
             cue_list: crate::showcontrol::to_dto(&self.store.load_cue_list().map_err(store_err)?),
             cue_problems: Vec::new(),
             led_project: self.store.load_led_project().map_err(store_err)?,
+            led_import_notes: self.led_import_notes.clone(),
         };
         st.cue_problems = crate::showcontrol::problems(&st.cue_list);
         st.pull_list = self.pull_list_of(&st.cable_list.summary);

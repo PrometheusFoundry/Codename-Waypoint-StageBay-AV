@@ -1,0 +1,208 @@
+{
+  "cableOverrides" : {
+
+  },
+  "client" : "Demo Corporate",
+  "comp" : {
+    "height" : 1008,
+    "width" : 1680
+  },
+  "designer" : "LED Wall Tool",
+  "drawing" : {
+    "asBuiltStamp" : false,
+    "bom" : true,
+    "cableSchedule" : true,
+    "cover" : true,
+    "data" : true,
+    "dimensions" : true,
+    "gearStrip" : true,
+    "gridZones" : true,
+    "panelIDs" : true,
+    "paper" : "tabloid",
+    "pixelMaps" : true,
+    "power" : true,
+    "side" : "both",
+    "sparesPercent" : 5,
+    "structure" : true,
+    "system" : true,
+    "wallIDs" : [
+
+    ]
+  },
+  "equipment" : [
+    {
+      "id" : "470DBCC2-3B27-4C13-99D8-3EFFE2897767",
+      "kind" : {
+        "processor" : {
+          "_0" : "470DBCC2-3B27-4C13-99D8-3EFFE2899077"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : 3.5,
+        "y" : 0,
+        "z" : -2
+      },
+      "walls" : [
+
+      ],
+      "yaw" : -90
+    }
+  ],
+  "labelTemplates" : [
+
+  ],
+  "name" : "Novastar Simple Wall",
+  "panelTypes" : [
+    {
+      "id" : "9A13BAD4-4626-488B-BD00-C5A8FD54BB50",
+      "spec" : {
+        "kg" : 8,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "Absen",
+        "mmD" : 88,
+        "mmH" : 500,
+        "mmW" : 500,
+        "name" : "Polaris PL2.9 V10 (500×500)",
+        "pxH" : 168,
+        "pxW" : 168,
+        "verified" : true,
+        "wAvg" : 45,
+        "wMax" : 135
+      }
+    }
+  ],
+  "processorProfiles" : [
+
+  ],
+  "processors" : [
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "470DBCC2-3B27-4C13-99D8-3EFFE2899077",
+      "inputH" : 1080,
+      "inputW" : 1920,
+      "model" : "novaVX400Pro",
+      "name" : "VX400 Pro",
+      "number" : "1",
+      "portPixelsOverride" : 0,
+      "sourceID" : "1F66A893-3F75-4948-AF0C-D7D3B47A01E2",
+      "sourceOutput" : 0
+    }
+  ],
+  "servers" : [
+    {
+      "gpu" : "",
+      "id" : "1F66A893-3F75-4948-AF0C-D7D3B47A01E2",
+      "kind" : "computer",
+      "mosaicCols" : 1,
+      "mosaicRows" : 1,
+      "name" : "Playback Laptop",
+      "outputs" : [
+        {
+          "h" : 1080,
+          "hz" : 60,
+          "w" : 1920
+        }
+      ]
+    }
+  ],
+  "settings" : {
+    "bitDepth" : 8,
+    "breakerAmps" : 20,
+    "derate" : 0.8,
+    "frameRate" : 60,
+    "powerBasis" : "max",
+    "threePhase" : true,
+    "units" : "imperial",
+    "voltage" : "208"
+  },
+  "titleBlock" : {
+    "approvedBy" : "",
+    "checkedBy" : "",
+    "company" : "Your Company",
+    "generalNotes" : "1. All panel positions shown viewed from the side noted in the title block.\n2. Data runs are numbered in chain order from the processor\/distro port.\n3. Verify all panel, processor and power specifications against manufacturer data.\n4. Power circuits sized at the breaker rating and load limit shown; balance phases as noted.",
+    "revisions" : [
+      {
+        "by" : "",
+        "date" : 818263121.228103,
+        "description" : "Issued for build",
+        "id" : "DE5809B4-666D-480C-AAB4-8E25868709B5",
+        "rev" : "A"
+      }
+    ],
+    "showDates" : "Load-in Day 1"
+  },
+  "venue" : "Hotel Ballroom",
+  "walls" : [
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "MAIN",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "4F8CFF",
+      "cols" : 10,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 1.5,
+      "id" : "EA07D4AF-B9C0-46C2-8618-FFFF76B01DD5",
+      "name" : "Main Screen",
+      "panelTypeID" : "9A13BAD4-4626-488B-BD00-C5A8FD54BB50",
+      "pitch" : 0,
+      "position" : {
+        "x" : -2.5,
+        "y" : 0.6,
+        "z" : 0
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "470DBCC2-3B27-4C13-99D8-3EFFE2899077",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 6,
+      "yaw" : 0
+    }
+  ]
+}

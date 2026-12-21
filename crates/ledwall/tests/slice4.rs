@@ -190,3 +190,32 @@ fn findings_read_in_both_languages() {
     );
     assert!(finding_text(&f, &p, Lang::Fr).starts_with("Main Wall \u{b7} Le port 1A porte"));
 }
+
+#[test]
+fn schedule_and_parts_csv_follow_the_engine() {
+    use cablepath_ledwall::csv::{bom_csv, cables_csv};
+    use cablepath_ledwall::schedule;
+    let mut p = project();
+    p.place(
+        cablepath_ledwall::equipment::EquipmentKind::Distro(1, 0),
+        [0, 0, -1_000_000],
+        0,
+    );
+    let rep = analyze(&p);
+    let lines = schedule::cables(&p, &rep, &[0]);
+    let csv = cables_csv(&lines, UnitSystem::Imperial, Lang::En);
+    let mut it = csv.lines();
+    assert_eq!(
+        it.next().unwrap(),
+        "Wall,Run,Type,From,To,Panels,Length,Length source,Note"
+    );
+    assert_eq!(csv.lines().count(), lines.len() + 1);
+    // The placed distro's first cable is 15 ft (see slice3), marked as an estimate.
+    assert!(
+        csv.lines().any(|l| l.contains("15\u{2032},estimated")),
+        "{csv}"
+    );
+    let parts = bom_csv(&schedule::bom(&p, &rep, &[0], 5), Lang::Fr);
+    assert!(parts.starts_with("Cat\u{e9}gorie,Article,Qt\u{e9},Rechange,Total\n"));
+    assert!(parts.lines().any(|l| l.starts_with("LED,")), "{parts}");
+}

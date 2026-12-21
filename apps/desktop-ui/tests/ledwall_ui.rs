@@ -33,6 +33,9 @@ fn without_a_project_it_asks_to_open_one() {
 fn a_project_without_led_data_offers_a_starting_point() {
     let html = render(true, None);
     assert!(html.contains("led-create"), "{html}");
+    // Opening an existing LED Wall Tool file is offered from the empty state, without a replace tick.
+    assert!(html.contains("led-import-go"), "{html}");
+    assert!(!html.contains("led-import-replace"), "{html}");
     assert!(!html.contains("led-map"));
 }
 
@@ -40,6 +43,8 @@ fn a_project_without_led_data_offers_a_starting_point() {
 fn a_saved_wall_shows_its_map_totals_and_a_missing_processor() {
     let html = render(true, Some(json()));
     assert!(html.contains("led-map"), "{html}");
+    // With LED data present an import asks for the replace tick.
+    assert!(html.contains("led-import-replace"), "{html}");
     // 16 x 8 panels at 500 mm = 8 m x 4 m; the planner's own numbers, not typed here.
     assert!(html.contains("128"), "panel total: {html}");
     assert!(
@@ -53,4 +58,52 @@ fn a_saved_wall_shows_its_map_totals_and_a_missing_processor() {
 fn unreadable_saved_text_is_reported_not_hidden() {
     let html = render(true, Some("{\"walls\": 3}".into()));
     assert!(html.contains("led-bad"), "{html}");
+}
+
+#[test]
+fn the_inspector_and_processor_settings_show_for_a_saved_wall() {
+    let proc = {
+        let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+        let spec = cablepath_ledwall::catalog::processor_named("Tessera SX40").unwrap();
+        p.processors.push(cablepath_ledwall::Processor {
+            id: 1,
+            name: "SX40 1".into(),
+            number: "1".into(),
+            spec,
+            input_w: 3840,
+            input_h: 2160,
+            distros: 2,
+            auto_distros: false,
+            backup: false,
+            port_pixels_override: 0,
+            receiving_card: String::new(),
+            use_fiber: false,
+            fiber_backup: false,
+            source: None,
+            source_output: 0,
+        });
+        p.walls[0].processor = Some(1);
+        serde_json::to_string(&p).unwrap()
+    };
+    let html = render(true, Some(proc));
+    for id in [
+        "led-inspector",
+        "led-i-name",
+        "led-i-proc",
+        "led-i-datapat",
+        "led-i-powpat",
+        "led-i-cx",
+        "led-i-flown",
+        "led-p1-W",
+        "led-p1-H",
+        "led-p1-Distros",
+        "led-p1-backup",
+    ] {
+        assert!(html.contains(id), "{id}: {html}");
+    }
+    // The wall is assigned, so the "no processor" finding is gone.
+    assert!(
+        !html.contains("The wall has no processor")
+            && !html.contains("n\u{2019}a pas de processeur")
+    );
 }
