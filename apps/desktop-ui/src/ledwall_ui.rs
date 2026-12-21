@@ -273,6 +273,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             </div>
             <div class="pane-head"><h2>{tr("Processeurs")}</h2></div>
             <ul class="cw-list" data-testid="led-processors">{procs}</ul>
+            <div class="pane-head"><h2>{tr("Importer")}</h2></div>
+            <LedImport ctl=ctl has_project=true />
             <div class="concept-row">
                 <select class="field grow" aria-label=tr("Mod\u{e8}le de processeur") data-testid="led-np-model"
                     on:change=move |e| np_model.set(event_target_value(&e))>{model_opts}</select>
@@ -539,6 +541,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                             <div>
                                 <p class="muted">{tr("Ce projet n\u{2019}a pas encore de mur LED.")}</p>
                                 <button type="button" class="btn" data-testid="led-create" on:click=create>{tr("Cr\u{e9}er un d\u{e9}part modifiable")}</button>
+                                <LedImport ctl=ctl has_project=false />
                             </div>
                         </div>
                     </section>
@@ -586,5 +589,40 @@ fn edit_or_create(ctl: ProjectCtl, parsed: Memo<Option<Result<LedProject, String
         && let Ok(j) = serde_json::to_string(&starter())
     {
         ctl.on_set_led_project.run(Some(j));
+    }
+}
+
+/// Open a ledwalltool `.ledwall` file: its path, an explicit replace tick when LED data exists, and
+/// the list of what the planner did not carry over.
+#[component]
+fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
+    let path = RwSignal::new(String::new());
+    let replace = RwSignal::new(false);
+    let go = move |_| {
+        let p = path.get_untracked().trim().to_string();
+        if !p.is_empty() {
+            ctl.on_import_ledwall.run((p, replace.get_untracked()));
+        }
+    };
+    view! {
+        <div class="concept-rows" data-testid="led-import">
+            <p class="muted small">{tr("Importer un fichier .ledwall (LED Wall Tool). L\u{2019}original est conserv\u{e9} dans le projet.")}</p>
+            <input class="field" data-testid="led-import-path" placeholder=tr("Chemin du fichier .ledwall") aria-label=tr("Chemin du fichier .ledwall")
+                prop:value=move || path.get() on:input=move |e| path.set(event_target_value(&e)) />
+            {has_project.then(|| view! {
+                <label class="muted small"><input type="checkbox" data-testid="led-import-replace" prop:checked=move || replace.get()
+                    on:change=move |e| replace.set(event_target_checked(&e)) />{tr("Remplacer les murs LED existants")}</label>
+            })}
+            <button type="button" class="btn" data-testid="led-import-go" disabled=move || ctl.busy.get() on:click=go>{tr("Importer")}</button>
+            {move || {
+                let n = ctl.led_import_notes.get();
+                (!n.is_empty()).then(|| view! {
+                    <div data-testid="led-import-notes">
+                        <p class="muted small">{tr("Non repris par le planificateur :")}</p>
+                        <ul class="cw-list">{n.into_iter().map(|x| view! { <li>{x}</li> }).collect_view()}</ul>
+                    </div>
+                })
+            }}
+        </div>
     }
 }

@@ -1,0 +1,1543 @@
+{
+  "cableOverrides" : {
+
+  },
+  "client" : "Demo Touring",
+  "comp" : {
+    "height" : 2496,
+    "width" : 11392
+  },
+  "designer" : "LED Wall Tool",
+  "drawing" : {
+    "asBuiltStamp" : false,
+    "bom" : true,
+    "cableSchedule" : true,
+    "cover" : true,
+    "data" : true,
+    "dimensions" : true,
+    "gearStrip" : true,
+    "gridZones" : true,
+    "panelIDs" : true,
+    "paper" : "tabloid",
+    "pixelMaps" : true,
+    "power" : true,
+    "side" : "both",
+    "sparesPercent" : 5,
+    "structure" : true,
+    "system" : true,
+    "wallIDs" : [
+
+    ]
+  },
+  "equipment" : [
+    {
+      "id" : "3940FF83-DA5A-452B-A29D-00AF8324CFD1",
+      "kind" : {
+        "processor" : {
+          "_0" : "3940FF83-DA5A-452B-A29D-00AF832428C1"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -17,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "8866890D-2A0C-4F14-86BD-D2939493426D",
+      "kind" : {
+        "processor" : {
+          "_0" : "8866890D-2A0C-4F14-86BD-D2939493A57D"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -16.1,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "DC4AB1BC-BFA6-482F-830F-22735D17049C",
+      "kind" : {
+        "processor" : {
+          "_0" : "DC4AB1BC-BFA6-482F-830F-22735D17E38C"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -15.2,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "6F4E65ED-5DBE-4349-A8DD-037EAA6E0A2D",
+      "kind" : {
+        "processor" : {
+          "_0" : "6F4E65ED-5DBE-4349-A8DD-037EAA6EED3D"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -14.3,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "7CFB56A8-0641-4C08-9239-180EA5B6396E",
+      "kind" : {
+        "processor" : {
+          "_0" : "7CFB56A8-0641-4C08-9239-180EA5B6DE7E"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -13.4,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "F0B004B3-E9EF-4AE3-82D7-03952ED905C9",
+      "kind" : {
+        "processor" : {
+          "_0" : "F0B004B3-E9EF-4AE3-82D7-03952ED9E2D9"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -12.5,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "6252181C-5D12-46EB-84FF-0A60226A3691",
+      "kind" : {
+        "powerDistro" : {
+
+        }
+      },
+      "name" : "Upstage Distro",
+      "position" : {
+        "x" : -1,
+        "y" : 0,
+        "z" : -2.5
+      },
+      "walls" : [
+        "EB516984-5A76-4BA0-B5A3-F23E8275882C",
+        "3BE39C30-7E80-489C-BCE8-7D21C49A9A71",
+        "00021194-3CEA-4286-99C5-7A7917425616"
+      ],
+      "yaw" : 0
+    },
+    {
+      "id" : "50FF29DC-74BE-49AE-B6FC-590AA671A210",
+      "kind" : {
+        "powerDistro" : {
+
+        }
+      },
+      "name" : "IMAG Distro",
+      "position" : {
+        "x" : -14,
+        "y" : 0,
+        "z" : -2
+      },
+      "walls" : [
+        "238C4826-AF17-4529-A8C9-4A7B6B52A591",
+        "6DA94AF6-EE89-4F73-AC0C-2BFD8DF7DC07"
+      ],
+      "yaw" : 0
+    },
+    {
+      "id" : "8E351CC5-44AF-4AA4-B0BC-62A7FDD1DC67",
+      "kind" : {
+        "powerDistro" : {
+
+        }
+      },
+      "name" : "FOH Distro",
+      "position" : {
+        "x" : -1.5,
+        "y" : 0,
+        "z" : 18
+      },
+      "walls" : [
+        "12162B42-C269-40E9-916E-8045152E938E",
+        "A40847C3-D589-4CDF-AC45-69046B3E809C"
+      ],
+      "yaw" : 0
+    }
+  ],
+  "labelTemplates" : [
+
+  ],
+  "name" : "Novastar Concert Stage",
+  "panelTypes" : [
+    {
+      "id" : "2B303CC1-7445-4ED3-BCF0-D23071210612",
+      "spec" : {
+        "kg" : 6.3,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "Unilumin",
+        "mmD" : 70,
+        "mmH" : 500,
+        "mmW" : 500,
+        "name" : "UPAD IV 2.6 (500×500)",
+        "pxH" : 192,
+        "pxW" : 192,
+        "verified" : true,
+        "wAvg" : 40,
+        "wMax" : 120
+      }
+    },
+    {
+      "id" : "BB044ADD-3D07-4B1D-9024-18C465188D7F",
+      "spec" : {
+        "kg" : 12.6,
+        "maxPerPort" : 20,
+        "maxPerPowerLink" : 0,
+        "mfr" : "Absen",
+        "mmD" : 88,
+        "mmH" : 1000,
+        "mmW" : 500,
+        "name" : "Polaris PL3.9 XL V10 (500×1000)",
+        "pxH" : 256,
+        "pxW" : 128,
+        "verified" : true,
+        "wAvg" : 90,
+        "wMax" : 270
+      }
+    },
+    {
+      "id" : "941C571F-4B08-47C7-8211-8F9E16B3B735",
+      "spec" : {
+        "kg" : 16,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "ROE",
+        "mmD" : 130,
+        "mmH" : 609.6,
+        "mmW" : 609.6,
+        "name" : "Black Marble BM4 floor, matte (609.6×609.6)",
+        "pxH" : 128,
+        "pxW" : 128,
+        "verified" : true,
+        "wAvg" : 140,
+        "wMax" : 280
+      }
+    },
+    {
+      "id" : "415B1966-B1D7-4560-B5AD-651B5DECD19E",
+      "spec" : {
+        "kg" : 7.7,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "Absen",
+        "mmD" : 88,
+        "mmH" : 500,
+        "mmW" : 500,
+        "name" : "Polaris PL3.9 V10 (500×500)",
+        "pxH" : 128,
+        "pxW" : 128,
+        "verified" : true,
+        "wAvg" : 45,
+        "wMax" : 135
+      }
+    }
+  ],
+  "processorProfiles" : [
+
+  ],
+  "processors" : [
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "fiberBackup" : true,
+      "id" : "3940FF83-DA5A-452B-A29D-00AF832428C1",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "novaUHD",
+      "name" : "UHD A",
+      "number" : "1",
+      "portPixelsOverride" : 0,
+      "sourceID" : "D1DE7067-D300-492F-BC4D-DEEB35B17C7A",
+      "sourceOutput" : 0,
+      "useFiber" : true
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "fiberBackup" : true,
+      "id" : "8866890D-2A0C-4F14-86BD-D2939493A57D",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "novaUHD",
+      "name" : "UHD B",
+      "number" : "2",
+      "portPixelsOverride" : 0,
+      "sourceID" : "D1DE7067-D300-492F-BC4D-DEEB35B17C7A",
+      "sourceOutput" : 1,
+      "useFiber" : true
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "DC4AB1BC-BFA6-482F-830F-22735D17E38C",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "novaVX1000Pro",
+      "name" : "IMAG",
+      "number" : "3",
+      "portPixelsOverride" : 0,
+      "sourceID" : "95B866CA-F3CA-495A-AB34-702B09984340",
+      "sourceOutput" : 0
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "6F4E65ED-5DBE-4349-A8DD-037EAA6EED3D",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "novaVX600Pro",
+      "name" : "Header",
+      "number" : "4",
+      "portPixelsOverride" : 0,
+      "sourceID" : "D1DE7067-D300-492F-BC4D-DEEB35B17C7A",
+      "sourceOutput" : 2
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "7CFB56A8-0641-4C08-9239-180EA5B6DE7E",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "novaVX600Pro",
+      "name" : "Floor",
+      "number" : "5",
+      "portPixelsOverride" : 0,
+      "sourceID" : "D1DE7067-D300-492F-BC4D-DEEB35B17C7A",
+      "sourceOutput" : 3
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "F0B004B3-E9EF-4AE3-82D7-03952ED9E2D9",
+      "inputH" : 1080,
+      "inputW" : 1920,
+      "model" : "novaVX4S",
+      "name" : "Delays",
+      "number" : "6",
+      "portPixelsOverride" : 0,
+      "sourceID" : "DBAAF284-E108-4397-86AD-C2669873C348",
+      "sourceOutput" : 0
+    }
+  ],
+  "servers" : [
+    {
+      "gpu" : "NVIDIA RTX A6000 (4× DP)",
+      "id" : "D1DE7067-D300-492F-BC4D-DEEB35B17C7A",
+      "kind" : "mediaServer",
+      "mosaicCols" : 4,
+      "mosaicRows" : 1,
+      "name" : "Media Server",
+      "outputs" : [
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        },
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        },
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        },
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        }
+      ]
+    },
+    {
+      "gpu" : "Live production switcher",
+      "id" : "95B866CA-F3CA-495A-AB34-702B09984340",
+      "kind" : "switcher",
+      "mosaicCols" : 1,
+      "mosaicRows" : 1,
+      "name" : "IMAG Switcher",
+      "outputs" : [
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        }
+      ]
+    },
+    {
+      "gpu" : "1080p60",
+      "id" : "DBAAF284-E108-4397-86AD-C2669873C348",
+      "kind" : "sdi",
+      "mosaicCols" : 1,
+      "mosaicRows" : 1,
+      "name" : "Delay Feed",
+      "outputs" : [
+        {
+          "h" : 1080,
+          "hz" : 60,
+          "w" : 1920
+        }
+      ]
+    }
+  ],
+  "settings" : {
+    "bitDepth" : 8,
+    "breakerAmps" : 20,
+    "derate" : 0.8,
+    "frameRate" : 60,
+    "powerBasis" : "max",
+    "socapex" : true,
+    "threePhase" : true,
+    "units" : "imperial",
+    "voltage" : "208"
+  },
+  "titleBlock" : {
+    "approvedBy" : "",
+    "checkedBy" : "",
+    "company" : "Your Company",
+    "generalNotes" : "1. All panel positions shown viewed from the side noted in the title block.\n2. Data runs are numbered in chain order from the processor\/distro port.\n3. Verify all panel, processor and power specifications against manufacturer data.\n4. Power circuits sized at the breaker rating and load limit shown; balance phases as noted.",
+    "revisions" : [
+      {
+        "by" : "",
+        "date" : 818263121.229867,
+        "description" : "Issued for build",
+        "id" : "FC3712A4-9AEA-40F6-A4A9-50C181B9F4FE",
+        "rev" : "A"
+      }
+    ],
+    "showDates" : "Load-in Day 1"
+  },
+  "venue" : "Example Amphitheater",
+  "walls" : [
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "US",
+      "colAngles" : [
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+      ],
+      "colorHex" : "FF9F43",
+      "colorHex2" : "C0571B",
+      "cols" : 26,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 1.2,
+      "id" : "EB516984-5A76-4BA0-B5A3-F23E8275882C",
+      "name" : "Upstage",
+      "panelTypeID" : "2B303CC1-7445-4ED3-BCF0-D23071210612",
+      "pitch" : 0,
+      "position" : {
+        "x" : -6.35,
+        "y" : 0.9,
+        "z" : 0
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "fer" : 2,
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "3940FF83-DA5A-452B-A29D-00AF832428C1",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 11,
+      "yaw" : 18.75,
+      "zones" : [
+        {
+          "canvasX" : 0,
+          "canvasY" : 0,
+          "cells" : [
+            {
+              "c" : 17,
+              "r" : 4
+            },
+            {
+              "c" : 22,
+              "r" : 1
+            },
+            {
+              "c" : 16,
+              "r" : 8
+            },
+            {
+              "c" : 24,
+              "r" : 6
+            },
+            {
+              "c" : 14,
+              "r" : 1
+            },
+            {
+              "c" : 25,
+              "r" : 6
+            },
+            {
+              "c" : 15,
+              "r" : 9
+            },
+            {
+              "c" : 19,
+              "r" : 8
+            },
+            {
+              "c" : 20,
+              "r" : 9
+            },
+            {
+              "c" : 18,
+              "r" : 2
+            },
+            {
+              "c" : 19,
+              "r" : 7
+            },
+            {
+              "c" : 18,
+              "r" : 8
+            },
+            {
+              "c" : 15,
+              "r" : 2
+            },
+            {
+              "c" : 21,
+              "r" : 8
+            },
+            {
+              "c" : 21,
+              "r" : 10
+            },
+            {
+              "c" : 13,
+              "r" : 3
+            },
+            {
+              "c" : 14,
+              "r" : 0
+            },
+            {
+              "c" : 19,
+              "r" : 4
+            },
+            {
+              "c" : 22,
+              "r" : 0
+            },
+            {
+              "c" : 15,
+              "r" : 0
+            },
+            {
+              "c" : 23,
+              "r" : 3
+            },
+            {
+              "c" : 24,
+              "r" : 0
+            },
+            {
+              "c" : 13,
+              "r" : 2
+            },
+            {
+              "c" : 19,
+              "r" : 3
+            },
+            {
+              "c" : 23,
+              "r" : 6
+            },
+            {
+              "c" : 13,
+              "r" : 9
+            },
+            {
+              "c" : 14,
+              "r" : 9
+            },
+            {
+              "c" : 21,
+              "r" : 7
+            },
+            {
+              "c" : 16,
+              "r" : 3
+            },
+            {
+              "c" : 13,
+              "r" : 7
+            },
+            {
+              "c" : 14,
+              "r" : 5
+            },
+            {
+              "c" : 14,
+              "r" : 6
+            },
+            {
+              "c" : 23,
+              "r" : 9
+            },
+            {
+              "c" : 14,
+              "r" : 10
+            },
+            {
+              "c" : 20,
+              "r" : 2
+            },
+            {
+              "c" : 24,
+              "r" : 8
+            },
+            {
+              "c" : 18,
+              "r" : 6
+            },
+            {
+              "c" : 19,
+              "r" : 9
+            },
+            {
+              "c" : 23,
+              "r" : 0
+            },
+            {
+              "c" : 25,
+              "r" : 0
+            },
+            {
+              "c" : 20,
+              "r" : 4
+            },
+            {
+              "c" : 18,
+              "r" : 1
+            },
+            {
+              "c" : 14,
+              "r" : 2
+            },
+            {
+              "c" : 16,
+              "r" : 5
+            },
+            {
+              "c" : 22,
+              "r" : 9
+            },
+            {
+              "c" : 17,
+              "r" : 3
+            },
+            {
+              "c" : 18,
+              "r" : 7
+            },
+            {
+              "c" : 20,
+              "r" : 3
+            },
+            {
+              "c" : 14,
+              "r" : 8
+            },
+            {
+              "c" : 22,
+              "r" : 3
+            },
+            {
+              "c" : 24,
+              "r" : 9
+            },
+            {
+              "c" : 13,
+              "r" : 10
+            },
+            {
+              "c" : 13,
+              "r" : 5
+            },
+            {
+              "c" : 18,
+              "r" : 3
+            },
+            {
+              "c" : 23,
+              "r" : 1
+            },
+            {
+              "c" : 13,
+              "r" : 6
+            },
+            {
+              "c" : 15,
+              "r" : 1
+            },
+            {
+              "c" : 15,
+              "r" : 7
+            },
+            {
+              "c" : 20,
+              "r" : 1
+            },
+            {
+              "c" : 24,
+              "r" : 5
+            },
+            {
+              "c" : 24,
+              "r" : 2
+            },
+            {
+              "c" : 25,
+              "r" : 2
+            },
+            {
+              "c" : 21,
+              "r" : 3
+            },
+            {
+              "c" : 21,
+              "r" : 6
+            },
+            {
+              "c" : 22,
+              "r" : 6
+            },
+            {
+              "c" : 25,
+              "r" : 4
+            },
+            {
+              "c" : 23,
+              "r" : 5
+            },
+            {
+              "c" : 16,
+              "r" : 7
+            },
+            {
+              "c" : 16,
+              "r" : 0
+            },
+            {
+              "c" : 20,
+              "r" : 0
+            },
+            {
+              "c" : 25,
+              "r" : 1
+            },
+            {
+              "c" : 23,
+              "r" : 8
+            },
+            {
+              "c" : 16,
+              "r" : 10
+            },
+            {
+              "c" : 15,
+              "r" : 3
+            },
+            {
+              "c" : 17,
+              "r" : 10
+            },
+            {
+              "c" : 19,
+              "r" : 0
+            },
+            {
+              "c" : 18,
+              "r" : 5
+            },
+            {
+              "c" : 17,
+              "r" : 1
+            },
+            {
+              "c" : 20,
+              "r" : 5
+            },
+            {
+              "c" : 17,
+              "r" : 8
+            },
+            {
+              "c" : 17,
+              "r" : 0
+            },
+            {
+              "c" : 21,
+              "r" : 9
+            },
+            {
+              "c" : 21,
+              "r" : 4
+            },
+            {
+              "c" : 16,
+              "r" : 1
+            },
+            {
+              "c" : 21,
+              "r" : 5
+            },
+            {
+              "c" : 22,
+              "r" : 10
+            },
+            {
+              "c" : 17,
+              "r" : 9
+            },
+            {
+              "c" : 19,
+              "r" : 2
+            },
+            {
+              "c" : 22,
+              "r" : 2
+            },
+            {
+              "c" : 15,
+              "r" : 10
+            },
+            {
+              "c" : 25,
+              "r" : 5
+            },
+            {
+              "c" : 19,
+              "r" : 5
+            },
+            {
+              "c" : 13,
+              "r" : 0
+            },
+            {
+              "c" : 14,
+              "r" : 4
+            },
+            {
+              "c" : 16,
+              "r" : 6
+            },
+            {
+              "c" : 13,
+              "r" : 4
+            },
+            {
+              "c" : 17,
+              "r" : 6
+            },
+            {
+              "c" : 18,
+              "r" : 4
+            },
+            {
+              "c" : 19,
+              "r" : 10
+            },
+            {
+              "c" : 22,
+              "r" : 4
+            },
+            {
+              "c" : 22,
+              "r" : 8
+            },
+            {
+              "c" : 25,
+              "r" : 3
+            },
+            {
+              "c" : 19,
+              "r" : 1
+            },
+            {
+              "c" : 24,
+              "r" : 7
+            },
+            {
+              "c" : 15,
+              "r" : 6
+            },
+            {
+              "c" : 14,
+              "r" : 3
+            },
+            {
+              "c" : 25,
+              "r" : 7
+            },
+            {
+              "c" : 25,
+              "r" : 9
+            },
+            {
+              "c" : 18,
+              "r" : 9
+            },
+            {
+              "c" : 16,
+              "r" : 9
+            },
+            {
+              "c" : 20,
+              "r" : 8
+            },
+            {
+              "c" : 21,
+              "r" : 0
+            },
+            {
+              "c" : 18,
+              "r" : 10
+            },
+            {
+              "c" : 13,
+              "r" : 1
+            },
+            {
+              "c" : 23,
+              "r" : 10
+            },
+            {
+              "c" : 24,
+              "r" : 4
+            },
+            {
+              "c" : 21,
+              "r" : 1
+            },
+            {
+              "c" : 15,
+              "r" : 4
+            },
+            {
+              "c" : 13,
+              "r" : 8
+            },
+            {
+              "c" : 20,
+              "r" : 6
+            },
+            {
+              "c" : 17,
+              "r" : 2
+            },
+            {
+              "c" : 15,
+              "r" : 8
+            },
+            {
+              "c" : 22,
+              "r" : 7
+            },
+            {
+              "c" : 23,
+              "r" : 4
+            },
+            {
+              "c" : 21,
+              "r" : 2
+            },
+            {
+              "c" : 24,
+              "r" : 10
+            },
+            {
+              "c" : 19,
+              "r" : 6
+            },
+            {
+              "c" : 20,
+              "r" : 10
+            },
+            {
+              "c" : 14,
+              "r" : 7
+            },
+            {
+              "c" : 16,
+              "r" : 2
+            },
+            {
+              "c" : 18,
+              "r" : 0
+            },
+            {
+              "c" : 22,
+              "r" : 5
+            },
+            {
+              "c" : 25,
+              "r" : 8
+            },
+            {
+              "c" : 25,
+              "r" : 10
+            },
+            {
+              "c" : 15,
+              "r" : 5
+            },
+            {
+              "c" : 17,
+              "r" : 7
+            },
+            {
+              "c" : 17,
+              "r" : 5
+            },
+            {
+              "c" : 23,
+              "r" : 2
+            },
+            {
+              "c" : 24,
+              "r" : 1
+            },
+            {
+              "c" : 24,
+              "r" : 3
+            },
+            {
+              "c" : 23,
+              "r" : 7
+            },
+            {
+              "c" : 16,
+              "r" : 4
+            },
+            {
+              "c" : 20,
+              "r" : 7
+            }
+          ],
+          "id" : "7F656B09-DDFA-4812-A880-F6C1B35F7E7A",
+          "processorID" : "8866890D-2A0C-4F14-86BD-D2939493A57D"
+        }
+      ]
+    },
+    {
+      "attach" : {
+        "angle" : 12,
+        "edge" : "top",
+        "offset" : 1.5,
+        "wallID" : "EB516984-5A76-4BA0-B5A3-F23E8275882C"
+      },
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "HDR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "A29BFE",
+      "cols" : 20,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "3BE39C30-7E80-489C-BCE8-7D21C49A9A71",
+      "name" : "Header",
+      "panelTypeID" : "2B303CC1-7445-4ED3-BCF0-D23071210612",
+      "pitch" : 0,
+      "position" : {
+        "x" : 0,
+        "y" : 0,
+        "z" : 0
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "6F4E65ED-5DBE-4349-A8DD-037EAA6EED3D",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0
+      ],
+      "rows" : 2,
+      "yaw" : 0
+    },
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "ISL",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "4F8CFF",
+      "cols" : 12,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "238C4826-AF17-4529-A8C9-4A7B6B52A591",
+      "name" : "IMAG SL",
+      "panelTypeID" : "BB044ADD-3D07-4B1D-9024-18C465188D7F",
+      "pitch" : 0,
+      "position" : {
+        "x" : -15.5,
+        "y" : 2.5,
+        "z" : 2.5
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "DC4AB1BC-BFA6-482F-830F-22735D17E38C",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 5,
+      "yaw" : 20
+    },
+    {
+      "canvasX" : 1536,
+      "canvasY" : 0,
+      "code" : "ISR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "2ED573",
+      "cols" : 12,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "6DA94AF6-EE89-4F73-AC0C-2BFD8DF7DC07",
+      "name" : "IMAG SR",
+      "panelTypeID" : "BB044ADD-3D07-4B1D-9024-18C465188D7F",
+      "pitch" : 0,
+      "position" : {
+        "x" : 9.86,
+        "y" : 2.5,
+        "z" : 0.45
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "DC4AB1BC-BFA6-482F-830F-22735D17E38C",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 5,
+      "yaw" : -20
+    },
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "FLR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "1DD1A1",
+      "cols" : 14,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "00021194-3CEA-4286-99C5-7A7917425616",
+      "name" : "Stage Floor",
+      "panelTypeID" : "941C571F-4B08-47C7-8211-8F9E16B3B735",
+      "pitch" : -90,
+      "position" : {
+        "x" : -4.27,
+        "y" : 0.15,
+        "z" : 5.5
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "7CFB56A8-0641-4C08-9239-180EA5B6DE7E",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 6,
+      "yaw" : 0
+    },
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "DL",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "FF6B81",
+      "cols" : 6,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "12162B42-C269-40E9-916E-8045152E938E",
+      "name" : "Delay L",
+      "panelTypeID" : "415B1966-B1D7-4560-B5AD-651B5DECD19E",
+      "pitch" : 0,
+      "position" : {
+        "x" : -14,
+        "y" : 3,
+        "z" : 20
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "F0B004B3-E9EF-4AE3-82D7-03952ED9E2D9",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0
+      ],
+      "rows" : 4,
+      "yaw" : 0
+    },
+    {
+      "canvasX" : 768,
+      "canvasY" : 0,
+      "code" : "DR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "FECA57",
+      "cols" : 6,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "A40847C3-D589-4CDF-AC45-69046B3E809C",
+      "name" : "Delay R",
+      "panelTypeID" : "415B1966-B1D7-4560-B5AD-651B5DECD19E",
+      "pitch" : 0,
+      "position" : {
+        "x" : 11,
+        "y" : 3,
+        "z" : 20
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "F0B004B3-E9EF-4AE3-82D7-03952ED9E2D9",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0
+      ],
+      "rows" : 4,
+      "yaw" : 0
+    }
+  ]
+}

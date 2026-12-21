@@ -616,6 +616,16 @@ fn ws_export_led(kind: String, ws: State<'_, Workspace>) -> Result<ExportResultD
     with_ws(&ws, |w| w.export_led(&kind, &at))
 }
 
+/// Import a ledwalltool `.ledwall` file (read only; the original is kept in the project).
+#[tauri::command]
+fn ws_import_ledwall(
+    path: String,
+    replace: bool,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.import_ledwall(Path::new(path.trim()), replace))
+}
+
 #[tauri::command]
 fn ws_set_led_project(
     project: Option<String>,
@@ -1142,6 +1152,7 @@ pub fn run() {
             ws_set_signal_flow,
             ws_set_led_project,
             ws_export_led,
+            ws_import_ledwall,
             ws_set_show,
             ws_set_cue_list,
             sf_state,

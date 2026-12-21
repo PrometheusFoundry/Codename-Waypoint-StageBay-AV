@@ -18,3 +18,10 @@
 
 ## Remaining
 PDF drawing set and pixel maps, comp/mask images, `.ledwall` read-only import, demo sets, processor map and comp views, label designer and sheet PDF, wall geometry editing (position, hinge angles, rigging).
+
+## Slice 6b: `.ledwall` import
+- `cablepath_ledwall::import` (feature `import`): reads ledwalltool 1.3 Swift-Codable JSON, range-checks every number, converts to integer units (mm to um, kg to grams, metres to um, degrees to mdeg, Hz to mHz), maps UUIDs to small ids in file order, resolves processor models through the catalog or an embedded profile. Skipped sections (`drawing`, `room`, `processorProfiles`, `labelLogo`, label templates, `settings.powerBasis` typical, second screen colour, old split format) are returned in `ImportReport::skipped`, unknown models in `unknown_models`, bad typed lengths in `bad_overrides`.
+- `ProjectWorkspace::import_ledwall(path, replace)`: `.ledwall` only, 32 MiB cap, refuses over existing LED data unless `replace`, keeps a checksummed copy of the original in the project, notes shown in the page. Tauri `ws_import_ledwall`; the page has an import card.
+- VERIFIED: all five upstream samples import and their panel and pixel totals (and weight lower bound) equal values computed from the JSON itself; app-core import/replace/refusal test; 530 tests across ledwall, app-core, project-store, domain; 271 UI tests; clippy, fmt, wasm check.
+- NOT RUN: files from other ledwalltool versions than 1.3, a Windows file dialog (the page takes a typed path like other imports), comparing results with the Swift app (needs a Mac).
+- Honest limit: this is an adapter of what the planner models. Data not listed above was converted; it is not a byte-for-byte round trip, and nothing is written back to `.ledwall`.

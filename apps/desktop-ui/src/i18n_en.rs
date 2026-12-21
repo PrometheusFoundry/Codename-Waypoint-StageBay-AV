@@ -2083,4 +2083,17 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Secours", "Backup"),
     ("Exporter en CSV", "Export as CSV"),
     ("Export\u{e9} :", "Exported:"),
+    ("Chemin du fichier .ledwall", "Path of the .ledwall file"),
+    (
+        "Importer un fichier .ledwall (LED Wall Tool). L\u{2019}original est conserv\u{e9} dans le projet.",
+        "Import a .ledwall file (LED Wall Tool). The original is kept in the project.",
+    ),
+    (
+        "Non repris par le planificateur :",
+        "Not carried over by the planner:",
+    ),
+    (
+        "Remplacer les murs LED existants",
+        "Replace the existing LED walls",
+    ),
 ];

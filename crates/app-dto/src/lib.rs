@@ -783,6 +783,9 @@ pub struct WorkspaceStateDto {
     /// The LED wall project as one JSON document (the planner's own format); `None` = none yet.
     #[serde(default)]
     pub led_project: Option<String>,
+    /// What the last `.ledwall` import left out or could not map (this session only).
+    #[serde(default)]
+    pub led_import_notes: Vec<String>,
 }
 
 /// One show control cue. `kind` is `memo`, `wait`, `light` or `osc`; `cont` is

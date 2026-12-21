@@ -97,6 +97,8 @@ pub struct ProjectWorkspace {
     measurement: MeasurementSettings,
     /// Language of exported files (operator preference, French by default).
     export_lang: ExportLang,
+    /// Sections of the last imported `.ledwall` file that were not carried over (not saved).
+    led_import_notes: Vec<String>,
 }
 
 impl ProjectWorkspace {
@@ -284,6 +286,7 @@ impl ProjectWorkspace {
             notices: Vec::new(),
             measurement: MeasurementSettings::default(),
             export_lang: ExportLang::default(),
+            led_import_notes: Vec::new(),
         }
     }
 
@@ -683,6 +686,71 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Import a ledwalltool `.ledwall` file as the project's LED wall data. The original is kept in
+    /// the project (copied and checksummed like a drawing); the planner's own copy is the converted
+    /// one. Refuses to replace existing LED data unless `replace` is set. What the planner does not
+    /// model comes back as `led_import_notes`, never silently dropped.
+    pub fn import_ledwall(
+        &mut self,
+        path: &Path,
+        replace: bool,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let lib = |m: &str| AppError::Rules(m.to_string());
+        if path
+            .extension()
+            .is_none_or(|e| !e.eq_ignore_ascii_case("ledwall"))
+        {
+            return Err(lib("fichier .ledwall attendu"));
+        }
+        let meta = std::fs::metadata(path).map_err(|e| {
+            lib(&format!(
+                "fichier introuvable : {} (d\u{e9}tail : {e})",
+                path.display()
+            ))
+        })?;
+        const MAX: u64 = 32 * 1024 * 1024;
+        if !meta.is_file() || meta.len() > MAX {
+            return Err(lib(
+                "fichier .ledwall illisible ou trop gros (32 Mo au plus)",
+            ));
+        }
+        if !replace && self.store.load_led_project().map_err(store_err)?.is_some() {
+            return Err(lib(
+                "ce projet a d\u{e9}j\u{e0} un mur LED : confirmez le remplacement pour importer",
+            ));
+        }
+        let bytes = crate::read_capped(path, MAX)
+            .map_err(|e| lib(&format!("lecture impossible (d\u{e9}tail : {e})")))?;
+        let text =
+            String::from_utf8(bytes).map_err(|_| lib("fichier .ledwall : texte UTF-8 attendu"))?;
+        let rep = cablepath_ledwall::import::import_ledwall(&text)
+            .map_err(|e| lib(&format!("fichier .ledwall refus\u{e9} : {e}")))?;
+        let json = serde_json::to_string(&rep.project)
+            .map_err(|e| lib(&format!("projet mur LED : {e}")))?;
+        // Keep the original with the project before replacing anything.
+        self.store
+            .register_source(path, SourcePolicy::Copy)
+            .map_err(store_err)?;
+        self.store
+            .save_led_project(Some(&json))
+            .map_err(store_err)?;
+        self.led_import_notes = rep
+            .skipped
+            .into_iter()
+            .chain(
+                rep.unknown_models
+                    .into_iter()
+                    .map(|m| format!("processor model {m}")),
+            )
+            .chain(
+                rep.bad_overrides
+                    .into_iter()
+                    .map(|k| format!("cable length {k}")),
+            )
+            .collect();
+        self.state()
+    }
+
     /// Replace the LED wall project. The text must parse as a planner project; the stored form is
     /// the canonical re-serialisation, so a hand-edited file cannot slip in unknown shapes.
     /// `None` removes it.
@@ -831,6 +899,7 @@ impl ProjectWorkspace {
             cue_list: crate::showcontrol::to_dto(&self.store.load_cue_list().map_err(store_err)?),
             cue_problems: Vec::new(),
             led_project: self.store.load_led_project().map_err(store_err)?,
+            led_import_notes: self.led_import_notes.clone(),
         };
         st.cue_problems = crate::showcontrol::problems(&st.cue_list);
         st.pull_list = self.pull_list_of(&st.cable_list.summary);

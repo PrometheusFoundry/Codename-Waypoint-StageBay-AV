@@ -33,6 +33,9 @@ fn without_a_project_it_asks_to_open_one() {
 fn a_project_without_led_data_offers_a_starting_point() {
     let html = render(true, None);
     assert!(html.contains("led-create"), "{html}");
+    // Opening an existing LED Wall Tool file is offered from the empty state, without a replace tick.
+    assert!(html.contains("led-import-go"), "{html}");
+    assert!(!html.contains("led-import-replace"), "{html}");
     assert!(!html.contains("led-map"));
 }
 
@@ -40,6 +43,8 @@ fn a_project_without_led_data_offers_a_starting_point() {
 fn a_saved_wall_shows_its_map_totals_and_a_missing_processor() {
     let html = render(true, Some(json()));
     assert!(html.contains("led-map"), "{html}");
+    // With LED data present an import asks for the replace tick.
+    assert!(html.contains("led-import-replace"), "{html}");
     // 16 x 8 panels at 500 mm = 8 m x 4 m; the planner's own numbers, not typed here.
     assert!(html.contains("128"), "panel total: {html}");
     assert!(

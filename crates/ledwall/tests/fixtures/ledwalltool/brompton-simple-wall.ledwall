@@ -1,0 +1,207 @@
+{
+  "cableOverrides" : {
+
+  },
+  "client" : "Demo Corporate",
+  "comp" : {
+    "height" : 880,
+    "width" : 1760
+  },
+  "designer" : "LED Wall Tool",
+  "drawing" : {
+    "asBuiltStamp" : false,
+    "bom" : true,
+    "cableSchedule" : true,
+    "cover" : true,
+    "data" : true,
+    "dimensions" : true,
+    "gearStrip" : true,
+    "gridZones" : true,
+    "panelIDs" : true,
+    "paper" : "tabloid",
+    "pixelMaps" : true,
+    "power" : true,
+    "side" : "both",
+    "sparesPercent" : 5,
+    "structure" : true,
+    "system" : true,
+    "wallIDs" : [
+
+    ]
+  },
+  "equipment" : [
+    {
+      "id" : "1FA42110-E0D1-4768-B046-BD39E4832830",
+      "kind" : {
+        "processor" : {
+          "_0" : "1FA42110-E0D1-4768-B046-BD39E483CF20"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : 3.5,
+        "y" : 0,
+        "z" : -2
+      },
+      "walls" : [
+
+      ],
+      "yaw" : -90
+    }
+  ],
+  "labelTemplates" : [
+
+  ],
+  "name" : "Brompton Simple Wall",
+  "panelTypes" : [
+    {
+      "id" : "6464BEA5-C821-449B-9C24-5D59816BE117",
+      "spec" : {
+        "kg" : 9.35,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "ROE",
+        "mmD" : 90,
+        "mmH" : 500,
+        "mmW" : 500,
+        "name" : "Black Pearl BP2 V2 (500×500)",
+        "pxH" : 176,
+        "pxW" : 176,
+        "verified" : true,
+        "wAvg" : 80,
+        "wMax" : 160
+      }
+    }
+  ],
+  "processorProfiles" : [
+
+  ],
+  "processors" : [
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "1FA42110-E0D1-4768-B046-BD39E483CF20",
+      "inputH" : 1080,
+      "inputW" : 1920,
+      "model" : "bromptonS4",
+      "name" : "Tessera S4",
+      "number" : "1",
+      "portPixelsOverride" : 0,
+      "sourceID" : "9ABFF61B-F2C6-4179-8A0C-67C572B8D49D",
+      "sourceOutput" : 0
+    }
+  ],
+  "servers" : [
+    {
+      "gpu" : "",
+      "id" : "9ABFF61B-F2C6-4179-8A0C-67C572B8D49D",
+      "kind" : "computer",
+      "mosaicCols" : 1,
+      "mosaicRows" : 1,
+      "name" : "Playback Laptop",
+      "outputs" : [
+        {
+          "h" : 1080,
+          "hz" : 60,
+          "w" : 1920
+        }
+      ]
+    }
+  ],
+  "settings" : {
+    "bitDepth" : 8,
+    "breakerAmps" : 20,
+    "derate" : 0.8,
+    "frameRate" : 60,
+    "powerBasis" : "max",
+    "threePhase" : true,
+    "units" : "imperial",
+    "voltage" : "208"
+  },
+  "titleBlock" : {
+    "approvedBy" : "",
+    "checkedBy" : "",
+    "company" : "Your Company",
+    "generalNotes" : "1. All panel positions shown viewed from the side noted in the title block.\n2. Data runs are numbered in chain order from the processor\/distro port.\n3. Verify all panel, processor and power specifications against manufacturer data.\n4. Power circuits sized at the breaker rating and load limit shown; balance phases as noted.",
+    "revisions" : [
+      {
+        "by" : "",
+        "date" : 818263121.239759,
+        "description" : "Issued for build",
+        "id" : "6A75FFBB-84F4-484A-9F20-554B19337ACE",
+        "rev" : "A"
+      }
+    ],
+    "showDates" : "Load-in Day 1"
+  },
+  "venue" : "Conference Center",
+  "walls" : [
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "MAIN",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "FF9F43",
+      "cols" : 10,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 1.5,
+      "id" : "2B784452-F047-4132-8ABC-58B32515968A",
+      "name" : "Main Screen",
+      "panelTypeID" : "6464BEA5-C821-449B-9C24-5D59816BE117",
+      "pitch" : 0,
+      "position" : {
+        "x" : -2.5,
+        "y" : 0.6,
+        "z" : 0
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "1FA42110-E0D1-4768-B046-BD39E483CF20",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 5,
+      "yaw" : 0
+    }
+  ]
+}
