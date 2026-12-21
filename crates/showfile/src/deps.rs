@@ -24,8 +24,13 @@ pub struct Rule {
 pub fn check_field(f: &str) -> Result<(), WriteError> {
     let ok = !f.is_empty()
         && f.len() <= 48
-        && f.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-    if ok { Ok(()) } else { Err(WriteError::BadKind(f.to_string())) }
+        && f.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if ok {
+        Ok(())
+    } else {
+        Err(WriteError::BadKind(f.to_string()))
+    }
 }
 
 /// Role of a reference (`uses`, `mounted_on`, ...): same shape as a kind.
@@ -40,7 +45,10 @@ pub fn check_rule(r: &Rule) -> Result<(), WriteError> {
         check_field(f)?;
     }
     if r.from_dept == r.to_dept {
-        return Err(WriteError::BadId(format!("{}: a department cannot depend on itself", r.id)));
+        return Err(WriteError::BadId(format!(
+            "{}: a department cannot depend on itself",
+            r.id
+        )));
     }
     Ok(())
 }
@@ -52,7 +60,13 @@ pub fn changed_fields(old: Option<&str>, new: Option<&str>) -> Vec<String> {
     use serde_json::Value;
     let obj = |t: Option<&str>| -> serde_json::Map<String, Value> {
         t.and_then(|t| serde_json::from_str::<Value>(t).ok())
-            .and_then(|v| if let Value::Object(m) = v { Some(m) } else { None })
+            .and_then(|v| {
+                if let Value::Object(m) = v {
+                    Some(m)
+                } else {
+                    None
+                }
+            })
             .unwrap_or_default()
     };
     let (a, b) = (obj(old), obj(new));
@@ -98,26 +112,123 @@ pub struct RuleTemplate {
     pub note: &'static str,
 }
 
-const fn t(n: u32, from_key: &'static str, from_kind: &'static str, to_key: &'static str, note: &'static str) -> RuleTemplate {
-    RuleTemplate { n, from_key, from_kind, field: None, to_key, note }
+const fn t(
+    n: u32,
+    from_key: &'static str,
+    from_kind: &'static str,
+    to_key: &'static str,
+    note: &'static str,
+) -> RuleTemplate {
+    RuleTemplate {
+        n,
+        from_key,
+        from_kind,
+        field: None,
+        to_key,
+        note,
+    }
 }
 
 /// The pairs named in the production brief, as editable starting rules.
 const RULES: &[RuleTemplate] = &[
-    t(1, "video", "led_wall", "lighting", "LED wall position or size may change lighting plot and interference"),
-    t(2, "video", "led_wall", "staging_rigging", "LED wall may change staging and rigging requirements"),
-    t(3, "video", "led_wall", "power", "LED wall may change power requirements"),
-    t(4, "video", "led_wall", "audio", "LED wall may change speaker positions and sight lines"),
-    t(5, "video", "projector", "lighting", "Projector throw and screen may be affected by lighting"),
-    t(6, "video", "camera", "lighting", "Camera exposure may be affected by lighting"),
-    t(7, "video", "playback", "audio", "Playback system may change audio routing and sync"),
-    t(8, "audio", "equipment", "staging_rigging", "Speaker positions may change rigging and structural loads"),
-    t(9, "audio", "equipment", "power", "Audio equipment may change power requirements"),
-    t(10, "lighting", "fixture", "power", "Fixtures may change power requirements"),
-    t(11, "lighting", "fixture", "staging_rigging", "Fixtures may change rigging and weight loads"),
-    t(12, "staging_rigging", "stage_config", "power", "Stage infrastructure may change power requirements"),
-    t(13, "staging_rigging", "stage_config", "audio", "Stage configuration may change speaker positions and cable paths"),
-    t(14, "staging_rigging", "stage_config", "video", "Stage configuration may change screen and LED wall placement"),
+    t(
+        1,
+        "video",
+        "led_wall",
+        "lighting",
+        "LED wall position or size may change lighting plot and interference",
+    ),
+    t(
+        2,
+        "video",
+        "led_wall",
+        "staging_rigging",
+        "LED wall may change staging and rigging requirements",
+    ),
+    t(
+        3,
+        "video",
+        "led_wall",
+        "power",
+        "LED wall may change power requirements",
+    ),
+    t(
+        4,
+        "video",
+        "led_wall",
+        "audio",
+        "LED wall may change speaker positions and sight lines",
+    ),
+    t(
+        5,
+        "video",
+        "projector",
+        "lighting",
+        "Projector throw and screen may be affected by lighting",
+    ),
+    t(
+        6,
+        "video",
+        "camera",
+        "lighting",
+        "Camera exposure may be affected by lighting",
+    ),
+    t(
+        7,
+        "video",
+        "playback",
+        "audio",
+        "Playback system may change audio routing and sync",
+    ),
+    t(
+        8,
+        "audio",
+        "equipment",
+        "staging_rigging",
+        "Speaker positions may change rigging and structural loads",
+    ),
+    t(
+        9,
+        "audio",
+        "equipment",
+        "power",
+        "Audio equipment may change power requirements",
+    ),
+    t(
+        10,
+        "lighting",
+        "fixture",
+        "power",
+        "Fixtures may change power requirements",
+    ),
+    t(
+        11,
+        "lighting",
+        "fixture",
+        "staging_rigging",
+        "Fixtures may change rigging and weight loads",
+    ),
+    t(
+        12,
+        "staging_rigging",
+        "stage_config",
+        "power",
+        "Stage infrastructure may change power requirements",
+    ),
+    t(
+        13,
+        "staging_rigging",
+        "stage_config",
+        "audio",
+        "Stage configuration may change speaker positions and cable paths",
+    ),
+    t(
+        14,
+        "staging_rigging",
+        "stage_config",
+        "video",
+        "Stage configuration may change screen and LED wall placement",
+    ),
 ];
 
 pub fn rule_templates() -> &'static [RuleTemplate] {

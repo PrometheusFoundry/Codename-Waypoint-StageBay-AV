@@ -755,6 +755,24 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
     ",
     ),
+    (
+        22,
+        "show file drawings: append-only layer checks against the master plan's source (ADR-0010 phase 5)",
+        "
+    CREATE TABLE sf_layer_check (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        layer_id  TEXT NOT NULL REFERENCES sf_record(id),
+        source_id TEXT NOT NULL,
+        actor     TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE INDEX sf_layer_check_layer ON sf_layer_check(layer_id, id);
+    CREATE TRIGGER sf_layer_check_no_update BEFORE UPDATE ON sf_layer_check
+        BEGIN SELECT RAISE(ABORT, 'sf_layer_check is append-only'); END;
+    CREATE TRIGGER sf_layer_check_no_delete BEFORE DELETE ON sf_layer_check
+        BEGIN SELECT RAISE(ABORT, 'sf_layer_check is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -864,6 +882,7 @@ mod archive;
 mod backups;
 mod cuelist;
 mod deps;
+mod drawings;
 mod ledwall;
 mod measurement;
 mod package_file;
@@ -881,6 +900,7 @@ pub use backups::{
 };
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
+pub use drawings::{Clash, OverlayItem};
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use show::ShowRecord;
 pub use showfile::{

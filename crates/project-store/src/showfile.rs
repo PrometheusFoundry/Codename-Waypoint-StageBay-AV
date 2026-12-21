@@ -650,7 +650,7 @@ impl ProjectStore {
     }
 }
 
-fn json_esc(s: &str) -> String {
+pub(crate) fn json_esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
