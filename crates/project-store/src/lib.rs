@@ -666,6 +666,97 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (
         20,
+        "show file sync: package baselines, conflicts and an append-only import log (ADR-0010 phase 3)",
+        "
+    CREATE TABLE sf_package_base (
+        record_id TEXT PRIMARY KEY REFERENCES sf_record(id),
+        revision  INTEGER NOT NULL CHECK (revision >= 1)
+    ) STRICT;
+    CREATE TABLE sf_conflict (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id      TEXT NOT NULL,
+        dept_id        TEXT NOT NULL,
+        reason         TEXT NOT NULL,
+        local_revision INTEGER,
+        theirs         TEXT NOT NULL CHECK (json_valid(theirs)),
+        package_sha    TEXT NOT NULL,
+        status         TEXT NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open', 'kept_local', 'took_theirs')),
+        resolved_by    TEXT,
+        resolved_at    TEXT,
+        created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE INDEX sf_conflict_record ON sf_conflict(record_id);
+    CREATE TRIGGER sf_conflict_no_delete BEFORE DELETE ON sf_conflict
+        BEGIN SELECT RAISE(ABORT, 'conflicts are resolved, never deleted'); END;
+    CREATE TABLE sf_sync_log (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind           TEXT NOT NULL,
+        dept_id        TEXT NOT NULL,
+        package_sha    TEXT NOT NULL,
+        created        INTEGER NOT NULL,
+        fast_forwarded INTEGER NOT NULL,
+        noop           INTEGER NOT NULL,
+        conflicts      INTEGER NOT NULL,
+        actor          TEXT NOT NULL,
+        at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER sf_sync_log_no_update BEFORE UPDATE ON sf_sync_log
+        BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
+    CREATE TRIGGER sf_sync_log_no_delete BEFORE DELETE ON sf_sync_log
+        BEGIN SELECT RAISE(ABORT, 'sf_sync_log is append-only'); END;
+    ",
+    ),
+    (
+        21,
+        "show file dependencies: record references, dependency rules with history (ADR-0010 phase 4)",
+        "
+    CREATE TABLE sf_ref (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_record TEXT NOT NULL REFERENCES sf_record(id),
+        to_record   TEXT NOT NULL REFERENCES sf_record(id),
+        role        TEXT NOT NULL,
+        created_by  TEXT NOT NULL CHECK (length(trim(created_by)) > 0),
+        created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        removed_by  TEXT,
+        removed_at  TEXT,
+        CHECK (from_record <> to_record)
+    ) STRICT;
+    CREATE UNIQUE INDEX sf_ref_active ON sf_ref(from_record, to_record, role)
+        WHERE removed_at IS NULL;
+    CREATE INDEX sf_ref_to ON sf_ref(to_record);
+    CREATE TRIGGER sf_ref_no_delete BEFORE DELETE ON sf_ref
+        BEGIN SELECT RAISE(ABORT, 'references are removed (kept), never deleted'); END;
+    CREATE TABLE sf_dependency_rule (
+        id        TEXT PRIMARY KEY,
+        from_dept TEXT NOT NULL REFERENCES sf_department(id),
+        from_kind TEXT NOT NULL,
+        field     TEXT,
+        to_dept   TEXT NOT NULL REFERENCES sf_department(id),
+        note      TEXT NOT NULL DEFAULT '',
+        active    INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        revision  INTEGER NOT NULL DEFAULT 1,
+        CHECK (from_dept <> to_dept)
+    ) STRICT;
+    CREATE TRIGGER sf_dependency_rule_no_delete BEFORE DELETE ON sf_dependency_rule
+        BEGIN SELECT RAISE(ABORT, 'rules are switched off, never deleted'); END;
+    CREATE TABLE sf_dependency_rule_history (
+        rule_id  TEXT NOT NULL REFERENCES sf_dependency_rule(id),
+        revision INTEGER NOT NULL,
+        active   INTEGER NOT NULL,
+        note     TEXT NOT NULL,
+        actor    TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+        at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (rule_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_dependency_rule_history_no_update BEFORE UPDATE ON sf_dependency_rule_history
+        BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
+    CREATE TRIGGER sf_dependency_rule_history_no_delete BEFORE DELETE ON sf_dependency_rule_history
+        BEGIN SELECT RAISE(ABORT, 'sf_dependency_rule_history is append-only'); END;
+    ",
+    ),
+    (
+        22,
         "several drawings per project: ordered drawing list, route and run ownership (ADR-0011 stage A)",
         // Additive. Existing routes and runs belong to the project's one
         // drawing; the list starts with that drawing. Nothing else changes.
@@ -793,12 +884,15 @@ pub struct ProjectStore {
 mod archive;
 mod backups;
 mod cuelist;
+mod deps;
 mod ledwall;
 mod measurement;
+mod package_file;
 mod show;
 mod showfile;
 mod signal;
 mod sources;
+mod sync;
 mod validation;
 mod workspace;
 pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, publish_new_file, verify_archive};
@@ -807,6 +901,8 @@ pub use backups::{
     restore_backup,
 };
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
+pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
+pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,
@@ -814,6 +910,7 @@ pub use showfile::{
 };
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use sync::{ConflictRecord, PreviewItem, Resolution, SyncLogRecord, SyncReport};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{
     CableTypeRecord, PlannedRecord, SharedRunRecord, SheetEditHistoryRecord, SheetEditRecord,

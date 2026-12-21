@@ -511,7 +511,7 @@ fn led_project_json_round_trips_and_clears() {
 
 #[test]
 fn a_version_19_project_gets_its_drawing_list_and_route_ownership() {
-    // Migration 20 (ADR-0011 stage A): the one drawing becomes the first
+    // Migration 22 (ADR-0011 stage A): the one drawing becomes the first
     // entry of the drawing list and owns every existing route and run.
     let dir = tmp("v19");
     let project = dir.join("old.cablepath");

@@ -8,6 +8,9 @@
 
 use std::fmt;
 
+pub mod deps;
+pub mod package;
+
 pub const MAX_ID_LEN: usize = 64;
 pub const MAX_KIND_LEN: usize = 48;
 /// Id of the single record that marks a project as having a Master Show File.

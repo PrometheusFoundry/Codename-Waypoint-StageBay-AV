@@ -19,6 +19,7 @@ cablepath-app-dto = { path = "../../crates/app-dto" }
 cablepath-labels = { path = "../../crates/labels" }
 cablepath-signalflow = { path = "../../crates/signalflow" }
 cablepath-timing = { path = "../../crates/timing" }
+cablepath-ledwall = { path = "../../crates/ledwall", features = ["serde"] }
 cablepath-showctl = { path = "../../crates/showctl" }
 # Demo build only: read and trace the SYNTHETIC venue drawing in the page.
 cablepath-cad = { path = "../../crates/cad", optional = true }

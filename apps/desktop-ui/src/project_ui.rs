@@ -58,6 +58,10 @@ pub struct ProjectCtl {
     pub on_set_cue_list: Callback<cablepath_app_dto::CueListDto>,
     /// Saves the whole flow (all or nothing).
     pub on_set_signal_flow: Callback<cablepath_app_dto::SignalFlowDto>,
+    /// The LED wall project as saved (JSON text of the planner's format), its last refusal, and the save.
+    pub led_project: RwSignal<Option<String>>,
+    pub led_error: RwSignal<Option<String>>,
+    pub on_set_led_project: Callback<Option<String>>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
     pub on_remove_slack: Callback<Option<String>>,
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
@@ -164,6 +168,9 @@ impl ProjectCtl {
             cue_error: RwSignal::new(None),
             on_set_cue_list: Callback::new(|_: cablepath_app_dto::CueListDto| {}),
             on_set_signal_flow: Callback::new(|_: cablepath_app_dto::SignalFlowDto| {}),
+            led_project: RwSignal::new(None),
+            led_error: RwSignal::new(None),
+            on_set_led_project: Callback::new(|_: Option<String>| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             export_result: RwSignal::new(None),

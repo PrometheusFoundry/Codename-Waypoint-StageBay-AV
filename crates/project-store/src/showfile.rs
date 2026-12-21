@@ -130,7 +130,7 @@ fn json_check(tx: &Transaction, payload: &str) -> Result<(), StoreError> {
     }
 }
 
-fn current(tx: &Transaction, id: &str) -> Result<Option<Current>, StoreError> {
+pub(crate) fn current(tx: &Transaction, id: &str) -> Result<Option<Current>, StoreError> {
     Ok(tx
         .query_row(
             "SELECT revision, deleted FROM sf_record WHERE id = ?1",
@@ -146,7 +146,7 @@ fn current(tx: &Transaction, id: &str) -> Result<Option<Current>, StoreError> {
 }
 
 /// `None` = no such department, `Some(archived)` otherwise.
-fn dept_archived(tx: &Transaction, id: &str) -> Result<Option<bool>, StoreError> {
+pub(crate) fn dept_archived(tx: &Transaction, id: &str) -> Result<Option<bool>, StoreError> {
     Ok(tx
         .query_row(
             "SELECT archived FROM sf_department WHERE id = ?1",
@@ -158,7 +158,7 @@ fn dept_archived(tx: &Transaction, id: &str) -> Result<Option<bool>, StoreError>
 
 /// Shared by `put_record` and the Master info write. `reserved_ok` lets the
 /// app write its own `show.*` kinds.
-fn put(tx: &Transaction, w: &SfWrite, reserved_ok: bool) -> Result<i64, StoreError> {
+pub(crate) fn put(tx: &Transaction, w: &SfWrite, reserved_ok: bool) -> Result<i64, StoreError> {
     check_id(w.id)?;
     if reserved_ok {
         check_kind_syntax(w.kind)?
@@ -546,20 +546,7 @@ impl ProjectStore {
             return Err(WriteError::BadId(id.to_string()).into());
         }
         let tx = self.conn.transaction()?;
-        let rev = next_revision_for_delete(id, current(&tx, id)?, base_revision)?;
-        tx.execute(
-            "INSERT INTO sf_record_revision
-               (record_id, revision, kind, owner_dept, source_ref, payload, deleted, actor, note, base_revision)
-             SELECT id, ?2, kind, owner_dept, source_ref, payload, 1, ?3, ?4, ?5
-             FROM sf_record WHERE id = ?1",
-            params![id, rev, actor, note, base_revision],
-        )?;
-        tx.execute(
-            "UPDATE sf_record SET revision = ?2, deleted = 1,
-                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?1",
-            params![id, rev],
-        )?;
+        let rev = tombstone(&tx, id, base_revision, actor, note)?;
         tx.commit()?;
         Ok(rev)
     }
@@ -770,7 +757,7 @@ fn read_departments(
         .collect()
 }
 
-fn insert_department(
+pub(crate) fn insert_department(
     tx: &Transaction,
     d: &SfDepartment,
     actor: &str,
@@ -834,4 +821,29 @@ fn dept_history(
         params![id, rev, actor, note],
     )?;
     Ok(())
+}
+
+/// Append a tombstone revision (the caller commits).
+pub(crate) fn tombstone(
+    tx: &Transaction,
+    id: &str,
+    base_revision: i64,
+    actor: &str,
+    note: &str,
+) -> Result<i64, StoreError> {
+    let rev = next_revision_for_delete(id, current(tx, id)?, base_revision)?;
+    tx.execute(
+        "INSERT INTO sf_record_revision
+           (record_id, revision, kind, owner_dept, source_ref, payload, deleted, actor, note, base_revision)
+         SELECT id, ?2, kind, owner_dept, source_ref, payload, 1, ?3, ?4, ?5
+         FROM sf_record WHERE id = ?1",
+        params![id, rev, actor, note, base_revision],
+    )?;
+    tx.execute(
+        "UPDATE sf_record SET revision = ?2, deleted = 1,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?1",
+        params![id, rev],
+    )?;
+    Ok(rev)
 }
