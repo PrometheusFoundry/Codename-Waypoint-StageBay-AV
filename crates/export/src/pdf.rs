@@ -20,13 +20,13 @@ use crate::{
 };
 use cablepath_app_dto::ProjectSnapshotDto;
 
-const PAGE_W: i32 = 792;
-const PAGE_H: i32 = 612;
-const MARGIN: i32 = 36;
+pub(crate) const PAGE_W: i32 = 792;
+pub(crate) const PAGE_H: i32 = 612;
+pub(crate) const MARGIN: i32 = 36;
 const RIGHT: i32 = PAGE_W - MARGIN;
 const RULE_Y: i32 = 538;
 const TABLE_TOP: i32 = 526;
-const BOTTOM: i32 = 48;
+pub(crate) const BOTTOM: i32 = 48;
 const ROW_H: i32 = 14;
 const BODY: i32 = 8;
 const MAX_UNRESOLVED_LINES: usize = 6;
@@ -166,7 +166,7 @@ fn byte_width(b: u8, bold: bool) -> u32 {
     }
 }
 
-fn text_width(s: &str, bold: bool) -> u32 {
+pub(crate) fn text_width(s: &str, bold: bool) -> u32 {
     s.chars().map(|c| byte_width(winansi(c), bold)).sum()
 }
 
@@ -177,7 +177,7 @@ fn fits(s: &str, bold: bool, size: i32, limit: i32) -> bool {
 
 /// `s` shortened with `...` so that it fits `limit` pt (empty if even the
 /// dots do not fit).
-fn fit(s: &str, bold: bool, size: i32, limit: i32) -> String {
+pub(crate) fn fit(s: &str, bold: bool, size: i32, limit: i32) -> String {
     if fits(s, bold, size, limit) {
         return s.to_string();
     }
@@ -193,7 +193,7 @@ fn fit(s: &str, bold: bool, size: i32, limit: i32) -> String {
 
 /// PDF literal string body: `\`, `(`, `)` escaped, everything outside
 /// printable ASCII as `\ddd`.
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars() {
         let b = winansi(c);
@@ -522,7 +522,7 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
 }
 
 /// Wrap page content streams in a PDF 1.4 file (catalog, pages, two fonts, info).
-fn assemble(pages: &[String], page_w: i32, page_h: i32, title: &str) -> Vec<u8> {
+pub(crate) fn assemble(pages: &[String], page_w: i32, page_h: i32, title: &str) -> Vec<u8> {
     // Objects: 1 catalog, 2 pages, 3 F1, 4 F2, 5 info, then page/content pairs.
     let mut objs: Vec<Vec<u8>> = Vec::new();
     objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());

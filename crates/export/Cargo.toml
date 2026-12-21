@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 cablepath-app-dto = { path = "../app-dto" }
 cablepath-labels = { path = "../labels" }
+cablepath-showfile = { path = "../showfile" }
 rust_xlsxwriter = { version = "=0.94.0", default-features = false }
 
 [dev-dependencies]

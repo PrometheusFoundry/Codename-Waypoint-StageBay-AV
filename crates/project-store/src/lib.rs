@@ -956,6 +956,7 @@ mod drawings;
 mod ledwall;
 mod measurement;
 mod package_file;
+mod reports;
 mod show;
 mod showfile;
 mod signal;
