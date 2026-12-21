@@ -11,6 +11,7 @@ use std::fmt;
 pub mod deps;
 pub mod drawing;
 pub mod package;
+pub mod report;
 
 pub const MAX_ID_LEN: usize = 64;
 pub const MAX_KIND_LEN: usize = 48;
