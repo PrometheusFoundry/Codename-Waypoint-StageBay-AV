@@ -8,6 +8,7 @@ use serde::{Serialize, Serializer};
 
 pub use cablepath_app_dto::RouteSummary;
 
+pub mod dmxout;
 pub mod grouping;
 pub mod inventory;
 pub mod library;
@@ -43,6 +44,8 @@ pub enum AppError {
     Export(String),
     /// An operator preference file (shortcuts) could not be read or saved.
     Prefs(String),
+    /// The lighting network output refused or failed to send.
+    Network(String),
 }
 
 /// Messages are French: they are shown as-is in the desktop UI. Operating
@@ -60,7 +63,8 @@ impl std::fmt::Display for AppError {
             | AppError::Inventory(m)
             | AppError::Rules(m)
             | AppError::Export(m)
-            | AppError::Prefs(m) => write!(f, "{m}"),
+            | AppError::Prefs(m)
+            | AppError::Network(m) => write!(f, "{m}"),
         }
     }
 }
