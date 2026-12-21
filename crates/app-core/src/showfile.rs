@@ -170,7 +170,169 @@ fn grant_dto(r: cablepath_project_store::GrantRecord) -> GrantDto {
     }
 }
 
+fn change_dto(c: cablepath_project_store::ChangeRecord) -> ChangeDto {
+    ChangeDto {
+        id: c.id,
+        record_id: c.record_id,
+        revision: c.revision,
+        kind: c.kind,
+        owner_dept: c.owner_dept,
+        whole_record: c.whole_record,
+        changed_fields: c.changed_fields,
+        changed_by: c.changed_by,
+        created_at: c.created_at,
+        notices: c
+            .notifications
+            .into_iter()
+            .map(|n| ChangeNoticeDto {
+                id: n.id,
+                dept_id: n.dept_id,
+                via: n.via,
+                status: n.status,
+                ack_by: n.ack_by,
+                ack_note: n.ack_note,
+            })
+            .collect(),
+    }
+}
+
 impl ProjectWorkspace {
+    /// Look for changes written since the last sweep and raise the notices.
+    /// Called after every record write; the actor is the writer.
+    fn sf_sweep(&mut self, actor: &str) -> Result<(), AppError> {
+        self.store_mut().raise_pending_changes(actor).map_err(err)?;
+        Ok(())
+    }
+
+    /// Notices for `dept` (or all departments), newest last. `person` needs
+    /// Read on the department, or on the whole show for `None`.
+    pub fn sf_change_inbox(
+        &self,
+        person: &str,
+        dept: Option<&str>,
+        open_only: bool,
+    ) -> Result<ChangeInboxDto, AppError> {
+        let target = Target {
+            dept: dept.map(String::from),
+            ..Default::default()
+        };
+        self.sf_need(person, Action::Read, &target)?;
+        let s = self.store_ref();
+        let sum = s.coordination_summary().map_err(err)?;
+        let mut changes: Vec<ChangeDto> = s
+            .list_changes(dept, open_only)
+            .map_err(err)?
+            .into_iter()
+            .map(change_dto)
+            .collect();
+        if let Some(d) = dept {
+            // a department sees only its own notices on each change
+            for c in &mut changes {
+                c.notices.retain(|n| n.dept_id == d);
+            }
+        }
+        Ok(ChangeInboxDto {
+            dept: dept.map(String::from),
+            open_total: sum.open_total,
+            by_department: sum
+                .by_department
+                .into_iter()
+                .map(|(k, count)| CountDto {
+                    key: Some(k),
+                    count,
+                })
+                .collect(),
+            changes,
+        })
+    }
+
+    /// Close one notice for its department: `acknowledged` or `no_impact`.
+    /// `person` needs Acknowledge on that department. Closing is once and
+    /// permanent; nobody can close a notice on another department's behalf
+    /// without a grant that covers it.
+    pub fn sf_acknowledge(
+        &mut self,
+        notification_id: i64,
+        outcome: &str,
+        person: &str,
+        note: &str,
+    ) -> Result<ChangeInboxDto, AppError> {
+        let outcome = match outcome {
+            "acknowledged" => cablepath_project_store::Outcome::Acknowledged,
+            "no_impact" => cablepath_project_store::Outcome::NoImpact,
+            o => return Err(AppError::Rules(format!("résultat inconnu : {o:?}"))),
+        };
+        let dept = self
+            .store_ref()
+            .list_changes(None, false)
+            .map_err(err)?
+            .into_iter()
+            .flat_map(|c| c.notifications)
+            .find(|n| n.id == notification_id)
+            .map(|n| n.dept_id)
+            .ok_or_else(|| AppError::Rules(format!("avis introuvable : {notification_id}")))?;
+        self.sf_need(
+            person,
+            Action::Acknowledge,
+            &Target {
+                dept: Some(dept.clone()),
+                ..Default::default()
+            },
+        )?;
+        self.store_mut()
+            .acknowledge(notification_id, outcome, person, note)
+            .map_err(err)?;
+        self.sf_change_inbox(person, Some(&dept), true)
+    }
+
+    /// Write the Master report (`dept` = `None`) or one department's report to
+    /// `<project>/exports/`. The master report needs Read on the whole show,
+    /// a department report Read on that department. Never replaces a file.
+    pub fn sf_export_report(
+        &self,
+        person: &str,
+        dept: Option<&str>,
+        format: cablepath_app_dto::ExportFormatDto,
+        generated_at: &str,
+    ) -> Result<ReportFileDto, AppError> {
+        use cablepath_app_dto::ExportFormatDto as F;
+        use cablepath_app_dto::i18n_msg::ExportLang;
+        use cablepath_showfile::report::Lang;
+        self.sf_need(
+            person,
+            Action::Read,
+            &Target {
+                dept: dept.map(String::from),
+                ..Default::default()
+            },
+        )?;
+        let lang = match self.export_lang() {
+            ExportLang::Fr => Lang::Fr,
+            ExportLang::En => Lang::En,
+        };
+        let s = self.store_ref();
+        let report = match dept {
+            None => s.master_report(lang, generated_at),
+            Some(d) => s.department_report(d, lang, generated_at),
+        }
+        .map_err(err)?;
+        let (bytes, ext) = match format {
+            F::Csv => (Ok(cablepath_showfile::report::to_csv(&report)), "csv"),
+            F::Xlsx => (cablepath_export::report_xlsx(&report), "xlsx"),
+            F::Pdf => (cablepath_export::report_pdf(&report), "pdf"),
+        };
+        let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let kind = match dept {
+            None => "rapport-maitre".to_string(),
+            Some(d) => format!("rapport-{}", d.replace(|c: char| !c.is_alphanumeric(), "_")),
+        };
+        let path = self.write_export(&kind, ext, generated_at, &bytes)?;
+        Ok(ReportFileDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+        })
+    }
+
     fn sf_need(&self, actor: &str, action: Action, t: &Target) -> Result<(), AppError> {
         self.store_ref().require(actor, action, t).map_err(err)
     }
@@ -347,6 +509,9 @@ impl ProjectWorkspace {
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
         self.sf_manage(actor)?;
         self.store_mut().seed_templates(&keys, actor).map_err(err)?;
+        // The starter dependency rules whose two departments now exist
+        // (idempotent; editable and removable afterwards like any rule).
+        self.store_mut().seed_rule_templates(actor).map_err(err)?;
         self.showfile_state()
     }
 
@@ -396,6 +561,7 @@ impl ProjectWorkspace {
                 note: &w.note,
             })
             .map_err(err)?;
+        self.sf_sweep(actor)?;
         self.showfile_state()
     }
 
@@ -412,6 +578,7 @@ impl ProjectWorkspace {
         self.store_mut()
             .delete_record(id, base_revision, actor, note)
             .map_err(err)?;
+        self.sf_sweep(actor)?;
         self.showfile_state()
     }
 }

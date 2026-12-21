@@ -2335,7 +2335,7 @@ impl ProjectWorkspace {
 
     /// Write `bytes` to `<project>/exports/<project>-<kind>-<stamp>.<ext>`,
     /// at a free name (`-1`, `-2`... when taken): never overwrites.
-    fn write_export(
+    pub(crate) fn write_export(
         &self,
         kind: &str,
         ext: &str,
