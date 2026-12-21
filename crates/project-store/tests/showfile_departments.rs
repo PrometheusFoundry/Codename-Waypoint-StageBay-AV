@@ -314,6 +314,13 @@ fn a_version_18_project_with_departments_gains_history_at_migration_19() {
     for n in names {
         conn.execute_batch(&format!("DROP TABLE {n};")).unwrap();
     }
+    // Undo the ADR-0011 migration (22) too: it is not a show-file table.
+    conn.execute_batch(
+        "DROP TABLE workspace_drawings;
+         ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
+         ALTER TABLE shared_runs DROP COLUMN drawing_source_id;",
+    )
+    .unwrap();
     conn.execute_batch("DELETE FROM schema_migrations WHERE version >= 18;")
         .unwrap();
     conn.execute_batch(migration_sql(18).unwrap()).unwrap();
