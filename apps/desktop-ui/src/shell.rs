@@ -110,6 +110,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Audio => tr("Audio"),
         Section::Network => tr("R\u{e9}seau"),
         Section::Documentation => tr("Documentation"),
+        Section::Production => tr("Production"),
     }
 }
 
@@ -946,8 +947,13 @@ pub fn AppView(
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
-        Section::VideoLed | Section::MediaServer | Section::Audio | Section::Network | Section::Documentation => {
+        Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::MediaServer | Section::Audio | Section::Network | Section::Documentation => {
             view! { <crate::concept_ui::ConceptWorkspace section=section.get() /> }.into_any()
+        }
+        Section::Production => {
+            let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
+            view! { <crate::production_ui::ProductionSection open=open /> }.into_any()
         }
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl keys=Some(ws) /> }.into_any(),
     }

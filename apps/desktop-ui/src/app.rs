@@ -228,6 +228,8 @@ pub fn App() -> impl IntoView {
     let slack = RwSignal::new(Vec::new());
     let slack_error: RwSignal<Option<String>> = RwSignal::new(None);
     let signal_flow: RwSignal<cablepath_app_dto::SignalFlowDto> = RwSignal::new(Default::default());
+    let led_project: RwSignal<Option<String>> = RwSignal::new(None);
+    let led_error: RwSignal<Option<String>> = RwSignal::new(None);
     let signal_error: RwSignal<Option<String>> = RwSignal::new(None);
     let show: RwSignal<cablepath_app_dto::ShowDto> = RwSignal::new(Default::default());
     let show_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -289,6 +291,7 @@ pub fn App() -> impl IntoView {
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());
+        led_project.set(st.led_project.clone());
         show.set(st.show.clone());
         cue_list.set(st.cue_list.clone());
         cue_problems.set(st.cue_problems.clone());
@@ -701,6 +704,7 @@ pub fn App() -> impl IntoView {
                     unrestored.set(Vec::new());
                     slack.set(Vec::new());
                     signal_flow.set(Default::default());
+                    led_project.set(None);
                     show.set(Default::default());
                     cue_list.set(Default::default());
                     cue_problems.set(Vec::new());
@@ -1137,6 +1141,16 @@ pub fn App() -> impl IntoView {
         slack_error,
         signal_flow,
         signal_error,
+        led_project,
+        led_error,
+        on_set_led_project: Callback::new(move |p: Option<String>| {
+            invoke_ws(
+                "ws_set_led_project",
+                crate::api::ws_led_project_args(p.as_deref()),
+                led_error,
+                true,
+            )
+        }),
         show,
         show_error,
         show_start: RwSignal::new("09:00".to_string()),

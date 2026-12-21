@@ -6,6 +6,7 @@
 
 pub mod i18n_msg;
 pub mod picks;
+pub mod showfile;
 pub mod units;
 
 pub mod showcontrol;

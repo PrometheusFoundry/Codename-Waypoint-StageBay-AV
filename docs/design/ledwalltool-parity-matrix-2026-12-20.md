@@ -30,10 +30,10 @@ Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice
 | 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | DONE (slice 3): route, slack, loops, stock rounding, override, imperial default |
 | 24 | Cable schedule and BOM (cables, fibers, trunks, backfeed, Socapex, fers, jumpers, spares) | `schedule` | DONE (CSV/PDF output PLANNED 6) |
 | 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `labels.rs` | DONE (engine: 10 sheet presets, 5 built-in templates, fields, colours, CSV; designer UI PLANNED 5) |
-| 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PLANNED 5 |
+| 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PARTIAL (5b: Video & LED page with wall list, panel map, processors, totals, findings, tabs Data/Power/Cables/Labels/Parts; Processor Map, Comp view, label designer, inspector PLANNED 5c) |
 | 27 | Drawing set PDF (title block, revisions, audience/rear views), pixel maps | `crates/export` | PLANNED 6 |
 | 28 | `.ledwall` file open/import | read-only adapter | PLANNED 6 |
-| 29 | Demo projects (4 sets) | synthetic fixtures | PLANNED 6 |
+| 29 | Demo projects (4 sets) | synthetic fixtures | PARTIAL (5b: editable starting point; 4 demo sets PLANNED 6) |
 | 30 | 3D view with run paths and cable routes | canvas/WebGL view | PLANNED after 6 |
 | 31 | Units: feet/pounds everywhere, panel sizes in mm | UI formatting, `Length` | DONE in core (integer units); UI PLANNED 5 |
 | 32 | Check for updates (GitHub API), About, What's New | none | DROPPED (network call; StageBay is offline) |

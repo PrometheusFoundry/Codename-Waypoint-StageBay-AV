@@ -1,0 +1,10 @@
+# Handoff: show file phase 6 (change management)
+
+- Owner: GIDEON (Claude session). Date: 2026-12-20. Status: PARTIALLY VERIFIED (cloud tests; no UI, Windows or macOS).
+- Stacked on `claude/showfile-drawings` (PR 151). Retarget to `main` once it merges.
+- Scope: ADR-0010 phase 6. `raise_pending_changes` sweeps every record revision written since its last run (cursor in `sf_change_cursor`), asks `impact_of` who may be affected, and stores one `sf_change` per affecting revision with one `sf_notification` per affected department (`via` lists `rule:<id>` and `ref:<record>`). A department closes its notification once (`acknowledged` or `no_impact`, actor and note kept). Open notifications are the unresolved dependencies; `coordination_summary` gives per-department counts for the Master dashboard; `list_changes` is the production change log (all, per department, open only).
+- Files: `crates/project-store/src/changes.rs`, migration 24, `tests/changes.rs` (7).
+- Rules: the owner is never notified of its own change; changes written by package import are swept like any other; rules are evaluated at sweep time, so a rule added later does not rewrite what was swept; the migration sets the cursor to the existing history so an old project is not flooded; changes and notifications cannot be updated except the single open-to-closed transition, and cannot be deleted (database triggers, tested).
+- Checks: `cargo test -p cablepath-showfile -p cablepath-project-store -p cablepath-app-core` pass; clippy 0 warnings; fmt clean. The LED wall example is a test: wall created, audio, lighting, power and staging notified, owner not, closed individually.
+- Not done: automatic sweep after every write (callers run it; the app layer should call it after `sf_put_record` and package import), delivery outside the app (email, push), reminders or escalation, affected equipment/task/schedule listing beyond the record and its references, app commands and screens.
+- Next: phase 7 (reports, CSV/XLSX/PDF using the `export` crate), then the permission layer.

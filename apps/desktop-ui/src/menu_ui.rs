@@ -6,6 +6,7 @@
 //! QLab, Resolume or console link exists yet.
 
 use crate::i18n::tr;
+use crate::menu_nav::{self, Key, Pos};
 use crate::pane_resize::{CONTEXT_DEFAULT, SIDEBAR_DEFAULT};
 use crate::typography::{self, TextSize};
 use crate::workspace_state::{Section, Space, Workspace};
@@ -98,6 +99,135 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
     ]
 }
 
+/// Collect, in page order, the descendants of `el` that satisfy `want`.
+fn walk(
+    el: &leptos::web_sys::Element,
+    want: &dyn Fn(&leptos::web_sys::Element) -> bool,
+    out: &mut Vec<leptos::web_sys::Element>,
+) {
+    let kids = el.children();
+    for i in 0..kids.length() {
+        if let Some(k) = kids.item(i) {
+            if want(&k) {
+                out.push(k.clone());
+            }
+            walk(&k, want, out);
+        }
+    }
+}
+
+/// The focusable entries of one menu, in page order: its items, the delete
+/// buttons of saved layouts and the layout name field.
+fn entries_of(menu: &leptos::web_sys::Element) -> Vec<leptos::web_sys::HtmlElement> {
+    use leptos::wasm_bindgen::JsCast;
+    let mut found = Vec::new();
+    walk(
+        menu,
+        &|e| {
+            e.get_attribute("role").as_deref() == Some("menuitem")
+                && !e.class_list().contains("menu-title")
+                || e.tag_name() == "INPUT" && e.class_list().contains("menu-name")
+        },
+        &mut found,
+    );
+    found
+        .into_iter()
+        .filter_map(|e| e.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+        .collect()
+}
+
+fn menus_of(bar: &leptos::web_sys::Element) -> Vec<leptos::web_sys::Element> {
+    let mut found = Vec::new();
+    walk(bar, &|e| e.class_list().contains("menu"), &mut found);
+    found
+}
+
+/// Move the focus to `pos` once the page has shown the menu.
+fn focus_pos(bar: leptos::web_sys::Element, pos: Pos) {
+    request_animation_frame(move || {
+        let menus = menus_of(&bar);
+        let target = match pos {
+            Pos::Title(m) => menus
+                .get(m)
+                .and_then(|menu| menu.query_selector(".menu-title").ok().flatten())
+                .and_then(|el| {
+                    leptos::wasm_bindgen::JsCast::dyn_into::<leptos::web_sys::HtmlElement>(el).ok()
+                }),
+            Pos::Item(m, i) => menus
+                .get(m)
+                .and_then(|menu| entries_of(menu).into_iter().nth(i)),
+        };
+        if let Some(el) = target {
+            let _ = el.focus();
+        }
+    });
+}
+
+/// Keyboard handling of the whole bar: reads where the focus is, asks the pure
+/// reducer in `menu_nav` what to do, applies the answer.
+fn on_bar_key(ev: &leptos::ev::KeyboardEvent, open: RwSignal<Option<usize>>) {
+    use leptos::wasm_bindgen::JsCast;
+    use leptos::web_sys::{Element, HtmlInputElement};
+    if ev.ctrl_key() || ev.meta_key() || ev.alt_key() {
+        return;
+    }
+    let Some(key) = Key::parse(&ev.key()) else {
+        return;
+    };
+    let Some(target) = ev.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
+        return;
+    };
+    // Typing a layout name: only Up, Down, Escape and Tab belong to the menu.
+    let in_field = target.dyn_ref::<HtmlInputElement>().is_some();
+    if in_field && !matches!(key, Key::Up | Key::Down | Key::Escape | Key::Tab) {
+        return;
+    }
+    let Some(bar) = target.closest("[data-testid=menubar]").ok().flatten() else {
+        return;
+    };
+    let menus = menus_of(&bar);
+    let Some(m) = menus.iter().position(|menu| menu.contains(Some(&target))) else {
+        return;
+    };
+    let pos = if target.class_list().contains("menu-title") {
+        Pos::Title(m)
+    } else {
+        match entries_of(&menus[m]).iter().position(|e| {
+            let e: &Element = e.as_ref();
+            e.is_same_node(Some(&target))
+        }) {
+            Some(i) => Pos::Item(m, i),
+            None => return,
+        }
+    };
+    let enabled: Vec<Vec<bool>> = menus
+        .iter()
+        .map(|menu| {
+            entries_of(menu)
+                .iter()
+                .map(|e| !e.has_attribute("disabled"))
+                .collect()
+        })
+        .collect();
+    let step = menu_nav::navigate(key, pos, open.get_untracked(), &enabled);
+    if step.open != open.get_untracked() {
+        open.set(step.open);
+    }
+    if let Some(p) = step.focus {
+        focus_pos(bar, p);
+    }
+    if step.consumed {
+        ev.prevent_default();
+    }
+}
+
+/// Give the focus back to the title of menu `m` (after an entry ran).
+fn focus_title(target: &leptos::web_sys::Element, m: usize) {
+    if let Some(bar) = target.closest("[data-testid=menubar]").ok().flatten() {
+        focus_pos(bar, Pos::Title(m));
+    }
+}
+
 #[component]
 pub fn MenuBar(ws: Workspace, section: RwSignal<Section>) -> impl IntoView {
     let open: RwSignal<Option<usize>> = RwSignal::new(None);
@@ -114,17 +244,21 @@ pub fn MenuBar(ws: Workspace, section: RwSignal<Section>) -> impl IntoView {
                     view! {
                         <button type="button" role="menuitem" class="menu-item" data-testid="menu-item"
                             disabled=move || off.get()
-                            on:click=move |_| { open.set(None); run.run(()); }>{it.label}</button>
+                            on:click=move |ev| {
+                                focus_title(&event_target::<leptos::web_sys::Element>(&ev), i);
+                                open.set(None);
+                                run.run(());
+                            }>{it.label}</button>
                     }
                 })
                 .collect_view();
             view! {
-                <div class="menu">
+                <div class="menu" data-menu=i>
                     <button type="button" class="menu-title" data-testid=format!("menu-{i}")
                         aria-haspopup="menu" aria-expanded=move || if open.get() == Some(i) { "true" } else { "false" }
                         on:click=move |_| open.update(|o| *o = if *o == Some(i) { None } else { Some(i) })
                         on:mouseenter=move |_| if open.get_untracked().is_some() { open.set(Some(i)) }>{title}</button>
-                    <div class="menu-drop" role="menu" class:hidden=move || open.get() != Some(i)>{rows}</div>
+                    <div class="menu-drop" role="menu" aria-orientation="vertical" class:hidden=move || open.get() != Some(i)>{rows}</div>
                 </div>
             }
         })
@@ -132,7 +266,7 @@ pub fn MenuBar(ws: Workspace, section: RwSignal<Section>) -> impl IntoView {
     let layouts_index = buttons_len;
     view! {
         <nav class="menubar" aria-label=tr("Menu de l'application") data-testid="menubar"
-            on:keydown=move |ev| if ev.key() == "Escape" { open.set(None) }>
+            on:keydown=move |ev| on_bar_key(&ev, open)>
             <div class="menu-backdrop" class:hidden=move || open.get().is_none()
                 on:click=move |_| open.set(None)></div>
             {buttons}
@@ -221,10 +355,17 @@ fn LayoutsMenu(
                 view! {
                     <div class="menu-row">
                         <button type="button" role="menuitem" class="menu-item" data-testid="layout-apply"
-                            on:click=move |_| { open.set(None); apply(&ws, &for_apply); }>{l.name.clone()}</button>
-                        <button type="button" class="menu-del" data-testid="layout-delete"
+                            on:click=move |ev| {
+                                focus_title(&event_target::<leptos::web_sys::Element>(&ev), index);
+                                open.set(None);
+                                apply(&ws, &for_apply);
+                            }>{l.name.clone()}</button>
+                        <button type="button" role="menuitem" class="menu-del" data-testid="layout-delete"
                             aria-label=tr("Supprimer la disposition") title=tr("Supprimer la disposition")
-                            on:click=move |_| { ws.layouts.update(|v| { remove(v, sp, &del_name); }); }>"\u{d7}"</button>
+                            on:click=move |ev| {
+                                focus_title(&event_target::<leptos::web_sys::Element>(&ev), index);
+                                ws.layouts.update(|v| { remove(v, sp, &del_name); });
+                            }>"\u{d7}"</button>
                     </div>
                 }
             })
@@ -232,12 +373,12 @@ fn LayoutsMenu(
         )
     };
     view! {
-        <div class="menu">
+        <div class="menu" data-menu=index>
             <button type="button" class="menu-title" data-testid="menu-layouts"
                 aria-haspopup="menu" aria-expanded=move || if open.get() == Some(index) { "true" } else { "false" }
                 on:click=move |_| open.update(|o| *o = if *o == Some(index) { None } else { Some(index) })
                 on:mouseenter=move |_| if open.get_untracked().is_some() { open.set(Some(index)) }>{tr("Dispositions")}</button>
-            <div class="menu-drop" role="menu" data-testid="layouts-drop" class:hidden=move || open.get() != Some(index)>
+            <div class="menu-drop" role="menu" aria-orientation="vertical" data-testid="layouts-drop" class:hidden=move || open.get() != Some(index)>
                 {move || if space().is_none() {
                     view! { <p class="menu-note" data-testid="layouts-none">{tr("Choisissez un espace de travail pour enregistrer une disposition.")}</p> }.into_any()
                 } else {

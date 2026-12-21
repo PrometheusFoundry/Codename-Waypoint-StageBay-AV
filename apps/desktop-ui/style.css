@@ -1102,3 +1102,12 @@ button.chip.v-status:focus-visible { outline: 2px solid var(--accent-2); outline
 /* Right-click menu of a cable row (fixed at the pointer). */
 .ctx-backdrop { position: fixed; inset: 0; z-index: var(--z-tip); }
 .ctx-menu { position: fixed; z-index: calc(var(--z-tip) + 1); min-width: 12rem; }
+/* Video & LED workspace: bottom tables get room; the map fills the centre. */
+.led-ws { grid-template-rows: minmax(0, 1fr) 220px; }
+.led-bottom { flex-direction: column; }
+.led-table { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--s2) var(--s2); }
+.led-table .table th, .led-table .table td { padding: 3px var(--s2); text-align: left; white-space: nowrap; }
+.led-ws .cw-left { overflow: auto; }
+.led-ws [aria-current="true"] { border-color: var(--accent); color: var(--text); }
+.led-span { grid-column: 1 / -1; }
+.led-map { max-width: 100%; max-height: 100%; width: 100%; }

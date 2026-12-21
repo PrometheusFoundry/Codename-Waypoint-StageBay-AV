@@ -21,8 +21,10 @@ pub mod label_ui;
 pub mod language_ui;
 pub mod last_project;
 pub mod layout_prefs;
+pub mod ledwall_ui;
 pub mod library_ui;
 pub mod live_ui;
+pub mod menu_nav;
 pub mod menu_ui;
 pub mod palette;
 pub mod pane_resize;
@@ -30,6 +32,7 @@ pub mod pick_edit;
 pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;
+pub mod production_ui;
 pub mod project_ui;
 pub mod pull_ui;
 pub mod schedule_tabs;

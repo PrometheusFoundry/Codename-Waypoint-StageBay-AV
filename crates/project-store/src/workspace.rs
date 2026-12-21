@@ -16,6 +16,9 @@ pub struct TracedRecord {
     pub picks: Vec<String>,
     pub cable_type: Option<String>,
     pub notes: String,
+    /// The drawing this route is traced on (ADR-0011). `None` only for a
+    /// record not yet saved with a drawing open.
+    pub drawing_source_id: Option<String>,
 }
 
 /// A shared run (migration 7): a stretch of route saved once, used by
@@ -25,6 +28,8 @@ pub struct SharedRunRecord {
     pub run_id: String,
     pub name: String,
     pub picks: Vec<String>,
+    /// The drawing this run belongs to (ADR-0011).
+    pub drawing_source_id: Option<String>,
 }
 
 /// Where a cable type's standard lengths come from.
@@ -156,6 +161,9 @@ const HEADER_SEP: char = '\u{1f}';
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceRecord {
     pub drawing_source_id: Option<String>,
+    /// The project's drawings, in tab order (ADR-0011). Today the core opens
+    /// one: this holds that drawing, or nothing.
+    pub drawings: Vec<String>,
     pub inventory_source_id: Option<String>,
     pub pullsheet_source_id: Option<String>,
     /// Next `C-nnn` number; never goes down.
@@ -181,6 +189,7 @@ impl Default for WorkspaceRecord {
     fn default() -> Self {
         WorkspaceRecord {
             drawing_source_id: None,
+            drawings: Vec::new(),
             inventory_source_id: None,
             pullsheet_source_id: None,
             next_route_number: 1,
@@ -309,8 +318,9 @@ impl ProjectStore {
         tx.execute("DELETE FROM shared_runs", [])?;
         for (pos, r) in w.runs.iter().enumerate() {
             tx.execute(
-                "INSERT INTO shared_runs (position, run_id, name) VALUES (?1, ?2, ?3)",
-                params![pos as i64, r.run_id, r.name],
+                "INSERT INTO shared_runs (position, run_id, name, drawing_source_id)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![pos as i64, r.run_id, r.name, r.drawing_source_id],
             )?;
             for (i, pick) in r.picks.iter().enumerate() {
                 tx.execute(
@@ -421,12 +431,19 @@ impl ProjectStore {
                 params![pos as i64, l.cable_id, l.route_id],
             )?;
         }
+        tx.execute("DELETE FROM workspace_drawings", [])?;
+        for (pos, id) in w.drawings.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO workspace_drawings (position, source_id) VALUES (?1, ?2)",
+                params![pos as i64, id],
+            )?;
+        }
         tx.execute("DELETE FROM traced_routes", [])?;
         for (pos, r) in w.routes.iter().enumerate() {
             tx.execute(
-                "INSERT INTO traced_routes (position, route_id, cable_type, notes)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![pos as i64, r.route_id, r.cable_type, r.notes],
+                "INSERT INTO traced_routes (position, route_id, cable_type, notes, drawing_source_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![pos as i64, r.route_id, r.cable_type, r.notes, r.drawing_source_id],
             )?;
             for (i, pick) in r.picks.iter().enumerate() {
                 tx.execute(
@@ -525,7 +542,7 @@ impl ProjectStore {
         let mut runs = {
             let mut stmt = self
                 .conn
-                .prepare("SELECT position, run_id, name FROM shared_runs ORDER BY position")?;
+                .prepare("SELECT position, run_id, name, drawing_source_id FROM shared_runs ORDER BY position")?;
             let rows = stmt.query_map([], |row| {
                 Ok((
                     row.get::<_, i64>(0)?,
@@ -533,6 +550,7 @@ impl ProjectStore {
                         run_id: row.get(1)?,
                         name: row.get(2)?,
                         picks: Vec::new(),
+                        drawing_source_id: row.get(3)?,
                     },
                 ))
             })?;
@@ -574,7 +592,8 @@ impl ProjectStore {
         };
         let mut routes = {
             let mut stmt = self.conn.prepare(
-                "SELECT position, route_id, cable_type, notes FROM traced_routes ORDER BY position",
+                "SELECT position, route_id, cable_type, notes, drawing_source_id
+                 FROM traced_routes ORDER BY position",
             )?;
             let rows = stmt.query_map([], |row| {
                 Ok((
@@ -584,6 +603,7 @@ impl ProjectStore {
                         picks: Vec::new(),
                         cable_type: row.get(2)?,
                         notes: row.get(3)?,
+                        drawing_source_id: row.get(4)?,
                     },
                 ))
             })?;
@@ -597,8 +617,16 @@ impl ProjectStore {
                 .query_map([*pos], |row| row.get(0))?
                 .collect::<Result<_, _>>()?;
         }
+        let drawings = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT source_id FROM workspace_drawings ORDER BY position")?;
+            stmt.query_map([], |row| row.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?
+        };
         Ok(WorkspaceRecord {
             drawing_source_id,
+            drawings,
             inventory_source_id,
             pullsheet_source_id,
             next_route_number,

@@ -658,6 +658,167 @@ fn dmx_send(
 struct DmxOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::DmxSender>>);
 
 #[tauri::command]
+fn sf_state(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.showfile_state())
+}
+
+#[tauri::command]
+fn sf_create_master(
+    info: cablepath_app_dto::showfile::ShowInfoDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_create_master(&info, &actor))
+}
+
+#[tauri::command]
+fn sf_update_info(
+    info: cablepath_app_dto::showfile::ShowInfoDto,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_update_info(&info, &actor, &note))
+}
+
+#[tauri::command]
+fn sf_add_department(
+    department: cablepath_app_dto::showfile::DepartmentDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_add_department(&department, &actor))
+}
+
+#[tauri::command]
+fn sf_seed_templates(
+    keys: Vec<String>,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_seed_templates(&keys, &actor))
+}
+
+#[tauri::command]
+fn sf_update_department(
+    department: cablepath_app_dto::showfile::DepartmentDto,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_update_department(&department, &actor, &note))
+}
+
+#[tauri::command]
+fn sf_set_department_archived(
+    id: String,
+    archived: bool,
+    base_revision: i64,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_set_department_archived(&id, archived, base_revision, &actor, &note)
+    })
+}
+
+#[tauri::command]
+fn sf_put_record(
+    record: cablepath_app_dto::showfile::ShowRecordWriteDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.sf_put_record(&record, &actor))
+}
+
+#[tauri::command]
+fn sf_delete_record(
+    id: String,
+    base_revision: i64,
+    actor: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_delete_record(&id, base_revision, &actor, &note)
+    })
+}
+
+#[tauri::command]
+fn sf_state_for(
+    person: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ShowFileStateDto, AppError> {
+    with_ws(&ws, |w| w.showfile_state_for(&person))
+}
+
+#[tauri::command]
+fn sf_permissions(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PermissionsDto, AppError> {
+    with_ws(&ws, |w| w.sf_permissions())
+}
+
+#[tauri::command]
+fn sf_add_grant(
+    grant: cablepath_app_dto::showfile::GrantDto,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PermissionsDto, AppError> {
+    with_ws(&ws, |w| w.sf_add_grant(&grant, &actor))
+}
+
+#[tauri::command]
+fn sf_revoke_grant(
+    id: i64,
+    actor: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PermissionsDto, AppError> {
+    with_ws(&ws, |w| w.sf_revoke_grant(id, &actor))
+}
+
+#[tauri::command]
+fn sf_change_inbox(
+    person: String,
+    dept: Option<String>,
+    open_only: bool,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ChangeInboxDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_change_inbox(&person, dept.as_deref(), open_only)
+    })
+}
+
+#[tauri::command]
+fn sf_acknowledge(
+    notification_id: i64,
+    outcome: String,
+    person: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ChangeInboxDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_acknowledge(notification_id, &outcome, &person, &note)
+    })
+}
+
+#[tauri::command]
+fn sf_export_report(
+    person: String,
+    dept: Option<String>,
+    format: ExportFormatDto,
+    generated_at: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::ReportFileDto, AppError> {
+    with_ws(&ws, |w| {
+        w.sf_export_report(&person, dept.as_deref(), format, &generated_at)
+    })
+}
+
+#[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
     ws: State<'_, Workspace>,
@@ -1072,6 +1233,22 @@ pub fn run() {
             ws_set_show,
             ws_set_cue_list,
             dmx_send,
+            sf_state,
+            sf_create_master,
+            sf_update_info,
+            sf_add_department,
+            sf_seed_templates,
+            sf_update_department,
+            sf_set_department_archived,
+            sf_put_record,
+            sf_delete_record,
+            sf_state_for,
+            sf_permissions,
+            sf_add_grant,
+            sf_revoke_grant,
+            sf_change_inbox,
+            sf_acknowledge,
+            sf_export_report,
             ws_remove_slack,
             ws_confirm_drawing_units,
             ws_calibrate_drawing,
