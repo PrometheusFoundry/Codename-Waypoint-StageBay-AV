@@ -794,6 +794,54 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'sf_layer_check is append-only'); END;
     ",
     ),
+    (
+        24,
+        "show file change management: changes, per-department notifications, acknowledgements (ADR-0010 phase 6)",
+        "
+    CREATE TABLE sf_change (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id      TEXT NOT NULL REFERENCES sf_record(id),
+        revision       INTEGER NOT NULL,
+        kind           TEXT NOT NULL,
+        owner_dept     TEXT,
+        whole_record   INTEGER NOT NULL CHECK (whole_record IN (0, 1)),
+        changed_fields TEXT NOT NULL CHECK (json_valid(changed_fields)),
+        changed_by     TEXT NOT NULL,
+        raised_by      TEXT NOT NULL CHECK (length(trim(raised_by)) > 0),
+        created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        UNIQUE (record_id, revision)
+    ) STRICT;
+    CREATE TRIGGER sf_change_no_update BEFORE UPDATE ON sf_change
+        BEGIN SELECT RAISE(ABORT, 'sf_change is append-only'); END;
+    CREATE TRIGGER sf_change_no_delete BEFORE DELETE ON sf_change
+        BEGIN SELECT RAISE(ABORT, 'sf_change is append-only'); END;
+    CREATE TABLE sf_notification (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        change_id INTEGER NOT NULL REFERENCES sf_change(id),
+        dept_id  TEXT NOT NULL REFERENCES sf_department(id),
+        via      TEXT NOT NULL,
+        status   TEXT NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open', 'acknowledged', 'no_impact')),
+        ack_by   TEXT,
+        ack_note TEXT NOT NULL DEFAULT '',
+        ack_at   TEXT,
+        UNIQUE (change_id, dept_id)
+    ) STRICT;
+    CREATE INDEX sf_notification_dept ON sf_notification(dept_id, status);
+    CREATE TRIGGER sf_notification_close_once BEFORE UPDATE ON sf_notification
+        WHEN OLD.status <> 'open' OR NEW.change_id <> OLD.change_id OR NEW.dept_id <> OLD.dept_id
+             OR NEW.via <> OLD.via OR NEW.status = 'open'
+        BEGIN SELECT RAISE(ABORT, 'a notification is closed once, and nothing else changes'); END;
+    CREATE TRIGGER sf_notification_no_delete BEFORE DELETE ON sf_notification
+        BEGIN SELECT RAISE(ABORT, 'notifications are kept'); END;
+    CREATE TABLE sf_change_cursor (
+        id         INTEGER PRIMARY KEY CHECK (id = 1),
+        last_rowid INTEGER NOT NULL
+    ) STRICT;
+    INSERT INTO sf_change_cursor (id, last_rowid)
+        VALUES (1, (SELECT COALESCE(MAX(rowid), 0) FROM sf_record_revision));
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -901,6 +949,7 @@ pub struct ProjectStore {
 
 mod archive;
 mod backups;
+mod changes;
 mod cuelist;
 mod deps;
 mod drawings;
@@ -919,6 +968,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use drawings::{Clash, OverlayItem};
