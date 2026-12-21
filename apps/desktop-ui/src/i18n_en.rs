@@ -2077,4 +2077,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Attributes: Red, Green, Blue",
     ),
     ("Tableau de bord lumi\u{e8}re", "Light dashboard"),
+    ("Circuit de donn\u{e9}es", "Data wiring"),
+    ("Circuit d\u{2019}alimentation", "Power wiring"),
+    ("Fibre", "Fiber"),
+    ("Mur suspendu", "Flown wall"),
+    ("Position sur la toile", "Canvas position"),
+    ("Recommand\u{e9}", "Recommended"),
+    ("Secours", "Backup"),
 ];
