@@ -22,6 +22,7 @@ fn entry(id: &str, json: &str, traced: bool) -> RouteEntry {
         notes: String::new(),
         traced,
         sheet_length: None,
+        drawing: None,
         result: r,
     }
 }

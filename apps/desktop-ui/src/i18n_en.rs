@@ -2188,4 +2188,24 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Planning tool: always verify against the manufacturers' data sheets.",
     ),
     ("Mod\u{e8}le d'\u{e9}tiquette", "Label template"),
+    ("sur un autre plan", "on another drawing"),
+    ("Plans du projet", "Project drawings"),
+    (
+        "Ajouter un plan DWG ou DXF au projet",
+        "Add a DWG or DXF drawing to the project",
+    ),
+    ("Retirer le plan", "Remove drawing"),
+    (
+        "Ce plan porte des c\u{e2}bles ou des parcours communs : ouvrez-le et retirez-les d'abord",
+        "This drawing has cables or shared runs: open it and remove them first",
+    ),
+    (
+        "c\u{e2}ble(s) sur un autre plan : non r\u{e9}solus, donc absents des totaux et sans longueur dans les exports, tant que leur plan n'est pas ouvert.",
+        "cable(s) on another drawing: unresolved, so left out of the totals and without a length in the exports, until their drawing is open.",
+    ),
+    ("Remplacer le plan ouvert", "Replace the open drawing"),
+    (
+        "Mettre une nouvelle version \u{e0} la place du plan ouvert : ses c\u{e2}bles sont retrac\u{e9}s avec les m\u{ea}mes points, longueurs \u{e0} v\u{e9}rifier",
+        "Put a new version in place of the open drawing: its cables are traced again through the same points, lengths to be checked",
+    ),
 ];

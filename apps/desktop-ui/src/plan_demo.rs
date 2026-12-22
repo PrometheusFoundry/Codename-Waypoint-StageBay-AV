@@ -92,6 +92,7 @@ pub fn loaded(traced: &[TracedRoute], inventory: Option<&Inventory>, types: &Cab
                 notes: String::new(),
                 traced: true,
                 sheet_length: None,
+                drawing: None,
                 result: CalculationResultDto::from(r),
             }
         })

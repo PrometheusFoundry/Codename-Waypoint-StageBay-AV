@@ -8,6 +8,7 @@ pub mod components;
 pub mod concept_ui;
 pub mod cue_ui;
 pub mod details;
+pub mod drawing_tabs;
 pub mod findings;
 pub mod format;
 pub mod i18n;

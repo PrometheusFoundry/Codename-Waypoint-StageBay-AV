@@ -12,6 +12,7 @@ use leptos::prelude::*;
 pub fn project_objects(
     section: RwSignal<Section>,
     drawing: Option<String>,
+    project: Option<crate::project_ui::ProjectCtl>,
     cables: Vec<(String, bool)>,
     groups: Vec<crate::schedule_tabs::TypeGroup>,
     selected: Signal<Option<String>>,
@@ -19,8 +20,31 @@ pub fn project_objects(
 ) -> impl IntoView {
     let resolved = cables.iter().filter(|(_, ok)| *ok).count();
     let total = cables.len();
-    let has_drawing = drawing.is_some();
+    let several = project
+        .map(|c| c.drawings.get_untracked())
+        .filter(|d| d.len() > 1)
+        .unwrap_or_default();
+    let drawing_count = several.len().max(usize::from(drawing.is_some()));
     let drawing_row = match drawing {
+        _ if !several.is_empty() => several
+            .into_iter()
+            .map(|d| {
+                let (id, active, title) = (d.source_id, d.active, d.name.clone());
+                view! {
+                    <button type="button" class="obj-row" data-testid="obj-drawing" title=title
+                        aria-current=active.then_some("true")
+                        on:click=move |_| {
+                            section.set(Section::Drawings);
+                            if let Some(c) = project.filter(|_| !active) {
+                                c.on_activate_drawing.run(id.clone());
+                            }
+                        }>
+                        <span class="mono obj-name">{d.name}</span>
+                    </button>
+                }
+            })
+            .collect_view()
+            .into_any(),
         Some(name) => {
             let title = name.clone();
             view! {
@@ -60,7 +84,7 @@ pub fn project_objects(
     view! {
         <section class="objects" aria-label=tr("Objets du projet") data-testid="sb-objects">
             <details class="tree-node" open=true>
-                <summary><span class="obj-name">{tr("Plans")}</span><span class="mono obj-count">{usize::from(has_drawing)}</span></summary>
+                <summary><span class="obj-name">{tr("Plans")}</span><span class="mono obj-count">{drawing_count}</span></summary>
                 {drawing_row}
             </details>
             <details class="tree-node" open=true>

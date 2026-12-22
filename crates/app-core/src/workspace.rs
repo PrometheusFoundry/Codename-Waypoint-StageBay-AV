@@ -918,6 +918,7 @@ impl ProjectWorkspace {
                     picks: r.picks.clone(),
                     cable_type: r.cable_type.clone(),
                     reason: reason.clone(),
+                    drawing_source_id: r.drawing_source_id.clone(),
                 })
                 .collect(),
             notices: self.notices.clone(),
