@@ -26,7 +26,7 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 14 | Carts, hotkeys, pop-out cart window | IN, NOT RUN | |
 | 15 | Wall-clock and hotkey triggers | IN, NOT RUN | |
 | 16 | MIDI in and out, MSC, MIDI file, MTC out | IN, NOT RUN | Windows |
-| 17 | Light cue, patch, dashboard, Art-Net, sACN | Packets and limits VERIFIED (T); real lamps NOT RUN | |
+| 17 | Light cue, patch, dashboard, Art-Net, sACN | VERIFIED (T, C, W): a cue names lamps of the show's own patch or of the open StageBay project; one lighting output shared with the Cues page. The Lighting and Script tabs of the inspector, missing in Flashback, show here. Real lamps NOT RUN | Real lamps |
 | 18 | Network cue (OSC, text, hex; UDP, TCP) | Sending VERIFIED (T) | |
 | 19 | OSC in (UDP, TCP), allow list, replies, Companion feedback | UDP `/panic` VERIFIED (C, P); UDP, TCP and allow list VERIFIED (T); Companion NOT RUN | |
 | 20 | Script cue | IN, NOT RUN; off by default, as in Flashback | |
@@ -40,8 +40,8 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 28 | Save question when closing | VERIFIED (W) | |
 | 29 | Logs, feedback report, README | IN, NOT RUN | |
 | 30 | Keep the screens awake | Windows call compiles; NOT RUN | Windows |
-| 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware encoder check | Probe, ProRes to H.264, thumbnail and waveform VERIFIED (T, C); hardware encoders and the Media Tools screen NOT RUN. FFmpeg itself is not in the installer: StageBay uses a `ffmpeg` folder beside it, the installed Flashback's copy, then PATH | Windows |
-| 32 | Dropping files from Explorer on the list or a cart | Page side VERIFIED (C); finding the path through WebView2 compiles, NOT RUN. macOS MISSING | Windows |
+| 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware encoder check | Probe, ProRes to H.264, thumbnail and waveform VERIFIED (T, C). On the PC: Media Tools screen, H.264 and HEVC hardware encoders, ProRes conversion and thumbnails VERIFIED (P), waveform PARTIALLY VERIFIED (P). FFmpeg itself is not in the installer: StageBay uses a `ffmpeg` folder beside it, the installed Flashback's copy, then PATH | Windows |
+| 32 | Dropping files from Explorer on the list or a cart | Page side VERIFIED (C). PARTIALLY VERIFIED (P): WebView2 finds the full path of a simulated drop; a real drag from Explorer NOT RUN. Once, StageBay's page crashed at the first drop and recovered; cause UNKNOWN. macOS MISSING | Windows |
 | 33 | VST3 plug-ins and their windows | Finding, loading, sound through the chain and a helper crash VERIFIED (T, C) with a pretend helper. Flashback's real `sp-vsthost.exe` and real plug-ins NOT RUN. The helper is not in StageBay's installer: a `vst` folder beside StageBay, then the installed Flashback's copy. macOS MISSING, as in Flashback | Windows |
 | 34 | Output preview on the operator screen | Page side VERIFIED (C) with a pretend picture. The real picture is taken by Windows code that compiles, NOT RUN. macOS MISSING | Windows |
 | 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze warning, playback apart from the operator screen | VERIFIED: key and covers on a second display (W), a page crash and reload (W), freeze warning, playback crash and screen crash (C, T). Windows has its own code for covers and crash detection: compiles, NOT RUN. Restart of a frozen player (off by default) is Windows only, NOT RUN. The performance readout (`app:metrics`) answers empty: no Flashback screen uses it | Windows |

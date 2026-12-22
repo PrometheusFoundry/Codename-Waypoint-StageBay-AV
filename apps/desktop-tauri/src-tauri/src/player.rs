@@ -5,6 +5,7 @@ mod covers;
 #[cfg(windows)]
 mod win;
 
+use cablepath_app_core::dmxout::Shared;
 use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
 use cablepath_showplayer::{Host, Platform, Request, Tools};
 use std::path::{Path, PathBuf};
@@ -52,7 +53,8 @@ fn windows() -> std::sync::MutexGuard<'static, Windows> {
 #[cfg(windows)]
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
-pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+/// `wire` is the lighting output, shared with the Cues page.
+pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let dir = app.path().app_config_dir()?.join("flashback");
     let standalone = app
@@ -64,6 +66,7 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         dir,
         standalone.as_deref(),
         tools(app),
+        wire,
         Box::new(Shell(handle.clone())),
     );
     let _ = HOST.set(host.clone());
@@ -470,6 +473,13 @@ fn place(w: &WebviewWindow, to: &Placement) -> tauri::Result<()> {
 }
 
 impl Platform for Shell {
+    fn patch(&self) -> Option<serde_json::Value> {
+        // Never wait: a large drawing can hold the project for seconds.
+        let ws = self.0.state::<super::Workspace>();
+        let open = ws.try_lock().ok()?;
+        let fixtures = open.as_ref().map(|w| w.fixtures()).transpose().ok()?;
+        serde_json::to_value(fixtures.unwrap_or_default()).ok()
+    }
     fn displays(&self) -> Vec<Display> {
         displays(&self.0)
     }

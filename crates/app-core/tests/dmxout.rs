@@ -25,7 +25,7 @@ fn listener() -> (UdpSocket, SocketAddrV4) {
 #[test]
 fn artnet_frame_arrives_with_rising_sequence() {
     let (l, addr) = listener();
-    let mut s = DmxSender::new().unwrap();
+    let mut s = DmxSender::default();
     s.redirect_to(addr);
     assert_eq!(
         s.send(&[frame("artnet", "192.168.1.9", vec![9, 8])])
@@ -45,7 +45,7 @@ fn artnet_frame_arrives_with_rising_sequence() {
 #[test]
 fn sacn_frame_arrives_with_a_stable_source_id() {
     let (l, addr) = listener();
-    let mut s = DmxSender::new().unwrap();
+    let mut s = DmxSender::default();
     s.redirect_to(addr);
     s.send(&[frame("sacn", "", vec![5, 6])]).unwrap();
     s.send(&[frame("sacn", "", vec![5, 7])]).unwrap();
@@ -63,7 +63,7 @@ fn public_addresses_and_host_names_are_refused_before_sending() {
     let (l, addr) = listener();
     l.set_read_timeout(Some(Duration::from_millis(200)))
         .unwrap();
-    let mut s = DmxSender::new().unwrap();
+    let mut s = DmxSender::default();
     s.redirect_to(addr);
     let e = s
         .send(&[frame("artnet", "8.8.8.8", vec![1, 2])])

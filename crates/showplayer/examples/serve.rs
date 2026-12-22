@@ -1,6 +1,7 @@
 //! The player in an ordinary browser, for tests: `serve <port> <data folder>`.
 //! Windows and dialogs are pretend. `PICK` answers every "choose a file" box
-//! (`;` between files), `SAVE` every "save as" box.
+//! (`;` between files), `SAVE` every "save as" box. `PATCH` is a file with the
+//! StageBay project's fixtures.
 
 use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
 use cablepath_showplayer::{Host, Platform, Request, Tools};
@@ -52,6 +53,9 @@ impl Platform for Pretend {
         println!("reload {part:?}");
     }
     fn end_playback(&self) {}
+    fn patch(&self) -> Option<serde_json::Value> {
+        serde_json::from_slice(&std::fs::read(std::env::var_os("PATCH")?).ok()?).ok()
+    }
     fn picture(&self, _: &str, _: u32) -> Option<Picture> {
         Some(Picture {
             width: 160,
@@ -167,7 +171,7 @@ fn main() {
         vst_plugins: from("PLUGINS"),
         ..Tools::default()
     };
-    let host = Host::new(dir, None, tools, Box::new(Pretend));
+    let host = Host::new(dir, None, tools, Default::default(), Box::new(Pretend));
     let l = TcpListener::bind(("127.0.0.1", port)).expect("listen");
     println!("ready http://127.0.0.1:{port}/");
     for s in l.incoming().flatten() {

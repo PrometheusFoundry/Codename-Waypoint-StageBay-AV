@@ -1,4 +1,5 @@
-//! Show control core (ADR-0009, slice 1). Pure: no clock, no I/O, no network.
+//! Show control core (ADR-0009, slice 1). Pure: no clock, no I/O, no network,
+//! except [`wire`], the lighting output, which the screens do not contain.
 //! The caller passes `now_ms` and sends the frames and actions this crate
 //! returns. Lighting logic is ported from Flashback Player (Mubeen's own
 //! code); packet layouts come from the public Art-Net and E1.31 specifications
@@ -13,6 +14,8 @@ pub mod lights;
 pub mod osc;
 pub mod oscin;
 pub mod patch;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod wire;
 
 pub use channels::{Levels, parse_channels};
 pub use cues::{Continue, Cue, CueKind, Engine, Fired, RunView};

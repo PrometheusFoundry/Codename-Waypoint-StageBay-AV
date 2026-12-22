@@ -19,8 +19,7 @@ static WEB: &[(&str, &[u8])] = files!("web":
     "fonts/jetbrains-mono-latin-ext-wght-normal.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
 );
 
-static HOST: &[(&str, &[u8])] =
-    files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js");
+static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js");
 
 pub const README: &str = include_str!("../web/README.md");
 
@@ -66,6 +65,9 @@ fn with_bridge(html: &str) -> String {
     for line in html.lines() {
         if line.contains("http-equiv=\"Content-Security-Policy\"") {
             continue;
+        }
+        if line.contains("src=\"app.js\"") || line.contains("src=\"playback.js\"") {
+            out.push_str("  <script src=\"/light-patch.js\"></script>\n");
         }
         out.push_str(line);
         out.push('\n');

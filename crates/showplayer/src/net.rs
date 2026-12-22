@@ -4,9 +4,8 @@
 //! unless the operator allowed other hosts.
 
 use crate::osc;
-use cablepath_showctl::dmx;
+use cablepath_showctl::{Protocol, dmx, wire};
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::io::Write;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
@@ -156,28 +155,18 @@ pub fn send(spec: &Value, allow_public: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Sends lighting frames: one socket, one sequence number per universe.
-pub struct Dmx {
-    socket: Option<UdpSocket>,
-    seqs: HashMap<(bool, u16), u8>,
-    cid: [u8; 16],
+/// A light cue's frame, checked: where it goes, its universe, sACN priority
+/// and levels. It leaves through the output shared with the Cues page.
+pub struct Light {
+    protocol: Protocol,
+    universe: u16,
+    to: SocketAddr,
+    priority: u8,
+    data: Vec<u8>,
 }
 
-impl Dmx {
-    pub fn new(cid: [u8; 16]) -> Self {
-        Self {
-            socket: None,
-            seqs: HashMap::new(),
-            cid,
-        }
-    }
-
-    /// Where a frame goes and its bytes; nothing is sent.
-    fn packet(
-        &mut self,
-        spec: &Value,
-        allow_public: bool,
-    ) -> Result<(SocketAddr, Vec<u8>), String> {
+impl Light {
+    pub fn read(spec: &Value, allow_public: bool) -> Result<Self, String> {
         let artnet = match text(spec, "protocol") {
             "artnet" => true,
             "sacn" => false,
@@ -220,35 +209,27 @@ impl Dmx {
                 to.ip()
             ));
         }
-        let seq = self.seqs.entry((artnet, universe)).or_insert(0);
-        *seq = *seq % 255 + 1;
-        let bytes = if artnet {
-            dmx::artnet_packet(universe, *seq, &data)
-        } else {
-            let name = spec["name"]
-                .as_str()
-                .filter(|n| !n.is_empty())
-                .unwrap_or("StageBay");
-            let priority = spec["priority"].as_u64().unwrap_or(100).min(200) as u8;
-            dmx::sacn_packet(universe, *seq, self.cid, name, priority, &data)
-        };
-        Ok((to, bytes))
+        Ok(Self {
+            protocol: if artnet {
+                Protocol::ArtNet
+            } else {
+                Protocol::Sacn
+            },
+            universe,
+            to,
+            priority: spec["priority"].as_u64().unwrap_or(100).min(200) as u8,
+            data,
+        })
     }
 
-    pub fn send(&mut self, spec: &Value, allow_public: bool) -> Result<(), String> {
-        let (to, bytes) = self.packet(spec, allow_public)?;
-        if self.socket.is_none() {
-            let s = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|e| e.to_string())?;
-            let _ = s.set_broadcast(true);
-            let _ = s.set_multicast_ttl_v4(8);
-            self.socket = Some(s);
+    pub fn frame(&self) -> wire::Send<'_> {
+        wire::Send {
+            protocol: self.protocol,
+            universe: self.universe,
+            to: self.to,
+            priority: self.priority,
+            data: &self.data,
         }
-        let r = self.socket.as_ref().map(|s| s.send_to(&bytes, to));
-        if let Some(Err(e)) = r {
-            self.socket = None;
-            return Err(e.to_string());
-        }
-        Ok(())
     }
 }
 
@@ -330,19 +311,14 @@ mod tests {
     }
 
     #[test]
-    fn lighting_frames_are_checked_and_numbered() {
-        let mut d = Dmx::new([1; 16]);
+    fn lighting_frames_are_checked() {
         let f = json!({ "protocol": "artnet", "universe": 0, "host": "", "data": [1, 2] });
-        let (to, a) = d.packet(&f, false).unwrap();
-        assert_eq!(to.to_string(), "255.255.255.255:6454");
-        assert_eq!((a[12], d.packet(&f, false).unwrap().1[12]), (1, 2));
+        let l = Light::read(&f, false).unwrap();
+        assert_eq!(l.to.to_string(), "255.255.255.255:6454");
         let bad = |p: &str, u: i64, h: &str, v: Value| json!({ "protocol": p, "universe": u, "host": h, "data": v });
-        assert!(d.packet(&bad("sacn", 0, "", json!([1])), false).is_err());
-        assert!(
-            d.packet(&bad("sacn", 1, "8.8.8.8", json!([1])), false)
-                .is_err()
-        );
-        assert!(d.packet(&bad("sacn", 1, "", json!([256])), false).is_err());
-        assert!(d.packet(&bad("sacn", 1, "", json!([])), false).is_err());
+        assert!(Light::read(&bad("sacn", 0, "", json!([1])), false).is_err());
+        assert!(Light::read(&bad("sacn", 1, "8.8.8.8", json!([1])), false).is_err());
+        assert!(Light::read(&bad("sacn", 1, "", json!([256])), false).is_err());
+        assert!(Light::read(&bad("sacn", 1, "", json!([])), false).is_err());
     }
 }

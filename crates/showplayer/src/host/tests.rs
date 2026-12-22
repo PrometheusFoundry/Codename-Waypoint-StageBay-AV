@@ -10,6 +10,7 @@ struct Seen {
     pick: Vec<PathBuf>,
     outputs: Vec<(String, Display)>,
     own: String,
+    patch: Option<Value>,
     did: Vec<String>,
 }
 #[derive(Clone, Default)]
@@ -50,6 +51,9 @@ impl Platform for Fake {
     }
     fn reload(&self, part: Part) {
         lock(&self.0).did.push(format!("reload {part:?}"));
+    }
+    fn patch(&self) -> Option<Value> {
+        lock(&self.0).patch.clone()
     }
     fn end_playback(&self) {
         lock(&self.0).did.push("end playback".into());
@@ -93,7 +97,13 @@ fn host(name: &str) -> (Arc<Host>, Fake, PathBuf) {
     )
     .unwrap();
     (
-        Host::new(d.clone(), None, Tools::default(), Box::new(f.clone())),
+        Host::new(
+            d.clone(),
+            None,
+            Tools::default(),
+            Default::default(),
+            Box::new(f.clone()),
+        ),
         f,
         d,
     )
@@ -469,7 +479,13 @@ fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
         vst_plugins: vec![plugins],
         ..Tools::default()
     };
-    let h = Host::new(d.clone(), None, tools, Box::new(Fake::default()));
+    let h = Host::new(
+        d.clone(),
+        None,
+        tools,
+        Default::default(),
+        Box::new(Fake::default()),
+    );
 
     let r = call(&h, "vst:scan", json!([]));
     assert_eq!((&r["files"], &r["failed"]), (&json!(3), &json!(1)), "{r}");
@@ -512,4 +528,58 @@ fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
     }
     let r = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
     assert_eq!(r["ok"], true, "started again on next use");
+}
+
+#[test]
+fn light_cues_know_the_open_projects_fixtures() {
+    let (h, f, _d) = host("patch");
+    assert_eq!(call(&h, "patch:get", json!([])), json!([]));
+    let lamp = json!([{ "name": "Front Wash", "address": 1 }]);
+    lock(&f.0).patch = Some(lamp.clone());
+    h.read_patch();
+    assert_eq!(call(&h, "patch:get", json!([])), lamp);
+    // The project is busy: a show must not lose its lamps for that.
+    lock(&f.0).patch = None;
+    h.read_patch();
+    assert_eq!(call(&h, "patch:get", json!([])), lamp);
+    lock(&f.0).patch = Some(json!([]));
+    h.read_patch();
+    assert_eq!(call(&h, "patch:get", json!([])), json!([]));
+}
+
+#[test]
+fn light_cues_and_the_cues_page_leave_as_one_source() {
+    use cablepath_showctl::{Protocol, wire::*};
+    let l = UdpSocket::bind("127.0.0.1:0").unwrap();
+    l.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let wire = Shared::default();
+    lock(&wire).redirect = l.local_addr().ok();
+    let d = temp("wire");
+    fs::write(
+        d.join("prefs.json"),
+        json!({ "osc": { "enabled": false } }).to_string(),
+    )
+    .unwrap();
+    let h = Host::new(
+        d,
+        None,
+        Tools::default(),
+        wire.clone(),
+        Box::new(Fake::default()),
+    );
+    let cues = Send {
+        protocol: Protocol::Sacn,
+        universe: 1,
+        to: "239.255.0.1:5568".parse().unwrap(),
+        priority: 100,
+        data: &[200, 0],
+    };
+    lock(&wire).send(Part::Cues, &cues).unwrap();
+    let f = json!({ "protocol": "sacn", "universe": 1, "host": "", "data": [0, 90] });
+    assert_eq!(call(&h, "dmx:send", json!([f])), json!({ "ok": true }));
+    let mut b = [[0u8; 600]; 2];
+    let n = b.each_mut().map(|b| l.recv(b).unwrap());
+    assert_eq!(&b[1][126..n[1]], [200, 90]);
+    assert_eq!(b[0][22..38], b[1][22..38]);
+    assert_eq!((b[0][111], b[1][111]), (1, 2));
 }
