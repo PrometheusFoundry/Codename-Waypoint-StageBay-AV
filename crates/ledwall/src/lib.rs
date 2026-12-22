@@ -324,7 +324,7 @@ pub struct CompPlacement {
 
 impl Wall {
     /// Largest wall the planner accepts, in panels per side.
-    pub const MAX_SIDE: u32 = 500;
+    pub const MAX_SIDE: u32 = 512;
 
     /// Change the size. Sides are kept within 1..=[`Wall::MAX_SIDE`]. Everything that names a panel
     /// outside the new size is dropped: disabled panels and zone panels are pruned, and hand-drawn
