@@ -906,6 +906,22 @@ fn ws_set_gear(
 }
 
 #[tauri::command]
+fn ws_set_racks(
+    racks: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_racks(racks.as_deref()))
+}
+
+#[tauri::command]
+fn ws_set_ip_plan(
+    plan: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_ip_plan(plan.as_deref()))
+}
+
+#[tauri::command]
 fn ws_set_led_project(
     project: Option<String>,
     ws: State<'_, Workspace>,
@@ -1563,6 +1579,8 @@ pub fn run() {
             ws_set_signal_flow,
             ws_set_led_project,
             ws_set_gear,
+            ws_set_racks,
+            ws_set_ip_plan,
             ws_export_led,
             ws_import_ledwall,
             ws_equipment_library,

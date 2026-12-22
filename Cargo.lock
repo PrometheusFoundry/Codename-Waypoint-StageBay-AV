@@ -484,10 +484,12 @@ dependencies = [
  "cablepath-gdtf",
  "cablepath-gear",
  "cablepath-inventory",
+ "cablepath-ipplan",
  "cablepath-labels",
  "cablepath-ledwall",
  "cablepath-project-store",
  "cablepath-pullsheet",
+ "cablepath-rack",
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",
@@ -629,6 +631,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-ipplan"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gear",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cablepath-labels"
 version = "0.1.0"
 
@@ -671,6 +682,15 @@ dependencies = [
  "calamine",
  "pdf-extract",
  "sha2",
+]
+
+[[package]]
+name = "cablepath-rack"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gear",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
