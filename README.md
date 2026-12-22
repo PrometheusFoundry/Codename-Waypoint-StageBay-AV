@@ -63,6 +63,40 @@ The diagrams below are **animated product illustrations**, not screenshots or cl
   <p><strong>SHOWTIME</strong> · Prepare cue timing and a focused live-operating view.</p>
 </div>
 
+
+## Product workspace previews
+
+These are **synthetic interface concept images** included to communicate the intended information hierarchy and workflows. They are not captured screenshots of a running StageBay build. The actual application UI will continue to evolve.
+
+<div align="center">
+  <img src="docs/screenshots/command-center-synthetic.png" width="100%" alt="Synthetic StageBay command-centre concept preview">
+  <p><strong>COMMAND CENTRE</strong> · Project overview and operational status.</p>
+</div>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/plan-workspace-synthetic.png" width="100%" alt="Synthetic drawing workspace concept"><br><strong>DRAWING WORKSPACE</strong><br><sub>Plan context and engineering workspace.</sub></td>
+    <td width="50%"><img src="docs/screenshots/plan-tracing-synthetic.png" width="100%" alt="Synthetic cable route tracing concept"><br><strong>ROUTE TRACING</strong><br><sub>Measured paths and route-level detail.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pullsheet-review-synthetic.png" width="100%" alt="Synthetic pull-sheet import review concept"><br><strong>PULL-SHEET REVIEW</strong><br><sub>Preview, map and review imported source lines.</sub></td>
+    <td width="50%"><img src="docs/screenshots/takeoff-reconciliation-synthetic.png" width="100%" alt="Synthetic takeoff reconciliation concept"><br><strong>TAKEOFF RECONCILIATION</strong><br><sub>Compare traced requirements with source data.</sub></td>
+  </tr>
+</table>
+
+## Engineering diagrams
+
+The diagrams below describe the intended product workflows and local architecture. They are explanatory diagrams, not implementation-completeness claims.
+
+<div align="center">
+  <img src="assets/diagrams/production-pipeline.svg" width="100%" alt="StageBay production engineering pipeline diagram">
+  <p><strong>FROM SOURCE TO DELIVERY</strong> · A connected, reviewable production workflow.</p>
+  <img src="assets/diagrams/validation-loop.svg" width="100%" alt="StageBay validation and operator review loop">
+  <p><strong>VALIDATE, REVIEW, REVALIDATE</strong> · Findings remain visible until addressed or dispositioned.</p>
+  <img src="assets/diagrams/local-architecture.svg" width="100%" alt="StageBay local-first desktop architecture diagram">
+  <p><strong>LOCAL-FIRST ARCHITECTURE</strong> · Desktop UI, Rust services and local project data.</p>
+</div>
+
 ## The StageBay workspace
 
 StageBay is organised around a project and a set of specialised workspaces. The intention is to let a technical team move from planning to verification without losing the project context.
@@ -133,7 +167,7 @@ The established route workflow is DXF-based. DWG support and the larger drawing 
 
 ### 3. Cable Path and measured takeoff
 
-<img src="../assets/animations/cable-path.svg" width="100%" alt="Cable Path animated workflow">
+<img src="assets/animations/cable-path.svg" width="100%" alt="Cable Path animated workflow">
 
 Cable Path is the central StageBay workflow. It turns physical routes into explicit cable requirements.
 
@@ -266,7 +300,7 @@ The model includes options such as:
 
 ### 9. Signal-flow design
 
-<img src="../assets/animations/signal-flow.svg" width="100%" alt="Signal Flow animated workflow">
+<img src="assets/animations/signal-flow.svg" width="100%" alt="Signal Flow animated workflow">
 
 Signal Flow moves beyond the physical cable route and describes what is connected to what.
 
@@ -288,7 +322,7 @@ Potential future extensions include port-level connections, rack elevations, dev
 
 ### 10. Video and LED-wall planning
 
-<img src="../assets/animations/video-led.svg" width="100%" alt="Video and LED animated planning workflow">
+<img src="assets/animations/video-led.svg" width="100%" alt="Video and LED animated planning workflow">
 
 The LED-wall planning domain is intended to describe the physical and signal requirements of display systems.
 
@@ -309,7 +343,7 @@ The wider direction includes more complete wall geometry, mapping, processor con
 
 ### 11. Run of show, cues and Live
 
-<img src="../assets/animations/showtime.svg" width="100%" alt="Run of Show and Live animated workflow">
+<img src="assets/animations/showtime.svg" width="100%" alt="Run of Show and Live animated workflow">
 
 The timing and show-control foundations are intended to connect the production plan to the actual schedule.
 
@@ -506,6 +540,11 @@ flowchart TB
     PROJECT <--> UI
     UI <--> TAURI
 ```
+
+
+<div align="center">
+  <img src="assets/diagrams/local-architecture.svg" width="100%" alt="StageBay local-first architecture">
+</div>
 
 ### Technology stack
 
