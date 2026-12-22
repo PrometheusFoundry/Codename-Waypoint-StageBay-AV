@@ -706,6 +706,39 @@ fn dmx_send(
         .map_err(AppError::Network)
 }
 
+/// Send one OSC message to Flashback (this machine by default, UDP 53100).
+/// The screen only calls this while its "Piloter Flashback (OSC)" switch is on.
+#[tauri::command]
+fn osc_send(
+    address: String,
+    args: Vec<String>,
+    host: Option<String>,
+    port: Option<u16>,
+    out: State<'_, OscOut>,
+) -> Result<String, AppError> {
+    let mut guard = out
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Sortie OSC verrouill\u{e9}e.".into()))?;
+    if guard.is_none() {
+        *guard = Some(cablepath_app_core::dmxout::OscSender::new().map_err(AppError::Network)?);
+    }
+    guard
+        .as_ref()
+        .expect("sender was just created")
+        .send(
+            host.as_deref().unwrap_or(""),
+            port.unwrap_or(cablepath_app_core::dmxout::FLASHBACK_PORT),
+            &address,
+            &args,
+        )
+        .map(|to| to.to_string())
+        .map_err(AppError::Network)
+}
+
+/// The lazily opened OSC output.
+struct OscOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::OscSender>>);
+
 /// The lazily opened network output.
 struct DmxOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::DmxSender>>);
 
@@ -1218,6 +1251,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(source)
         .manage(DmxOut(std::sync::Mutex::new(None)))
+        .manage(OscOut(std::sync::Mutex::new(None)))
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
@@ -1289,6 +1323,7 @@ pub fn run() {
             ws_set_show,
             ws_set_cue_list,
             dmx_send,
+            osc_send,
             sf_state,
             sf_create_master,
             sf_update_info,

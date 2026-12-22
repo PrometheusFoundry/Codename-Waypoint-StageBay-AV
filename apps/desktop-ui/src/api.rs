@@ -425,6 +425,16 @@ mod tauri_ipc {
         json.parse::<usize>().map_err(|e| e.to_string())
     }
 
+    /// Send one OSC message to Flashback; returns where it went.
+    pub async fn osc_send(address: &str, args: &[String]) -> Result<String, String> {
+        let json = invoke_json(
+            "osc_send",
+            serde_json::json!({ "address": address, "args": args }),
+        )
+        .await?;
+        Ok(json.trim_matches('"').to_string())
+    }
+
     /// The open project's state, or `None` (the backend returns `null`).
     pub async fn ws_state() -> Result<Option<WorkspaceStateDto>, String> {
         let json = invoke_json("ws_state", serde_json::json!({})).await?;
@@ -713,7 +723,7 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, dmx_send, inventory_status,
     list_routes, load_export_language, load_language, load_last_project, load_layout,
-    load_shortcuts, now_iso, pick_path, plan_command, preview_inventory, project_command,
+    load_shortcuts, now_iso, osc_send, pick_path, plan_command, preview_inventory, project_command,
     project_snapshot, save_language, save_last_project, save_layout, save_shortcuts,
     set_export_language, sf_call, today_iso, ws_cancel_inventory, ws_cancel_library,
     ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export,

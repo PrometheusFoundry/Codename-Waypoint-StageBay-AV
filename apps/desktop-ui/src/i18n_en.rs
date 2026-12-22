@@ -2063,6 +2063,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Network output off: levels are only displayed.",
     ),
     (
+        "Piloter Flashback (OSC, port 53100)",
+        "Drive Flashback (OSC, port 53100)",
+    ),
+    (
         "Envoyer sur le r\u{e9}seau local (Art-Net / sACN)",
         "Send on the local network (Art-Net / sACN)",
     ),
@@ -2177,4 +2181,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("D\u{e9}partements", "Departments"),
     ("Changements", "Changes"),
+    ("Capacit\u{e9}", "Capacity"),
+    ("Fen\u{ea}tres canevas", "Canvas windows"),
 ];

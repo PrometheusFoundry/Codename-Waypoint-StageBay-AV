@@ -171,3 +171,14 @@ pub struct ReportFileDto {
     pub path: String,
     pub size_bytes: u64,
 }
+
+/// What an imported department package did. Conflicts are stored for review,
+/// never applied.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportReportDto {
+    pub department: String,
+    pub created: Vec<String>,
+    pub fast_forwarded: Vec<String>,
+    pub unchanged: usize,
+    pub conflicts: usize,
+}

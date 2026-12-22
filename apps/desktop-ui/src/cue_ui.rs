@@ -123,6 +123,23 @@ fn send_frames(frames: &[cablepath_showctl::Frame], error: RwSignal<Option<Strin
     }
 }
 
+/// Hand the OSC cues that just fired to the desktop shell, which sends them to
+/// Flashback. Does nothing outside the desktop build.
+#[allow(unused_variables)]
+fn send_osc(fired: &[Fired], error: RwSignal<Option<String>>) {
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    for f in fired {
+        if let CueKind::Osc { address, args } = &f.kind {
+            let (address, args) = (address.clone(), args.clone());
+            leptos::task::spawn_local(async move {
+                if let Err(e) = crate::api::osc_send(&address, &args).await {
+                    error.set(Some(e));
+                }
+            });
+        }
+    }
+}
+
 fn kind_label(k: &str) -> &'static str {
     match k {
         "memo" => tr("Note"),
@@ -170,6 +187,8 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     // Network output: OFF until the operator turns it on, every session.
     let net_on = RwSignal::new(false);
     let net_error: RwSignal<Option<String>> = RwSignal::new(None);
+    // OSC to Flashback: also OFF until the operator turns it on.
+    let osc_on = RwSignal::new(false);
     let kind = RwSignal::new("memo".to_string());
     let name = RwSignal::new(String::new());
     let length = RwSignal::new(String::new());
@@ -212,6 +231,9 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }
             }
         });
+        if osc_on.get_untracked() {
+            send_osc(&fired, net_error);
+        }
         if refused.is_some() {
             run.update(|r| r.refused = refused);
         }
@@ -448,6 +470,12 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             if !on { net_error.set(None); }
                         } />
                     " "{tr("Envoyer sur le r\u{e9}seau local (Art-Net / sACN)")}
+                </label>
+                <label class="muted small" data-testid="cue-osc-label">
+                    <input type="checkbox" data-testid="cue-osc" prop:checked=move || osc_on.get()
+                        disabled=move || clock_ms().is_none()
+                        on:change=move |ev| osc_on.set(event_target_checked(&ev)) />
+                    " "{tr("Piloter Flashback (OSC, port 53100)")}
                 </label>
                 {move || (!net_on.get()).then(|| view! { <span class="muted small" data-testid="cue-net-off">{tr("Sortie r\u{e9}seau coup\u{e9}e : les niveaux s'affichent seulement.")}</span> })}
             </div>
