@@ -1,5 +1,5 @@
 use super::*;
-use crate::platform::Display;
+use crate::platform::{Cover, Display, Part, Picture};
 use crate::testing::temp;
 
 #[derive(Default)]
@@ -8,6 +8,9 @@ struct Seen {
     closed: bool,
     answer: usize,
     pick: Vec<PathBuf>,
+    outputs: Vec<(String, Display)>,
+    own: String,
+    did: Vec<String>,
 }
 #[derive(Clone, Default)]
 struct Fake(Arc<Mutex<Seen>>);
@@ -34,7 +37,30 @@ impl Platform for Fake {
         lock(&self.0).placed.push((name.into(), to));
         true
     }
-    fn close_window(&self, _: &str) {}
+    fn close_window(&self, name: &str) {
+        lock(&self.0).did.push(format!("close {name}"));
+    }
+    fn outputs(&self) -> (Vec<(String, Display)>, Option<String>) {
+        let s = lock(&self.0);
+        (s.outputs.clone(), Some(s.own.clone()))
+    }
+    fn cover(&self, why: Cover, on: &[Display]) {
+        let ids: Vec<_> = on.iter().map(|d| d.id.as_str()).collect();
+        lock(&self.0).did.push(format!("{why:?} {ids:?}"));
+    }
+    fn reload(&self, part: Part) {
+        lock(&self.0).did.push(format!("reload {part:?}"));
+    }
+    fn end_playback(&self) {
+        lock(&self.0).did.push("end playback".into());
+    }
+    fn picture(&self, window: &str, _: u32) -> Option<Picture> {
+        (window == "out:main").then(|| Picture {
+            width: 2,
+            height: 1,
+            rgba: vec![7; 8],
+        })
+    }
     fn pick_files(&self, _: &str, _: &[FileFilter], _: bool) -> Vec<PathBuf> {
         lock(&self.0).pick.clone()
     }
@@ -67,7 +93,7 @@ fn host(name: &str) -> (Arc<Host>, Fake, PathBuf) {
     )
     .unwrap();
     (
-        Host::new(d.clone(), None, vec![], Box::new(f.clone())),
+        Host::new(d.clone(), None, Tools::default(), Box::new(f.clone())),
         f,
         d,
     )
@@ -301,4 +327,189 @@ fn a_drop_waits_for_its_paths() {
 fn font_names() {
     let reg = "\r\nHKEY\r\n    Arial Bold (TrueType)    REG_SZ    a.ttf\r\n    Arial (TrueType)    REG_SZ    b.ttf\r\n    Cambria & Cambria Math (TrueType)    REG_SZ    c.ttc\r\n    8514oem    REG_SZ    x.fon\r\n";
     assert_eq!(font_families(reg), ["Arial", "Cambria", "Cambria Math"]);
+}
+
+fn with_outputs(f: &Fake) {
+    let mut s = lock(&f.0);
+    s.own = "C".into();
+    s.outputs = [
+        ("out:a", "A"),
+        ("out:b", "B"),
+        ("out:b2", "B"),
+        ("out:c", "C"),
+    ]
+    .map(|(n, d)| (n.to_string(), display(d, d == "A")))
+    .to_vec();
+}
+fn did(f: &Fake) -> Vec<String> {
+    std::mem::take(&mut lock(&f.0).did)
+}
+
+#[test]
+fn the_blackout_key_covers_outputs_but_never_the_operator() {
+    let (h, f, _) = host("blackout");
+    h.blackout_key();
+    assert_eq!(did(&f), ["Blackout []"], "no output: nothing to cover");
+    with_outputs(&f);
+    h.blackout_key();
+    assert_eq!(did(&f), ["Blackout [\"B\"]"]);
+    h.blackout_key();
+    assert_eq!(did(&f), ["Blackout []"]);
+}
+
+#[test]
+fn a_playback_crash_covers_then_closes_then_reloads() {
+    let (h, f, _) = host("crash");
+    with_outputs(&f);
+    h.lost(Part::Playback, "crashed");
+    assert_eq!(
+        did(&f),
+        [
+            "Crash [\"B\"]",
+            "close out:a",
+            "close out:b",
+            "close out:b2",
+            "close out:c",
+            "reload Playback"
+        ]
+    );
+    assert_eq!(
+        events(&h, Role::Ui),
+        [json!(["pb:health", [{ "level": "crashed", "reason": "crashed" }]])]
+    );
+    call(&h, "outputs:restored", json!([]));
+    call(&h, "outputs:restored", json!([]));
+    assert_eq!(did(&f), ["Crash []"], "lifted once");
+    // The operator screen alone: the show goes on.
+    h.lost(Part::Ui, "crashed");
+    assert_eq!(did(&f), ["reload Ui"]);
+    h.lost(Part::Playback, "crashed");
+    did(&f);
+    h.lost(Part::Playback, "crashed");
+    assert!(!did(&f).iter().any(|d| d.starts_with("reload")), "4th time");
+    h.blackout_key();
+    assert_eq!(did(&f)[0], "Crash []", "the key frees the outputs");
+}
+
+#[test]
+fn a_silent_playback_page_is_reported_and_restarted_only_if_asked() {
+    let (h, f, _) = host("frozen");
+    let later = |s| Instant::now() + Duration::from_secs(s);
+    h.look(later(100));
+    assert!(events(&h, Role::Ui).is_empty(), "not loaded yet");
+    call(&h, "page:ready", json!(["pb"]));
+    h.look(later(4));
+    h.look(later(500));
+    call(&h, "pb:beat", json!([]));
+    h.look(later(0));
+    let said: Vec<_> = events(&h, Role::Ui)
+        .iter()
+        .map(|e| e[1][0]["level"].clone())
+        .collect();
+    assert_eq!(said, ["frozen", "ok"]);
+    assert!(did(&f).is_empty());
+    h.change_prefs(|p| p["watchdog"]["restartSecs"] = json!(10));
+    h.look(later(11));
+    assert_eq!(did(&f), ["end playback"]);
+}
+
+#[test]
+fn the_preview_gets_a_small_picture() {
+    let (h, _, _) = host("picture");
+    assert_eq!(
+        call(&h, "output:source-id", json!(["out:main"])),
+        "out:main"
+    );
+    assert_eq!(call(&h, "output:source-id", json!(["out:x"])), Value::Null);
+    let r = h.handle(&Request {
+        method: "GET",
+        path: "/__picture",
+        query: "w=out%3Amain",
+        range: None,
+        body: b"",
+    });
+    assert_eq!(r.body, [2, 0, 0, 0, 1, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7]);
+}
+
+/// The pretend helper that `cargo test` builds beside this test.
+fn helper(d: &Path) -> Option<PathBuf> {
+    let exe = std::env::consts::EXE_SUFFIX;
+    let me = std::env::current_exe().unwrap();
+    let built = me
+        .parent()?
+        .parent()?
+        .join("examples")
+        .join(format!("pretend-vsthost{exe}"));
+    if !built.is_file() {
+        eprintln!("SKIPPED: build the example pretend-vsthost first");
+        return None;
+    }
+    let dir = d.join("vst");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(built, dir.join(format!("sp-vsthost{exe}"))).unwrap();
+    Some(dir)
+}
+
+#[test]
+fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
+    let d = temp("vst");
+    let Some(dir) = helper(&d) else { return };
+    let plugins = d.join("plugins");
+    fs::create_dir_all(plugins.join("sub/Half.vst3")).unwrap();
+    fs::create_dir_all(plugins.join("again")).unwrap();
+    fs::write(plugins.join("again/half.VST3"), "").unwrap();
+    fs::write(plugins.join("broken.vst3"), "").unwrap();
+    fs::write(
+        d.join("prefs.json"),
+        json!({ "osc": { "enabled": false } }).to_string(),
+    )
+    .unwrap();
+    let tools = Tools {
+        vst: vec![dir],
+        vst_plugins: vec![plugins],
+        ..Tools::default()
+    };
+    let h = Host::new(d.clone(), None, tools, Box::new(Fake::default()));
+
+    let r = call(&h, "vst:scan", json!([]));
+    assert_eq!((&r["files"], &r["failed"]), (&json!(3), &json!(1)), "{r}");
+    assert_eq!(r["plugins"].as_array().unwrap().len(), 1, "same one twice");
+    let s = call(&h, "vst:status", json!([]));
+    assert_eq!(
+        (&s["available"], &s["running"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(s["plugins"][0]["name"], "Half");
+
+    let ok = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
+    assert_eq!((&ok["ok"], &ok["num"]), (&json!(true), &json!(1)));
+    let port = call(&h, "vst:open-port", json!(["cue-1"]));
+    let sound = |n: usize| {
+        let body: Vec<u8> = (0..n * 512).flat_map(|_| 0.5f32.to_le_bytes()).collect();
+        h.handle(&Request {
+            method: "POST",
+            path: "/__vst",
+            query: &format!("port={port}"),
+            range: None,
+            body: &body,
+        })
+    };
+    // Late blocks may come with the next answer, but none is lost.
+    let mut back = sound(3).body;
+    while back.len() < 3 * 2048 {
+        back.extend(sound(0).body);
+    }
+    assert_eq!(back.len(), 3 * 2048);
+    assert!(back.chunks(4).all(|s| s == 0.25f32.to_le_bytes()));
+
+    let r = call(&h, "vst:cmd", json!([{ "cmd": "crash" }]));
+    assert_eq!(r["error"], "VST host exited");
+    assert_eq!(sound(1).status, 404, "the page falls back to dry sound");
+    let ev = json!(["vst:event", [{ "ev": "host-exit", "reason": "(exit code 3)" }]]);
+    std::thread::sleep(Duration::from_millis(200));
+    for role in [Role::Ui, Role::Playback] {
+        assert!(events(&h, role).contains(&ev));
+    }
+    let r = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
+    assert_eq!(r["ok"], true, "started again on next use");
 }

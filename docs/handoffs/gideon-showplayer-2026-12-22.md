@@ -33,3 +33,28 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - `crates/showplayer/src/media.rs` ports `lib/media.js`. FFmpeg stays a separate program, found at run time; nothing is bundled. Shipping it with the StageBay installer is an open decision (download size, and the GPL terms of builds with x264).
 - Dropped files: the page passes them to StageBay's own window, WebView2 gives their paths (`player.rs`), the page then repeats the drop for Flashback. New direct Windows dependencies `webview2-com` and `windows-core` were already in the tree.
 - Checks: 41 crate tests (with a real ProRes conversion), `player-browser.js` PASS (drop, thumbnail, FFmpeg waveform added), clippy clean for Linux and the Windows target. Windows NOT RUN.
+
+## Slice 3 (same day): what must work when a page does not
+- Slices 1 and 2 are merged (PR 183, PR 186).
+- `crates/showplayer/src/health.rs` (port of `lib/watchdog.js`), `src/host/safety.rs` (blackout key, crash handling, preview picture), `player/covers.rs` and `player/win.rs` in the Tauri crate. New dependency `tauri-plugin-global-shortcut`.
+- The playback page moved out of `host.html` to an address and process of its own.
+- The preview does not use the browser's window capture, because WebView2 would show a chooser. Windows copies the output's part of the screen, 480 pixels wide, about 12 times a second.
+- Checks: 47 crate tests; `player-browser.js` PASS, now with the preview, a 3 s hang of the operator screen (longest gap in playback timers 37 ms), the freeze warning, a playback crash and a screen crash; the real window on Linux with two displays: the key covers the second display and gives it back, and StageBay reloads itself after its web process is killed; clippy clean for Linux and the Windows target.
+- NOT RUN: Windows, macOS. To check there: separate processes for the two pages, covers above a full-screen output, crash detection, the preview's cost on a 4K output.
+- Next: slice 4, VST3.
+
+### Windows test of slice 1 (commit 125c654, throwaway profile)
+- VERIFIED: builds, the player shows, a 1080p MP4 plays at full speed on an output and keeps playing while StageBay is minimised, the meter moves, OSC `/panic` stops it, a show opens.
+- FAILED, fixed here: once, right after a show was opened, its output closed and the cue stopped. Opening a show closes the outputs and opens them again under the same names, and the late close could hit the new window. That order is now fixed and tested in Chromium; the Windows recheck is NOT RUN.
+- FAILED, fixed here: one Rust test expected `/` in a Windows path.
+- Sound outputs had no names until microphone access was given. Fixed here, recheck NOT RUN.
+- UNVERIFIED: the save question when closing on Windows. The show was saved, but no question was seen.
+- Flashback `2b48716` differs from our `db654a7` copy by one default (OSC status to this computer, port 53101). Taken over in `store.rs`.
+
+## Slice 4 (same day): VST3 plug-ins
+- `crates/showplayer/src/vst.rs` ports `lib/vsthost.js`. The helper `sp-vsthost.exe` is found like FFmpeg; its C++ source is not in the Flashback repository, only described in its README.
+- `Host::new` now takes `Tools` (folders for FFmpeg, the VST helper and plug-ins).
+- `examples/pretend-vsthost.rs` stands in for the helper in tests: it halves the sound and can crash.
+- Checks: 53 crate tests; `player-browser.js` PASS with a plug-in on a playing cue (level halved, no break in 3 s) and dry sound after the helper crashed.
+- NOT RUN: the real helper, real plug-ins, plug-in windows, sound breaks on Windows.
+- Next, decided by Mubeen on 2026-12-22 (repo audit, question 6): Flashback's light cues use StageBay's lighting patch and DMX sender (`showctl`) instead of `patch.js` and `lib/dmx.js`, with existing shows still working.

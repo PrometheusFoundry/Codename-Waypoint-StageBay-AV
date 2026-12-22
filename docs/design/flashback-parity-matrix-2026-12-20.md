@@ -2,19 +2,19 @@
 
 Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside StageBay. Source: `flashback-player` @ `db654a7` (v1.3.0). The older table (bridge plan, ADR-0009) is in git history.
 
-- **VERIFIED**: seen working inside StageBay's player on Linux. (C) = Chromium test, (W) = the real StageBay window, (T) = Rust test.
+- **VERIFIED**: seen working inside StageBay's player on Linux. (C) = Chromium test, (W) = the real StageBay window, (T) = Rust test, (P) = the first slice on Mubeen's Windows PC.
 - **IN, NOT RUN**: Flashback's code for it is in and everything it needs from the host is built, but nobody has tried it inside StageBay.
 - **MISSING**: the host part is not built. The screen shows, and the function says it is not available.
 
-**Nothing here has run on Windows or macOS yet.**
+**Only rows marked (P) have run on Windows, with the first slice. Nothing has run on macOS.**
 
 | # | Flashback feature | Status in StageBay | Next |
 |---|---|---|---|
 | 1 | Operator screen: menus, toolbar, cue table, inspector, scrub, active cues, Edit and Show pages | VERIFIED (C, W) for the Edit page; Show page IN, NOT RUN | |
 | 2 | GO, Space, Panic, standby moving on | VERIFIED (C, W) | |
 | 3 | Pause all, stop all, reset cues, video black | IN, NOT RUN | |
-| 4 | Video cue on an output window | VERIFIED (C) with WebM; H.264, HEVC, ProRes NOT RUN | Windows |
-| 5 | Audio cue and level meter | Level VERIFIED (C); real speakers NOT RUN | Windows |
+| 4 | Video cue on an output window | VERIFIED (C) with WebM, (P) with a 1080p MP4, also while StageBay is minimised; HEVC, ProRes NOT RUN | |
+| 5 | Audio cue and level meter | Level VERIFIED (C, P); nobody has listened to the speakers yet | Windows |
 | 6 | Text cue on an output | VERIFIED (W) | |
 | 7 | Image and timer cues | IN, NOT RUN | |
 | 8 | Layers, fit, blend, corner pin, crop, video effects | IN, NOT RUN | |
@@ -22,13 +22,13 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 10 | Pre/post wait, auto-continue, auto-follow | IN, NOT RUN | |
 | 11 | Trim, loops, slices, gain automation, waveform (browser decoder) | IN, NOT RUN | |
 | 12 | Audio effects (denoise, EQ, compressor, de-esser) | IN, NOT RUN | |
-| 13 | Audio device choice per output | IN, NOT RUN; WebView2 may ask once for microphone access before it names devices | Windows |
+| 13 | Audio device choice per output | Same list on both pages VERIFIED (C). WebView2 names outputs only after microphone access, so the player opens the microphone for an instant at start. Playing on a chosen output NOT RUN. A device chosen in a show made with the installed Flashback has to be chosen again | Windows |
 | 14 | Carts, hotkeys, pop-out cart window | IN, NOT RUN | |
 | 15 | Wall-clock and hotkey triggers | IN, NOT RUN | |
 | 16 | MIDI in and out, MSC, MIDI file, MTC out | IN, NOT RUN | Windows |
 | 17 | Light cue, patch, dashboard, Art-Net, sACN | Packets and limits VERIFIED (T); real lamps NOT RUN | |
 | 18 | Network cue (OSC, text, hex; UDP, TCP) | Sending VERIFIED (T) | |
-| 19 | OSC in (UDP, TCP), allow list, replies, Companion feedback | UDP `/panic` VERIFIED (C); UDP, TCP and allow list VERIFIED (T); Companion NOT RUN | |
+| 19 | OSC in (UDP, TCP), allow list, replies, Companion feedback | UDP `/panic` VERIFIED (C, P); UDP, TCP and allow list VERIFIED (T); Companion NOT RUN | |
 | 20 | Script cue | IN, NOT RUN; off by default, as in Flashback | |
 | 21 | Outputs: several windows, full screen on a chosen display, test patterns, identify | Window placement VERIFIED (W); full screen and a second display NOT RUN. Shows made in Flashback name displays differently: choose the display again in Settings | Windows |
 | 22 | Unplugged display: hide, then restore | Rule VERIFIED (T); real unplugging NOT RUN | Windows |
@@ -42,9 +42,9 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 30 | Keep the screens awake | Windows call compiles; NOT RUN | Windows |
 | 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware encoder check | Probe, ProRes to H.264, thumbnail and waveform VERIFIED (T, C); hardware encoders and the Media Tools screen NOT RUN. FFmpeg itself is not in the installer: StageBay uses a `ffmpeg` folder beside it, the installed Flashback's copy, then PATH | Windows |
 | 32 | Dropping files from Explorer on the list or a cart | Page side VERIFIED (C); finding the path through WebView2 compiles, NOT RUN. macOS MISSING | Windows |
-| 33 | VST3 plug-ins and their windows | MISSING | PR 3 |
-| 34 | Output preview on the operator screen | MISSING | PR 4 |
-| 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze watchdog, performance readout | MISSING | PR 4 |
+| 33 | VST3 plug-ins and their windows | Finding, loading, sound through the chain and a helper crash VERIFIED (T, C) with a pretend helper. Flashback's real `sp-vsthost.exe` and real plug-ins NOT RUN. The helper is not in StageBay's installer: a `vst` folder beside StageBay, then the installed Flashback's copy. macOS MISSING, as in Flashback | Windows |
+| 34 | Output preview on the operator screen | Page side VERIFIED (C) with a pretend picture. The real picture is taken by Windows code that compiles, NOT RUN. macOS MISSING | Windows |
+| 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze warning, playback apart from the operator screen | VERIFIED: key and covers on a second display (W), a page crash and reload (W), freeze warning, playback crash and screen crash (C, T). Windows has its own code for covers and crash detection: compiles, NOT RUN. Restart of a frozen player (off by default) is Windows only, NOT RUN. The performance readout (`app:metrics`) answers empty: no Flashback screen uses it | Windows |
 | 36 | English and French | Flashback itself is English only | Later |
 
 A row moves to VERIFIED only with a test or a recorded manual check.

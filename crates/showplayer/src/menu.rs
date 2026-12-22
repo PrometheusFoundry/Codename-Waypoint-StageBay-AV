@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 pub enum Action {
     /// A command for the page: name and argument.
     Page(&'static str, Option<String>),
+    /// Open the sync test show; `true` asks for the clip again.
+    SyncTest(bool),
     AutosaveEnabled(bool),
     AutosaveMinutes(u64),
     ExportSettings,
@@ -135,6 +137,8 @@ pub fn build(prefs: &Value) -> (Value, Vec<Action>) {
         sep(),
         b.page("Save Version…", "", "ver-save"),
         b.page("Versions (restore an earlier save)…", "", "ver-list"),
+        b.item("Open Sync Test Clip", "", Action::SyncTest(false)),
+        b.item("Choose Sync Test Clip…", "", Action::SyncTest(true)),
         b.page("Pre-show Check…", "Ctrl+Shift+P", "preshow"),
         b.page("Lighting Patch…", "", "light-patch"),
         b.page("Lighting Dashboard…", "Ctrl+Shift+L", "light-dash"),

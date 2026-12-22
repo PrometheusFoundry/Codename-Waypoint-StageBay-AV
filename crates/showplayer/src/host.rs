@@ -7,7 +7,8 @@ use crate::net::{self, Dmx, Limiter};
 use crate::osc;
 use crate::platform::{FileFilter, Placement, Platform, displays_json};
 use crate::store::{self, Log, now_ms};
-use crate::{shows, web};
+use crate::vst::Vst;
+use crate::{shows, synctest, web};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
@@ -16,6 +17,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
+
+mod safety;
 
 pub struct Request<'a> {
     pub method: &'a str,
@@ -124,9 +127,14 @@ pub struct Host {
     /// well: it is set aside, never overwritten.
     recovery_owned: Mutex<bool>,
     media: Media,
+    vst: Arc<Vst>,
+    vst_plugins: Vec<PathBuf>,
     drops: (Mutex<Drops>, Condvar),
     fonts: Mutex<Option<Value>>,
     closing: Mutex<Closing>,
+    safety: safety::Safety,
+    /// Sound devices, as the playback page sees them.
+    devices: Mutex<Value>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -182,19 +190,35 @@ fn or_error(r: Result<Value, String>) -> Value {
     r.unwrap_or_else(|e| json!({ "error": e }))
 }
 
+/// Only the texts of a list.
+fn strings(v: &Value) -> Value {
+    let l = v.as_array().into_iter().flatten();
+    l.filter(|t| t.is_string()).cloned().collect()
+}
+
 fn done(r: Result<(), String>) -> Value {
     or_error(r.map(|()| json!({ "ok": true })))
 }
 
+/// Where Flashback's helper programs may be, best first.
+#[derive(Default)]
+pub struct Tools {
+    /// Folders with ffmpeg and ffprobe; `PATH` comes last.
+    pub ffmpeg: Vec<PathBuf>,
+    /// Folders with `sp-vsthost`.
+    pub vst: Vec<PathBuf>,
+    /// Where this computer keeps its VST3 plug-ins, and Flashback's test one.
+    pub vst_plugins: Vec<PathBuf>,
+}
+
 impl Host {
-    /// `ffmpeg`: folders that may hold ffmpeg and ffprobe, best first; `PATH`
-    /// comes last. `dir` is the player's own data folder. `standalone` is the settings
+    /// `dir` is the player's own data folder. `standalone` is the settings
     /// file of a Flashback Player installed beside StageBay, read once on the
     /// first start.
     pub fn new(
         dir: PathBuf,
         standalone: Option<&Path>,
-        ffmpeg: Vec<PathBuf>,
+        tools: Tools,
         platform: Box<dyn Platform>,
     ) -> Arc<Self> {
         let log = Arc::new(Log::open(dir.join("logs")));
@@ -215,7 +239,7 @@ impl Host {
         ));
         let mut cid = [0u8; 16];
         cid.copy_from_slice(&seed.as_bytes()[..16]);
-        Arc::new_cyclic(|me| Self {
+        let host = Arc::new_cyclic(|me| Self {
             me: me.clone(),
             dir,
             platform,
@@ -227,11 +251,24 @@ impl Host {
             dmx: Mutex::new((Dmx::new(cid), Limiter::new(1200))),
             net_limit: Mutex::new(Limiter::new(200)),
             recovery_owned: Mutex::new(false),
-            media: Media::new(ffmpeg),
+            media: Media::new(tools.ffmpeg),
+            vst: Vst::new(tools.vst, {
+                let me = me.clone();
+                Box::new(move |v| {
+                    if let Some(h) = me.upgrade() {
+                        h.vst_said(v);
+                    }
+                })
+            }),
+            vst_plugins: tools.vst_plugins,
             drops: Default::default(),
             fonts: Mutex::default(),
             closing: Mutex::default(),
-        })
+            safety: Default::default(),
+            devices: Mutex::default(),
+        });
+        Self::keep_looking(&host);
+        host
     }
 
     pub fn handle(&self, r: &Request) -> Reply {
@@ -264,6 +301,17 @@ impl Host {
                     .unwrap_or(-1);
                 Reply::json(200, &self.events.poll(role, after, POLL))
             }
+            "__vst" => {
+                let id = query(r.query, "port").and_then(|p| p.parse().ok());
+                match id.and_then(|id| self.vst.exchange(id, r.body)) {
+                    Some(b) => Reply::new(200, "application/octet-stream", b),
+                    None => Reply::missing(),
+                }
+            }
+            "__picture" => match self.picture(&percent_decode(query(r.query, "w").unwrap_or(""))) {
+                Some(b) => Reply::new(200, "application/octet-stream", b),
+                None => Reply::missing(),
+            },
             "__media" => self.media(&percent_decode(query(r.query, "p").unwrap_or("")), r.range),
             _ => match web::page(path) {
                 Some(p) => {
@@ -380,9 +428,34 @@ impl Host {
     pub fn shut_down(&self) {
         lock(&self.osc).server = None;
         self.media.stop_all();
+        self.vst.stop();
         self.platform.keep_awake(false);
         self.log
             .write("INFO", "==== Flashback in StageBay stop ====");
+    }
+
+    /// Both pages follow the helper: one shows it, the other plays through it.
+    fn vst_said(&self, v: Value) {
+        if v["ev"] == "host-exit" {
+            self.log
+                .write("WARN", &format!("VST host ended {}", str_of(&v["reason"])));
+        }
+        for r in [Role::Ui, Role::Playback] {
+            self.events.send(r, "vst:event", json!([v]));
+        }
+    }
+
+    fn vst_folders(&self) -> Vec<String> {
+        let own = self.vst_plugins.iter().map(|p| p.to_string_lossy().into());
+        let p = lock(&self.prefs);
+        let more = p["vstFolders"].as_array().into_iter().flatten();
+        let mut l: Vec<String> = Vec::new();
+        for f in own.chain(more.filter_map(|f| f.as_str().map(String::from))) {
+            if !l.contains(&f) {
+                l.push(f);
+            }
+        }
+        l
     }
 
     // ---------- settings ----------
@@ -870,9 +943,67 @@ impl Host {
             .clone()
     }
 
+    /// Show > Open Sync Test Clip: check the operator's clip with FFprobe, write
+    /// a one-cue show that points at it, and have the page open that show. The
+    /// clip's path is remembered; the clip is neither copied nor shipped.
+    fn sync_test(&self, choose: bool) {
+        let title = "Sync test clip";
+        let saved = lock(&self.prefs)["syncTest"]["file"]
+            .as_str()
+            .map(PathBuf::from)
+            .filter(|p| p.is_file());
+        let clip = match saved.filter(|_| !choose) {
+            Some(p) => p,
+            None => match self
+                .platform
+                .pick_files("Choose the sync test clip", MEDIA, false)
+                .pop()
+            {
+                Some(p) => p,
+                None => return,
+            },
+        };
+        let fail = |text: &str| {
+            self.log.write("ERROR", &format!("Sync test: {text}"));
+            self.platform.message(title, text, true);
+        };
+        let info = self.media.probe(&clip.to_string_lossy());
+        if info["ok"] != true {
+            return fail(
+                info["error"]
+                    .as_str()
+                    .unwrap_or("The clip could not be read."),
+            );
+        }
+        let findings = synctest::check(&info);
+        let report = synctest::report_text(&findings);
+        self.log
+            .write("INFO", &format!("Sync test {}:\n{report}", clip.display()));
+        if !synctest::passes(&findings) {
+            return fail(&format!("{}\n\n{report}", clip.display()));
+        }
+        let file = self.dir.join("sync-test").join("Sync test.showplayer");
+        if let Err(e) = fs::create_dir_all(file.parent().unwrap_or(&self.dir))
+            .map_err(|e| e.to_string())
+            .and_then(|_| shows::save(&file, synctest::show(&clip, &info)))
+        {
+            return fail(&e);
+        }
+        self.change_prefs(|p| p["syncTest"] = json!({ "file": clip.to_string_lossy() }));
+        if findings.iter().any(|x| x.level == "warn") {
+            self.platform.message(title, &report, false);
+        }
+        self.events.send(
+            Role::Ui,
+            "menu",
+            json!(["open-path", file.to_string_lossy()]),
+        );
+    }
+
     fn run(&self, a: Action) {
         match a {
             Action::Page(cmd, arg) => self.events.send(Role::Ui, "menu", json!([cmd, arg])),
+            Action::SyncTest(choose) => self.sync_test(choose),
             Action::AutosaveEnabled(on) => self.set_autosave("enabled", json!(on)),
             Action::AutosaveMinutes(m) => self.set_autosave("minutes", json!(m)),
             Action::ExportSettings => self.export_settings(),
@@ -919,7 +1050,10 @@ impl Host {
                 json!(out)
             }
             "page:ready" => {
+                self.log
+                    .write("INFO", &format!("Page ready: {}", str_of(&a)));
                 if a == "ui" {
+                    self.covers_go_soon();
                     let (started, status) = {
                         let s = lock(&self.osc);
                         (s.started, s.status.clone())
@@ -929,6 +1063,8 @@ impl Host {
                     } else {
                         self.start_osc();
                     }
+                } else {
+                    self.playback_ready();
                 }
                 Value::Null
             }
@@ -940,6 +1076,9 @@ impl Host {
                 if ok {
                     self.log.write("INFO", &format!("Window opened: {name}"));
                     self.platform.expect_window(&name);
+                    if name.starts_with("out:") {
+                        self.covers_go_soon();
+                    }
                 }
                 json!(ok)
             }
@@ -1076,7 +1215,30 @@ impl Host {
                     .into()
             }
             "drop:paths" => self.wait_for_drop(str_of(&a)),
-            "output:source-id" => Value::Null,
+            // The preview: a picture now means there will be more.
+            "output:source-id" => match self.platform.picture(str_of(&a), 16) {
+                Some(_) => a.clone(),
+                None => Value::Null,
+            },
+            "outputs:restored" => {
+                self.outputs_restored();
+                Value::Null
+            }
+            "devices:put" => {
+                let changed = std::mem::replace(&mut *lock(&self.devices), a.clone()) != a;
+                if changed {
+                    self.events.send(Role::Ui, "devices:changed", json!([]));
+                }
+                Value::Null
+            }
+            "devices:get" => match &*lock(&self.devices) {
+                l @ Value::Array(_) => l.clone(),
+                _ => json!([]),
+            },
+            "pb:beat" => {
+                self.beat();
+                Value::Null
+            }
             // Settings
             "prefs:get" => lock(&self.prefs).clone(),
             "prefs:set-osc" => {
@@ -1190,13 +1352,45 @@ impl Host {
                 self.platform.close_confirmed();
                 Value::Null
             }
-            // VST3 needs Flashback's own helper program: a later step.
+            // VST3
             "vst:status" => {
-                json!({ "available": false, "running": false, "plugins": [], "folders": [], "userFolders": [], "favorites": [], "reason": "VST3 plug-ins do not run inside StageBay yet" })
+                let mut v = self.vst.status();
+                let p = lock(&self.prefs);
+                v["plugins"] = p["vstPlugins"].as_array().cloned().into();
+                v["userFolders"] = p["vstFolders"].as_array().cloned().into();
+                v["favorites"] = p["vstFavorites"].as_array().cloned().into();
+                drop(p);
+                v["folders"] = json!(self.vst_folders());
+                v
             }
-            "vst:scan" => json!({ "plugins": [], "failed": 0 }),
-            "vst:cmd" => json!({ "error": "VST3 plug-ins do not run inside StageBay yet" }),
-            "vst:set-folders" | "vst:set-favorites" => a,
+            "vst:scan" => {
+                let folders: Vec<_> = self.vst_folders().iter().map(PathBuf::from).collect();
+                let r = self.vst.scan(&self.media, &folders);
+                self.change_prefs(|p| p["vstPlugins"] = r["plugins"].clone());
+                r
+            }
+            "vst:cmd" => self.vst.cmd(a, Duration::from_secs(30)),
+            "vst:open-port" => match self.vst.open_port(str_of(&a)) {
+                Ok(id) => json!(id),
+                Err(e) => {
+                    self.log.write("ERROR", &format!("VST host: {e}"));
+                    Value::Null
+                }
+            },
+            "vst:close-port" => {
+                self.vst
+                    .close_port(a.as_u64().and_then(|n| n.try_into().ok()).unwrap_or(0));
+                Value::Null
+            }
+            "vst:set-folders" => {
+                self.change_prefs(|p| p["vstFolders"] = strings(&a));
+                json!(self.vst_folders())
+            }
+            "vst:set-favorites" => {
+                let l = strings(&a);
+                self.change_prefs(|p| p["vstFavorites"] = l.clone());
+                l
+            }
             _ => return Err(format!("unknown call {op}")),
         })
     }

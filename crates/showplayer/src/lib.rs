@@ -7,6 +7,7 @@
 //! behind a private address and the tests can put it behind a local socket.
 
 mod events;
+mod health;
 mod host;
 mod media;
 mod menu;
@@ -15,9 +16,11 @@ mod osc;
 pub mod platform;
 mod shows;
 mod store;
+mod synctest;
+mod vst;
 mod web;
 
-pub use host::{Host, Reply, Request};
+pub use host::{Host, Reply, Request, Tools};
 pub use platform::Platform;
 
 #[cfg(test)]
