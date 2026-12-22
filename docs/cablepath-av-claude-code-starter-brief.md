@@ -1,8 +1,8 @@
-# StageBay — Claude Code Starter Brief
+# StageBay — Project Starter Brief
 
 ## How to use this brief
 
-Give this file to Claude Code as the project brief. Also give it the detailed implementation plan at `av-cable-calculator-implementation-plan.md`. If the plan is outside the project folder, copy both documents into the new repository under `docs/` before starting. Ask Claude Code to begin with the **First prompt** at the end of this document.
+Use this file as the project brief. Also give it the detailed implementation plan at `av-cable-calculator-implementation-plan.md`. If the plan is outside the project folder, copy both documents into the new repository under `docs/` before starting. Ask Claude Code to begin with the **First prompt** at the end of this document.
 
 ## Project identity
 
@@ -20,7 +20,7 @@ Give this file to Claude Code as the project brief. Also give it the detailed im
 5. The first release produces both a drawing-based takeoff with measured routes and a cable list.
 6. A person can edit and review the generated takeoff before approval/export.
 7. Export formats: CSV, XLSX, PDF.
-8. The finished application runs locally/offline. It must not require Claude Code, hosted AI, paid APIs, a cloud account, or an internet connection at runtime.
+8. The finished application runs locally/offline. It must not require a development assistant, hosted AI, paid APIs, a cloud account, or an internet connection at runtime.
 9. Lengths must be deterministic and traceable. Never invent or silently estimate a cable length. An incomplete route remains unresolved and must be shown as such.
 10. Historical cable lists can be used to compare results and propose explicit rules for human review. They must not silently train an opaque model or fill missing route evidence.
 
@@ -65,7 +65,7 @@ Start by inspecting the repository and available sample files. Do not assume the
 3. `docs/decisions/ADR-0001-cad-ingestion.md` — direct DWG vs DXF conversion/manual fallback, license implications, and recommendation.
 4. `docs/decisions/ADR-0002-desktop-stack.md` — target OS and desktop stack recommendation, or a list of unresolved questions.
 5. A small **offline prototype/spike** that proves the chosen path can read a representative drawing locally and report units/geometry with evidence. Keep it isolated; do not build the whole application in the spike.
-6. `docs/handoffs/claude-code-orchestrator-YYYY-MM-DD.md` with findings, decisions, checks, risks, and the exact next action.
+6. `docs/handoffs/orchestrator-YYYY-MM-DD.md` with findings, decisions, checks, risks, and the exact next action.
 
 If there are no sample files, report that limitation and use synthetic test material. Do not claim that DWG/PDF parsing works against real files until demonstrated.
 
@@ -86,7 +86,7 @@ Suggested initial source tree:
 ```text
 CablePath-AV/
 ├─ README.md
-├─ CLAUDE.md
+├─ AGENTS.md
 ├─ LICENSES.md
 ├─ docs/
 │  ├─ product-requirements.md
@@ -172,11 +172,11 @@ Required handoff fields:
 - Integration notes for parent/orchestrator:
 ```
 
-## First prompt for Claude Code
+## First implementation prompt
 
 ```text
 We are starting StageBay, a local-first AV cable route takeoff application.
-Read the supplied StageBay Claude Code Starter Brief and the companion
+Read the supplied StageBay Project Starter Brief and the companion
 implementation plan in full before acting. Treat their product requirements as
 the source of truth. Begin with the First milestone: discover before building.
 
