@@ -77,16 +77,19 @@ const MEDIA: &[FileFilter] = &[
         extensions: &["*"],
     },
 ];
+/// A show's file extension. Inside it is Flashback's own format, so a show
+/// goes back and forth by renaming it.
+pub(crate) const SHOW: &str = "stagebay-media";
 const SHOWS: &[FileFilter] = &[FileFilter {
-    name: "Flashback Player show",
-    extensions: &["showplayer", "json"],
+    name: "StageBay Media show, Flashback show",
+    extensions: &[SHOW, "showplayer", "json"],
 }];
 const SHOW_OUT: FileFilter = FileFilter {
-    name: "Flashback Player show",
-    extensions: &["showplayer"],
+    name: "StageBay Media show",
+    extensions: &[SHOW],
 };
 const SETTINGS_FILE: &[FileFilter] = &[FileFilter {
-    name: "Flashback Player settings",
+    name: "StageBay Media settings",
     extensions: &["json"],
 }];
 const TEXT: FileFilter = FileFilter {
@@ -137,6 +140,8 @@ pub struct Host {
     fonts: Mutex<Option<Value>>,
     closing: Mutex<Closing>,
     safety: safety::Safety,
+    /// The operator page is up, and a show to open once it is.
+    asked: Mutex<(bool, Option<String>)>,
     /// Sound devices, as the playback page sees them.
     devices: Mutex<Value>,
 }
@@ -184,6 +189,16 @@ fn byte_range(h: &str, size: u64) -> Option<(u64, u64)> {
         (a, b) => (a.parse().ok()?, b.parse::<u64>().ok()?.min(last)),
     };
     (from <= to && from < size).then_some((from, to))
+}
+
+/// By its name only.
+pub fn is_show(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        SHOWS[0]
+            .extensions
+            .iter()
+            .any(|s| s.eq_ignore_ascii_case(e))
+    })
 }
 
 fn str_of(v: &Value) -> &str {
@@ -264,6 +279,7 @@ impl Host {
             fonts: Mutex::default(),
             closing: Mutex::default(),
             safety: Default::default(),
+            asked: Mutex::default(),
             devices: Mutex::default(),
         });
         Self::keep_looking(&host);
@@ -499,7 +515,7 @@ impl Host {
     fn export_settings(&self) {
         let Some(path) = self.platform.save_file(
             "Export settings",
-            "flashback-settings.json",
+            "stagebay-media-settings.json",
             &SETTINGS_FILE[0],
         ) else {
             return;
@@ -769,6 +785,17 @@ impl Host {
         store::write_atomic(&p, rec.to_string().as_bytes()).map_err(|e| e.to_string())
     }
 
+    /// A show opened from outside: a double-click in the file manager.
+    pub fn open_show(&self, file: &Path) {
+        let file = file.to_string_lossy().into_owned();
+        let mut asked = lock(&self.asked);
+        if asked.0 {
+            self.events.send(Role::Ui, "show:asked", json!([file]));
+        } else {
+            asked.1 = Some(file);
+        }
+    }
+
     fn show_open(&self, file: Option<&str>) -> Value {
         let path = match file.filter(|f| !f.is_empty()) {
             Some(f) => PathBuf::from(f),
@@ -798,15 +825,23 @@ impl Host {
         let file = o["file"].as_str().filter(|f| !f.is_empty());
         let path = match file {
             Some(f) if o["saveAs"] != true => PathBuf::from(f),
-            _ => match self.platform.save_file(
-                "Save show",
-                file.unwrap_or("Untitled.showplayer"),
-                &SHOW_OUT,
-            ) {
-                Some(p) if p.extension().is_none() => p.with_extension("showplayer"),
-                Some(p) => p,
-                None => return Ok(Value::Null),
-            },
+            _ => {
+                // "Save as" turns an old Flashback show into one of ours.
+                let old = Path::new(file.unwrap_or("Untitled")).with_extension(SHOW);
+                let to = self
+                    .platform
+                    .save_file("Save show", &old.to_string_lossy(), &SHOW_OUT);
+                match to {
+                    Some(p) if is_show(&p) => p,
+                    Some(p) => {
+                        let mut name = p.into_os_string();
+                        name.push(".");
+                        name.push(SHOW);
+                        name.into()
+                    }
+                    None => return Ok(Value::Null),
+                }
+            }
         };
         shows::save(&path, o["data"].clone())?;
         let name = path.to_string_lossy().into_owned();
@@ -1053,6 +1088,12 @@ impl Host {
                     .write("INFO", &format!("Page ready: {}", str_of(&a)));
                 if a == "ui" {
                     self.covers_go_soon();
+                    let mut asked = lock(&self.asked);
+                    asked.0 = true;
+                    if let Some(file) = asked.1.take() {
+                        self.events.send(Role::Ui, "show:asked", json!([file]));
+                    }
+                    drop(asked);
                     let (started, status) = {
                         let s = lock(&self.osc);
                         (s.started, s.status.clone())

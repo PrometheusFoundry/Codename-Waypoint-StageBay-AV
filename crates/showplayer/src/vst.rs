@@ -127,7 +127,7 @@ impl Vst {
             "reason": if found { "" } else if cfg!(target_os = "macos") {
                 "VST3 hosting is not available on macOS yet"
             } else {
-                "sp-vsthost was not found. Install Flashback Player, or put sp-vsthost.exe in a folder named vst beside StageBay."
+                "sp-vsthost was not found. Put sp-vsthost.exe in a folder named vst beside StageBay."
             },
         })
     }

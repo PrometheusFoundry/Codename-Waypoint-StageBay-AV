@@ -1924,8 +1924,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Network output off: levels are only displayed.",
     ),
     (
-        "Piloter Flashback (OSC, port 53100)",
-        "Drive Flashback (OSC, port 53100)",
+        "Piloter le serveur m\u{e9}dia (OSC, port 53100)",
+        "Drive the media server (OSC, port 53100)",
     ),
     (
         "Envoyer sur le r\u{e9}seau local (Art-Net / sACN)",
@@ -2076,8 +2076,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Retirer le d\u{e9}partement", "Clear the department"),
     ("Sans d\u{e9}partement", "No department"),
     (
-        "Le lecteur Flashback fonctionne dans l'application StageBay, pas dans la d\u{e9}mo du navigateur.",
-        "The Flashback player runs in the StageBay app, not in the browser demo.",
+        "Le serveur m\u{e9}dia fonctionne dans l'application StageBay, pas dans la d\u{e9}mo du navigateur.",
+        "The media server runs in the StageBay app, not in the browser demo.",
     ),
     ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
     ("Jeu de dessins (PDF)", "Drawing set (PDF)"),

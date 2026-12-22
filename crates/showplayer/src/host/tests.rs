@@ -71,7 +71,9 @@ impl Platform for Fake {
     fn pick_folder(&self, _: &str) -> Option<PathBuf> {
         None
     }
-    fn save_file(&self, _: &str, _: &str, _: &FileFilter) -> Option<PathBuf> {
+    fn save_file(&self, _: &str, name: &str, _: &FileFilter) -> Option<PathBuf> {
+        let name = Path::new(name).file_name()?.to_string_lossy().into_owned();
+        lock(&self.0).did.push(format!("save as {name}"));
         lock(&self.0).pick.first().cloned()
     }
     fn confirm(&self, _: &str, _: &str, _: &[String]) -> usize {
@@ -228,7 +230,7 @@ fn shows_save_open_and_become_recent() {
         "show:save",
         json!([{ "file": null, "data": { "name": "T", "cues": [] } }]),
     );
-    assert!(file.as_str().unwrap().ends_with("tour.showplayer"));
+    assert!(file.as_str().unwrap().ends_with("tour.stagebay-media"));
     assert_eq!(call(&h, "show:open", json!([file]))["data"]["name"], "T");
     assert_eq!(call(&h, "prefs:get", json!([]))["recent"], json!([file]));
     assert_eq!(
@@ -582,4 +584,49 @@ fn light_cues_and_the_cues_page_leave_as_one_source() {
     assert_eq!(&b[1][126..n[1]], [200, 90]);
     assert_eq!(b[0][22..38], b[1][22..38]);
     assert_eq!((b[0][111], b[1][111]), (1, 2));
+}
+
+#[test]
+fn a_flashback_show_opens_and_save_as_makes_it_ours() {
+    let (h, f, d) = host("old-show");
+    let old = d.join("Gala.v2.showplayer");
+    fs::write(&old, "{\"name\":\"G\",\"cues\":[]}").unwrap();
+    let data = call(&h, "show:open", json!([old]))["data"].clone();
+    // A plain save stays in the old file, so Flashback can still open it.
+    let save = |to_new: bool| json!([{ "file": old, "saveAs": to_new, "data": data }]);
+    assert_eq!(call(&h, "show:save", save(false)), json!(old));
+    lock(&f.0).pick = vec![d.join("Gala.v3")];
+    let new = call(&h, "show:save", save(true));
+    assert_eq!(new, json!(d.join("Gala.v3.stagebay-media")));
+    assert!(
+        lock(&f.0)
+            .did
+            .contains(&"save as Gala.v2.stagebay-media".into())
+    );
+    assert!(is_show(&old) && is_show(Path::new("A.STAGEBAY-MEDIA")) && !is_show(&d));
+}
+
+#[test]
+fn a_double_clicked_show_waits_for_the_page() {
+    let (h, _f, _d) = host("asked");
+    let heard = |after| {
+        let v = h.events.poll(Role::Ui, after, Duration::ZERO);
+        let files = v["events"].as_array().unwrap().iter();
+        let of = |e: &&Value| e[0] == "show:asked";
+        (
+            v["seq"].as_i64().unwrap(),
+            files
+                .filter(of)
+                .map(|e| e[1][0].clone())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let (at, _) = heard(-1);
+    h.open_show(Path::new("a"));
+    assert!(heard(at).1.is_empty());
+    call(&h, "page:ready", json!(["ui"]));
+    let (at, got) = heard(at);
+    assert_eq!(got, ["a"]);
+    h.open_show(Path::new("b"));
+    assert_eq!(heard(at).1, ["b"]);
 }
