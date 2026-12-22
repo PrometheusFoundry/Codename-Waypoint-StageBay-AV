@@ -16,9 +16,9 @@ Local concept: [reference-nexcue-show-control.svg](../examples/reference-nexcue-
 
 ### SpaceCrafter Studio — spatial branding, wayfinding and LED walls
 
-![SpaceCrafter Studio wayfinding plan](https://www.spacecrafter.studio/_next/image?q=75&url=%2Fmedia%2Fblueprints%2Fwayfinding-map.webp&w=1920)
+![SpaceCrafter Studio wayfinding installation at International Tech Park Bangalore](https://www.spacecrafter.studio/media/projects/international-tech-park-wayfinding-b661.webp)
 
-Source: [SpaceCrafter Studio](https://www.spacecrafter.studio/) · [Original wayfinding plan image](https://www.spacecrafter.studio/_next/image?q=75&url=%2Fmedia%2Fblueprints%2Fwayfinding-map.webp&w=1920)
+Source: [SpaceCrafter Studio](https://www.spacecrafter.studio/) · [Original wayfinding project image](https://www.spacecrafter.studio/media/projects/international-tech-park-wayfinding-b661.webp)
 
 **StageBay application:** Venue drawing overlays, sign/LED placement, spatial coordination, decision-point mapping, install sequencing, and field verification.
 
@@ -26,9 +26,9 @@ Local concept: [reference-spacecrafter-spatial-plan.svg](../examples/reference-s
 
 ### Meyer Sound — audio system design and processing
 
-![Meyer Sound software interface](https://cdn.sanity.io/images/vg77iem6/production/9dcdc58af8c12dabb7dadba5a0e304a1de736a95-1500x1125.jpg?fm=jpg&w=1536)
+![Meyer Sound Spacemap Go interface](https://www.imlight.ru/images/KATALOG/ZVUK/MEYER_SOUND/Sistemnue_Reshenia/spacemap-go/spacemapgo2.jpg)
 
-Source: [Meyer Sound Software](https://software.meyersound.com/) · [Original software image](https://cdn.sanity.io/images/vg77iem6/production/9dcdc58af8c12dabb7dadba5a0e304a1de736a95-1500x1125.jpg?fm=jpg&w=1536)
+Source: [Meyer Sound Software](https://software.meyersound.com/) · [Spacemap Go interface image](https://www.imlight.ru/images/KATALOG/ZVUK/MEYER_SOUND/Sistemnue_Reshenia/spacemap-go/spacemapgo2.jpg)
 
 **StageBay application:** Audio system documentation, zone and processor mapping, signal-flow visibility, processing intent, and configuration review. The StageBay concept is documentation/planning only; it does not imply live control of Meyer Sound hardware.
 
@@ -36,7 +36,7 @@ Local concept: [reference-meyersound-audio-processing.svg](../examples/reference
 
 ### Autodesk Community — CAD drawing and troubleshooting workflows
 
-Autodesk Community discussions frequently include drawing screenshots and attached PDFs. The selected example demonstrates an AutoCAD Electrical drawing shown with and without its ribbon/toolbars.
+The selected Autodesk Community attachment documents an AutoCAD Electrical drawing shown with and without its ribbon/toolbars. The forum hosts it as a PDF, so it is linked rather than embedded as an image.
 
 Source: [Autodesk Community — AutoCAD 2021 screen/toolbars discussion](https://forums.autodesk.com/autodesk/attachments/autodesk/autocad-forum-en/75588/2/AUTOCAD%202021%20SCREEN.pdf)
 
@@ -48,7 +48,7 @@ Local concept: [reference-autodesk-cad-workspace.svg](../examples/reference-auto
 
 ## Usage and attribution
 
-- The remote reference images are embedded from their original publisher URLs. An internet connection is required to display them.
+- These are live embeds from the source websites, not image files stored in this Git repository. An internet connection is required, and the source hosts control availability.
 - These links are for design research and attribution, not redistribution or endorsement.
 - Product names and trademarks belong to their respective owners.
 - The local StageBay SVGs are independently authored interface concepts. They are not exact reproductions, captured screenshots, or evidence that every depicted capability is implemented.
