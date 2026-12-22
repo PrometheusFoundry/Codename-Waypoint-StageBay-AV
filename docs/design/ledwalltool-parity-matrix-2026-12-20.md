@@ -23,7 +23,7 @@ Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice
 | 16 | Wall split across processors / inside one canvas / painted zones | feeds | DONE (slice 2) |
 | 17 | Rigging hardware, attach columns, weights | `Wall`, `RigItem` | DONE (tag drawing PLANNED 5) |
 | 18 | Fiber to CVT10, optical outputs, converter labels, port limits | `analyze` | DONE (backup-fiber cable lines PLANNED 3) |
-| 19 | Curves, hinges, headers, corner wings (geometry) | `geometry` | DONE (slice 3) |
+| 19 | Curves, hinges, headers, corner wings (geometry) | `geometry` | DONE (slice 3); inspector edits position, yaw/pitch/roll and a uniform column curve (per-hinge and row angles still JSON-only) |
 | 20 | Inputs: media server, computer, switcher, SDI; mosaic and checks | `MediaServer`, `mosaic` | DONE |
 | 21 | Comp: stage layout, hand placement, slices | `comp` | DONE (mask and template images PLANNED 6) |
 | 22 | Equipment placement (processors, distros, converters, power distros), default spots | `equipment` | DONE (dragging is UI, PLANNED 5) |

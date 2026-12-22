@@ -833,6 +833,12 @@ impl ProjectWorkspace {
         })
     }
 
+    /// The project's lighting patch.
+    pub fn fixtures(&self) -> Result<Vec<cablepath_app_dto::FixtureDto>, AppError> {
+        let l = self.store.load_cue_list().map_err(store_err)?;
+        Ok(crate::showcontrol::to_dto(&l).fixtures)
+    }
+
     /// Replace the show control cue list and lighting patch (all or nothing)
     /// and return the new state. A bad patch or a cue that names a missing
     /// fixture is refused with the reason; nothing is half saved.

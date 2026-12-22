@@ -10,6 +10,7 @@ struct Seen {
     pick: Vec<PathBuf>,
     outputs: Vec<(String, Display)>,
     own: String,
+    patch: Option<Value>,
     did: Vec<String>,
 }
 #[derive(Clone, Default)]
@@ -50,6 +51,9 @@ impl Platform for Fake {
     }
     fn reload(&self, part: Part) {
         lock(&self.0).did.push(format!("reload {part:?}"));
+    }
+    fn patch(&self) -> Option<Value> {
+        lock(&self.0).patch.clone()
     }
     fn end_playback(&self) {
         lock(&self.0).did.push("end playback".into());
@@ -93,7 +97,13 @@ fn host(name: &str) -> (Arc<Host>, Fake, PathBuf) {
     )
     .unwrap();
     (
-        Host::new(d.clone(), None, vec![], Box::new(f.clone())),
+        Host::new(
+            d.clone(),
+            None,
+            Tools::default(),
+            Default::default(),
+            Box::new(f.clone()),
+        ),
         f,
         d,
     )
@@ -429,4 +439,147 @@ fn the_preview_gets_a_small_picture() {
         body: b"",
     });
     assert_eq!(r.body, [2, 0, 0, 0, 1, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7]);
+}
+
+/// The pretend helper that `cargo test` builds beside this test.
+fn helper(d: &Path) -> Option<PathBuf> {
+    let exe = std::env::consts::EXE_SUFFIX;
+    let me = std::env::current_exe().unwrap();
+    let built = me
+        .parent()?
+        .parent()?
+        .join("examples")
+        .join(format!("pretend-vsthost{exe}"));
+    if !built.is_file() {
+        eprintln!("SKIPPED: build the example pretend-vsthost first");
+        return None;
+    }
+    let dir = d.join("vst");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(built, dir.join(format!("sp-vsthost{exe}"))).unwrap();
+    Some(dir)
+}
+
+#[test]
+fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
+    let d = temp("vst");
+    let Some(dir) = helper(&d) else { return };
+    let plugins = d.join("plugins");
+    fs::create_dir_all(plugins.join("sub/Half.vst3")).unwrap();
+    fs::create_dir_all(plugins.join("again")).unwrap();
+    fs::write(plugins.join("again/half.VST3"), "").unwrap();
+    fs::write(plugins.join("broken.vst3"), "").unwrap();
+    fs::write(
+        d.join("prefs.json"),
+        json!({ "osc": { "enabled": false } }).to_string(),
+    )
+    .unwrap();
+    let tools = Tools {
+        vst: vec![dir],
+        vst_plugins: vec![plugins],
+        ..Tools::default()
+    };
+    let h = Host::new(
+        d.clone(),
+        None,
+        tools,
+        Default::default(),
+        Box::new(Fake::default()),
+    );
+
+    let r = call(&h, "vst:scan", json!([]));
+    assert_eq!((&r["files"], &r["failed"]), (&json!(3), &json!(1)), "{r}");
+    assert_eq!(r["plugins"].as_array().unwrap().len(), 1, "same one twice");
+    let s = call(&h, "vst:status", json!([]));
+    assert_eq!(
+        (&s["available"], &s["running"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(s["plugins"][0]["name"], "Half");
+
+    let ok = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
+    assert_eq!((&ok["ok"], &ok["num"]), (&json!(true), &json!(1)));
+    let port = call(&h, "vst:open-port", json!(["cue-1"]));
+    let sound = |n: usize| {
+        let body: Vec<u8> = (0..n * 512).flat_map(|_| 0.5f32.to_le_bytes()).collect();
+        h.handle(&Request {
+            method: "POST",
+            path: "/__vst",
+            query: &format!("port={port}"),
+            range: None,
+            body: &body,
+        })
+    };
+    // Late blocks may come with the next answer, but none is lost.
+    let mut back = sound(3).body;
+    while back.len() < 3 * 2048 {
+        back.extend(sound(0).body);
+    }
+    assert_eq!(back.len(), 3 * 2048);
+    assert!(back.chunks(4).all(|s| s == 0.25f32.to_le_bytes()));
+
+    let r = call(&h, "vst:cmd", json!([{ "cmd": "crash" }]));
+    assert_eq!(r["error"], "VST host exited");
+    assert_eq!(sound(1).status, 404, "the page falls back to dry sound");
+    let ev = json!(["vst:event", [{ "ev": "host-exit", "reason": "(exit code 3)" }]]);
+    std::thread::sleep(Duration::from_millis(200));
+    for role in [Role::Ui, Role::Playback] {
+        assert!(events(&h, role).contains(&ev));
+    }
+    let r = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
+    assert_eq!(r["ok"], true, "started again on next use");
+}
+
+#[test]
+fn light_cues_know_the_open_projects_fixtures() {
+    let (h, f, _d) = host("patch");
+    assert_eq!(call(&h, "patch:get", json!([])), json!([]));
+    let lamp = json!([{ "name": "Front Wash", "address": 1 }]);
+    lock(&f.0).patch = Some(lamp.clone());
+    h.read_patch();
+    assert_eq!(call(&h, "patch:get", json!([])), lamp);
+    // The project is busy: a show must not lose its lamps for that.
+    lock(&f.0).patch = None;
+    h.read_patch();
+    assert_eq!(call(&h, "patch:get", json!([])), lamp);
+    lock(&f.0).patch = Some(json!([]));
+    h.read_patch();
+    assert_eq!(call(&h, "patch:get", json!([])), json!([]));
+}
+
+#[test]
+fn light_cues_and_the_cues_page_leave_as_one_source() {
+    use cablepath_showctl::{Protocol, wire::*};
+    let l = UdpSocket::bind("127.0.0.1:0").unwrap();
+    l.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let wire = Shared::default();
+    lock(&wire).redirect = l.local_addr().ok();
+    let d = temp("wire");
+    fs::write(
+        d.join("prefs.json"),
+        json!({ "osc": { "enabled": false } }).to_string(),
+    )
+    .unwrap();
+    let h = Host::new(
+        d,
+        None,
+        Tools::default(),
+        wire.clone(),
+        Box::new(Fake::default()),
+    );
+    let cues = Send {
+        protocol: Protocol::Sacn,
+        universe: 1,
+        to: "239.255.0.1:5568".parse().unwrap(),
+        priority: 100,
+        data: &[200, 0],
+    };
+    lock(&wire).send(Part::Cues, &cues).unwrap();
+    let f = json!({ "protocol": "sacn", "universe": 1, "host": "", "data": [0, 90] });
+    assert_eq!(call(&h, "dmx:send", json!([f])), json!({ "ok": true }));
+    let mut b = [[0u8; 600]; 2];
+    let n = b.each_mut().map(|b| l.recv(b).unwrap());
+    assert_eq!(&b[1][126..n[1]], [200, 90]);
+    assert_eq!(b[0][22..38], b[1][22..38]);
+    assert_eq!((b[0][111], b[1][111]), (1, 2));
 }

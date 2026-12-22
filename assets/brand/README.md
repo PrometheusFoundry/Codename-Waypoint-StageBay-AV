@@ -6,7 +6,8 @@ concept image is not in git).
 
 | File | Use |
 |---|---|
-| `cablepath-icon.svg` | Master. 48 px and larger: installer, taskbar at 125 %+, Alt-Tab, Start, macOS. |
+| `stagebay-logo.svg` | Primary StageBay logo, scalable SVG for README, documentation, splash screens and brand placements. |
+| `cablepath-icon.svg` | App icon master. 48 px and larger: installer, taskbar at 125 %+, Alt-Tab, Start, macOS. |
 | `cablepath-icon-small.svg` | Small-size variant for 16, 24 and 32 px: fuller tile, heavier route, bigger nodes. The master loses its nodes below 32 px. |
 | `apps/desktop-ui/favicon.svg` | Copy of the small variant, so Trunk can bundle it next to `index.html`. Keep it identical. |
 | `apps/desktop-ui/src/icons.rs` `brand()` | Sidebar logo: the small variant inline, flat colours (no gradient ids), 26 px. |

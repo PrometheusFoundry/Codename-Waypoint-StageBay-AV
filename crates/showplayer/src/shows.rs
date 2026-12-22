@@ -287,7 +287,12 @@ mod tests {
         .unwrap();
         fs::rename(d.join("a"), d.join("b")).unwrap();
         let s = open(&d.join("b/s.showplayer")).unwrap();
-        let want = json!(d.join("b/clips/é clip.mp4").to_string_lossy());
+        let want = json!(
+            d.join("b")
+                .join("clips")
+                .join("é clip.mp4")
+                .to_string_lossy()
+        );
         assert_eq!(s["cues"][0]["children"][0]["file"], want);
         assert_eq!(s["cues"][0]["children"][0]["fileRel"], "clips/é clip.mp4");
         assert_eq!(s["settings"]["outputs"][0]["bg"]["file"], want);

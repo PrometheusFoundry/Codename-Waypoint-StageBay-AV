@@ -4,6 +4,7 @@
 
 mod player;
 
+use cablepath_app_core::dmxout::{DmxSender, Shared};
 use cablepath_app_core::{
     AppError, InventoryState, PlanSession, ProjectSource, ProjectWorkspace, SyntheticProject,
     create_project as core_create, open_project as core_open,
@@ -816,20 +817,9 @@ fn ws_set_cue_list(
 #[tauri::command]
 fn dmx_send(
     frames: Vec<cablepath_app_dto::FrameDto>,
-    out: State<'_, DmxOut>,
+    out: State<'_, DmxSender>,
 ) -> Result<usize, AppError> {
-    let mut guard = out
-        .0
-        .lock()
-        .map_err(|_| AppError::Network("Sortie réseau verrouillée.".into()))?;
-    if guard.is_none() {
-        *guard = Some(cablepath_app_core::dmxout::DmxSender::new().map_err(AppError::Network)?);
-    }
-    guard
-        .as_mut()
-        .expect("sender was just created")
-        .send(&frames)
-        .map_err(AppError::Network)
+    out.send(&frames).map_err(AppError::Network)
 }
 
 /// Send one OSC message to Flashback (this machine by default, UDP 53100).
@@ -864,9 +854,6 @@ fn osc_send(
 
 /// The lazily opened OSC output.
 struct OscOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::OscSender>>);
-
-/// The lazily opened network output.
-struct DmxOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::DmxSender>>);
 
 #[tauri::command]
 fn sf_state(
@@ -1363,6 +1350,7 @@ fn save_last_project(text: String, app: tauri::AppHandle) -> Result<(), AppError
 pub fn run() {
     // Starts on SYNTHETIC data; open_project switches to a saved project.
     let source: Source = Mutex::new(Box::new(SyntheticProject::new()));
+    let lighting = Shared::default();
     tauri::Builder::default()
         // Must be the first plugin: a second launch hands over to the
         // running window instead of failing on the shared WebView2 profile.
@@ -1380,14 +1368,14 @@ pub fn run() {
         .plugin(player::blackout_key())
         .on_window_event(player::on_window_event)
         .manage(source)
-        .manage(DmxOut(std::sync::Mutex::new(None)))
+        .manage(DmxSender::new(lighting.clone()))
         .manage(OscOut(std::sync::Mutex::new(None)))
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
         .manage::<ViewCache>(Mutex::new(None))
-        .setup(|app| {
-            player::set_up(app)?;
+        .setup(move |app| {
+            player::set_up(app, lighting)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

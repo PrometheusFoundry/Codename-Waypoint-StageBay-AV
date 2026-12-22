@@ -5,8 +5,9 @@ mod covers;
 #[cfg(windows)]
 mod win;
 
+use cablepath_app_core::dmxout::Shared;
 use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
-use cablepath_showplayer::{Host, Platform, Request};
+use cablepath_showplayer::{Host, Platform, Request, Tools};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -52,7 +53,8 @@ fn windows() -> std::sync::MutexGuard<'static, Windows> {
 #[cfg(windows)]
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
-pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+/// `wire` is the lighting output, shared with the Cues page.
+pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let dir = app.path().app_config_dir()?.join("flashback");
     let standalone = app
@@ -63,7 +65,8 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let host = Host::new(
         dir,
         standalone.as_deref(),
-        ffmpeg_places(app),
+        tools(app),
+        wire,
         Box::new(Shell(handle.clone())),
     );
     let _ = HOST.set(host.clone());
@@ -108,6 +111,14 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             h.log(
                 "WARN",
                 &format!("Files cannot be dropped on the player: {e}"),
+            );
+        }
+        if let Err(e) = win::allow_devices(&w)
+            && let Some(h) = HOST.get()
+        {
+            h.log(
+                "ERROR",
+                &format!("Sound and MIDI devices may ask first: {e}"),
             );
         }
         if let Err(e) = win::listen_for_crashes(&w)
@@ -157,30 +168,43 @@ fn lost(part: Part, reason: String) {
     });
 }
 
-/// StageBay's own copy of FFmpeg, then the one Flashback Player installed.
-fn ffmpeg_places(app: &tauri::App) -> Vec<PathBuf> {
-    let mut l = Vec::new();
+/// StageBay's own copies of the helper programs, then the ones Flashback
+/// Player installed.
+fn tools(app: &tauri::App) -> Tools {
+    let mut t = Tools::default();
     if let Some(d) = std::env::current_exe()
         .ok()
         .as_deref()
         .and_then(Path::parent)
     {
-        l.push(d.join("ffmpeg"));
+        t.ffmpeg.push(d.join("ffmpeg"));
+        t.vst.push(d.join("vst"));
     }
     if cfg!(windows) {
+        let shared = std::env::var_os("CommonProgramFiles")
+            .unwrap_or_else(|| "C:\\Program Files\\Common Files".into());
+        t.vst_plugins.push(PathBuf::from(shared).join("VST3"));
         if let Ok(d) = app.path().local_data_dir() {
             let r = d
                 .join("Programs")
                 .join("Flashback Player")
                 .join("resources");
             for p in ["app.asar.unpacked", "app"] {
-                l.push(r.join(p).join("native").join("ffmpeg"));
+                let native = r.join(p).join("native");
+                t.ffmpeg.push(native.join("ffmpeg"));
+                t.vst.push(native.join("bin"));
+                // Steinberg's sample plug-in: something to try on any computer.
+                let sample = native.join("test-plugins");
+                if sample.is_dir() {
+                    t.vst_plugins.push(sample);
+                }
             }
         }
     } else {
-        l.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+        t.ffmpeg
+            .extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
     }
-    l
+    t
 }
 
 /// WebView2 hands the files of a drop to the program with their real path.
@@ -449,6 +473,13 @@ fn place(w: &WebviewWindow, to: &Placement) -> tauri::Result<()> {
 }
 
 impl Platform for Shell {
+    fn patch(&self) -> Option<serde_json::Value> {
+        // Never wait: a large drawing can hold the project for seconds.
+        let ws = self.0.state::<super::Workspace>();
+        let open = ws.try_lock().ok()?;
+        let fixtures = open.as_ref().map(|w| w.fixtures()).transpose().ok()?;
+        serde_json::to_value(fixtures.unwrap_or_default()).ok()
+    }
     fn displays(&self) -> Vec<Display> {
         displays(&self.0)
     }
@@ -533,9 +564,13 @@ impl Platform for Shell {
         }
     }
     fn close_window(&self, name: &str) {
-        if let Some(w) = self.window(name) {
-            let _ = w.destroy();
+        let Some(w) = self.window(name) else { return };
+        // The page already knows. A late "closed" would hit the output it opens
+        // next under the same name.
+        if name.starts_with("out:") {
+            windows().open.retain(|(_, l)| l != w.label());
         }
+        let _ = w.destroy();
     }
     fn pick_files(&self, title: &str, filters: &[FileFilter], multiple: bool) -> Vec<PathBuf> {
         let mut d = self.files(title);

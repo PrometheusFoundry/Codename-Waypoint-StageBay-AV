@@ -73,7 +73,7 @@ fn defaults() -> Value {
     json!({
         "recent": [],
         // Reachable from this computer only until the operator opens it in Settings > OSC.
-        "osc": { "enabled": true, "port": 53100, "bindAddress": "127.0.0.1", "feedbackHost": "", "feedbackPort": 53101 },
+        "osc": { "enabled": true, "port": 53100, "bindAddress": "127.0.0.1", "feedbackHost": "127.0.0.1", "feedbackPort": 53101 },
         "vstFolders": [], "vstPlugins": null, "vstFavorites": [],
         "autosave": { "enabled": true, "minutes": 5 },
         "watchdog": { "warnSecs": 3, "restartSecs": 0 },

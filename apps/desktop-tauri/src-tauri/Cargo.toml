@@ -14,6 +14,7 @@ tauri-build = { version = "=2.7.3", features = [] }
 
 [dependencies]
 cablepath-app-core = { path = "../../../crates/app-core" }
+serde_json = "1.0.154"
 cablepath-app-dto = { path = "../../../crates/app-dto" }
 cablepath-view = { path = "../../../crates/view", features = ["build"] }
 cablepath-showplayer = { path = "../../../crates/showplayer" }

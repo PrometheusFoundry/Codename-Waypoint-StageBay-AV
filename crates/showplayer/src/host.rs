@@ -3,11 +3,13 @@
 use crate::events::{Events, Role};
 use crate::media::Media;
 use crate::menu::{self, Action};
-use crate::net::{self, Dmx, Limiter};
+use crate::net::{self, Light, Limiter};
 use crate::osc;
 use crate::platform::{FileFilter, Placement, Platform, displays_json};
 use crate::store::{self, Log, now_ms};
+use crate::vst::Vst;
 use crate::{shows, synctest, web};
+use cablepath_showctl::wire;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
@@ -120,16 +122,23 @@ pub struct Host {
     prefs: Mutex<Value>,
     actions: Mutex<Vec<Action>>,
     osc: Mutex<OscState>,
-    dmx: Mutex<(Dmx, Limiter)>,
+    wire: wire::Shared,
+    dmx_limit: Mutex<Limiter>,
+    /// The open StageBay project's lighting patch, as last read.
+    patch: Mutex<Value>,
     net_limit: Mutex<Limiter>,
     /// A recovery copy found at start belongs to a session that did not close
     /// well: it is set aside, never overwritten.
     recovery_owned: Mutex<bool>,
     media: Media,
+    vst: Arc<Vst>,
+    vst_plugins: Vec<PathBuf>,
     drops: (Mutex<Drops>, Condvar),
     fonts: Mutex<Option<Value>>,
     closing: Mutex<Closing>,
     safety: safety::Safety,
+    /// Sound devices, as the playback page sees them.
+    devices: Mutex<Value>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -185,19 +194,36 @@ fn or_error(r: Result<Value, String>) -> Value {
     r.unwrap_or_else(|e| json!({ "error": e }))
 }
 
+/// Only the texts of a list.
+fn strings(v: &Value) -> Value {
+    let l = v.as_array().into_iter().flatten();
+    l.filter(|t| t.is_string()).cloned().collect()
+}
+
 fn done(r: Result<(), String>) -> Value {
     or_error(r.map(|()| json!({ "ok": true })))
 }
 
+/// Where Flashback's helper programs may be, best first.
+#[derive(Default)]
+pub struct Tools {
+    /// Folders with ffmpeg and ffprobe; `PATH` comes last.
+    pub ffmpeg: Vec<PathBuf>,
+    /// Folders with `sp-vsthost`.
+    pub vst: Vec<PathBuf>,
+    /// Where this computer keeps its VST3 plug-ins, and Flashback's test one.
+    pub vst_plugins: Vec<PathBuf>,
+}
+
 impl Host {
-    /// `ffmpeg`: folders that may hold ffmpeg and ffprobe, best first; `PATH`
-    /// comes last. `dir` is the player's own data folder. `standalone` is the settings
+    /// `dir` is the player's own data folder. `standalone` is the settings
     /// file of a Flashback Player installed beside StageBay, read once on the
-    /// first start.
+    /// first start. `wire` is the lighting output shared with the Cues page.
     pub fn new(
         dir: PathBuf,
         standalone: Option<&Path>,
-        ffmpeg: Vec<PathBuf>,
+        tools: Tools,
+        wire: wire::Shared,
         platform: Box<dyn Platform>,
     ) -> Arc<Self> {
         let log = Arc::new(Log::open(dir.join("logs")));
@@ -210,14 +236,6 @@ impl Host {
             ),
         );
         let prefs = store::load_prefs(&dir, standalone, &log);
-        let seed = store::hash(&format!(
-            "{}{}{}",
-            now_ms(),
-            std::process::id(),
-            dir.display()
-        ));
-        let mut cid = [0u8; 16];
-        cid.copy_from_slice(&seed.as_bytes()[..16]);
         let host = Arc::new_cyclic(|me| Self {
             me: me.clone(),
             dir,
@@ -227,14 +245,26 @@ impl Host {
             prefs: Mutex::new(prefs),
             actions: Mutex::default(),
             osc: Mutex::default(),
-            dmx: Mutex::new((Dmx::new(cid), Limiter::new(1200))),
+            wire,
+            dmx_limit: Mutex::new(Limiter::new(1200)),
+            patch: Mutex::new(json!([])),
             net_limit: Mutex::new(Limiter::new(200)),
             recovery_owned: Mutex::new(false),
-            media: Media::new(ffmpeg),
+            media: Media::new(tools.ffmpeg),
+            vst: Vst::new(tools.vst, {
+                let me = me.clone();
+                Box::new(move |v| {
+                    if let Some(h) = me.upgrade() {
+                        h.vst_said(v);
+                    }
+                })
+            }),
+            vst_plugins: tools.vst_plugins,
             drops: Default::default(),
             fonts: Mutex::default(),
             closing: Mutex::default(),
             safety: Default::default(),
+            devices: Mutex::default(),
         });
         Self::keep_looking(&host);
         host
@@ -269,6 +299,13 @@ impl Host {
                     .and_then(|a| a.parse().ok())
                     .unwrap_or(-1);
                 Reply::json(200, &self.events.poll(role, after, POLL))
+            }
+            "__vst" => {
+                let id = query(r.query, "port").and_then(|p| p.parse().ok());
+                match id.and_then(|id| self.vst.exchange(id, r.body)) {
+                    Some(b) => Reply::new(200, "application/octet-stream", b),
+                    None => Reply::missing(),
+                }
             }
             "__picture" => match self.picture(&percent_decode(query(r.query, "w").unwrap_or(""))) {
                 Some(b) => Reply::new(200, "application/octet-stream", b),
@@ -390,9 +427,34 @@ impl Host {
     pub fn shut_down(&self) {
         lock(&self.osc).server = None;
         self.media.stop_all();
+        self.vst.stop();
         self.platform.keep_awake(false);
         self.log
             .write("INFO", "==== Flashback in StageBay stop ====");
+    }
+
+    /// Both pages follow the helper: one shows it, the other plays through it.
+    fn vst_said(&self, v: Value) {
+        if v["ev"] == "host-exit" {
+            self.log
+                .write("WARN", &format!("VST host ended {}", str_of(&v["reason"])));
+        }
+        for r in [Role::Ui, Role::Playback] {
+            self.events.send(r, "vst:event", json!([v]));
+        }
+    }
+
+    fn vst_folders(&self) -> Vec<String> {
+        let own = self.vst_plugins.iter().map(|p| p.to_string_lossy().into());
+        let p = lock(&self.prefs);
+        let more = p["vstFolders"].as_array().into_iter().flatten();
+        let mut l: Vec<String> = Vec::new();
+        for f in own.chain(more.filter_map(|f| f.as_str().map(String::from))) {
+            if !l.contains(&f) {
+                l.push(f);
+            }
+        }
+        l
     }
 
     // ---------- settings ----------
@@ -1161,6 +1223,17 @@ impl Host {
                 self.outputs_restored();
                 Value::Null
             }
+            "devices:put" => {
+                let changed = std::mem::replace(&mut *lock(&self.devices), a.clone()) != a;
+                if changed {
+                    self.events.send(Role::Ui, "devices:changed", json!([]));
+                }
+                Value::Null
+            }
+            "devices:get" => match &*lock(&self.devices) {
+                l @ Value::Array(_) => l.clone(),
+                _ => json!([]),
+            },
             "pb:beat" => {
                 self.beat();
                 Value::Null
@@ -1203,13 +1276,15 @@ impl Host {
                 done(net::send(&a, self.allow_public()))
             }
             "dmx:send" => {
-                let public = self.allow_public();
-                let mut d = lock(&self.dmx);
-                if !d.1.allow() {
+                if !lock(&self.dmx_limit).allow() {
                     return Ok(json!({ "error": "Too many lighting frames per second" }));
                 }
-                done(d.0.send(&a, public))
+                done(Light::read(&a, self.allow_public()).and_then(|l| {
+                    let sent = lock(&self.wire).send(wire::Part::Flashback, &l.frame());
+                    sent.map_err(|e| e.to_string())
+                }))
             }
+            "patch:get" => lock(&self.patch).clone(),
             "osc:reply" => {
                 let (address, list) = (next(), next());
                 self.osc_reply(
@@ -1278,13 +1353,45 @@ impl Host {
                 self.platform.close_confirmed();
                 Value::Null
             }
-            // VST3 needs Flashback's own helper program: a later step.
+            // VST3
             "vst:status" => {
-                json!({ "available": false, "running": false, "plugins": [], "folders": [], "userFolders": [], "favorites": [], "reason": "VST3 plug-ins do not run inside StageBay yet" })
+                let mut v = self.vst.status();
+                let p = lock(&self.prefs);
+                v["plugins"] = p["vstPlugins"].as_array().cloned().into();
+                v["userFolders"] = p["vstFolders"].as_array().cloned().into();
+                v["favorites"] = p["vstFavorites"].as_array().cloned().into();
+                drop(p);
+                v["folders"] = json!(self.vst_folders());
+                v
             }
-            "vst:scan" => json!({ "plugins": [], "failed": 0 }),
-            "vst:cmd" => json!({ "error": "VST3 plug-ins do not run inside StageBay yet" }),
-            "vst:set-folders" | "vst:set-favorites" => a,
+            "vst:scan" => {
+                let folders: Vec<_> = self.vst_folders().iter().map(PathBuf::from).collect();
+                let r = self.vst.scan(&self.media, &folders);
+                self.change_prefs(|p| p["vstPlugins"] = r["plugins"].clone());
+                r
+            }
+            "vst:cmd" => self.vst.cmd(a, Duration::from_secs(30)),
+            "vst:open-port" => match self.vst.open_port(str_of(&a)) {
+                Ok(id) => json!(id),
+                Err(e) => {
+                    self.log.write("ERROR", &format!("VST host: {e}"));
+                    Value::Null
+                }
+            },
+            "vst:close-port" => {
+                self.vst
+                    .close_port(a.as_u64().and_then(|n| n.try_into().ok()).unwrap_or(0));
+                Value::Null
+            }
+            "vst:set-folders" => {
+                self.change_prefs(|p| p["vstFolders"] = strings(&a));
+                json!(self.vst_folders())
+            }
+            "vst:set-favorites" => {
+                let l = strings(&a);
+                self.change_prefs(|p| p["vstFavorites"] = l.clone());
+                l
+            }
             _ => return Err(format!("unknown call {op}")),
         })
     }

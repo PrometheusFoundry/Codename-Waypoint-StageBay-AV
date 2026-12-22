@@ -527,6 +527,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-showplayer",
  "cablepath-view",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -567,6 +568,16 @@ name = "cablepath-domain"
 version = "0.2.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "cablepath-equipment"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gdtf",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -621,13 +632,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-mvr"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gdtf",
+ "zip 9.10.0",
+]
+
+[[package]]
 name = "cablepath-project-store"
 version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-domain",
+ "cablepath-equipment",
+ "cablepath-gdtf",
  "cablepath-showfile",
  "rusqlite",
+ "serde_json",
  "sha2",
  "zip 9.10.0",
 ]

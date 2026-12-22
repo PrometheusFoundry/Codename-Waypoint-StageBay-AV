@@ -444,7 +444,9 @@ fn old_projects_migrate_without_touching_existing_data() {
         conn.execute_batch(&format!("DROP TABLE {n};")).unwrap();
     }
     conn.execute_batch(
-        "DROP TABLE gear_project; DROP TABLE workspace_drawings;
+        "DROP TABLE gear_project; DROP TABLE import_staged_rows; DROP TABLE import_batches;
+         DROP TABLE equipment_type_revisions; DROP TABLE equipment_types;
+         DROP TABLE workspace_drawings;
          ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
          ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
          DROP TABLE cable_departments; ALTER TABLE traced_routes DROP COLUMN department;
