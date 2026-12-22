@@ -888,6 +888,9 @@ pub struct FixtureDto {
 pub struct CueListDto {
     pub cues: Vec<CueDto>,
     pub fixtures: Vec<FixtureDto>,
+    /// Planned start of the show, ms since midnight; `None` = not set.
+    #[serde(default)]
+    pub start_ms: Option<i64>,
 }
 
 /// One DMX frame to put on the wire: where, and the slot values.

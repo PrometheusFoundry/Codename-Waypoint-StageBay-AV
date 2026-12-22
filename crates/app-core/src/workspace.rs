@@ -852,6 +852,11 @@ impl ProjectWorkspace {
         let rec = crate::showcontrol::to_record(l)?;
         crate::showcontrol::check_saveable(l)?;
         self.store.save_cue_list(&rec).map_err(store_err)?;
+        // The list now lives in the cue tables. The old run of show would come
+        // back when the last cue is deleted, so it goes.
+        self.store
+            .save_show(&cablepath_project_store::ShowRecord::default())
+            .map_err(store_err)?;
         self.state()
     }
 
@@ -883,6 +888,7 @@ impl ProjectWorkspace {
             .save_cue_list(&cablepath_project_store::CueListRecord {
                 cues: Vec::new(),
                 fixtures: cur.fixtures,
+                start_ms: cur.start_ms,
             })
             .map_err(store_err)?;
         self.state()

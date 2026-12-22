@@ -249,8 +249,8 @@ pub fn App() -> impl IntoView {
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let signal_error: RwSignal<Option<String>> = RwSignal::new(None);
-    let show: RwSignal<cablepath_app_dto::ShowDto> = RwSignal::new(Default::default());
-    let show_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let runner = crate::show_run::ShowRunner::new();
+    runner.start();
     let cue_list: RwSignal<cablepath_app_dto::CueListDto> = RwSignal::new(Default::default());
     let cue_problems: RwSignal<Vec<cablepath_app_dto::CueProblemDto>> = RwSignal::new(Vec::new());
     let cue_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -312,8 +312,8 @@ pub fn App() -> impl IntoView {
         led_project.set(st.led_project.clone());
         gear.set(st.gear.clone());
         led_import_notes.set(st.led_import_notes.clone());
-        show.set(st.show.clone());
         cue_list.set(st.cue_list.clone());
+        runner.load(&st.project_path, &st.cue_list);
         cue_problems.set(st.cue_problems.clone());
         lib_types.set(st.library.clone());
         sheet_lines.set(st.sheet_lines.clone());
@@ -869,8 +869,8 @@ pub fn App() -> impl IntoView {
                     gear.set(None);
                     led_export.set(None);
                     led_import_notes.set(Vec::new());
-                    show.set(Default::default());
                     cue_list.set(Default::default());
+                    runner.load("", &Default::default());
                     cue_problems.set(Vec::new());
                     lib_types.set(Vec::new());
                     sheet_lines.set(Vec::new());
@@ -1396,9 +1396,7 @@ pub fn App() -> impl IntoView {
                 true,
             )
         }),
-        show,
-        show_error,
-        show_start: RwSignal::new("09:00".to_string()),
+        runner,
         cue_list,
         cue_problems,
         cue_error,
@@ -1407,14 +1405,6 @@ pub fn App() -> impl IntoView {
                 "ws_set_cue_list",
                 crate::api::ws_cue_list_args(&l),
                 cue_error,
-                true,
-            )
-        }),
-        on_set_show: Callback::new(move |s: cablepath_app_dto::ShowDto| {
-            invoke_ws(
-                "ws_set_show",
-                crate::api::ws_show_args(&s),
-                show_error,
                 true,
             )
         }),

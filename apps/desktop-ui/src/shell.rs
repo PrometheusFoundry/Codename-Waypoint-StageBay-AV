@@ -981,8 +981,8 @@ pub fn AppView(
                 None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
             }
         }
-        Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
-        Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
+        Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),

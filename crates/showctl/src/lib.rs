@@ -11,6 +11,7 @@ pub mod channels;
 pub mod cues;
 pub mod dmx;
 pub mod lights;
+pub mod live;
 pub mod osc;
 pub mod oscin;
 pub mod patch;
@@ -18,7 +19,7 @@ pub mod patch;
 pub mod wire;
 
 pub use channels::{Levels, parse_channels};
-pub use cues::{Continue, Cue, CueKind, Engine, Fired, RunView};
+pub use cues::{Continue, Cue, CueKind, Engine, Fired, Played, RunView, Segment};
 pub use lights::{Frame, Lights};
 pub use patch::{Fixture, Group, Problem, ProblemLevel, Protocol, UniverseSpec, resolve, validate};
 

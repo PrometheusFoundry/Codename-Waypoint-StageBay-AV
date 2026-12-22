@@ -528,6 +528,13 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
         .into_iter()
         .flatten()
         .collect(),
+        Section::Live => {
+            let mut v: Vec<Item> = type_in(tr("Nouvelle cue"), "live-name")
+                .into_iter()
+                .collect();
+            v.extend(press_tids(&["live-rewind"]));
+            v
+        }
         Section::SystemDesign => [
             type_in(tr("Nouvel appareil"), "sf-dev-id"),
             type_in(tr("Nouvelle liaison"), "sf-link-cable"),

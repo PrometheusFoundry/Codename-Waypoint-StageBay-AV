@@ -75,6 +75,7 @@ fn cue_list_and_patch_round_trip_in_order() {
             },
         ],
         fixtures: vec![fixture()],
+        start_ms: Some(32_400_000),
     };
     store.save_cue_list(&r).unwrap();
     drop(store);
@@ -94,6 +95,7 @@ fn bad_saves_roll_back_and_leave_the_old_list() {
     let good = CueListRecord {
         cues: vec![light(1)],
         fixtures: vec![fixture()],
+        start_ms: None,
     };
     store.save_cue_list(&good).unwrap();
     let mut bad = good.clone();
@@ -114,6 +116,12 @@ fn bad_saves_roll_back_and_leave_the_old_list() {
     assert!(
         store.save_cue_list(&nl).is_err(),
         "line break in attribute refused"
+    );
+    let mut late = good.clone();
+    late.start_ms = Some(86_400_000);
+    assert!(
+        store.save_cue_list(&late).is_err(),
+        "a start after midnight refused"
     );
     assert_eq!(store.load_cue_list().unwrap(), good);
     let _ = std::fs::remove_dir_all(root);
@@ -146,6 +154,7 @@ fn an_old_run_of_show_reads_as_memo_cues_without_writing() {
         .save_cue_list(&CueListRecord {
             cues: vec![light(5)],
             fixtures: vec![],
+            start_ms: None,
         })
         .unwrap();
     assert_eq!(store.load_cue_list().unwrap().cues.len(), 1);

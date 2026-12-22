@@ -19,6 +19,7 @@ pub fn run_ms(c: &CueRecord) -> i64 {
 
 pub fn to_dto(r: &CueListRecord) -> CueListDto {
     CueListDto {
+        start_ms: r.start_ms,
         cues: r
             .cues
             .iter()
@@ -73,6 +74,7 @@ pub fn to_record(l: &CueListDto) -> Result<CueListRecord, AppError> {
         )));
     }
     Ok(CueListRecord {
+        start_ms: l.start_ms,
         cues: l
             .cues
             .iter()

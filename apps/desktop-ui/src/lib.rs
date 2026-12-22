@@ -46,7 +46,7 @@ pub mod schedule_tabs;
 pub mod sections;
 pub mod shell;
 pub mod shortcuts_ui;
-pub mod show_ui;
+pub mod show_run;
 pub mod sidebar_objects;
 pub mod signal_ui;
 pub mod takeoff;

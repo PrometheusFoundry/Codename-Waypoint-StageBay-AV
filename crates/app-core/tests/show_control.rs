@@ -69,6 +69,7 @@ fn cue_list_saves_whole_feeds_live_mode_and_reopens() {
             light(2, "\"Front Wash\"=full", 2000),
         ],
         fixtures: vec![fx()],
+        start_ms: Some(32_400_000),
     };
     let st = ws.set_cue_list(&list).unwrap();
     assert_eq!(st.cue_list, list);
@@ -102,6 +103,7 @@ fn old_run_of_show_editor_cannot_flatten_show_control_cues() {
     let list = CueListDto {
         cues: vec![memo(1, "A", 1000), light(2, "1=full", 500)],
         fixtures: vec![fx()],
+        start_ms: None,
     };
     ws.set_cue_list(&list).unwrap();
     let e = ws
@@ -118,6 +120,7 @@ fn old_run_of_show_editor_cannot_flatten_show_control_cues() {
     ws.set_cue_list(&CueListDto {
         cues: vec![memo(1, "A", 1000)],
         fixtures: vec![fx()],
+        start_ms: None,
     })
     .unwrap();
     let st = ws
@@ -155,6 +158,7 @@ fn problems_name_the_cue_and_the_fixture() {
             osc,
         ],
         fixtures: vec![fx(), dup],
+        start_ms: None,
     };
     let p = ws.set_cue_list(&list).unwrap().cue_problems;
     assert!(
@@ -185,6 +189,7 @@ fn refused_saves_change_nothing() {
     let good = CueListDto {
         cues: vec![memo(1, "A", 1)],
         fixtures: vec![],
+        start_ms: None,
     };
     ws.set_cue_list(&good).unwrap();
     let mut no_proto = light(2, "1=full", 0);
@@ -192,7 +197,8 @@ fn refused_saves_change_nothing() {
     assert!(
         ws.set_cue_list(&CueListDto {
             cues: vec![memo(1, "A", 1), no_proto],
-            fixtures: vec![]
+            fixtures: vec![],
+            start_ms: None,
         })
         .is_err()
     );
@@ -201,14 +207,16 @@ fn refused_saves_change_nothing() {
     assert!(
         ws.set_cue_list(&CueListDto {
             cues: vec![bad_kind],
-            fixtures: vec![]
+            fixtures: vec![],
+            start_ms: None,
         })
         .is_err()
     );
     assert!(
         ws.set_cue_list(&CueListDto {
             cues: vec![memo(1, "A", 1), memo(1, "dup", 1)],
-            fixtures: vec![]
+            fixtures: vec![],
+            start_ms: None,
         })
         .is_err()
     );
@@ -221,6 +229,7 @@ fn the_stored_list_drives_the_engine_and_the_lights() {
     let list = CueListDto {
         cues: vec![light(1, "\"Front Wash\".Red=50%", 1000), memo(2, "Next", 0)],
         fixtures: vec![fx()],
+        start_ms: None,
     };
     let mut engine = cablepath_showctl::Engine::new(showcontrol::engine_cues(&list).unwrap());
     let fired = engine.go(0);
@@ -245,4 +254,23 @@ fn the_stored_list_drives_the_engine_and_the_lights() {
     assert_eq!(lights.tick(1000)[0].data, vec![128, 0]);
     // Auto-follow starts the next cue when the fade ends.
     assert_eq!(engine.tick(1000)[0].cue_id, 2);
+}
+
+#[test]
+fn deleting_the_last_cue_does_not_bring_the_old_run_of_show_back() {
+    let root = tmp("old");
+    let mut ws = ProjectWorkspace::create(&root.join("S.cablepath")).unwrap();
+    ws.set_show(&ShowDto {
+        cues: vec![ShowCueDto {
+            name: "Old".into(),
+            duration_ms: 1000,
+        }],
+    })
+    .unwrap();
+    let mut l = ws.state().unwrap().cue_list;
+    assert_eq!(l.cues[0].name, "Old");
+    l.cues.clear();
+    let st = ws.set_cue_list(&l).unwrap();
+    assert!(st.cue_list.cues.is_empty());
+    let _ = std::fs::remove_dir_all(root);
 }
