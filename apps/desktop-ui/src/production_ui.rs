@@ -68,6 +68,42 @@ pub fn live_of(state: &ShowFileStateDto, owner: &Option<String>) -> i64 {
         .unwrap_or(0)
 }
 
+/// Words for a kind of record; a kind without a word is shown as it is.
+pub fn kind_name(kind: &str) -> String {
+    match kind {
+        "equipment" => tr("\u{c9}quipement"),
+        "patch" => tr("Patch"),
+        "io_list" => tr("Liste d'entr\u{e9}es et sorties"),
+        "mic_assignment" => tr("Attribution des micros"),
+        "rf_coordination" => tr("Coordination RF"),
+        "signal_flow" => tr("Flux de signal"),
+        "task" => tr("T\u{e2}ches"),
+        "led_wall" => tr("Murs LED"),
+        "projector" => tr("Projecteurs vid\u{e9}o"),
+        "camera" => tr("Cam\u{e9}ras"),
+        "video_routing" => tr("Routage vid\u{e9}o"),
+        "playback" => tr("Lecture"),
+        "fixture" => tr("Appareils d'\u{e9}clairage"),
+        "lighting_plot" => tr("Plan d'\u{e9}clairage"),
+        "dmx_universe" => tr("Univers DMX"),
+        "power_requirement" => tr("Besoins en alimentation"),
+        "stage_config" => tr("Configuration de sc\u{e8}ne"),
+        "rigging" => tr("Gr\u{e9}age"),
+        "truss" => tr("Structures"),
+        "weight_load" => tr("Charges"),
+        "ground_support" => tr("Supports au sol"),
+        "electrical_requirement" => tr("Besoins \u{e9}lectriques"),
+        "power_distribution" => tr("Distribution"),
+        "circuit" => tr("Circuits"),
+        "consumption" => tr("Consommation"),
+        "drawing_plan" => tr("Plan ma\u{ee}tre"),
+        "layer" => tr("Calque"),
+        "layer_item" => tr("\u{c9}l\u{e9}ment de calque"),
+        _ => return kind.to_string(),
+    }
+    .to_string()
+}
+
 /// Drawing plans and layers are records of these kinds (ADR-0010 phase 5).
 pub fn is_plan_record(kind: &str) -> bool {
     matches!(kind, "drawing_plan" | "layer" | "layer_item")
@@ -112,18 +148,19 @@ pub fn ProductionView(
         let st = state.get();
         if !st.has_master {
             return view! {
-                <div class="panel" data-testid="prod-create">
+                <section class="start-form" data-testid="prod-create">
+                    <h3>{tr("Fichier de production ma\u{ee}tre")}</h3>
                     <p class="muted">{tr("Ce projet n\u{2019}a pas encore de fichier de production ma\u{ee}tre.")}</p>
-                    <div class="field-row">
-                        <input class="input" placeholder=tr("Nom du spectacle") data-testid="prod-name"
-                            prop:value=move || n_name.get() on:input=move |e| n_name.set(event_target_value(&e)) />
-                        <input class="input" placeholder=tr("Num\u{e9}ro de projet")
-                            prop:value=move || n_num.get() on:input=move |e| n_num.set(event_target_value(&e)) />
-                        <input class="input" placeholder=tr("Client")
-                            prop:value=move || n_client.get() on:input=move |e| n_client.set(event_target_value(&e)) />
-                        <input class="input" placeholder=tr("Lieu")
-                            prop:value=move || n_venue.get() on:input=move |e| n_venue.set(event_target_value(&e)) />
-                        <button type="button" class="btn" data-testid="prod-create-btn"
+                    <div class="side-form">
+                        <label class="wide">{tr("Nom du spectacle")}<input class="field" data-testid="prod-name"
+                            prop:value=move || n_name.get() on:input=move |e| n_name.set(event_target_value(&e)) /></label>
+                        <label>{tr("Num\u{e9}ro de projet")}<input class="field"
+                            prop:value=move || n_num.get() on:input=move |e| n_num.set(event_target_value(&e)) /></label>
+                        <label>{tr("Client")}<input class="field"
+                            prop:value=move || n_client.get() on:input=move |e| n_client.set(event_target_value(&e)) /></label>
+                        <label class="wide">{tr("Lieu")}<input class="field"
+                            prop:value=move || n_venue.get() on:input=move |e| n_venue.set(event_target_value(&e)) /></label>
+                        <button type="button" class="btn primary" data-testid="prod-create-btn"
                             on:click=move |_| on_create.run(ShowInfoDto {
                                 name: n_name.get_untracked(),
                                 project_number: n_num.get_untracked(),
@@ -133,7 +170,7 @@ pub fn ProductionView(
                                 revision: 0,
                             })>{tr("Cr\u{e9}er le fichier ma\u{ee}tre")}</button>
                     </div>
-                </div>
+                </section>
             }
             .into_any();
         }
@@ -146,27 +183,51 @@ pub fn ProductionView(
     };
 
     view! {
-        <div class="page" data-testid="section-production">
-            <div class="page-head">
-                <h2>{tr("Production")}</h2>
-                <input class="input" placeholder=tr("Votre nom") data-testid="prod-person"
+        <div class="page flush" data-testid="section-production">
+            <div class="split-bar">
+                {move || state.with(|s| s.has_master).then(|| view! {
+                    <div class="cw-tabs">
+                        {tab_btn(Tab::Master, tr("Tableau de bord"), "prod-tab-master")}
+                        {tab_btn(Tab::Departments, tr("D\u{e9}partements"), "prod-tab-departments")}
+                        {tab_btn(Tab::Changes, tr("Changements"), "prod-tab-changes")}
+                        {tab_btn(Tab::Reports, tr("Rapports"), "prod-tab-reports")}
+                    </div>
+                })}
+                <span class="spacer"></span>
+                <input class="field" placeholder=tr("Votre nom") aria-label=tr("Votre nom") data-testid="prod-person"
                     prop:value=move || person.get() on:input=move |e| person.set(event_target_value(&e)) />
                 <button type="button" class="btn" data-testid="prod-refresh"
                     on:click=move |_| on_refresh.run(())>{tr("Actualiser")}</button>
             </div>
-            <p class="muted" data-testid="prod-honesty">
+            {move || error.get().map(|e| view! { <p role="alert" class="blockers app-error" data-testid="prod-error">{e}</p> })}
+            {move || message.get().map(|m| view! { <p class="chip ok" role="status" data-testid="prod-message">{m}</p> })}
+            {body}
+            <p class="page-foot" data-testid="prod-honesty">
                 {tr("Les droits sont appliqu\u{e9}s par l\u{2019}application seulement : ce n\u{2019}est pas de la s\u{e9}curit\u{e9} cryptographique.")}
             </p>
-            {move || error.get().map(|e| view! { <p role="alert" class="blockers app-error" data-testid="prod-error">{e}</p> })}
-            {move || message.get().map(|m| view! { <p class="muted" data-testid="prod-message">{m}</p> })}
-            <div class="cw-tabs">
-                {tab_btn(Tab::Master, tr("Tableau de bord"), "prod-tab-master")}
-                {tab_btn(Tab::Departments, tr("D\u{e9}partements"), "prod-tab-departments")}
-                {tab_btn(Tab::Changes, tr("Changements"), "prod-tab-changes")}
-                {tab_btn(Tab::Reports, tr("Rapports"), "prod-tab-reports")}
-            </div>
-            {body}
         </div>
+    }
+}
+
+/// A dash for a field left empty.
+fn or_dash(s: &str) -> String {
+    if s.trim().is_empty() {
+        "\u{2013}".into()
+    } else {
+        s.to_string()
+    }
+}
+
+/// Words for the status of the show or of a department; an unknown code is shown as it is.
+fn show_status(s: &str) -> String {
+    match s {
+        "planning" => tr("Planification").into(),
+        "prep" => tr("Pr\u{e9}paration").into(),
+        "on_site" => tr("Sur place").into(),
+        "wrapped" => tr("Termin\u{e9}").into(),
+        "active" => tr("Actif").into(),
+        "archived" => tr("Archiv\u{e9}").into(),
+        _ => s.to_string(),
     }
 }
 
@@ -185,7 +246,7 @@ fn master_tab(
                 <tr data-testid=format!("prod-dept-{}", d.id)>
                     <td>{dept_label(st, &id)}</td>
                     <td>{d.lead.clone()}</td>
-                    <td>{d.status.clone()}</td>
+                    <td>{show_status(&d.status)}</td>
                     <td>{live_of(st, &id)}</td>
                     <td class:warn={open_of(inbox, &d.id) > 0}>{open_of(inbox, &d.id)}</td>
                 </tr>
@@ -194,17 +255,8 @@ fn master_tab(
         .collect();
     let none = st.departments.is_empty();
     view! {
-        <div class="panel" data-testid="prod-master">
-            <h3>{info.name.clone()}</h3>
-            <p class="muted">{format!("{} \u{b7} {} \u{b7} {} \u{b7} {}", info.project_number, info.client, info.venue, info.status)}</p>
-            <p data-testid="prod-totals">
-                {format!("{} {} \u{b7} {} {}", tr("Fiches actives :"), st.summary.live_records, tr("Avis ouverts :"), inbox.open_total)}
-            </p>
-            {none.then(|| view! {
-                <p class="muted" data-testid="prod-no-depts">{tr("Aucun d\u{e9}partement.")}
-                    <button type="button" class="btn" data-testid="prod-seed" on:click=move |_| on_seed.run(())>
-                        {tr("Ajouter les d\u{e9}partements standard")}</button></p>
-            })}
+        <div class="split" data-testid="prod-master">
+            <section class="split-main" aria-label=tr("D\u{e9}partements")>
             <table class="table">
                 <thead><tr>
                     <th>{tr("D\u{e9}partement")}</th><th>{tr("Responsable")}</th><th>{tr("\u{c9}tat")}</th>
@@ -217,6 +269,23 @@ fn master_tab(
                     {rows}
                 </tbody>
             </table>
+            {none.then(|| view! {
+                <p class="muted" data-testid="prod-no-depts">{tr("Aucun d\u{e9}partement.")}" "
+                    <button type="button" class="btn" data-testid="prod-seed" on:click=move |_| on_seed.run(())>
+                        {tr("Ajouter les d\u{e9}partements standard")}</button></p>
+            })}
+            </section>
+            <aside class="split-side"><section>
+                <h3>{info.name.clone()}</h3>
+                <dl class="facts" data-testid="prod-totals">
+                    <dt>{tr("Num\u{e9}ro de projet")}</dt><dd>{or_dash(&info.project_number)}</dd>
+                    <dt>{tr("Client")}</dt><dd>{or_dash(&info.client)}</dd>
+                    <dt>{tr("Lieu")}</dt><dd>{or_dash(&info.venue)}</dd>
+                    <dt>{tr("\u{c9}tat")}</dt><dd>{show_status(&info.status)}</dd>
+                    <dt>{tr("Fiches actives")}</dt><dd>{st.summary.live_records}</dd>
+                    <dt>{tr("Avis ouverts")}</dt><dd>{inbox.open_total}</dd>
+                </dl>
+            </section></aside>
         </div>
     }
 }
@@ -236,7 +305,7 @@ fn departments_tab(
             let id2 = d.id.clone();
             let label = dept_label(&st, &Some(d.id.clone()));
             view! {
-                <button type="button" class="btn" data-testid=format!("prod-pick-{}", d.id)
+                <button type="button" class="nav-row" data-testid=format!("prod-pick-{}", d.id)
                     aria-current=move || (sel.get().as_deref() == Some(id.as_str())).then_some("true")
                     on:click=move |_| sel.set(Some(id2.clone()))>{label}</button>
             }
@@ -259,13 +328,13 @@ fn departments_tab(
             .iter()
             .map(|m| {
                 let n = mine.iter().filter(|r| &r.kind == m).count();
-                view! { <li data-testid=format!("prod-module-{m}")>{format!("{m} ({n})")}</li> }
+                view! { <li data-testid=format!("prod-module-{m}")>{kind_name(m)}" "<span class="mono">{n}</span></li> }
             })
             .collect();
         let rows: Vec<_> = mine
             .iter()
             .map(|r| {
-                view! { <tr><td>{r.kind.clone()}</td><td>{r.id.clone()}</td><td>{r.revision}</td><td>{r.updated_at.clone()}</td></tr> }
+                view! { <tr><td>{kind_name(&r.kind)}</td><td>{r.id.clone()}</td><td>{r.revision}</td><td>{r.updated_at.clone()}</td></tr> }
             })
             .collect();
         let plans: Vec<_> = st
@@ -273,33 +342,41 @@ fn departments_tab(
             .iter()
             .filter(|r| is_plan_record(&r.kind))
             .map(|r| {
-                view! { <tr><td>{r.kind.clone()}</td><td>{r.id.clone()}</td><td>{dept_label(&st, &r.owner_dept)}</td><td>{r.revision}</td></tr> }
+                view! { <tr><td>{kind_name(&r.kind)}</td><td>{r.id.clone()}</td><td>{dept_label(&st, &r.owner_dept)}</td><td>{r.revision}</td></tr> }
             })
             .collect();
         let open = open_of(&inbox, &id);
         view! {
-            <div class="panel" data-testid="prod-dept-detail">
+            <div data-testid="prod-dept-detail">
                 <h3>{dept_label(&st, &Some(id.clone()))}</h3>
                 <p class="muted">{format!("{} {}", tr("Avis ouverts :"), open)}</p>
-                <ul data-testid="prod-modules">{modules}</ul>
+                <ul class="modules" data-testid="prod-modules">{modules}</ul>
+                {if rows.is_empty() {
+                    view! { <p class="muted" data-testid="prod-no-records">{tr("Aucune fiche pour ce d\u{e9}partement.")}</p> }.into_any()
+                } else {
+                    view! {
                 <table class="table">
                     <thead><tr><th>{tr("Type")}</th><th>"ID"</th><th>{tr("R\u{e9}v.")}</th><th>{tr("Modifi\u{e9}")}</th></tr></thead>
                     <tbody>{rows}</tbody>
                 </table>
-                <h4>{tr("Plans et calques")}</h4>
+                    }.into_any()
+                }}
+                <h3>{tr("Plans et calques")}</h3>
                 <p class="muted">{tr("Liste des plans ma\u{ee}tres et des calques ; le dessin se fait dans Plans.")}</p>
+                {(!plans.is_empty()).then(|| view! {
                 <table class="table" data-testid="prod-plans">
                     <thead><tr><th>{tr("Type")}</th><th>"ID"</th><th>{tr("Propri\u{e9}taire")}</th><th>{tr("R\u{e9}v.")}</th></tr></thead>
                     <tbody>{plans}</tbody>
                 </table>
+                })}
             </div>
         }
         .into_any()
     };
     view! {
-        <div data-testid="prod-departments">
-            <div class="btn-row">{buttons}</div>
-            {detail}
+        <div class="split nav-left" data-testid="prod-departments">
+            <nav class="split-side" aria-label=tr("D\u{e9}partements")>{buttons}</nav>
+            <section class="split-main">{detail}</section>
         </div>
     }
 }
@@ -348,8 +425,8 @@ fn changes_tab(
                 })
                 .collect();
             view! {
-                <div class="panel" data-testid=format!("prod-change-{}", c.id)>
-                    <h4>{format!("{} \u{b7} r\u{e9}v. {} \u{b7} {}", c.record_id, c.revision, fields)}</h4>
+                <section data-testid=format!("prod-change-{}", c.id)>
+                    <h3>{format!("{} \u{b7} r\u{e9}v. {} \u{b7} {}", c.record_id, c.revision, fields)}</h3>
                     <p class="muted">{format!("{} \u{b7} {} \u{b7} {}", dept_label(st, &c.owner_dept), c.changed_by, c.created_at)}</p>
                     <table class="table">
                         <thead><tr>
@@ -358,17 +435,19 @@ fn changes_tab(
                         </tr></thead>
                         <tbody>{notices}</tbody>
                     </table>
-                </div>
+                </section>
             }
         })
         .collect();
     view! {
-        <div data-testid="prod-changes">
+        <div class="split-main" data-testid="prod-changes">
+            <div class="split-bar">
+                <input class="field grow" placeholder=tr("Note (facultative)") aria-label=tr("Note (facultative)") data-testid="prod-note"
+                    prop:value=move || note.get() on:input=move |e| note.set(event_target_value(&e)) />
+            </div>
             <p class="muted">
                 {tr("Un changement signale un impact possible. Un d\u{e9}partement l\u{2019}a pris en compte seulement quand quelqu\u{2019}un l\u{2019}a confirm\u{e9} ici.")}
             </p>
-            <input class="input" placeholder=tr("Note (facultative)") data-testid="prod-note"
-                prop:value=move || note.get() on:input=move |e| note.set(event_target_value(&e)) />
             {empty.then(|| view! { <p class="muted" data-testid="prod-no-changes">{tr("Aucun changement \u{e0} traiter.")}</p> })}
             {items}
         </div>
@@ -392,7 +471,7 @@ fn reports_tab(
                 }
             })
             .collect();
-        view! { <tr><td>{label}</td><td>{btns}</td></tr> }
+        view! { <tr><td>{label}</td><td><div class="btn-row">{btns}</div></td></tr> }
     };
     let mut rows = vec![row(None, dept_label(st, &None), "master".into())];
     for d in &st.departments {
@@ -403,9 +482,12 @@ fn reports_tab(
         ));
     }
     view! {
-        <div class="panel" data-testid="prod-reports">
+        <div class="split-main" data-testid="prod-reports">
+            <table class="table reports-table">
+                <thead><tr><th>{tr("Rapport")}</th><th>{tr("Format")}</th></tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
             <p class="muted">{tr("Les rapports sont \u{e9}crits dans le dossier exports du projet ; un fichier existant n\u{2019}est jamais remplac\u{e9}.")}</p>
-            <table class="table"><tbody>{rows}</tbody></table>
         </div>
     }
 }

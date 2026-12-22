@@ -202,3 +202,39 @@ fn the_departments_page_lists_each_department_and_asks_to_choose_one() {
     );
     assert!(h.contains("prod-pick-hint"));
 }
+
+#[test]
+fn record_kinds_have_words_and_an_unknown_kind_is_shown_as_it_is() {
+    assert_eq!(kind_name("rf_coordination"), "Coordination RF");
+    assert_eq!(kind_name("kind_of_tomorrow"), "kind_of_tomorrow");
+    // Every module of the department templates (crates/showfile).
+    for t in [
+        "camera",
+        "circuit",
+        "consumption",
+        "dmx_universe",
+        "electrical_requirement",
+        "equipment",
+        "fixture",
+        "ground_support",
+        "io_list",
+        "led_wall",
+        "lighting_plot",
+        "mic_assignment",
+        "patch",
+        "playback",
+        "power_distribution",
+        "power_requirement",
+        "projector",
+        "rf_coordination",
+        "rigging",
+        "signal_flow",
+        "stage_config",
+        "task",
+        "truss",
+        "video_routing",
+        "weight_load",
+    ] {
+        assert_ne!(kind_name(t), t, "no word for {t}");
+    }
+}

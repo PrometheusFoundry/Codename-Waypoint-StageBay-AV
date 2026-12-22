@@ -335,7 +335,6 @@ pub fn SettingsSection(
             {project.map(|ctl| view! { <crate::project_ui::MeasurementCard ctl=ctl /> })}
             {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
             {project.map(|ctl| view! { <SlackCard ctl=ctl families=families units=Signal::from(units) /> })}
-            {project.map(|ctl| view! { <crate::signal_ui::SignalFlowCard ctl=ctl /> })}
             {project.map(|ctl| view! { <crate::show_ui::ShowCard ctl=ctl /> })}
             {project.map(|ctl| view! { <crate::backups_ui::BackupsSection open=ctl.open /> })}
             {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
