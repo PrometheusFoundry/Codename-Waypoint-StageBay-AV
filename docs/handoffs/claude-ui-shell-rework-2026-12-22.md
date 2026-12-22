@@ -42,7 +42,7 @@ Tests that described the removed parts were changed to the new layout. No test w
 
 ## Skills
 - frontend-design: loaded and followed.
-- ui-ux-pro-max: its instructions loaded and its checklist was followed. Its searchable database is not installed in the cloud session, so it was not used.
+- ui-ux-pro-max: its instructions loaded and its checklist was followed. Its searchable database is not installed in the remote environment, so it was not used.
 
 ## Known issues
 - Under about 860 px of drawing width the line key is hidden, so that it does not cover the drawing.
