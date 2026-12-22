@@ -1,0 +1,877 @@
+{
+  "cableOverrides" : {
+
+  },
+  "client" : "Demo Live",
+  "comp" : {
+    "height" : 2288,
+    "width" : 9712
+  },
+  "designer" : "LED Wall Tool",
+  "drawing" : {
+    "asBuiltStamp" : false,
+    "bom" : true,
+    "cableSchedule" : true,
+    "cover" : true,
+    "data" : true,
+    "dimensions" : true,
+    "gearStrip" : true,
+    "gridZones" : true,
+    "panelIDs" : true,
+    "paper" : "tabloid",
+    "pixelMaps" : true,
+    "power" : true,
+    "side" : "both",
+    "sparesPercent" : 5,
+    "structure" : true,
+    "system" : true,
+    "wallIDs" : [
+
+    ]
+  },
+  "equipment" : [
+    {
+      "id" : "8AF80112-FACA-41DA-A39D-326F59D1876F",
+      "kind" : {
+        "processor" : {
+          "_0" : "8AF80112-FACA-41DA-A39D-326F59D1607F"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -16,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "95739CAA-35E2-437F-A984-419E04322042",
+      "kind" : {
+        "processor" : {
+          "_0" : "95739CAA-35E2-437F-A984-419E0432C752"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -15.1,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "8A9133E1-2F58-4236-A532-BB065B108D5E",
+      "kind" : {
+        "processor" : {
+          "_0" : "8A9133E1-2F58-4236-A532-BB065B106A4E"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -14.2,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "9F049C55-3E56-4CCF-8D7D-F513615B096E",
+      "kind" : {
+        "processor" : {
+          "_0" : "9F049C55-3E56-4CCF-8D7D-F513615BEE7E"
+        }
+      },
+      "name" : "",
+      "position" : {
+        "x" : -13.3,
+        "y" : 0,
+        "z" : -4
+      },
+      "walls" : [
+
+      ],
+      "yaw" : 90
+    },
+    {
+      "id" : "68B7B53E-5D0E-4107-9090-B08FA5664082",
+      "kind" : {
+        "powerDistro" : {
+
+        }
+      },
+      "name" : "Stage Distro",
+      "position" : {
+        "x" : 0,
+        "y" : 0,
+        "z" : -2.5
+      },
+      "walls" : [
+        "6F8F6B3A-2D8F-4D02-8FE9-92B8F905E70C",
+        "89CCBEC5-28AB-4FD0-A8BC-54FC4E67759A",
+        "529E22E0-2AB4-47AA-B5D9-3DF6542A9BF3"
+      ],
+      "yaw" : 0
+    },
+    {
+      "id" : "08F09E6E-C186-42D9-9052-29F1F478BFD6",
+      "kind" : {
+        "powerDistro" : {
+
+        }
+      },
+      "name" : "IMAG Distro",
+      "position" : {
+        "x" : -13,
+        "y" : 0,
+        "z" : -2
+      },
+      "walls" : [
+        "DCA4EA77-1EBB-4F5A-A878-46944B64E476",
+        "5A794629-DA4E-492E-8B30-9AF5D4FA0953"
+      ],
+      "yaw" : 0
+    },
+    {
+      "id" : "6EFECD81-5C9D-4F40-95F9-996780BB6B64",
+      "kind" : {
+        "powerDistro" : {
+
+        }
+      },
+      "name" : "FOH Distro",
+      "position" : {
+        "x" : -1,
+        "y" : 0,
+        "z" : 20
+      },
+      "walls" : [
+        "9A1F098B-2883-40C9-BDB4-11A3335A438F",
+        "5ABE33DE-50CF-48C2-9313-A58B91CDA0C8"
+      ],
+      "yaw" : 0
+    }
+  ],
+  "labelTemplates" : [
+
+  ],
+  "name" : "Brompton Arena Show",
+  "panelTypes" : [
+    {
+      "id" : "D3EC4B90-A587-40CB-8667-0A6BF28F5C1E",
+      "spec" : {
+        "kg" : 9.35,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "ROE",
+        "mmD" : 90,
+        "mmH" : 500,
+        "mmW" : 500,
+        "name" : "Black Pearl BP2 V2 (500×500)",
+        "pxH" : 176,
+        "pxW" : 176,
+        "verified" : true,
+        "wAvg" : 80,
+        "wMax" : 160
+      }
+    },
+    {
+      "id" : "9B7B205F-E9A9-446A-9926-69E13A9B3CFD",
+      "spec" : {
+        "kg" : 14,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "ROE",
+        "mmD" : 79,
+        "mmH" : 1200,
+        "mmW" : 600,
+        "name" : "Carbon CB3 MKII (600×1200)",
+        "pxH" : 320,
+        "pxW" : 160,
+        "verified" : true,
+        "wAvg" : 300,
+        "wMax" : 600
+      }
+    },
+    {
+      "id" : "01D95806-4CBC-4E21-A355-AD8D012994B3",
+      "spec" : {
+        "kg" : 21.65,
+        "maxPerPort" : 0,
+        "maxPerPowerLink" : 0,
+        "mfr" : "ROE",
+        "mmD" : 130,
+        "mmH" : 609.6,
+        "mmW" : 609.6,
+        "name" : "Black Marble BM4 floor, glass (609.6×609.6)",
+        "pxH" : 128,
+        "pxW" : 128,
+        "verified" : true,
+        "wAvg" : 140,
+        "wMax" : 280
+      }
+    },
+    {
+      "id" : "ACDC5FC8-51CB-48E4-BE88-F80627776A46",
+      "spec" : {
+        "kg" : 12.6,
+        "maxPerPort" : 20,
+        "maxPerPowerLink" : 0,
+        "mfr" : "Absen",
+        "mmD" : 88,
+        "mmH" : 1000,
+        "mmW" : 500,
+        "name" : "Polaris PL3.9 XL V10 (500×1000)",
+        "pxH" : 256,
+        "pxW" : 128,
+        "verified" : true,
+        "wAvg" : 90,
+        "wMax" : 270
+      }
+    }
+  ],
+  "processorProfiles" : [
+
+  ],
+  "processors" : [
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 2,
+      "id" : "8AF80112-FACA-41DA-A39D-326F59D1607F",
+      "inputH" : 1936,
+      "inputW" : 3696,
+      "model" : "bromptonSX40",
+      "name" : "SX40 Center",
+      "number" : "1",
+      "portPixelsOverride" : 0,
+      "sourceID" : "EF32C942-41B6-4926-ABBD-728951D16E1D",
+      "sourceOutput" : 0
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 2,
+      "id" : "95739CAA-35E2-437F-A984-419E0432C752",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "bromptonSX40",
+      "name" : "SX40 IMAG",
+      "number" : "2",
+      "portPixelsOverride" : 0,
+      "sourceID" : "E48580EB-8376-448F-8AB9-66EC15E3361A",
+      "sourceOutput" : 0
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 2,
+      "id" : "8A9133E1-2F58-4236-A532-BB065B106A4E",
+      "inputH" : 2160,
+      "inputW" : 3840,
+      "model" : "bromptonSX40",
+      "name" : "SX40 Header + Floor",
+      "number" : "3",
+      "portPixelsOverride" : 0,
+      "sourceID" : "EF32C942-41B6-4926-ABBD-728951D16E1D",
+      "sourceOutput" : 1
+    },
+    {
+      "autoDistros" : false,
+      "backup" : false,
+      "distros" : 0,
+      "id" : "9F049C55-3E56-4CCF-8D7D-F513615BEE7E",
+      "inputH" : 1080,
+      "inputW" : 1920,
+      "model" : "bromptonS8",
+      "name" : "S8 Delays",
+      "number" : "4",
+      "portPixelsOverride" : 0,
+      "sourceID" : "EBA9C9E8-84DB-449E-905E-C2C5649710CE",
+      "sourceOutput" : 0
+    }
+  ],
+  "servers" : [
+    {
+      "gpu" : "NVIDIA RTX A6000 (4× DP)",
+      "id" : "EF32C942-41B6-4926-ABBD-728951D16E1D",
+      "kind" : "mediaServer",
+      "mosaicCols" : 4,
+      "mosaicRows" : 1,
+      "name" : "Media Server",
+      "outputs" : [
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        },
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        },
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        },
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        }
+      ]
+    },
+    {
+      "gpu" : "Live production switcher",
+      "id" : "E48580EB-8376-448F-8AB9-66EC15E3361A",
+      "kind" : "switcher",
+      "mosaicCols" : 1,
+      "mosaicRows" : 1,
+      "name" : "IMAG Switcher",
+      "outputs" : [
+        {
+          "h" : 2160,
+          "hz" : 60,
+          "w" : 3840
+        }
+      ]
+    },
+    {
+      "gpu" : "Mac Studio",
+      "id" : "EBA9C9E8-84DB-449E-905E-C2C5649710CE",
+      "kind" : "computer",
+      "mosaicCols" : 1,
+      "mosaicRows" : 1,
+      "name" : "Delay Computer",
+      "outputs" : [
+        {
+          "h" : 1080,
+          "hz" : 60,
+          "w" : 1920
+        }
+      ]
+    }
+  ],
+  "settings" : {
+    "bitDepth" : 8,
+    "breakerAmps" : 20,
+    "derate" : 0.8,
+    "frameRate" : 60,
+    "powerBasis" : "max",
+    "socapex" : true,
+    "threePhase" : true,
+    "units" : "imperial",
+    "voltage" : "208"
+  },
+  "titleBlock" : {
+    "approvedBy" : "",
+    "checkedBy" : "",
+    "company" : "Your Company",
+    "generalNotes" : "1. All panel positions shown viewed from the side noted in the title block.\n2. Data runs are numbered in chain order from the processor\/distro port.\n3. Verify all panel, processor and power specifications against manufacturer data.\n4. Power circuits sized at the breaker rating and load limit shown; balance phases as noted.",
+    "revisions" : [
+      {
+        "by" : "",
+        "date" : 818263121.241162,
+        "description" : "Issued for build",
+        "id" : "48FF3C8D-AF54-4C55-9AA5-2D4D370A2366",
+        "rev" : "A"
+      }
+    ],
+    "showDates" : "Load-in Day 1"
+  },
+  "venue" : "Example Arena",
+  "walls" : [
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "CTR",
+      "colAngles" : [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "colorHex" : "4F8CFF",
+      "colorHex2" : "1F3F8F",
+      "cols" : 21,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 1.2,
+      "id" : "6F8F6B3A-2D8F-4D02-8FE9-92B8F905E70C",
+      "name" : "Center",
+      "panelTypeID" : "D3EC4B90-A587-40CB-8667-0A6BF28F5C1E",
+      "pitch" : 0,
+      "position" : {
+        "x" : -5.1,
+        "y" : 0.9,
+        "z" : 0
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "fer" : 2,
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "8AF80112-FACA-41DA-A39D-326F59D1607F",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 11,
+      "yaw" : 20
+    },
+    {
+      "attach" : {
+        "angle" : 10,
+        "edge" : "top",
+        "offset" : 0,
+        "wallID" : "6F8F6B3A-2D8F-4D02-8FE9-92B8F905E70C"
+      },
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "HDR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "A29BFE",
+      "cols" : 21,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "89CCBEC5-28AB-4FD0-A8BC-54FC4E67759A",
+      "name" : "Header",
+      "panelTypeID" : "D3EC4B90-A587-40CB-8667-0A6BF28F5C1E",
+      "pitch" : 0,
+      "position" : {
+        "x" : 0,
+        "y" : 0,
+        "z" : 0
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "8A9133E1-2F58-4236-A532-BB065B106A4E",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0
+      ],
+      "rows" : 2,
+      "yaw" : 0
+    },
+    {
+      "canvasX" : 0,
+      "canvasY" : 416,
+      "code" : "FLR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "1DD1A1",
+      "cols" : 14,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "529E22E0-2AB4-47AA-B5D9-3DF6542A9BF3",
+      "name" : "LED Floor",
+      "panelTypeID" : "01D95806-4CBC-4E21-A355-AD8D012994B3",
+      "pitch" : -90,
+      "position" : {
+        "x" : -4.27,
+        "y" : 0.15,
+        "z" : 5
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "8A9133E1-2F58-4236-A532-BB065B106A4E",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rows" : 6,
+      "yaw" : 0
+    },
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "IL",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "2ED573",
+      "cols" : 10,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "DCA4EA77-1EBB-4F5A-A878-46944B64E476",
+      "name" : "IMAG L",
+      "panelTypeID" : "9B7B205F-E9A9-446A-9926-69E13A9B3CFD",
+      "pitch" : 0,
+      "position" : {
+        "x" : -15.5,
+        "y" : 3,
+        "z" : 2
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "95739CAA-35E2-437F-A984-419E0432C752",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0
+      ],
+      "rows" : 4,
+      "yaw" : 18
+    },
+    {
+      "canvasX" : 1600,
+      "canvasY" : 0,
+      "code" : "IR",
+      "colAngles" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "FF6B81",
+      "cols" : 10,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "5A794629-DA4E-492E-8B30-9AF5D4FA0953",
+      "name" : "IMAG R",
+      "panelTypeID" : "9B7B205F-E9A9-446A-9926-69E13A9B3CFD",
+      "pitch" : 0,
+      "position" : {
+        "x" : 9.79,
+        "y" : 3,
+        "z" : 0.15
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "95739CAA-35E2-437F-A984-419E0432C752",
+      "rigging" : "flown",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0,
+        0
+      ],
+      "rows" : 4,
+      "yaw" : -18
+    },
+    {
+      "canvasX" : 0,
+      "canvasY" : 0,
+      "code" : "DTL",
+      "colAngles" : [
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "FECA57",
+      "cols" : 4,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "9A1F098B-2883-40C9-BDB4-11A3335A438F",
+      "name" : "Delay Tower L",
+      "panelTypeID" : "ACDC5FC8-51CB-48E4-BE88-F80627776A46",
+      "pitch" : 0,
+      "position" : {
+        "x" : -12,
+        "y" : 0.5,
+        "z" : 22
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "9F049C55-3E56-4CCF-8D7D-F513615BEE7E",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0
+      ],
+      "rows" : 3,
+      "yaw" : 0
+    },
+    {
+      "canvasX" : 512,
+      "canvasY" : 0,
+      "code" : "DTR",
+      "colAngles" : [
+        0,
+        0,
+        0
+      ],
+      "colorHex" : "54A0FF",
+      "cols" : 4,
+      "data" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "disabled" : [
+
+      ],
+      "extraKgPerPanel" : 0,
+      "id" : "5ABE33DE-50CF-48C2-9313-A58B91CDA0C8",
+      "name" : "Delay Tower R",
+      "panelTypeID" : "ACDC5FC8-51CB-48E4-BE88-F80627776A46",
+      "pitch" : 0,
+      "position" : {
+        "x" : 10,
+        "y" : 0.5,
+        "z" : 22
+      },
+      "power" : {
+        "custom" : false,
+        "pattern" : {
+          "chunk" : "lines",
+          "maxPerRun" : 0,
+          "preset" : "recommend",
+          "start" : "auto"
+        },
+        "runs" : [
+
+        ]
+      },
+      "processorID" : "9F049C55-3E56-4CCF-8D7D-F513615BEE7E",
+      "rigging" : "ground",
+      "roll" : 0,
+      "rowAngles" : [
+        0,
+        0
+      ],
+      "rows" : 3,
+      "yaw" : 0
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 //! Mapping of the show control DTOs to `cablepath-showctl` types. Pure and
 //! wasm-friendly: the backend and the screen both use it (ADR-0009).
 
-use crate::{CueListDto, FixtureDto};
+use crate::{CueListDto, FixtureDto, FrameDto};
 use cablepath_showctl::patch::{Protocol, UniverseSpec};
 use cablepath_showctl::{Continue, Cue, CueKind, Fixture};
 
@@ -20,6 +20,20 @@ pub fn spec(protocol_s: &str, universe: i64, host: &str) -> Option<UniverseSpec>
         universe: u16::try_from(universe).ok()?,
         host: host.trim().into(),
     })
+}
+
+/// A lighting frame as the DTO the network output takes.
+pub fn frame_dto(f: &cablepath_showctl::Frame) -> FrameDto {
+    FrameDto {
+        protocol: match f.spec.protocol {
+            Protocol::Sacn => "sacn",
+            Protocol::ArtNet => "artnet",
+        }
+        .into(),
+        universe: i64::from(f.spec.universe),
+        host: f.spec.host.clone(),
+        data: f.data.clone(),
+    }
 }
 
 fn fixture(f: &FixtureDto) -> Fixture {
@@ -87,4 +101,23 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn frame_dto_round_trips_through_spec() {
+        let spec = spec("artnet", 4, " 10.0.0.5 ").unwrap();
+        let d = frame_dto(&cablepath_showctl::Frame {
+            spec: spec.clone(),
+            data: vec![1, 2],
+        });
+        assert_eq!(
+            (d.protocol.as_str(), d.universe, d.host.as_str()),
+            ("artnet", 4, "10.0.0.5")
+        );
+        assert_eq!(super::spec(&d.protocol, d.universe, &d.host), Some(spec));
+    }
 }

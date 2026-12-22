@@ -716,6 +716,19 @@ pub struct UnrestoredRouteDto {
     pub reason: String,
 }
 
+/// One drawing of the project, in tab order (ADR-0011).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrawingDto {
+    pub source_id: String,
+    pub name: String,
+    /// The drawing that is open on the plan.
+    pub active: bool,
+    /// Traced routes owned by this drawing (counts only, no lengths).
+    pub route_count: u32,
+    /// Shared runs owned by this drawing.
+    pub run_count: u32,
+}
+
 /// Everything the project screen shows. Each mutating command returns it,
 /// after the change was saved.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -725,6 +738,9 @@ pub struct WorkspaceStateDto {
     /// Registered drawing (source id and file name), when one is imported.
     pub drawing_source_id: Option<String>,
     pub drawing_name: Option<String>,
+    /// The project's drawings in tab order (ADR-0011).
+    #[serde(default)]
+    pub drawings: Vec<DrawingDto>,
     pub plan: Option<PlanStateDto>,
     pub inventory: Option<InventoryStatusDto>,
     pub inventory_source_id: Option<String>,
@@ -783,6 +799,9 @@ pub struct WorkspaceStateDto {
     /// The LED wall project as one JSON document (the planner's own format); `None` = none yet.
     #[serde(default)]
     pub led_project: Option<String>,
+    /// What the last `.ledwall` import left out or could not map (this session only).
+    #[serde(default)]
+    pub led_import_notes: Vec<String>,
 }
 
 /// One show control cue. `kind` is `memo`, `wait`, `light` or `osc`; `cont` is
@@ -823,6 +842,15 @@ pub struct FixtureDto {
 pub struct CueListDto {
     pub cues: Vec<CueDto>,
     pub fixtures: Vec<FixtureDto>,
+}
+
+/// One DMX frame to put on the wire: where, and the slot values.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FrameDto {
+    pub protocol: String,
+    pub universe: i64,
+    pub host: String,
+    pub data: Vec<u8>,
 }
 
 /// A problem with a cue or a fixture. `level` is `bad` (the cue is refused or

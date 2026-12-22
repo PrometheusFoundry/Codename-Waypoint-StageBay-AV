@@ -135,6 +135,11 @@ pub fn ws_led_project_args(project: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "project": project })
 }
 
+/// Arguments of `ws_import_ledwall`.
+pub fn ws_import_ledwall_args(path: &str, replace: bool) -> serde_json::Value {
+    serde_json::json!({ "path": path, "replace": replace })
+}
+
 /// Arguments of `ws_set_show`.
 pub fn ws_show_args(show: &cablepath_app_dto::ShowDto) -> serde_json::Value {
     serde_json::json!({ "show": show })
@@ -414,6 +419,12 @@ mod tauri_ipc {
         parse_workspace_state(&invoke_json(cmd, args).await?)
     }
 
+    /// Put lighting frames on the local network; returns how many were sent.
+    pub async fn dmx_send(frames: &[cablepath_app_dto::FrameDto]) -> Result<usize, String> {
+        let json = invoke_json("dmx_send", serde_json::json!({ "frames": frames })).await?;
+        json.parse::<usize>().map_err(|e| e.to_string())
+    }
+
     /// The open project's state, or `None` (the backend returns `null`).
     pub async fn ws_state() -> Result<Option<WorkspaceStateDto>, String> {
         let json = invoke_json("ws_state", serde_json::json!({})).await?;
@@ -457,6 +468,12 @@ mod tauri_ipc {
                 ws_export_selection_args(format, route_ids),
             )
             .await?,
+        )
+    }
+
+    pub async fn ws_export_led(kind: &str) -> Result<ExportResultDto, String> {
+        parse_export_result(
+            &invoke_json("ws_export_led", serde_json::json!({ "kind": kind })).await?,
         )
     }
 
@@ -683,12 +700,12 @@ mod tauri_ipc {
 
 #[cfg(feature = "tauri")]
 pub use tauri_ipc::{
-    apply_inventory, calculate_route, cancel_inventory, close_plan, inventory_status, list_routes,
-    load_export_language, load_language, load_last_project, load_layout, load_shortcuts, now_iso,
-    plan_command, preview_inventory, project_command, project_snapshot, save_language,
-    save_last_project, save_layout, save_shortcuts, set_export_language, sf_call, today_iso,
-    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
+    apply_inventory, calculate_route, cancel_inventory, close_plan, dmx_send, inventory_status,
+    list_routes, load_export_language, load_language, load_last_project, load_layout,
+    load_shortcuts, now_iso, plan_command, preview_inventory, project_command, project_snapshot,
+    save_language, save_last_project, save_layout, save_shortcuts, set_export_language, sf_call,
+    today_iso, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
     ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf, ws_export_labels,
-    ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
+    ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
     ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

@@ -14,7 +14,7 @@ Status words: DONE (merged and tested), BUILT (in an open draft PR, tested, not 
 | 4 | Memo, Wait cues | Show Control | PORT | BUILT |
 | 5 | Light cue: channels, named fixtures, fade, keepalive | Show Control, Video & LED | PORT | BUILT (`showctl::channels/patch/lights`) |
 | 6 | Lighting patch editor + validation, read-only dashboard | Show Control | PORT | Validation BUILT; editor and dashboard UI NOT STARTED |
-| 7 | Art-Net and sACN output, local-network guard | Show Control | PORT (packets) + shell (socket) | Packets BUILT (UNVERIFIED on real gear); sending NOT STARTED |
+| 7 | Art-Net and sACN output, local-network guard | Show Control | PORT (packets) + shell (socket) | Packets BUILT; sending BUILT (UDP, local network only, off by default, loopback-tested). UNVERIFIED on real gear |
 | 8 | Network cue (OSC/text/hex over UDP/TCP) | Show Control, Media Server | PORT (`CueKind::Osc`) | Cue kind BUILT; sender NOT STARTED |
 | 9 | OSC in: `/go`, `/cue/<n>/start`, queries, feedback to Companion | Show Control, Hardware control | PORT | NOT STARTED |
 | 10 | MIDI in/out, MSC, MIDI file cue, MTC timecode out | Show Control | PORT | NOT STARTED |

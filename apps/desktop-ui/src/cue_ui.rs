@@ -104,6 +104,25 @@ fn clock_ms() -> Option<i64> {
     }
 }
 
+/// Hand the frames to the desktop shell, which sends them on the local
+/// network. Does nothing outside the desktop build.
+#[allow(unused_variables)]
+fn send_frames(frames: &[cablepath_showctl::Frame], error: RwSignal<Option<String>>) {
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    {
+        let dtos: Vec<_> = frames
+            .iter()
+            .map(cablepath_app_dto::showcontrol::frame_dto)
+            .collect();
+        leptos::task::spawn_local(async move {
+            match crate::api::dmx_send(&dtos).await {
+                Ok(_) => error.set(None),
+                Err(e) => error.set(Some(e)),
+            }
+        });
+    }
+}
+
 fn kind_label(k: &str) -> &'static str {
     match k {
         "memo" => tr("Note"),
@@ -148,6 +167,9 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let engine: StoredValue<Engine> = StoredValue::new(Engine::default());
     let lights: StoredValue<Lights> = StoredValue::new(Lights::new());
     let run: RwSignal<RunState> = RwSignal::new(RunState::default());
+    // Network output: OFF until the operator turns it on, every session.
+    let net_on = RwSignal::new(false);
+    let net_error: RwSignal<Option<String>> = RwSignal::new(None);
     let kind = RwSignal::new("memo".to_string());
     let name = RwSignal::new(String::new());
     let length = RwSignal::new(String::new());
@@ -198,9 +220,10 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let step = move |now: i64| {
         let fired = engine.try_update_value(|e| e.tick(now)).unwrap_or_default();
         run_fired(fired, now);
-        lights.update_value(|l| {
-            l.tick(now);
-        });
+        let frames = lights.try_update_value(|l| l.tick(now)).unwrap_or_default();
+        if net_on.get_untracked() && !frames.is_empty() {
+            send_frames(&frames, net_error);
+        }
         refresh(now);
     };
     // Rebuild the engine when the saved list changes and nothing is running.
@@ -416,8 +439,19 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <button type="button" class="btn primary" data-testid="cue-go" disabled=move || clock_ms().is_none() on:click=go>{tr("GO")}</button>
                 <button type="button" class="btn" data-testid="cue-panic" on:click=panic_btn>{tr("Panique")}</button>
                 {move || clock_ms().is_none().then(|| view! { <span class="muted small" data-testid="cue-no-clock">{tr("Horloge disponible dans l'application de bureau seulement.")}</span> })}
-                <span class="muted small">{tr("Sortie r\u{e9}seau non branch\u{e9}e : les niveaux s'affichent seulement.")}</span>
+                <label class="muted small" data-testid="cue-net-label">
+                    <input type="checkbox" data-testid="cue-net" prop:checked=move || net_on.get()
+                        disabled=move || clock_ms().is_none()
+                        on:change=move |ev| {
+                            let on = event_target_checked(&ev);
+                            net_on.set(on);
+                            if !on { net_error.set(None); }
+                        } />
+                    " "{tr("Envoyer sur le r\u{e9}seau local (Art-Net / sACN)")}
+                </label>
+                {move || (!net_on.get()).then(|| view! { <span class="muted small" data-testid="cue-net-off">{tr("Sortie r\u{e9}seau coup\u{e9}e : les niveaux s'affichent seulement.")}</span> })}
             </div>
+            {move || net_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="cue-net-error">{e}</p> })}
             {move || run.get().refused.map(|e| view! { <p role="alert" class="blockers" data-testid="cue-refused">{e}</p> })}
             <ul class="sf-list" data-testid="cue-list">{rows}</ul>
             <div class="rd-row">

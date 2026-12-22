@@ -609,6 +609,23 @@ fn ws_set_signal_flow(
     with_ws(&ws, |w| w.set_signal_flow(&flow))
 }
 
+/// Export the LED wall cable schedule, parts list or labels as CSV (`kind`: cables, parts, labels).
+#[tauri::command]
+fn ws_export_led(kind: String, ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_led(&kind, &at))
+}
+
+/// Import a ledwalltool `.ledwall` file (read only; the original is kept in the project).
+#[tauri::command]
+fn ws_import_ledwall(
+    path: String,
+    replace: bool,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.import_ledwall(Path::new(path.trim()), replace))
+}
+
 #[tauri::command]
 fn ws_set_led_project(
     project: Option<String>,
@@ -632,6 +649,30 @@ fn ws_set_cue_list(
 ) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.set_cue_list(&cue_list))
 }
+
+/// Put lighting frames on the local network (Art-Net / sACN). The screen only
+/// calls this while its "Envoyer sur le réseau" switch is on.
+#[tauri::command]
+fn dmx_send(
+    frames: Vec<cablepath_app_dto::FrameDto>,
+    out: State<'_, DmxOut>,
+) -> Result<usize, AppError> {
+    let mut guard = out
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Sortie réseau verrouillée.".into()))?;
+    if guard.is_none() {
+        *guard = Some(cablepath_app_core::dmxout::DmxSender::new().map_err(AppError::Network)?);
+    }
+    guard
+        .as_mut()
+        .expect("sender was just created")
+        .send(&frames)
+        .map_err(AppError::Network)
+}
+
+/// The lazily opened network output.
+struct DmxOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::DmxSender>>);
 
 #[tauri::command]
 fn sf_state(
@@ -1140,6 +1181,7 @@ pub fn run() {
             }
         }))
         .manage(source)
+        .manage(DmxOut(std::sync::Mutex::new(None)))
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
@@ -1205,8 +1247,11 @@ pub fn run() {
             ws_set_slack,
             ws_set_signal_flow,
             ws_set_led_project,
+            ws_export_led,
+            ws_import_ledwall,
             ws_set_show,
             ws_set_cue_list,
+            dmx_send,
             sf_state,
             sf_create_master,
             sf_update_info,
