@@ -2135,4 +2135,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Quincaillerie (g par panneau)", "Hardware (g per panel)"),
     ("Couleur du mur (hex)", "Wall colour (hex)"),
+    (
+        "Exemples (fichiers fournis avec LED Wall Tool) :",
+        "Examples (files published with LED Wall Tool):",
+    ),
 ];
