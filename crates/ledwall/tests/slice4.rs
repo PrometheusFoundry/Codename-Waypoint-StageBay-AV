@@ -238,3 +238,23 @@ fn every_built_in_label_renders_to_escaped_svg() {
         assert!(svg.contains(&format!("viewBox=\"0 0 {} {}\"", t.width, t.height)));
     }
 }
+
+#[test]
+fn pixel_map_has_one_rect_per_enabled_panel_and_escapes_names() {
+    use cablepath_ledwall::{Cell, LedProject, pixel_map::pixel_map_svg};
+    assert!(pixel_map_svg(&LedProject::default()).is_none());
+    let mut p = LedProject::default();
+    p.panel_types
+        .push(cablepath_ledwall::catalog::panels()[0].clone());
+    let mut w = cablepath_ledwall::Wall::new("A&B <1>", 0, 3, 2);
+    w.disabled.insert(Cell::new(0, 0));
+    p.walls.push(w);
+    let svg = pixel_map_svg(&p).expect("svg");
+    // background rect + 5 enabled panels
+    assert_eq!(svg.matches("<rect").count(), 6, "{svg}");
+    assert!(svg.contains("A&amp;B &lt;1&gt;"), "{svg}");
+    assert!(!svg.contains("A&B"), "{svg}");
+    // a wall with a missing panel type is refused, not guessed
+    p.walls[0].panel_type = 99;
+    assert!(pixel_map_svg(&p).is_none());
+}

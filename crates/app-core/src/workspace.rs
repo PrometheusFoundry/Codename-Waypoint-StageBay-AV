@@ -869,6 +869,21 @@ impl ProjectWorkspace {
         };
         let rep = led::analyze(&p);
         let all: Vec<usize> = (0..p.walls.len()).collect();
+        if kind == "pixelmap" {
+            let Some(svg) = led::pixel_map::pixel_map_svg(&p) else {
+                return Err(AppError::Export(
+                    "rien \u{e0} exporter : aucun mur valide dans ce projet".into(),
+                ));
+            };
+            let path =
+                self.write_export("mur-led-pixelmap", "svg", generated_at, svg.as_bytes())?;
+            return Ok(ExportResultDto {
+                path: path.to_string_lossy().into_owned(),
+                size_bytes: svg.len() as u64,
+                route_count: p.walls.len() as u32,
+                unresolved_count: 0,
+            });
+        }
         let (name, rows, unknown, text) = match kind {
             "cables" => {
                 let lines = led::schedule::cables(&p, &rep, &all);

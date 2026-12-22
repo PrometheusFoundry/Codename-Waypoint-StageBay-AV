@@ -613,10 +613,15 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                                     Tab::Parts => Some("parts"),
                                     _ => None,
                                 };
-                                kind.map(|k| view! {
+                                let pix = view! {
+                                    <button type="button" class="btn" data-testid="led-export-pixelmap"
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("pixelmap")>{tr("Carte de pixels (SVG)")}</button>
+                                };
+                                let csv = kind.map(|k| view! {
                                     <button type="button" class="btn" data-testid=format!("led-export-{k}")
                                         disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(k)>{tr("Exporter en CSV")}</button>
-                                })
+                                });
+                                view! { {csv}{pix} }
                             }}
                             {move || ctl.led_export.get().map(|r| match r {
                                 Ok(x) => view! { <span class="muted small mono" data-testid="led-export-done">{format!("{} {}", tr("Export\u{e9} :"), x.path)}</span> }.into_any(),

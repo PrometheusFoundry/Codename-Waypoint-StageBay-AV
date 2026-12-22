@@ -89,6 +89,13 @@ fn led_exports_are_written_to_the_project_and_refused_when_empty() {
         assert!(text.starts_with(head), "{kind}: {text}");
         assert!(r.path.contains("exports"), "{}", r.path);
     }
+    let r = ws.export_led("pixelmap", "2026-12-21T00:00:00Z").unwrap();
+    assert!(r.path.ends_with(".svg"), "{}", r.path);
+    assert!(
+        std::fs::read_to_string(&r.path)
+            .unwrap()
+            .starts_with("<svg")
+    );
     assert!(ws.export_led("nonsense", "2026-12-21T00:00:00Z").is_err());
 }
 

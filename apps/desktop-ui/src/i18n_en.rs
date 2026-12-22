@@ -2188,6 +2188,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Planning tool: always verify against the manufacturers' data sheets.",
     ),
     ("Mod\u{e8}le d'\u{e9}tiquette", "Label template"),
+    ("Carte de pixels (SVG)", "Pixel map (SVG)"),
     ("Mesurer ces c\u{e2}bles", "Measure these cables"),
     ("Ouvrir le plan", "Open drawing"),
     ("sur un autre plan", "on another drawing"),
