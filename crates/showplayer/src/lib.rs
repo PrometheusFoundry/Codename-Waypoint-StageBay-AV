@@ -20,7 +20,7 @@ mod synctest;
 mod vst;
 mod web;
 
-pub use host::{Host, Reply, Request, Tools};
+pub use host::{Host, Reply, Request, Tools, is_show};
 pub use platform::Platform;
 
 #[cfg(test)]

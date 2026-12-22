@@ -35,5 +35,6 @@ StageBay hosts **Flashback's own operator screen and playback engine, unchanged*
 ## Costs
 - About 1.2 MB in the app. New direct dependencies, all already in the tree: `sha2`, `windows-sys` (Windows), `webkit2gtk` (Linux test bench only). One new one: `tauri-plugin-global-shortcut` (`docs/third-party`). No network use at runtime beyond what the operator sets up.
 - Updating Flashback means copying its `src/` again. The tests then list any call the host does not know.
-- Shows stay `.showplayer` files. Linking them to the project database (ADR-0010) is a later step. Until then, StageBay's own Cues page and Flashback's cue list are separate lists.
+- Shows are `.stagebay-media` files (Mubeen, 2026-12-22). The content is still Flashback's format, so a show goes back to Flashback by renaming it. What the operator reads says StageBay: `web.rs` changes those words as it serves the pages, the files stay Flashback's. OSC addresses keep `/showplayer` and `/flashback`, because Companion setups use them.
+- Linking show files to the project database (ADR-0010) is a later step. Until then, StageBay's own Cues page and Flashback's cue list are separate lists.
 - `dragDropEnabled` is off for the main window: Flashback reorders cues by drag and drop, which Tauri's file drop blocks on Windows.

@@ -838,6 +838,14 @@ fn ws_import_ledwall(
 }
 
 #[tauri::command]
+fn ws_set_gear(
+    gear: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_gear(gear.as_deref()))
+}
+
+#[tauri::command]
 fn ws_set_led_project(
     project: Option<String>,
     ws: State<'_, Workspace>,
@@ -1403,12 +1411,13 @@ pub fn run() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch hands over to the
         // running window instead of failing on the shared WebView2 profile.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             use tauri::Manager;
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
+                player::started_again(&w, args, &cwd);
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -1493,6 +1502,7 @@ pub fn run() {
             ws_set_slack,
             ws_set_signal_flow,
             ws_set_led_project,
+            ws_set_gear,
             ws_export_led,
             ws_import_ledwall,
             ws_set_show,

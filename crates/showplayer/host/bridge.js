@@ -247,6 +247,21 @@
   }
   // Zoom belongs to the frame around the page (host.js).
   on('menu', (cmd) => { if (/^zoom-/.test(cmd)) parent.stagebayZoom(cmd); });
+  // A show opened from the file manager. The welcome screen steps aside, unless it offers an unsaved show: that is answered first.
+  let openNext = null;
+  on('show:asked', async (file) => {
+    const waiting = openNext; openNext = file;
+    if (waiting) return;
+    const wait = () => new Promise((r) => setTimeout(r, 200));
+    while (!window.app || !(app.startupShown || app.adopted)) await wait();
+    // A closed dialog stays in the page, hidden.
+    const welcome = (part = '') => document.querySelector(`#modalBack:not(.hidden) .mbody.start${part}`);
+    for (let i = 0; i < 5 && !app.adopted && !document.querySelector('.mbody.start'); i++) await wait();
+    while (welcome(' .recover')) await wait();
+    if (welcome()) app.closeModal();
+    file = openNext; openNext = null;
+    app.open(file);
+  });
   on('app:request-close', () => tell('app:close-seen'));
   function menuClick(id) { tell('menu:click', id); }
   window.addEventListener('keydown', (e) => {

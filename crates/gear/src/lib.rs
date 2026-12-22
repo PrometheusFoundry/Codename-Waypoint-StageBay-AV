@@ -1,0 +1,565 @@
+//! Equipment, modules and patching (System Designer, GearConnect-style).
+//!
+//! An [`Item`] (a console, stage box, processor, switch...) carries any number
+//! of [`Module`]s (expansion cards, I/O blocks), and each module carries
+//! [`Port`]s. A [`Patch`] joins an output port to an input port of the same
+//! signal. Nothing here is invented equipment data: the user (or a later
+//! catalog import) supplies items, and templates only generate numbered ports.
+//! Messages are French, like the other core crates.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Dir {
+    In,
+    Out,
+    /// Bidirectional (network, AES50, Dante, USB...).
+    Io,
+}
+
+impl Dir {
+    pub fn code(self) -> &'static str {
+        match self {
+            Dir::In => "in",
+            Dir::Out => "out",
+            Dir::Io => "io",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Port {
+    /// Unique inside its item, for example "A1" or "SDI-3".
+    pub id: String,
+    pub label: String,
+    /// Signal type as typed by the user ("XLR analog", "SDI", "Dante"...).
+    pub signal: String,
+    pub dir: Dir,
+    #[serde(default)]
+    pub connector: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Module {
+    pub id: String,
+    pub name: String,
+    pub ports: Vec<Port>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub mfr: String,
+    #[serde(default)]
+    pub model: String,
+    /// Department or area ("Audio", "Video", "FOH"...). Free text.
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub ip: String,
+    #[serde(default)]
+    pub notes: String,
+    pub modules: Vec<Module>,
+}
+
+/// One side of a patch.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct End {
+    pub item: String,
+    pub port: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Patch {
+    pub from: End,
+    pub to: End,
+    /// Optional cable id of the takeoff, so the patch list joins the cable list.
+    #[serde(default)]
+    pub cable: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gear {
+    pub items: Vec<Item>,
+    pub patches: Vec<Patch>,
+}
+
+/// Row of the patch list report.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    pub from_item: String,
+    pub from_module: String,
+    pub from_port: String,
+    pub to_item: String,
+    pub to_module: String,
+    pub to_port: String,
+    pub signal: String,
+    pub cable: String,
+}
+
+impl Item {
+    pub fn ports(&self) -> impl Iterator<Item = (&Module, &Port)> {
+        self.modules
+            .iter()
+            .flat_map(|m| m.ports.iter().map(move |p| (m, p)))
+    }
+    pub fn port(&self, id: &str) -> Option<(&Module, &Port)> {
+        self.ports().find(|(_, p)| p.id == id)
+    }
+}
+
+/// `count` numbered ports `PREFIX1..PREFIXn` of one signal and direction. This
+/// is the only "template": it fills in numbers, never equipment facts.
+pub fn numbered_ports(
+    prefix: &str,
+    count: u32,
+    signal: &str,
+    dir: Dir,
+    connector: &str,
+) -> Result<Vec<Port>, String> {
+    let prefix = prefix.trim();
+    if prefix.is_empty() || prefix.contains(char::is_whitespace) {
+        return Err("Pr\u{e9}fixe de port requis, sans espace (par exemple IN).".into());
+    }
+    if count == 0 || count > 256 {
+        return Err("Nombre de ports : 1 \u{e0} 256.".into());
+    }
+    if signal.trim().is_empty() {
+        return Err("Type de signal requis.".into());
+    }
+    Ok((1..=count)
+        .map(|n| Port {
+            id: format!("{prefix}{n}"),
+            label: format!("{prefix} {n}"),
+            signal: signal.trim().into(),
+            dir,
+            connector: connector.trim().into(),
+        })
+        .collect())
+}
+
+impl Gear {
+    pub fn item(&self, id: &str) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
+    }
+
+    pub fn add_item(&mut self, id: &str, name: &str) -> Result<(), String> {
+        let id = id.trim();
+        if id.is_empty() {
+            return Err("Identifiant d\u{2019}appareil requis.".into());
+        }
+        if self.item(id).is_some() {
+            return Err(format!(
+                "L\u{2019}appareil \u{ab}\u{a0}{id}\u{a0}\u{bb} existe d\u{e9}j\u{e0}."
+            ));
+        }
+        let name = name.trim();
+        self.items.push(Item {
+            id: id.into(),
+            name: if name.is_empty() {
+                id.into()
+            } else {
+                name.into()
+            },
+            ..Item::default()
+        });
+        Ok(())
+    }
+
+    /// Remove an item and every patch that touches it.
+    pub fn remove_item(&mut self, id: &str) {
+        self.items.retain(|i| i.id != id);
+        self.patches
+            .retain(|p| p.from.item != id && p.to.item != id);
+    }
+
+    /// Add a module with its ports. Port ids stay unique inside the item.
+    pub fn add_module(&mut self, item: &str, name: &str, ports: Vec<Port>) -> Result<(), String> {
+        let it = self
+            .items
+            .iter_mut()
+            .find(|i| i.id == item)
+            .ok_or("Appareil introuvable.")?;
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("Nom du module requis.".into());
+        }
+        let used: BTreeSet<&str> = it.ports().map(|(_, p)| p.id.as_str()).collect();
+        if let Some(p) = ports.iter().find(|p| used.contains(p.id.as_str())) {
+            return Err(format!(
+                "Le port \u{ab}\u{a0}{}\u{a0}\u{bb} existe d\u{e9}j\u{e0} sur cet appareil (changez le pr\u{e9}fixe).",
+                p.id
+            ));
+        }
+        let mut next = it.modules.len() + 1;
+        while it.modules.iter().any(|m| m.id == format!("M{next}")) {
+            next += 1;
+        }
+        it.modules.push(Module {
+            id: format!("M{next}"),
+            name: name.into(),
+            ports,
+        });
+        Ok(())
+    }
+
+    /// Remove a module and the patches on its ports.
+    pub fn remove_module(&mut self, item: &str, module: &str) {
+        let Some(it) = self.items.iter_mut().find(|i| i.id == item) else {
+            return;
+        };
+        let gone: BTreeSet<String> = it
+            .modules
+            .iter()
+            .filter(|m| m.id == module)
+            .flat_map(|m| m.ports.iter().map(|p| p.id.clone()))
+            .collect();
+        it.modules.retain(|m| m.id != module);
+        self.patches.retain(|p| {
+            !(p.from.item == item && gone.contains(&p.from.port)
+                || p.to.item == item && gone.contains(&p.to.port))
+        });
+    }
+
+    fn port_of(&self, e: &End) -> Option<&Port> {
+        self.item(&e.item)?.port(&e.port).map(|(_, p)| p)
+    }
+
+    /// Why a patch cannot be made, or `Ok` with nothing changed. An output may
+    /// feed several inputs; an input takes exactly one source.
+    pub fn check_patch(&self, from: &End, to: &End) -> Result<(), String> {
+        let a = self
+            .port_of(from)
+            .ok_or("Port de d\u{e9}part introuvable.")?;
+        let b = self
+            .port_of(to)
+            .ok_or("Port d\u{2019}arriv\u{e9}e introuvable.")?;
+        if from == to {
+            return Err("Un port ne peut pas \u{ea}tre patch\u{e9} sur lui-m\u{ea}me.".into());
+        }
+        if a.dir == Dir::In {
+            return Err(
+                "Le d\u{e9}part doit \u{ea}tre une sortie (ou un port bidirectionnel).".into(),
+            );
+        }
+        if b.dir == Dir::Out {
+            return Err(
+                "L\u{2019}arriv\u{e9}e doit \u{ea}tre une entr\u{e9}e (ou un port bidirectionnel)."
+                    .into(),
+            );
+        }
+        if !a.signal.eq_ignore_ascii_case(&b.signal) {
+            return Err(format!(
+                "Signaux diff\u{e9}rents : {} \u{2192} {}.",
+                a.signal, b.signal
+            ));
+        }
+        // An input takes one source; a bidirectional port is busy if patched either way.
+        let dest_busy = self
+            .patches
+            .iter()
+            .any(|p| p.to == *to || (b.dir == Dir::Io && p.from == *to));
+        let src_busy = a.dir == Dir::Io && self.patches.iter().any(|p| p.to == *from);
+        if dest_busy || src_busy {
+            return Err("Ce port est d\u{e9}j\u{e0} patch\u{e9}.".into());
+        }
+        Ok(())
+    }
+
+    pub fn add_patch(&mut self, from: End, to: End, cable: &str) -> Result<(), String> {
+        self.check_patch(&from, &to)?;
+        self.patches.push(Patch {
+            from,
+            to,
+            cable: cable.trim().into(),
+        });
+        Ok(())
+    }
+
+    pub fn remove_patch(&mut self, at: usize) {
+        if at < self.patches.len() {
+            self.patches.remove(at);
+        }
+    }
+
+    /// GearConnect-style bulk patch: join the free ports of module `a` of item
+    /// `from` to the free compatible ports of module `b` of item `to`, in order.
+    /// Returns how many patches were made. Ports that do not match stay free.
+    pub fn bulk_patch(&mut self, from: (&str, &str), to: (&str, &str)) -> Result<usize, String> {
+        let list = |g: &Gear, (item, module): (&str, &str)| -> Result<Vec<Port>, String> {
+            let m = g
+                .item(item)
+                .and_then(|i| i.modules.iter().find(|m| m.id == module))
+                .ok_or("Module introuvable.")?;
+            Ok(m.ports.clone())
+        };
+        let src = list(self, from)?;
+        let dst = list(self, to)?;
+        let mut made = 0;
+        let mut di = dst.iter();
+        for s in &src {
+            let a = End {
+                item: from.0.into(),
+                port: s.id.clone(),
+            };
+            if s.dir == Dir::In {
+                continue;
+            }
+            for d in di.by_ref() {
+                let b = End {
+                    item: to.0.into(),
+                    port: d.id.clone(),
+                };
+                if self.check_patch(&a, &b).is_ok() {
+                    self.patches.push(Patch {
+                        from: a.clone(),
+                        to: b,
+                        cable: String::new(),
+                    });
+                    made += 1;
+                    break;
+                }
+            }
+        }
+        if made == 0 {
+            return Err("Aucun port compatible \u{e0} patcher entre ces deux modules.".into());
+        }
+        Ok(made)
+    }
+
+    /// Patch list in the order the patches were made.
+    pub fn patch_list(&self) -> Vec<Row> {
+        self.patches
+            .iter()
+            .filter_map(|p| {
+                let fi = self.item(&p.from.item)?;
+                let ti = self.item(&p.to.item)?;
+                let (fm, fp) = fi.port(&p.from.port)?;
+                let (tm, tp) = ti.port(&p.to.port)?;
+                Some(Row {
+                    from_item: fi.name.clone(),
+                    from_module: fm.name.clone(),
+                    from_port: fp.label.clone(),
+                    to_item: ti.name.clone(),
+                    to_module: tm.name.clone(),
+                    to_port: tp.label.clone(),
+                    signal: fp.signal.clone(),
+                    cable: p.cable.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Ports that nothing is patched to or from.
+    pub fn unpatched(&self) -> Vec<(String, String)> {
+        let used: BTreeSet<&End> = self.patches.iter().flat_map(|p| [&p.from, &p.to]).collect();
+        self.items
+            .iter()
+            .flat_map(|i| {
+                i.ports()
+                    .filter(|(_, p)| {
+                        !used.contains(&End {
+                            item: i.id.clone(),
+                            port: p.id.clone(),
+                        })
+                    })
+                    .map(|(_, p)| (i.name.clone(), p.label.clone()))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+}
+
+fn csv_cell(s: &str) -> String {
+    // Quote when needed and neutralise spreadsheet formulas in imported text.
+    let mut t = s.replace('"', "\"\"");
+    if t.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        t.insert(0, '\'');
+    }
+    if t.contains([',', '"', '\n', '\r']) || t != s {
+        format!("\"{t}\"")
+    } else {
+        t
+    }
+}
+
+/// The patch list as CSV (header included), UTF-8, `\n` line ends.
+pub fn patch_list_csv(rows: &[Row]) -> String {
+    let mut out =
+        String::from("From item,From module,From port,To item,To module,To port,Signal,Cable\n");
+    for r in rows {
+        let cells = [
+            &r.from_item,
+            &r.from_module,
+            &r.from_port,
+            &r.to_item,
+            &r.to_module,
+            &r.to_port,
+            &r.signal,
+            &r.cable,
+        ];
+        out.push_str(
+            &cells
+                .iter()
+                .map(|c| csv_cell(c))
+                .collect::<Vec<_>>()
+                .join(","),
+        );
+        out.push('\n');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rig() -> Gear {
+        let mut g = Gear::default();
+        g.add_item("STAGEBOX", "Stage box").unwrap();
+        g.add_item("CONSOLE", "Console").unwrap();
+        let outs = numbered_ports("OUT", 4, "XLR analog", Dir::Out, "XLR").unwrap();
+        g.add_module("STAGEBOX", "Output card", outs).unwrap();
+        let ins = numbered_ports("IN", 4, "xlr ANALOG", Dir::In, "XLR").unwrap();
+        g.add_module("CONSOLE", "Input card", ins).unwrap();
+        g
+    }
+
+    fn end(i: &str, p: &str) -> End {
+        End {
+            item: i.into(),
+            port: p.into(),
+        }
+    }
+
+    #[test]
+    fn numbered_ports_are_validated() {
+        assert_eq!(numbered_ports("A", 3, "SDI", Dir::In, "").unwrap().len(), 3);
+        assert!(numbered_ports("", 3, "SDI", Dir::In, "").is_err());
+        assert!(numbered_ports("A B", 3, "SDI", Dir::In, "").is_err());
+        assert!(numbered_ports("A", 0, "SDI", Dir::In, "").is_err());
+        assert!(numbered_ports("A", 3, " ", Dir::In, "").is_err());
+    }
+
+    #[test]
+    fn items_and_modules_are_unique() {
+        let mut g = rig();
+        assert!(g.add_item("STAGEBOX", "x").is_err());
+        assert!(g.add_item(" ", "x").is_err());
+        let again = numbered_ports("OUT", 2, "XLR analog", Dir::Out, "").unwrap();
+        assert!(g.add_module("STAGEBOX", "Dup", again).is_err());
+        assert!(g.add_module("NOPE", "m", vec![]).is_err());
+        assert_eq!(g.item("STAGEBOX").unwrap().modules[0].id, "M1");
+    }
+
+    #[test]
+    fn patch_rules() {
+        let mut g = rig();
+        g.add_patch(end("STAGEBOX", "OUT1"), end("CONSOLE", "IN1"), "C-001")
+            .unwrap();
+        // input already fed
+        assert!(
+            g.add_patch(end("STAGEBOX", "OUT2"), end("CONSOLE", "IN1"), "")
+                .is_err()
+        );
+        // wrong direction
+        assert!(
+            g.check_patch(&end("CONSOLE", "IN2"), &end("STAGEBOX", "OUT2"))
+                .is_err()
+        );
+        // unknown port, same port
+        assert!(
+            g.check_patch(&end("CONSOLE", "ZZ"), &end("STAGEBOX", "OUT2"))
+                .is_err()
+        );
+        assert!(
+            g.check_patch(&end("STAGEBOX", "OUT1"), &end("STAGEBOX", "OUT1"))
+                .is_err()
+        );
+        // one output may feed two inputs
+        g.add_patch(end("STAGEBOX", "OUT1"), end("CONSOLE", "IN2"), "")
+            .unwrap();
+        assert_eq!(g.patches.len(), 2);
+    }
+
+    #[test]
+    fn different_signals_are_refused() {
+        let mut g = rig();
+        g.add_item("TV", "Monitor").unwrap();
+        let hd = numbered_ports("HDMI", 1, "HDMI", Dir::In, "HDMI").unwrap();
+        g.add_module("TV", "Inputs", hd).unwrap();
+        let e = g
+            .check_patch(&end("STAGEBOX", "OUT1"), &end("TV", "HDMI1"))
+            .unwrap_err();
+        assert!(e.contains("Signaux diff"), "{e}");
+    }
+
+    #[test]
+    fn bulk_patch_joins_in_order_and_skips_used_ports() {
+        let mut g = rig();
+        g.add_patch(end("STAGEBOX", "OUT1"), end("CONSOLE", "IN1"), "")
+            .unwrap();
+        let n = g.bulk_patch(("STAGEBOX", "M1"), ("CONSOLE", "M1")).unwrap();
+        // OUT1 -> IN1 is taken, so OUT1 goes to IN2, OUT2 to IN3, OUT3 to IN4, OUT4 has nothing left.
+        assert_eq!(n, 3);
+        assert_eq!(g.patches.len(), 4);
+        assert!(g.bulk_patch(("STAGEBOX", "M1"), ("CONSOLE", "M1")).is_err());
+        assert!(g.bulk_patch(("STAGEBOX", "M9"), ("CONSOLE", "M1")).is_err());
+    }
+
+    #[test]
+    fn removing_module_or_item_drops_its_patches() {
+        let mut g = rig();
+        g.bulk_patch(("STAGEBOX", "M1"), ("CONSOLE", "M1")).unwrap();
+        assert_eq!(g.patches.len(), 4);
+        g.remove_module("CONSOLE", "M1");
+        assert!(g.patches.is_empty());
+        let mut g = rig();
+        g.bulk_patch(("STAGEBOX", "M1"), ("CONSOLE", "M1")).unwrap();
+        g.remove_item("STAGEBOX");
+        assert!(g.patches.is_empty() && g.items.len() == 1);
+    }
+
+    #[test]
+    fn patch_list_and_unpatched() {
+        let mut g = rig();
+        g.add_patch(end("STAGEBOX", "OUT2"), end("CONSOLE", "IN3"), "C-9")
+            .unwrap();
+        let rows = g.patch_list();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].from_item, "Stage box");
+        assert_eq!(rows[0].to_port, "IN 3");
+        assert_eq!(rows[0].cable, "C-9");
+        assert_eq!(g.unpatched().len(), 8 - 2);
+    }
+
+    #[test]
+    fn csv_quotes_and_neutralises_formulas() {
+        let rows = vec![Row {
+            from_item: "A, B".into(),
+            from_module: "m".into(),
+            from_port: "=SUM(1)".into(),
+            to_item: "say \"hi\"".into(),
+            to_module: "m".into(),
+            to_port: "p".into(),
+            signal: "XLR".into(),
+            cable: String::new(),
+        }];
+        let c = patch_list_csv(&rows);
+        let line = c.lines().nth(1).unwrap();
+        assert!(line.starts_with("\"A, B\",m,\"'=SUM(1)\","), "{line}");
+        assert!(line.contains("\"say \"\"hi\"\"\""), "{line}");
+        assert!(c.starts_with("From item,"));
+    }
+
+    #[test]
+    fn round_trips_as_json() {
+        let g = rig();
+        let j = serde_json::to_string(&g).unwrap();
+        assert_eq!(serde_json::from_str::<Gear>(&j).unwrap(), g);
+    }
+}

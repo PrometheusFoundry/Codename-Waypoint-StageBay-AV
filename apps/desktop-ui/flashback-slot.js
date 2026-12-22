@@ -14,7 +14,7 @@
     pages.pb = null;
     engine = document.createElement('iframe');
     engine.id = 'flashback-engine';
-    engine.title = 'Flashback Player playback';
+    engine.title = 'StageBay Media Server playback';
     engine.tabIndex = -1;
     engine.allow = 'autoplay; microphone; speaker-selection; midi';
     engine.src = `${at('flashback-engine')}playback.html`;
@@ -32,6 +32,11 @@
     pages.ui.postMessage(info, '*', [port1]);
     pages.pb.postMessage(info, '*', [port2]);
   });
+  // A show opened from the file manager (player.rs): its page comes to the front, which also starts the player.
+  window.stagebayShowPlayer = () => {
+    const tab = document.querySelector('[data-testid=tab-mediaserver]');
+    if (tab) tab.click(); else setTimeout(window.stagebayShowPlayer, 200);
+  };
   // After a crash of one of them (player.rs).
   window.stagebayPlayerReload = (part) => {
     if (part === 'pb') return startEngine();
@@ -42,7 +47,7 @@
     try { sessionStorage.setItem('flashback', '1'); } catch { /* it then starts with its page */ }
     frame = document.createElement('iframe');
     frame.id = 'flashback-frame';
-    frame.title = 'Flashback Player';
+    frame.title = 'StageBay Media Server';
     frame.allow = 'autoplay; fullscreen; microphone; speaker-selection; midi; display-capture; clipboard-read; clipboard-write';
     frame.src = at('flashback');
     // Below StageBay's own menus, palette and dialogs.
@@ -86,6 +91,7 @@
   });
   window.addEventListener('resize', place);
   document.addEventListener('DOMContentLoaded', () => {
+    if (window.stagebayOpened) window.stagebayShowPlayer();
     let ran = false;
     try { ran = !!sessionStorage.getItem('flashback'); } catch { /* same */ }
     if (ran && !frame) { start(); startEngine(); place(); }

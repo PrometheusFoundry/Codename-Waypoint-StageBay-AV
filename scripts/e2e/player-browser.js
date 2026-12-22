@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..', '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'player-'));
-const clip = path.join(dir, 'Opener one.webm'), vst = path.join(dir, 'vst'), show = path.join(dir, 'tour.showplayer'), patch = path.join(dir, 'patch.json'), port = 4711;
+const clip = path.join(dir, 'Opener one.webm'), vst = path.join(dir, 'vst'), show = path.join(dir, 'tour.stagebay-media'), patch = path.join(dir, 'patch.json'), port = 4711;
 const wait = async (what, fn) => { for (let i = 0; i < 80; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`never happened: ${what}`); };
 const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length & ~3) + 4); b.write(s); return b; }; return Buffer.concat([pad(address), pad(',')]); };
 
@@ -26,6 +26,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`);
     await wait('operator page', () => page.frames().some((f) => /index\.html/.test(f.url())));
     const ui = page.frames().find((f) => /index\.html/.test(f.url()));
+    assert.doesNotMatch(await ui.locator('body').innerText(), /Flashback Player/);
     await ui.getByText('New session').click();
     await page.keyboard.press('Control+i');
     await wait('the cue', async () => /Opener one/.test(await ui.locator('#cueBody').innerText()));
@@ -161,7 +162,12 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await page.evaluate(() => stagebayPlayerReload('ui'));
     const screen = () => page.frames().find((f) => /index\.html/.test(f.url()) && f !== ui);
     await wait('the running cue in the new screen', async () => screen() && /Opener one/.test(await screen().locator('#activeList').innerText().catch(() => '')));
-    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, one list of sound outputs, outputs closed and reopened at once, plug-in sound without a break, helper crash, light cues on both patches, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash`);
+    // A show double-clicked in the file manager.
+    const other = path.join(dir, 'Old.showplayer'); fs.writeFileSync(other, JSON.stringify({ ...JSON.parse(fs.readFileSync(show)), name: 'Old' }));
+    await screen().evaluate(() => app.save(false));
+    await fetch(`http://127.0.0.1:${port}/__test/open/${encodeURIComponent(other)}`);
+    await wait('the double-clicked show', () => screen().evaluate(() => app.show.name === 'Old' && /Old\.showplayer/.test(document.getElementById('tbTitle').innerText)));
+    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, one list of sound outputs, outputs closed and reopened at once, plug-in sound without a break, helper crash, light cues on both patches, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash, show opened by double-click`);
   } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
