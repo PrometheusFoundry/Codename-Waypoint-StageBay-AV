@@ -22,6 +22,7 @@ pub mod import;
 pub mod label_svg;
 pub mod labels;
 pub mod lengths;
+pub mod pixel_map;
 pub mod routing;
 pub mod schedule;
 pub mod text;

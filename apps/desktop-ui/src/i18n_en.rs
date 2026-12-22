@@ -2188,4 +2188,5 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Planning tool: always verify against the manufacturers' data sheets.",
     ),
     ("Mod\u{e8}le d'\u{e9}tiquette", "Label template"),
+    ("Carte de pixels (SVG)", "Pixel map (SVG)"),
 ];
