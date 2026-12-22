@@ -30,3 +30,19 @@ Mubeen's call; default is Documentation first, show control second.
 
 ## Open
 Source ownership of both apps, a sample I MISS CUE show file, Smode edition, rigging scope.
+
+## Scope conflict found in Mubeen's later paste (2026-12-22, secondhand chatbot prompt)
+The prompt he pasted after "everything" says StageBay must NOT be an AV OFFICE clone, has
+NO logistics module (no deliveries, case dispatch, shipping), and NO CAD authoring
+(CADcraft is the drawing tool; StageBay consumes drawings through a versioned interchange
+contract). Until he decides, these matrix rows are HELD, not dropped:
+- Rigging CAD: A27 to A31 (slice R). Only the data side (weights as inputs, lens cone
+  geometry as calculation) could stay; the drawing editor would go to CADcraft.
+- Cases, deliveries, spare case: A33 to A35 (slice D). Equipment requirements stay.
+
+Added from the paste, to be tracked in the matrix: findings model with severity, category,
+status and "accepted with documented justification" (never auto-dismiss); cross-module
+sync through domain services and events, never UI-to-UI state; reusable assemblies
+("ensembles") of equipment configurations; every export labelled with production,
+revision, date, language and stale/unapproved status. Claims in the paste come from a
+chatbot reading the website and manual and are checked only against the manuals read here.

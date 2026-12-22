@@ -96,3 +96,16 @@ that needs more asks the coordinator and edits this table in its PR.
 
 Slice I is owned by the project-thread that wrote this matrix. All others are started by
 the coordinator after this PR merges.
+
+## Added from the pasted spec (secondhand, checked against the manual where noted)
+| # | Function | Slice | Have |
+|---|---|---|---|
+| P1 | Findings model: severity, category, source module, status, justification; never auto-dismiss | D, L | Part (`validation` for takeoff only) |
+| P2 | Cross-module sync by domain services and events, revision aware, stale marking | D, L | Missing |
+| P3 | Reusable equipment configurations (assemblies/"ensembles"; manual: assemblies are CAD parts only) | L | Missing |
+| P4 | Export header: production, revision, date, language, type, stale or unapproved flag | X | Part |
+
+## HELD rows (scope conflict, see ADR-0014)
+A27 to A31 (rigging CAD) and A33 to A35 (cases, deliveries, spare case) are HELD until
+Mubeen decides: the pasted spec excludes logistics and CAD authoring, his word "everything"
+includes them.
