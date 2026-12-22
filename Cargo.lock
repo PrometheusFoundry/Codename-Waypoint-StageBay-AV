@@ -682,6 +682,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-rigging"
+version = "0.1.0"
+dependencies = [
+ "cablepath-domain",
+ "serde",
+]
+
+[[package]]
 name = "cablepath-showctl"
 version = "0.1.0"
 

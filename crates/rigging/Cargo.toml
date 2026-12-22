@@ -1,0 +1,13 @@
+[package]
+name = "cablepath-rigging"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline projector throw, lens shift, camera cone and chain-hoist load estimates (no drawing surface)"
+publish = false
+
+[features]
+serde = ["dep:serde", "cablepath-domain/serde"]
+
+[dependencies]
+cablepath-domain = { path = "../domain" }
+serde = { version = "1.0.229", features = ["derive"], optional = true }
