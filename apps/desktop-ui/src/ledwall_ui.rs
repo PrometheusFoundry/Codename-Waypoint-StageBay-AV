@@ -696,6 +696,25 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
             ctl.on_import_ledwall.run((p, replace.get_untracked()));
         }
     };
+    // Sample projects ship with the planner; they go through the same import as a user's file.
+    let sample_buttons = cablepath_ledwall::examples::SAMPLES
+        .iter()
+        .map(|(name, text)| {
+            let text: &'static str = text;
+            let name: &'static str = name;
+            view! {
+                <button type="button" class="btn" data-testid="led-sample"
+                    disabled=move || ctl.busy.get() || (has_project && !replace.get())
+                    on:click=move |_| {
+                        if let Ok(rep) = cablepath_ledwall::import::import_ledwall(text)
+                            && let Ok(j) = serde_json::to_string(&rep.project)
+                        {
+                            ctl.on_set_led_project.run(Some(j));
+                        }
+                    }>{name}</button>
+            }
+        })
+        .collect_view();
     // The system file window exists only in the desktop build.
     let browse = move |_| {
         #[cfg(feature = "tauri")]
@@ -715,6 +734,8 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
                 <label class="muted small"><input type="checkbox" data-testid="led-import-replace" prop:checked=move || replace.get()
                     on:change=move |e| replace.set(event_target_checked(&e)) />{tr("Remplacer les murs LED existants")}</label>
             })}
+            <p class="muted small">{tr("Exemples (fichiers fournis avec LED Wall Tool) :")}</p>
+            <div class="concept-rows" data-testid="led-samples">{sample_buttons}</div>
             <button type="button" class="btn" data-testid="led-import-browse" disabled=move || ctl.busy.get() on:click=browse>{tr("Choisir un fichier\u{2026}")}</button>
             <button type="button" class="btn" data-testid="led-import-go" disabled=move || ctl.busy.get() on:click=go>{tr("Importer")}</button>
             {move || {
