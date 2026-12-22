@@ -46,3 +46,10 @@ sync through domain services and events, never UI-to-UI state; reusable assembli
 ("ensembles") of equipment configurations; every export labelled with production,
 revision, date, language and stale/unapproved status. Claims in the paste come from a
 chatbot reading the website and manual and are checked only against the manuals read here.
+
+## Decision on the scope conflict (Mubeen, 2026-12-22, card): data only
+No rigging drawing editor and no delivery or case-dispatch logistics. Kept: lens cone and
+throw calculations, load/weight estimates as calculations on equipment data (with the
+engineer-approval notice), per-case equipment requirements as data, spare percentages.
+Drawings come from CADcraft through a versioned interchange contract. Status: ACCEPTED for
+this scope; ADR otherwise still PROPOSED.

@@ -105,7 +105,9 @@ the coordinator after this PR merges.
 | P3 | Reusable equipment configurations (assemblies/"ensembles"; manual: assemblies are CAD parts only) | L | Missing |
 | P4 | Export header: production, revision, date, language, type, stale or unapproved flag | X | Part |
 
-## HELD rows (scope conflict, see ADR-0014)
-A27 to A31 (rigging CAD) and A33 to A35 (cases, deliveries, spare case) are HELD until
-Mubeen decides: the pasted spec excludes logistics and CAD authoring, his word "everything"
-includes them.
+## Scope decision (Mubeen, 2026-12-22): data only, no editor, no logistics
+- A27, A29, A30 (CAD drawing editor, views, snapping, assemblies of parts): OUT, CADcraft.
+- A28 lens cones and A31 load estimates: IN as calculations on equipment data, with the
+  engineer-approval notice (slice R becomes a calculation crate, no drawing surface).
+- A33 cases (as equipment-per-case requirement data) and A34 spare percentage: IN as data.
+- A35 deliveries by date and address: OUT (logistics).
