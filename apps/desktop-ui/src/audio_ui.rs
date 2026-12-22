@@ -64,7 +64,7 @@ pub fn AudioWorkspace() -> impl IntoView {
                             on:click=move |_| { kind.set(k); sel.set(1); }>{kind_label(k)}</button>
                     }).collect_view()}
                 </div>
-                <div class="strips" data-testid="audio-strips">
+                <div class="mx-strips" data-testid="audio-strips">
                     {move || strip_ids().into_iter().map(|n| {
                             let k = kind.get();
                             let get = move || bank.with(|b| b.of(k).nth(n - 1).cloned());
@@ -74,10 +74,10 @@ pub fn AudioWorkspace() -> impl IntoView {
                             let pan = move || get().map(|s| s.pan).unwrap_or(0.5);
                             let has_pan = !matches!(k, Kind::Dca | Kind::Main);
                             view! {
-                                <div class="strip" class:selected=move || sel.get() == n
+                                <div class="mx-strip" class:mx-selected=move || sel.get() == n
                                     data-testid=format!("strip-{}-{n}", k.code())
                                     on:click=move |_| sel.set(n)>
-                                    <div class="strip-name">{name}</div>
+                                    <div class="mx-name">{name}</div>
                                     {has_pan.then(|| view! {
                                         <input type="range" class="pan" min="0" max="1000"
                                             prop:value=move || to_slider(pan())
@@ -87,13 +87,13 @@ pub fn AudioWorkspace() -> impl IntoView {
                                         data-testid=format!("fader-{}-{n}", k.code())
                                         prop:value=move || to_slider(lvl())
                                         on:input=move |e| { bank.update(|b| { b.set_fader(k, n, from_slider(&event_target_value(&e))); }); } />
-                                    <div class="strip-db">{move || fader::label(lvl())}</div>
-                                    <button class="strip-mute" class:muted-on=move || !on()
+                                    <div class="mx-db">{move || fader::label(lvl())}</div>
+                                    <button class="mx-mute" class:mx-muted=move || !on()
                                         data-testid=format!("mute-{}-{n}", k.code())
                                         aria-pressed=move || (!on()).to_string()
                                         on:click=move |_| { let m = on(); bank.update(|b| { b.set_muted(k, n, m); }); }>
                                         {tr("Mute")}</button>
-                                    <div class="strip-num">{n}</div>
+                                    <div class="mx-num">{n}</div>
                                 </div>
                             }
                     }).collect_view()}

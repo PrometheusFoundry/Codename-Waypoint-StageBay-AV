@@ -8,6 +8,11 @@ use crate::project_ui::ProjectCtl;
 use cablepath_gear::{Dir, End, Gear, Item, numbered_ports, patch_list_csv};
 use leptos::prelude::*;
 
+thread_local! {
+    /// The chosen device survives the page being rebuilt (it is not saved in the project).
+    static SELECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
 fn parse(doc: Option<String>) -> Gear {
     doc.and_then(|j| serde_json::from_str(&j).ok())
         .unwrap_or_default()
@@ -70,20 +75,34 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let gear = move || parse(ctl.gear.get());
     let err: RwSignal<Option<String>> = RwSignal::new(None);
     // Apply a change; show its refusal, or save the result.
-    let apply = move |f: &dyn Fn(&mut Gear) -> Result<(), String>| {
+    // Returns whether the change was accepted.
+    let apply = move |f: &dyn Fn(&mut Gear) -> Result<(), String>| -> bool {
         let mut g = gear();
         match f(&mut g) {
             Ok(()) => {
                 err.set(None);
                 match serde_json::to_string(&g) {
-                    Ok(j) => ctl.on_set_gear.run(Some(j)),
-                    Err(e) => err.set(Some(e.to_string())),
+                    Ok(j) => {
+                        ctl.on_set_gear.run(Some(j));
+                        true
+                    }
+                    Err(e) => {
+                        err.set(Some(e.to_string()));
+                        false
+                    }
                 }
             }
-            Err(e) => err.set(Some(e)),
+            Err(e) => {
+                err.set(Some(e));
+                false
+            }
         }
     };
-    let sel = RwSignal::new(String::new());
+    let sel = RwSignal::new(SELECTED.with(|s| s.borrow().clone()));
+    let pick = move |id: String| {
+        SELECTED.with(|s| *s.borrow_mut() = id.clone());
+        sel.set(id);
+    };
     let ni_id = RwSignal::new(String::new());
     let ni_name = RwSignal::new(String::new());
     let nm_name = RwSignal::new(String::new());
@@ -100,15 +119,23 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
 
     let add_item = move |_| {
         let (id, name) = (ni_id.get_untracked(), ni_name.get_untracked());
-        apply(&|g| g.add_item(&id, &name));
-        if err.get_untracked().is_none() {
-            sel.set(id.trim().to_string());
+        if apply(&|g| g.add_item(&id, &name)) {
+            pick(id.trim().to_string());
             ni_id.set(String::new());
             ni_name.set(String::new());
         }
     };
+    // The shown device: the chosen one, else the first (the page can rebuild and forget the choice).
+    let current = move || {
+        let g = gear();
+        let want = sel.get_untracked();
+        g.item(&want)
+            .or_else(|| g.items.first())
+            .map(|i| i.id.clone())
+            .unwrap_or_default()
+    };
     let add_module = move |_| {
-        let item = sel.get_untracked();
+        let item = current();
         let count = nm_count.get_untracked().trim().parse::<u32>().unwrap_or(0);
         let dir = match nm_dir.get_untracked().as_str() {
             "out" => Dir::Out,
@@ -167,7 +194,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 view! {
                     <li><button type="button" class="btn grow" data-testid=format!("gear-item-{id}")
                         aria-current=move || (sel.get() == id2).then_some("true")
-                        on:click=move |_| sel.set(id.clone())>{format!("{} \u{b7} {}", i.name, n)}</button></li>
+                        on:click=move |_| pick(id.clone())>{format!("{} \u{b7} {}", i.name, n)}</button></li>
                 }
             })
             .collect_view();
@@ -182,7 +209,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <div class="concept-row">
                     <button type="button" class="btn" data-testid="gear-add-item" on:click=add_item>{tr("Ajouter l\u{2019}appareil")}</button>
                     <button type="button" class="btn" data-testid="gear-del-item"
-                        on:click=move |_| { let id = sel.get_untracked(); apply(&|g| { g.remove_item(&id); Ok(()) }); sel.set(String::new()); }>{tr("Supprimer")}</button>
+                        on:click=move |_| { let id = current(); apply(&|g| { g.remove_item(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer")}</button>
                 </div>
             </div>
         }
@@ -279,7 +306,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <tr><td>{format!("{} {}", r.from_item, r.from_port)}</td><td>{format!("{} {}", r.to_item, r.to_port)}</td>
                         <td>{r.signal}</td><td class="mono">{r.cable}</td>
                         <td><button type="button" class="btn" aria-label=tr("Retirer le patch")
-                            on:click=move |_| apply(&|g| { g.remove_patch(i); Ok(()) })>{"\u{d7}"}</button></td></tr>
+                            on:click=move |_| { apply(&|g| { g.remove_patch(i); Ok(()) }); }>{"\u{d7}"}</button></td></tr>
                 }
             })
             .collect_view();
