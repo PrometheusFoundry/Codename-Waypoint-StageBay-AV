@@ -51,7 +51,12 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .config_dir()
         .map(|d| d.join("Flashback Player").join("prefs.json"))
         .ok();
-    let host = Host::new(dir, standalone.as_deref(), Box::new(Shell(handle.clone())));
+    let host = Host::new(
+        dir,
+        standalone.as_deref(),
+        ffmpeg_places(app),
+        Box::new(Shell(handle.clone())),
+    );
     let _ = HOST.set(host.clone());
 
     let config = app
@@ -75,7 +80,18 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             s.set_javascript_can_open_windows_automatically(true);
         }
     })?;
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    main.with_webview(|w| {
+        if let Err(e) = listen_for_drops(&w)
+            && let Some(h) = HOST.get()
+        {
+            h.log(
+                "WARN",
+                &format!("Files cannot be dropped on the player: {e}"),
+            );
+        }
+    })?;
+    #[cfg(target_os = "macos")]
     drop(main);
 
     std::thread::spawn(move || {
@@ -91,6 +107,89 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     Ok(())
+}
+
+/// StageBay's own copy of FFmpeg, then the one Flashback Player installed.
+fn ffmpeg_places(app: &tauri::App) -> Vec<PathBuf> {
+    let mut l = Vec::new();
+    if let Some(d) = std::env::current_exe()
+        .ok()
+        .as_deref()
+        .and_then(Path::parent)
+    {
+        l.push(d.join("ffmpeg"));
+    }
+    if cfg!(windows) {
+        if let Ok(d) = app.path().local_data_dir() {
+            let r = d
+                .join("Programs")
+                .join("Flashback Player")
+                .join("resources");
+            for p in ["app.asar.unpacked", "app"] {
+                l.push(r.join(p).join("native").join("ffmpeg"));
+            }
+        }
+    } else {
+        l.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
+    l
+}
+
+/// WebView2 hands the files of a drop to the program with their real path.
+/// Only StageBay's own page may ask, and only it can pass a file on.
+#[cfg(windows)]
+fn listen_for_drops(w: &tauri::webview::PlatformWebview) -> windows_core::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2,
+    };
+    use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};
+    use windows_core::{Interface, PWSTR};
+    let mut token = 0;
+    // SAFETY: plain COM calls on the window's own thread, as Tauri makes them.
+    unsafe {
+        w.controller().CoreWebView2()?.add_WebMessageReceived(
+            &WebMessageReceivedEventHandler::create(Box::new(|_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut s = PWSTR::null();
+                args.Source(&mut s)?;
+                let from = take_pwstr(s);
+                if !["http://tauri.localhost/", "https://tauri.localhost/"]
+                    .iter()
+                    .any(|o| from.starts_with(o))
+                {
+                    return Ok(());
+                }
+                let mut s = PWSTR::null();
+                if args.TryGetWebMessageAsString(&mut s).is_err() {
+                    return Ok(());
+                }
+                let text = take_pwstr(s);
+                let Some(id) = text.strip_prefix("flashback-drop:") else {
+                    return Ok(());
+                };
+                let files = args
+                    .cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?
+                    .AdditionalObjects()?;
+                let mut n = 0;
+                files.Count(&mut n)?;
+                let mut paths = Vec::new();
+                for i in 0..n {
+                    let mut p = PWSTR::null();
+                    let path = files
+                        .GetValueAtIndex(i)
+                        .and_then(|o| o.cast::<ICoreWebView2File>())
+                        .and_then(|f| f.Path(&mut p))
+                        .map(|()| take_pwstr(p));
+                    paths.push(path.unwrap_or_default());
+                }
+                if let Some(h) = HOST.get() {
+                    h.dropped(id, paths);
+                }
+                Ok(())
+            })),
+            &mut token,
+        )
+    }
 }
 
 /// Answers the player's page. Each request has its own thread: some wait for

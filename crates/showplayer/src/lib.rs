@@ -8,6 +8,7 @@
 
 mod events;
 mod host;
+mod media;
 mod menu;
 mod net;
 mod osc;

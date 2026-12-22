@@ -92,6 +92,10 @@ fn answer(host: &Host, mut stream: TcpStream) -> std::io::Result<()> {
     let mut parts = first.split(' ');
     let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    // Stands in for the shell, which learns the paths from WebView2.
+    if let Some(id) = path.strip_prefix("/__test/dropped/") {
+        host.dropped(id, vec![std::env::var("PICK").unwrap_or_default()]);
+    }
     let r = host.handle(&Request {
         method,
         path,
@@ -115,7 +119,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let port: u16 = args.next().and_then(|p| p.parse().ok()).expect("port");
     let dir = PathBuf::from(args.next().expect("data folder"));
-    let host = Host::new(dir, None, Box::new(Pretend));
+    let host = Host::new(dir, None, vec![], Box::new(Pretend));
     let l = TcpListener::bind(("127.0.0.1", port)).expect("listen");
     println!("ready http://127.0.0.1:{port}/");
     for s in l.incoming().flatten() {

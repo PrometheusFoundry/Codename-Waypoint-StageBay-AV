@@ -40,8 +40,8 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 28 | Save question when closing | VERIFIED (W) | |
 | 29 | Logs, feedback report, README | IN, NOT RUN | |
 | 30 | Keep the screens awake | Windows call compiles; NOT RUN | Windows |
-| 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware decode check | MISSING | PR 2 |
-| 32 | Dropping files from Explorer on the list | MISSING (a message points to Media...) | PR 2 |
+| 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware encoder check | Probe, ProRes to H.264, thumbnail and waveform VERIFIED (T, C); hardware encoders and the Media Tools screen NOT RUN. FFmpeg itself is not in the installer: StageBay uses a `ffmpeg` folder beside it, the installed Flashback's copy, then PATH | Windows |
+| 32 | Dropping files from Explorer on the list or a cart | Page side VERIFIED (C); finding the path through WebView2 compiles, NOT RUN. macOS MISSING | Windows |
 | 33 | VST3 plug-ins and their windows | MISSING | PR 3 |
 | 34 | Output preview on the operator screen | MISSING | PR 4 |
 | 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze watchdog, performance readout | MISSING | PR 4 |
