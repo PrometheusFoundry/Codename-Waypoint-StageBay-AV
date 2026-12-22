@@ -79,3 +79,20 @@ Slices: **D** Documentation (racks, IP, gear list, cases), **L** device library 
 ## Rules for every slice
 Own ADR or note if it changes data. Synthetic fixtures only. Handoff file. Windows result
 and macOS result stated separately. No claim past demonstrated fixtures.
+
+## Slice ownership, files and migration numbers (reserved to avoid collisions)
+Latest migration on main at 839215a is 28 (`gear_project`). Reserve these ranges; a slice
+that needs more asks the coordinator and edits this table in its PR.
+
+| Slice | Thread scope | New crates / main files | Migrations |
+|---|---|---|---|
+| D | racks, IP list, gear list, cases, deliveries, bundles, locks | `crates/rack`, `crates/ipplan`, `crates/gearlist`, `apps/desktop-ui/src/rack_ui.rs`, `ip_ui.rs`, `cases_ui.rs` | 29 to 33 |
+| L | video device library, diagram ports, sub-diagrams | `crates/library` (data plus source refs), changes in `gear`, `signalflow` | 34 to 37 |
+| S | server control and cue types | `crates/showctl` (new `servers/` module), `app-core/src/showcontrol.rs` | 38 to 41 |
+| R | rigging CAD, lens cones, hoist weights | `crates/rigging` | 42 to 45 |
+| E | LED additions (A22 to A26) | `crates/ledwall` | 46 to 47 |
+| I | `.avoffice` and cue JSON importers | `crates/avoffice` (reader, pure), `crates/imcshow` (reader, pure), app-core adapter wiring | none (stages through the existing import diff); 48 if a staging table is needed |
+| X | cue sheet PDF, rack drawings, whole-project PDF | `crates/export` | none |
+
+Slice I is owned by the project-thread that wrote this matrix. All others are started by
+the coordinator after this PR merges.
