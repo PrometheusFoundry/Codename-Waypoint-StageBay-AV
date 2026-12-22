@@ -2111,6 +2111,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Courbe : angle entre colonnes (\u{b0})",
         "Curve: angle between columns (\u{b0})",
     ),
+    (
         "Fichier de production ma\u{ee}tre",
         "Master production file",
     ),
