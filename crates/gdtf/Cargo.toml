@@ -1,0 +1,14 @@
+[package]
+name = "cablepath-gdtf"
+version = "0.1.0"
+edition = "2024"
+description = "GDTF fixture file reader: description.xml in a ZIP to plain structs, with archive and XML limits (pure, no I/O)"
+publish = false
+
+[dependencies]
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }
+quick-xml = "=0.42.0"
+sha2 = "0.10.9"
+
+[dev-dependencies]
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }

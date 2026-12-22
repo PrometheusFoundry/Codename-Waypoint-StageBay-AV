@@ -581,6 +581,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-gdtf"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "sha2",
+ "zip 9.10.0",
+]
+
+[[package]]
 name = "cablepath-inventory"
 version = "0.1.0"
 dependencies = [

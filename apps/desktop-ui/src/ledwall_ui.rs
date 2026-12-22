@@ -99,6 +99,33 @@ fn preset_label(p: PatternPreset) -> &'static str {
     }
 }
 
+/// (core field name, test id) of the custom panel form's inputs after maker and name.
+const CP_FIELDS: [(&str, &str); 8] = [
+    ("px_w", "led-cp-pxw"),
+    ("px_h", "led-cp-pxh"),
+    ("width_mm", "led-cp-wmm"),
+    ("height_mm", "led-cp-hmm"),
+    ("depth_mm", "led-cp-dmm"),
+    ("grams", "led-cp-g"),
+    ("w_max", "led-cp-wmax"),
+    ("w_avg", "led-cp-wavg"),
+];
+
+fn cp_label(field: &str) -> String {
+    match field {
+        "px_w" => tr("Pixels de large"),
+        "px_h" => tr("Pixels de haut"),
+        "width_mm" => tr("Largeur (mm)"),
+        "height_mm" => tr("Hauteur (mm)"),
+        "depth_mm" => tr("Profondeur (mm)"),
+        "grams" => tr("Poids (g)"),
+        "w_max" => tr("Puissance max (W)"),
+        "w_avg" => tr("Puissance typique (W)"),
+        _ => tr("Nom du panneau"),
+    }
+    .to_string()
+}
+
 fn run_color(port_index: u32) -> String {
     format!("hsl({} 55% 42%)", (port_index * 47) % 360)
 }
@@ -135,6 +162,38 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let nw_panel = RwSignal::new("0".to_string());
     let np_model = RwSignal::new("Tessera SX40".to_string());
     let form_error: RwSignal<Option<String>> = RwSignal::new(None);
+    // Custom panel form: maker, name, then eight numbers (see `CP_FIELDS`).
+    let cp: RwSignal<Vec<String>> = RwSignal::new(
+        [
+            "", "", "192", "192", "500", "500", "70", "6300", "120", "40",
+        ]
+        .iter()
+        .map(|x| (*x).to_string())
+        .collect(),
+    );
+    let cp_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let add_panel = move |_| {
+        cp_error.set(None);
+        let v = cp.get_untracked();
+        let n = |i: usize| v[i].trim().parse::<u32>().unwrap_or(0);
+        match catalog::custom_panel(&v[0], &v[1], n(2), n(3), n(4), n(5), n(6), n(7), n(8), n(9)) {
+            Ok(spec) => {
+                let new_index = parsed
+                    .get_untracked()
+                    .and_then(Result::ok)
+                    .map_or(0, |p| p.panel_types.len());
+                edit(ctl, parsed, |p| p.panel_types.push(spec));
+                nw_panel.set(new_index.to_string());
+            }
+            Err(field) => {
+                cp_error.set(Some(format!(
+                    "{} : {}",
+                    tr("Valeur refus\u{e9}e"),
+                    cp_label(&field)
+                )));
+            }
+        }
+    };
 
     let create = move |_| edit_or_create(ctl, parsed);
     let add_wall = move |_| {
@@ -250,7 +309,10 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .panel_types
             .iter()
             .enumerate()
-            .map(|(i, s)| view! { <option value=i.to_string()>{format!("{} {}", s.mfr, s.name)}</option> })
+            .map(|(i, s)| {
+                let chosen = nw_panel.get_untracked() == i.to_string();
+                view! { <option value=i.to_string() selected=chosen>{format!("{} {}", s.mfr, s.name)}</option> }
+            })
             .collect_view();
         let models: Vec<_> = catalog::processors()
             .into_iter()
@@ -282,6 +344,27 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 </div>
                 {move || form_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
             </div>
+            <details class="concept-rows" data-testid="led-custom-panel">
+                <summary>{tr("Panneau personnalis\u{e9}")}</summary>
+                <input class="field" data-testid="led-cp-mfr" placeholder=tr("Fabricant") aria-label=tr("Fabricant")
+                    prop:value=move || cp.get()[0].clone()
+                    on:input=move |e| cp.update(|v| v[0] = event_target_value(&e)) />
+                <input class="field" data-testid="led-cp-name" placeholder=tr("Nom du panneau") aria-label=tr("Nom du panneau")
+                    prop:value=move || cp.get()[1].clone()
+                    on:input=move |e| cp.update(|v| v[1] = event_target_value(&e)) />
+                {CP_FIELDS.iter().enumerate().map(|(i, (field, id))| {
+                    let label = cp_label(field);
+                    let idx = i + 2;
+                    view! {
+                        <label class="concept-row"><span class="grow">{label}</span>
+                            <input class="field" inputmode="numeric" data-testid=*id
+                                prop:value=move || cp.get()[idx].clone()
+                                on:input=move |e| cp.update(|v| v[idx] = event_target_value(&e)) /></label>
+                    }
+                }).collect_view()}
+                <button type="button" class="btn" data-testid="led-cp-add" on:click=add_panel>{tr("Ajouter le panneau")}</button>
+                {move || cp_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="led-cp-error">{e}</p> })}
+            </details>
             <div class="pane-head"><h2>{tr("Processeurs")}</h2></div>
             <ul class="cw-list" data-testid="led-processors">{procs}</ul>
             <div class="pane-head"><h2>{tr("Importer")}</h2></div>
