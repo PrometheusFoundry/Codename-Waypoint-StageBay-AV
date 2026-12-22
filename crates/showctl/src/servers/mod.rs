@@ -159,19 +159,37 @@ pub struct Item {
 }
 
 /// An element a server reports, or one the user typed in by hand.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Element {
     pub kind: ElementKind,
     pub uuid: String,
     pub label: String,
+    #[serde(default)]
     pub parent: String,
     /// Id of the parent when the server gives one (Resolume layer of a clip).
+    #[serde(default)]
     pub parent_uuid: String,
     /// Known length in seconds, for the remaining time and for Link.
+    #[serde(default)]
     pub duration_s: Option<f64>,
     /// Manual OSC command: arguments for ON, and for OFF when it has one.
+    #[serde(default)]
     pub on_args: Vec<String>,
+    #[serde(default)]
     pub off_args: Option<Vec<String>>,
+}
+
+/// The elements typed in by hand for one server, from its stored JSON.
+pub fn parse_elements(json: &str) -> Result<Vec<Element>, String> {
+    if json.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    serde_json::from_str(json)
+        .map_err(|e| format!("\u{e9}l\u{e9}ments du serveur illisibles : {e}"))
+}
+
+pub fn elements_json(elements: &[Element]) -> String {
+    serde_json::to_string(elements).unwrap_or_else(|_| "[]".into())
 }
 
 impl Element {
@@ -570,5 +588,24 @@ mod tests {
         assert!(expand_range("go", 1).is_err());
         assert!(expand_range("/x/#", 0).is_err());
         assert!(expand_range("/x/#", 513).is_err());
+    }
+}
+
+#[cfg(test)]
+mod element_json_tests {
+    use super::*;
+
+    #[test]
+    fn typed_in_elements_round_trip_and_bad_json_is_refused() {
+        let mut e = Element::new(ElementKind::Command, "/scene/1/go", "Scene 1");
+        e.on_args = vec!["1".into()];
+        e.off_args = Some(vec!["0".into()]);
+        let back = parse_elements(&elements_json(std::slice::from_ref(&e))).unwrap();
+        assert_eq!(back, vec![e]);
+        assert!(parse_elements("").unwrap().is_empty());
+        assert!(parse_elements("{").is_err());
+        // Only the three required keys are needed.
+        let min = parse_elements(r#"[{"kind":"trigger","uuid":"5","label":"Col 1"}]"#).unwrap();
+        assert_eq!(min[0].kind, ElementKind::Trigger);
     }
 }
