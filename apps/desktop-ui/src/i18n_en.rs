@@ -2223,4 +2223,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Mettre une nouvelle version \u{e0} la place du plan ouvert : ses c\u{e2}bles sont retrac\u{e9}s avec les m\u{ea}mes points, longueurs \u{e0} v\u{e9}rifier",
         "Put a new version in place of the open drawing: its cables are traced again through the same points, lengths to be checked",
     ),
+    ("D\u{e9}partements (parcours)", "Departments (cable paths)"),
+    (
+        "Trac\u{e9} par d\u{e9}partement : la couleur et la visibilit\u{e9} n'ont aucun effet sur les longueurs",
+        "Draw by department: colour and visibility never change a length",
+    ),
+    ("Afficher", "Show"),
+    (
+        "Couleur du nouveau d\u{e9}partement",
+        "New department colour",
+    ),
+    ("Nouveau d\u{e9}partement", "New department"),
+    ("D\u{e9}partement \u{e0} attribuer", "Department to assign"),
+    ("Retirer le d\u{e9}partement", "Clear the department"),
+    ("Sans d\u{e9}partement", "No department"),
 ];

@@ -80,6 +80,10 @@ pub struct ProjectCtl {
     pub on_export_led: Callback<&'static str>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
     pub on_remove_slack: Callback<Option<String>>,
+    /// Department colour and visibility: (key, `#rrggbb`, shown).
+    pub on_department_style: Callback<(String, Option<String>, Option<bool>)>,
+    /// New department: (name, `#rrggbb`).
+    pub on_department_add: Callback<(String, String)>,
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
     /// `"csv"`, `"xlsx"` or `"pdf"`.
     pub on_export: Callback<&'static str>,
@@ -199,6 +203,8 @@ impl ProjectCtl {
             on_export_led: Callback::new(|_: &'static str| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),
+            on_department_style: Callback::new(|_: (String, Option<String>, Option<bool>)| {}),
+            on_department_add: Callback::new(|_: (String, String)| {}),
             export_result: RwSignal::new(None),
             on_export: Callback::new(|_: &'static str| {}),
             takeoff: crate::takeoff::TakeoffCtl::inert(),

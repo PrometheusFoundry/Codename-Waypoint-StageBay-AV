@@ -50,6 +50,34 @@ pub fn trace_args(picks: &[String]) -> serde_json::Value {
     serde_json::json!({ "picks": picks })
 }
 
+/// Arguments of `ws_trace`: the picks and the department the new cable goes
+/// in (`null` = none).
+pub fn ws_trace_args(picks: &[String], department: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "picks": picks, "department": department })
+}
+
+/// Arguments of `ws_set_department_many` (`department` null clears it).
+pub fn ws_department_many_args(
+    route_ids: &[String],
+    department: Option<&str>,
+) -> serde_json::Value {
+    serde_json::json!({ "routeIds": route_ids, "department": department })
+}
+
+/// Arguments of `ws_set_department_style`: colour `#rrggbb` and/or visibility.
+pub fn ws_department_style_args(
+    key: &str,
+    color: Option<&str>,
+    visible: Option<bool>,
+) -> serde_json::Value {
+    serde_json::json!({ "key": key, "color": color, "visible": visible })
+}
+
+/// Arguments of `ws_add_department`.
+pub fn ws_add_department_args(name: &str, color: &str) -> serde_json::Value {
+    serde_json::json!({ "name": name, "color": color })
+}
+
 /// Strict parse of `preview_inventory`'s reply (the staged review).
 pub fn parse_inventory_preview(json: &str) -> Result<InventoryPreviewDto, String> {
     serde_json::from_str(json).map_err(|e| e.to_string())

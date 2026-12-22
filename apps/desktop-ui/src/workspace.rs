@@ -644,6 +644,7 @@ pub fn DrawingInfo(
                 </p>
             })}
         </section>
+        {project.map(|ctl| view! { <crate::department_ui::DepartmentsPanel ws=ws ctl=ctl /> })}
         <section class="pane-section" data-testid="plan-layers">
             <h2 class="pane-title">{tr("Calques CAO (DXF)")}" "<span class="muted">{plan.layers.len()}</span></h2>
             <ul class="inv-list layer-list">{layers}</ul>

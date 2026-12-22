@@ -525,6 +525,8 @@ pub fn PlanView(
             _ => None,
         };
         let bad = unresolved.get();
+        let depts = ws.route_depts.get();
+        let styles = ws.departments.get();
         let mut items = traced.get();
         // The selected route is drawn last, on top.
         items.sort_by_key(|t| sel.as_deref() == Some(t.route_id.as_str()));
@@ -538,15 +540,24 @@ pub fn PlanView(
                     if sel.as_deref() == Some(t.route_id.as_str()) { " selected" } else { "" },
                 );
                 let pts = points_attr(&t.points);
+                // Display only: a department's colour and visibility never touch a length.
+                let dept = depts
+                    .get(&t.route_id)
+                    .and_then(|k| styles.iter().find(|d| &d.key == k));
+                let tint = dept
+                    .filter(|_| !bad.contains(&t.route_id))
+                    .map(|d| d.color.clone());
+                let off = dept.is_some_and(|d| !d.visible)
+                    && sel.as_deref() != Some(t.route_id.as_str());
                 view! {
-                    <g class="route" on:click=move |ev| {
+                    <g class="route" class:hidden=off on:click=move |ev| {
                         if ws.tool.get_untracked() == Tool::Select && !moved.get_value() {
                             ev.stop_propagation();
                             ws.selection.set(Selection::Route(id.clone()));
                         }
                     }>
                         <polyline class="route-hit" points=pts.clone() vector-effect="non-scaling-stroke"></polyline>
-                        <polyline class=class data-route=t.route_id.clone()
+                        <polyline class=class data-route=t.route_id.clone() style:stroke=tint
                             points=pts vector-effect="non-scaling-stroke"></polyline>
                     </g>
                 }

@@ -6,6 +6,9 @@
 //! counted in `skipped`, never silently dropped.
 
 use crate::{DrawingView, Group, Run, ViewLayer, ViewText};
+
+/// A text before layout: layer index, colour, x, y, height, rotation, string.
+type RawText = (usize, [u8; 3], f64, f64, f64, f64, String);
 use acadrust::entities::EntityType;
 use acadrust::types::{Color, Vector3};
 use std::collections::{BTreeMap, HashMap};
@@ -94,7 +97,7 @@ struct B<'a> {
     layer_strokes: Vec<u32>,
     layer_idx: HashMap<String, usize>,
     groups: BTreeMap<(usize, [u8; 3]), GroupAcc>,
-    texts: Vec<(usize, [u8; 3], f64, f64, f64, f64, String)>,
+    texts: Vec<RawText>,
     skipped: BTreeMap<String, u32>,
     points: usize,
     truncated: bool,
@@ -343,6 +346,7 @@ impl<'a> B<'a> {
         self.push(ctx, xf, &pts);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn text(&mut self, ctx: Ctx, xf: &Xf, x: f64, y: f64, h: f64, rot: f64, s: &str) {
         let s = s.trim();
         if s.is_empty() || self.texts.len() >= MAX_TEXTS || h <= 0.0 {
@@ -560,7 +564,7 @@ fn clean_mtext(s: &str) -> String {
 /// shrink the plan to a dot at "zoom extents".
 fn core_extents(
     groups: &BTreeMap<(usize, [u8; 3]), GroupAcc>,
-    texts: &[(usize, [u8; 3], f64, f64, f64, f64, String)],
+    texts: &[RawText],
     all: [f64; 4],
 ) -> [f64; 4] {
     let mut xs: Vec<f64> = Vec::new();

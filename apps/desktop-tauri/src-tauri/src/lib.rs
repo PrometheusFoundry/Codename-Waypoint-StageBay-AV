@@ -381,8 +381,12 @@ fn ws_remove_drawing(
 }
 
 #[tauri::command]
-fn ws_trace(picks: Vec<String>, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    with_ws(&ws, |w| w.trace(&picks))
+fn ws_trace(
+    picks: Vec<String>,
+    department: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.trace_in(&picks, department.as_deref()))
 }
 
 /// Re-trace an existing route through edited picks (keeps id, type, notes).
@@ -668,6 +672,40 @@ fn ws_set_cable_type_many(
     with_ws(&ws, |w| {
         w.set_cable_type_many(&route_ids, family.as_deref())
     })
+}
+
+/// Put cables in a cable path department (or none), all or nothing (ADR-0012).
+#[tauri::command]
+fn ws_set_department_many(
+    route_ids: Vec<String>,
+    department: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_department_many(&route_ids, department.as_deref())
+    })
+}
+
+/// A department's colour and/or visibility on the plan (display only).
+#[tauri::command]
+fn ws_set_department_style(
+    key: String,
+    color: Option<String>,
+    visible: Option<bool>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_department_style(&key, color.as_deref(), visible)
+    })
+}
+
+#[tauri::command]
+fn ws_add_department(
+    name: String,
+    color: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.add_department(&name, &color))
 }
 
 #[tauri::command]
@@ -1392,6 +1430,9 @@ pub fn run() {
             ws_revert_sheet_value,
             ws_set_cable_type,
             ws_set_cable_type_many,
+            ws_set_department_many,
+            ws_set_department_style,
+            ws_add_department,
             ws_set_notes,
             ws_preview_inventory,
             ws_apply_inventory,

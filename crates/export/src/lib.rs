@@ -89,7 +89,12 @@ impl std::error::Error for ExportError {}
 /// Column headers of the cable list, in order (CSV and XLSX sheet 1), in the
 /// export language. The display-length columns name the project's unit, e.g.
 /// `(ft-in)`.
-pub(crate) fn headers(fmt: &LengthFormat, l: ExportLang, drawings: bool) -> Vec<String> {
+pub(crate) fn headers(
+    fmt: &LengthFormat,
+    l: ExportLang,
+    drawings: bool,
+    departments: bool,
+) -> Vec<String> {
     let u = fmt.unit_label();
     let mut h: Vec<String> = vec![
         t(l, "Câble").into(),
@@ -116,7 +121,17 @@ pub(crate) fn headers(fmt: &LengthFormat, l: ExportLang, drawings: bool) -> Vec<
     if drawings {
         h.push(t(l, "Plan").into());
     }
+    if departments {
+        h.push(t(l, "Département").into());
+    }
     h
+}
+
+/// True when any cable has a department: the cable list then ends with a
+/// `Département` column (ADR-0012), after `Plan` when that is there too.
+/// The department's name is written by the caller (project language).
+pub(crate) fn names_departments(rows: &[CableRow]) -> bool {
+    rows.iter().any(|r| !r.department.is_empty())
 }
 
 /// True when the cables come from a project with several drawings: the cable
@@ -350,6 +365,8 @@ pub(crate) struct CableRow {
     pub validation_issues: String,
     /// File name of its drawing; empty in a project with one drawing.
     pub drawing: String,
+    /// Name of its cable path department; empty when unassigned.
+    pub department: String,
     /// Resolved / unresolved label in the export language.
     pub status: &'static str,
 }
@@ -388,6 +405,7 @@ fn cable_row(
             .as_ref()
             .map(|d| d.name.clone())
             .unwrap_or_default(),
+        department: route.department.clone().unwrap_or_default(),
     }
 }
 

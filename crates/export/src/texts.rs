@@ -52,6 +52,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("À corriger", "To correct"),
     ("Ouvert", "Open"),
     ("Plan", "Plan"),
+    ("Département", "Department"),
     ("Ligne de feuille", "Sheet line"),
     ("Règle", "Rule"),
     ("Projet", "Project"),

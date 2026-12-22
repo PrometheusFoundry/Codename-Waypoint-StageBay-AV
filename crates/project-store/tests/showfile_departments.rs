@@ -318,7 +318,9 @@ fn a_version_18_project_with_departments_gains_history_at_migration_19() {
     conn.execute_batch(
         "DROP TABLE workspace_drawings;
          ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
-         ALTER TABLE shared_runs DROP COLUMN drawing_source_id;",
+         ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
+         DROP TABLE cable_departments;
+         ALTER TABLE traced_routes DROP COLUMN department;",
     )
     .unwrap();
     conn.execute_batch("DELETE FROM schema_migrations WHERE version >= 18;")

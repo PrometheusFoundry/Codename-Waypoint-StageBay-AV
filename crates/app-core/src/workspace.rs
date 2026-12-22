@@ -17,9 +17,9 @@
 //! the others are measured on their own drawing and count like the rest.
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
-use cablepath_app_dto::MeasurementSettingsDto;
 use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
+use cablepath_app_dto::{CableDepartmentDto, MeasurementSettingsDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
     SheetEditDto, SheetLineDto, SheetLinkDto,
@@ -200,6 +200,17 @@ fn read_drawing(
         plan.scale = scale;
     }
     Ok((name, plan, bytes.len() as u64))
+}
+
+/// The AutoCAD colour index of a department's layer in the annotated DXF.
+fn aci_of_department(key: &str) -> i16 {
+    match key {
+        "electrical" => 2,
+        "audio" => 1,
+        "video" => 5,
+        "lighting" => 6,
+        _ => 7,
+    }
 }
 
 /// The result of a line with no route: unresolved, with the reason.
@@ -560,6 +571,7 @@ impl ProjectWorkspace {
                     traced: false,
                     sheet_length: sheet.and_then(|s| non_empty(&s.length_raw)),
                     drawing: self.route_drawing(r.drawing_source_id.as_deref()),
+                    department: r.department.clone(),
                 },
                 no_route_result(
                     &r.route_id,
@@ -611,6 +623,7 @@ impl ProjectWorkspace {
                     traced: false,
                     sheet_length: non_empty(&p.length_raw),
                     drawing: None,
+                    department: None,
                 });
                 core.push(no_route_result(
                     &p.cable_id,
@@ -685,6 +698,7 @@ impl ProjectWorkspace {
                     traced: true,
                     sheet_length: None,
                     drawing: self.route_drawing(id),
+                    department: r.department.clone(),
                 },
                 result,
             ));
@@ -1148,6 +1162,7 @@ impl ProjectWorkspace {
                 .collect(),
             reconciliation: self.reconciliation()?,
             takeoff_groups,
+            departments: self.department_dtos()?,
             validation: Vec::new(),
             pull_list: Default::default(),
             validation_history: Vec::new(),
@@ -1685,6 +1700,22 @@ impl ProjectWorkspace {
     /// Trace the next `C-nnn` cable through the picked snap ids. Ids are
     /// never reused, even after a delete.
     pub fn trace(&mut self, picks: &[String]) -> Result<WorkspaceStateDto, AppError> {
+        self.trace_in(picks, None)
+    }
+
+    /// Trace a new cable and put it in a department (`None`: unassigned).
+    /// An unknown department is refused before anything is traced.
+    pub fn trace_in(
+        &mut self,
+        picks: &[String],
+        department: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if let Some(key) = department {
+            let known = self.store.cable_departments().map_err(store_err)?;
+            if !known.iter().any(|d| d.key == key) {
+                return Err(AppError::Inventory(format!("département inconnu : {key}")));
+            }
+        }
         let mut reserved: Vec<String> = self
             .unrestored
             .iter()
@@ -1695,6 +1726,7 @@ impl ProjectWorkspace {
         let plan = self.plan_mut()?;
         let id = plan.next_route_id(&reserved);
         plan.trace_as(&id, picks)?;
+        plan.set_departments(std::slice::from_ref(&id), department)?;
         if let Some(n) = id.strip_prefix("C-").and_then(|n| n.parse::<u32>().ok()) {
             self.next_route_number = self.next_route_number.max(n + 1);
         }
@@ -2563,6 +2595,86 @@ impl ProjectWorkspace {
         Ok(())
     }
 
+    fn department_dtos(&self) -> Result<Vec<CableDepartmentDto>, AppError> {
+        Ok(self
+            .store
+            .cable_departments()
+            .map_err(store_err)?
+            .into_iter()
+            .map(|d| CableDepartmentDto {
+                key: d.key,
+                name_fr: d.name_fr,
+                name_en: d.name_en,
+                color: d.color,
+                visible: d.visible,
+            })
+            .collect())
+    }
+
+    /// Put cables in a department, or take them out (`None`), in one save.
+    /// All or nothing: an empty selection, an unknown cable or an unknown
+    /// department is refused and nothing changes. Works on the open drawing
+    /// and on closed ones.
+    pub fn set_department_many(
+        &mut self,
+        route_ids: &[String],
+        department: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if route_ids.is_empty() {
+            return Err(AppError::Inventory("aucun câble sélectionné".into()));
+        }
+        if let Some(key) = department {
+            let known = self.store.cable_departments().map_err(store_err)?;
+            if !known.iter().any(|d| d.key == key) {
+                return Err(AppError::Inventory(format!("département inconnu : {key}")));
+            }
+        }
+        let (parked, open): (Vec<String>, Vec<String>) = route_ids
+            .iter()
+            .cloned()
+            .partition(|id| self.unrestored.iter().any(|(r, _)| &r.route_id == id));
+        for id in &open {
+            if !self.plan.as_ref().is_some_and(|p| p.has_route(id)) {
+                return Err(AppError::UnknownRoute(id.clone()));
+            }
+        }
+        if !open.is_empty() {
+            self.plan_mut()?.set_departments(&open, department)?;
+        }
+        for (r, _) in &mut self.unrestored {
+            if parked.contains(&r.route_id) {
+                r.department = department.map(str::to_string);
+            }
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Colour and visibility of a department (display only).
+    pub fn set_department_style(
+        &mut self,
+        key: &str,
+        color: Option<&str>,
+        visible: Option<bool>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.store
+            .set_cable_department_style(key, color, visible)
+            .map_err(store_err)?;
+        self.state()
+    }
+
+    /// Add a department to the project (name 1 to 40 characters).
+    pub fn add_department(
+        &mut self,
+        name: &str,
+        color: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.store
+            .add_cable_department(name, color)
+            .map_err(store_err)?;
+        self.state()
+    }
+
     pub fn set_route_notes(
         &mut self,
         route_id: &str,
@@ -3190,6 +3302,9 @@ impl ProjectWorkspace {
                     .map(|p| cablepath_cad::Pt { x: p[0], y: p[1] })
                     .collect(),
                 label: format!("{} {} {}", t.route_id, ty, len),
+                department: row
+                    .and_then(|r| r.department.as_deref())
+                    .map(|k| (k.to_string(), aci_of_department(k))),
             });
         }
         let (mut lo, mut hi) = (f64::MAX, f64::MIN);
@@ -3224,6 +3339,24 @@ impl ProjectWorkspace {
         generated_at: &str,
         kind: &str,
     ) -> Result<ExportResultDto, AppError> {
+        // The export names each cable's department in the project's export
+        // language (the lists use keys).
+        let mut named = snap.clone();
+        let names = self.store.cable_departments().map_err(store_err)?;
+        for r in &mut named.routes {
+            if let Some(key) = r.department.take() {
+                let name = names
+                    .iter()
+                    .find(|d| d.key == key)
+                    .map(|d| match self.export_lang {
+                        ExportLang::En => d.name_en.clone(),
+                        _ => d.name_fr.clone(),
+                    })
+                    .unwrap_or(key);
+                r.department = Some(name);
+            }
+        }
+        let snap = &named;
         let meta = ExportMeta {
             project_name: self.name(),
             generated_at: generated_at.to_string(),

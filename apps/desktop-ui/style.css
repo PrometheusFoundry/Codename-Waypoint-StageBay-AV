@@ -972,3 +972,10 @@ th.num .th-sort { display: block; text-align: right; }
 
 .layer-sw { display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 2px; border: 1px solid var(--line); vertical-align: -1px; }
 .layer-scroll { max-height: 50vh; overflow: auto; }
+
+/* Cable path departments (ADR-0012) */
+.dept-list { margin: 0; padding: 0; list-style: none; }
+.dept-row { display: grid; grid-template-columns: 16px 22px 1fr auto; gap: 6px; align-items: center; padding: 1px 0; }
+.dept-row .dept-name { display: flex; gap: 4px; align-items: center; font-weight: 600; }
+.dept-color, .dept-add input[type="color"] { width: 22px; height: 18px; padding: 0; border: 1px solid var(--line, #3a3b3f); background: none; }
+.dept-add { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; margin-top: 4px; }
