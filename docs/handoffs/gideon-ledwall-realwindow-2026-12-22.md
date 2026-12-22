@@ -8,3 +8,6 @@
 - NOT RUN: running the Swift app (needs a Mac); upstream Swift tests; other ledwalltool versions' files.
 - Found and fixed here: `.ledwall` import needed a typed path; added a system file window ("Choisir un fichier...", kind `ledwall` in `pick_path`).
 - Still missing vs upstream (matrix rows): PDF drawing set with audience/rear views and title block (27), comp view and mask images (21), wall geometry editing and rigging (15/17), equipment dragging (22), custom panels and processor profiles (2/4), label element editor and sheet PDF (25), 4 demo sets (29), 3D view (30).
+
+## Drawing set PDF (same PR)
+`cablepath_export::led_pdf::led_drawing_set_pdf` (Tabloid landscape, built-in fonts, deterministic) and the export kind `drawings` ("Jeu de dessins (PDF)" button). Demo Arena Set gives 20 sheets: summary, 4 walls x (data, power, rear), 2 cable schedule sheets, BOM, 4 processor pixel maps; the summary figures equal upstream's own PDF (388 panels, 14.30 MP, 2444.4 kg, 46.56 kW, 15.52 kW typical). NOT RUN: comparing sheet by sheet with upstream (it prints 32 sheets with audience and rear views of each wall's structure, column weights, tag drawings and a revisions table), opening in Acrobat or printing on Tabloid.

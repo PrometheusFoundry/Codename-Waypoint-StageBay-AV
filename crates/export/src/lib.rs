@@ -21,6 +21,7 @@ mod csv;
 pub mod texts;
 use texts::t;
 mod labels;
+pub mod led_pdf;
 mod pdf;
 mod report;
 mod xlsx;

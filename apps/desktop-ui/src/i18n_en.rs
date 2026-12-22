@@ -2217,4 +2217,5 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Put a new version in place of the open drawing: its cables are traced again through the same points, lengths to be checked",
     ),
     ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
+    ("Jeu de dessins (PDF)", "Drawing set (PDF)"),
 ];

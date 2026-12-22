@@ -621,7 +621,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                                     <button type="button" class="btn" data-testid=format!("led-export-{k}")
                                         disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(k)>{tr("Exporter en CSV")}</button>
                                 });
-                                view! { {csv}{pix} }
+                                let pdf = view! {
+                                    <button type="button" class="btn" data-testid="led-export-drawings"
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("drawings")>{tr("Jeu de dessins (PDF)")}</button>
+                                };
+                                view! { {csv}{pix}{pdf} }
                             }}
                             {move || ctl.led_export.get().map(|r| match r {
                                 Ok(x) => view! { <span class="muted small mono" data-testid="led-export-done">{format!("{} {}", tr("Export\u{e9} :"), x.path)}</span> }.into_any(),
