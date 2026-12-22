@@ -161,7 +161,10 @@ fn opt(v: Option<&Value>) -> Option<String> {
     }
 }
 fn arr<'a>(v: &'a Value, k: &str) -> &'a [Value] {
-    v.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+    v.get(k)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
 }
 
 /// Parse an `.avoffice` file. The caller keeps the original bytes; this never modifies them.
@@ -172,7 +175,8 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
     let text = std::str::from_utf8(bytes)
         .map_err(|e| AvOfficeError::NotJson(e.to_string()))?
         .trim_start_matches('\u{feff}');
-    let root: Value = serde_json::from_str(text).map_err(|e| AvOfficeError::NotJson(e.to_string()))?;
+    let root: Value =
+        serde_json::from_str(text).map_err(|e| AvOfficeError::NotJson(e.to_string()))?;
     let obj = root.as_object().ok_or(AvOfficeError::NotAnObject)?;
     if arr(&root, "nodes").len() > MAX_NODES {
         return Err(AvOfficeError::TooMany("nodes"));
@@ -181,8 +185,10 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
         return Err(AvOfficeError::TooMany("edges"));
     }
 
-    let mut p = Project::default();
-    p.version = root.get("version").and_then(Value::as_i64);
+    let mut p = Project {
+        version: root.get("version").and_then(Value::as_i64),
+        ..Project::default()
+    };
     if p.version != Some(SUPPORTED_VERSION) {
         p.warnings.push(Warning::UnsupportedVersion(p.version));
     }
@@ -223,8 +229,12 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
         }
         p.nodes.push(Node {
             id,
-            x: n.pointer("/position/x").and_then(Value::as_f64).unwrap_or(0.0),
-            y: n.pointer("/position/y").and_then(Value::as_f64).unwrap_or(0.0),
+            x: n.pointer("/position/x")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0),
+            y: n.pointer("/position/y")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0),
             library_id: s(d.get("libraryId")),
             label: s(d.get("label")),
             section: s(d.get("section")),
@@ -246,7 +256,10 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
         };
         for end in [&edge.source, &edge.target] {
             if !ids.contains(end) {
-                p.warnings.push(Warning::DanglingEdge { edge: edge.id.clone(), node: end.clone() });
+                p.warnings.push(Warning::DanglingEdge {
+                    edge: edge.id.clone(),
+                    node: end.clone(),
+                });
             }
         }
         p.edges.push(edge);
@@ -262,14 +275,24 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
         for sl in arr(r, "slots") {
             let node_id = s(sl.get("nodeId"));
             if !ids.contains(&node_id) {
-                p.warnings.push(Warning::DanglingRackSlot { rack: rack.name.clone(), node: node_id.clone() });
+                p.warnings.push(Warning::DanglingRackSlot {
+                    rack: rack.name.clone(),
+                    node: node_id.clone(),
+                });
             }
-            rack.slots.push(Slot { node_id, row: sl.get("row").and_then(Value::as_i64).unwrap_or(0) });
+            rack.slots.push(Slot {
+                node_id,
+                row: sl.get("row").and_then(Value::as_i64).unwrap_or(0),
+            });
         }
         p.racks.push(rack);
     }
     for n in arr(&root, "networks") {
-        p.networks.push(Network { id: s(n.get("id")), name: s(n.get("name")), prefix: s(n.get("prefix")) });
+        p.networks.push(Network {
+            id: s(n.get("id")),
+            name: s(n.get("name")),
+            prefix: s(n.get("prefix")),
+        });
     }
     for sc in arr(&root, "screens") {
         p.screens.push(Screen {
@@ -279,11 +302,18 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
             cols: sc.get("cols").and_then(Value::as_i64).unwrap_or(0),
             rows: sc.get("rows").and_then(Value::as_i64).unwrap_or(0),
             removed_tiles: arr(sc, "off").len(),
-            data_tiles: sc.get("data").and_then(Value::as_object).map_or(0, |m| m.len()),
+            data_tiles: sc
+                .get("data")
+                .and_then(Value::as_object)
+                .map_or(0, |m| m.len()),
         });
     }
     p.cad_count = arr(&root, "cads").len();
-    p.unread_keys = obj.keys().filter(|k| !READ_KEYS.contains(&k.as_str())).cloned().collect();
+    p.unread_keys = obj
+        .keys()
+        .filter(|k| !READ_KEYS.contains(&k.as_str()))
+        .cloned()
+        .collect();
     p.unread_keys.sort();
     if !p.unread_keys.is_empty() {
         p.warnings.push(Warning::UnreadKeys(p.unread_keys.len()));

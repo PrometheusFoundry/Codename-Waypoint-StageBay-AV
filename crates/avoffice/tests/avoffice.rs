@@ -40,8 +40,14 @@ fn dangling_references_are_warnings_not_guesses() {
       "edges":[{"id":"e","source":"a","sourceHandle":"o","target":"zz","targetHandle":"i"}],
       "racks":[{"id":"r","name":"R","units":4,"slots":[{"nodeId":"q","row":1}]}]}"#;
     let p = parse(t.as_bytes()).unwrap();
-    assert!(p.warnings.contains(&Warning::DanglingEdge { edge: "e".into(), node: "zz".into() }));
-    assert!(p.warnings.contains(&Warning::DanglingRackSlot { rack: "R".into(), node: "q".into() }));
+    assert!(p.warnings.contains(&Warning::DanglingEdge {
+        edge: "e".into(),
+        node: "zz".into()
+    }));
+    assert!(p.warnings.contains(&Warning::DanglingRackSlot {
+        rack: "R".into(),
+        node: "q".into()
+    }));
 }
 
 #[test]
@@ -50,7 +56,10 @@ fn version_and_bad_input() {
     assert_eq!(p.warnings, vec![Warning::UnsupportedVersion(Some(2))]);
     assert!(matches!(parse(b"[1]"), Err(AvOfficeError::NotAnObject)));
     assert!(matches!(parse(b"not json"), Err(AvOfficeError::NotJson(_))));
-    assert!(matches!(parse(&[0xff, 0xfe]), Err(AvOfficeError::NotJson(_))));
+    assert!(matches!(
+        parse(&[0xff, 0xfe]),
+        Err(AvOfficeError::NotJson(_))
+    ));
 }
 
 #[test]
@@ -58,5 +67,11 @@ fn bom_duplicates_and_missing_ids() {
     let t = "\u{feff}{\"version\":1,\"nodes\":[{\"id\":\"a\"},{\"id\":\"a\"},{}],\"edges\":[{}]}";
     let p = parse(t.as_bytes()).unwrap();
     assert!(p.warnings.contains(&Warning::DuplicateNodeId("a".into())));
-    assert_eq!(p.warnings.iter().filter(|w| matches!(w, Warning::SkippedEntry(_))).count(), 2);
+    assert_eq!(
+        p.warnings
+            .iter()
+            .filter(|w| matches!(w, Warning::SkippedEntry(_)))
+            .count(),
+        2
+    );
 }
