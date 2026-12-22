@@ -127,6 +127,9 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "ledwall" => dialog
             .add_filter("LED Wall Tool", &["ledwall"])
             .blocking_pick_file(),
+        "gdtf" => dialog
+            .add_filter("GDTF", &["gdtf", "GDTF"])
+            .blocking_pick_file(),
         "project" => dialog.blocking_pick_folder(),
         "new-project" => dialog
             .set_file_name("Projet.cablepath")
@@ -837,6 +840,63 @@ fn ws_import_ledwall(
     with_ws(&ws, |w| w.import_ledwall(Path::new(path.trim()), replace))
 }
 
+/// The project's equipment library (current revision of each type).
+#[tauri::command]
+fn ws_equipment_library(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::equipment::EquipmentTypeDto>, AppError> {
+    with_ws(&ws, |w| w.equipment_library())
+}
+
+/// Read a `.gdtf` file and stage it against the library. Nothing is written to the library.
+#[tauri::command]
+fn ws_equipment_stage(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.stage_gdtf(Path::new(path.trim()), &at))
+}
+
+/// The staged import still waiting for a decision, if any.
+#[tauri::command]
+fn ws_equipment_pending(
+    ws: State<'_, Workspace>,
+) -> Result<Option<cablepath_app_dto::equipment::StagedEquipmentImportDto>, AppError> {
+    with_ws(&ws, |w| w.pending_equipment_import())
+}
+
+/// Accept or skip one staged row, or every row when `position` is `None`.
+#[tauri::command]
+fn ws_equipment_decide(
+    batch: String,
+    position: Option<i64>,
+    accept: bool,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, AppError> {
+    with_ws(&ws, |w| match position {
+        Some(p) => w.decide_equipment_row(&batch, p, accept),
+        None => w.decide_equipment_all(&batch, accept),
+    })
+}
+
+/// Write the accepted rows in one transaction.
+#[tauri::command]
+fn ws_equipment_apply(
+    batch: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::EquipmentApplyDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.apply_equipment_import(&batch, &at))
+}
+
+/// Close a staged import without writing anything to the library.
+#[tauri::command]
+fn ws_equipment_discard(batch: String, ws: State<'_, Workspace>) -> Result<(), AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.discard_equipment_import(&batch, &at))
+}
+
 #[tauri::command]
 fn ws_set_gear(
     gear: Option<String>,
@@ -907,6 +967,50 @@ fn osc_send(
         )
         .map(|to| to.to_string())
         .map_err(AppError::Network)
+}
+
+/// Media server control (ADR-0014). Every server is off at every start; the
+/// screen switches one on, and nothing is sent to one that is off.
+struct ServerNetState(std::sync::Mutex<cablepath_app_core::servernet::ServerNet>);
+
+fn with_net<T>(
+    st: &State<'_, ServerNetState>,
+    f: impl FnOnce(&mut cablepath_app_core::servernet::ServerNet) -> T,
+) -> Result<T, AppError> {
+    let mut g =
+        st.0.lock()
+            .map_err(|_| AppError::Network("Contr\u{f4}le des serveurs verrouill\u{e9}.".into()))?;
+    Ok(f(&mut g))
+}
+
+#[tauri::command]
+fn server_set_on(id: String, on: bool, st: State<'_, ServerNetState>) -> Result<(), AppError> {
+    with_net(&st, |n| n.set_on(&id, on))
+}
+
+#[tauri::command]
+fn server_status(
+    server: cablepath_app_dto::ServerDto,
+    st: State<'_, ServerNetState>,
+) -> Result<cablepath_app_dto::ServerStatusDto, AppError> {
+    with_net(&st, |n| n.status(&server))
+}
+
+#[tauri::command]
+fn server_browse(
+    server: cablepath_app_dto::ServerDto,
+    st: State<'_, ServerNetState>,
+) -> Result<Vec<cablepath_app_dto::BrowseElementDto>, AppError> {
+    with_net(&st, |n| n.browse(&server))?.map_err(AppError::Network)
+}
+
+#[tauri::command]
+fn server_run(
+    servers: Vec<cablepath_app_dto::ServerDto>,
+    items: Vec<cablepath_showctl::servers::Item>,
+    st: State<'_, ServerNetState>,
+) -> Result<Vec<cablepath_app_dto::ItemOutcomeDto>, AppError> {
+    with_net(&st, |n| n.run(&servers, &items))
 }
 
 /// The lazily opened OSC output.
@@ -1428,6 +1532,9 @@ pub fn run() {
         .manage(source)
         .manage(DmxSender::new(lighting.clone()))
         .manage(OscOut(std::sync::Mutex::new(None)))
+        .manage(ServerNetState(std::sync::Mutex::new(
+            cablepath_app_core::servernet::ServerNet::new(),
+        )))
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
@@ -1505,10 +1612,20 @@ pub fn run() {
             ws_set_gear,
             ws_export_led,
             ws_import_ledwall,
+            ws_equipment_library,
+            ws_equipment_stage,
+            ws_equipment_pending,
+            ws_equipment_decide,
+            ws_equipment_apply,
+            ws_equipment_discard,
             ws_set_show,
             ws_set_cue_list,
             dmx_send,
             osc_send,
+            server_set_on,
+            server_status,
+            server_browse,
+            server_run,
             sf_state,
             sf_create_master,
             sf_update_info,

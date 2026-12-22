@@ -1,0 +1,9 @@
+[package]
+name = "cablepath-avoffice"
+version = "0.1.0"
+edition = "2024"
+description = "AV OFFICE .avoffice project reader: JSON bytes to plain structs plus structural warnings (pure, no I/O)"
+publish = false
+
+[dependencies]
+serde_json = "1.0.154"

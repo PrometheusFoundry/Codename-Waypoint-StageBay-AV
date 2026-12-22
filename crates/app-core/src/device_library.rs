@@ -1,0 +1,161 @@
+//! Device library on top of the gear document (slice L2): place a library model
+//! as a gear item, patch with OUT to IN and adapter detection, and read the
+//! patches back as wires for the sub-diagrams. No new storage: placement is
+//! kept in the gear JSON (`Item::library`, `Patch::adapter`).
+
+use cablepath_gear::{Dir as GDir, End, Gear, Item, LibraryRef, Module, Port};
+use cablepath_library::diagram::Wire;
+use cablepath_library::{
+    Connect, Connector, DeviceModel, Dir, Family, PortSpec, builtin, connect, resolve,
+};
+use std::collections::BTreeMap;
+
+pub fn models() -> Vec<DeviceModel> {
+    builtin::models()
+}
+
+fn gdir(d: Dir) -> GDir {
+    match d {
+        Dir::In => GDir::In,
+        Dir::Out => GDir::Out,
+        Dir::Io => GDir::Io,
+    }
+}
+
+fn to_port(id: &str, p: &PortSpec) -> Port {
+    Port {
+        id: id.into(),
+        label: if p.confirmed {
+            p.label.clone()
+        } else {
+            format!("{} (\u{e0} confirmer)", p.label)
+        },
+        signal: p.family.label().into(),
+        dir: gdir(p.dir),
+        connector: p.connector.label().into(),
+    }
+}
+
+/// Place `model_id` in the gear document with the chosen cards and lens. Fixed ports go in
+/// module `M1`; each card becomes its own module named after the slot and card.
+pub fn place_device(
+    gear: &mut Gear,
+    id: &str,
+    name: &str,
+    model_id: &str,
+    cards: BTreeMap<String, String>,
+    lens: Option<String>,
+) -> Result<(), String> {
+    let model = models()
+        .into_iter()
+        .find(|m| m.id == model_id)
+        .ok_or_else(|| format!("Mod\u{e8}le \u{ab}\u{a0}{model_id}\u{a0}\u{bb} inconnu."))?;
+    let cfg = cablepath_library::Config {
+        cards: cards.clone(),
+        lens: lens.clone(),
+    };
+    let ports = resolve(&model, &cfg)?;
+    gear.add_item(id, name)?;
+    let item: &mut Item = gear.items.iter_mut().find(|i| i.id == id.trim()).unwrap();
+    item.mfr = model.manufacturer.clone();
+    item.model = model.name.clone();
+    item.library = Some(LibraryRef {
+        model: model.id.clone(),
+        cards,
+        lens,
+    });
+    let fixed: Vec<Port> = ports
+        .iter()
+        .filter(|p| !p.id.contains('/'))
+        .map(|p| to_port(&p.id, &p.spec))
+        .collect();
+    if !fixed.is_empty() {
+        item.modules.push(Module {
+            id: "M1".into(),
+            name: "Fixe".into(),
+            ports: fixed,
+        });
+    }
+    for (slot, card_id) in &cfg.cards {
+        let card = model.cards.iter().find(|c| &c.id == card_id).unwrap();
+        let ports: Vec<Port> = card
+            .ports
+            .iter()
+            .map(|p| to_port(&format!("{slot}/{}", p.id), p))
+            .collect();
+        item.modules.push(Module {
+            id: format!("S{slot}"),
+            name: format!("{slot} : {}", card.name),
+            ports,
+        });
+    }
+    Ok(())
+}
+
+fn spec_of(gear: &Gear, e: &End) -> Option<PortSpec> {
+    let (_, p) = gear.item(&e.item)?.port(&e.port)?;
+    Some(PortSpec {
+        id: p.id.clone(),
+        label: p.label.clone(),
+        dir: match p.dir {
+            GDir::In => Dir::In,
+            GDir::Out => Dir::Out,
+            GDir::Io => Dir::Io,
+        },
+        family: Family::from_label(&p.signal)?,
+        connector: Connector::from_label(&p.connector)?,
+        confirmed: true,
+        note: String::new(),
+    })
+}
+
+/// Patch `from` to `to`. Returns the adapter name when the connectors differ. Ports that
+/// are not library ports (free-text signals) keep the plain gear rules.
+pub fn patch(gear: &mut Gear, from: End, to: End, cable: &str) -> Result<Option<String>, String> {
+    gear.check_patch(&from, &to)?;
+    let adapter = match (spec_of(gear, &from), spec_of(gear, &to)) {
+        (Some(a), Some(b)) => match connect(&a, &b) {
+            Connect::Direct => None,
+            Connect::NeedsAdapter(ad) => Some(ad.name),
+            Connect::Refused(r) => return Err(r),
+        },
+        _ => None,
+    };
+    gear.add_patch(from, to, cable)?;
+    if let Some(a) = &adapter {
+        gear.patches.last_mut().unwrap().adapter = a.clone();
+    }
+    Ok(adapter)
+}
+
+/// Adapters the gear list must carry, counted by name.
+pub fn adapters(gear: &Gear) -> BTreeMap<String, u32> {
+    let mut m = BTreeMap::new();
+    for p in gear.patches.iter().filter(|p| !p.adapter.is_empty()) {
+        *m.entry(p.adapter.clone()).or_insert(0) += 1;
+    }
+    m
+}
+
+/// Patches between library ports as wires for the sub-diagrams.
+pub fn wires(gear: &Gear) -> Vec<Wire> {
+    gear.patches
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| {
+            let a = spec_of(gear, &p.from)?;
+            Some(Wire {
+                id: if p.cable.is_empty() {
+                    format!("P{}", i + 1)
+                } else {
+                    p.cable.clone()
+                },
+                from_device: p.from.item.clone(),
+                from_port: p.from.port.clone(),
+                to_device: p.to.item.clone(),
+                to_port: p.to.port.clone(),
+                family: a.family,
+            })
+        })
+        .collect()
+}

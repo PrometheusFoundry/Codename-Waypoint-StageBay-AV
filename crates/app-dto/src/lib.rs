@@ -4,6 +4,7 @@
 //! (`*_um`); unresolved values are `null`. `resolved` comes from the core's
 //! `is_resolved()`, never from the UI.
 
+pub mod equipment;
 pub mod i18n_msg;
 pub mod picks;
 pub mod showfile;
@@ -850,8 +851,10 @@ pub struct WorkspaceStateDto {
     pub led_import_notes: Vec<String>,
 }
 
-/// One show control cue. `kind` is `memo`, `wait`, `light` or `osc`; `cont` is
-/// `none`, `continue` or `follow`; `protocol` is `sacn`, `artnet` or empty.
+/// One show control cue. `kind` is `memo`, `wait`, `light`, `osc`, `server`,
+/// `goto` or `countdown`; `cont` is `none`, `continue`, `follow` or `link`;
+/// `protocol` is `sacn`, `artnet` or empty. `payload` is JSON for the last
+/// three kinds (see `showcontrol::server_payload` and friends).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CueDto {
     pub id: i64,
@@ -870,6 +873,66 @@ pub struct CueDto {
     pub fade_ms: i64,
     pub osc_address: String,
     pub osc_args: Vec<String>,
+    #[serde(default)]
+    pub payload: String,
+}
+
+/// A media server of the show (ADR-0014). Whether it is switched on is screen
+/// state and is never stored: every start is OFF.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerDto {
+    pub id: String,
+    /// `smode`, `smode_osc`, `resolume`, `artnet`, `osc` or `simulation`.
+    pub kind: String,
+    pub name: String,
+    pub host: String,
+    /// HTTP port, or the OSC port for OSC servers; 0 = the usual one.
+    pub port: i64,
+    /// Resolume's OSC backup port; 0 = none.
+    pub osc_port: i64,
+    /// Art-Net universe.
+    pub universe: i64,
+    /// JSON list of elements typed in by hand.
+    pub elements: String,
+}
+
+/// What a server answered when asked whether it is there.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerStatusDto {
+    pub id: String,
+    /// `Some(true)` green, `Some(false)` red, `None` when the server cannot be
+    /// asked (Art-Net, OSC) or is switched off.
+    pub online: Option<bool>,
+    pub message: String,
+}
+
+/// One element of a server for the browser, with the length when it is known.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BrowseElementDto {
+    pub element: cablepath_showctl::servers::ElementRef,
+    pub duration_s: Option<f64>,
+}
+
+/// What came of one action of a server cue.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ItemOutcomeDto {
+    /// Position in the cue's list of actions.
+    pub index: usize,
+    /// `sent`, `simulated`, `off` (server switched off), `not_found` or `error`.
+    pub status: String,
+    pub message: String,
+    /// The element under its new name or place, when the cue should follow it.
+    pub followed: Option<cablepath_showctl::servers::ElementRef>,
+    /// Art-Net channel orders for the screen to send through the one lighting
+    /// sender (channel 1 to 512, level 0 to 255).
+    pub dmx: Vec<DmxOrderDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DmxOrderDto {
+    pub server: String,
+    pub channel: u16,
+    pub value: u8,
 }
 
 /// A named lighting fixture of the patch.
@@ -888,6 +951,8 @@ pub struct FixtureDto {
 pub struct CueListDto {
     pub cues: Vec<CueDto>,
     pub fixtures: Vec<FixtureDto>,
+    #[serde(default)]
+    pub servers: Vec<ServerDto>,
 }
 
 /// One DMX frame to put on the wire: where, and the slot values.

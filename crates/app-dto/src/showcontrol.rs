@@ -2,8 +2,84 @@
 //! wasm-friendly: the backend and the screen both use it (ADR-0009).
 
 use crate::{CueListDto, FixtureDto, FrameDto};
+use cablepath_showctl::cues::CountdownTo;
 use cablepath_showctl::patch::{Protocol, UniverseSpec};
+use cablepath_showctl::servers::Item;
 use cablepath_showctl::{Continue, Cue, CueKind, Fixture};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+struct ServerPayload {
+    items: Vec<Item>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct GotoPayload {
+    target: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CountdownPayload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    after_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    at_ms: Option<i64>,
+}
+
+/// Payload of a `server` cue.
+pub fn server_payload(items: &[Item]) -> String {
+    serde_json::to_string(&ServerPayload {
+        items: items.to_vec(),
+    })
+    .unwrap_or_default()
+}
+
+/// The items of a `server` cue's payload, or the French reason it is unreadable.
+pub fn server_items(payload: &str) -> Result<Vec<Item>, String> {
+    serde_json::from_str::<ServerPayload>(payload)
+        .map(|p| p.items)
+        .map_err(|e| format!("actions serveur illisibles : {e}"))
+}
+
+pub fn goto_payload(target: &str) -> String {
+    serde_json::to_string(&GotoPayload {
+        target: target.trim().into(),
+    })
+    .unwrap_or_default()
+}
+
+pub fn goto_target(payload: &str) -> Result<String, String> {
+    serde_json::from_str::<GotoPayload>(payload)
+        .map(|p| p.target)
+        .map_err(|e| format!("cible GO TO illisible : {e}"))
+}
+
+pub fn countdown_payload(to: CountdownTo) -> String {
+    let p = match to {
+        CountdownTo::After(ms) => CountdownPayload {
+            after_ms: Some(ms),
+            at_ms: None,
+        },
+        CountdownTo::At(ms) => CountdownPayload {
+            after_ms: None,
+            at_ms: Some(ms),
+        },
+    };
+    serde_json::to_string(&p).unwrap_or_default()
+}
+
+pub fn countdown_to(payload: &str) -> Result<CountdownTo, String> {
+    let p: CountdownPayload = serde_json::from_str(payload)
+        .map_err(|e| format!("compte \u{e0} rebours illisible : {e}"))?;
+    match (p.after_ms, p.at_ms) {
+        (Some(ms), None) if ms >= 0 => Ok(CountdownTo::After(ms)),
+        (None, Some(ms)) if (0..86_400_000).contains(&ms) => Ok(CountdownTo::At(ms)),
+        _ => Err(
+            "compte \u{e0} rebours : une dur\u{e9}e ou une heure du jour valide est attendue"
+                .into(),
+        ),
+    }
+}
 
 fn protocol(s: &str) -> Option<Protocol> {
     match s {
@@ -75,6 +151,15 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                     address: c.osc_address.clone(),
                     args: c.osc_args.clone(),
                 },
+                "server" => CueKind::Server {
+                    items: server_items(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "goto" => CueKind::GoTo {
+                    target: goto_target(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "countdown" => CueKind::Countdown {
+                    to: countdown_to(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
                 k => {
                     return Err(format!(
                         "cue {} : type inconnu \u{ab}\u{a0}{k}\u{a0}\u{bb}",
@@ -85,6 +170,7 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
             let cont = match c.cont.as_str() {
                 "continue" => Continue::AutoContinue,
                 "follow" => Continue::AutoFollow,
+                "link" => Continue::Link,
                 _ => Continue::None,
             };
             Ok(Cue {
@@ -101,6 +187,75 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod payload_tests {
+    use super::*;
+    use cablepath_showctl::servers::{Action, ElementKind, ElementRef};
+
+    fn item() -> Item {
+        Item {
+            server: "srv-a".into(),
+            element: ElementRef {
+                kind: ElementKind::Clip,
+                uuid: "3001".into(),
+                label: "Ocean".into(),
+                parent: "Fond".into(),
+            },
+            action: Action::Value(0.5),
+        }
+    }
+
+    #[test]
+    fn payloads_round_trip() {
+        assert_eq!(
+            server_items(&server_payload(&[item()])).unwrap(),
+            vec![item()]
+        );
+        assert_eq!(goto_target(&goto_payload(" 12A ")).unwrap(), "12A");
+        for to in [CountdownTo::After(5000), CountdownTo::At(72_000_000)] {
+            assert_eq!(countdown_to(&countdown_payload(to)).unwrap(), to);
+        }
+    }
+
+    #[test]
+    fn bad_payloads_say_why() {
+        assert!(server_items("").is_err());
+        assert!(goto_target("{}").is_err());
+        assert!(countdown_to("{}").is_err());
+        assert!(countdown_to(r#"{"after_ms":-1}"#).is_err());
+        assert!(countdown_to(r#"{"at_ms":86400000}"#).is_err());
+        assert!(countdown_to(r#"{"after_ms":1,"at_ms":2}"#).is_err());
+    }
+
+    #[test]
+    fn the_new_kinds_reach_the_engine() {
+        let cue = |id, kind: &str, payload: String| crate::CueDto {
+            id,
+            kind: kind.into(),
+            payload,
+            cont: "link".into(),
+            armed: true,
+            ..crate::CueDto::default()
+        };
+        let l = CueListDto {
+            cues: vec![
+                cue(1, "server", server_payload(&[item()])),
+                cue(2, "goto", goto_payload("1")),
+                cue(3, "countdown", countdown_payload(CountdownTo::After(10))),
+            ],
+            ..CueListDto::default()
+        };
+        let cues = engine_cues(&l).unwrap();
+        assert!(matches!(cues[0].kind, CueKind::Server { .. }));
+        assert!(matches!(cues[1].kind, CueKind::GoTo { .. }));
+        assert!(matches!(cues[2].kind, CueKind::Countdown { .. }));
+        assert_eq!(cues[0].cont, Continue::Link);
+        let mut bad = l.clone();
+        bad.cues[1].payload = "x".into();
+        assert!(engine_cues(&bad).unwrap_err().starts_with("cue 2"));
+    }
 }
 
 #[cfg(test)]

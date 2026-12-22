@@ -377,6 +377,18 @@ impl ProjectStore {
         Ok(())
     }
 
+    /// The newest staged batch still waiting for a decision (so a review can resume).
+    pub fn pending_equipment_batch(&self) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id FROM import_batches WHERE status = 'staged' AND kind = 'gdtf' ORDER BY created_at DESC, id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
     /// Current revision of every equipment type, by manufacturer then name.
     pub fn list_equipment(&self) -> Result<Vec<EquipmentRecord>, StoreError> {
         let mut st = self.conn.prepare(

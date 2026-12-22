@@ -8,7 +8,9 @@ use serde::{Serialize, Serializer};
 
 pub use cablepath_app_dto::RouteSummary;
 
+pub mod device_library;
 pub mod dmxout;
+pub mod equipment;
 pub mod grouping;
 pub mod inventory;
 pub mod library;
@@ -18,6 +20,7 @@ pub mod prefs;
 pub mod reconcile;
 pub mod rules;
 pub mod scratch;
+pub mod servernet;
 pub mod showcontrol;
 pub mod showfile;
 pub mod validation;
