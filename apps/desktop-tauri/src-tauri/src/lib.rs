@@ -305,6 +305,35 @@ fn ws_import_drawing(
     with_ws(&ws, |w| w.import_drawing(Path::new(path.trim()), copy))
 }
 
+/// Add a drawing to the project and open it (ADR-0011). The routes traced on
+/// the drawing that was open stay on it, unresolved until it is reopened.
+#[tauri::command(async)]
+fn ws_add_drawing(
+    path: String,
+    copy: bool,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.add_drawing(Path::new(path.trim()), copy))
+}
+
+/// Open another drawing of the project.
+#[tauri::command(async)]
+fn ws_activate_drawing(
+    source_id: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.activate_drawing(&source_id))
+}
+
+/// Remove a closed drawing that owns no route or shared run.
+#[tauri::command]
+fn ws_remove_drawing(
+    source_id: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.remove_drawing(&source_id))
+}
+
 #[tauri::command]
 fn ws_trace(picks: Vec<String>, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.trace(&picks))
@@ -1286,6 +1315,9 @@ pub fn run() {
             ws_state,
             ws_close,
             ws_import_drawing,
+            ws_add_drawing,
+            ws_activate_drawing,
+            ws_remove_drawing,
             ws_trace,
             ws_edit_route,
             ws_create_cable_type,

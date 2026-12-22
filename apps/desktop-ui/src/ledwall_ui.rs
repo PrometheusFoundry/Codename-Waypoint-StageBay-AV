@@ -7,6 +7,7 @@ use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::catalog;
+use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
@@ -123,6 +124,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     });
     let sel = RwSignal::new(0usize);
     let tab = RwSignal::new(Tab::Data);
+    let label_tpl = RwSignal::new(0usize);
+    let label_rec = RwSignal::new(0usize);
     let nw_name = RwSignal::new(String::new());
     let nw_cols = RwSignal::new("8".to_string());
     let nw_rows = RwSignal::new("4".to_string());
@@ -246,13 +249,17 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .enumerate()
             .map(|(i, s)| view! { <option value=i.to_string()>{format!("{} {}", s.mfr, s.name)}</option> })
             .collect_view();
-        let models: Vec<_> = catalog::processors().into_iter().map(|(n, _)| n).collect();
+        let models: Vec<_> = catalog::processors()
+            .into_iter()
+            .map(|(n, sp)| (n, format!("{} {}", sp.vendor, sp.name)))
+            .collect();
         let model_opts = models
             .into_iter()
-            .map(|n| view! { <option value=n>{n}</option> })
+            .map(|(n, label)| view! { <option value=n>{label}</option> })
             .collect_view();
         view! {
             <div class="pane-head"><h2>{tr("Murs LED")}</h2></div>
+            <p class="muted" data-testid="led-disclaimer">{tr("Outil de planification : v\u{e9}rifiez toujours avec les fiches des fabricants.")}</p>
             <ul class="cw-list" data-testid="led-walls">{walls}</ul>
             <div class="concept-rows">
                 <input class="field" data-testid="led-nw-name" placeholder=tr("Nom du mur") aria-label=tr("Nom du mur")
@@ -499,7 +506,24 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 let f = labels::Filter::default();
                 let recs = labels::records(&p, &rep, &f, lang);
                 let n = recs.len();
-                let t = labels::cable_flag();
+                let templates = labels::built_ins();
+                let t = templates
+                    .get(label_tpl.get())
+                    .cloned()
+                    .unwrap_or_else(labels::cable_flag);
+                let shown = recs
+                    .get(label_rec.get())
+                    .cloned()
+                    .unwrap_or_else(|| labels::sample(&p));
+                let svg = label_svg::label_svg(&t, &shown);
+                let opts = templates
+                    .iter()
+                    .enumerate()
+                    .map(|(i, x)| {
+                        let name = x.name.clone();
+                        view! { <option value=i.to_string() selected=move || label_tpl.get() == i>{name}</option> }
+                    })
+                    .collect_view();
                 let rows = recs
                     .iter()
                     .take(60)
@@ -510,10 +534,16 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                             .find(|e| e.text.contains('{'))
                             .map(|e| labels::fill(&e.text, r))
                             .unwrap_or_default();
-                        view! { <tr><td class="mono">{r.id()}</td><td>{first}</td></tr> }
+                        let idx = recs.iter().position(|x| x.id() == r.id()).unwrap_or(0);
+                        view! { <tr class="clickable" on:click=move |_| label_rec.set(idx)><td class="mono">{r.id()}</td><td>{first}</td></tr> }
                     })
                     .collect_view();
                 view! {
+                    <div class="concept-row">
+                        <select class="field grow" aria-label=tr("Mod\u{e8}le d'\u{e9}tiquette") data-testid="led-label-template"
+                            on:change=move |e| label_tpl.set(event_target_value(&e).parse().unwrap_or(0))>{opts}</select>
+                    </div>
+                    <div class="led-label-preview" data-testid="led-label-preview" inner_html=svg></div>
                     <p class="muted small" data-testid="led-labels-count">{format!("{} {}", n, tr("\u{e9}tiquettes (aper\u{e7}u des 60 premi\u{e8}res)"))}</p>
                     <table class="table" data-testid="led-labels"><thead><tr><th>{tr("C\u{e2}ble")}</th><th>{tr("\u{c9}tiquette")}</th></tr></thead><tbody>{rows}</tbody></table>
                 }.into_any()

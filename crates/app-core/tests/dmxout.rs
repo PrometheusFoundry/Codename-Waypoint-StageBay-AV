@@ -90,3 +90,40 @@ fn osc_message_reaches_a_local_listener_and_public_hosts_are_refused() {
     assert!(s.send("host.local", port, "/go", &[]).is_err());
     assert!(s.send("", port, "go", &[]).is_err());
 }
+
+#[test]
+fn flashback_feedback_updates_the_status_and_bad_packets_are_counted() {
+    use cablepath_app_core::dmxout::{OscListener, OscSender};
+    let mut l = OscListener::bind("", 0).unwrap();
+    let port = l.local_port();
+    let s = OscSender::new().unwrap();
+    s.send("", port, "/showplayer/state", &["playing".into()])
+        .unwrap();
+    s.send("", port, "/showplayer/active/count", &["2".into()])
+        .unwrap();
+    s.send("", port, "/go", &[]).unwrap(); // not a status address
+    UdpSocket::bind("127.0.0.1:0")
+        .unwrap()
+        .send_to(b"junk", ("127.0.0.1", port))
+        .unwrap();
+    let mut got = None;
+    for _ in 0..50 {
+        if let Some(st) = l.poll() {
+            got = Some(st.clone());
+        }
+        if got
+            .as_ref()
+            .is_some_and(|g| g.active_count == 2 && g.state == "playing")
+            && l.dropped == 1
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let g = got.expect("status arrived");
+    assert_eq!((g.state.as_str(), g.active_count), ("playing", 2));
+    assert_eq!(l.dropped, 1);
+    assert!(l.poll().is_none(), "nothing new, nothing reported");
+    assert!(OscListener::bind("8.8.8.8", 0).is_err());
+    assert!(OscListener::bind("host.local", 0).is_err());
+}
