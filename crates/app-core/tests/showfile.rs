@@ -349,3 +349,55 @@ fn reports_are_written_per_scope_without_replacing_files_and_need_read_rights() 
             .is_err()
     );
 }
+
+#[test]
+fn department_packages_move_between_projects_and_import_respects_grants() {
+    // The department's own copy of the show: Master + a video record.
+    let (_da, mut a) = open();
+    a.sf_create_master(&info(), "td").unwrap();
+    a.sf_seed_templates(&["video".into()], "td").unwrap();
+    a.sf_put_record(&rec("wall-1", "led_wall", Some("dept-video"), None), "td")
+        .unwrap();
+    let f = a
+        .sf_export_package("td", "dept-video", false, "2026-12-22T01:02:03Z")
+        .unwrap();
+    assert!(f.path.ends_with(".stagebay-dept") && f.size_bytes > 0);
+    // Never replaces an existing package.
+    let f2 = a
+        .sf_export_package("td", "dept-video", false, "2026-12-22T01:02:03Z")
+        .unwrap();
+    assert_ne!(f.path, f2.path);
+
+    // A viewer cannot export, nor import.
+    a.sf_add_grant(&grant("td", "technical_director", "show", None), "td")
+        .unwrap();
+    a.sf_add_grant(&grant("vera", "viewer", "show", None), "td")
+        .unwrap();
+    let e = a
+        .sf_export_package("ghost", "dept-video", false, "2026-12-22T01:02:04Z")
+        .unwrap_err();
+    assert!(!e.to_string().is_empty());
+
+    // Another project imports it: refused for a viewer, nothing written.
+    let (_db, mut b) = open();
+    b.sf_create_master(&info(), "td").unwrap();
+    b.sf_add_grant(&grant("td", "technical_director", "show", None), "td")
+        .unwrap();
+    b.sf_add_grant(&grant("vera", "viewer", "show", None), "td")
+        .unwrap();
+    b.sf_seed_templates(&["video".into()], "td").unwrap();
+    let e = b.sf_import_package("vera", &f.path).unwrap_err();
+    assert!(
+        e.to_string().contains("droit") || e.to_string().contains("refus"),
+        "{e}"
+    );
+    assert!(b.showfile_state().unwrap().records.is_empty());
+
+    // The Technical Director imports it; a second import changes nothing.
+    let r = b.sf_import_package("td", &f.path).unwrap();
+    assert_eq!(r.created, vec!["wall-1".to_string()]);
+    assert_eq!(r.conflicts, 0);
+    let r = b.sf_import_package("td", &f.path).unwrap();
+    assert!(r.created.is_empty() && r.unchanged == 1);
+    assert_eq!(b.showfile_state().unwrap().records.len(), 1);
+}

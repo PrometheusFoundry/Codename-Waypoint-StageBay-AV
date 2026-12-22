@@ -2698,6 +2698,11 @@ impl ProjectWorkspace {
         self.pending_sheet = None;
     }
 
+    /// `<project>/exports/` (not created here).
+    pub(crate) fn exports_dir(&self) -> PathBuf {
+        self.dir.join("exports")
+    }
+
     /// Write `bytes` to `<project>/exports/<project>-<kind>-<stamp>.<ext>`,
     /// at a free name (`-1`, `-2`... when taken): never overwrites.
     pub(crate) fn write_export(
