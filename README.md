@@ -66,21 +66,21 @@ The diagrams below are **animated product illustrations**, not screenshots or cl
 
 ## Product workspace previews
 
-These are **synthetic interface concept images** included to communicate the intended information hierarchy and workflows. They are not captured screenshots of a running StageBay build. The actual application UI will continue to evolve.
+These are **repo-owned SVG interface concept illustrations** created to communicate a possible information hierarchy and workflow. They are not captured screenshots of a running StageBay build, and they do not claim that every depicted control is implemented.
 
 <div align="center">
-  <img src="docs/screenshots/command-center-synthetic.png" width="100%" alt="Synthetic StageBay command-centre concept preview">
+  <img src="docs/screenshots/command-center-concept.svg" width="100%" alt="Synthetic StageBay command-centre concept preview">
   <p><strong>COMMAND CENTRE</strong> · Project overview and operational status.</p>
 </div>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/plan-workspace-synthetic.png" width="100%" alt="Synthetic drawing workspace concept"><br><strong>DRAWING WORKSPACE</strong><br><sub>Plan context and engineering workspace.</sub></td>
-    <td width="50%"><img src="docs/screenshots/plan-tracing-synthetic.png" width="100%" alt="Synthetic cable route tracing concept"><br><strong>ROUTE TRACING</strong><br><sub>Measured paths and route-level detail.</sub></td>
+    <td width="50%"><img src="docs/screenshots/plan-workspace-concept.svg" width="100%" alt="Synthetic drawing workspace concept"><br><strong>DRAWING WORKSPACE</strong><br><sub>Plan context and engineering workspace.</sub></td>
+    <td width="50%"><img src="docs/screenshots/plan-tracing-concept.svg" width="100%" alt="Synthetic cable route tracing concept"><br><strong>ROUTE TRACING</strong><br><sub>Measured paths and route-level detail.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/pullsheet-review-synthetic.png" width="100%" alt="Synthetic pull-sheet import review concept"><br><strong>PULL-SHEET REVIEW</strong><br><sub>Preview, map and review imported source lines.</sub></td>
-    <td width="50%"><img src="docs/screenshots/takeoff-reconciliation-synthetic.png" width="100%" alt="Synthetic takeoff reconciliation concept"><br><strong>TAKEOFF RECONCILIATION</strong><br><sub>Compare traced requirements with source data.</sub></td>
+    <td width="50%"><img src="docs/screenshots/pullsheet-review-concept.svg" width="100%" alt="Synthetic pull-sheet import review concept"><br><strong>PULL-SHEET REVIEW</strong><br><sub>Preview, map and review imported source lines.</sub></td>
+    <td width="50%"><img src="docs/screenshots/takeoff-reconciliation-concept.svg" width="100%" alt="Synthetic takeoff reconciliation concept"><br><strong>TAKEOFF RECONCILIATION</strong><br><sub>Compare traced requirements with source data.</sub></td>
   </tr>
 </table>
 
@@ -123,6 +123,12 @@ StageBay is organised around a project and a set of specialised workspaces. The 
 The application also includes desktop-oriented conveniences such as a command palette, keyboard shortcuts, adjustable panels, saved workspace layouts, language and typography preferences, project backup and restore.
 
 > **Important distinction:** a workspace destination or visible concept is not proof that every planned tool inside it is complete. The capability guide below separates working foundations from partial, experimental and not-yet-built areas.
+
+## UI/UX direction
+
+A module-by-module design blueprint is available in [`docs/design/UI-UX-RECOMMENDATIONS.md`](docs/design/UI-UX-RECOMMENDATIONS.md). It covers the recommended shell, information hierarchy, interaction patterns, safety states and priorities for every major StageBay workspace, including Projects, Drawings, Cable Path, Takeoff, Pull Sheets, Library, Inventory, Validation, Reports, Labels, Signal Flow, Video & LED, Audio, Network, Media Server, Documentation, Run of Show, Live and Production coordination.
+
+The core design principle is to keep the engineering work visible: drawings remain central while routing, measurement provenance, validation and object details stay one action away. Imports and external outputs are reviewed before they are applied or armed.
 
 ## Capability guide
 
