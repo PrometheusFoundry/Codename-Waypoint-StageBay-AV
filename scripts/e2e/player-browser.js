@@ -39,9 +39,9 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     assert.match(said, /place out:main/);
     require('dgram').createSocket('udp4').send(osc('/panic'), 53100, '127.0.0.1');
     await wait('OSC panic', async () => /Nothing playing/.test(await ui.locator('#activeList').innerText()));
-    // A dropped file: the test stands in for StageBay's window, which looks the path up.
-    await page.evaluate(() => addEventListener('message', (e) => { if (e.data.stagebayDrop) fetch(`/__test/dropped/${e.data.stagebayDrop}`); }));
+    // A dropped file: the test stands in for WebView2, which looks the path up.
     await ui.evaluate(() => {
+      parent.window.chrome = { webview: { postMessageWithAdditionalObjects: (m) => fetch(`/__test/dropped/${m.replace('flashback-drop:', '')}`) } };
       const dt = new DataTransfer(); dt.items.add(new File(['x'], 'Opener one.webm'));
       const e = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }); e.stagebayTest = true;
       document.getElementById('cueTable').dispatchEvent(e);
@@ -162,6 +162,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await page.evaluate(() => stagebayPlayerReload('ui'));
     const screen = () => page.frames().find((f) => /index\.html/.test(f.url()) && f !== ui);
     await wait('the running cue in the new screen', async () => screen() && /Opener one/.test(await screen().locator('#activeList').innerText().catch(() => '')));
+    await wait('its file name', () => screen().evaluate((f) => app.file === f && document.getElementById('tbTitle').innerText.includes(f.split('/').pop()), show));
     // A show double-clicked in the file manager.
     const other = path.join(dir, 'Old.showplayer'); fs.writeFileSync(other, JSON.stringify({ ...JSON.parse(fs.readFileSync(show)), name: 'Old' }));
     await screen().evaluate(() => app.save(false));

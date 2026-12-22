@@ -83,12 +83,6 @@
       window.focus();
     }
   });
-  // Files dropped on the player: only WebView2 can tell StageBay where they are (player.rs), and only this page can ask.
-  window.addEventListener('message', (e) => {
-    if (!frame || e.source !== frame.contentWindow || !e.data || !e.data.stagebayDrop) return;
-    const w = window.chrome && window.chrome.webview;
-    if (w && w.postMessageWithAdditionalObjects) w.postMessageWithAdditionalObjects(`flashback-drop:${e.data.stagebayDrop}`, e.data.files);
-  });
   window.addEventListener('resize', place);
   document.addEventListener('DOMContentLoaded', () => {
     if (window.stagebayOpened) window.stagebayShowPlayer();
