@@ -138,8 +138,6 @@ pub fn PlanView(
 ) -> impl IntoView {
     let badges = StoredValue::new(badges);
     let um_per_unit = plan.scale_um_per_unit;
-    let [x0, y0, x1, y1] = plan.extents;
-    let span = (x1 - x0).max(y1 - y0).max(1.0);
     // "Fit" frames the whole drawing once the viewer has read it (its extents
     // include blocks and curves), else the traceable lines.
     let plan_extents = plan.extents;
@@ -150,7 +148,6 @@ pub fn PlanView(
         )
     });
     let fit = move || fit_box.get();
-    let r_equip = span * 0.012;
     let snaps = StoredValue::new(plan.snaps.clone());
     let layer_of: std::collections::HashMap<String, String> = plan
         .snaps
@@ -187,6 +184,8 @@ pub fn PlanView(
     };
     // Pixels per drawing unit; a plain fit-based estimate while unmeasured.
     let scale = move || canvas::px_per_unit(cur(), size.get()).unwrap_or(1000.0 / fit()[2]);
+    // Equipment marks and names keep their size on screen at any zoom.
+    let r_equip = move || 5.5 / scale();
     let to_user = move |cx: f64, cy: f64| {
         let [ox, oy] = origin.get_value();
         canvas::screen_to_user(cur(), size.get_untracked(), cx - ox, cy - oy)
@@ -382,7 +381,8 @@ pub fn PlanView(
                             <rect class="plan-equip" data-equip=b.snap_id.clone()
                                 class:hidden=move || snap_hidden(&id3)
                                 class:selected=move || matches!(ws.selection.get(), Selection::Object(ref s) if *s == id)
-                                x=x - r_equip y=y - r_equip width=2.0 * r_equip height=2.0 * r_equip
+                                x=move || x - r_equip() y=move || y - r_equip()
+                                width=move || 2.0 * r_equip() height=move || 2.0 * r_equip()
                                 vector-effect="non-scaling-stroke"
                                 on:click=move |ev| { ev.stop_propagation(); activate(&id2) }></rect>
                         }
@@ -417,7 +417,7 @@ pub fn PlanView(
                         <text class="plan-tag" data-tag=id.clone()
                             on:click=move |ev| { ev.stop_propagation(); activate(&id2) }
                             class:hidden=move || snap_hidden(&id) || !ws.show_tags.get() || is_end(&tag)
-                            x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
+                            x=move || x + 9.0 / scale() y=move || -(y + 7.0 / scale()) font-size=move || 12.0 / scale()>{t}</text>
                     }
                 })
                 .collect_view()
@@ -448,7 +448,11 @@ pub fn PlanView(
                     let id2 = s.id.clone();
                     let id3 = s.id.clone();
                     let [x, y] = s.at;
-                    let class = if s.tag.is_some() { "snap snap-equip" } else { "snap" };
+                    let (class, r_snap) = if s.tag.is_some() {
+                        ("snap snap-equip", 5.5)
+                    } else {
+                        ("snap", 3.5)
+                    };
                     let title = s
                         .tag
                         .clone()
@@ -456,7 +460,7 @@ pub fn PlanView(
                     view! {
                         <circle class=class class:picked=move || picks.with(|p| p.contains(&id2))
                             class:hidden=move || snap_hidden(&id3)
-                            cx=x cy=y r=move || 4.5 / scale() data-snap=s.id.clone()
+                            cx=x cy=y r=move || r_snap / scale() data-snap=s.id.clone()
                             on:click=move |ev| { ev.stop_propagation(); activate(&id) }>
                             <title>{title}</title>
                         </circle>
@@ -690,8 +694,7 @@ pub fn PlanView(
             if traced.with(|t| t.iter().any(|p| &p.route_id == id)));
         let building = routing() && picks.with(Vec::len) >= 2;
         view! {
-            <div class="canvas-legend" data-testid="legend" role="group" aria-label=tr("L\u{e9}gende des parcours")
-                title=tr("\u{c9}tats r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir")>
+            <div class="canvas-legend" data-testid="legend" role="group" aria-label=tr("L\u{e9}gende des parcours")>
                 {(n > n_bad).then(|| view! { <span class="lg"><i class="sw sw-route"></i>{tr("Parcours existant")}</span> })}
                 {selected.then(|| view! { <span class="lg"><i class="sw sw-selected"></i>{tr("S\u{e9}lectionn\u{e9}")}</span> })}
                 {(n_bad > 0).then(|| view! { <span class="lg"><i class="sw sw-bad"></i>{tr("Non r\u{e9}solu")}</span> })}
@@ -701,7 +704,7 @@ pub fn PlanView(
     };
 
     // Overlays over the SVG: selected-route badge and end callouts (screen
-    // space), scale bar and the zoom stack. Display geometry only; every
+    // space) and scale bar. Display geometry only; every
     // length shown is a core value through `format_length`.
     let at_screen = move |p: [f64; 2]| canvas::user_to_screen(cur(), size.get(), [p[0], -p[1]]);
     let selected_route = move || {
@@ -808,15 +811,6 @@ pub fn PlanView(
             </div>
         })
     };
-    let zoom_by = move |f: f64| {
-        vb.set(Some(canvas::zoom_about(
-            fit(),
-            cur(),
-            canvas::centre(cur()),
-            f,
-        )));
-    };
-
     // Pointer: pan with the Pan tool, middle mouse or Space+drag; track the
     // cursor in drawing units for the status bar.
     let on_pointerdown = move |ev: leptos::web_sys::PointerEvent| {
@@ -1086,14 +1080,6 @@ pub fn PlanView(
             })}
             <div class="overlay">{callouts}{badge}</div>
             <div class="canvas-bl">{scale_bar}{legend}</div>
-            <div class="zoom-stack" role="group" aria-label=tr("Zoom du plan")>
-                <button type="button" data-testid="zoom-stack-in" aria-label="Zoom +" title="Zoom + (+)"
-                    on:click=move |_| zoom_by(canvas::ZOOM_STEP)>{icons::plus()}</button>
-                <button type="button" data-testid="zoom-stack-out" aria-label="Zoom \u{2212}" title="Zoom \u{2212} (-)"
-                    on:click=move |_| zoom_by(1.0 / canvas::ZOOM_STEP)>{icons::minus()}</button>
-                <button type="button" data-testid="zoom-stack-fit" aria-label=tr("Ajuster au dessin") title=tr("Ajuster (F)")
-                    on:click=move |_| vb.set(None)>{icons::fit()}</button>
-            </div>
         </div>
     }
 }

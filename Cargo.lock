@@ -488,7 +488,6 @@ dependencies = [
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",
- "cablepath-view",
  "serde",
  "serde_json",
 ]
@@ -503,6 +502,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "cablepath-audio"
+version = "0.1.0"
 
 [[package]]
 name = "cablepath-cad"
@@ -520,11 +523,13 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
- "cablepath-view",
+ "cablepath-showplayer",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "webkit2gtk",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -532,6 +537,7 @@ name = "cablepath-desktop-ui"
 version = "0.1.0"
 dependencies = [
  "cablepath-app-dto",
+ "cablepath-audio",
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-inventory",
@@ -563,6 +569,7 @@ dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
  "cablepath-labels",
+ "cablepath-ledwall",
  "cablepath-showfile",
  "rust_xlsxwriter",
  "zip 9.10.0",
@@ -623,19 +630,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-showplayer"
+version = "0.1.0"
+dependencies = [
+ "cablepath-showctl",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "cablepath-signalflow"
 version = "0.1.0"
 
 [[package]]
 name = "cablepath-timing"
 version = "0.1.0"
-
-[[package]]
-name = "cablepath-view"
-version = "0.1.0"
-dependencies = [
- "acadrust",
-]
 
 [[package]]
 name = "cairo-rs"

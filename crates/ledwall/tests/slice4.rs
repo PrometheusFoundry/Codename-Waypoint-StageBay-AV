@@ -258,3 +258,28 @@ fn pixel_map_has_one_rect_per_enabled_panel_and_escapes_names() {
     p.walls[0].panel_type = 99;
     assert!(pixel_map_svg(&p).is_none());
 }
+
+#[test]
+fn resizing_a_wall_prunes_what_falls_outside_and_never_leaves_half_runs() {
+    use cablepath_ledwall::{Cell, Run, Wall, analysis::analyze};
+    let mut p = cablepath_ledwall::LedProject::default();
+    p.panel_types
+        .push(cablepath_ledwall::catalog::panels()[0].clone());
+    let mut w = Wall::new("W", 0, 8, 4);
+    w.disabled.insert(Cell::new(7, 3));
+    w.disabled.insert(Cell::new(0, 0));
+    w.data.custom = true;
+    w.data.runs.push(Run {
+        cells: (0..8).map(|c| Cell::new(c, 0)).collect(),
+        port: None,
+    });
+    assert!(w.resize(4, 2), "hand-drawn runs are reported cleared");
+    assert_eq!((w.cols, w.rows), (4, 2));
+    assert_eq!(w.disabled.len(), 1);
+    assert!(!w.data.custom && w.data.runs.is_empty());
+    // Sides are clamped, never zero.
+    assert!(!w.resize(0, 100_000));
+    assert_eq!((w.cols, w.rows), (1, Wall::MAX_SIDE));
+    p.walls.push(w);
+    let _ = analyze(&p); // must not panic
+}

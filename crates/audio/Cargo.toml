@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-audio"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline console control model: X32/M32 family OSC codec, fader law, channel strips. No sockets here."
+publish = false
+
+[dependencies]

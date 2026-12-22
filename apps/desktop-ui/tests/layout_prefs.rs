@@ -116,7 +116,7 @@ mod named {
 #[test]
 fn role_pixel_readouts_follow_the_text_size() {
     let all = |t: TextSize| cablepath_desktop_ui::typography::ROLES.map(|(_, px)| t.px(px));
-    assert_eq!(all(TextSize::Standard), [12, 13, 12, 11]);
-    assert_eq!(all(TextSize::Compact), [11, 12, 11, 10]);
-    assert_eq!(all(TextSize::Large), [14, 15, 14, 13]);
+    assert_eq!(all(TextSize::Standard), [13, 14, 13, 12]);
+    assert_eq!(all(TextSize::Compact), [12, 13, 12, 11]);
+    assert_eq!(all(TextSize::Large), [15, 16, 15, 14]);
 }

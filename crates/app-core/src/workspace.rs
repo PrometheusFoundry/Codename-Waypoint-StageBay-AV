@@ -895,6 +895,25 @@ impl ProjectWorkspace {
         };
         let rep = led::analyze(&p);
         let all: Vec<usize> = (0..p.walls.len()).collect();
+        if kind == "drawings" {
+            let meta = cablepath_export::led_pdf::LedPdfMeta {
+                date: generated_at.chars().take(10).collect(),
+                revision: "A".into(),
+                lang,
+            };
+            let Some(pdf) = cablepath_export::led_pdf::led_drawing_set_pdf(&p, &rep, &meta) else {
+                return Err(AppError::Export(
+                    "rien \u{e0} exporter : aucun mur dans ce projet".into(),
+                ));
+            };
+            let path = self.write_export("mur-led-dessins", "pdf", generated_at, &pdf)?;
+            return Ok(ExportResultDto {
+                path: path.to_string_lossy().into_owned(),
+                size_bytes: pdf.len() as u64,
+                route_count: p.walls.len() as u32,
+                unresolved_count: 0,
+            });
+        }
         if kind == "pixelmap" {
             let Some(svg) = led::pixel_map::pixel_map_svg(&p) else {
                 return Err(AppError::Export(

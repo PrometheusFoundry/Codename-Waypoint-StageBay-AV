@@ -2,6 +2,7 @@
 #![recursion_limit = "512"]
 pub mod api;
 pub mod app;
+pub mod audio_ui;
 pub mod backups_ui;
 pub mod canvas;
 pub mod components;
@@ -11,6 +12,7 @@ pub mod department_ui;
 pub mod details;
 pub mod drawing_tabs;
 pub mod findings;
+pub mod flashback_ui;
 pub mod format;
 pub mod i18n;
 pub mod i18n_en;

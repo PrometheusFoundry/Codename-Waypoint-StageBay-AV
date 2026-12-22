@@ -15,3 +15,6 @@ cablepath-desktop-tauri --features tauri/custom-protocol`.
 Run: `flow.py` holds the shared helpers; `run1.py` (create project, import
 DXF, trace), `run2.py` (inventory, slack, pull sheet, joined trace, exports),
 `run3.py` (reopen and check persistence), in that order.
+
+`player-browser.js` checks Flashback (Media Server page) in Chromium without
+the Tauri window; its header says how to run it.

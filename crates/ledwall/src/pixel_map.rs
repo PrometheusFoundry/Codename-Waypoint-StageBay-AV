@@ -78,3 +78,43 @@ pub fn pixel_map_svg(p: &LedProject) -> Option<String> {
     out.push_str("</svg>\n");
     Some(out)
 }
+
+/// One processor's input canvas as an SVG: the canvas outline and each wall's window, in input
+/// pixels (1 unit = 1 pixel). `None` for an unknown processor.
+pub fn canvas_svg(
+    p: &LedProject,
+    rep: &crate::analysis::Report,
+    processor_id: u32,
+) -> Option<String> {
+    let pr = p.processors.iter().find(|x| x.id == processor_id)?;
+    let r = rep.processors.get(&processor_id)?;
+    let (w, h) = (pr.input_w.max(1), pr.input_h.max(1));
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"360\" class=\"led-canvas\" role=\"img\">\n<rect width=\"{w}\" height=\"{h}\" fill=\"#111\" stroke=\"#888\" stroke-width=\"6\"/>\n"
+    );
+    for sl in &r.slots {
+        let hue = (sl.wall as u32 * 47) % 360;
+        let _ = writeln!(
+            out,
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"hsl({hue} 55% 42%)\" stroke=\"#fff\" stroke-width=\"4\"/>",
+            sl.x, sl.y, sl.w, sl.h
+        );
+        let label = format!(
+            "{} {}\u{d7}{} @ {},{}",
+            esc(&p.walls[sl.wall].name),
+            sl.w,
+            sl.h,
+            sl.x,
+            sl.y
+        );
+        let _ = writeln!(
+            out,
+            "<text x=\"{}\" y=\"{}\" fill=\"#fff\" font-family=\"sans-serif\" font-size=\"{}\">{label}</text>",
+            sl.x + 12,
+            sl.y + 48,
+            (h / 24).max(24)
+        );
+    }
+    out.push_str("</svg>\n");
+    Some(out)
+}

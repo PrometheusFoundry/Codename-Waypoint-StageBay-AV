@@ -113,3 +113,18 @@ fn bad_input_is_refused_with_a_path() {
     assert_eq!(r.bad_overrides, vec!["d:0:0".to_string()]);
     assert_eq!(r.project.cable_overrides["d:0:1"].um(), 6_096_000);
 }
+
+#[test]
+fn processor_canvas_svg_has_one_window_per_slot_and_refuses_unknown_ids() {
+    use cablepath_ledwall::{analysis::analyze, import::import_ledwall, pixel_map::canvas_svg};
+    let p = import_ledwall(include_str!("fixtures/ledwalltool/demo-arena-set.ledwall"))
+        .unwrap()
+        .project;
+    let rep = analyze(&p);
+    for pr in &p.processors {
+        let svg = canvas_svg(&p, &rep, pr.id).expect("svg");
+        let slots = rep.processors[&pr.id].slots.len();
+        assert_eq!(svg.matches("<rect").count(), 1 + slots, "{}", pr.name);
+    }
+    assert!(canvas_svg(&p, &rep, 9999).is_none());
+}

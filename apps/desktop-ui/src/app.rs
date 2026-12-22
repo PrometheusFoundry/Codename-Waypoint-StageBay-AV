@@ -102,6 +102,16 @@ pub fn App() -> impl IntoView {
             open_demo();
         }
     });
+    ws.file_menu.set(Some(crate::workspace_state::FileMenu {
+        open_drawing: on_import,
+        replace_drawing: Signal::stored(None),
+        close_drawing: (
+            Callback::new(move |()| plan.set(None)),
+            Signal::derive(move || plan.with(Option::is_some)),
+        ),
+        close_project: (Callback::new(|()| {}), Signal::stored(false)),
+        busy: Signal::stored(false),
+    }));
     let on_finish = Callback::new(move |()| {
         let result = plan.with_untracked(|p| {
             p.as_ref().map(|p| {
@@ -126,8 +136,8 @@ pub fn App() -> impl IntoView {
     move || match plan.get() {
         None => {
             let open = view! {
-                <div class="plan-empty">
-                    <NotBuilt title=tr("Plan CAO 2D") note=tr("Cette d\u{e9}mo dans le navigateur ne lit pas de fichiers. L'application de bureau ouvre les DWG et les DXF.") />
+                <div class="empty">
+                    <p>{tr("Cette d\u{e9}mo dans le navigateur ne lit pas de fichiers. L'application de bureau ouvre les DWG et les DXF.")}</p>
                     <button type="button" class="btn primary" data-testid="open-demo-plan" on:click=open_plan>
                         {crate::icons::map()}
                         {tr("Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)")}
@@ -1501,6 +1511,19 @@ pub fn App() -> impl IntoView {
     let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
     let can_undo = Signal::derive(move || plan_view().is_some_and(|p| !p.traced.is_empty()));
     ws.edit_undo.set(Some((on_undo, can_undo)));
+    ws.file_menu.set(Some(crate::workspace_state::FileMenu {
+        open_drawing: on_import,
+        replace_drawing: replace,
+        close_drawing: (
+            on_close,
+            Signal::derive(move || wst.with(Option::is_none) && plan_open.get()),
+        ),
+        close_project: (
+            on_close_project,
+            Signal::derive(move || wst.with(Option::is_some)),
+        ),
+        busy: busy.into(),
+    }));
     let traced = Signal::derive(move || plan_view().map(|p| p.traced).unwrap_or_default());
     let unresolved = Signal::derive(move || {
         let snapshot = wst

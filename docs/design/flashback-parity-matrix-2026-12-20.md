@@ -1,46 +1,53 @@
-# Flashback Player feature-parity matrix (spec §22, repository B)
+# Flashback Player feature-parity matrix (spec section 22, repository B)
 
-Status: PROPOSED. Source: `ahmedibnmubeen-ops/flashback-player` @ `db654a7` (v1.3.0, own code, `UNLICENSED`), read README, `src/model.js`, `src/lights.js`, `src/patch.js`, `lib/dmx.js`, `docs/qlab5-parity.md`, `docs/process-split.md`, `docs/stage2-show-control.md`. Its 225 node tests were run in the sandbox: 225 pass.
+Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside StageBay. Source: `flashback-player` @ `db654a7` (v1.3.0). The older table (bridge plan, ADR-0009) is in git history.
 
-Spec rule: Flashback keeps its original functionality; it is category C (repository integration), not an external app. How that is met, per ADR-0009: **BRIDGE** = Flashback keeps running and StageBay drives it over local OSC, so nothing is lost on day one; **PORT** = the logic moves into StageBay Rust crates (own code, so no licence issue) and is tested there; **KEEP** = stays in Flashback until a native player is decided in its own ADR.
+- **VERIFIED**: seen working inside StageBay's player on Linux. (C) = Chromium test, (W) = the real StageBay window, (T) = Rust test.
+- **IN, NOT RUN**: Flashback's code for it is in and everything it needs from the host is built, but nobody has tried it inside StageBay.
+- **MISSING**: the host part is not built. The screen shows, and the function says it is not available.
 
-Status words: DONE (merged and tested), BUILT (in an open draft PR, tested, not merged), NOT STARTED. Nothing here has been run against a real Flashback, real lamps, Windows or macOS.
+**Nothing here has run on Windows or macOS yet.**
 
-| # | Flashback feature | StageBay workspace | How | Status |
-|---|---|---|---|---|
-| 1 | Cue list, standby, GO, Space, Esc panic, pause/resume | Show Control, Live | PORT (engine) + BRIDGE | BUILT: GO, standby, panic, pause not yet (`crates/showctl`) |
-| 2 | Continue modes: auto-continue, auto-follow, pre/post wait | Show Control | PORT | BUILT (`showctl::cues`, 9 tests) |
-| 3 | Cue numbers, colours, notes, arm/disarm | Show Control | PORT | BUILT: number, notes via name, arm/disarm; colours NOT STARTED |
-| 4 | Memo, Wait cues | Show Control | PORT | BUILT |
-| 5 | Light cue: channels, named fixtures, fade, keepalive | Show Control, Video & LED | PORT | BUILT (`showctl::channels/patch/lights`) |
-| 6 | Lighting patch editor + validation, read-only dashboard | Show Control | PORT | Validation BUILT; editor and dashboard UI NOT STARTED |
-| 7 | Art-Net and sACN output, local-network guard | Show Control | PORT (packets) + shell (socket) | Packets BUILT; sending BUILT (UDP, local network only, off by default, loopback-tested). UNVERIFIED on real gear |
-| 8 | Network cue (OSC/text/hex over UDP/TCP) | Show Control, Media Server | PORT (`CueKind::Osc`) | Cue kind BUILT; OSC 1.0 UDP sender BUILT (local network, off by default, loopback-tested); TCP, text and hex NOT STARTED |
-| 9 | OSC in: `/go`, `/cue/<n>/start`, queries, feedback to Companion | Show Control, Hardware control | PORT | Flashback's `/showplayer/...` feedback decoder and listener BUILT in core (loopback-tested); screen and Tauri wiring NOT STARTED; StageBay receiving `/go` itself NOT STARTED |
-| 10 | MIDI in/out, MSC, MIDI file cue, MTC timecode out | Show Control | PORT | NOT STARTED |
-| 11 | Group cues (together, sequence, playlist, random) | Show Control | PORT | NOT STARTED |
-| 12 | Start/Stop/Pause/Devamp/GoTo/Load/Reset/Target/Arm cues | Show Control | PORT | NOT STARTED |
-| 13 | Fade cue (level, opacity, curves) | Show Control | PORT | NOT STARTED |
-| 14 | Script cue (isolated JS worker, off by default) | Show Control | KEEP (security surface) | NOT STARTED |
-| 15 | Carts (grids, colours, multiplay, pop-out) | Playback, Show Control | PORT UI | NOT STARTED |
-| 16 | Wall-clock and hotkey triggers | Show Control | PORT | NOT STARTED |
-| 17 | Video cue: outputs, layers, fit, blend, corner pin, crop, effects | Media Server, Video & LED | KEEP + BRIDGE | NOT STARTED |
-| 18 | Image, text, timer cues | Media Server, Live | BRIDGE; timer logic PORT (`timing`) | NOT STARTED |
-| 19 | Multiple video outputs, test patterns, per-output backgrounds | Media Server | KEEP + BRIDGE (status) | NOT STARTED |
-| 20 | Audio cue: trim, pan, loops, slices, gain automation, waveform | Audio | KEEP + BRIDGE | NOT STARTED |
-| 21 | Audio effects (denoise, EQ, compressor, de-esser) and VST3 chain | Audio | KEEP | NOT STARTED |
-| 22 | Media Tools: format check, automatic conversion (FFmpeg), sample rate | Media Server | KEEP; asset register PORT | Asset register NOT STARTED |
-| 23 | Relink missing media, Collect and Package Show | Media Server | PORT with StageBay archive (ADR-0007) | NOT STARTED |
-| 24 | Pre-show check (media, outputs, devices, playback test) | Show Control, Live | PORT (check list) + BRIDGE | NOT STARTED |
-| 25 | Crash recovery, autosave, version history | Project | StageBay already has backups; show-level history NOT STARTED | partial |
-| 26 | Process split, watchdog, covers on crash | Playback | KEEP (Flashback internal) | n/a |
-| 27 | Logs and feedback report | Project | StageBay has its own | n/a |
-| 28 | FR/EN interface | all | StageBay i18n | n/a |
-| 29 | `.showplayer` file open/save | Media Server | BRIDGE: import/export cue list, format spike NOT STARTED | NOT STARTED |
-| 30 | Windows + macOS | all | Both targets; macOS NOT RUN | NOT RUN |
+| # | Flashback feature | Status in StageBay | Next |
+|---|---|---|---|
+| 1 | Operator screen: menus, toolbar, cue table, inspector, scrub, active cues, Edit and Show pages | VERIFIED (C, W) for the Edit page; Show page IN, NOT RUN | |
+| 2 | GO, Space, Panic, standby moving on | VERIFIED (C, W) | |
+| 3 | Pause all, stop all, reset cues, video black | IN, NOT RUN | |
+| 4 | Video cue on an output window | VERIFIED (C) with WebM; H.264, HEVC, ProRes NOT RUN | Windows |
+| 5 | Audio cue and level meter | Level VERIFIED (C); real speakers NOT RUN | Windows |
+| 6 | Text cue on an output | VERIFIED (W) | |
+| 7 | Image and timer cues | IN, NOT RUN | |
+| 8 | Layers, fit, blend, corner pin, crop, video effects | IN, NOT RUN | |
+| 9 | Fade, wait, group, start, stop, pause, devamp, go to, arm, disarm, load, target, reset, memo | IN, NOT RUN | |
+| 10 | Pre/post wait, auto-continue, auto-follow | IN, NOT RUN | |
+| 11 | Trim, loops, slices, gain automation, waveform (browser decoder) | IN, NOT RUN | |
+| 12 | Audio effects (denoise, EQ, compressor, de-esser) | IN, NOT RUN | |
+| 13 | Audio device choice per output | IN, NOT RUN; WebView2 may ask once for microphone access before it names devices | Windows |
+| 14 | Carts, hotkeys, pop-out cart window | IN, NOT RUN | |
+| 15 | Wall-clock and hotkey triggers | IN, NOT RUN | |
+| 16 | MIDI in and out, MSC, MIDI file, MTC out | IN, NOT RUN | Windows |
+| 17 | Light cue, patch, dashboard, Art-Net, sACN | Packets and limits VERIFIED (T); real lamps NOT RUN | |
+| 18 | Network cue (OSC, text, hex; UDP, TCP) | Sending VERIFIED (T) | |
+| 19 | OSC in (UDP, TCP), allow list, replies, Companion feedback | UDP `/panic` VERIFIED (C); UDP, TCP and allow list VERIFIED (T); Companion NOT RUN | |
+| 20 | Script cue | IN, NOT RUN; off by default, as in Flashback | |
+| 21 | Outputs: several windows, full screen on a chosen display, test patterns, identify | Window placement VERIFIED (W); full screen and a second display NOT RUN. Shows made in Flashback name displays differently: choose the display again in Settings | Windows |
+| 22 | Unplugged display: hide, then restore | Rule VERIFIED (T); real unplugging NOT RUN | Windows |
+| 23 | New, open, recent, save, save as | Save VERIFIED (C); open VERIFIED (T) | |
+| 24 | Autosave, crash-recovery copy, versions, templates | Host part VERIFIED (T); screens NOT RUN | |
+| 25 | Relink missing media, collect and package | Host part VERIFIED (T); screens NOT RUN | |
+| 26 | Pre-show check | IN, NOT RUN | |
+| 27 | Settings, export and import of settings | Rules VERIFIED (T); screens NOT RUN | |
+| 28 | Save question when closing | VERIFIED (W) | |
+| 29 | Logs, feedback report, README | IN, NOT RUN | |
+| 30 | Keep the screens awake | Windows call compiles; NOT RUN | Windows |
+| 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware decode check | MISSING | PR 2 |
+| 32 | Dropping files from Explorer on the list | MISSING (a message points to Media...) | PR 2 |
+| 33 | VST3 plug-ins and their windows | MISSING | PR 3 |
+| 34 | Output preview on the operator screen | MISSING | PR 4 |
+| 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze watchdog, performance readout | MISSING | PR 4 |
+| 36 | English and French | Flashback itself is English only | Later |
 
-## Parity gaps Flashback itself lists (from its `docs/qlab5-parity.md`)
-Mic and camera cues, audio output patches (WASAPI/ASIO), per-cue level matrix, LTC, NDI/Spout, stage and surface model, edge blend, collaboration, fixture profiles, effects. These stay Flashback's roadmap; the bridge exposes them as targets and StageBay does not duplicate them.
+A row moves to VERIFIED only with a test or a recorded manual check.
 
-## Rule
-A row only moves to DONE with a merged PR, passing tests and, where hardware is involved, a recorded manual check. No row is claimed from this document alone.
+## Gaps Flashback itself lists (`docs/qlab5-parity.md`)
+Mic and camera cues, WASAPI/ASIO output patches, per-cue level matrix, LTC, NDI/Spout, stage and surface model, edge blend, collaboration, fixture profiles and effects. These are not lost in StageBay; Flashback does not have them.

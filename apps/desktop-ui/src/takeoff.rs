@@ -60,19 +60,6 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
     .into_any()
 }
 
-/// Resolved and unresolved cable counts, one line each.
-#[component]
-pub fn StatusCounts(resolved: u32, unresolved: u32) -> impl IntoView {
-    view! {
-        <section class="pane-section" aria-label=tr("Distribution des statuts")>
-            <ul class="legend">
-                    <li class="legend-item"><span><span class="legend-indicator ok"></span>{tr("R\u{e9}solus")}</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
-                    <li class="legend-item"><span><span class="legend-indicator bad"></span>{tr("Non r\u{e9}solus")}</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
-            </ul>
-        </section>
-    }
-}
-
 /// Smallest and largest-fraction bounds of the takeoff table's height.
 pub const DOCK_MIN_PX: f64 = 160.0;
 const DOCK_MAX_FRACTION: f64 = 0.6;
@@ -973,7 +960,7 @@ pub fn TakeoffPanel(
     filter: RwSignal<TakeoffFilter>,
     search: RwSignal<String>,
     search_ref: NodeRef<leptos::html::Input>,
-    /// Opens the export card (absent: the button stays disabled).
+    /// Opens the export page (absent: no button).
     #[prop(default = None)]
     on_export: Option<Callback<()>>,
     /// Validation issues of the open project (badge beside each id).
@@ -1080,9 +1067,11 @@ pub fn TakeoffPanel(
                     {filter_button(TakeoffFilter::Resolved, tr("R\u{e9}solus"))}
                     {filter_button(TakeoffFilter::Unresolved, tr("Non r\u{e9}solus"))}
                 </div>
-                <button type="button" class="btn" disabled=on_export.is_none() data-testid="takeoff-export"
-                    title=if on_export.is_some() { tr("Exporter : CSV, Excel ou PDF (section Rapports)") } else { tr("Exports : \u{e0} venir (M3)") }
-                    on:click=move |_| if let Some(cb) = on_export { cb.run(()) }>{tr("Exporter")}{icons::chevron_down()}</button>
+                {on_export.map(|cb| view! {
+                    <button type="button" class="btn" data-testid="takeoff-export"
+                        title=tr("Exporter : CSV, Excel ou PDF (section Rapports)")
+                        on:click=move |_| cb.run(())>{tr("Exporter")}</button>
+                })}
                 <button type="button" class="btn icon-btn" data-testid="takeoff-collapse"
                     aria-expanded=move || if open.get() { "true" } else { "false" }
                     aria-label=move || if open.get() { tr("R\u{e9}duire le panneau takeoff") } else { tr("D\u{e9}velopper le panneau takeoff") }
@@ -1125,28 +1114,6 @@ pub fn TakeoffPanel(
         </section>
     }
     .into_any()
-}
-
-/// "Options d'export": all disabled until the exports exist (M3).
-#[component]
-pub fn ExportOptions() -> impl IntoView {
-    let option = |label: &'static str| {
-        view! { <label><input type="checkbox" disabled=true />{label}</label> }
-    };
-    view! {
-        <aside class="export-card" aria-label=tr("Options d'export") data-testid="export-options">
-            <div class="ex-inner">
-                <h2>{icons::download()}{tr("Options d'export")}</h2>
-                <div class="ex-list">
-                    {option(tr("Takeoff CSV"))}
-                    {option(tr("Rapport d\u{e9}taill\u{e9} PDF"))}
-                    {option(tr("Annotations du plan PDF"))}
-                </div>
-                <button type="button" class="btn primary" disabled=true title=tr("Exports : \u{e0} venir (M3)")>{tr("Tout exporter")}</button>
-                <span class="chip concept mini">{tr("M3 : exports \u{e0} venir")}</span>
-            </div>
-        </aside>
-    }
 }
 
 /// Takeoff bulk actions of an open project (spec §10). `Copy`.
