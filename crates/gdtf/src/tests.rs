@@ -164,3 +164,14 @@ fn trailing_nul_is_tolerated() {
     d.push(0);
     assert!(read_gdtf(&zip_of(&[("description.xml", &d)])).is_ok());
 }
+
+#[test]
+fn unknown_entities_are_refused_and_known_ones_resolve() {
+    let bad = br#"<GDTF><FixtureType Name="X"><Note>&xxe;</Note></FixtureType></GDTF>"#;
+    assert!(matches!(
+        read_gdtf(&zip_of(&[("description.xml", bad)])),
+        Err(GdtfError::Xml(_))
+    ));
+    let n = parse_xml(b"<a>x &amp; &#65; &lt;</a>").unwrap();
+    assert_eq!(n.text, "x & A <");
+}

@@ -1,0 +1,12 @@
+[package]
+name = "cablepath-mvr"
+version = "0.1.0"
+edition = "2024"
+description = "MVR rig file reader: GeneralSceneDescription.xml in a ZIP to plain structs, shares the hardened ZIP and XML reading of cablepath-gdtf (pure, no I/O)"
+publish = false
+
+[dependencies]
+cablepath-gdtf = { path = "../gdtf" }
+
+[dev-dependencies]
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }
