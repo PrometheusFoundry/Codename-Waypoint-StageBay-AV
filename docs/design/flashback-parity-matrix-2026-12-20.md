@@ -16,7 +16,7 @@ Status words: DONE (merged and tested), BUILT (in an open draft PR, tested, not 
 | 6 | Lighting patch editor + validation, read-only dashboard | Show Control | PORT | Validation BUILT; editor and dashboard UI NOT STARTED |
 | 7 | Art-Net and sACN output, local-network guard | Show Control | PORT (packets) + shell (socket) | Packets BUILT; sending BUILT (UDP, local network only, off by default, loopback-tested). UNVERIFIED on real gear |
 | 8 | Network cue (OSC/text/hex over UDP/TCP) | Show Control, Media Server | PORT (`CueKind::Osc`) | Cue kind BUILT; OSC 1.0 UDP sender BUILT (local network, off by default, loopback-tested); TCP, text and hex NOT STARTED |
-| 9 | OSC in: `/go`, `/cue/<n>/start`, queries, feedback to Companion | Show Control, Hardware control | PORT | NOT STARTED |
+| 9 | OSC in: `/go`, `/cue/<n>/start`, queries, feedback to Companion | Show Control, Hardware control | PORT | Flashback's `/showplayer/...` feedback decoder and listener BUILT in core (loopback-tested); screen and Tauri wiring NOT STARTED; StageBay receiving `/go` itself NOT STARTED |
 | 10 | MIDI in/out, MSC, MIDI file cue, MTC timecode out | Show Control | PORT | NOT STARTED |
 | 11 | Group cues (together, sequence, playlist, random) | Show Control | PORT | NOT STARTED |
 | 12 | Start/Stop/Pause/Devamp/GoTo/Load/Reset/Target/Arm cues | Show Control | PORT | NOT STARTED |

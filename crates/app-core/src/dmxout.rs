@@ -119,3 +119,71 @@ impl OscSender {
         Ok(to)
     }
 }
+
+/// Flashback's default OSC feedback port.
+pub const FEEDBACK_PORT: u16 = 53101;
+
+/// Listens for Flashback's `/showplayer/...` feedback. Non-blocking: call
+/// `poll` on a timer. Binds to this machine only unless given a local address.
+pub struct OscListener {
+    socket: UdpSocket,
+    status: cablepath_showctl::oscin::PlayerStatus,
+    /// Malformed packets dropped so far.
+    pub dropped: u32,
+}
+
+impl OscListener {
+    pub fn bind(host: &str, port: u16) -> Result<Self, String> {
+        let host = if host.trim().is_empty() {
+            "127.0.0.1"
+        } else {
+            host.trim()
+        };
+        let ip: std::net::Ipv4Addr = host.parse().map_err(|_| {
+            format!("Adresse « {host} » refusée : entrez une adresse IPv4 (pas de nom d'hôte).")
+        })?;
+        if !(ip.is_loopback() || ip.is_unspecified() || cablepath_showctl::dmx::is_local(ip)) {
+            return Err(format!(
+                "Adresse {ip} refusée : OSC reste sur le réseau local."
+            ));
+        }
+        let socket = UdpSocket::bind(SocketAddrV4::new(ip, port))
+            .map_err(|e| format!("Écoute OSC sur {ip}:{port} impossible : {e}"))?;
+        socket
+            .set_nonblocking(true)
+            .map_err(|e| format!("Écoute OSC impossible : {e}"))?;
+        Ok(Self {
+            socket,
+            status: Default::default(),
+            dropped: 0,
+        })
+    }
+
+    pub fn local_port(&self) -> u16 {
+        self.socket.local_addr().map(|a| a.port()).unwrap_or(0)
+    }
+
+    /// Read everything waiting. Returns the status when something changed.
+    pub fn poll(&mut self) -> Option<&cablepath_showctl::oscin::PlayerStatus> {
+        let mut changed = false;
+        let mut buf = [0u8; 65536];
+        while let Ok(n) = self.socket.recv(&mut buf) {
+            match cablepath_showctl::oscin::decode(&buf[..n]) {
+                Ok(msgs) => {
+                    for m in &msgs {
+                        let before = self.status.clone();
+                        if self.status.apply(m) && self.status != before {
+                            changed = true;
+                        }
+                    }
+                }
+                Err(_) => self.dropped += 1,
+            }
+        }
+        changed.then_some(&self.status)
+    }
+
+    pub fn status(&self) -> &cablepath_showctl::oscin::PlayerStatus {
+        &self.status
+    }
+}

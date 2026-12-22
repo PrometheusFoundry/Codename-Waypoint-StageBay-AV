@@ -11,6 +11,7 @@ pub mod cues;
 pub mod dmx;
 pub mod lights;
 pub mod osc;
+pub mod oscin;
 pub mod patch;
 
 pub use channels::{Levels, parse_channels};
