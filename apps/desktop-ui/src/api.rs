@@ -520,6 +520,40 @@ mod tauri_ipc {
         json.parse::<usize>().map_err(|e| e.to_string())
     }
 
+    /// Connect to a console at a local IPv4 address (default X32 port 10023).
+    pub async fn audio_connect(
+        host: &str,
+        port: u16,
+    ) -> Result<cablepath_app_dto::AudioLinkDto, String> {
+        let json = invoke_json(
+            "audio_connect",
+            serde_json::json!({ "host": host, "port": port }),
+        )
+        .await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    pub async fn audio_disconnect() -> Result<(), String> {
+        invoke_json("audio_disconnect", serde_json::json!({}))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn audio_snapshot() -> Result<cablepath_app_dto::AudioLinkDto, String> {
+        let json = invoke_json("audio_snapshot", serde_json::json!({})).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    /// `what`: `fader`, `on` (1 open, 0 muted) or `pan`.
+    pub async fn audio_set(kind: &str, n: usize, what: &str, value: f32) -> Result<(), String> {
+        invoke_json(
+            "audio_set",
+            serde_json::json!({ "kind": kind, "n": n, "what": what, "value": value }),
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// Send one OSC message to Flashback; returns where it went.
     pub async fn osc_send(address: &str, args: &[String]) -> Result<String, String> {
         let json = invoke_json(
@@ -871,15 +905,15 @@ mod tauri_ipc {
 
 #[cfg(feature = "tauri")]
 pub use tauri_ipc::{
-    apply_inventory, calculate_route, cancel_inventory, close_plan, dmx_send, inventory_status,
-    list_routes, load_export_language, load_language, load_last_project, load_layout,
-    load_shortcuts, now_iso, osc_send, pick_path, plan_command, plan_view, plan_view_draw,
-    plan_view_unload, preview_inventory, project_command, project_snapshot, save_language,
-    save_last_project, save_layout, save_shortcuts, set_export_language, sf_call, today_iso,
-    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
-    ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
-    ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
-    ws_export, ws_export_annotated_dxf, ws_export_labels, ws_export_led, ws_export_library,
-    ws_export_pull_list, ws_export_selection, ws_list_backups, ws_preview_inventory,
-    ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
+    apply_inventory, audio_connect, audio_disconnect, audio_set, audio_snapshot, calculate_route,
+    cancel_inventory, close_plan, dmx_send, inventory_status, list_routes, load_export_language,
+    load_language, load_last_project, load_layout, load_shortcuts, now_iso, osc_send, pick_path,
+    plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory, project_command,
+    project_snapshot, save_language, save_last_project, save_layout, save_shortcuts,
+    set_export_language, sf_call, today_iso, ws_cancel_inventory, ws_cancel_library,
+    ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
+    ws_equipment_apply, ws_equipment_decide, ws_equipment_discard, ws_equipment_library,
+    ws_equipment_pending, ws_equipment_stage, ws_export, ws_export_annotated_dxf, ws_export_labels,
+    ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
+    ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

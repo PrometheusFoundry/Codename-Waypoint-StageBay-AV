@@ -1498,3 +1498,29 @@ pub struct PullSheetPreviewDto {
     #[serde(default)]
     pub reading_note: Option<String>,
 }
+
+/// One console strip as the console link last saw it (Audio workspace).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AudioStripDto {
+    /// `ch`, `auxin`, `bus`, `mtx`, `main` or `dca`.
+    pub kind: String,
+    /// 1-based position in its kind.
+    pub n: usize,
+    pub name: String,
+    /// 0.0 to 1.0, the console's own fader value.
+    pub fader: f32,
+    /// true = channel open (not muted).
+    pub on: bool,
+    pub pan: f32,
+}
+
+/// State of the console link.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct AudioLinkDto {
+    pub connected: bool,
+    /// `host:port` while connected.
+    pub console: String,
+    /// Datagrams from the console so far (0 = nothing heard yet).
+    pub heard: u64,
+    pub strips: Vec<AudioStripDto>,
+}
