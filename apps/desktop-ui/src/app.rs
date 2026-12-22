@@ -414,7 +414,7 @@ pub fn App() -> impl IntoView {
                         err.set(None);
                         match cmd {
                             "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
-                            "ws_import_drawing" => {
+                            "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
                                 vb.set(None);
                                 picks.set(Vec::new());
                                 ws.tool.set(Tool::Select);

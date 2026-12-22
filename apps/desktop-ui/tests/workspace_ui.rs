@@ -530,6 +530,10 @@ fn ipc_arguments_use_the_command_parameter_names() {
         serde_json::json!({"path": "a.dxf", "copy": true})
     );
     assert_eq!(
+        api::ws_drawing_args("SRC-1"),
+        serde_json::json!({"sourceId": "SRC-1"})
+    );
+    assert_eq!(
         api::ws_remove_route_args("R"),
         serde_json::json!({"routeId": "R"})
     );

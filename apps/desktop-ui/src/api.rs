@@ -92,6 +92,12 @@ pub fn ws_import_args(path: &str, copy: bool) -> serde_json::Value {
     serde_json::json!({ "path": path, "copy": copy })
 }
 
+/// Arguments of `ws_activate_drawing` / `ws_remove_drawing` (Tauri maps
+/// `sourceId` to `source_id`).
+pub fn ws_drawing_args(source_id: &str) -> serde_json::Value {
+    serde_json::json!({ "sourceId": source_id })
+}
+
 /// Arguments of `ws_remove_route` (Tauri maps `routeId` to `route_id`).
 pub fn ws_remove_route_args(route_id: &str) -> serde_json::Value {
     serde_json::json!({ "routeId": route_id })
