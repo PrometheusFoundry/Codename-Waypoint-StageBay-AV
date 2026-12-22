@@ -512,6 +512,13 @@ name = "cablepath-audio"
 version = "0.1.0"
 
 [[package]]
+name = "cablepath-avoffice"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cablepath-cad"
 version = "0.1.0"
 dependencies = [
