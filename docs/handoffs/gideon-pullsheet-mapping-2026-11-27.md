@@ -1,6 +1,6 @@
 # Handoff: pull sheet header line and manual column mapping (revamp stage 9d, spec §9)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-27
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: implementation plan "CSV/XLSX: provide column mapping and preview ... ambiguous columns require confirmation" and "user mappings, no destructive auto-mapping". Covers the 9c known gaps (a title row above the header, a worksheet whose columns are not recognised).

@@ -1,6 +1,6 @@
 # Software audit: Resolume Arena (and Avenue)
 
-- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
+- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research group B.
 - **Class (spec section 23):** B, external application integration. StageBay controls Resolume and exchanges documents with it; it does not rebuild a VJ engine. A native StageBay media-pool and layout model is category A.
 - **Prior draft:** `/mnt/project-files/research-drafts-2026-12-20/resolume.md`. Reused and re-verified. Pages the draft knew only from the support index are still labelled Not yet verified here unless I read them.
 - **Feature rows:** `docs/research/feature-matrix/resolume.csv` (28 rows).

@@ -13,7 +13,7 @@ engine, no dependencies), `cad` (DXF via the `dxf` crate), `app-dto`,
 `pullsheet` (CSV), `inventory` (stock CSV), `export` (CSV, XLSX, PDF).
 About 22 000 lines of Rust; about 340 tests before this work.
 
-## 1. What already works (VERIFIED by tests; Windows run by the PC thread)
+## 1. What already works (VERIFIED by tests; Windows run on the PC)
 
 - Engine: integer-micrometre lengths, explained contributions, approved rules
   only, slack % with min/max (ADR-0003), stock selection and joins, findings,

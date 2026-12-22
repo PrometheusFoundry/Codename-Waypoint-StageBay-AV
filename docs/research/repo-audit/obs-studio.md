@@ -1,6 +1,6 @@
 # obs-studio
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `obsproject/obs-studio`, audited at `8057a2e` (2026-12-18). Read-only shallow clone (no submodules); nothing built or run.
 Depth: structural survey. An earlier product-level audit exists: `docs/research/software-audits/obs.md`. Labels: **VERIFIED** / **UNVERIFIED**.
 

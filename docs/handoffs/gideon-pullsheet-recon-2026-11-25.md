@@ -1,6 +1,6 @@
 # Handoff: pull sheet columns and reconciliation (revamp stage 9a, spec §9)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-25
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: first part of spec §9. Keep every sheet field the spec lists, compare the sheet with the routes, and show which traced cables a sheet update affects.

@@ -1,6 +1,6 @@
 # Handoff: interface rework (shell and Cable Path in PR 182, the plain pages in the next PR)
 
-- Owner: Claude (project thread "Rework StageBay UI with design skills")
+- Owner: Claude
 - Date: 2026-12-22
 - Request: Mubeen, "UI looks like AI trash", with the skills ui-ux-pro-max and frontend-design
 - Status: PARTIALLY VERIFIED (browser and the real window on Linux; Windows and macOS NOT RUN)

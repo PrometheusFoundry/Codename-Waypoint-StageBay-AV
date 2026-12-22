@@ -1,6 +1,6 @@
 # Handoff: UI redesign after professional editing suites
 
-- Owner: Claude (project thread, main session). No subagent, NVIDIA model or named specialist took part.
+- Owner: Claude. No subagent, NVIDIA model or named specialist took part.
 - Model: Mubeen asked for Opus 5.6 for this work. `CLAUDE.md` pins GIDEON to Opus 5.5; that pin is unchanged.
 - Date: 2026-12-21 (work finished 2026-12-22 UTC)
 - Status: PARTIALLY VERIFIED (Linux window and browser only; Windows and macOS NOT RUN)

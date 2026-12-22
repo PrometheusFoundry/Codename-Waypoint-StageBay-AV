@@ -1,6 +1,6 @@
 # Master functional spec: status map and phased roadmap
 
-Owner: GIDEON (build thread). Date: 2026-12-20. Status of this document: PROPOSED, awaiting Mubeen's review.
+Owner: GIDEON. Date: 2026-12-20. Status of this document: PROPOSED, awaiting Mubeen's review.
 Source: "CABLEPATH AV – Complete Functional Specification" (20 sections) sent 2026-12-20. The older, narrower plan stays in `docs/roadmap.md`; module order is in `docs/design/integration-plan-2026-12-19.md`.
 
 Nothing here is built by this change. It maps the spec onto the repository and proposes an order. Statuses come from the crates and UI modules present on `main` (4cb03d1) plus the language selector in PR 88. DONE means a tested, merged feature. Real-client-file, real macOS and external-product claims are marked separately.
@@ -12,7 +12,7 @@ Nothing here is built by this change. It maps the spec onto the repository and p
 | 1 | Project and core | PARTIAL | DONE: SQLite project store with migrations, backups, restore-as-new, archive zip with SHA-256 manifest, units (ft-in primary, metric), command palette, configurable shortcuts, FR/EN selector (stage 1, PR 88). Missing: collaboration, plugin system, Engineering/Production/Live mode shell. |
 | 2 | System Designer (GearConnect-like) | PARTIAL | `crates/signalflow` (devices, links, checks) with store and UI section. Missing: equipment catalogue with ports, rack elevations, drag-and-drop canvas, power and weight budgets. GearConnect used from public pages only. |
 | 3 | Cable Manager (CablePath/Waypoint) | DONE for takeoff, PARTIAL overall | DONE: DXF import, DWG spike (synthetic file only), calibration, traced and shared routes, cable library + CSV, pull sheet CSV/XLSX/PDF with reconciliation, takeoff manager, validation, CSV/XLSX/PDF and annotated-DXF export, labels crate. Missing: real AutoCAD DWG proof, connector/patch-panel model. |
-| 4 | LED Wall Designer | NOT STARTED | Only the window restyle was taken from ledwalltool (MIT). No tile/processor model, pixel maths or power/data layout. The LED wall thread owns it. |
+| 4 | LED Wall Designer | NOT STARTED | Only the window restyle was taken from ledwalltool (MIT). No tile/processor model, pixel maths or power/data layout. The LED wall work owns it. |
 | 5 | Projection and video mapping | NOT STARTED | No throw/lens/blending calculators. |
 | 6 | Visual media server (Resolume-like) | NOT STARTED | Decision needed: build, or control an external server. Proposed: control (OSC/MIDI), not build. |
 | 7 | Audio console (Mixing Station-like) | NOT STARTED | Proposed: control surface over vendor protocols, no DSP in StageBay. |
@@ -27,7 +27,7 @@ Nothing here is built by this change. It maps the spec onto the repository and p
 | 16 | Advanced (AI assistant, collaboration, 3D) | NOT STARTED | The shipped app is offline with no hosted AI, so an AI assistant is excluded unless a local, optional, user-approved model is agreed. |
 | 17 | Hardware and control surfaces | NOT STARTED | Needs MIDI/HID access from the Tauri shell. |
 | 18 | Settings and app management | PARTIAL | Units, shortcuts, language, backups. Missing: update channel, signing/notarisation (needs approval), per-module toggles. |
-| 19 | Navigation tree (13 groups) | PARTIAL | Sidebar has Dashboard, Projets, Plans, Takeoff, Bibliothèque, Rapports, Validation, Réglages plus signal and show sections. The 13-group tree is not built; UI layout belongs to the LED wall thread. |
+| 19 | Navigation tree (13 groups) | PARTIAL | Sidebar has Dashboard, Projets, Plans, Takeoff, Bibliothèque, Rapports, Validation, Réglages plus signal and show sections. The 13-group tree is not built; UI layout belongs to the LED wall work. |
 | 20 | 10-phase order | see section 4 | |
 
 Platform status: Windows build and walkthrough VERIFIED for earlier builds, newest build only PARTIALLY VERIFIED; macOS NOT RUN (no Mac, no paid CI).
@@ -53,7 +53,7 @@ Carried-over rules (CLAUDE.md): deterministic, traceable calculations; no invent
 - **Production**: prep and paperwork (pull sheets, labels, reports, equipment readiness, cue authoring).
 - **Live**: reduced, high-contrast, read-mostly show view (run of show, cue GO, status). Never blocks on long tasks, does not edit design data, reopens the last state after a crash.
 
-Modes are views and permissions over the same data, not separate stores. The mode switch is a shell concern (LED wall thread); this roadmap fixes only the data contract.
+Modes are views and permissions over the same data, not separate stores. The mode switch is a shell concern (LED wall work); this roadmap fixes only the data contract.
 
 ## 4. Proposed phases
 

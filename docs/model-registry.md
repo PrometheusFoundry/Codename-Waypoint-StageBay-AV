@@ -30,7 +30,7 @@ actually invoked. Availability can change; re-verify before relying on an entry.
 | Fact checks, research, routine docs | `oracle` | DT-002, DT-004 |
 | Calculations, parsing, tests, formatting | Deterministic tools (`cargo test`, scripts) | More reliable than any model (§3.3) |
 | Independent review of high-impact changes | A second worker that did not write the change | §4 |
-| Second opinion from a different model family (text only, no client data) | NVIDIA via GIDEON's `nv.mjs` on the PC | Independence from Claude models; PC sessions only |
+| Second opinion from a different model family (text only, no client data) | NVIDIA via GIDEON's `nv.mjs` on the PC | Independence from Claude models; PC only |
 
 ## Delegation log
 

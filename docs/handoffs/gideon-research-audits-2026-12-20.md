@@ -1,6 +1,6 @@
 # Handoff: reference software audits, PR 1 (GIDEON, 2026-12-20)
 
-Owner: GIDEON (research thread, assembly role). Scope: docs only. No code changed.
+Owner: GIDEON (research assembly role). Scope: docs only. No code changed.
 
 ## Files added
 `docs/research/README.md` (conventions), `software-audits/{davinci-resolve,gearconnect,autocad,vectorworks,waypoint}.md`, `feature-matrix/{davinci-resolve,gearconnect,autocad,vectorworks,waypoint}.csv` (section 26.5 columns, 94 feature rows in total).
@@ -18,7 +18,7 @@ Owner: GIDEON (research thread, assembly role). Scope: docs only. No code change
 ## Known issues
 - Resolve, AutoCAD, Vectorworks audits are documentation level only; interface behaviour needs hands-on sessions on the PC.
 - A guessed docs host for GearConnect was refused by the network and not pursued.
-- QLab, Resolume, Mixing Station draft tables were handed to the other research threads (copies in project files, not in git).
+- QLab, Resolume, Mixing Station draft tables were handed to the other research groups (copies in project files, not in git).
 
 ## Agents and skills
 Agents invoked: none (GIDEON only). Skills used: none invoked; `verify` not run (docs only).

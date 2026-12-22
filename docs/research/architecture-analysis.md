@@ -78,7 +78,7 @@ Deterministic and traceable calculations; integer units; no invented lengths; un
 - Scope: very large for one maintainer. Each phase must produce a usable build before the next starts.
 - Two-process show playback (StageBay plus Flashback or another engine) needs crash-behaviour and latency tests that have not been run.
 - Licences: see `integration-strategy.md` section 5 and the Licensing sheet. Ableton Link (GPLv2+) and OBS (GPL-2.0) block source reuse; Dante terms are unread.
-- Hands-on testing of every external product is NOT RUN; it needs a PC session with the applications installed (plan in `development-roadmap.md`).
+- Hands-on testing of every external product is NOT RUN; it needs a PC with the applications installed (plan in `development-roadmap.md`).
 
 ## 8. Decisions needed from Mubeen
 

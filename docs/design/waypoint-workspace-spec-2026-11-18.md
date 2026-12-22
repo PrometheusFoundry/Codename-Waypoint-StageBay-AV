@@ -1,7 +1,7 @@
 # Waypoint workspace implementation spec (GIDEON, 2026-11-18)
 
 Source: Mubeen's master UI/UX brief (2026-11-18) and the plan doc
-https://claude.ai/artifact/A82YjpdBBdcxasCWJR4kq2. This supersedes the light
+a design plan document (not in this repository). This supersedes the light
 "Instrument" look of `ui-revamp-2026-11-17.md`; the layout ideas (no page
 scroll, docked takeoff, motion rules) carry over.
 

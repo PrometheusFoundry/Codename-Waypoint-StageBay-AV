@@ -1,6 +1,6 @@
 # Handoff: project archive (revamp stage 13c, spec §13)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-19
 - Status: Real Tauri window VERIFIED on Linux with synthetic data. Tests, clippy (native, wasm32, Tauri crate) pass. Windows and macOS NOT RUN.
 - Objective: one checked file that holds a whole project, for handover or safekeeping.

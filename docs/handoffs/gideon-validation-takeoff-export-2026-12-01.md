@@ -1,6 +1,6 @@
 # Handoff: validation in the takeoff and before export (revamp stage 12b, spec §10/§12/§14)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-01
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: show the 12a validation where the operator works. That means the validation status per takeoff row (spec §4 bottom panel, §10 "clearly display unresolved or invalid records"), bulk validation (§10), and the validation summary before export with noncritical warnings never blocking (§12, §14).

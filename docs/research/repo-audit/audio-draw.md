@@ -1,6 +1,6 @@
 # audio-draw
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `ab-audio-tools/audio-draw`, audited at `46387a7` (2025-11-09). Read-only shallow clone (1.1 MB); nothing run.
 Depth: the repository is small; the manifest, schema, component list and library files were listed, individual component code was not read in full. Labels: **VERIFIED** / **UNVERIFIED**.
 

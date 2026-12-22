@@ -1,6 +1,6 @@
 # Handoff: project validation engine, first increment (revamp stage 12a, spec §12)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-01
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: spec §12 "Validation engine": checks from actual project data, each issue with severity, description, affected object, suggested correction and a link; resolve from the panel; errors, warnings and info kept apart.

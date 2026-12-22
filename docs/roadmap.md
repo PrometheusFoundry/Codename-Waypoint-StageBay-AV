@@ -1,7 +1,7 @@
 # StageBay roadmap
 
 - **Date:** 2026-11-07, status refreshed 2026-12-20 (section 0)
-- **Owner:** GIDEON (cloud project thread), for Mubeen
+- **Owner:** GIDEON, for Mubeen
 - **Status of this document:** PROPOSED. The phases and exit criteria come from
   `docs/av-cable-calculator-implementation-plan.md` §10. Item statuses come from the
   evidence listed below. Sequencing, milestone IDs and Phase 6 are GIDEON's proposal
@@ -18,7 +18,7 @@ AWAITING USER APPROVAL. "PROPOSED" on a deliverable means the work has not start
 
 ## 0. Status refresh (2026-12-20)
 
-- **Refreshed by:** GIDEON docs thread (SCRIBE-style work; see `docs/handoffs/gideon-docs-refresh-2026-12-20.md`).
+- **Refreshed by:** GIDEON docs refresh (SCRIBE-style work; see `docs/handoffs/gideon-docs-refresh-2026-12-20.md`).
 - **Evidence read:** `main` at a815e6e (merge of PR #100); every handoff in `docs/handoffs/` (read by three ORACLE runs and spot-checked by GIDEON); `docs/platforms.md`; `docs/roadmap/master-spec-2026-12-20.md`. Sections 1 to 7 below are the **2026-11-07 snapshot** and were left as written, so a stale row there is superseded by this section.
 - **What this is not:** new test results. Counts are what each handoff recorded. The one fresh run is listed in the handoff.
 - **Where the later work lives:** the platform modules and the wider scope are tracked in `docs/roadmap/master-spec-2026-12-20.md` (PROPOSED, awaiting Mubeen's review), not here.

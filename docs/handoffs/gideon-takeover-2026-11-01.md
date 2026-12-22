@@ -1,7 +1,7 @@
 # Handoff: CablePath AV to GIDEON (full takeover)
 
 - **Date:** 2026-11-01
-- **From:** Claude Code cloud project thread (orchestrator for Phase 0 through the Tauri shell)
+- **From:** Claude Code (orchestrator for Phase 0 through the Tauri shell)
 - **To:** GIDEON on the PC (`C:\Users\m.ahmed\gideon`), which manages the project from now on
 - **Requested by:** Mubeen, 2026-11-01: "send the entire project to gideon and gideon will manage from there"
 
@@ -44,7 +44,7 @@ The user's other clone `C:\Users\m.ahmed\Codename-Waypoint---CablePath-AV` is th
 
 | Item | Status | Evidence |
 |---|---|---|
-| `cargo test --workspace` on Windows | VERIFIED | 52 passed, 0 failed (PC session, after 84d4ece) |
+| `cargo test --workspace` on Windows | VERIFIED | 52 passed, 0 failed (PC run, after 84d4ece) |
 | `trunk build --release --no-default-features --features tauri` | VERIFIED | `apps\desktop-ui\dist` |
 | `cargo tauri build` (exe, NSIS, MSI) | VERIFIED | Sizes 8.7 MiB, 209.69 MiB, 208.15 MiB |
 | Release window on synthetic data | VERIFIED | R-001 resolved (required length 25.900 m, 30 m stock). R-002 is NOT RESOLVED (SEGMENT_UNRESOLVED). R-003 is NOT RESOLVED (STOCK_CATALOG_INVALID). Screenshot: `Downloads\cablepath-tauri-window.png` |

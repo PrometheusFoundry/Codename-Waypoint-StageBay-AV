@@ -1,6 +1,6 @@
 # Handoff: research assembly (GIDEON, 2026-12-20)
 
-Owner: GIDEON (research thread, assembly role). Scope: docs and one developer script. No application code changed.
+Owner: GIDEON (research assembly role). Scope: docs and one developer script. No application code changed.
 
 ## Files added or changed
 `docs/research/feature-matrix.xlsx` (21 sheets: Read me, Summary, Master with 472 rows, 17 per-app sheets, Licensing), `docs/research/licensing-questions.csv`, `docs/research/architecture-analysis.md`, `docs/research/integration-strategy.md`, `docs/research/development-roadmap.md`, `docs/research/README.md` (updated), `scripts/build-research-workbook.py`, `.gitignore` (one exception for the research workbook).
