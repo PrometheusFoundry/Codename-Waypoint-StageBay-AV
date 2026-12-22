@@ -15,7 +15,12 @@
     zoom = cmd === 'zoom-reset' ? 1 : Math.max(0.5, Math.min(2, zoom + (cmd === 'zoom-in' ? 0.1 : -0.1)));
     fit();
   };
-  window.stagebayDrop = (id, files) => window.top.postMessage({ stagebayDrop: id, files }, '*');
+  // Only WebView2 can tell StageBay where dropped files are (player/win.rs). This page asks, not StageBay's own: files
+  // that went through another process make the browser end the whole window.
+  window.stagebayDrop = (id, files) => {
+    const w = window.chrome && window.chrome.webview;
+    if (w && w.postMessageWithAdditionalObjects) w.postMessageWithAdditionalObjects(`flashback-drop:${id}`, files);
+  };
   window.addEventListener('resize', fit);
   fit();
   window.addEventListener('focus', () => ui.contentWindow.focus());

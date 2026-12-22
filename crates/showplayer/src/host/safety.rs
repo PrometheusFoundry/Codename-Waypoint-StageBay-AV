@@ -4,7 +4,7 @@
 use super::{Host, lock};
 use crate::events::Role;
 use crate::health::{CrashLoop, Verdict, Watchdog};
-use crate::platform::{Cover, Part};
+use crate::platform::{Cover, Display, Part};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -32,12 +32,19 @@ struct Covered {
 }
 
 impl Host {
+    /// The outputs a cover may hide: not one where the operator works.
+    fn may_be_covered(&self) -> impl Iterator<Item = (String, Display)> {
+        let (outputs, own) = self.platform.outputs();
+        outputs
+            .into_iter()
+            .filter(move |(_, d)| !d.primary && Some(&d.id) != own.as_ref())
+    }
+
     /// Black over every output, except where the operator works.
     fn cover_outputs(&self, why: Cover) -> bool {
-        let (outputs, own) = self.platform.outputs();
         let mut at = Vec::new();
-        for (_, d) in outputs {
-            if !d.primary && Some(&d.id) != own.as_ref() && !at.contains(&d) {
+        for (_, d) in self.may_be_covered() {
+            if !at.contains(&d) {
                 at.push(d);
             }
         }
@@ -92,9 +99,10 @@ impl Host {
             self.health(json!({ "level": "crashed", "reason": reason }));
         }
         self.platform.reload(part);
+        // A new operator screen says itself that it picked the show up. A
+        // message box would keep the operator from GO.
         match part {
-            Part::Playback => {}
-            Part::Ui => self.tell("The player's control screen stopped unexpectedly", &format!("Reason: {reason}. It was loaded again and picked the running show up; the outputs were not interrupted.")),
+            Part::Playback | Part::Ui => {}
             Part::All => self.tell("StageBay's window stopped unexpectedly", &format!("Reason: {reason}. It was loaded again. An unsaved show can be recovered from the player's welcome screen.")),
         }
     }
@@ -209,7 +217,17 @@ impl Host {
     /// `/__picture?w=out:main`: width and height (4 bytes each, little
     /// endian), then RGBA.
     pub(super) fn picture(&self, window: &str) -> Option<Vec<u8>> {
-        let p = self.platform.picture(window, 480)?;
+        let mut p = self.platform.picture(window, 480)?;
+        let covered = {
+            let c = lock(&self.safety.covered);
+            c.crash || c.blackout
+        };
+        // The picture is the output's own, without the black over it.
+        if covered && self.may_be_covered().any(|(n, _)| n == window) {
+            for px in p.rgba.chunks_exact_mut(4) {
+                px[..3].fill(0);
+            }
+        }
         let mut out = Vec::with_capacity(8 + p.rgba.len());
         out.extend(p.width.to_le_bytes());
         out.extend(p.height.to_le_bytes());

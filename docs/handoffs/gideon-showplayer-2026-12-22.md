@@ -85,3 +85,36 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - A test fails when an update of Flashback brings a new visible "Flashback Player".
 - Checks: 58 showplayer tests, all desktop-ui tests, `player-browser.js` PASS, the real Linux window (start with a show, second start with an old show), clippy clean for Linux and the Windows target.
 - NOT RUN: the save window and the double-click on Windows, the installer, macOS.
+
+## Slice 7 (same day): what the Windows test found
+
+Owner: GIDEON. Status: PARTIALLY VERIFIED (the fixes themselves are not yet run on Windows).
+
+Windows test of slices 3 and 4 at 447ca4c, WebView2 159, test build with its own identifier and synthetic media:
+
+| Check | Result |
+|---|---|
+| Crate tests on Windows (53) | VERIFIED |
+| Cue keeps playing while StageBay's pages change (10 times) | VERIFIED |
+| Sound outputs named, no question, cue on another device | VERIFIED, nobody listened |
+| StageBay, operator page and playback page in three processes | VERIFIED |
+| Playback process ended: comes back with its output | VERIFIED |
+| Operator process ended: cue goes on, page comes back | PARTIALLY VERIFIED: title fell back to "Untitled Show", no message box seen |
+| Output preview | FAILED: showed other programs lying on the output |
+| First file dropped after a start (simulated drag) | FAILED: StageBay's page crashed, 5 of 5; none of 20 later drops did |
+| Close with an unsaved show, Don't Save | VERIFIED |
+| Real VST3 helper with AGain | VERIFIED, short gaps in the sound while the StageBay window is moved |
+| Blackout key and covers, real Explorer drag, installer | NOT RUN |
+
+Once the test app was gone after standing idle; cause UNKNOWN.
+
+Fixes:
+
+- Preview (`player/win.rs`): the output window draws itself (`PrintWindow`), the screen is never copied. During a blackout the preview is black too.
+- Drops: the player's page gives the files to WebView2 itself (frame messages); they no longer pass through StageBay's page. The cause is a hypothesis until the retest on Windows.
+- Operator page after a crash: the host keeps the show's file name, so the next save goes to the same file. The message box is gone: it would hold the operator back from GO, and the new page says itself that it picked the show up.
+
+Checks: 59 crate tests, `scripts/e2e/player-browser.js` PASS (file name after a screen crash included), clippy on Linux and for the Windows target. NOT RUN: Windows, macOS.
+Known: sound through plug-ins passes the window's thread, so moving the window can break it.
+Next: retest the preview, the first drop and the name on Windows; blackout key on a free display.
+Skills: systematic-debugging, verify.

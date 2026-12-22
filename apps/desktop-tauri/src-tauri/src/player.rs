@@ -132,7 +132,7 @@ pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::
     })?;
     #[cfg(windows)]
     main.with_webview(|w| {
-        if let Err(e) = listen_for_drops(&w)
+        if let Err(e) = win::listen_for_drops(&w)
             && let Some(h) = HOST.get()
         {
             h.log(
@@ -232,63 +232,6 @@ fn tools(app: &tauri::App) -> Tools {
             .extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
     }
     t
-}
-
-/// WebView2 hands the files of a drop to the program with their real path.
-/// Only StageBay's own page may ask, and only it can pass a file on.
-#[cfg(windows)]
-fn listen_for_drops(w: &tauri::webview::PlatformWebview) -> windows_core::Result<()> {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2,
-    };
-    use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};
-    use windows_core::{Interface, PWSTR};
-    let mut token = 0;
-    // SAFETY: plain COM calls on the window's own thread, as Tauri makes them.
-    unsafe {
-        w.controller().CoreWebView2()?.add_WebMessageReceived(
-            &WebMessageReceivedEventHandler::create(Box::new(|_, args| {
-                let Some(args) = args else { return Ok(()) };
-                let mut s = PWSTR::null();
-                args.Source(&mut s)?;
-                let from = take_pwstr(s);
-                if !["http://tauri.localhost/", "https://tauri.localhost/"]
-                    .iter()
-                    .any(|o| from.starts_with(o))
-                {
-                    return Ok(());
-                }
-                let mut s = PWSTR::null();
-                if args.TryGetWebMessageAsString(&mut s).is_err() {
-                    return Ok(());
-                }
-                let text = take_pwstr(s);
-                let Some(id) = text.strip_prefix("flashback-drop:") else {
-                    return Ok(());
-                };
-                let files = args
-                    .cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?
-                    .AdditionalObjects()?;
-                let mut n = 0;
-                files.Count(&mut n)?;
-                let mut paths = Vec::new();
-                for i in 0..n {
-                    let mut p = PWSTR::null();
-                    let path = files
-                        .GetValueAtIndex(i)
-                        .and_then(|o| o.cast::<ICoreWebView2File>())
-                        .and_then(|f| f.Path(&mut p))
-                        .map(|()| take_pwstr(p));
-                    paths.push(path.unwrap_or_default());
-                }
-                if let Some(h) = HOST.get() {
-                    h.dropped(id, paths);
-                }
-                Ok(())
-            })),
-            &mut token,
-        )
-    }
 }
 
 /// Answers the player's page. Each request has its own thread: some wait for
@@ -581,8 +524,7 @@ impl Platform for Shell {
             if !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
                 return None;
             }
-            let (p, s) = (w.inner_position().ok()?, w.inner_size().ok()?);
-            win::picture(p.x, p.y, s.width, s.height, max_width)
+            win::picture(w.hwnd().ok()?.0, max_width)
         }
         #[cfg(not(windows))]
         {

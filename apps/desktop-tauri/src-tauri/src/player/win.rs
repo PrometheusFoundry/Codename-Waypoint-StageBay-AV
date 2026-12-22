@@ -7,12 +7,14 @@ use std::ptr::{null, null_mut};
 use tauri::webview::PlatformWebview;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
+    FrameCreatedEventHandler, FrameWebMessageReceivedEventHandler,
     GetProcessExtendedInfosCompletedHandler, PermissionRequestedEventHandler,
     ProcessFailedEventHandler, take_pwstr,
 };
 use windows_core::{BOOL, Interface, PWSTR, w};
-use windows_sys::Win32::Foundation::{CloseHandle, HWND};
+use windows_sys::Win32::Foundation::{CloseHandle, HWND, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Storage::Xps::{PW_CLIENTONLY, PrintWindow};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -68,6 +70,72 @@ pub fn allow_devices(w: &PlatformWebview) -> windows_core::Result<()> {
             })),
             &mut token,
         )
+    }
+}
+
+/// WebView2 hands the files of a drop to the program with their real path. The
+/// page they were dropped on must send them itself: WebView2 ends a page that
+/// passes on a file it got from another process, and StageBay's own page did.
+pub fn listen_for_drops(w: &PlatformWebview) -> windows_core::Result<()> {
+    let mut token = 0;
+    // SAFETY: plain COM calls on the window's own thread, as Tauri makes them.
+    unsafe {
+        w.controller()
+            .CoreWebView2()?
+            .cast::<ICoreWebView2_4>()?
+            .add_FrameCreated(
+                &FrameCreatedEventHandler::create(Box::new(|_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut token = 0;
+                    args.Frame()?
+                        .cast::<ICoreWebView2Frame2>()?
+                        .add_WebMessageReceived(
+                            &FrameWebMessageReceivedEventHandler::create(Box::new(|_, args| {
+                                args.map_or(Ok(()), |a| take_drop(&a))
+                            })),
+                            &mut token,
+                        )
+                })),
+                &mut token,
+            )
+    }
+}
+
+fn take_drop(args: &ICoreWebView2WebMessageReceivedEventArgs) -> windows_core::Result<()> {
+    // SAFETY: plain COM calls on the thread that delivers the message.
+    unsafe {
+        let mut s = PWSTR::null();
+        args.Source(&mut s)?;
+        if !is_page(&take_pwstr(s), SCHEME) {
+            return Ok(());
+        }
+        let mut s = PWSTR::null();
+        if args.TryGetWebMessageAsString(&mut s).is_err() {
+            return Ok(());
+        }
+        let text = take_pwstr(s);
+        let Some(id) = text.strip_prefix("flashback-drop:") else {
+            return Ok(());
+        };
+        let files = args
+            .cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?
+            .AdditionalObjects()?;
+        let mut n = 0;
+        files.Count(&mut n)?;
+        let mut paths = Vec::new();
+        for i in 0..n {
+            let mut p = PWSTR::null();
+            let path = files
+                .GetValueAtIndex(i)
+                .and_then(|o| o.cast::<ICoreWebView2File>())
+                .and_then(|f| f.Path(&mut p))
+                .map(|()| take_pwstr(p));
+            paths.push(path.unwrap_or_default());
+        }
+        if let Some(h) = super::HOST.get() {
+            h.dropped(id, paths);
+        }
+        Ok(())
     }
 }
 
@@ -224,36 +292,41 @@ impl Drop for Black {
     }
 }
 
-/// What the screen shows in this rectangle, made smaller by Windows: the
-/// projector's picture, with covers and all.
-pub fn picture(x: i32, y: i32, width: u32, height: u32, max_width: u32) -> Option<Picture> {
-    if width == 0 || height == 0 {
+/// `PrintWindow` then also draws what the graphics card composes, which is all
+/// of a web view. Windows 8.1 and later; not in the `windows-sys` bindings.
+const PW_RENDERFULLCONTENT: u32 = 2;
+
+/// What this window itself shows, made smaller. Never a copy of the screen: an
+/// operator's mail may lie on top of the output.
+pub fn picture(window: *mut std::ffi::c_void, max_width: u32) -> Option<Picture> {
+    let mut r = RECT::default();
+    // SAFETY: fills in the rectangle; a window that is gone gives an error.
+    if unsafe { GetClientRect(window, &mut r) } == 0 || r.right <= 0 || r.bottom <= 0 {
         return None;
     }
-    let w = width.min(max_width);
+    let (width, height) = (r.right, r.bottom);
+    let w = (width as u32).min(max_width);
     let h = (height as u64 * w as u64 / width as u64).max(1) as u32;
     let mut rgba = vec![0u8; (w * h * 4) as usize];
     // SAFETY: every handle made here is released here, and the buffer has the
     // size the header states (32 bits a pixel, so rows need no padding).
     let ok = unsafe {
         let screen = GetDC(null_mut());
+        let full = CreateCompatibleDC(screen);
+        let full_bitmap = CreateCompatibleBitmap(screen, width, height);
+        let full_old = SelectObject(full, full_bitmap);
+        let printed = PrintWindow(window, full, PW_CLIENTONLY | PW_RENDERFULLCONTENT);
         let mem = CreateCompatibleDC(screen);
         let bitmap = CreateCompatibleBitmap(screen, w as i32, h as i32);
         let old = SelectObject(mem, bitmap);
         SetStretchBltMode(mem, HALFTONE);
-        let copied = StretchBlt(
-            mem,
-            0,
-            0,
-            w as i32,
-            h as i32,
-            screen,
-            x,
-            y,
-            width as i32,
-            height as i32,
-            SRCCOPY,
-        );
+        let copied = printed != 0
+            && StretchBlt(
+                mem, 0, 0, w as i32, h as i32, full, 0, 0, width, height, SRCCOPY,
+            ) != 0;
+        SelectObject(full, full_old);
+        DeleteObject(full_bitmap);
+        DeleteDC(full);
         // GetDIBits wants the bitmap out of the device context.
         SelectObject(mem, old);
         let mut info: BITMAPINFO = std::mem::zeroed();
@@ -278,7 +351,7 @@ pub fn picture(x: i32, y: i32, width: u32, height: u32, max_width: u32) -> Optio
         DeleteObject(bitmap);
         DeleteDC(mem);
         ReleaseDC(null_mut(), screen);
-        copied != 0 && lines == h as i32
+        copied && lines == h as i32
     };
     if !ok {
         return None;
