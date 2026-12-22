@@ -84,6 +84,12 @@ and macOS result stated separately. No claim past demonstrated fixtures.
 Latest migration on main at 839215a is 28 (`gear_project`). Reserve these ranges; a slice
 that needs more asks the coordinator and edits this table in its PR.
 
+**Correction (slice S, 2026-12-22):** the reserved gaps do not work. The store only runs
+migrations above the version a project already has, so a migration that lands later with a
+lower number would never run on a project already upgraded past it, and the upgrade tests
+expect versions 1 to latest with no gap. Take the next free number when the PR is ready
+(slice S used 29 and 30) and renumber on rebase if another slice got there first.
+
 | Slice | Thread scope | New crates / main files | Migrations |
 |---|---|---|---|
 | D | racks, IP list, gear list, cases, deliveries, bundles, locks | `crates/rack`, `crates/ipplan`, `crates/gearlist`, `apps/desktop-ui/src/rack_ui.rs`, `ip_ui.rs`, `cases_ui.rs` | 29 to 33 |
