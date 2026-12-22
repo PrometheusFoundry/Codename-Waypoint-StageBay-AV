@@ -102,3 +102,18 @@ fn ortho_keeps_the_leg_horizontal_or_vertical() {
     // Mostly vertical: x snaps.
     assert_eq!(ortho(Some([5.0, 5.0]), [6.0, -20.0]), [5.0, -20.0]);
 }
+
+#[test]
+fn culling_keeps_points_in_the_window_and_draws_none_past_the_cap() {
+    // drawing (x, y) sits at user (x, -y).
+    let pts = [[10.0, -10.0], [500.0, 0.0], [20.0, -30.0], [-900.0, 5.0]];
+    let win = [0.0, 0.0, 100.0, 100.0];
+    assert_eq!(cull_indices(&pts, win, 10), vec![0, 2]);
+    assert!(cull_indices(&pts, win, 1).is_empty(), "over the cap: draw none");
+    // a small pan keeps the same window (no rebuild); a big one changes it.
+    let a = cull_window([0.0, 0.0, 100.0, 100.0]);
+    assert_eq!(a, cull_window([1.0, 1.0, 100.0, 100.0]));
+    assert_ne!(a, cull_window([400.0, 0.0, 100.0, 100.0]));
+    // the window always contains the view it was made for.
+    assert!(a[0] <= 0.0 && a[1] <= 0.0 && a[2] >= 100.0 && a[3] >= 100.0);
+}

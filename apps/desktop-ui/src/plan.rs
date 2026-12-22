@@ -300,40 +300,88 @@ pub fn PlanView(
         }
     };
 
-    let paths = plan
-        .paths
-        .iter()
-        .map(|p| {
-            let mut pts = p.points.clone();
-            if p.closed && pts.len() > 2 {
-                pts.push(pts[0]);
+    // A big drawing (40 000 lines on a real venue plan) is drawn as one
+    // `<path>` per layer: one reactive hide switch per layer, not per line.
+    let paths = if plan.paths.len() > canvas::CULL_ABOVE {
+        let mut by_layer: std::collections::BTreeMap<&str, String> = Default::default();
+        for p in &plan.paths {
+            let d = by_layer.entry(p.layer.as_str()).or_default();
+            for (i, [x, y]) in p.points.iter().enumerate() {
+                d.push_str(if i == 0 { "M" } else { "L" });
+                d.push_str(&format!("{x} {y}"));
             }
-            let layer = p.layer.clone();
-            view! {
-                <polyline class=format!("plan-path {}", layer_class(&p.layer))
-                    class:hidden=move || hidden(&layer)
-                    points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline>
+            if p.closed && p.points.len() > 2 {
+                d.push('Z');
             }
-        })
-        .collect_view();
-    let equipment = plan
-        .equipment
-        .iter()
-        .map(|b| {
-            let [x, y] = b.at;
-            let id = b.snap_id.clone();
-            let id2 = b.snap_id.clone();
-            let id3 = b.snap_id.clone();
-            view! {
-                <rect class="plan-equip" data-equip=b.snap_id.clone()
-                    class:hidden=move || snap_hidden(&id3)
-                    class:selected=move || matches!(ws.selection.get(), Selection::Object(ref s) if *s == id)
-                    x=x - r_equip y=y - r_equip width=2.0 * r_equip height=2.0 * r_equip
-                    vector-effect="non-scaling-stroke"
-                    on:click=move |ev| { ev.stop_propagation(); activate(&id2) }></rect>
-            }
-        })
-        .collect_view();
+        }
+        by_layer
+            .into_iter()
+            .map(|(layer, d)| {
+                let name = layer.to_string();
+                view! {
+                    <path class=format!("plan-path {}", layer_class(layer))
+                        class:hidden=move || hidden(&name)
+                        d=d vector-effect="non-scaling-stroke"></path>
+                }
+            })
+            .collect_view()
+            .into_any()
+    } else {
+        plan.paths
+            .iter()
+            .map(|p| {
+                let mut pts = p.points.clone();
+                if p.closed && pts.len() > 2 {
+                    pts.push(pts[0]);
+                }
+                let layer = p.layer.clone();
+                view! {
+                    <polyline class=format!("plan-path {}", layer_class(&p.layer))
+                        class:hidden=move || hidden(&layer)
+                        points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline>
+                }
+            })
+            .collect_view()
+            .into_any()
+    };
+    // Point objects (equipment, snap dots, tags) are culled to the visible
+    // window on a big drawing: 92 000 dots froze the window.
+    let culled = plan.snaps.len() + plan.equipment.len() > canvas::CULL_ABOVE;
+    let win = Memo::new(move |_| canvas::cull_window(cur()));
+    let equip_at: Vec<[f64; 2]> = plan.equipment.iter().map(|b| b.at).collect();
+    let equip_all = StoredValue::new(plan.equipment.clone());
+    let pick_idx = move |pts: &[[f64; 2]]| -> Vec<usize> {
+        if culled {
+            canvas::cull_indices(pts, win.get(), canvas::CULL_CAP)
+        } else {
+            (0..pts.len()).collect()
+        }
+    };
+    let equipment = {
+        let equip_at = equip_at.clone();
+        move || {
+            let idx = pick_idx(&equip_at);
+            equip_all.with_value(|all| {
+                idx.into_iter()
+                    .map(|i| {
+                        let b = &all[i];
+                        let [x, y] = b.at;
+                        let id = b.snap_id.clone();
+                        let id2 = b.snap_id.clone();
+                        let id3 = b.snap_id.clone();
+                        view! {
+                            <rect class="plan-equip" data-equip=b.snap_id.clone()
+                                class:hidden=move || snap_hidden(&id3)
+                                class:selected=move || matches!(ws.selection.get(), Selection::Object(ref s) if *s == id)
+                                x=x - r_equip y=y - r_equip width=2.0 * r_equip height=2.0 * r_equip
+                                vector-effect="non-scaling-stroke"
+                                on:click=move |ev| { ev.stop_propagation(); activate(&id2) }></rect>
+                        }
+                    })
+                    .collect_view()
+            })
+        }
+    };
     // The selected route's end tags are carried by its callouts, so the plan
     // labels under them are hidden instead of colliding.
     let is_end = move |tag: &str| match ws.selection.get() {
@@ -344,22 +392,28 @@ pub fn PlanView(
         }),
         _ => false,
     };
-    let labels = plan
-        .equipment
-        .iter()
-        .filter_map(|b| b.tag.clone().map(|t| (t, b.at, b.snap_id.clone())))
-        .map(|(t, [x, y], id)| {
-            let tag = t.clone();
-            let id2 = id.clone();
-            // The name picks its equipment, like the marker beside it.
-            view! {
-                <text class="plan-tag" data-tag=id.clone()
-                    on:click=move |ev| { ev.stop_propagation(); activate(&id2) }
-                    class:hidden=move || snap_hidden(&id) || !ws.show_tags.get() || is_end(&tag)
-                    x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
-            }
+    let labels = move || {
+        let idx = pick_idx(&equip_at);
+        equip_all.with_value(|all| {
+            idx.into_iter()
+                .filter_map(|i| {
+                    let b = &all[i];
+                    b.tag.clone().map(|t| (t, b.at, b.snap_id.clone()))
+                })
+                .map(|(t, [x, y], id)| {
+                    let tag = t.clone();
+                    let id2 = id.clone();
+                    // The name picks its equipment, like the marker beside it.
+                    view! {
+                        <text class="plan-tag" data-tag=id.clone()
+                            on:click=move |ev| { ev.stop_propagation(); activate(&id2) }
+                            class:hidden=move || snap_hidden(&id) || !ws.show_tags.get() || is_end(&tag)
+                            x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
+                    }
+                })
+                .collect_view()
         })
-        .collect_view();
+    };
     let texts = plan
         .texts
         .iter()
@@ -370,34 +424,37 @@ pub fn PlanView(
         .collect_view();
     // Vertices first, equipment last: equipment is drawn on top, so a click
     // on a rack or speaker picks the equipment, not the tray vertex under it.
-    let mut ordered: Vec<_> = plan.snaps.iter().collect();
+    let mut ordered: Vec<_> = plan.snaps.clone();
     ordered.sort_by_key(|s| s.tag.is_some());
-    let snap_dots = ordered
-        .into_iter()
-        .map(|s| {
-            let id = s.id.clone();
-            let id2 = s.id.clone();
-            let id3 = s.id.clone();
-            let [x, y] = s.at;
-            let class = if s.tag.is_some() {
-                "snap snap-equip"
-            } else {
-                "snap"
-            };
-            let title = s
-                .tag
-                .clone()
-                .unwrap_or_else(|| format!("{} ({})", s.id, s.layer));
-            view! {
-                <circle class=class class:picked=move || picks.with(|p| p.contains(&id2))
-                    class:hidden=move || snap_hidden(&id3)
-                    cx=x cy=y r=move || 4.5 / scale() data-snap=s.id.clone()
-                    on:click=move |ev| { ev.stop_propagation(); activate(&id) }>
-                    <title>{title}</title>
-                </circle>
-            }
+    let ordered_at: Vec<[f64; 2]> = ordered.iter().map(|s| s.at).collect();
+    let ordered = StoredValue::new(ordered);
+    let snap_dots = move || {
+        let idx = pick_idx(&ordered_at);
+        ordered.with_value(|all| {
+            idx.into_iter()
+                .map(|i| {
+                    let s = &all[i];
+                    let id = s.id.clone();
+                    let id2 = s.id.clone();
+                    let id3 = s.id.clone();
+                    let [x, y] = s.at;
+                    let class = if s.tag.is_some() { "snap snap-equip" } else { "snap" };
+                    let title = s
+                        .tag
+                        .clone()
+                        .unwrap_or_else(|| format!("{} ({})", s.id, s.layer));
+                    view! {
+                        <circle class=class class:picked=move || picks.with(|p| p.contains(&id2))
+                            class:hidden=move || snap_hidden(&id3)
+                            cx=x cy=y r=move || 4.5 / scale() data-snap=s.id.clone()
+                            on:click=move |ev| { ev.stop_propagation(); activate(&id) }>
+                            <title>{title}</title>
+                        </circle>
+                    }
+                })
+                .collect_view()
         })
-        .collect_view();
+    };
     let preview = move || {
         let dragged = handle_drag.get_value().zip(drag_at.get());
         let pts: Vec<[f64; 2]> = picks.with(|p| {

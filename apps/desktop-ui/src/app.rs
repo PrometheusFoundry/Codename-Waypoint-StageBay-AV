@@ -1509,6 +1509,17 @@ pub fn App() -> impl IntoView {
             .unwrap_or_default(),
     };
     view! {
+        // A large DWG takes tens of seconds: say so over the whole window, not
+        // only in the toolbar strip (which can be scrolled or hidden).
+        <Show when=move || reading.get()>
+            <div class="reading-overlay" role="status" aria-live="polite" data-testid="reading-overlay">
+                <div class="reading-card">
+                    <span class="reading-spinner" aria-hidden="true"></span>
+                    <strong>{tr("Lecture du dessin\u{2026}")}</strong>
+                    <span class="small muted">{tr("Un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire. La fen\u{ea}tre reste active ; ne la fermez pas.")}</span>
+                </div>
+            </div>
+        </Show>
         {move || match (wst.get(), plan_state.get(), state.get()) {
             (Some(w), _, _) => {
                 let loaded = loaded_from_snapshot(w.cable_list.clone());
