@@ -833,6 +833,12 @@ pub fn App() -> impl IntoView {
             }
         });
     });
+    // An export measures the drawings not read yet: show the same totals.
+    let after_export = move || {
+        if unrestored.with_untracked(|u| u.iter().any(|u| u.unmeasured)) {
+            invoke_ws("ws_measure_drawings", serde_json::json!({}), ws_error, true);
+        }
+    };
     // Export.
     let on_export = Callback::new(move |format: &'static str| {
         if busy.get_untracked() {
@@ -842,6 +848,7 @@ pub fn App() -> impl IntoView {
         leptos::task::spawn_local(async move {
             export_result.set(Some(crate::api::ws_export(format).await));
             busy.set(false);
+            after_export();
         });
     });
     // Pull sheet (staged like the inventory) and "Tracer ce câble".
@@ -1092,6 +1099,7 @@ pub fn App() -> impl IntoView {
                 crate::api::ws_export_labels(&[], &o.sheet_id, o.copies, o.start_slot).await,
             ));
             busy.set(false);
+            after_export();
         });
     });
     let on_export_pull = Callback::new(move |()| {
@@ -1102,6 +1110,7 @@ pub fn App() -> impl IntoView {
         leptos::task::spawn_local(async move {
             pull_export.set(Some(crate::api::ws_export_pull_list().await));
             busy.set(false);
+            after_export();
         });
     });
     let review = crate::validation_ui::ValidationReview {
@@ -1162,6 +1171,9 @@ pub fn App() -> impl IntoView {
                 ws_error,
                 true,
             )
+        }),
+        on_measure_drawings: Callback::new(move |_| {
+            invoke_ws("ws_measure_drawings", serde_json::json!({}), ws_error, true)
         }),
         on_replace_drawing,
         notices,
@@ -1318,6 +1330,7 @@ pub fn App() -> impl IntoView {
                 leptos::task::spawn_local(async move {
                     tk_exported.set(Some(crate::api::ws_export_selection(format, &ids).await));
                     busy.set(false);
+                    after_export();
                 });
             }),
             on_set_notes: Callback::new(move |(id, notes): (String, String)| {
@@ -1486,23 +1499,26 @@ pub fn App() -> impl IntoView {
         (view_plan, thumb, tools, inventory, object_panel)
     };
     // Keep the selected route when the screen is rebuilt, else show the newest.
-    let kept_route = move |ids: Vec<String>| match ws.selection.get_untracked() {
-        Selection::Route(id) if ids.contains(&id) => id,
-        _ => ids.last().cloned().unwrap_or_default(),
+    // Each id with whether the open drawing shows it.
+    let kept_route = move |ids: Vec<(String, bool)>| match ws.selection.get_untracked() {
+        Selection::Route(id) if ids.iter().any(|(i, _)| *i == id) => id,
+        _ => ids
+            .into_iter()
+            .rfind(|(_, here)| *here)
+            .map(|(i, _)| i)
+            .unwrap_or_default(),
     };
     view! {
         {move || match (wst.get(), plan_state.get(), state.get()) {
             (Some(w), _, _) => {
-                let loaded = loaded_from_snapshot(w.cable_list.clone()).map(|mut l| {
-                    crate::drawing_tabs::name_drawings(&mut l.entries, &w);
-                    l
-                });
-                let ids: Vec<String> = loaded
+                let loaded = loaded_from_snapshot(w.cable_list.clone());
+                // A selected cable stays selected; otherwise never land on one
+                // the open drawing does not show.
+                let ids: Vec<(String, bool)> = loaded
                     .as_ref()
                     .map(|l| {
-                        // Never land on a cable the open drawing does not show.
-                        let here = |e: &&RouteEntry| e.drawing.as_ref().is_none_or(|d| d.open);
-                        l.entries.iter().filter(here).map(|e| e.route_id.clone()).collect()
+                        let here = crate::components::on_open_drawing;
+                        l.entries.iter().map(|e| (e.route_id.clone(), here(e))).collect()
                     })
                     .unwrap_or_default();
                 let last = kept_route(ids);
@@ -1542,7 +1558,7 @@ pub fn App() -> impl IntoView {
             }
             (None, Some(st), _) => {
                 let loaded = loaded_from_snapshot(st.snapshot.clone());
-                let ids: Vec<String> = st.traced.iter().map(|t| t.route_id.clone()).collect();
+                let ids: Vec<(String, bool)> = st.traced.iter().map(|t| (t.route_id.clone(), true)).collect();
                 let last = kept_route(ids);
                 let badges = loaded
                     .as_ref()

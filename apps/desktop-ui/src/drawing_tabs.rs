@@ -1,43 +1,12 @@
 //! The project's drawings as tabs over the viewer (ADR-0011): open another
 //! one, add one, remove an empty one. The core owns the list; a cable stays on
-//! its drawing and has no length while that drawing is closed.
+//! its drawing and keeps its length while that drawing is closed.
 
-use crate::components::{DrawingRef, RouteEntry};
 use crate::i18n::tr;
 use crate::icons;
 use crate::project_ui::ProjectCtl;
-use cablepath_app_dto::{DrawingDto, UnrestoredRouteDto, WorkspaceStateDto};
+use cablepath_app_dto::DrawingDto;
 use leptos::prelude::*;
-
-/// A cable of a drawing of the project that is not the open one. It is kept as
-/// it is, unlike a cable that failed to trace again on its own drawing.
-pub fn is_parked(u: &UnrestoredRouteDto, drawings: &[DrawingDto]) -> bool {
-    u.drawing_source_id
-        .as_ref()
-        .is_some_and(|id| drawings.iter().any(|d| !d.active && d.source_id == *id))
-}
-
-/// Names each cable's drawing once the project has several of them.
-pub fn name_drawings(entries: &mut [RouteEntry], st: &WorkspaceStateDto) {
-    if st.drawings.len() < 2 {
-        return;
-    }
-    for e in entries {
-        let owner = if e.traced {
-            st.drawings.iter().find(|d| d.active)
-        } else {
-            st.unrestored
-                .iter()
-                .find(|u| u.route_id == e.route_id)
-                .and_then(|u| u.drawing_source_id.as_ref())
-                .and_then(|id| st.drawings.iter().find(|d| d.source_id == *id))
-        };
-        e.drawing = owner.map(|d| DrawingRef {
-            name: d.name.clone(),
-            open: d.active,
-        });
-    }
-}
 
 /// Tab strip of the viewer. Nothing without a drawing: the empty viewer has
 /// its own button.

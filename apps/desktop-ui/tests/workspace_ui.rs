@@ -399,6 +399,7 @@ fn unrestored_cables_and_opening_warnings_are_always_listed() {
         cable_type: None,
         reason: "point introuvable sur le plan".into(),
         drawing_source_id: None,
+        unmeasured: false,
     }]);
     let html = view! { <WorkspaceNotices ctl=ctl /> }.to_html();
     assert!(html.contains("salle.dxf"));

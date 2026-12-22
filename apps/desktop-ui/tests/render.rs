@@ -306,6 +306,7 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -446,6 +447,7 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 notes: String::new(),
                 traced: true,
                 sheet_length: None,
+                drawing: None,
             })
             .collect(),
         results: result_ids

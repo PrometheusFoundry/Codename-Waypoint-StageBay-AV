@@ -231,6 +231,7 @@ impl ProjectSource for SyntheticProject {
                 notes: String::new(),
                 traced: true,
                 sheet_length: None,
+                drawing: None,
             })
             .collect()
     }
@@ -414,6 +415,7 @@ impl ProjectSource for StoreProject {
                 notes: String::new(),
                 traced: true,
                 sheet_length: None,
+                drawing: None,
             })
             .collect()
     }

@@ -266,6 +266,18 @@ fn with_ws<T>(
     f(w)
 }
 
+/// [`with_ws`] for the exports of the cable list: the cables of every drawing
+/// are measured first, large files included.
+fn with_all_measured<T>(
+    ws: &State<'_, Workspace>,
+    f: impl FnOnce(&ProjectWorkspace) -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    with_ws(ws, |w| {
+        w.measure_all();
+        f(w)
+    })
+}
+
 #[tauri::command]
 fn ws_create(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     let mut w = ProjectWorkspace::create(Path::new(path.trim()))?;
@@ -275,7 +287,8 @@ fn ws_create(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto
     Ok(state)
 }
 
-#[tauri::command]
+// `async`: every drawing with cables is read (see `ws_import_drawing`).
+#[tauri::command(async)]
 fn ws_open(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
     let mut w = ProjectWorkspace::open(Path::new(path.trim()))?;
     w.set_export_lang(export_lang_now());
@@ -306,7 +319,7 @@ fn ws_import_drawing(
 }
 
 /// Add a drawing to the project and open it (ADR-0011). The routes traced on
-/// the drawing that was open stay on it, unresolved until it is reopened.
+/// the drawing that was open stay on it and keep their lengths.
 #[tauri::command(async)]
 fn ws_add_drawing(
     path: String,
@@ -323,6 +336,13 @@ fn ws_activate_drawing(
     ws: State<'_, Workspace>,
 ) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.activate_drawing(&source_id))
+}
+
+/// Read the closed drawings that opening the project left out (large files),
+/// so their cables are measured.
+#[tauri::command(async)]
+fn ws_measure_drawings(ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.measure_drawings())
 }
 
 /// Remove a closed drawing that owns no route or shared run.
@@ -1003,35 +1023,35 @@ fn utc_now() -> Result<String, AppError> {
     ))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn ws_export(
     format: ExportFormatDto,
     ws: State<'_, Workspace>,
 ) -> Result<ExportResultDto, AppError> {
     let at = utc_now()?;
-    with_ws(&ws, |w| w.export(format, &at))
+    with_all_measured(&ws, |w| w.export(format, &at))
 }
 
 /// Export only the selected cables of the takeoff.
-#[tauri::command]
+#[tauri::command(async)]
 fn ws_export_selection(
     format: ExportFormatDto,
     route_ids: Vec<String>,
     ws: State<'_, Workspace>,
 ) -> Result<ExportResultDto, AppError> {
     let at = utc_now()?;
-    with_ws(&ws, |w| w.export_selection(format, &at, &route_ids))
+    with_all_measured(&ws, |w| w.export_selection(format, &at, &route_ids))
 }
 
 /// Export the pull list ("liste de sortie") as CSV.
-#[tauri::command]
+#[tauri::command(async)]
 fn ws_export_pull_list(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
     let at = utc_now()?;
-    with_ws(&ws, |w| w.export_pull_list(&at))
+    with_all_measured(&ws, |w| w.export_pull_list(&at))
 }
 
 /// Write cable labels as a PDF on an Avery sheet (`route_ids` empty = all cables).
-#[tauri::command]
+#[tauri::command(async)]
 fn ws_export_labels(
     route_ids: Vec<String>,
     sheet_id: String,
@@ -1040,7 +1060,7 @@ fn ws_export_labels(
     ws: State<'_, Workspace>,
 ) -> Result<ExportResultDto, AppError> {
     let at = utc_now()?;
-    with_ws(&ws, |w| {
+    with_all_measured(&ws, |w| {
         w.export_labels(&at, &route_ids, &sheet_id, copies, start_slot)
     })
 }
@@ -1317,6 +1337,7 @@ pub fn run() {
             ws_import_drawing,
             ws_add_drawing,
             ws_activate_drawing,
+            ws_measure_drawings,
             ws_remove_drawing,
             ws_trace,
             ws_edit_route,

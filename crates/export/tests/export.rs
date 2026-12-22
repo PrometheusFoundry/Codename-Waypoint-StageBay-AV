@@ -42,6 +42,7 @@ fn route(id: &str) -> RouteSummary {
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
     }
 }
 
