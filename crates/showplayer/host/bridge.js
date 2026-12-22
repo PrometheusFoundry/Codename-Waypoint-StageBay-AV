@@ -149,7 +149,7 @@
   };
 
   // A page never learns where a dropped file is on disk, and Flashback asks for the path at once. So the drop is held
-  // back, StageBay's window looks the paths up (flashback-slot.js), and then the same drop is given to Flashback.
+  // back, StageBay's window looks the paths up (player/win.rs), and then the same drop is given to Flashback.
   const dropped = new Map(), fileKey = (f) => [f.name, f.size, f.lastModified].join('|');
   function holdDrops(w) {
     w.addEventListener('drop', async (e) => {
@@ -179,7 +179,22 @@
     if (e.source !== window.top || !e.data || !e.data.stagebayPort || !e.ports[0]) return;
     window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: e.data.stagebayPort }, ports: [e.ports[0]], source: window }));
   });
-  window.addEventListener('load', () => window.top.postMessage({ stagebayLoaded: role }, '*'));
+  window.addEventListener('load', () => { if (role === 'ui' && window.app) keepFile(); window.top.postMessage({ stagebayLoaded: role }, '*'); });
+  // An operator screen that comes back after a crash gets its show from the playback page, but not the name of its
+  // file: it then asked for a new one at the next save. The host keeps that name.
+  function keepFile() {
+    const before = call('show:file-was').catch(() => null);
+    let file = app.file, back = false;
+    Object.defineProperty(app, 'file', {
+      get: () => file,
+      set(f) {
+        file = f;
+        if (!app.adopted || back) return tell('show:file-is', f);
+        back = true;
+        before.then((was) => { if (was && !file) { app.file = was; app.updateTitle(); } });
+      },
+    });
+  }
 
   // The output preview asks for a window capture, which would open the browser's own chooser. Here the host takes the
   // picture of that output, and the page gets it as the same kind of stream.

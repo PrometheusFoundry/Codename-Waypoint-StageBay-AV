@@ -142,6 +142,9 @@ pub struct Host {
     safety: safety::Safety,
     /// The operator page is up, and a show to open once it is.
     asked: Mutex<(bool, Option<String>)>,
+    /// The file of the show on the operator screen, for the screen that comes
+    /// after a crash.
+    show_file: Mutex<Option<String>>,
     /// Sound devices, as the playback page sees them.
     devices: Mutex<Value>,
 }
@@ -280,6 +283,7 @@ impl Host {
             closing: Mutex::default(),
             safety: Default::default(),
             asked: Mutex::default(),
+            show_file: Mutex::default(),
             devices: Mutex::default(),
         });
         Self::keep_looking(&host);
@@ -1254,6 +1258,13 @@ impl Host {
                     .map(|p| p.to_string_lossy().into_owned())
                     .into()
             }
+            "show:file-is" => {
+                *lock(&self.show_file) = a.as_str().map(Into::into);
+                Value::Null
+            }
+            // Taken, not read: a screen that starts empty must not leave the
+            // name of an earlier show behind.
+            "show:file-was" => json!(lock(&self.show_file).take()),
             "drop:paths" => self.wait_for_drop(str_of(&a)),
             // The preview: a picture now means there will be more.
             "output:source-id" => match self.platform.picture(str_of(&a), 16) {

@@ -427,20 +427,44 @@ fn a_silent_playback_page_is_reported_and_restarted_only_if_asked() {
 
 #[test]
 fn the_preview_gets_a_small_picture() {
-    let (h, _, _) = host("picture");
+    let (h, f, _) = host("picture");
     assert_eq!(
         call(&h, "output:source-id", json!(["out:main"])),
         "out:main"
     );
     assert_eq!(call(&h, "output:source-id", json!(["out:x"])), Value::Null);
-    let r = h.handle(&Request {
-        method: "GET",
-        path: "/__picture",
-        query: "w=out%3Amain",
-        range: None,
-        body: b"",
-    });
-    assert_eq!(r.body, [2, 0, 0, 0, 1, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7]);
+    let picture = || {
+        h.handle(&Request {
+            method: "GET",
+            path: "/__picture",
+            query: "w=out%3Amain",
+            range: None,
+            body: b"",
+        })
+        .body
+    };
+    let shown = [2, 0, 0, 0, 1, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7];
+    assert_eq!(picture(), shown);
+    lock(&f.0).outputs = vec![("out:main".into(), display("B", false))];
+    h.blackout_key();
+    assert_eq!(
+        picture()[8..],
+        [0, 0, 0, 7, 0, 0, 0, 7],
+        "black, as outside"
+    );
+    h.blackout_key();
+    assert_eq!(picture(), shown);
+}
+
+#[test]
+fn the_name_of_the_show_file_outlives_one_operator_screen() {
+    let (h, _, _) = host("showfile");
+    call(&h, "show:file-is", json!(["C:\\a.stagebay-media"]));
+    assert_eq!(call(&h, "show:file-was", json!([])), "C:\\a.stagebay-media");
+    assert_eq!(call(&h, "show:file-was", json!([])), Value::Null, "once");
+    call(&h, "show:file-is", json!(["b"]));
+    call(&h, "show:file-is", json!([null]));
+    assert_eq!(call(&h, "show:file-was", json!([])), Value::Null);
 }
 
 /// The pretend helper that `cargo test` builds beside this test.
