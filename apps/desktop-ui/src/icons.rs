@@ -243,3 +243,49 @@ pub fn plus() -> impl IntoView {
 pub fn minus() -> impl IntoView {
     icon(&["M5 12h14"])
 }
+
+pub fn panel_bottom() -> impl IntoView {
+    icon(&[
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z",
+        "M3 14h18",
+    ])
+}
+
+pub fn panel_right() -> impl IntoView {
+    icon(&[
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z",
+        "M15 3v18",
+    ])
+}
+
+pub fn gear() -> impl IntoView {
+    icon(&[
+        "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
+        "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1",
+    ])
+}
+
+/// A media server: stacked frames with a play mark.
+pub fn play_stack() -> impl IntoView {
+    icon(&["M3 7h18v12H3Z", "M6 4h12", "m10.5 10.5 4 2.5-4 2.5Z"])
+}
+
+/// A network: one node feeding two.
+pub fn network() -> impl IntoView {
+    icon(&[
+        "M9 3h6v5H9Z",
+        "M3 16h6v5H3Z",
+        "M15 16h6v5h-6Z",
+        "M12 8v4M6 16v-4h12v4",
+    ])
+}
+
+/// An LED wall: a tiled screen.
+pub fn led_wall() -> impl IntoView {
+    icon(&["M3 5h18v14H3Z", "M9 5v14M15 5v14M3 12h18"])
+}
+
+/// A signal diagram: boxes joined by a line.
+pub fn diagram() -> impl IntoView {
+    icon(&["M3 5h7v5H3Z", "M14 14h7v5h-7Z", "M10 7.5h7.5V14"])
+}

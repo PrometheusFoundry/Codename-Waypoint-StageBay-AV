@@ -9,7 +9,9 @@ use leptos::prelude::*;
 /// Which table the bottom panel shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BottomTab {
+    /// Cables as clips against a length ruler (see `tracks_ui`).
     #[default]
+    Tracks,
     Schedule,
     PullSheets,
     Groups,
@@ -17,7 +19,8 @@ pub enum BottomTab {
 }
 
 impl BottomTab {
-    pub const ALL: [BottomTab; 4] = [
+    pub const ALL: [BottomTab; 5] = [
+        BottomTab::Tracks,
         BottomTab::Schedule,
         BottomTab::PullSheets,
         BottomTab::Groups,
@@ -26,6 +29,7 @@ impl BottomTab {
 
     pub fn label(self) -> &'static str {
         match self {
+            BottomTab::Tracks => tr("Pistes"),
             BottomTab::Schedule => tr("Takeoff c\u{e2}bles"),
             BottomTab::PullSheets => tr("Feuilles de tirage"),
             BottomTab::Groups => tr("Groupes de c\u{e2}bles"),
@@ -35,6 +39,7 @@ impl BottomTab {
 
     pub fn code(self) -> &'static str {
         match self {
+            BottomTab::Tracks => "tracks",
             BottomTab::Schedule => "schedule",
             BottomTab::PullSheets => "pullsheets",
             BottomTab::Groups => "groups",
@@ -48,7 +53,7 @@ pub const NO_TYPE: &str = "Sans type";
 
 /// Display name of a group: the "no type" bucket is translated, a cable type
 /// is shown as typed.
-fn group_label(name: &str) -> String {
+pub(crate) fn group_label(name: &str) -> String {
     if name == NO_TYPE {
         tr(NO_TYPE).to_string()
     } else {

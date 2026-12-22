@@ -133,78 +133,140 @@ pub fn space_label(s: Space) -> &'static str {
 fn space_icon(s: Space) -> AnyView {
     match s {
         Space::Project => icons::folder().into_any(),
-        Space::SystemDesign => icons::route().into_any(),
-        Space::CablePath => icons::map().into_any(),
-        Space::VideoLed => icons::layers().into_any(),
-        Space::MediaServer => icons::panel_left().into_any(),
+        Space::SystemDesign => icons::diagram().into_any(),
+        Space::CablePath => icons::route().into_any(),
+        Space::VideoLed => icons::led_wall().into_any(),
+        Space::MediaServer => icons::play_stack().into_any(),
         Space::Audio => icons::sliders().into_any(),
         Space::ShowControl => icons::clock().into_any(),
-        Space::Network => icons::cable().into_any(),
+        Space::Network => icons::network().into_any(),
         Space::Documentation => icons::report().into_any(),
         Space::Deliver => icons::download().into_any(),
     }
 }
 
-/// Top bar: what is true now, never the design's target state. The save chip
-/// is honest: traced routes live in memory only today.
+/// A toolbar button that shows or hides one docked panel.
+fn panel_toggle(
+    shown: Signal<bool>,
+    testid: &'static str,
+    label: &'static str,
+    title: Signal<String>,
+    icon: AnyView,
+    on_click: impl Fn() + 'static,
+) -> impl IntoView {
+    view! {
+        <button type="button" class="panel-toggle" data-testid=testid title=title
+            aria-expanded=move || shown.get().to_string()
+            on:click=move |_| on_click()>
+            {icon}<span class="pt-label">{label}</span>
+        </button>
+    }
+}
+
+/// Toolbar under the menus, after a video editor's: panel buttons and the
+/// pages of the workspace left, the project in the middle, states and the
+/// inspector button right. It says what is true now, never the design's
+/// target state: the save text is honest about routes kept in memory only.
+#[allow(clippy::too_many_arguments)]
 fn top_bar(
+    ws: Workspace,
     project: String,
     drawing: Option<String>,
     synthetic: bool,
-    engine: Option<String>,
     section: RwSignal<Section>,
     saved: bool,
     issues: Option<Signal<Vec<cablepath_app_dto::ValidationIssueDto>>>,
 ) -> impl IntoView {
     let drawing_title = drawing.clone();
     let drawing_class = if drawing.is_some() {
-        "name mono"
+        "name"
     } else {
         "name none"
     };
+    let on_plan = move || section.get() == Section::Drawings;
+    let explorer_shown = Signal::derive(move || !ws.sidebar_collapsed.get());
+    let explorer_title = Signal::derive(move || {
+        let what = if ws.sidebar_collapsed.get() {
+            tr("Afficher l'explorateur")
+        } else {
+            tr("Masquer l'explorateur")
+        };
+        match ws
+            .keymap
+            .with(|km| km.labels(crate::keymap::Action::ToggleSidebar))
+        {
+            k if k.is_empty() => what.to_string(),
+            k => format!("{what} ({k})"),
+        }
+    });
+    let dock_title = Signal::derive(move || {
+        if ws.drawer.get() {
+            tr("Masquer les pistes").to_string()
+        } else {
+            tr("Afficher les pistes").to_string()
+        }
+    });
+    let inspector_title = Signal::derive(move || {
+        if ws.context_open.get() {
+            tr("Masquer l'inspecteur").to_string()
+        } else {
+            tr("Afficher l'inspecteur").to_string()
+        }
+    });
     view! {
         <header class="topbar">
-            <span class="eyebrow">{tr("Projet")}</span>
-            <button type="button" class="proj-select" data-testid="project-select" title=project.clone()
-                aria-label=tr("Ouvrir la section Projets")
-                on:click=move |_| section.set(Section::Projects)>
-                <span class="name mono" data-testid="project-name">{crate::format::project_folder_name(&project).to_string()}</span>
-                {icons::chevron_down()}
-            </button>
-            <span class="crumb">
-                <span class="eyebrow">{tr("Dessin")}</span>
-                <span class=drawing_class data-testid="drawing-name" title=drawing_title>
-                    {drawing.unwrap_or_else(|| tr("Aucun dessin").into())}
+            <div class="tb-left">
+                {panel_toggle(explorer_shown, "sidebar-toggle", tr("Explorateur"), explorer_title,
+                    icons::panel_left().into_any(), move || ws.sidebar_collapsed.update(|c| *c = !*c))}
+                <span class="tb-slot" class:hidden=move || !on_plan()>
+                    {panel_toggle(ws.drawer.into(), "dock-toggle", tr("Pistes"), dock_title,
+                        icons::panel_bottom().into_any(), move || ws.drawer.update(|o| *o = !*o))}
                 </span>
-            </span>
-            <span class="spacer"></span>
-            {synthetic.then(|| view! {
-                <span class="chip warn synthetic" role="note" title=tr(SYNTHETIC_FULL) aria-label=tr(SYNTHETIC_FULL)>
-                    <span class="syn-long" aria-hidden="true">{tr(SYNTHETIC_FULL)}</span>
-                    <span class="syn-short" aria-hidden="true">{tr("SYNTHETIC \u{b7} EXEMPLE")}</span>
+                {sub_tabs(section)}
+            </div>
+            <div class="tb-title">
+                <button type="button" class="proj-select" data-testid="project-select" title=project.clone()
+                    aria-label=tr("Ouvrir la section Projets")
+                    on:click=move |_| section.set(Section::Projects)>
+                    <span class="name" data-testid="project-name">{crate::format::project_folder_name(&project).to_string()}</span>
+                    {icons::chevron_down()}
+                </button>
+                <span class="crumb">
+                    <span class=drawing_class data-testid="drawing-name" title=drawing_title>
+                        {drawing.unwrap_or_else(|| tr("Aucun dessin").into())}
+                    </span>
                 </span>
-            })}
-            {if saved {
-                view! { <span class="chip ok" data-testid="save-state" title=tr("Chaque modification est enregistr\u{e9}e dans le dossier du projet")>{tr("Enregistr\u{e9} dans le projet")}</span> }.into_any()
-            } else {
-                view! { <span class="chip warn" data-testid="save-state" title=tr("Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite")>{tr("Non enregistr\u{e9} \u{b7} en m\u{e9}moire")}</span> }.into_any()
-            }}
-            {issues.map(|v| {
-                let status = move || v.with(|l| crate::validation_ui::status_text(l));
-                view! {
-                    <button type="button" class=move || format!("chip v-status {}", status().1) data-testid="validation-status"
-                        title=move || { let (e, w, i) = v.with(|l| crate::validation_ui::counts(l)); format!("{} : {e} {}, {w} {}, {i} {}. {}", tr("Validation du projet"), tr("erreur(s)"), tr("avertissement(s)"), tr("info(s)"), tr("Ouvrir le panneau.")) }
-                        on:click=move |_| section.set(Section::Validation)>
-                        {move || status().0}
-                    </button>
-                }
-            })}
-            <span class="chip warn" title=tr("Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5")>{tr("Brouillon \u{b7} non fig\u{e9}")}</span>
-            <crate::menu_ui::IntegrationChips />
-            <button type="button" class="chip gear" data-testid="open-settings" aria-label=tr("R\u{e9}glages") title=tr("R\u{e9}glages")
-                aria-current=move || (section.get() == Section::Settings).then_some("page")
-                on:click=move |_| section.set(Section::Settings)>{icons::sliders()}</button>
-            <span class="muted mono" data-testid="engine-version">{engine.map(|v| format!("{} {v}", tr("Moteur")))}</span>
+                {if saved {
+                    view! { <span class="save-state ok" data-testid="save-state" title=tr("Chaque modification est enregistr\u{e9}e dans le dossier du projet")>{tr("Enregistr\u{e9} dans le projet")}</span> }.into_any()
+                } else {
+                    view! { <span class="save-state" data-testid="save-state" title=tr("Les c\u{e2}bles trac\u{e9}s restent en m\u{e9}moire : aucune sauvegarde n'est faite")>{tr("Non enregistr\u{e9} \u{b7} en m\u{e9}moire")}</span> }.into_any()
+                }}
+            </div>
+            <div class="tb-right">
+                {synthetic.then(|| view! {
+                    <span class="chip warn synthetic" role="note" title=tr(SYNTHETIC_FULL) aria-label=tr(SYNTHETIC_FULL)>
+                        <span class="syn-long" aria-hidden="true">{tr(SYNTHETIC_FULL)}</span>
+                        <span class="syn-short" aria-hidden="true">{tr("SYNTHETIC \u{b7} EXEMPLE")}</span>
+                    </span>
+                })}
+                {issues.map(|v| {
+                    let status = move || v.with(|l| crate::validation_ui::status_text(l));
+                    view! {
+                        <button type="button" class=move || format!("chip v-status {}", status().1) data-testid="validation-status"
+                            title=move || { let (e, w, i) = v.with(|l| crate::validation_ui::counts(l)); format!("{} : {e} {}, {w} {}, {i} {}. {}", tr("Validation du projet"), tr("erreur(s)"), tr("avertissement(s)"), tr("info(s)"), tr("Ouvrir le panneau.")) }
+                            on:click=move |_| section.set(Section::Validation)>
+                            {move || status().0}
+                        </button>
+                    }
+                })}
+                <span class="chip draft" title=tr("Les r\u{e9}visions fig\u{e9}es arrivent avec M1.5")>{tr("Brouillon \u{b7} non fig\u{e9}")}</span>
+                <button type="button" class="panel-toggle" data-testid="open-palette" title=tr("Palette de commandes (Ctrl+K)")
+                    aria-label=tr("Palette de commandes") on:click=move |_| ws.palette_open.set(true)>{icons::search()}</button>
+                <span class="tb-slot" class:hidden=move || !on_plan()>
+                    {panel_toggle(ws.context_open.into(), "context-toggle", tr("Inspecteur"), inspector_title,
+                        icons::panel_right().into_any(), move || ws.context_open.update(|o| *o = !*o))}
+                </span>
+            </div>
         </header>
     }
 }
@@ -218,7 +280,7 @@ const SYNTHETIC_FULL: &str =
 fn nav(_section: RwSignal<Section>) -> impl IntoView {
     view! {
         <nav class="sb-nav" aria-label=tr("Navigation")>
-            <button type="button" disabled=true data-tip=tr("Aide") data-testid="rail-help"
+            <button type="button" disabled=true data-testid="rail-help"
                 title=tr("Aide : \u{e0} venir")>
                 {icons::help()}<span class="nav-label">{tr("Aide")}</span>
             </button>
@@ -238,39 +300,28 @@ fn project_card(
         view! { <span class="chip concept" data-testid="pc-status">{tr("Aucun c\u{e2}ble")}</span> }
             .into_any()
     } else if resolved == total {
-        view! { <span class="chip ok" data-testid="pc-status">{format!("{resolved}/{total} {}", tr("r\u{e9}solus"))}</span> }
+        view! { <span class="chip ok" data-testid="pc-status">{tr("r\u{e9}solus")}</span> }
             .into_any()
     } else {
         view! { <span class="chip warn" data-testid="pc-status">{format!("{} {}", total - resolved, tr("non r\u{e9}solu(s)"))}</span> }
             .into_any()
     };
-    let pct = if total == 0 {
-        0.0
-    } else {
-        100.0 * resolved as f64 / total as f64
-    };
     let project_title = project.clone();
     view! {
         <section class="proj-card" aria-label=tr("Aper\u{e7}u du projet") data-testid="project-card">
-            <h2 class="eyebrow">{tr("Aper\u{e7}u du projet")}</h2>
             <div class="pc-thumb">
                 {thumb.unwrap_or_else(|| view! { <span class="pc-empty" title=tr("Aucun plan ouvert")>{icons::map()}</span> }.into_any())}
             </div>
             <p class="pc-name mono" title=project_title data-testid="pc-project">{project}</p>
             {drawing.map(|d| { let t = d.clone(); view! { <p class="pc-draw mono muted" data-testid="pc-drawing" title=t>{d}</p> } })}
-            <div class="pc-row"><span class="muted">{tr("Statut")}</span>{status}</div>
-            <div class="progress" role="progressbar" aria-label=tr("C\u{e2}bles r\u{e9}solus")
-                aria-valuemin="0" aria-valuemax=total.to_string() aria-valuenow=resolved.to_string()>
-                <div class="bar" style:width=format!("{pct:.0}%")></div>
-            </div>
-            <p class="small"><span class="mono" data-testid="pc-progress">{format!("{resolved}/{total}")}</span>{format!(" {}", tr("c\u{e2}bles r\u{e9}solus"))}</p>
-            <p class="muted small">{tr("Derni\u{e8}re sauvegarde : aucune")}</p>
+            <div class="pc-row" title=tr("Derni\u{e8}re sauvegarde : aucune")><span class="mono muted" data-testid="pc-progress">{format!("{resolved}/{total}")}</span>{status}</div>
         </section>
     }
 }
 
-/// Left sidebar: brand, navigation, project card and quick actions. It folds
-/// to the 52 px icon rail; the state lives in `Workspace`.
+/// Explorer (left panel): drawings and cables first, then the project state,
+/// quick actions and integrations. The toolbar button hides it entirely; the
+/// state lives in `Workspace`.
 #[allow(clippy::too_many_arguments)]
 fn sidebar(
     ws: Workspace,
@@ -287,14 +338,14 @@ fn sidebar(
     let collapsed = ws.sidebar_collapsed;
     let import = match on_import {
         Some(cb) => view! {
-            <button type="button" class="qa" data-testid="qa-import" data-tip=tr("Importer un DXF")
+            <button type="button" class="qa" data-testid="qa-import"
                 title=tr("Importer un DXF") on:click=move |_| cb.run(())>
                 {icons::upload()}<span class="nav-label">{tr("Importer un DXF")}</span>
             </button>
         }
         .into_any(),
         None => view! {
-            <button type="button" class="qa" data-testid="qa-import" data-tip=tr("Importer un DXF") disabled=true
+            <button type="button" class="qa" data-testid="qa-import" disabled=true
                 title=tr("Importer un DXF : pas de source de plans dans cette version")>
                 {icons::upload()}<span class="nav-label">{tr("Importer un DXF")}</span>
             </button>
@@ -306,50 +357,42 @@ fn sidebar(
             <Show when=move || !collapsed.get()>
                 <crate::pane_resize::PaneResize width=ws.sidebar_width edge=crate::pane_resize::Edge::Right
                     min=crate::pane_resize::SIDEBAR_MIN max=crate::pane_resize::SIDEBAR_MAX default=crate::pane_resize::SIDEBAR_DEFAULT
-                    other=Signal::derive(move || ws.context_width.get())
+                    other=Signal::derive(move || if ws.context_open.get() { ws.context_width.get() } else { 0.0 })
                     label=tr("Redimensionner le menu lat\u{e9}ral") testid="sidebar-resize" />
             </Show>
-            <div class="sb-brand">
-                <span class="logo" aria-hidden="true">{icons::brand()}</span>
-                <div class="sb-title"><h1>{tr("StageBay")}</h1><span class="muted small">{tr("CablePath")}</span></div>
-                <button type="button" class="sb-toggle" data-testid="sidebar-toggle" aria-keyshortcuts="["
-                    aria-expanded=move || (!collapsed.get()).to_string()
-                    aria-label=move || if collapsed.get() { tr("D\u{e9}velopper le menu") } else { tr("R\u{e9}duire le menu") }
-                    title=tr("Menu ([)")
-                    on:click=move |_| collapsed.update(|c| *c = !*c)>
-                    {move || if collapsed.get() { icons::chevron_right().into_any() } else { icons::chevron_left().into_any() }}
-                </button>
-            </div>
+            <div class="pane-head"><h2>{tr("Explorateur")}</h2></div>
             <div class="sb-body">
-                {nav(section)}
-                {objects}
                 {project_card(project, drawing, resolved, total, thumb)}
+                {objects}
+                <details class="tree-node integ">
+                    <summary><span class="obj-name">{tr("Int\u{e9}grations")}</span></summary>
+                    <crate::menu_ui::IntegrationChips />
+                </details>
+                {nav(section)}
+            </div>
                 <section class="quick" aria-label=tr("Actions rapides")>
-                    <h2 class="eyebrow">{tr("Actions rapides")}</h2>
                     <div class="qa-grid">
-                        <button type="button" class="qa" data-testid="qa-palette" data-tip=tr("Commandes (Ctrl+K)")
+                        <button type="button" class="qa" data-testid="qa-palette"
                             title=tr("Palette de commandes (Ctrl+K)") aria-keyshortcuts="Control+K"
                             on:click=move |_| ws.palette_open.set(true)>
-                            {icons::search()}<span class="nav-label">{tr("Commandes")}</span><kbd class="pal-key nav-label">{tr("Ctrl+K")}</kbd>
+                            {icons::search()}<span class="nav-label">{tr("Commandes")}</span>
                         </button>
                         {import}
-                        <button type="button" class="qa" disabled=true data-tip=tr("Nouveau projet") data-testid="qa-new"
+                        <button type="button" class="qa" disabled=true data-testid="qa-new"
                             title=tr("Nouveau projet : concept, magasin de projets \u{e0} venir")>
                             {icons::file_plus()}<span class="nav-label">{tr("Nouveau projet")}</span>
                         </button>
-                        <button type="button" class="qa" disabled=on_report.is_none() data-tip=tr("Exporter le rapport") data-testid="qa-report"
+                        <button type="button" class="qa" disabled=on_report.is_none() data-testid="qa-report"
                             title=if on_report.is_some() { tr("Exporter le rapport : CSV, Excel ou PDF") } else { tr("Exporter le rapport : \u{e0} venir (M3)") }
                             on:click=move |_| if let Some(cb) = on_report { cb.run(()) }>
                             {icons::download()}<span class="nav-label">{tr("Exporter le rapport")}</span>
                         </button>
                     </div>
                 </section>
-            </div>
         </aside>
     }
 }
 
-/// Bottom status bar: cursor, units, zoom and the core's cable counts.
 /// Bottom workspace bar (after a video editor's page bar): one button per
 /// workspace, icon over label. Same `tab-*` test ids as the former top tabs.
 fn workspace_bar(section: RwSignal<Section>) -> impl IntoView {
@@ -404,32 +447,107 @@ fn sub_tabs(section: RwSignal<Section>) -> impl IntoView {
     }
 }
 
-fn status_bar(
-    ws: Workspace,
-    units: Signal<UnitMode>,
-    drawing_open: bool,
+/// Bottom bar, after a video editor's page bar: the application and its
+/// engine left, the ten workspaces in the middle, the core's cable counts,
+/// the offline state and Settings right.
+fn page_bar(
+    section: RwSignal<Section>,
+    engine: Option<String>,
     resolved: usize,
     total: usize,
 ) -> impl IntoView {
     view! {
-        <footer class="statusbar" aria-label=tr("Barre d'\u{e9}tat")>
-            <span data-testid="pill-coords" title=tr("Position du curseur sur le plan, en unit\u{e9}s du dessin")>
-                "X, Y : "
-                <span class="mono">{move || match ws.cursor.get() {
-                    Some([x, y]) if drawing_open => format!("{x:.1}, {y:.1}"),
-                    _ => "\u{2014}".to_string(),
-                }}</span>
-            </span>
-            <span data-testid="pill-units">{move || format!("{} : {}", tr("Unit\u{e9}s"), units.get().label())}</span>
-            <span data-testid="pill-zoom" title=tr("Zoom d'affichage du plan (100 % = dessin ajust\u{e9})")>
-                {tr("Zoom : ")}
-                <span class="mono">{move || if drawing_open { format!("{:.0} %", ws.zoom.get() * 100.0) } else { "\u{2014}".to_string() }}</span>
-            </span>
-            <span class="spacer"></span>
-            <span data-testid="status-cables">{format!("{} {resolved} {} / {total}", tr("C\u{e2}bles"), tr("r\u{e9}solus"))}</span>
-            {(total > resolved).then(|| view! { <span class="warn" data-testid="status-unresolved">{format!("{} {}", total - resolved, tr("non r\u{e9}solu(s)"))}</span> })}
-            <span class="ok" title=tr("Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application")><span class="dot ok" aria-hidden="true"></span>{tr("Hors-ligne")}</span>
+        <footer class="pagebar">
+            <div class="pb-brand">
+                <span class="logo" aria-hidden="true">{icons::brand()}</span>
+                <div class="sb-title"><h1>{tr("StageBay")}</h1>
+                    <span class="muted" data-testid="engine-version">{engine.map(|v| format!("{} {v}", tr("Moteur")))}</span></div>
+            </div>
+            {workspace_bar(section)}
+            <div class="pb-status" role="group" aria-label=tr("Barre d'\u{e9}tat")>
+                <span class="pb-counts">
+                    <span data-testid="status-cables">{format!("{} {resolved} {} / {total}", tr("C\u{e2}bles"), tr("r\u{e9}solus"))}</span>
+                    {(total > resolved).then(|| view! { <span class="warn" data-testid="status-unresolved">{format!("{} {}", total - resolved, tr("non r\u{e9}solu(s)"))}</span> })}
+                </span>
+                <span class="offline" title=tr("Aucune permission r\u{e9}seau ; CSP limit\u{e9}e \u{e0} l'application")><span class="dot ok" aria-hidden="true"></span>{tr("Hors-ligne")}</span>
+                <button type="button" class="gear" data-testid="open-settings" aria-label=tr("R\u{e9}glages") title=tr("R\u{e9}glages")
+                    aria-current=move || (section.get() == Section::Settings).then_some("page")
+                    on:click=move |_| section.set(Section::Settings)>{icons::gear()}</button>
+            </div>
         </footer>
+    }
+}
+
+/// Title strip of the viewer: zoom, cursor and units left, the drawing in the
+/// middle, and the length readout right, where an editor shows the timecode:
+/// the selected cable, or the project total when nothing is selected. Core
+/// values only.
+fn viewer_head(
+    ws: Workspace,
+    drawing: String,
+    drawing_open: bool,
+    selected: Signal<Option<String>>,
+    all: StoredValue<Vec<RouteEntry>>,
+    summary: Option<TakeoffSummaryDto>,
+) -> impl IntoView {
+    let units = ws.units;
+    let readout = move || {
+        let entry = selected
+            .get()
+            .and_then(|id| all.with_value(|v| v.iter().find(|e| e.route_id == id).cloned()));
+        let (what, value) = match entry {
+            Some(e) => {
+                let um = e
+                    .result
+                    .required_length_um
+                    .filter(|_| shows_resolved(&e.result));
+                (
+                    e.route_id,
+                    um.map(|v| crate::format::format_length(v, units.get())),
+                )
+            }
+            None => {
+                let s = summary.as_ref()?;
+                if s.resolved_count == 0 {
+                    return None;
+                }
+                let text = match s.total_required_resolved_um {
+                    Some(v) => crate::format::format_length(v, units.get()),
+                    None => tr("D\u{c9}PASSEMENT 2^53 \u{b5}m").to_string(),
+                };
+                (tr("Total r\u{e9}solu").to_string(), Some(text))
+            }
+        };
+        Some(match value {
+            Some(v) => view! { <span class="ro-what">{what}</span><span class="ro-value">{v}</span> }.into_any(),
+            None => view! { <span class="ro-what">{what}</span><span class="ro-value unresolved">{unresolved()}</span> }.into_any(),
+        })
+    };
+    let zoom_text = move || {
+        if drawing_open {
+            format!("{:.0} %", ws.zoom.get() * 100.0)
+        } else {
+            "\u{2014}".to_string()
+        }
+    };
+    view! {
+        <div class="viewer-head" data-testid="plan-pane-head">
+            <div class="vh-left">
+                <span data-testid="pill-zoom" aria-label=move || format!("{}{}", tr("Zoom : "), zoom_text()) title=tr("Zoom d'affichage du plan (100 % = dessin ajust\u{e9})")>
+                    {zoom_text}
+                </span>
+                <span data-testid="pill-units">{move || format!("{} : {}", tr("Unit\u{e9}s"), units.get().label())}</span>
+                <span class="vh-coords" data-testid="pill-coords" title=tr("Position du curseur sur le plan, en unit\u{e9}s du dessin")>
+                    "X, Y : "
+                    {move || match ws.cursor.get() {
+                        Some([x, y]) if drawing_open => format!("{x:.1}, {y:.1}"),
+                        _ => "\u{2014}".to_string(),
+                    }}
+                </span>
+            </div>
+            <h2 class="vh-name" title=drawing.clone()>{drawing.clone()}</h2>
+            <div class="readout" data-testid="viewer-readout" role="status">{readout}</div>
+        </div>
     }
 }
 
@@ -451,7 +569,7 @@ fn ribbon_view_group(ws: Workspace, view_open: RwSignal<bool>, blocking: usize) 
                 on:click=move |_| view_open.update(|o| *o = !*o)>
                 {tr("Vue")}{icons::chevron_down()}
             </button>
-            <div class="popover vue-pop" data-testid="vue-popover" role="group" aria-label=tr("Options d'affichage")
+            <div class="popover up vue-pop" data-testid="vue-popover" role="group" aria-label=tr("Options d'affichage")
                 class:hidden=move || !view_open.get()>
                 <p class="eyebrow">{tr("Unit\u{e9}s d'affichage")}</p>
                 <UnitControl units=units />
@@ -784,14 +902,14 @@ pub fn AppView(
     let units_signal: Signal<UnitMode> = units.into();
     let at = move |s: Section| move || section.get() != s;
     let context = view! {
-        <aside class="context" aria-label=tr("D\u{e9}tails")>
+        <aside class="context" class:hidden=move || !ws.context_open.get() aria-label=tr("Inspecteur")>
             <crate::pane_resize::PaneResize width=ws.context_width edge=crate::pane_resize::Edge::Left
                 min=crate::pane_resize::CONTEXT_MIN max=crate::pane_resize::CONTEXT_MAX default=crate::pane_resize::CONTEXT_DEFAULT
-                other=Signal::derive(move || ws.sidebar_width.get())
+                other=Signal::derive(move || if ws.sidebar_collapsed.get() { 0.0 } else { ws.sidebar_width.get() })
                 label=tr("Redimensionner le panneau de d\u{e9}tails") testid="context-resize" />
             <div class="ctx-head">
                 <h2>{move || match ws.selection.get() {
-                    Selection::None => "Plan",
+                    Selection::None => tr("Inspecteur"),
                     Selection::Route(_) => tr("D\u{e9}tails du parcours"),
                     Selection::Object(_) => tr("D\u{e9}tails de l'objet"),
                 }}</h2>
@@ -825,6 +943,13 @@ pub fn AppView(
                     _ => ().into_any(),
                 }}
             </div>
+            <details class="ctx-export">
+                <summary>{icons::download()}<span>{tr("Exporter")}</span></summary>
+                {match project_ctl {
+                    Some(ctl) => view! { <ExportAside ctl=ctl /> }.into_any(),
+                    None => view! { <ExportOptions /> }.into_any(),
+                }}
+            </details>
         </aside>
     }.into_any();
     let ribbon = view! {
@@ -838,10 +963,7 @@ pub fn AppView(
     let centre_drawing = drawing.clone().unwrap_or_else(|| tr("Aucun dessin").into());
     let centre = view! {
         <div class="ws-centre">
-            <div class="pane-head" data-testid="plan-pane-head">
-                <h2>{tr("Vue du plan")}</h2>
-                <span class="mono muted">{centre_drawing}</span>
-            </div>
+            {viewer_head(ws, centre_drawing, drawing_open, selected, all, summary.clone())}
             <div class="plan">
                 {match plan {
                     Some(p) => p,
@@ -852,19 +974,14 @@ pub fn AppView(
     }.into_any();
     let workspace = view! {
         <div class="section ws-wrap" class:hidden=at(Section::Drawings)>
-            <div class="ws" class:tk-collapsed=move || !drawer.get()
-                style:--ctx-w=move || format!("{:.0}px", ws.context_width.get())>
-                {ribbon}
+            <div class="ws">
                 {centre}
                 {context}
+                {ribbon}
                 <TakeoffPanel summary=summary entries=table units=units_signal open=drawer height=ws.dock_height tab=ws.bottom_tab
                     on_select=select selected=selected filter=ws.filter search=search search_ref=search_ref
                     on_export=go_reports
                     issues=project_ctl.filter(|c| c.open.get_untracked()).map(|c| c.takeoff.issues) />
-                {match project_ctl {
-                    Some(ctl) => view! { <ExportAside ctl=ctl /> }.into_any(),
-                    None => view! { <ExportOptions /> }.into_any(),
-                }}
             </div>
         </div>
     }.into_any();
@@ -902,23 +1019,16 @@ pub fn AppView(
         .filter(|c| c.open.get_untracked())
         .map(|c| Signal::from(c.validation));
     let top = top_bar(
+        ws,
         bar_project,
         bar_drawing,
         synthetic,
-        engine,
         section,
         saved,
         issues,
     )
     .into_any();
-    let status = status_bar(
-        ws,
-        units_signal,
-        drawing_open,
-        resolved_total.0,
-        resolved_total.1,
-    )
-    .into_any();
+    let pages = page_bar(section, engine, resolved_total.0, resolved_total.1).into_any();
     let sections = move || {
         match section.get() {
         Section::Drawings => ().into_any(),
@@ -961,7 +1071,6 @@ pub fn AppView(
     let main = view! {
         <div class="main">
             {error.map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
-            {sub_tabs(section)}
             <div class="cmd-strip" class:hidden=move || !matches!(section.get(), Section::Drawings | Section::Projects)>{toolbar}</div>
             // The drawing workspace stays mounted (hidden) while another
             // section shows, so the canvas and its state are not rebuilt.
@@ -971,15 +1080,17 @@ pub fn AppView(
     }.into_any();
     view! {
         <div class="cc" class:sb-collapsed=move || ws.sidebar_collapsed.get()
-            class:live=move || section.get() == Section::Live
+            class:live-mode=move || section.get() == Section::Live
+            class:edit=move || section.get() == Section::Drawings
+            class:no-ctx=move || !ws.context_open.get()
             data-text=move || crate::typography::signal().get().code()
-            style:--sb-w=move || format!("{:.0}px", ws.sidebar_width.get())>
+            style:--sb-w=move || format!("{:.0}px", ws.sidebar_width.get())
+            style:--ctx-w=move || format!("{:.0}px", ws.context_width.get())>
             <crate::menu_ui::MenuBar ws=ws section=section />
             {side}
             {top}
             {main}
-            {workspace_bar(section)}
-            {status}
+            {pages}
             {palette}
         </div>
     }
@@ -987,6 +1098,6 @@ pub fn AppView(
 
 fn summary_donut(summary: Option<TakeoffSummaryDto>) -> Option<AnyView> {
     summary.map(|s| {
-        view! { <StatusDonut resolved=s.resolved_count unresolved=s.unresolved_route_ids.len() as u32 /> }.into_any()
+        view! { <StatusCounts resolved=s.resolved_count unresolved=s.unresolved_route_ids.len() as u32 /> }.into_any()
     })
 }

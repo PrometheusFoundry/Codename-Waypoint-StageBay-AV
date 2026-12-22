@@ -45,5 +45,7 @@ def trace(d,a,b):
     snap(d,a); snap(d,b)
     tid(d,"finish-trace").click(); time.sleep(1.2)
 def rows(d):
+    # The dock opens on the tracks; the rows are on its table tab.
+    for t in d.find_elements(By.CSS_SELECTOR,'[data-testid="bottom-tab-schedule"]'): t.click(); time.sleep(0.3)
     return [r.get_attribute("data-route-row") for r in d.find_elements(By.CSS_SELECTOR,"tr[data-route-row]") if r.is_displayed()]
 def log(*a): print(*a, flush=True)

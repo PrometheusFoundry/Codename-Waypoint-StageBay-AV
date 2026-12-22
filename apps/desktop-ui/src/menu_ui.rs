@@ -76,19 +76,25 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
                 item(tr("Replier le menu lat\u{e9}ral"), move || {
                     ws.sidebar_collapsed.update(|c| *c = !*c)
                 }),
+                item(tr("Afficher ou masquer les pistes"), move || {
+                    ws.drawer.update(|o| *o = !*o)
+                }),
+                item(tr("Afficher ou masquer l'inspecteur"), move || {
+                    ws.context_open.update(|o| *o = !*o)
+                }),
                 item(tr("Palette de commandes"), move || {
                     ws.palette_open.set(true)
                 }),
                 item(tr("Texte compact"), || typography::set(TextSize::Compact)),
                 item(tr("Texte standard"), || typography::set(TextSize::Standard)),
                 item(tr("Texte grand"), || typography::set(TextSize::Large)),
-                item(
-                    tr("R\u{e9}initialiser la largeur des panneaux"),
-                    move || {
-                        ws.sidebar_width.set(SIDEBAR_DEFAULT);
-                        ws.context_width.set(CONTEXT_DEFAULT);
-                    },
-                ),
+                item(tr("R\u{e9}initialiser les panneaux"), move || {
+                    ws.sidebar_width.set(SIDEBAR_DEFAULT);
+                    ws.context_width.set(CONTEXT_DEFAULT);
+                    ws.sidebar_collapsed.set(false);
+                    ws.context_open.set(true);
+                    ws.drawer.set(true);
+                }),
             ],
         ),
         (tr("Espace de travail"), workspaces),

@@ -51,7 +51,7 @@ pub fn project_objects(
                 .collect_view();
             view! {
                 <details class="tree-node" data-testid="obj-group">
-                    <summary><span class="obj-name">{g.name}</span><span class="mono obj-count">{n_cables}</span></summary>
+                    <summary><span class="obj-name">{crate::schedule_tabs::group_label(&g.name)}</span><span class="mono obj-count">{n_cables}</span></summary>
                     <ul class="obj-list">{rows}</ul>
                 </details>
             }

@@ -60,34 +60,15 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
     .into_any()
 }
 
-/// Canvas-style donut: resolved vs unresolved cable counts (a count ratio
-/// for drawing only; no length is involved).
+/// Resolved and unresolved cable counts, one line each.
 #[component]
-pub fn StatusDonut(resolved: u32, unresolved: u32) -> impl IntoView {
-    const R: f64 = 34.0;
-    let circ = 2.0 * std::f64::consts::PI * R;
-    let total = resolved + unresolved;
-    let arc = |n: u32| {
-        if total == 0 {
-            0.0
-        } else {
-            circ * f64::from(n) / f64::from(total)
-        }
-    };
-    let (ok, bad) = (arc(resolved), arc(unresolved));
+pub fn StatusCounts(resolved: u32, unresolved: u32) -> impl IntoView {
     view! {
-        <section class="pane-section donut-panel" aria-label=tr("Distribution des statuts")>
-            <div class="chart-container">
-                <svg class="donut-svg" viewBox="0 0 100 100" role="img" aria-label=format!("{resolved} {}, {unresolved} {}", tr("r\u{e9}solus"), tr("non r\u{e9}solus"))>
-                    <circle class="donut-circle track" cx="50" cy="50" r="34"></circle>
-                    <circle class="donut-circle ok" cx="50" cy="50" r="34" stroke-dasharray=format!("{ok:.1} {circ:.1}") stroke-dashoffset="0"></circle>
-                    <circle class="donut-circle bad" cx="50" cy="50" r="34" stroke-dasharray=format!("{bad:.1} {circ:.1}") stroke-dashoffset=format!("{:.1}", -ok)></circle>
-                </svg>
-                <ul class="legend">
+        <section class="pane-section" aria-label=tr("Distribution des statuts")>
+            <ul class="legend">
                     <li class="legend-item"><span><span class="legend-indicator ok"></span>{tr("R\u{e9}solus")}</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
                     <li class="legend-item"><span><span class="legend-indicator bad"></span>{tr("Non r\u{e9}solus")}</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
-                </ul>
-            </div>
+            </ul>
         </section>
     }
 }
@@ -225,7 +206,7 @@ pub fn sort_entries(entries: &mut [RouteEntry], key: SortKey, descending: bool) 
     });
 }
 
-fn haystack(e: &RouteEntry) -> String {
+pub(crate) fn haystack(e: &RouteEntry) -> String {
     format!(
         "{} {} {} {} {}",
         e.route_id,
@@ -1048,21 +1029,27 @@ pub fn TakeoffPanel(
                 on:keydown=on_key
             ></div>
             <header class="tk-head">
-                <h2>{icons::table()}{tr("Takeoff c\u{e2}bles")}</h2>
+                <h2 class:hidden=move || open.get()>{tr("C\u{e2}bles")}</h2>
+                <div class="tk-tabs" role="tablist" aria-label=tr("Tableaux du panneau") class:hidden=move || !open.get()>
+                    {crate::schedule_tabs::BottomTab::ALL.map(|t| view! {
+                        <button type="button" role="tab" data-testid=format!("bottom-tab-{}", t.code())
+                            aria-selected=move || if tab.get() == t { "true" } else { "false" }
+                            on:click=move |_| tab.set(t)>{t.label()}</button>
+                    }).collect_view()}
+                </div>
+                <span class="spacer"></span>
                 <label class="search">
                     {icons::search()}
-                    <input type="search" class="mono" node_ref=search_ref aria-label=tr("Rechercher un c\u{e2}ble")
+                    <input type="search" node_ref=search_ref aria-label=tr("Rechercher un c\u{e2}ble")
                         placeholder=tr("ID, De, \u{c0} ou libell\u{e9}")
                         prop:value=move || search.get()
                         on:input=move |ev| search.set(event_target_value(&ev)) />
                 </label>
                 <div class="seg-control" role="group" aria-label=tr("Filtre") data-testid="takeoff-filter">
-                    <span class="eyebrow">{icons::filter()}{tr("Filtre")}</span>
                     {filter_button(TakeoffFilter::All, tr("Tous"))}
                     {filter_button(TakeoffFilter::Resolved, tr("R\u{e9}solus"))}
                     {filter_button(TakeoffFilter::Unresolved, tr("Non r\u{e9}solus"))}
                 </div>
-                <span class="spacer"></span>
                 <button type="button" class="btn" disabled=on_export.is_none() data-testid="takeoff-export"
                     title=if on_export.is_some() { tr("Exporter : CSV, Excel ou PDF (section Rapports)") } else { tr("Exports : \u{e0} venir (M3)") }
                     on:click=move |_| if let Some(cb) = on_export { cb.run(()) }>{tr("Exporter")}{icons::chevron_down()}</button>
@@ -1073,19 +1060,15 @@ pub fn TakeoffPanel(
                     {move || if open.get() { icons::chevron_down().into_any() } else { icons::chevron_up().into_any() }}
                 </button>
             </header>
-            <div class="tk-tabs" role="tablist" aria-label=tr("Tableaux du panneau") class:hidden=move || !open.get()>
-                {crate::schedule_tabs::BottomTab::ALL.map(|t| view! {
-                    <button type="button" role="tab" data-testid=format!("bottom-tab-{}", t.code())
-                        aria-selected=move || if tab.get() == t { "true" } else { "false" }
-                        on:click=move |_| tab.set(t)>{t.label()}</button>
-                }).collect_view()}
-            </div>
             <div class="drawer-body" data-testid="takeoff-table">
                 <div class="drawer-clip">
-                    <div class="tk-scroll" style:max-height=move || format!("{:.0}px", height.get())>
+                    <div class="tk-scroll" class:tracks-on=move || tab.get() == crate::schedule_tabs::BottomTab::Tracks style:height=move || format!("{:.0}px", height.get())>
                         <div class="tk-other" class:hidden=move || tab.get() == crate::schedule_tabs::BottomTab::Schedule>
                             {move || match tab.get() {
                                 crate::schedule_tabs::BottomTab::Schedule => ().into_any(),
+                                crate::schedule_tabs::BottomTab::Tracks => view! { <crate::tracks_ui::TracksTab entries=extra.clone() units=units
+                                    selected=selected.unwrap_or_else(|| Signal::stored(None)) on_select=on_select
+                                    filter=Signal::from(filter) query=Signal::from(search) /> }.into_any(),
                                 crate::schedule_tabs::BottomTab::PullSheets => view! { <crate::schedule_tabs::PullSheetsTab entries=extra.clone() /> }.into_any(),
                                 crate::schedule_tabs::BottomTab::Groups => view! { <crate::schedule_tabs::GroupsTab entries=extra.clone() /> }.into_any(),
                                 crate::schedule_tabs::BottomTab::Statistics => view! { <crate::schedule_tabs::StatsTab entries=extra.clone() /> }.into_any(),
