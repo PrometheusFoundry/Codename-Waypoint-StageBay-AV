@@ -1052,7 +1052,6 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     assert!(led.contains("data-testid=\"section-videoled\""), "{led}");
     assert!(led.contains("data-testid=\"led-no-project\""), "{led}");
     for (section, id) in [
-        (Section::MediaServer, "section-mediaserver"),
         (Section::Network, "section-network"),
         (Section::Documentation, "section-documentation"),
     ] {
@@ -1061,6 +1060,13 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
         assert!(html.contains("Concept \u{b7} non construit"), "{id}");
         assert!(html.contains("\u{e0} venir"), "{id}");
     }
+    // Flashback itself shows here; a browser build has no player and says so.
+    let media = section_html(Section::MediaServer, None);
+    assert!(
+        media.contains("data-testid=\"section-mediaserver\""),
+        "{media}"
+    );
+    assert!(!media.contains("non construit"), "{media}");
     let sd = section_html(Section::SystemDesign, None);
     assert!(sd.contains("data-testid=\"sd-no-project\""), "{sd}");
 }
