@@ -125,6 +125,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let sel = RwSignal::new(0usize);
     let tab = RwSignal::new(Tab::Data);
     let label_tpl = RwSignal::new(0usize);
+    let size_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
     let nw_name = RwSignal::new(String::new());
     let nw_cols = RwSignal::new("8".to_string());
@@ -390,6 +391,16 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             };
             let (dp, pp) = (w.data.pattern.preset, w.power.pattern.preset);
             let (cx, cy, flown) = (w.canvas_x, w.canvas_y, w.flown);
+            let (wc, wr, ptype, xg, hex) = (w.cols, w.rows, w.panel_type, w.extra_grams_per_panel, w.color_hex.clone());
+            let ptype_opts = p
+                .panel_types
+                .iter()
+                .enumerate()
+                .map(|(i, s)| {
+                    let chosen = i == ptype;
+                    view! { <option value=i.to_string() selected=chosen>{format!("{} {}", s.mfr, s.name)}</option> }
+                })
+                .collect_view();
             let name = w.name.clone();
             view! {
                 <div class="pane-head"><h2>{tr("Inspecteur")}</h2></div>
@@ -397,6 +408,29 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <label class="concept-row"><span class="grow">{tr("Nom du mur")}</span>
                         <input class="field" data-testid="led-i-name" prop:value=name
                             on:change=move |e| { let v = event_target_value(&e); if !v.trim().is_empty() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.name = v.trim().to_string(); }); } } /></label>
+                    <div class="concept-row"><span class="grow">{tr("Taille (panneaux)")}</span>
+                        <input class="field" inputmode="numeric" data-testid="led-i-cols" aria-label=tr("Colonnes") prop:value=wc.to_string()
+                            on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() {
+                                let mut cleared = false;
+                                edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { let r = w.rows; cleared = w.resize(n, r); });
+                                size_note.set(cleared.then(|| tr("Les circuits dessin\u{e9}s \u{e0} la main ont \u{e9}t\u{e9} remis au sch\u{e9}ma choisi.").to_string()));
+                            } } />
+                        <input class="field" inputmode="numeric" data-testid="led-i-rows" aria-label=tr("Rang\u{e9}es") prop:value=wr.to_string()
+                            on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() {
+                                let mut cleared = false;
+                                edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { let c = w.cols; cleared = w.resize(c, n); });
+                                size_note.set(cleared.then(|| tr("Les circuits dessin\u{e9}s \u{e0} la main ont \u{e9}t\u{e9} remis au sch\u{e9}ma choisi.").to_string()));
+                            } } /></div>
+                    {move || size_note.get().map(|n| view! { <p class="muted small" data-testid="led-size-note">{n}</p> })}
+                    <label class="concept-row"><span class="grow">{tr("Type de panneau")}</span>
+                        <select class="field" data-testid="led-i-ptype"
+                            on:change=move |e| { if let Ok(i) = event_target_value(&e).parse::<usize>() { edit(ctl, parsed, |p| if i < p.panel_types.len() && let Some(w) = p.walls.get_mut(at) { w.panel_type = i; }); } }>{ptype_opts}</select></label>
+                    <label class="concept-row"><span class="grow">{tr("Quincaillerie (g par panneau)")}</span>
+                        <input class="field" inputmode="numeric" data-testid="led-i-xg" prop:value=xg.to_string()
+                            on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.extra_grams_per_panel = n; }); } } /></label>
+                    <label class="concept-row"><span class="grow">{tr("Couleur du mur (hex)")}</span>
+                        <input class="field mono" data-testid="led-i-color" maxlength="6" prop:value=hex
+                            on:change=move |e| { let v = event_target_value(&e).trim().trim_start_matches('#').to_string(); if v.len() == 6 && v.chars().all(|c| c.is_ascii_hexdigit()) { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.color_hex = v.to_uppercase(); }); } } /></label>
                     <label class="concept-row"><span class="grow">{tr("Processeur")}</span>
                         <select class="field" data-testid="led-i-proc"
                             on:change=move |e| { let v = event_target_value(&e).parse::<u32>().ok(); edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.processor = v; }); }>{proc_opts}</select></label>
