@@ -47,6 +47,22 @@ The ambition is straightforward:
 
 StageBay is not presented as a finished, production-certified suite. It is an actively developed platform, and the status of each capability is called out below.
 
+
+## See StageBay in motion
+
+The diagrams below are **animated product illustrations**, not screenshots or claims of finished UI. They show how the major engineering workflows fit together.
+
+<div align="center">
+  <img src="assets/animations/cable-path.svg" width="100%" alt="Animated illustration of a cable route traced from source through patch and rack to destination">
+  <p><strong>CABLE PATH</strong> · Drawings become measured routes and actionable cable requirements.</p>
+  <img src="assets/animations/signal-flow.svg" width="100%" alt="Animated signal-flow illustration connecting source, processing, distribution and destination">
+  <p><strong>SIGNAL FLOW</strong> · Model devices, signal types, connections and validation limits.</p>
+  <img src="assets/animations/video-led.svg" width="100%" alt="Animated LED wall planning illustration showing display geometry and data and power planning">
+  <p><strong>VIDEO &amp; LED</strong> · Organise wall geometry, processor context and infrastructure planning.</p>
+  <img src="assets/animations/showtime.svg" width="100%" alt="Animated run-of-show cue list and GO control illustration">
+  <p><strong>SHOWTIME</strong> · Prepare cue timing and a focused live-operating view.</p>
+</div>
+
 ## The StageBay workspace
 
 StageBay is organised around a project and a set of specialised workspaces. The intention is to let a technical team move from planning to verification without losing the project context.
@@ -116,6 +132,8 @@ The established route workflow is DXF-based. DWG support and the larger drawing 
 **Status:** DXF ingestion and synthetic-fixture route tracing are the established foundation. Broader CAD compatibility, block transformations, complex entities and real-world drawing acceptance remain active engineering work.
 
 ### 3. Cable Path and measured takeoff
+
+<img src="../assets/animations/cable-path.svg" width="100%" alt="Cable Path animated workflow">
 
 Cable Path is the central StageBay workflow. It turns physical routes into explicit cable requirements.
 
@@ -248,6 +266,8 @@ The model includes options such as:
 
 ### 9. Signal-flow design
 
+<img src="../assets/animations/signal-flow.svg" width="100%" alt="Signal Flow animated workflow">
+
 Signal Flow moves beyond the physical cable route and describes what is connected to what.
 
 The underlying model includes:
@@ -268,6 +288,8 @@ Potential future extensions include port-level connections, rack elevations, dev
 
 ### 10. Video and LED-wall planning
 
+<img src="../assets/animations/video-led.svg" width="100%" alt="Video and LED animated planning workflow">
+
 The LED-wall planning domain is intended to describe the physical and signal requirements of display systems.
 
 The current model and UI work cover areas such as:
@@ -286,6 +308,8 @@ The wider direction includes more complete wall geometry, mapping, processor con
 **Status:** meaningful planning foundations and an inspector workflow exist, but the complete LED design and drawing toolset is still in progress. Imported project compatibility must be validated against real files.
 
 ### 11. Run of show, cues and Live
+
+<img src="../assets/animations/showtime.svg" width="100%" alt="Run of Show and Live animated workflow">
 
 The timing and show-control foundations are intended to connect the production plan to the actual schedule.
 
