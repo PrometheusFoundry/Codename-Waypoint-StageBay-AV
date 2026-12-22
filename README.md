@@ -323,13 +323,13 @@ This is an engineering direction, not a claim that every module or platform has 
 - [Project archive decision](docs/decisions/ADR-0007-project-archive.md)
 - [Format support matrix](docs/format-support-matrix.md)
 - [Platform validation notes](docs/platforms.md)
-- [Third-party notices](docs/third-party/)
+- [Third-party notices](docs/third-party/pygdtf-NOTICE.md)
 
 ---
 
 ## Licensing
 
-A repository-wide project licence has not yet been added. Do not assume that the StageBay source is available for unrestricted reuse or redistribution. Third-party dependencies and imported reference formats retain their own licence terms; see the dependency manifests and [third-party notices](docs/third-party/).
+A repository-wide project licence has not yet been added. Do not assume that the StageBay source is available for unrestricted reuse or redistribution. Third-party dependencies and imported reference formats retain their own licence terms; see the dependency manifests and [third-party notices](docs/third-party/pygdtf-NOTICE.md).
 
 ---
 
