@@ -73,3 +73,20 @@ fn public_addresses_and_host_names_are_refused_before_sending() {
     assert!(s.send(&[frame("midi", "", vec![1, 2])]).is_err());
     assert!(l.recv(&mut [0u8; 64]).is_err(), "nothing was sent");
 }
+
+#[test]
+fn osc_message_reaches_a_local_listener_and_public_hosts_are_refused() {
+    use cablepath_app_core::dmxout::OscSender;
+    let l = UdpSocket::bind("127.0.0.1:0").unwrap();
+    l.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let port = l.local_addr().unwrap().port();
+    let s = OscSender::new().unwrap();
+    s.send("", port, "/go", &[]).unwrap();
+    let mut buf = [0u8; 64];
+    let n = l.recv(&mut buf).unwrap();
+    assert_eq!(&buf[..n], b"/go\0,\0\0\0");
+    assert!(s.send("8.8.8.8", port, "/go", &[]).is_err());
+    assert!(s.send("255.255.255.255", port, "/go", &[]).is_err());
+    assert!(s.send("host.local", port, "/go", &[]).is_err());
+    assert!(s.send("", port, "go", &[]).is_err());
+}
