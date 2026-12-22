@@ -182,7 +182,7 @@ pub fn SignalFlowCard(ctl: ProjectCtl) -> impl IntoView {
     };
     view! {
         <section class="card" aria-label=tr("Flux de signal") data-testid="signal-flow-card">
-            <h2>{tr("Flux de signal")}</h2>
+            <h3>{tr("Flux de signal")}</h3>
             <p class="muted small">{tr("Appareils, liaisons et limite de longueur par signal. Les limites viennent de la fiche du fabricant : aucune n'est int\u{e9}gr\u{e9}e. Les d\u{e9}passements apparaissent dans Validation.")}</p>
             <h3 class="pane-title">{tr("Appareils")}</h3>
             <ul class="sf-list">{device_rows}</ul>

@@ -11,78 +11,34 @@ use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::TakeoffSummaryDto;
 use leptos::prelude::*;
 
-/// A "Concept" tag for panels that show a design, not working behaviour.
-fn concept_chip() -> impl IntoView {
-    view! { <span class="chip concept" title=tr("Maquette : aucun comportement derri\u{e8}re")>{tr("Concept \u{b7} non construit")}</span> }
-}
-
-/// Dashboard: the active project, the open drawing and the core's counts.
+/// Project page: the active project, its drawing and the core's counts. The
+/// desktop commands (new, open, drawing) sit in the strip above; the browser
+/// demo has no project store.
 #[component]
-pub fn Dashboard(
+pub fn ProjectsSection(
     project: String,
     project_path: Option<String>,
     drawing: Option<String>,
     summary: Option<TakeoffSummaryDto>,
     units: Signal<UnitMode>,
+    /// True when the desktop project commands are mounted in the strip above.
+    has_toolbar: bool,
 ) -> impl IntoView {
     let has_summary = summary.is_some();
     view! {
-        <div class="page" data-testid="section-dashboard">
-            <div class="page-head"><h2>{tr("Tableau de bord")}</h2></div>
-            <div class="page-grid">
-                <section class="card" aria-label=tr("Projet actif")>
-                    <p class="eyebrow">{tr("Projet actif")}</p>
-                    <dl class="facts">
-                        <dt>{tr("Nom")}</dt><dd class="mono" data-testid="dash-project">{project}</dd>
-                        <dt>{tr("Dossier")}</dt>
-                        <dd class="mono" data-testid="dash-path">{project_path.unwrap_or_else(|| tr("\u{2014} (en m\u{e9}moire)").into())}</dd>
-                        <dt>{tr("Dessin ouvert")}</dt>
-                        <dd class="mono" data-testid="dash-drawing">{drawing.unwrap_or_else(|| tr("Aucun dessin ouvert").into())}</dd>
-                    </dl>
-                </section>
-                <section class="card" aria-label=tr("Projets r\u{e9}cents")>
-                    <NotBuilt title=tr("Projets r\u{e9}cents") note=tr("Aucune liste de projets n'est enregistr\u{e9}e pour l'instant : le magasin de projets n'existe pas encore. Rien n'est affich\u{e9} en attendant.") />
-                </section>
-            </div>
-            <KpiRibbon summary=summary units=units />
-            {(!has_summary).then(|| view! { <p class="muted">{tr("Aucun total du moteur : aucun projet charg\u{e9}.")}</p> })}
-        </div>
-    }
-}
-
-/// Projects: the Tauri toolbar lives in the command strip above; the browser
-/// demo has no project store. Client and event fields and pull sheets are
-/// concepts.
-#[component]
-pub fn ProjectsSection(
-    /// True when the Tauri project/plan toolbar is mounted in the strip above.
-    has_toolbar: bool,
-) -> impl IntoView {
-    view! {
         <div class="page" data-testid="section-projects">
-            <div class="page-head"><h2>{tr("Projets")}</h2></div>
-            {if has_toolbar {
-                view! { <p class="muted" data-testid="projects-toolbar-note">{tr("Nouveau, Ouvrir et Enregistrer la d\u{e9}mo : barre de commandes au-dessus de cette page.")}</p> }.into_any()
-            } else {
-                view! { <NotBuilt title=tr("Magasin de projets") note=tr("Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes.") /> }.into_any()
-            }}
-            <section class="concept-block" aria-label=tr("Fiche projet")>
-                <h3>{tr("Fiche projet")} {concept_chip()}</h3>
-                <div class="concept-rows">
-                    <div class="concept-row"><span class="grow">{tr("Client")}</span><input class="field" disabled=true aria-label=tr("Client") /></div>
-                    <div class="concept-row"><span class="grow">{tr("\u{c9}v\u{e9}nement")}</span><input class="field" disabled=true aria-label=tr("\u{c9}v\u{e9}nement") /></div>
-                    <div class="concept-row"><span class="grow">{tr("Salle / site")}</span><input class="field" disabled=true aria-label=tr("Salle ou site") /></div>
-                </div>
+            <KpiRibbon summary=summary units=units />
+            <section class="card" aria-label=tr("Projet actif")>
+                <dl class="facts">
+                    <dt>{tr("Nom")}</dt><dd data-testid="dash-project">{crate::format::project_folder_name(&project).to_string()}</dd>
+                    <dt>{tr("Dossier")}</dt>
+                    <dd data-testid="dash-path">{project_path.unwrap_or_else(|| tr("\u{2014} (en m\u{e9}moire)").into())}</dd>
+                    <dt>{tr("Dessin ouvert")}</dt>
+                    <dd data-testid="dash-drawing">{drawing.unwrap_or_else(|| tr("Aucun dessin ouvert").into())}</dd>
+                </dl>
             </section>
-            <section class="concept-block" aria-label=tr("Pull sheets") data-testid="pull-sheets">
-                <h3>{tr("Pull sheets")} {concept_chip()}</h3>
-                <p class="muted small">{tr("Importer une liste de pr\u{e9}paration, la rapprocher des c\u{e2}bles calcul\u{e9}s et traiter les conflits. Les listes historiques ne servent que de comparaison : elles ne modifient jamais une longueur.")}</p>
-                <div class="concept-rows">
-                    <div class="concept-row"><span class="grow">{tr("Importer")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Importer\u{2026}")}</button></div>
-                    <div class="concept-row"><span class="grow">{tr("Rapprocher")}</span><button type="button" class="btn" disabled=true title=tr("Pas encore construit")>{tr("Rapprocher")}</button></div>
-                    <div class="concept-row"><span class="grow">{tr("Conflits")}</span><span class="muted small">{tr("\u{2014}")}</span></div>
-                </div>
-            </section>
+            {(!has_toolbar).then(|| view! { <p class="muted" data-testid="projects-demo-note">{tr("Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes.")}</p> })}
+            {(!has_summary).then(|| view! { <p class="muted">{tr("Aucun total du moteur : aucun projet charg\u{e9}.")}</p> })}
         </div>
     }
 }
@@ -278,17 +234,8 @@ pub fn ReconciliationPanel(
     }
 }
 
-const REPORT_COLUMNS: [&str; 6] = [
-    fr!("C\u{e2}ble"),
-    fr!("Libell\u{e9}"),
-    fr!("Requis"),
-    fr!("Touret"),
-    fr!("Marge"),
-    fr!("Statut"),
-];
-
-/// Reports: export column chooser and formats (all concept, disabled) with a
-/// preview made of the real rows.
+/// Delivery: the export settings on the left, what they will hold on the
+/// right (the pull list and the real takeoff rows).
 #[component]
 pub fn ReportsSection(
     entries: Vec<RouteEntry>,
@@ -297,10 +244,6 @@ pub fn ReportsSection(
     #[prop(default = None)]
     project: Option<ProjectCtl>,
 ) -> impl IntoView {
-    let columns = REPORT_COLUMNS
-        .iter()
-        .map(|c| view! { <label><input type="checkbox" checked=true disabled=true />{tr(c)}</label> })
-        .collect_view();
     let rows = entries
         .into_iter()
         .map(|e| {
@@ -317,30 +260,17 @@ pub fn ReportsSection(
         })
         .collect_view();
     view! {
-        <div class="page" data-testid="section-reports">
-            <div class="page-head"><h2>{tr("Rapports")}</h2>{project.is_none().then(concept_chip)}</div>
-            {match project {
-                Some(ctl) => view! {
-                    <ExportCard ctl=ctl />
-                    <crate::pull_ui::PullListCard ctl=ctl units=units />
-                }.into_any(),
-                None => view! {
-                    <section class="concept-block" aria-label=tr("Colonnes export")>
-                        <h3>{tr("Colonnes de l'export")}</h3>
-                        <div class="check-list">{columns}</div>
-                    </section>
-                    <section class="concept-block" aria-label=tr("Formats")>
-                        <h3>{tr("Formats")}</h3>
-                        <div class="plan-bar">
-                            <button type="button" class="btn" disabled=true title=tr("Pas encore construit (M5)")>{tr("CSV")}</button>
-                            <button type="button" class="btn" disabled=true title=tr("Pas encore construit (M5)")>{tr("XLSX")}</button>
-                            <button type="button" class="btn" disabled=true title=tr("Pas encore construit (M5)")>{tr("PDF")}</button>
-                        </div>
-                    </section>
-                }.into_any(),
-            }}
+        <div class="page deliver" data-testid="section-reports">
+            <div class="deliver-set">
+                {match project {
+                    Some(ctl) => view! { <ExportCard ctl=ctl /> }.into_any(),
+                    None => view! { <NeedProject text=tr("Ouvrez un projet et importez un dessin pour exporter le takeoff.") testid="reports-no-project" /> }.into_any(),
+                }}
+            </div>
+            <div class="deliver-view">
+            {project.map(|ctl| view! { <crate::pull_ui::PullListCard ctl=ctl units=units /> })}
             <section class="card" aria-label=tr("Aper\u{e7}u")>
-                <p class="eyebrow">{tr("Aper\u{e7}u \u{b7} lignes r\u{e9}elles du takeoff")}</p>
+                <h3>{tr("C\u{e2}bles du takeoff")}</h3>
                 <div class="table-page">
                     <table class="table" data-testid="report-preview">
                         <thead><tr><th>{tr("C\u{e2}ble")}</th><th>{tr("Libell\u{e9}")}</th><th class="num">{tr("Requis")}</th><th>{tr("Statut")}</th></tr></thead>
@@ -348,11 +278,12 @@ pub fn ReportsSection(
                     </table>
                 </div>
             </section>
+            </div>
         </div>
     }
 }
 
-/// Settings: the unit control is live; everything else is a labelled concept.
+/// Settings: the unit control, then one row per setting.
 #[component]
 pub fn SettingsSection(
     units: RwSignal<UnitMode>,
@@ -390,16 +321,8 @@ pub fn SettingsSection(
         }
         names
     });
-    let concept_row = |label: &'static str, hint: &'static str| {
-        view! {
-            <div class="concept-row">
-                <span class="grow">{tr(label)}</span>
-                <span class="muted small">{tr(hint)}</span>
-            </div>
-        }
-    };
     view! {
-        <div class="page" data-testid="section-settings">
+        <div class="page sheet" data-testid="section-settings">
             <div class="page-head"><h2>{tr("R\u{e9}glages")}</h2></div>
             <section class="card" aria-label=tr("Unit\u{e9}s")>
                 <h3>{icons::sliders()}{tr("Unit\u{e9}s d'affichage")}</h3>
@@ -416,14 +339,6 @@ pub fn SettingsSection(
             {project.map(|ctl| view! { <crate::show_ui::ShowCard ctl=ctl /> })}
             {project.map(|ctl| view! { <crate::backups_ui::BackupsSection open=ctl.open /> })}
             {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
-            <section class="concept-block" aria-label=tr("Param\u{e8}tres du moteur")>
-                <h3>{tr("Param\u{e8}tres du moteur")} {concept_chip()}</h3>
-                <div class="concept-rows">
-                    {project.is_none().then(|| concept_row(fr!("Mou de tirage (% min / max)"), fr!("d\u{e9}cid\u{e9}, moteur \u{e0} venir")))}
-                    {concept_row(fr!("Longueurs de touret (stock)"), if project.is_some() { fr!("inventaire ci-dessus, enregistr\u{e9} dans le projet") } else { fr!("inventaire ci-dessus, en m\u{e9}moire") })}
-                    {concept_row(fr!("Catalogue de c\u{e2}bles enregistr\u{e9} dans le projet"), fr!("migration du magasin : \u{e0} venir"))}
-                </div>
-            </section>
         </div>
     }
 }

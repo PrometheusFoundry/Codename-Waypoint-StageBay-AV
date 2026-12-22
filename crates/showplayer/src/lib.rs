@@ -8,12 +8,14 @@
 
 mod events;
 mod host;
+mod media;
 mod menu;
 mod net;
 mod osc;
 pub mod platform;
 mod shows;
 mod store;
+mod synctest;
 mod web;
 
 pub use host::{Host, Reply, Request};

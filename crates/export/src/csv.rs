@@ -7,7 +7,9 @@
 //! integer micrometres) are never prefixed.
 
 use crate::texts::t;
-use crate::{CableRow, ExportError, ExportMeta, cable_rows, headers, names_drawings};
+use crate::{
+    CableRow, ExportError, ExportMeta, cable_rows, headers, names_departments, names_drawings,
+};
 use cablepath_app_dto::ProjectSnapshotDto;
 use cablepath_app_dto::i18n_msg::ExportLang;
 
@@ -58,7 +60,12 @@ fn um_text(v: Option<i64>) -> String {
     v.map(|n| n.to_string()).unwrap_or_default()
 }
 
-fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3], drawings: bool) -> Vec<Cell<'a>> {
+fn row_cells<'a>(
+    r: &'a CableRow,
+    um: &'a [String; 3],
+    drawings: bool,
+    departments: bool,
+) -> Vec<Cell<'a>> {
     let mut cells = vec![
         Cell::Text(&r.cable),
         Cell::Text(&r.from),
@@ -84,6 +91,9 @@ fn row_cells<'a>(r: &'a CableRow, um: &'a [String; 3], drawings: bool) -> Vec<Ce
     if drawings {
         cells.push(Cell::Text(&r.drawing));
     }
+    if departments {
+        cells.push(Cell::Text(&r.department));
+    }
     cells
 }
 
@@ -92,7 +102,8 @@ pub fn to_csv(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
     let rows = cable_rows(snapshot, meta)?;
     let mut out = String::from(BOM);
     let drawings = names_drawings(&rows);
-    let names = headers(&meta.length_format, meta.lang, drawings);
+    let departments = names_departments(&rows);
+    let names = headers(&meta.length_format, meta.lang, drawings, departments);
     let header: Vec<Cell<'_>> = names.iter().map(|h| Cell::Raw(h)).collect();
     push_record(&mut out, &header);
     for r in &rows {
@@ -101,7 +112,7 @@ pub fn to_csv(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
             um_text(r.required_um),
             um_text(r.stock_um),
         ];
-        push_record(&mut out, &row_cells(r, &um, drawings));
+        push_record(&mut out, &row_cells(r, &um, drawings, departments));
     }
     Ok(out.into_bytes())
 }

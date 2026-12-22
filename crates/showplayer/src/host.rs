@@ -1,19 +1,20 @@
 //! The host: one request in, one reply out, on any thread.
 
 use crate::events::{Events, Role};
+use crate::media::Media;
 use crate::menu::{self, Action};
 use crate::net::{self, Dmx, Limiter};
 use crate::osc;
 use crate::platform::{FileFilter, Placement, Platform, displays_json};
 use crate::store::{self, Log, now_ms};
-use crate::{shows, web};
+use crate::{shows, synctest, web};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 pub struct Request<'a> {
@@ -105,6 +106,9 @@ struct Closing {
     answered: bool,
 }
 
+/// Paths of recent drops, by the page's own drop number.
+type Drops = HashMap<String, (Instant, Vec<String>)>;
+
 pub struct Host {
     me: Weak<Host>,
     dir: PathBuf,
@@ -119,6 +123,8 @@ pub struct Host {
     /// A recovery copy found at start belongs to a session that did not close
     /// well: it is set aside, never overwritten.
     recovery_owned: Mutex<bool>,
+    media: Media,
+    drops: (Mutex<Drops>, Condvar),
     fonts: Mutex<Option<Value>>,
     closing: Mutex<Closing>,
 }
@@ -181,10 +187,16 @@ fn done(r: Result<(), String>) -> Value {
 }
 
 impl Host {
-    /// `dir` is the player's own data folder. `standalone` is the settings
+    /// `ffmpeg`: folders that may hold ffmpeg and ffprobe, best first; `PATH`
+    /// comes last. `dir` is the player's own data folder. `standalone` is the settings
     /// file of a Flashback Player installed beside StageBay, read once on the
     /// first start.
-    pub fn new(dir: PathBuf, standalone: Option<&Path>, platform: Box<dyn Platform>) -> Arc<Self> {
+    pub fn new(
+        dir: PathBuf,
+        standalone: Option<&Path>,
+        ffmpeg: Vec<PathBuf>,
+        platform: Box<dyn Platform>,
+    ) -> Arc<Self> {
         let log = Arc::new(Log::open(dir.join("logs")));
         log.write(
             "INFO",
@@ -215,6 +227,8 @@ impl Host {
             dmx: Mutex::new((Dmx::new(cid), Limiter::new(1200))),
             net_limit: Mutex::new(Limiter::new(200)),
             recovery_owned: Mutex::new(false),
+            media: Media::new(ffmpeg),
+            drops: Default::default(),
             fonts: Mutex::default(),
             closing: Mutex::default(),
         })
@@ -365,6 +379,7 @@ impl Host {
 
     pub fn shut_down(&self) {
         lock(&self.osc).server = None;
+        self.media.stop_all();
         self.platform.keep_awake(false);
         self.log
             .write("INFO", "==== Flashback in StageBay stop ====");
@@ -728,7 +743,8 @@ impl Host {
         Ok(json!(name))
     }
 
-    fn peaks_file(&self, file: &str) -> Option<PathBuf> {
+    /// Where something made from a media file is kept. A changed file gets a new place.
+    fn cached(&self, file: &str, folder: &str, tag: &str, ext: &str) -> Option<PathBuf> {
         let m = fs::metadata(file).ok()?;
         let t = m
             .modified()
@@ -736,10 +752,70 @@ impl Host {
             .duration_since(std::time::UNIX_EPOCH)
             .ok()?
             .as_millis();
-        Some(self.dir.join("peaks").join(format!(
-            "{}.json",
-            store::hash(&format!("{file}|{}|{t}|v1", m.len()))
+        Some(self.dir.join(folder).join(format!(
+            "{}.{ext}",
+            store::hash(&format!("{file}|{}|{t}|{tag}", m.len()))
         )))
+    }
+    fn peaks_file(&self, file: &str) -> Option<PathBuf> {
+        self.cached(file, "peaks", "v1", "json")
+    }
+
+    fn convert(&self, job: &Value) -> Value {
+        let mut progress = |p: f64| {
+            let e = json!([{ "id": job["id"], "progress": p }]);
+            self.events.send(Role::Ui, "media:progress", e);
+        };
+        let r = self.media.convert(job, &self.log.dir, &mut progress);
+        let from = str_of(&job["input"]);
+        if r["ok"] == true {
+            let (to, by) = (str_of(&r["output"]), str_of(&r["encoder"]));
+            self.log
+                .write("INFO", &format!("Converted {from} to {to} ({by})"));
+        } else {
+            let (e, report) = (str_of(&r["error"]), str_of(&r["log"]));
+            self.log.write(
+                "ERROR",
+                &format!("Conversion failed: {from}: {e} (FFmpeg report: {report})"),
+            );
+        }
+        r
+    }
+
+    fn peaks(&self, file: &str) -> Value {
+        let info = self.media.probe(file);
+        if info["ok"] != true {
+            return json!({ "error": info["error"] });
+        }
+        let mut progress = |p: f64| {
+            let e = json!([{ "file": file, "progress": p }]);
+            self.events.send(Role::Ui, "peaks:progress", e);
+        };
+        let r = self.media.peaks(file, &info, &mut progress);
+        if r["error"].is_null()
+            && let Some(p) = self.peaks_file(file)
+        {
+            let _ = store::write_atomic(&p, r.to_string().as_bytes());
+        }
+        r
+    }
+
+    /// The shell found where the files of one drop are on disk.
+    pub fn dropped(&self, id: &str, paths: Vec<String>) {
+        let mut d = lock(&self.drops.0);
+        d.retain(|_, (t, _)| t.elapsed() < Duration::from_secs(60));
+        d.insert(id.into(), (Instant::now(), paths));
+        self.drops.1.notify_all();
+    }
+
+    fn wait_for_drop(&self, id: &str) -> Value {
+        let d = lock(&self.drops.0);
+        let (mut d, _) = self
+            .drops
+            .1
+            .wait_timeout_while(d, Duration::from_secs(3), |d| !d.contains_key(id))
+            .unwrap_or_else(|e| e.into_inner());
+        json!(d.remove(id).map(|(_, p)| p).unwrap_or_default())
     }
 
     fn report(&self) -> Value {
@@ -794,9 +870,67 @@ impl Host {
             .clone()
     }
 
+    /// Show > Open Sync Test Clip: check the operator's clip with FFprobe, write
+    /// a one-cue show that points at it, and have the page open that show. The
+    /// clip's path is remembered; the clip is neither copied nor shipped.
+    fn sync_test(&self, choose: bool) {
+        let title = "Sync test clip";
+        let saved = lock(&self.prefs)["syncTest"]["file"]
+            .as_str()
+            .map(PathBuf::from)
+            .filter(|p| p.is_file());
+        let clip = match saved.filter(|_| !choose) {
+            Some(p) => p,
+            None => match self
+                .platform
+                .pick_files("Choose the sync test clip", MEDIA, false)
+                .pop()
+            {
+                Some(p) => p,
+                None => return,
+            },
+        };
+        let fail = |text: &str| {
+            self.log.write("ERROR", &format!("Sync test: {text}"));
+            self.platform.message(title, text, true);
+        };
+        let info = self.media.probe(&clip.to_string_lossy());
+        if info["ok"] != true {
+            return fail(
+                info["error"]
+                    .as_str()
+                    .unwrap_or("The clip could not be read."),
+            );
+        }
+        let findings = synctest::check(&info);
+        let report = synctest::report_text(&findings);
+        self.log
+            .write("INFO", &format!("Sync test {}:\n{report}", clip.display()));
+        if !synctest::passes(&findings) {
+            return fail(&format!("{}\n\n{report}", clip.display()));
+        }
+        let file = self.dir.join("sync-test").join("Sync test.showplayer");
+        if let Err(e) = fs::create_dir_all(file.parent().unwrap_or(&self.dir))
+            .map_err(|e| e.to_string())
+            .and_then(|_| shows::save(&file, synctest::show(&clip, &info)))
+        {
+            return fail(&e);
+        }
+        self.change_prefs(|p| p["syncTest"] = json!({ "file": clip.to_string_lossy() }));
+        if findings.iter().any(|x| x.level == "warn") {
+            self.platform.message(title, &report, false);
+        }
+        self.events.send(
+            Role::Ui,
+            "menu",
+            json!(["open-path", file.to_string_lossy()]),
+        );
+    }
+
     fn run(&self, a: Action) {
         match a {
             Action::Page(cmd, arg) => self.events.send(Role::Ui, "menu", json!([cmd, arg])),
+            Action::SyncTest(choose) => self.sync_test(choose),
             Action::AutosaveEnabled(on) => self.set_autosave("enabled", json!(on)),
             Action::AutosaveMinutes(m) => self.set_autosave("minutes", json!(m)),
             Action::ExportSettings => self.export_settings(),
@@ -987,12 +1121,20 @@ impl Host {
                 }
                 Value::Null
             }
-            // FFmpeg is not connected yet: the page falls back to its own decoder.
-            "media:available" => json!(false),
-            "media:probe" => json!({ "ok": false, "error": NO_FFMPEG }),
-            "media:convert" => json!({ "ok": false, "error": NO_FFMPEG }),
-            "peaks:ffmpeg" => json!({ "error": NO_FFMPEG }),
-            "media:hw" | "media:thumb" | "output:source-id" => Value::Null,
+            "media:available" => json!(self.media.available()),
+            "media:probe" => self.media.probe(str_of(&a)),
+            "media:convert" => self.convert(&a),
+            "peaks:ffmpeg" => self.peaks(str_of(&a)),
+            "media:hw" => json!(self.media.hardware()),
+            "media:thumb" => {
+                let at = next().as_f64().unwrap_or(0.0);
+                self.cached(str_of(&a), "thumbs", "t1", "jpg")
+                    .filter(|p| self.media.thumb(str_of(&a), p, at))
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .into()
+            }
+            "drop:paths" => self.wait_for_drop(str_of(&a)),
+            "output:source-id" => Value::Null,
             // Settings
             "prefs:get" => lock(&self.prefs).clone(),
             "prefs:set-osc" => {
@@ -1117,8 +1259,6 @@ impl Host {
         })
     }
 }
-
-const NO_FFMPEG: &str = "FFmpeg is not connected to StageBay yet";
 
 /// Font family names, for text cues.
 fn installed_fonts() -> Vec<String> {

@@ -135,7 +135,8 @@ button:disabled { cursor: not-allowed; }
 textarea.field, .rd-notes textarea { padding: var(--s1) var(--s2); resize: vertical; }
 .field { width: 8rem; }
 label.field { display: flex; flex-direction: column; gap: 2px; width: auto; height: auto; padding: 0; background: none; border: 0; color: var(--text-2); }
-.field.grow { width: auto; }
+.field.grow, select.field { width: auto; }
+.sheet .inv-path { flex: 0 1 36rem; width: auto; }
 :is(.field, .input, select, textarea, input):focus-visible { outline: none; border-color: var(--accent-2); box-shadow: 0 0 0 1px var(--accent-2); }
 :is(select, input, textarea):disabled { opacity: 0.5; cursor: not-allowed; }
 ::placeholder { color: var(--text-2); opacity: 0.75; }
@@ -375,6 +376,9 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
    "Édition" menus; only messages show here. */
 .cc.edit .project-toolbar > :not([role="alert"]), .cc.edit [data-testid="ws-drawing"],
 .cc.edit .cmd-strip:not(:has([role="alert"], .warn-note, .blockers, .shared-runs-bar)) { display: none; }
+/* On the project page the commands are the page: one row each. */
+.cc:not(.edit) .cmd-strip { flex-direction: column; align-items: stretch; gap: var(--s2); padding: var(--s3) var(--s3) var(--s2); border-bottom: 1px solid var(--void); }
+.cc:not(.edit) .cmd-strip > * { flex: none; }
 .project-toolbar p { flex-basis: 100%; }
 
 /* ------------------------------------------------------------- Workspace */
@@ -634,6 +638,12 @@ p.chip { white-space: normal; align-items: baseline; }
 .plan-tag { fill: #c9cbce; font-weight: 400; paint-order: stroke; stroke: #121213; stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .plan-view { flex: 1; min-height: 0; position: relative; display: flex; }
 .plan-view > .blockers { position: absolute; top: var(--s3); left: 50%; transform: translateX(-50%); z-index: 2; max-width: 80%; margin: 0; }
+.plan-svg { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; background: var(--bg-0); touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
+/* Whole-drawing canvas under the SVG overlay (viewer.js). */
+.plan-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--bg-0); pointer-events: none; }
+.plan-view > .plan-svg { position: relative; background: transparent; }
+.plan-view.has-view .plan-path { display: none; }
+.view-note { position: absolute; left: var(--s3); bottom: var(--s3); z-index: 2; margin: 0; padding: 2px var(--s2); background: var(--bg-1); border: 1px solid var(--line); }
 .plan-svg { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; background: #121213; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
 .plan-svg.tool-pan, .plan-svg.space { cursor: grab; }
 .plan-svg.panning { cursor: grabbing; }
@@ -716,7 +726,7 @@ p.chip { white-space: normal; align-items: baseline; }
 /* A page is a stack of flush panels, each with a title strip. */
 .page { flex: 1; min-height: 0; overflow: auto; padding: 0; display: flex; flex-direction: column; gap: 0; background: var(--bg-0); }
 .page > * { flex-shrink: 0; }
-.page > :not(.page-head, .card, .page-grid, .kpi-grid, .table-page, .panel, .concept-block, .concept-ws) { margin: var(--s2) var(--s3); }
+.page > :not(.page-head, .card, .page-grid, .kpi-grid, .table-page, .panel, .concept-block, .concept-ws, .empty, .tk-tools, .bulk-bar, .v-list, .deliver-set, .deliver-view) { margin: var(--s2) var(--s3); }
 .page > .table-page { flex-shrink: 1; min-height: 12rem; }
 .page-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; min-height: 25px; padding: 0 var(--s3); background: var(--bg-1); border-bottom: 1px solid var(--void); }
 .page-head h2 { font-size: var(--fs-menu); font-weight: 400; }
@@ -746,6 +756,19 @@ p.chip { white-space: normal; align-items: baseline; }
 .kpi-card .hint { color: var(--text-2); }
 .kpi-card.verified .value { color: var(--ok); }
 .kpi-card.blocked .value { color: var(--err-text); }
+/* Settings: what it is on the left, the controls on the right. */
+.sheet > .card { display: grid; grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr); gap: 0 var(--s6, 32px); padding: var(--s3) var(--s4) var(--s2); }
+.sheet > .card > * { grid-column: 2; margin: 0 0 var(--s2); justify-self: start; max-width: 100%; }
+.sheet > .card > :empty { display: none; }
+.sheet > .card > h3:first-child { grid-area: 1 / 1; align-self: start; }
+.sheet > .card > h3:first-child + p { grid-area: 1 / 1 / span 40; margin-top: 26px; }
+.sheet > .card > h3:not(:first-child) { margin-top: var(--s2); }
+.sheet > .card > :is(.form-grid, .row, .plan-bar, .project-toolbar, table, .table-page, .type-scale, form, ul, details) { justify-self: stretch; }
+.sheet > .card > .type-scale { max-width: 28rem; }
+/* Delivery: what to export, beside what it will hold. */
+.page.deliver { display: grid; grid-template-columns: minmax(22rem, 27rem) minmax(0, 1fr); gap: 2px; background: var(--void); overflow: hidden; }
+.deliver-set, .deliver-view { min-width: 0; min-height: 0; overflow: auto; background: var(--bg-1); display: flex; flex-direction: column; }
+.deliver-set > *, .deliver-view > * { flex-shrink: 0; }
 .type-scale { display: grid; gap: var(--s1); }
 .type-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--bg-2); }
 .type-sample.role-13 { font-size: var(--fs-menu); }
@@ -756,9 +779,12 @@ p.chip { white-space: normal; align-items: baseline; }
 .concept-ws { flex: 1; min-height: 0; display: grid; gap: 2px; background: var(--void); grid-template-columns: 220px minmax(0, 1fr) 280px; grid-template-rows: minmax(0, 1fr) 27px; }
 .cw-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-1); overflow: hidden; }
 .cw-pane.cw-left, .cw-pane.cw-right { overflow: auto; }
+.cw-pane.cw-left > *, .cw-pane.cw-right > * { flex-shrink: 0; }
 .cw-list { padding: var(--s1) 0; overflow: auto; }
 .cw-list li { display: flex; align-items: center; gap: var(--s2); min-height: 22px; padding: 0 var(--s3); color: var(--text-2); }
 .cw-canvas { flex: 1; min-height: 0; display: grid; place-items: center; padding: var(--s4); text-align: center; background: var(--bg-0); }
+.cw-canvas .concept-rows { max-width: 44rem; margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }
+.cw-canvas .concept-rows > :is(p, input[type="text"], .field, .concept-rows) { flex: 1 0 100%; }
 .cw-bottom { grid-column: 1 / -1; display: flex; align-items: stretch; background: var(--bg-1); overflow: hidden; min-height: 0; }
 .cw-tabs { flex: none; height: 27px; padding: 0 var(--s1); }
 .cw-pane > .concept-rows, .cw-pane > .facts, .cw-pane > p { padding: var(--s1) var(--s3); }
@@ -846,7 +872,7 @@ p.chip { white-space: normal; align-items: baseline; }
 .recon-list li { display: flex; align-items: center; gap: var(--s2); }
 
 /* Takeoff manager: tools row, sortable headers, bulk bar, editable cells */
-.tk-tools { display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
+.tk-tools { display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; min-height: 36px; padding: 5px var(--s3); background: var(--bg-1); border-bottom: 1px solid var(--void); }
 .tk-tools .search { flex: 0 1 20rem; min-width: 14rem; }
 .tk-tools select { min-width: 10rem; }
 .th-sort { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; }
@@ -864,7 +890,7 @@ th.num .th-sort { display: block; text-align: right; }
 .takeoff-table .cell-input:focus-visible { background: var(--bg-0); border-color: var(--accent-2); }
 .takeoff-table select.cell-input { cursor: pointer; }
 .takeoff-table td[data-col="notes"].edit { max-width: none; min-width: 12rem; }
-.bulk-bar { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r2); background: var(--bg-2); }
+.bulk-bar { display: flex; flex-direction: column; gap: var(--s2); padding: 5px var(--s3); background: var(--bg-1); border-bottom: 1px solid var(--void); }
 .bulk-row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .bulk-row .sep { width: 1px; height: 18px; background: var(--line); margin: 0 var(--s1); }
 .bulk-field { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-2); white-space: nowrap; }
@@ -875,8 +901,8 @@ th.num .th-sort { display: block; text-align: right; }
 .bulk-validate li.warning { color: var(--warn); }
 
 /* Validation */
-.v-list { display: flex; flex-direction: column; gap: 2px; }
-.v-issue { --sev: var(--accent-2); display: grid; grid-template-columns: 18px 1fr auto; gap: var(--s3); align-items: start; padding: var(--s2) var(--s3); border-left: 3px solid var(--sev); background: var(--bg-1); }
+.v-list { display: flex; flex-direction: column; }
+.v-issue { --sev: var(--accent-2); display: grid; grid-template-columns: 18px 1fr auto; gap: var(--s3); align-items: start; padding: var(--s2) var(--s3); background: var(--bg-1); border-bottom: 1px solid var(--void); }
 .v-issue.error { --sev: var(--err-text); }
 .v-issue.warning { --sev: var(--warn); }
 .v-issue.accepted { --sev: var(--ok); }
@@ -974,6 +1000,15 @@ th.num .th-sort { display: block; text-align: right; }
 @keyframes reading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .reading-spinner { animation: none; } }
 
+.layer-sw { display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 2px; border: 1px solid var(--line); vertical-align: -1px; }
+.layer-scroll { max-height: 50vh; overflow: auto; }
+
+/* Cable path departments (ADR-0012) */
+.dept-list { margin: 0; padding: 0; list-style: none; }
+.dept-row { display: grid; grid-template-columns: 16px 22px 1fr auto; gap: 6px; align-items: center; padding: 1px 0; }
+.dept-row .dept-name { display: flex; gap: 4px; align-items: center; font-weight: 600; }
+.dept-color, .dept-add input[type="color"] { width: 22px; height: 18px; padding: 0; border: 1px solid var(--line, #3a3b3f); background: none; }
+.dept-add { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; margin-top: 4px; }
 /* Audio workspace: console strips */
 .audio-ws { grid-template-rows: minmax(0, 1fr); }
 .audio-ws .audio-centre { display: flex; flex-direction: column; min-width: 0; }

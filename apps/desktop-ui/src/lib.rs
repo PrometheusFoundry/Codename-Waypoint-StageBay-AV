@@ -8,6 +8,7 @@ pub mod canvas;
 pub mod components;
 pub mod concept_ui;
 pub mod cue_ui;
+pub mod department_ui;
 pub mod details;
 pub mod drawing_tabs;
 pub mod findings;
@@ -35,6 +36,7 @@ pub mod pick_edit;
 pub mod plan;
 #[cfg(all(feature = "demo", not(feature = "tauri")))]
 pub mod plan_demo;
+pub mod plan_view;
 pub mod production_ui;
 pub mod project_ui;
 pub mod pull_ui;

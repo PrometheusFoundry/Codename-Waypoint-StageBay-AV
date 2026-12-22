@@ -50,6 +50,34 @@ pub fn trace_args(picks: &[String]) -> serde_json::Value {
     serde_json::json!({ "picks": picks })
 }
 
+/// Arguments of `ws_trace`: the picks and the department the new cable goes
+/// in (`null` = none).
+pub fn ws_trace_args(picks: &[String], department: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "picks": picks, "department": department })
+}
+
+/// Arguments of `ws_set_department_many` (`department` null clears it).
+pub fn ws_department_many_args(
+    route_ids: &[String],
+    department: Option<&str>,
+) -> serde_json::Value {
+    serde_json::json!({ "routeIds": route_ids, "department": department })
+}
+
+/// Arguments of `ws_set_department_style`: colour `#rrggbb` and/or visibility.
+pub fn ws_department_style_args(
+    key: &str,
+    color: Option<&str>,
+    visible: Option<bool>,
+) -> serde_json::Value {
+    serde_json::json!({ "key": key, "color": color, "visible": visible })
+}
+
+/// Arguments of `ws_add_department`.
+pub fn ws_add_department_args(name: &str, color: &str) -> serde_json::Value {
+    serde_json::json!({ "name": name, "color": color })
+}
+
 /// Strict parse of `preview_inventory`'s reply (the staged review).
 pub fn parse_inventory_preview(json: &str) -> Result<InventoryPreviewDto, String> {
     serde_json::from_str(json).map_err(|e| e.to_string())
@@ -417,6 +445,62 @@ mod tauri_ipc {
             .map_err(|e| js_to_string(&e))
     }
 
+    #[wasm_bindgen]
+    extern "C" {
+        /// `apps/desktop-ui/viewer.js`: parses the display list, draws it.
+        #[wasm_bindgen(js_namespace = ["window", "sbView"], js_name = load, catch)]
+        fn sb_load(buffer: &JsValue) -> Result<JsValue, JsValue>;
+        #[wasm_bindgen(js_namespace = ["window", "sbView"], js_name = unload)]
+        fn sb_unload();
+        #[wasm_bindgen(js_namespace = ["window", "sbView"], js_name = draw)]
+        fn sb_draw(
+            canvas: &JsValue,
+            x: f64,
+            y: f64,
+            w: f64,
+            h: f64,
+            hidden: &JsValue,
+            budget_ms: f64,
+        ) -> JsValue;
+    }
+
+    /// Read the whole open drawing for the viewer: the backend builds the
+    /// display list (slow on a big DWG), the page parses it. Returns the
+    /// layer list and extents as JSON.
+    pub async fn plan_view() -> Result<String, String> {
+        let out = tauri_invoke("ws_plan_view", js_sys::Object::new().into())
+            .await
+            .map_err(|e| js_to_string(&e))?;
+        let info = sb_load(&out).map_err(|e| js_to_string(&e))?;
+        js_sys::JSON::stringify(&info)
+            .map_err(|e| js_to_string(&e))?
+            .as_string()
+            .ok_or_else(|| "viewer returned no layer list".to_string())
+    }
+
+    pub fn plan_view_unload() {
+        sb_unload();
+    }
+
+    /// Draw the display list under the SVG. `vb` is the SVG view box.
+    /// Returns false when the time budget stopped the picture early.
+    pub fn plan_view_draw(
+        canvas: &JsValue,
+        vb: [f64; 4],
+        hidden: &[String],
+        budget_ms: f64,
+    ) -> bool {
+        let names = js_sys::Array::new();
+        for h in hidden {
+            names.push(&JsValue::from_str(h));
+        }
+        let r = sb_draw(canvas, vb[0], vb[1], vb[2], vb[3], &names, budget_ms);
+        js_sys::Reflect::get(&r, &JsValue::from_str("complete"))
+            .ok()
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true)
+    }
+
     /// A `ws_*` command that returns the whole project state.
     pub async fn ws_command(
         cmd: &str,
@@ -729,11 +813,11 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, dmx_send, inventory_status,
     list_routes, load_export_language, load_language, load_last_project, load_layout,
-    load_shortcuts, now_iso, osc_send, pick_path, plan_command, preview_inventory, project_command,
-    project_snapshot, save_language, save_last_project, save_layout, save_shortcuts,
-    set_export_language, sf_call, today_iso, ws_cancel_inventory, ws_cancel_library,
-    ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export,
-    ws_export_annotated_dxf, ws_export_labels, ws_export_led, ws_export_library,
-    ws_export_pull_list, ws_export_selection, ws_list_backups, ws_preview_inventory,
-    ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
+    load_shortcuts, now_iso, osc_send, pick_path, plan_command, plan_view, plan_view_draw,
+    plan_view_unload, preview_inventory, project_command, project_snapshot, save_language,
+    save_last_project, save_layout, save_shortcuts, set_export_language, sf_call, today_iso,
+    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
+    ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf, ws_export_labels,
+    ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
+    ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

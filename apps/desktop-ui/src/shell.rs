@@ -94,7 +94,6 @@ fn is_drawing_name(name: &str) -> bool {
 /// Workspace bar label, translated when drawn.
 fn tab_label(s: Section) -> &'static str {
     match s {
-        Section::Dashboard => tr("Accueil"),
         Section::Projects => tr("Projet"),
         Section::Drawings => tr("Plans"),
         Section::Takeoff => tr("Takeoff c\u{e2}bles"),
@@ -145,12 +144,12 @@ fn space_icon(s: Space) -> AnyView {
     }
 }
 
-/// Pages where the project explorer helps: the plan, the cable list, the
-/// checks and the delivery. Elsewhere the page takes the whole width.
+/// Pages where the project explorer helps: the plan, the cable list and the
+/// checks. Elsewhere the page takes the whole width.
 fn has_explorer(s: Section) -> bool {
     matches!(
         s,
-        Section::Drawings | Section::Takeoff | Section::Validation | Section::Reports
+        Section::Drawings | Section::Takeoff | Section::Validation
     )
 }
 
@@ -565,6 +564,8 @@ pub fn AppView(
     let ws = ws.unwrap_or_default();
     let has_plan = plan.is_some();
     let section = section.unwrap_or_else(|| RwSignal::new(Section::default()));
+    // A page that needs a project sends the reader to the project page.
+    provide_context(section);
     if let Some(id) = initial_selected.filter(|id| entries.iter().any(|e| &e.route_id == id)) {
         ws.selection.set(Selection::Route(id));
     }
@@ -953,10 +954,10 @@ pub fn AppView(
     let sections = move || {
         match section.get() {
         Section::Drawings => ().into_any(),
-        Section::Dashboard => view! {
-            <Dashboard project=dash_project.clone() project_path=project_path.clone() drawing=dash_drawing.clone() summary=dash_summary.clone() units=units_signal />
+        Section::Projects => view! {
+            <ProjectsSection project=dash_project.clone() project_path=project_path.clone() drawing=dash_drawing.clone()
+                summary=dash_summary.clone() units=units_signal has_toolbar=has_toolbar />
         }.into_any(),
-        Section::Projects => view! { <ProjectsSection has_toolbar=has_toolbar /> }.into_any(),
         Section::Takeoff => view! {
             <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=focus project=project_ctl
                 search=search filter=ws.filter selection=ws.takeoff_selection types=stock.map(|s| s.choices()).unwrap_or_default()
@@ -994,8 +995,8 @@ pub fn AppView(
     let main = view! {
         <div class="main">
             {error.map(|e| view! { <p role="alert" class="blockers app-error">{e}</p> })}
-            <div class="cmd-strip" class:hidden=move || !matches!(section.get(), Section::Drawings | Section::Projects)>{toolbar}</div>
             {sub_tabs(section)}
+            <div class="cmd-strip" class:hidden=move || !matches!(section.get(), Section::Drawings | Section::Projects)>{toolbar}</div>
             // The drawing workspace stays mounted (hidden) while another
             // section shows, so the canvas and its state are not rebuilt.
             {workspace}

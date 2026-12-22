@@ -70,7 +70,7 @@ pub fn LiveSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     }
     let body = move || {
         let Some(ctl) = ctl else {
-            return view! { <p class="muted" data-testid="live-no-project">{tr("Ouvrez un projet pour suivre sa conduite en direct.")}</p> }.into_any();
+            return view! { <crate::components::NeedProject text=tr("Ouvrez un projet pour suivre sa conduite en direct.") testid="live-no-project" /> }.into_any();
         };
         let Some(t0) = parse_time_of_day(&ctl.show_start.get()) else {
             return view! { <p class="muted" data-testid="live-bad-start">{tr("Heure de d\u{e9}but invalide : corrigez-la dans R\u{e9}glages, Conduite.")}</p> }.into_any();

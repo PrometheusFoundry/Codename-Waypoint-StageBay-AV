@@ -322,7 +322,7 @@ impl<'a> Layout<'a> {
     }
 }
 
-fn route_cells(r: &CableRow, drawings: bool) -> Vec<String> {
+fn route_cells(r: &CableRow, drawings: bool, departments: bool) -> Vec<String> {
     let mut cells = vec![
         r.cable.clone(),
         r.from.clone(),
@@ -335,6 +335,9 @@ fn route_cells(r: &CableRow, drawings: bool) -> Vec<String> {
     ];
     if drawings {
         cells.push(r.drawing.clone());
+    }
+    if departments {
+        cells.push(r.department.clone());
     }
     cells
 }
@@ -372,10 +375,13 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
 
     // A project with several drawings names each cable's one, in a last column.
     let drawings = crate::names_drawings(rows);
-    let w = if drawings {
-        [70, 80, 80, 85, 85, 100, 65, 70, 85]
-    } else {
-        [80, 90, 90, 100, 100, 110, 70, 80, 0]
+    let departments = crate::names_departments(rows);
+    // Plan and Département columns narrow the others to keep one page width.
+    let w = match (drawings, departments) {
+        (false, false) => [80, 90, 90, 100, 100, 110, 70, 80, 0, 0],
+        (true, false) => [70, 80, 80, 85, 85, 100, 65, 70, 85, 0],
+        (false, true) => [70, 80, 80, 85, 85, 100, 65, 70, 0, 80],
+        (true, true) => [62, 70, 70, 72, 72, 85, 58, 62, 70, 70],
     };
     let mut routes = Table {
         cols: vec![
@@ -392,9 +398,12 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     if drawings {
         routes.cols.push((t(lg, "Plan").to_string(), w[8]));
     }
+    if departments {
+        routes.cols.push((t(lg, "Département").to_string(), w[9]));
+    }
     l.table_header(&routes);
     for r in rows {
-        l.row(&routes, &route_cells(r, drawings));
+        l.row(&routes, &route_cells(r, drawings, departments));
     }
 
     // Stock summary block.

@@ -488,6 +488,7 @@ dependencies = [
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",
+ "cablepath-view",
  "serde",
  "serde_json",
 ]
@@ -524,11 +525,14 @@ dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
  "cablepath-showplayer",
+ "cablepath-view",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
  "webkit2gtk",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.61.2",
 ]
 
@@ -645,6 +649,13 @@ version = "0.1.0"
 [[package]]
 name = "cablepath-timing"
 version = "0.1.0"
+
+[[package]]
+name = "cablepath-view"
+version = "0.1.0"
+dependencies = [
+ "acadrust",
+]
 
 [[package]]
 name = "cairo-rs"

@@ -115,6 +115,24 @@ fn bad_input_is_refused_with_a_path() {
 }
 
 #[test]
+fn every_shipped_example_imports_and_analyzes_without_errors() {
+    use cablepath_ledwall::{analysis::analyze, examples::SAMPLES, import::import_ledwall};
+    for (name, text) in SAMPLES {
+        let rep = import_ledwall(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert!(!rep.project.walls.is_empty(), "{name}");
+        let r = analyze(&rep.project);
+        assert!(r.totals.panels > 0, "{name}");
+    }
+    // The headline figures upstream's own drawing set prints for the demo set.
+    let demo = import_ledwall(SAMPLES[0].1).unwrap().project;
+    let t = analyze(&demo).totals;
+    assert_eq!(
+        (t.panels, t.pixels, t.circuits, t.data_runs),
+        (388, 14_303_232, 17, 27)
+    );
+}
+
+#[test]
 fn processor_canvas_svg_has_one_window_per_slot_and_refuses_unknown_ids() {
     use cablepath_ledwall::{analysis::analyze, import::import_ledwall, pixel_map::canvas_svg};
     let p = import_ledwall(include_str!("fixtures/ledwalltool/demo-arena-set.ledwall"))
