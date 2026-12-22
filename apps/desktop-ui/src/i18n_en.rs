@@ -1459,6 +1459,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Tracer un parcours", "Trace a route"),
     ("Visibilit\u{e9} des calques", "Layer visibility"),
     ("Calques affich\u{e9}s", "Layers shown"),
+    ("Tout afficher", "Show all"),
+    ("Tout masquer", "Hide all"),
+    ("Plan complet indisponible :", "Whole drawing unavailable:"),
+    (
+        "Lecture compl\u{e8}te du plan\u{2026} un gros DWG prend une minute.",
+        "Reading the whole drawing\u{2026} a big DWG takes a minute.",
+    ),
     ("Retirer le point", "Remove the point"),
     (
         "Retirer le point avant le curseur, le dernier par d\u{e9}faut (Retour arri\u{e8}re)",

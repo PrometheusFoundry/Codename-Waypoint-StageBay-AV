@@ -621,6 +621,11 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .plan-view { flex: 1; min-height: 0; position: relative; display: flex; }
 .plan-view > .blockers { position: absolute; top: var(--s3); left: 50%; transform: translateX(-50%); z-index: 2; max-width: 80%; margin: 0; }
 .plan-svg { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; background: var(--bg-0); touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
+/* Whole-drawing canvas under the SVG overlay (viewer.js). */
+.plan-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--bg-0); pointer-events: none; }
+.plan-view > .plan-svg { position: relative; background: transparent; }
+.plan-view.has-view .plan-path { display: none; }
+.view-note { position: absolute; left: var(--s3); bottom: var(--s3); z-index: 2; margin: 0; padding: 2px var(--s2); background: var(--bg-1); border: 1px solid var(--line); }
 .plan-svg.tool-pan, .plan-svg.space { cursor: grab; }
 .plan-svg.panning { cursor: grabbing; }
 .plan-svg.tool-route { cursor: crosshair; }
@@ -964,3 +969,6 @@ th.num .th-sort { display: block; text-align: right; }
 .reading-spinner { width: 28px; height: 28px; border: 3px solid var(--line, #3a3d42); border-top-color: #2585D8; border-radius: 50%; animation: reading-spin 0.9s linear infinite; }
 @keyframes reading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .reading-spinner { animation: none; } }
+
+.layer-sw { display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 2px; border: 1px solid var(--line); vertical-align: -1px; }
+.layer-scroll { max-height: 50vh; overflow: auto; }

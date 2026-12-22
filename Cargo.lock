@@ -488,6 +488,7 @@ dependencies = [
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",
+ "cablepath-view",
  "serde",
  "serde_json",
 ]
@@ -519,6 +520,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
+ "cablepath-view",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

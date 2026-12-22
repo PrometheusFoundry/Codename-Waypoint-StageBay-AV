@@ -46,8 +46,12 @@ pub struct ViewText {
 pub struct DrawingView {
     /// Drawing coordinates of the (0,0) of every stored point.
     pub origin: [f64; 2],
-    /// min x, min y, max x, max y in drawing coordinates.
+    /// min x, min y, max x, max y in drawing coordinates (everything drawn).
     pub extents: [f64; 4],
+    /// The box of the dense part of the drawing: strays far from the plan
+    /// (a lone marker kilometres away) do not count. "Fit" frames this one;
+    /// `extents` stays reachable by zooming out.
+    pub core: [f64; 4],
     pub layers: Vec<ViewLayer>,
     pub groups: Vec<Group>,
     pub texts: Vec<ViewText>,
@@ -136,7 +140,7 @@ impl DrawingView {
         w.0.extend_from_slice(MAGIC);
         w.f64(self.origin[0]);
         w.f64(self.origin[1]);
-        for v in self.extents {
+        for v in self.extents.into_iter().chain(self.core) {
             w.f64(v);
         }
         w.u8(self.truncated as u8);
@@ -189,6 +193,7 @@ impl DrawingView {
         }
         let origin = [r.f64()?, r.f64()?];
         let extents = [r.f64()?, r.f64()?, r.f64()?, r.f64()?];
+        let core = [r.f64()?, r.f64()?, r.f64()?, r.f64()?];
         let truncated = r.u8()? != 0;
         let n = r.count(12)?;
         let mut layers = Vec::with_capacity(n);
@@ -262,6 +267,7 @@ impl DrawingView {
         Ok(DrawingView {
             origin,
             extents,
+            core,
             layers,
             groups,
             texts,

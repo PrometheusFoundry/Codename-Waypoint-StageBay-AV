@@ -441,6 +441,18 @@ impl ProjectWorkspace {
         self.plan.as_ref()
     }
 
+    /// The open drawing's source id and original bytes, checked against the
+    /// registered hash, for the plan viewer. Cheap enough to hold the lock
+    /// for; the (slow) display list is built from these outside any lock.
+    pub fn open_drawing_bytes(&self) -> Result<(String, Vec<u8>), AppError> {
+        let id = self
+            .drawing_source_id
+            .clone()
+            .ok_or_else(|| AppError::Plan("aucun plan ouvert dans ce projet".to_string()))?;
+        let (_, bytes) = read_registered(&self.store, &id)?;
+        Ok((id, bytes))
+    }
+
     fn plan_mut(&mut self) -> Result<&mut PlanSession, AppError> {
         self.plan
             .as_mut()

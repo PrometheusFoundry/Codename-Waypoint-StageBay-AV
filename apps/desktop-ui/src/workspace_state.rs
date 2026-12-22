@@ -165,6 +165,14 @@ pub struct Workspace {
     pub zoom: RwSignal<f64>,
     /// Layers hidden by the operator (display only; tracing is unaffected).
     pub hidden_layers: RwSignal<Vec<String>>,
+    /// The whole drawing read for the viewer (layers with their colours),
+    /// once the backend has built it; `None` shows only the traceable lines.
+    pub view: RwSignal<Option<crate::plan_view::ViewInfo>>,
+    /// Which drawing `view` belongs to, so a rebuilt screen does not read it
+    /// again.
+    pub view_key: RwSignal<String>,
+    /// `loading`, `failed: <why>` or empty.
+    pub view_state: RwSignal<String>,
     /// Operator view preferences. They live here, not in the screen, so they
     /// survive the screen rebuild after each trace or undo.
     pub units: RwSignal<crate::format::UnitMode>,
@@ -234,6 +242,9 @@ impl Workspace {
             cursor: RwSignal::new(None),
             zoom: RwSignal::new(1.0),
             hidden_layers: RwSignal::new(Vec::new()),
+            view: RwSignal::new(None),
+            view_key: RwSignal::new(String::new()),
+            view_state: RwSignal::new(String::new()),
             units: RwSignal::new(crate::format::UnitMode::default()),
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
             drawer: RwSignal::new(true),

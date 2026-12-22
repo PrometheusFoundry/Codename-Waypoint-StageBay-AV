@@ -249,6 +249,10 @@ fn close_plan(plan: State<'_, OpenPlan>) {
 
 type Workspace = Mutex<Option<ProjectWorkspace>>;
 
+/// The viewer's display list of the last drawing asked for, by source id
+/// (the original is immutable once registered, so the id is the cache key).
+type ViewCache = Mutex<Option<(String, std::sync::Arc<Vec<u8>>)>>;
+
 fn lock_ws<'a>(
     ws: &'a State<'_, Workspace>,
 ) -> std::sync::MutexGuard<'a, Option<ProjectWorkspace>> {
@@ -327,6 +331,28 @@ fn ws_add_drawing(
     ws: State<'_, Workspace>,
 ) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.add_drawing(Path::new(path.trim()), copy))
+}
+
+/// The whole open drawing for the plan viewer, as one binary display list
+/// (`cablepath_view` format; the page gets an `ArrayBuffer`). Display only:
+/// nothing measured comes from it. Slow on a big DWG (about 35 s for 85 MB),
+/// so it runs off the main thread, holds no lock while it builds, and is
+/// kept for the next call.
+#[tauri::command(async)]
+fn ws_plan_view(
+    ws: State<'_, Workspace>,
+    cache: State<'_, ViewCache>,
+) -> Result<tauri::ipc::Response, AppError> {
+    let (id, bytes) = with_ws(&ws, |w| w.open_drawing_bytes())?;
+    if let Some((cid, data)) = cache.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+        && *cid == id
+    {
+        return Ok(tauri::ipc::Response::new(data.as_ref().clone()));
+    }
+    let view = cablepath_view::build_view(&bytes).map_err(|e| AppError::Plan(e.to_string()))?;
+    let data = std::sync::Arc::new(view.encode());
+    *cache.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, data.clone()));
+    Ok(tauri::ipc::Response::new(data.as_ref().clone()))
 }
 
 /// Open another drawing of the project.
@@ -1304,6 +1330,7 @@ pub fn run() {
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
+        .manage::<ViewCache>(Mutex::new(None))
         .setup(|app| {
             use tauri::Manager;
             if let Some(w) = app.get_webview_window("main") {
@@ -1335,6 +1362,7 @@ pub fn run() {
             ws_state,
             ws_close,
             ws_import_drawing,
+            ws_plan_view,
             ws_add_drawing,
             ws_activate_drawing,
             ws_measure_drawings,

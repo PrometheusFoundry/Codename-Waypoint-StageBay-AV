@@ -121,3 +121,31 @@ fn garbage_and_truncated_data_are_errors_not_panics() {
     bad[0] = b'X';
     assert!(DrawingView::decode(&bad).is_err());
 }
+
+#[test]
+fn fit_box_ignores_a_stray_far_from_the_plan() {
+    let mut doc = CadDocument::new();
+    for i in 0..60 {
+        let mut l = Line::new();
+        l.start = v(i as f64, 0.0);
+        l.end = v(i as f64, 10.0);
+        doc.add_entity(EntityType::Line(l)).unwrap();
+    }
+    let mut stray = Line::new();
+    stray.start = v(500_000.0, 500_000.0);
+    stray.end = v(500_001.0, 500_001.0);
+    doc.add_entity(EntityType::Line(stray)).unwrap();
+    let view = build_view(&dxf(&doc)).unwrap();
+    assert!(
+        view.extents[2] >= 500_000.0,
+        "everything: {:?}",
+        view.extents
+    );
+    assert!(
+        view.core[2] <= 60.0 && view.core[3] <= 10.0 + 1e-9,
+        "core: {:?}",
+        view.core
+    );
+    assert!(view.core[0] <= 0.0 && view.core[2] >= 59.0);
+    assert_eq!(DrawingView::decode(&view.encode()).unwrap().core, view.core);
+}

@@ -82,6 +82,38 @@ pub fn calibration_preview(
     ))
 }
 
+/// Layer rows with a visibility box and the layer's colour: every layer of
+/// the drawing once the viewer has read it, else the traceable layers only.
+fn layer_items(ws: Workspace, fallback: Vec<String>) -> impl Fn() -> leptos::prelude::AnyView {
+    move || {
+        let rows: Vec<(String, Option<String>, u32)> = match ws.view.get() {
+            Some(v) => v
+                .layers
+                .iter()
+                .filter(|l| l.strokes > 0)
+                .map(|l| (l.name.clone(), Some(l.color.clone()), l.strokes))
+                .collect(),
+            None => fallback.iter().map(|l| (l.clone(), None, 0)).collect(),
+        };
+        rows.into_iter()
+            .map(|(l, color, n)| {
+                let (l1, l2, name) = (l.clone(), l.clone(), l.clone());
+                view! {
+                    <li><label>
+                        <input type="checkbox" data-layer=l
+                            prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l1))
+                            on:change=move |_| toggle_layer(ws, &l2) />
+                        {color.map(|c| view! { <i class="layer-sw" style:background=c></i> })}
+                        <span class="mono small">{name}</span>
+                        {(n > 0).then(|| view! { <span class="muted small">{n}</span> })}
+                    </label></li>
+                }
+            })
+            .collect_view()
+            .into_any()
+    }
+}
+
 /// Show or hide a layer on the canvas (display only; tracing is unaffected).
 pub fn toggle_layer(ws: Workspace, layer: &str) {
     ws.hidden_layers.update(|h| {
@@ -254,21 +286,7 @@ pub fn WorkspaceTools(
     let routing = move || ws.tool.get() == Tool::Route;
     let count = move || picks.with(Vec::len);
     let layers_open = RwSignal::new(false);
-    let layer_rows = layers
-        .into_iter()
-        .map(|l| {
-            let l2 = l.clone();
-            let name = l.clone();
-            view! {
-                <li><label>
-                    <input type="checkbox" data-layer=l.clone()
-                        prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l))
-                        on:change=move |_| toggle_layer(ws, &l2) />
-                    <span class="mono">{name}</span>
-                </label></li>
-            }
-        })
-        .collect_view();
+    let layer_rows = layer_items(ws, layers);
     let finish = move || {
         if count() >= 2 {
             on_finish.run(());
@@ -434,7 +452,13 @@ pub fn WorkspaceTools(
                 <div class="popover" data-testid="layers-popover" role="group" aria-label=tr("Visibilit\u{e9} des calques")
                     class:hidden=move || !layers_open.get()>
                     <p class="eyebrow">{tr("Calques affich\u{e9}s")}</p>
-                    <ul>{layer_rows}</ul>
+                    <p class="row">
+                        <button type="button" class="link small" data-testid="layers-show-all"
+                            on:click=move |_| ws.hidden_layers.set(Vec::new())>{tr("Tout afficher")}</button>
+                        <button type="button" class="link small" data-testid="layers-hide-all"
+                            on:click=move |_| ws.hidden_layers.set(ws.view.with(|v| v.as_ref().map(|v| v.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default()))>{tr("Tout masquer")}</button>
+                    </p>
+                    <ul class="layer-scroll">{layer_rows}</ul>
                 </div>
             </div>
             {move || (ws.tool.get() == Tool::Calibrate).then(|| calibrate.map(|ctl| view! {
@@ -578,21 +602,7 @@ pub fn DrawingInfo(
     #[prop(default = None)]
     project: Option<crate::project_ui::ProjectCtl>,
 ) -> impl IntoView {
-    let layers = plan
-        .layers
-        .iter()
-        .map(|l| {
-            let l1 = l.clone();
-            let l2 = l.clone();
-            view! {
-                <li><label>
-                    <input type="checkbox" prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l1))
-                        on:change=move |_| toggle_layer(ws, &l2) />
-                    <span class="mono small">{l.clone()}</span>
-                </label></li>
-            }
-        })
-        .collect_view();
+    let layers = layer_items(ws, plan.layers.clone());
     let blocks = plan
         .equipment
         .iter()

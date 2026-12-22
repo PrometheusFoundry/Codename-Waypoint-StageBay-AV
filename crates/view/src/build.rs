@@ -554,6 +554,57 @@ fn clean_mtext(s: &str) -> String {
     out
 }
 
+/// Box of the dense part of the drawing: the 0.5 to 99.5 percentile of the
+/// stroke centres on each axis, grown to hold the strokes centred inside.
+/// A real plan carries strays (a marker far from the building) that would
+/// shrink the plan to a dot at "zoom extents".
+fn core_extents(
+    groups: &BTreeMap<(usize, [u8; 3]), GroupAcc>,
+    texts: &[(usize, [u8; 3], f64, f64, f64, f64, String)],
+    all: [f64; 4],
+) -> [f64; 4] {
+    let mut xs: Vec<f64> = Vec::new();
+    let mut ys: Vec<f64> = Vec::new();
+    for g in groups.values() {
+        for r in &g.runs {
+            xs.push((r.2[0] + r.2[2]) / 2.0);
+            ys.push((r.2[1] + r.2[3]) / 2.0);
+        }
+    }
+    for t in texts {
+        xs.push(t.2);
+        ys.push(t.3);
+    }
+    if xs.len() < 20 {
+        return all;
+    }
+    xs.sort_unstable_by(f64::total_cmp);
+    ys.sort_unstable_by(f64::total_cmp);
+    let at = |v: &[f64], q: f64| v[((v.len() - 1) as f64 * q) as usize];
+    let (lx, hx, ly, hy) = (
+        at(&xs, 0.005),
+        at(&xs, 0.995),
+        at(&ys, 0.005),
+        at(&ys, 0.995),
+    );
+    let mut core = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    let mut grow = |bb: [f64; 4]| {
+        core[0] = core[0].min(bb[0]);
+        core[1] = core[1].min(bb[1]);
+        core[2] = core[2].max(bb[2]);
+        core[3] = core[3].max(bb[3]);
+    };
+    for g in groups.values() {
+        for r in &g.runs {
+            let (cx, cy) = ((r.2[0] + r.2[2]) / 2.0, (r.2[1] + r.2[3]) / 2.0);
+            if cx >= lx && cx <= hx && cy >= ly && cy <= hy {
+                grow(r.2);
+            }
+        }
+    }
+    if core[0] > core[2] { all } else { core }
+}
+
 /// Read a DWG (`AC10xx` header) or a DXF and build its display list.
 pub fn build_view(bytes: &[u8]) -> Result<DrawingView, ViewError> {
     let is_dwg = bytes.len() > 6 && bytes.starts_with(b"AC10");
@@ -613,6 +664,7 @@ pub fn build_view(bytes: &[u8]) -> Result<DrawingView, ViewError> {
     if ext[0] > ext[2] {
         ext = [0.0; 4];
     }
+    let core = core_extents(&b.groups, &b.texts, ext);
     let origin = [(ext[0] + ext[2]) / 2.0, (ext[1] + ext[3]) / 2.0];
     let rel = |x: f64, y: f64| ((x - origin[0]) as f32, (y - origin[1]) as f32);
 
@@ -681,6 +733,7 @@ pub fn build_view(bytes: &[u8]) -> Result<DrawingView, ViewError> {
     Ok(DrawingView {
         origin,
         extents: ext,
+        core,
         layers,
         groups,
         texts,
