@@ -1,5 +1,6 @@
 # ADR-0009: Flashback Player and the Media Server inside StageBay
 
+- **Superseded in part by [ADR-0012](ADR-0012-flashback-inside-stagebay.md) (2026-12-22):** playback now runs inside StageBay instead of being bridged.
 - Status: **PROPOSED**. GIDEON (this thread) starts building the first slices at once on Mubeen's instruction ("integrate all of those"); each slice is a draft PR. Mubeen can redirect at any time.
 - Date: 2026-12-20
 - Inputs read: `flashback-player` @ `db654a7` (v1.3.0, private, own code, `UNLICENSED`; cloned read-only, 225 node tests run: 225 pass), `docs/roadmap/master-spec-2026-12-20.md` (§6, 9, 10), `docs/design/integration-plan-2026-12-19.md`, `docs/handoffs/claude-ui-live-mode-2026-12-20.md`, ADR-0002, `crates/timing`.

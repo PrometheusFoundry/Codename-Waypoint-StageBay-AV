@@ -2,6 +2,8 @@
 //! or data lives here. The UI sends a route id, never geometry or lengths.
 //! Project paths from the UI are checked in app-core (`<name>.cablepath` only).
 
+mod player;
+
 use cablepath_app_core::{
     AppError, InventoryState, PlanSession, ProjectSource, ProjectWorkspace, SyntheticProject,
     create_project as core_create, open_project as core_open,
@@ -1298,6 +1300,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol(player::SCHEME, player::serve)
+        .on_window_event(player::on_window_event)
         .manage(source)
         .manage(DmxOut(std::sync::Mutex::new(None)))
         .manage(OscOut(std::sync::Mutex::new(None)))
@@ -1305,10 +1309,7 @@ pub fn run() {
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
         .setup(|app| {
-            use tauri::Manager;
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.set_title(&window_title());
-            }
+            player::set_up(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

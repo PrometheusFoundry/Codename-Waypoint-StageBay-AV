@@ -1,5 +1,5 @@
 [workspace]
 resolver = "3"
-members = ["crates/domain", "crates/cad", "crates/app-dto", "crates/app-core", "crates/project-store", "crates/pullsheet", "crates/inventory", "crates/export", "crates/labels", "crates/signalflow", "crates/timing", "crates/ledwall", "crates/showctl", "crates/showfile", "apps/desktop-ui", "apps/desktop-tauri/src-tauri"]
+members = ["crates/domain", "crates/cad", "crates/app-dto", "crates/app-core", "crates/project-store", "crates/pullsheet", "crates/inventory", "crates/export", "crates/labels", "crates/signalflow", "crates/timing", "crates/ledwall", "crates/showctl", "crates/showplayer", "crates/showfile", "apps/desktop-ui", "apps/desktop-tauri/src-tauri"]
 # The Phase 0 spike stays a separate, throwaway project.
 exclude = ["spikes/cad-ingest-spike"]
