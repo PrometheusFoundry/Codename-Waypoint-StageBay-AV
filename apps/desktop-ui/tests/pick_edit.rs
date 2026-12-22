@@ -101,3 +101,12 @@ fn a_shared_run_is_located_at_its_far_end_and_inserted_the_right_way_round() {
     assert!(!reversed_for(Some([-1.0, 0.0]), &runs[0].points));
     assert!(!reversed_for(None, &runs[0].points));
 }
+
+#[test]
+fn a_near_miss_means_the_equipment_before_the_tray_vertex_under_it() {
+    use cablepath_desktop_ui::pick_edit::near_miss;
+    let pts = [("v1", [0.0, 0.0], false), ("b1", [3.0, 0.0], true)];
+    assert_eq!(near_miss(pts, [1.0, 0.0], 5.0), Some("b1"));
+    assert_eq!(near_miss(pts, [-4.0, 0.0], 5.0), Some("v1"));
+    assert_eq!(near_miss(pts, [20.0, 0.0], 5.0), None);
+}

@@ -12,6 +12,9 @@ use crate::i18n::tr;
 use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
+/// The drawing a cable was traced on, and whether it is the open one.
+pub use cablepath_app_dto::RouteDrawingDto as DrawingRef;
+
 /// One selectable route with the core result shown for it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RouteEntry {
@@ -31,7 +34,14 @@ pub struct RouteEntry {
     pub traced: bool,
     /// The pull sheet's own length text (evidence only, never calculated on).
     pub sheet_length: Option<String>,
+    /// Its drawing, set only when the project has several.
+    pub drawing: Option<DrawingRef>,
     pub result: CalculationResultDto,
+}
+
+/// False for a cable of a closed drawing (ADR-0011).
+pub fn on_open_drawing(e: &RouteEntry) -> bool {
+    e.drawing.as_ref().is_none_or(|d| d.open)
 }
 
 /// What the canvas overlays show for a route: core values only. The measured
@@ -48,9 +58,11 @@ pub struct RouteBadge {
     pub to: Option<String>,
 }
 
+/// Cables of a closed drawing get no badge: their path is not on the canvas.
 pub fn badges_from(entries: &[RouteEntry]) -> Vec<RouteBadge> {
     entries
         .iter()
+        .filter(|e| on_open_drawing(e))
         .map(|e| {
             let ok = shows_resolved(&e.result);
             RouteBadge {
@@ -100,6 +112,9 @@ pub fn untraced_state(e: &RouteEntry) -> Option<&'static str> {
     if e.traced {
         return None;
     }
+    if e.drawing.as_ref().is_some_and(|d| !d.open) {
+        return Some("sur un autre plan");
+    }
     let restored_failed = e
         .result
         .findings
@@ -124,6 +139,7 @@ pub fn unresolved() -> &'static str {
 pub fn state_label(state: &str) -> &'static str {
     match state {
         "non restaur\u{e9}" => tr("non restaur\u{e9}"),
+        "sur un autre plan" => tr("sur un autre plan"),
         _ => tr("non trac\u{e9}"),
     }
 }
@@ -241,6 +257,7 @@ pub fn loaded_from_snapshot(
             notes: summary.notes,
             traced: summary.traced,
             sheet_length: summary.sheet_length,
+            drawing: summary.drawing,
             result,
         });
     }

@@ -89,9 +89,9 @@ impl std::error::Error for ExportError {}
 /// Column headers of the cable list, in order (CSV and XLSX sheet 1), in the
 /// export language. The display-length columns name the project's unit, e.g.
 /// `(ft-in)`.
-pub(crate) fn headers(fmt: &LengthFormat, l: ExportLang) -> [String; 20] {
+pub(crate) fn headers(fmt: &LengthFormat, l: ExportLang, drawings: bool) -> Vec<String> {
     let u = fmt.unit_label();
-    [
+    let mut h: Vec<String> = vec![
         t(l, "Câble").into(),
         t(l, "De").into(),
         t(l, "À").into(),
@@ -112,7 +112,17 @@ pub(crate) fn headers(fmt: &LengthFormat, l: ExportLang) -> [String; 20] {
         t(l, "Longueur feuille (preuve seulement)").into(),
         t(l, "Validation").into(),
         t(l, "Problèmes de validation").into(),
-    ]
+    ];
+    if drawings {
+        h.push(t(l, "Plan").into());
+    }
+    h
+}
+
+/// True when the cables come from a project with several drawings: the cable
+/// list then ends with a `Plan` column (ADR-0011).
+pub(crate) fn names_drawings(rows: &[CableRow]) -> bool {
+    rows.iter().any(|r| !r.drawing.is_empty())
 }
 
 /// A cable's validation status: the worst severity among its open issues
@@ -338,6 +348,8 @@ pub(crate) struct CableRow {
     pub sheet_length: String,
     pub validation: &'static str,
     pub validation_issues: String,
+    /// File name of its drawing; empty in a project with one drawing.
+    pub drawing: String,
     /// Resolved / unresolved label in the export language.
     pub status: &'static str,
 }
@@ -371,6 +383,11 @@ fn cable_row(
         sheet_length: route.sheet_length.clone().unwrap_or_default(),
         validation: validation_status(issues, &route.route_id, l),
         validation_issues: validation_issues_text(issues, &route.route_id, l),
+        drawing: route
+            .drawing
+            .as_ref()
+            .map(|d| d.name.clone())
+            .unwrap_or_default(),
     }
 }
 

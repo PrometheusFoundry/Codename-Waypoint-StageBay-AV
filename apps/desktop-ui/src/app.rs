@@ -222,6 +222,7 @@ pub fn App() -> impl IntoView {
     // The open project's whole state (`None`: no saved project is open).
     let wst: RwSignal<Option<WorkspaceStateDto>> = RwSignal::new(None);
     let drawing_name: RwSignal<Option<String>> = RwSignal::new(None);
+    let drawings = RwSignal::new(Vec::new());
     let notices: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let unrestored = RwSignal::new(Vec::new());
     let ws_error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -322,6 +323,7 @@ pub fn App() -> impl IntoView {
         unrestored.set(st.unrestored.clone());
         notices.set(st.notices.clone());
         drawing_name.set(st.drawing_name.clone());
+        drawings.set(st.drawings.clone());
         sheet_applied.set(st.pullsheet_source_id.is_some());
         planned_count.set(st.planned_count);
         untraced_count.set(st.untraced_count);
@@ -420,6 +422,13 @@ pub fn App() -> impl IntoView {
                                 ws.tool.set(Tool::Select);
                                 ws.selection.set(Selection::None);
                                 ws.hidden_layers.set(Vec::new());
+                                // An edit or a calibration begun on the other
+                                // drawing must not end on this one.
+                                planned.set(None);
+                                editing.set(None);
+                                ws.editing_run.set(None);
+                                ws.pick_cursor.set(None);
+                                ws.calib.set(Vec::new());
                             }
                             "ws_trace" => {
                                 picks.set(Vec::new());
@@ -769,16 +778,38 @@ pub fn App() -> impl IntoView {
             reading.set(false);
         }
     });
-    let on_import_drawing = Callback::new(move |(p, copy): (String, bool)| {
+    let read_drawing = move |cmd: &'static str, args: Value| {
         if !busy.get_untracked() {
             reading.set(true);
         }
-        invoke_ws(
-            "ws_import_drawing",
-            crate::api::ws_import_args(p.trim(), copy),
-            ws_error,
-            true,
-        )
+        invoke_ws(cmd, args, ws_error, true)
+    };
+    // The first drawing, or one more tab: cables already traced stay on their
+    // own drawing. Only "Remplacer le plan ouvert" retraces them.
+    let on_import_drawing = Callback::new(move |(p, copy): (String, bool)| {
+        let cmd = if drawings.with_untracked(Vec::is_empty) {
+            "ws_import_drawing"
+        } else {
+            "ws_add_drawing"
+        };
+        read_drawing(cmd, crate::api::ws_import_args(p.trim(), copy))
+    });
+    let on_replace_drawing = Callback::new(move |()| {
+        leptos::task::spawn_local(async move {
+            match crate::api::pick_path("drawing").await {
+                Ok(Some(p)) => read_drawing(
+                    "ws_import_drawing",
+                    crate::api::ws_import_args(p.trim(), dxf_copy.get_untracked()),
+                ),
+                Ok(None) => {}
+                Err(e) => ws_error.set(Some(e)),
+            }
+        });
+    });
+    let replace = Signal::derive(move || {
+        drawings
+            .with(|d| d.iter().any(|d: &cablepath_app_dto::DrawingDto| d.active))
+            .then_some(on_replace_drawing)
     });
     // "Ouvrir un DWG ou DXF": the system's file window, then the Cable Path
     // viewer. In a project the drawing is imported; otherwise it just opens.
@@ -802,6 +833,12 @@ pub fn App() -> impl IntoView {
             }
         });
     });
+    // An export measures the drawings not read yet: show the same totals.
+    let after_export = move || {
+        if unrestored.with_untracked(|u| u.iter().any(|u| u.unmeasured)) {
+            invoke_ws("ws_measure_drawings", serde_json::json!({}), ws_error, true);
+        }
+    };
     // Export.
     let on_export = Callback::new(move |format: &'static str| {
         if busy.get_untracked() {
@@ -811,6 +848,7 @@ pub fn App() -> impl IntoView {
         leptos::task::spawn_local(async move {
             export_result.set(Some(crate::api::ws_export(format).await));
             busy.set(false);
+            after_export();
         });
     });
     // Pull sheet (staged like the inventory) and "Tracer ce câble".
@@ -1061,6 +1099,7 @@ pub fn App() -> impl IntoView {
                 crate::api::ws_export_labels(&[], &o.sheet_id, o.copies, o.start_slot).await,
             ));
             busy.set(false);
+            after_export();
         });
     });
     let on_export_pull = Callback::new(move |()| {
@@ -1071,6 +1110,7 @@ pub fn App() -> impl IntoView {
         leptos::task::spawn_local(async move {
             pull_export.set(Some(crate::api::ws_export_pull_list().await));
             busy.set(false);
+            after_export();
         });
     });
     let review = crate::validation_ui::ValidationReview {
@@ -1119,6 +1159,23 @@ pub fn App() -> impl IntoView {
         }),
         busy,
         drawing_name,
+        drawings,
+        on_add_drawing: on_import,
+        on_activate_drawing: Callback::new(move |id: String| {
+            read_drawing("ws_activate_drawing", crate::api::ws_drawing_args(&id))
+        }),
+        on_remove_drawing: Callback::new(move |id: String| {
+            invoke_ws(
+                "ws_remove_drawing",
+                crate::api::ws_drawing_args(&id),
+                ws_error,
+                true,
+            )
+        }),
+        on_measure_drawings: Callback::new(move |_| {
+            invoke_ws("ws_measure_drawings", serde_json::json!({}), ws_error, true)
+        }),
+        on_replace_drawing,
         notices,
         unrestored,
         error: ws_error,
@@ -1273,6 +1330,7 @@ pub fn App() -> impl IntoView {
                 leptos::task::spawn_local(async move {
                     tk_exported.set(Some(crate::api::ws_export_selection(format, &ids).await));
                     busy.set(false);
+                    after_export();
                 });
             }),
             on_set_notes: Callback::new(move |(id, notes): (String, String)| {
@@ -1400,7 +1458,7 @@ pub fn App() -> impl IntoView {
             {move || if wst.with(Option::is_some) {
                 view! {
                     <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into() can_undo=can_undo
-                        on_pick=on_import on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
+                        on_pick=on_import on_replace=Some(replace) on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
                     <WorkspaceNotices ctl=project_ctl />
                 }
                 .into_any()
@@ -1441,17 +1499,27 @@ pub fn App() -> impl IntoView {
         (view_plan, thumb, tools, inventory, object_panel)
     };
     // Keep the selected route when the screen is rebuilt, else show the newest.
-    let kept_route = move |ids: Vec<String>| match ws.selection.get_untracked() {
-        Selection::Route(id) if ids.contains(&id) => id,
-        _ => ids.last().cloned().unwrap_or_default(),
+    // Each id with whether the open drawing shows it.
+    let kept_route = move |ids: Vec<(String, bool)>| match ws.selection.get_untracked() {
+        Selection::Route(id) if ids.iter().any(|(i, _)| *i == id) => id,
+        _ => ids
+            .into_iter()
+            .rfind(|(_, here)| *here)
+            .map(|(i, _)| i)
+            .unwrap_or_default(),
     };
     view! {
         {move || match (wst.get(), plan_state.get(), state.get()) {
             (Some(w), _, _) => {
                 let loaded = loaded_from_snapshot(w.cable_list.clone());
-                let ids: Vec<String> = loaded
+                // A selected cable stays selected; otherwise never land on one
+                // the open drawing does not show.
+                let ids: Vec<(String, bool)> = loaded
                     .as_ref()
-                    .map(|l| l.entries.iter().map(|e| e.route_id.clone()).collect())
+                    .map(|l| {
+                        let here = crate::components::on_open_drawing;
+                        l.entries.iter().map(|e| (e.route_id.clone(), here(e))).collect()
+                    })
                     .unwrap_or_default();
                 let last = kept_route(ids);
                 let badges = loaded
@@ -1490,7 +1558,7 @@ pub fn App() -> impl IntoView {
             }
             (None, Some(st), _) => {
                 let loaded = loaded_from_snapshot(st.snapshot.clone());
-                let ids: Vec<String> = st.traced.iter().map(|t| t.route_id.clone()).collect();
+                let ids: Vec<(String, bool)> = st.traced.iter().map(|t| (t.route_id.clone(), true)).collect();
                 let last = kept_route(ids);
                 let badges = loaded
                     .as_ref()

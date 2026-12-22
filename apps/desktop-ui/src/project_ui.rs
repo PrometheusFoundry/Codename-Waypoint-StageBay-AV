@@ -27,6 +27,16 @@ pub struct ProjectCtl {
     pub busy: RwSignal<bool>,
     /// File name of the registered drawing.
     pub drawing_name: RwSignal<Option<String>>,
+    /// The project's drawings in tab order (ADR-0011).
+    pub drawings: RwSignal<Vec<cablepath_app_dto::DrawingDto>>,
+    /// Pick a file and add it as a new drawing; open or remove one by id.
+    pub on_add_drawing: Callback<()>,
+    pub on_activate_drawing: Callback<String>,
+    pub on_remove_drawing: Callback<String>,
+    /// Read the closed drawings left out when the project opened.
+    pub on_measure_drawings: Callback<()>,
+    /// Pick a file that takes the open drawing's place (cables retraced).
+    pub on_replace_drawing: Callback<()>,
     /// Warnings found while opening (changed or missing originals...).
     pub notices: RwSignal<Vec<String>>,
     pub unrestored: RwSignal<Vec<UnrestoredRouteDto>>,
@@ -153,6 +163,12 @@ impl ProjectCtl {
             export_ready: Signal::stored(export_ready),
             busy: RwSignal::new(false),
             drawing_name: RwSignal::new(None),
+            drawings: RwSignal::new(Vec::new()),
+            on_add_drawing: Callback::new(|()| {}),
+            on_activate_drawing: Callback::new(|_: String| {}),
+            on_remove_drawing: Callback::new(|_: String| {}),
+            on_measure_drawings: Callback::new(|_| {}),
+            on_replace_drawing: Callback::new(|()| {}),
             notices: RwSignal::new(Vec::new()),
             unrestored: RwSignal::new(Vec::new()),
             error: RwSignal::new(None),
@@ -246,6 +262,9 @@ pub fn DrawingImportBar(
     reading: Signal<bool>,
     can_undo: Signal<bool>,
     on_pick: Callback<()>,
+    /// Replace the open drawing (absent: none is open yet).
+    #[prop(optional_no_strip)]
+    on_replace: Option<Signal<Option<Callback<()>>>>,
     on_import: Callback<(String, bool)>,
     on_undo: Callback<()>,
     on_close: Callback<()>,
@@ -268,6 +287,11 @@ pub fn DrawingImportBar(
                 </button>
             </crate::plan::DrawingPathField>
             <Show when=move || reading.get()><crate::plan::ReadingNote /></Show>
+            {move || on_replace.and_then(|r| r.get()).map(|cb| view! {
+                <button type="button" data-testid="replace-drawing" disabled=move || busy.get()
+                    title=tr("Mettre une nouvelle version \u{e0} la place du plan ouvert : ses c\u{e2}bles sont retrac\u{e9}s avec les m\u{ea}mes points, longueurs \u{e0} v\u{e9}rifier")
+                    on:click=move |_| cb.run(())>{tr("Remplacer le plan ouvert")}</button>
+            })}
             <button type="button" data-testid="undo-route"
                 disabled=move || busy.get() || !can_undo.get()
                 on:click=move |_| on_undo.run(())>{icons::undo()}{tr("Retirer le dernier c\u{e2}ble")}</button>
@@ -303,7 +327,8 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
         })
     };
     let unrestored = move || {
-        let list = ctl.unrestored.get();
+        let mut list = ctl.unrestored.get();
+        list.retain(|u| !u.unmeasured);
         (!list.is_empty()).then(|| {
             let n = list.len();
             let rows = list
@@ -329,6 +354,22 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
                     <h3>{format!("{n} {}", tr("c\u{e2}ble(s) non restaur\u{e9}(s) sur le dessin"))}</h3>
                     <p class="small">{tr("Conserv\u{e9}s dans le projet, sans longueur : ils ne sont perdus que si vous les retirez.")}</p>
                     <ul class="unrestored-list">{rows}</ul>
+                </div>
+            }
+        })
+    };
+    // Cables of a large closed drawing: nothing failed, but they count
+    // nowhere until it is read.
+    let parked = move || {
+        let n = ctl
+            .unrestored
+            .with(|u| u.iter().filter(|u| u.unmeasured).count());
+        (n > 0).then(|| {
+            view! {
+                <div class="warn-note confirm-inline" role="status" data-testid="parked-cables">
+                    <span>{format!("{n} {}", tr("c\u{e2}ble(s) sur un gros plan pas encore lu : absents des totaux. Un export les mesure d'abord."))}</span>
+                    <button type="button" class="btn" data-testid="measure-drawings" disabled=move || ctl.busy.get()
+                        on:click=move |_| ctl.on_measure_drawings.run(())>{tr("Mesurer ces c\u{e2}bles")}</button>
                 </div>
             }
         })
@@ -374,6 +415,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
             <SharedRunsBar ctl=ctl />
             {drawing}
             {notices}
+            {parked}
             {unrestored}
             {move || ctl.error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="ws-error">{e}</p> })}
         </section>

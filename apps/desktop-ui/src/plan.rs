@@ -350,8 +350,12 @@ pub fn PlanView(
         .filter_map(|b| b.tag.clone().map(|t| (t, b.at, b.snap_id.clone())))
         .map(|(t, [x, y], id)| {
             let tag = t.clone();
+            let id2 = id.clone();
+            // The name picks its equipment, like the marker beside it.
             view! {
-                <text class="plan-tag" class:hidden=move || snap_hidden(&id) || !ws.show_tags.get() || is_end(&tag)
+                <text class="plan-tag" data-tag=id.clone()
+                    on:click=move |ev| { ev.stop_propagation(); activate(&id2) }
+                    class:hidden=move || snap_hidden(&id) || !ws.show_tags.get() || is_end(&tag)
                     x=x + r_equip * 1.4 y=-(y + r_equip * 1.2) font-size=span * 0.022>{t}</text>
             }
         })
@@ -885,7 +889,24 @@ pub fn PlanView(
                                 ws.pick_cursor.get_untracked(),
                             );
                             let prev = pick_before(i);
-                            if let Some(at) = at {
+                            // A near miss is the point, not a free point beside
+                            // it: that would lose the destination and leave
+                            // the tray network.
+                            let near = at.and_then(|at| {
+                                snaps.with_value(|s| {
+                                    crate::pick_edit::near_miss(
+                                        s.iter()
+                                            .filter(|q| !snap_hidden(&q.id))
+                                            .map(|q| (q.id.as_str(), q.at, q.tag.is_some())),
+                                        at,
+                                        crate::pick_edit::CLICK_SNAP_PX / scale(),
+                                    )
+                                    .map(str::to_string)
+                                })
+                            });
+                            if let Some(id) = near {
+                                activate(&id);
+                            } else if let Some(at) = at {
                                 let [x, y] = if ev.shift_key() { canvas::ortho(prev, at) } else { at };
                                 if let Some(id) = cablepath_app_dto::picks::free_pick_id(x, y) {
                                     insert_pick(id);

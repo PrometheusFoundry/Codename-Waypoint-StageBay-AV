@@ -12,6 +12,9 @@
 //! Nothing is dropped or guessed: a pull sheet line that is not traced yet,
 //! or a saved route that no longer traces on the drawing, stays in the cable
 //! list (and the exports) as an unresolved line with the reason.
+//!
+//! A project may hold several drawings (ADR-0011). One is open; the cables of
+//! the others are measured on their own drawing and count like the rest.
 
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::MeasurementSettingsDto;
@@ -23,13 +26,14 @@ use cablepath_app_dto::{
 };
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
-    ProjectSnapshotDto, PullListDto, PullSheetPreviewDto, RouteSummary, SheetIssueDto,
-    SheetRawLineDto, SheetReadDto, SlackPolicyDto, SlackPolicyInputDto, UnrestoredRouteDto,
-    WorkspaceStateDto,
+    ProjectSnapshotDto, PullListDto, PullSheetPreviewDto, RouteDrawingDto, RouteSummary,
+    SheetIssueDto, SheetRawLineDto, SheetReadDto, SlackPolicyDto, SlackPolicyInputDto,
+    UnrestoredRouteDto, WorkspaceStateDto,
 };
 use cablepath_app_dto::{SeverityDto, ValidationDispositionDto, ValidationHistoryDto};
 use cablepath_app_dto::{ShowCueDto, ShowDto};
 use cablepath_app_dto::{SignalDeviceDto, SignalFlowDto, SignalLimitDto, SignalLinkDto};
+use cablepath_cad::TracedRoute;
 use cablepath_domain::LinearUnit;
 use cablepath_domain::measure::{
     Calibration, Code, DrawingScale, MeasurementSettings, ScaleOrigin,
@@ -44,6 +48,7 @@ use cablepath_project_store::{
     SheetReadingRecord, SlackRecord, SourceCheck, SourcePolicy, TracedRecord, WorkspaceRecord,
 };
 use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet, ReadOptions};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// Finding codes added by the workspace for lines that have no route.
@@ -68,7 +73,8 @@ pub struct ProjectWorkspace {
     drawing_source_id: Option<String>,
     drawing_name: Option<String>,
     /// The project's drawings in tab order (ADR-0011); the open one is
-    /// `drawing_source_id`. Routes of the others are parked in `unrestored`.
+    /// `drawing_source_id`. Routes of the others are parked in `unrestored`
+    /// and measured through `closed`.
     drawings: Vec<String>,
     inventory_source_id: Option<String>,
     pullsheet_source_id: Option<String>,
@@ -89,6 +95,14 @@ pub struct ProjectWorkspace {
     sheet_edits: Vec<SheetEditRecord>,
     plan: Option<PlanSession>,
     unrestored: Vec<(TracedRecord, String)>,
+    /// Routes of closed drawings as traced there, by route id (ADR-0011).
+    /// Their saved record stays in `unrestored`; a route found here is
+    /// measured, one that is not has no length. Never saved.
+    closed: BTreeMap<String, TracedRoute>,
+    /// Closed drawings already traced for `closed`, and those whose file
+    /// could not be read (tried again on the next measure).
+    closed_read: BTreeSet<String>,
+    closed_failed: BTreeSet<String>,
     /// Shared runs (saved once, used by several cables). The open plan
     /// session keeps a copy for tracing; this is the saved list.
     runs: Vec<SharedRunRecord>,
@@ -171,6 +185,21 @@ fn read_registered(store: &ProjectStore, id: &str) -> Result<(String, Vec<u8>), 
         ))
     })?;
     Ok((source.original_name, bytes))
+}
+
+/// A registered drawing, parsed at the scale saved for it. Also returns the
+/// file's size in bytes.
+fn read_drawing(
+    store: &ProjectStore,
+    id: &str,
+) -> Result<(String, cablepath_cad::Plan, u64), AppError> {
+    let (name, bytes) = read_registered(store, id)?;
+    let mut plan =
+        cablepath_cad::parse_drawing(&bytes, &name).map_err(|e| AppError::Plan(e.to_string()))?;
+    if let Some(scale) = store.drawing_scale(id)? {
+        plan.scale = scale;
+    }
+    Ok((name, plan, bytes.len() as u64))
 }
 
 /// The result of a line with no route: unresolved, with the reason.
@@ -301,6 +330,9 @@ impl ProjectWorkspace {
             sheet_edits: Vec::new(),
             plan: None,
             unrestored: Vec::new(),
+            closed: BTreeMap::new(),
+            closed_read: BTreeSet::new(),
+            closed_failed: BTreeSet::new(),
             runs: Vec::new(),
             next_run_number: 1,
             library: CableLibrary::new(),
@@ -360,15 +392,8 @@ impl ProjectWorkspace {
             });
         let parked = ws.parked(other);
         match &saved.drawing_source_id {
-            Some(id) => match read_registered(&ws.store, id).and_then(|(name, bytes)| {
-                let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
-                    .map_err(|e| AppError::Plan(e.to_string()))?;
-                if let Some(scale) = ws.store.drawing_scale(id)? {
-                    plan.scale = scale;
-                }
-                Ok((name, plan))
-            }) {
-                Ok((name, plan)) => {
+            Some(id) => match read_drawing(&ws.store, id) {
+                Ok((name, plan, _)) => {
                     ws.drawing_name = Some(name);
                     let mut session = PlanSession::from_plan(plan, false);
                     session.set_inventory(ws.inventory.applied().cloned());
@@ -396,6 +421,7 @@ impl ProjectWorkspace {
                 ws.unrestored.extend(parked);
             }
         }
+        ws.measure_closed(false);
         Ok(ws)
     }
 
@@ -501,25 +527,10 @@ impl ProjectWorkspace {
 
     /// The cable list's lines and their core results, in list order.
     fn cable_list_parts(&self) -> Result<(Vec<RouteSummary>, Vec<CalculationResult>), AppError> {
-        let traced: Vec<RouteSummary> = self
-            .plan
-            .as_ref()
-            .map(|p| p.list_routes())
-            .unwrap_or_default();
-        let traced_core: Vec<CalculationResult> = self
-            .plan
-            .as_ref()
-            .map(|p| p.calculate_all())
-            .unwrap_or_default();
-        if traced.len() != traced_core.len() {
-            return Err(AppError::Store(format!(
-                "{} résultats pour {} câbles",
-                traced_core.len(),
-                traced.len()
-            )));
-        }
+        let (traced, traced_core) = self.measured_lines()?;
+        let unrestored: Vec<&(TracedRecord, String)> = self.unmeasured().collect();
         let mut used = vec![false; traced.len()];
-        let mut unrestored_used = vec![false; self.unrestored.len()];
+        let mut unrestored_used = vec![false; unrestored.len()];
         let mut routes = Vec::new();
         let mut core = Vec::new();
         let unrestored_line = |(r, reason): &(TracedRecord, String),
@@ -536,6 +547,7 @@ impl ProjectWorkspace {
                     notes: r.notes.clone(),
                     traced: false,
                     sheet_length: sheet.and_then(|s| non_empty(&s.length_raw)),
+                    drawing: self.route_drawing(r.drawing_source_id.as_deref()),
                 },
                 no_route_result(
                     &r.route_id,
@@ -560,8 +572,7 @@ impl ProjectWorkspace {
                     line.sheet_length = non_empty(&p.length_raw);
                     routes.push(line);
                     core.push(traced_core[i].clone());
-                } else if let Some(j) = self
-                    .unrestored
+                } else if let Some(j) = unrestored
                     .iter()
                     .position(|(r, _)| r.route_id == l.route_id)
                 {
@@ -570,7 +581,7 @@ impl ProjectWorkspace {
                         continue;
                     }
                     unrestored_used[j] = true;
-                    let (line, result) = unrestored_line(&self.unrestored[j], Some(p));
+                    let (line, result) = unrestored_line(unrestored[j], Some(p));
                     routes.push(line);
                     core.push(result);
                 }
@@ -587,6 +598,7 @@ impl ProjectWorkspace {
                     notes: p.notes.clone(),
                     traced: false,
                     sheet_length: non_empty(&p.length_raw),
+                    drawing: None,
                 });
                 core.push(no_route_result(
                     &p.cable_id,
@@ -601,7 +613,7 @@ impl ProjectWorkspace {
                 core.push(traced_core[i].clone());
             }
         }
-        for (j, u) in self.unrestored.iter().enumerate() {
+        for (j, u) in unrestored.iter().enumerate() {
             if !unrestored_used[j] {
                 let (line, result) = unrestored_line(u, None);
                 routes.push(line);
@@ -609,6 +621,174 @@ impl ProjectWorkspace {
             }
         }
         Ok((routes, core))
+    }
+
+    /// Every measured route and its result: the open drawing's, then those of
+    /// the closed drawings, each measured on its own drawing at its own scale
+    /// (ADR-0011). Lengths are engine lengths in µm, so drawings in different
+    /// units add up. With several drawings the lines follow the drawing list,
+    /// whichever one is open.
+    fn measured_lines(&self) -> Result<(Vec<RouteSummary>, Vec<CalculationResult>), AppError> {
+        let mut lines = Vec::new();
+        if let Some(p) = &self.plan {
+            let (routes, core) = (p.list_routes(), p.calculate_all());
+            if routes.len() != core.len() {
+                return Err(AppError::Store(format!(
+                    "{} résultats pour {} câbles",
+                    core.len(),
+                    routes.len()
+                )));
+            }
+            let id = self.drawing_source_id.as_deref();
+            let drawing = self.route_drawing(id);
+            lines.extend(routes.into_iter().zip(core).map(|(mut r, c)| {
+                r.drawing = drawing.clone();
+                (self.drawing_position(id), r, c)
+            }));
+        }
+        let inventory = self.inventory.applied();
+        for (r, _) in &self.unrestored {
+            let Some(t) = self.closed.get(&r.route_id) else {
+                continue;
+            };
+            let family = r.cable_type.as_deref();
+            let catalog =
+                family.and_then(|f| crate::library::catalog(self.library.types(), inventory, f));
+            let result =
+                crate::calculate_traced(&t.route, self.slack.for_family(family), catalog.as_ref());
+            let id = r.drawing_source_id.as_deref();
+            lines.push((
+                self.drawing_position(id),
+                RouteSummary {
+                    route_id: r.route_id.clone(),
+                    label: t.label.clone(),
+                    synthetic: false,
+                    from: t.from_tag.clone(),
+                    to: t.to_tag.clone(),
+                    cable_type: r.cable_type.clone(),
+                    connector: family.and_then(|f| {
+                        crate::library::connector(self.library.types(), inventory, f)
+                    }),
+                    notes: r.notes.clone(),
+                    traced: true,
+                    sheet_length: None,
+                    drawing: self.route_drawing(id),
+                },
+                result,
+            ));
+        }
+        lines.sort_by_key(|(at, ..)| *at);
+        Ok(lines.into_iter().map(|(_, r, c)| (r, c)).unzip())
+    }
+
+    /// Saved routes with no length: not traced again on their drawing, or on
+    /// a closed drawing that is not read.
+    fn unmeasured(&self) -> impl Iterator<Item = &(TracedRecord, String)> {
+        self.unrestored
+            .iter()
+            .filter(|(r, _)| !self.closed.contains_key(&r.route_id))
+    }
+
+    fn drawing_position(&self, id: Option<&str>) -> usize {
+        self.drawings
+            .iter()
+            .position(|d| Some(d.as_str()) == id)
+            .unwrap_or(usize::MAX)
+    }
+
+    /// The drawing shown beside a cable, once the project has several.
+    fn route_drawing(&self, id: Option<&str>) -> Option<RouteDrawingDto> {
+        if self.drawings.len() < 2 {
+            return None;
+        }
+        let id = id?;
+        let open = self.drawing_source_id.as_deref() == Some(id);
+        Some(RouteDrawingDto {
+            source_id: id.to_string(),
+            name: match &self.drawing_name {
+                Some(n) if open => n.clone(),
+                _ => self.drawing_label(id),
+            },
+            open,
+        })
+    }
+
+    /// Measure the cables of the closed drawings that were not read yet, so
+    /// they reach the totals and exports. A large file takes long and a lot
+    /// of memory: it is read only when `large` is set. One drawing is held at
+    /// a time and only its traced routes are kept. A drawing that cannot be
+    /// read, or a route that no longer traces, keeps the reason.
+    fn measure_closed(&mut self, large: bool) {
+        for id in self.drawings.clone() {
+            if self.drawing_source_id.as_ref() == Some(&id) || self.closed_read.contains(&id) {
+                continue;
+            }
+            let records: Vec<TracedRecord> = self
+                .unrestored
+                .iter()
+                .filter(|(r, _)| r.drawing_source_id.as_ref() == Some(&id))
+                .map(|(r, _)| r.clone())
+                .collect();
+            if records.is_empty() {
+                continue;
+            }
+            let bytes = self
+                .store
+                .source_with_path(&id)
+                .ok()
+                .and_then(|(_, path)| std::fs::metadata(path).ok())
+                .map_or(0, |m| m.len());
+            if !large && bytes >= LARGE_DRAWING_BYTES {
+                continue;
+            }
+            let reasons: Vec<(String, String)> = match read_drawing(&self.store, &id) {
+                Ok((name, plan, _)) => {
+                    let mut session = PlanSession::from_plan(plan, false);
+                    session.set_runs(own_runs(&self.runs, Some(&id)));
+                    let failed = session.restore(&records);
+                    self.keep_closed(&id, session);
+                    failed
+                        .into_iter()
+                        .map(|(r, e)| (r.route_id, format!("plan {name} : {e}")))
+                        .collect()
+                }
+                Err(e) => {
+                    let reason = format!("plan {} non chargé : {e}", self.drawing_label(&id));
+                    self.closed_failed.insert(id);
+                    records
+                        .into_iter()
+                        .map(|r| (r.route_id, reason.clone()))
+                        .collect()
+                }
+            };
+            for (r, reason) in &mut self.unrestored {
+                if let Some((_, why)) = reasons.iter().find(|(x, _)| *x == r.route_id) {
+                    *reason = why.clone();
+                }
+            }
+        }
+    }
+
+    /// Keep the routes traced on drawing `id`, now closed.
+    fn keep_closed(&mut self, id: &str, session: PlanSession) {
+        for t in session.into_traced() {
+            self.closed.insert(t.route.id.clone(), t);
+        }
+        self.closed_failed.remove(id);
+        self.closed_read.insert(id.to_string());
+    }
+
+    /// Measure the cables of every closed drawing, large files included.
+    /// Called before an export, so no cable is left out of it only because
+    /// its drawing is closed. Reads nothing when all are measured.
+    pub fn measure_all(&mut self) {
+        self.measure_closed(true);
+    }
+
+    /// [`Self::measure_all`], then the new state.
+    pub fn measure_drawings(&mut self) -> Result<WorkspaceStateDto, AppError> {
+        self.measure_all();
+        self.state()
     }
 
     /// The run of show Live Mode reads: the show control cue list, each cue
@@ -926,13 +1106,14 @@ impl ProjectWorkspace {
             untraced_count,
             cable_list,
             unrestored: self
-                .unrestored
-                .iter()
+                .unmeasured()
                 .map(|(r, reason)| UnrestoredRouteDto {
                     route_id: r.route_id.clone(),
                     picks: r.picks.clone(),
                     cable_type: r.cable_type.clone(),
                     reason: reason.clone(),
+                    drawing_source_id: r.drawing_source_id.clone(),
+                    unmeasured: self.not_read(r),
                 })
                 .collect(),
             notices: self.notices.clone(),
@@ -953,7 +1134,7 @@ impl ProjectWorkspace {
                     route_id: l.route_id.clone(),
                 })
                 .collect(),
-            reconciliation: self.reconciliation(),
+            reconciliation: self.reconciliation()?,
             takeoff_groups,
             validation: Vec::new(),
             pull_list: Default::default(),
@@ -1091,17 +1272,8 @@ impl ProjectWorkspace {
     }
 
     /// The pull sheet against the routes (spec §9). Read-only.
-    pub fn reconciliation(&self) -> Vec<ReconFindingDto> {
-        let traced = self
-            .plan
-            .as_ref()
-            .map(|p| p.list_routes())
-            .unwrap_or_default();
-        let results = self
-            .plan
-            .as_ref()
-            .map(|p| p.calculate_all())
-            .unwrap_or_default();
+    pub fn reconciliation(&self) -> Result<Vec<ReconFindingDto>, AppError> {
+        let (traced, results) = self.measured_lines()?;
         let mut routes: Vec<crate::reconcile::RouteFacts> = traced
             .iter()
             .enumerate()
@@ -1117,8 +1289,7 @@ impl ProjectWorkspace {
             })
             .collect();
         routes.extend(
-            self.unrestored
-                .iter()
+            self.unmeasured()
                 .map(|(r, _)| crate::reconcile::RouteFacts {
                     route_id: r.route_id.clone(),
                     traced: false,
@@ -1126,12 +1297,12 @@ impl ProjectWorkspace {
                     catalog_missing: false,
                 }),
         );
-        crate::reconcile::reconcile(
+        Ok(crate::reconcile::reconcile(
             &self.effective_planned(),
             &routes,
             &self.links,
             self.pullsheet_source_id.is_some(),
-        )
+        ))
     }
 
     /// The project's measurement settings.
@@ -1241,8 +1412,8 @@ impl ProjectWorkspace {
     }
 
     /// Add a drawing to the project and open it. The routes traced on the
-    /// drawing that was open stay on it (parked, saved, shown as unresolved
-    /// until it is opened again); nothing is retraced.
+    /// drawing that was open stay on it, saved and measured; nothing is
+    /// retraced.
     pub fn add_drawing(&mut self, path: &Path, copy: bool) -> Result<WorkspaceStateDto, AppError> {
         let (id, name, plan, bytes) = self.register_and_parse(path, copy)?;
         if self.drawing_source_id.as_ref() == Some(&id) {
@@ -1260,12 +1431,7 @@ impl ProjectWorkspace {
         if self.drawing_source_id.as_deref() == Some(source_id) {
             return self.state();
         }
-        let (name, bytes) = read_registered(&self.store, source_id)?;
-        let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
-            .map_err(|e| AppError::Plan(e.to_string()))?;
-        if let Some(scale) = self.store.drawing_scale(source_id)? {
-            plan.scale = scale;
-        }
+        let (name, plan, bytes) = read_drawing(&self.store, source_id)?;
         self.install_plan(source_id.to_string(), name, plan, bytes, false)
     }
 
@@ -1306,7 +1472,7 @@ impl ProjectWorkspace {
         &mut self,
         path: &Path,
         copy: bool,
-    ) -> Result<(String, String, cablepath_cad::Plan, Vec<u8>), AppError> {
+    ) -> Result<(String, String, cablepath_cad::Plan, u64), AppError> {
         // Check the file the same way as opening a drawing (path, size, DXF).
         PlanSession::open_dxf(path)?;
         let policy = if copy {
@@ -1315,14 +1481,9 @@ impl ProjectWorkspace {
             SourcePolicy::Link
         };
         let reg = self.store.register_source(path, policy)?;
-        let (name, bytes) = read_registered(&self.store, &reg.source.id)?;
-        let mut plan = cablepath_cad::parse_drawing(&bytes, &name)
-            .map_err(|e| AppError::Plan(e.to_string()))?;
         // A scale set earlier for this exact file (same registered id) still
         // applies; a different file starts from its own header.
-        if let Some(scale) = self.store.drawing_scale(&reg.source.id)? {
-            plan.scale = scale;
-        }
+        let (name, plan, bytes) = read_drawing(&self.store, &reg.source.id)?;
         Ok((reg.source.id, name, plan, bytes))
     }
 
@@ -1365,13 +1526,29 @@ impl ProjectWorkspace {
             .unwrap_or_else(|_| id.to_string())
     }
 
-    /// Routes of other drawings, kept unresolved with the reason.
+    /// True for a route whose closed drawing was not read yet.
+    fn not_read(&self, r: &TracedRecord) -> bool {
+        r.drawing_source_id.as_ref().is_some_and(|d| {
+            self.drawing_source_id.as_ref() != Some(d)
+                && self.drawings.contains(d)
+                && !self.closed_read.contains(d)
+                && !self.closed_failed.contains(d)
+        })
+    }
+
+    /// Routes of other drawings, with the reason they have no length until
+    /// their drawing is read ([`Self::measure_closed`]).
     fn parked(&self, records: Vec<TracedRecord>) -> Vec<(TracedRecord, String)> {
         records
             .into_iter()
             .map(|r| {
                 let reason = match r.drawing_source_id.as_deref() {
-                    Some(d) => format!("tracé sur le plan {} : ouvrez-le", self.drawing_label(d)),
+                    Some(d) => {
+                        format!(
+                            "tracé sur le plan {}, pas encore mesuré",
+                            self.drawing_label(d)
+                        )
+                    }
                     None => "plan inconnu".to_string(),
                 };
                 (r, reason)
@@ -1387,7 +1564,7 @@ impl ProjectWorkspace {
         id: String,
         name: String,
         plan: cablepath_cad::Plan,
-        bytes: Vec<u8>,
+        bytes: u64,
         replace: bool,
     ) -> Result<WorkspaceStateDto, AppError> {
         let old = self.drawing_source_id.clone();
@@ -1401,7 +1578,15 @@ impl ProjectWorkspace {
                 r.drawing_source_id = old.clone();
             }
         }
-        records.extend(self.unrestored.drain(..).map(|(r, _)| r));
+        // The drawing that closes keeps its measured routes.
+        if let (false, Some(o), Some(p)) = (replace, &old, self.plan.take()) {
+            self.keep_closed(o, p);
+        }
+        let mut reasons: BTreeMap<String, String> = BTreeMap::new();
+        for (r, why) in self.unrestored.drain(..) {
+            reasons.insert(r.route_id.clone(), why);
+            records.push(r);
+        }
         let from = if replace {
             old.as_deref()
         } else {
@@ -1431,12 +1616,25 @@ impl ProjectWorkspace {
         ));
         session.set_library(self.library.types().to_vec());
         self.unrestored = session.restore(&mine);
-        let parked = self.parked(other);
+        for r in &mine {
+            self.closed.remove(&r.route_id);
+        }
+        self.closed_read.remove(&id);
+        self.closed_failed.remove(&id);
+        let mut parked = self.parked(other);
+        for (r, why) in &mut parked {
+            // A route that failed on a drawing already read keeps the reason.
+            if !self.not_read(r)
+                && let Some(w) = reasons.remove(&r.route_id)
+            {
+                *why = w;
+            }
+        }
         self.unrestored.extend(parked);
         self.plan = Some(session);
         let changed = replace && old.as_ref().is_some_and(|o| *o != id);
         self.notices.clear();
-        if let Some(n) = large_drawing_notice(&name, bytes.len() as u64) {
+        if let Some(n) = large_drawing_notice(&name, bytes) {
             self.notices.push(n);
         }
         if changed && retraced > 0 {
@@ -1467,6 +1665,7 @@ impl ProjectWorkspace {
                 r.drawing_source_id = self.drawing_source_id.clone();
             }
         }
+        self.measure_closed(false);
         self.commit()?;
         self.state()
     }
@@ -1814,6 +2013,7 @@ impl ProjectWorkspace {
             .position(|(r, _)| r.route_id == route_id)
         {
             self.unrestored.remove(i);
+            self.closed.remove(route_id);
         } else {
             self.plan_mut()?.remove_route(route_id)?;
         }
@@ -1907,8 +2107,15 @@ impl ProjectWorkspace {
             .iter_mut()
             .find(|r| r.run_id == run_id)
             .ok_or_else(|| AppError::Plan(format!("parcours commun inconnu : {run_id}")))?;
-        run.picks = picks.to_vec();
         let active = self.drawing_source_id.clone();
+        // It could not be traced on the open drawing, and its cables would
+        // keep a length measured on the old points.
+        if !belongs_to(&run.drawing_source_id, active.as_deref()) {
+            return Err(AppError::Plan(format!(
+                "le parcours commun {run_id} est sur un autre plan : ouvrez ce plan pour le modifier"
+            )));
+        }
+        run.picks = picks.to_vec();
         self.plan_mut()?
             .replace_runs(own_runs(&runs, active.as_deref()))?;
         self.runs = runs;
@@ -2279,7 +2486,7 @@ impl ProjectWorkspace {
         route_id: &str,
         family: Option<&str>,
     ) -> Result<WorkspaceStateDto, AppError> {
-        self.plan_mut()?.set_route_cable_type(route_id, family)?;
+        self.assign_type(std::slice::from_ref(&route_id.to_string()), family)?;
         self.commit()?;
         self.state()
     }
@@ -2297,10 +2504,11 @@ impl ProjectWorkspace {
             return Err(AppError::Inventory("aucun câble sélectionné".into()));
         }
         let traced: Vec<String> = self
-            .plan
-            .as_ref()
-            .map(|p| p.list_routes().into_iter().map(|r| r.route_id).collect())
-            .unwrap_or_default();
+            .measured_lines()?
+            .0
+            .into_iter()
+            .map(|r| r.route_id)
+            .collect();
         let listed: Vec<String> = self
             .cable_list()?
             .routes
@@ -2318,9 +2526,29 @@ impl ProjectWorkspace {
                 untraced.join(", ")
             )));
         }
-        self.plan_mut()?.set_cable_type_many(route_ids, family)?;
+        self.assign_type(route_ids, family)?;
         self.commit()?;
         self.state()
+    }
+
+    /// Set the type of measured cables, on the open drawing or a closed one.
+    /// Everything is checked first: a refusal changes nothing.
+    fn assign_type(&mut self, route_ids: &[String], family: Option<&str>) -> Result<(), AppError> {
+        let (closed, open): (Vec<String>, Vec<String>) = route_ids
+            .iter()
+            .cloned()
+            .partition(|id| self.closed.contains_key(id));
+        let name =
+            crate::plan::assignable_type(self.library.types(), self.inventory.applied(), family)?;
+        if !open.is_empty() {
+            self.plan_mut()?.set_cable_type_many(&open, family)?;
+        }
+        for (r, _) in &mut self.unrestored {
+            if closed.contains(&r.route_id) {
+                r.cable_type = name.clone();
+            }
+        }
+        Ok(())
     }
 
     pub fn set_route_notes(
@@ -2328,7 +2556,16 @@ impl ProjectWorkspace {
         route_id: &str,
         notes: &str,
     ) -> Result<WorkspaceStateDto, AppError> {
-        self.plan_mut()?.set_route_notes(route_id, notes)?;
+        if self.closed.contains_key(route_id) {
+            let notes = crate::plan::clean_notes(notes)?;
+            for (r, _) in &mut self.unrestored {
+                if r.route_id == route_id {
+                    r.notes = notes.clone();
+                }
+            }
+        } else {
+            self.plan_mut()?.set_route_notes(route_id, notes)?;
+        }
         self.commit()?;
         self.state()
     }
@@ -2547,10 +2784,8 @@ impl ProjectWorkspace {
             .map(str::to_string)
             .collect();
         let traced_not_in_sheet = self
-            .plan
-            .as_ref()
-            .map(|p| p.list_routes())
-            .unwrap_or_default()
+            .measured_lines()?
+            .0
             .into_iter()
             .map(|r| r.route_id)
             .filter(|id| {

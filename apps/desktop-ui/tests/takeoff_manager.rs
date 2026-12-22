@@ -32,6 +32,7 @@ fn entry(id: &str, r: CalculationResultDto, ty: Option<&str>, to: Option<&str>) 
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
         result: r,
     }
 }

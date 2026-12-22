@@ -337,8 +337,19 @@ pub fn RouteDetails(
     let links = project
         .filter(|ctl| !placeholder && !ctl.sheet_lines.with_untracked(Vec::is_empty))
         .map(|ctl| view! { <SheetLinks route_id=entry.route_id.clone() ctl=ctl /> });
+    // The path of a cable on a closed drawing is edited there.
+    let elsewhere = project.zip(entry.drawing.clone().filter(|d| !d.open)).map(|(ctl, d)| {
+        view! {
+            <div class="rd-row" data-testid="rd-other-drawing">
+                <button type="button" class="btn" data-testid="open-its-drawing" disabled=move || ctl.busy.get()
+                    on:click=move |_| ctl.on_activate_drawing.run(d.source_id.clone())>
+                    {format!("{} {}", tr("Ouvrir le plan"), d.name)}
+                </button>
+            </div>
+        }
+    });
     let edit = project
-        .filter(|_| untraced_state(&entry).is_none())
+        .filter(|_| untraced_state(&entry).is_none() && on_open_drawing(&entry))
         .map(|ctl| {
             view! {
                 <EditRoute route_id=entry.route_id.clone() ctl=ctl />
@@ -385,6 +396,7 @@ pub fn RouteDetails(
             {links}
             {sheet_block}
             {notes_field}
+            {elsewhere}
             {edit}
             {delete}
             <details class="rd-fold" open=true data-testid="rd-trace">

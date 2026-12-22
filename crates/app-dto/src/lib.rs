@@ -184,6 +184,19 @@ pub struct RouteSummary {
     /// in a calculation).
     #[serde(default)]
     pub sheet_length: Option<String>,
+    /// The drawing the route is traced on, set only when the project has
+    /// several (ADR-0011).
+    #[serde(default)]
+    pub drawing: Option<RouteDrawingDto>,
+}
+
+/// The drawing of a cable, to show beside it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteDrawingDto {
+    pub source_id: String,
+    pub name: String,
+    /// It is the drawing open on the plan.
+    pub open: bool,
 }
 
 fn yes() -> bool {
@@ -714,6 +727,14 @@ pub struct UnrestoredRouteDto {
     pub picks: Vec<String>,
     pub cable_type: Option<String>,
     pub reason: String,
+    /// Drawing the route was traced on (ADR-0011), when known.
+    #[serde(default)]
+    pub drawing_source_id: Option<String>,
+    /// Its drawing is closed and was not read yet (a large file): nothing
+    /// failed, the cable is measured by `ws_measure_drawings` or by opening
+    /// the drawing.
+    #[serde(default)]
+    pub unmeasured: bool,
 }
 
 /// One drawing of the project, in tab order (ADR-0011).
