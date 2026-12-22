@@ -437,11 +437,10 @@ pub fn PlanView(
     ordered.sort_by_key(|s| s.tag.is_some());
     let ordered_at: Vec<[f64; 2]> = ordered.iter().map(|s| s.at).collect();
     let ordered = StoredValue::new(ordered);
-    let snap_dots =
-        move || {
-            let idx = pick_idx(&ordered_at);
-            ordered.with_value(|all| {
-                idx.into_iter()
+    let snap_dots = move || {
+        let idx = pick_idx(&ordered_at);
+        ordered.with_value(|all| {
+            idx.into_iter()
                 .map(|i| {
                     let s = &all[i];
                     let id = s.id.clone();
@@ -467,8 +466,8 @@ pub fn PlanView(
                     }
                 })
                 .collect_view()
-            })
-        };
+        })
+    };
     let preview = move || {
         let dragged = handle_drag.get_value().zip(drag_at.get());
         let pts: Vec<[f64; 2]> = picks.with(|p| {
