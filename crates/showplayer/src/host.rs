@@ -7,7 +7,7 @@ use crate::net::{self, Dmx, Limiter};
 use crate::osc;
 use crate::platform::{FileFilter, Placement, Platform, displays_json};
 use crate::store::{self, Log, now_ms};
-use crate::{shows, web};
+use crate::{shows, synctest, web};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
@@ -870,9 +870,67 @@ impl Host {
             .clone()
     }
 
+    /// Show > Open Sync Test Clip: check the operator's clip with FFprobe, write
+    /// a one-cue show that points at it, and have the page open that show. The
+    /// clip's path is remembered; the clip is neither copied nor shipped.
+    fn sync_test(&self, choose: bool) {
+        let title = "Sync test clip";
+        let saved = lock(&self.prefs)["syncTest"]["file"]
+            .as_str()
+            .map(PathBuf::from)
+            .filter(|p| p.is_file());
+        let clip = match saved.filter(|_| !choose) {
+            Some(p) => p,
+            None => match self
+                .platform
+                .pick_files("Choose the sync test clip", MEDIA, false)
+                .pop()
+            {
+                Some(p) => p,
+                None => return,
+            },
+        };
+        let fail = |text: &str| {
+            self.log.write("ERROR", &format!("Sync test: {text}"));
+            self.platform.message(title, text, true);
+        };
+        let info = self.media.probe(&clip.to_string_lossy());
+        if info["ok"] != true {
+            return fail(
+                info["error"]
+                    .as_str()
+                    .unwrap_or("The clip could not be read."),
+            );
+        }
+        let findings = synctest::check(&info);
+        let report = synctest::report_text(&findings);
+        self.log
+            .write("INFO", &format!("Sync test {}:\n{report}", clip.display()));
+        if !synctest::passes(&findings) {
+            return fail(&format!("{}\n\n{report}", clip.display()));
+        }
+        let file = self.dir.join("sync-test").join("Sync test.showplayer");
+        if let Err(e) = fs::create_dir_all(file.parent().unwrap_or(&self.dir))
+            .map_err(|e| e.to_string())
+            .and_then(|_| shows::save(&file, synctest::show(&clip, &info)))
+        {
+            return fail(&e);
+        }
+        self.change_prefs(|p| p["syncTest"] = json!({ "file": clip.to_string_lossy() }));
+        if findings.iter().any(|x| x.level == "warn") {
+            self.platform.message(title, &report, false);
+        }
+        self.events.send(
+            Role::Ui,
+            "menu",
+            json!(["open-path", file.to_string_lossy()]),
+        );
+    }
+
     fn run(&self, a: Action) {
         match a {
             Action::Page(cmd, arg) => self.events.send(Role::Ui, "menu", json!([cmd, arg])),
+            Action::SyncTest(choose) => self.sync_test(choose),
             Action::AutosaveEnabled(on) => self.set_autosave("enabled", json!(on)),
             Action::AutosaveMinutes(m) => self.set_autosave("minutes", json!(m)),
             Action::ExportSettings => self.export_settings(),
