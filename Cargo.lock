@@ -504,6 +504,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-audio"
+version = "0.1.0"
+
+[[package]]
 name = "cablepath-cad"
 version = "0.1.0"
 dependencies = [
@@ -530,6 +534,7 @@ name = "cablepath-desktop-ui"
 version = "0.1.0"
 dependencies = [
  "cablepath-app-dto",
+ "cablepath-audio",
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-inventory",

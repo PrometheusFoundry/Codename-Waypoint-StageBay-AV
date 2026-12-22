@@ -189,7 +189,11 @@ pub const CULL_CAP: usize = 1500;
 /// size on each side and snapped outward to a power-of-two grid, so a small
 /// pan or zoom gives the same window and the dots are not rebuilt.
 pub fn cull_window(vb: ViewBox) -> [f64; 4] {
-    let step = 2f64.powf((vb[2].max(vb[3]).max(f64::MIN_POSITIVE) / 4.0).log2().floor());
+    let step = 2f64.powf(
+        (vb[2].max(vb[3]).max(f64::MIN_POSITIVE) / 4.0)
+            .log2()
+            .floor(),
+    );
     let snap_lo = |v: f64| (v / step).floor() * step;
     let snap_hi = |v: f64| (v / step).ceil() * step;
     [

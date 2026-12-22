@@ -2044,6 +2044,19 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Encha\u{ee}ner", "Auto-continue"),
     ("Suivre", "Auto-follow"),
     ("Cues", "Cues"),
+    ("Aux in", "Aux in"),
+    ("Matrices", "Matrices"),
+    ("Principal", "Main"),
+    ("DCA", "DCA"),
+    ("Mute", "Mute"),
+    (
+        "Hors ligne : la liaison r\u{e9}seau avec la console n\u{2019}est pas encore branch\u{e9}e. Les faders se r\u{e9}glent ici seulement.",
+        "Offline: the network link to the console is not wired yet. Faders are set here only.",
+    ),
+    (
+        "\u{c9}galiseur, dynamique, envois : \u{e0} venir.",
+        "EQ, dynamics and sends: coming.",
+    ),
     (
         "Ouvrez un projet pour g\u{e9}rer ses cues.",
         "Open a project to manage its cues.",
