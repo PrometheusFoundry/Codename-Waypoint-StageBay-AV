@@ -625,6 +625,8 @@ name = "cablepath-inventory"
 version = "0.1.0"
 dependencies = [
  "cablepath-domain",
+ "serde",
+ "serde_json",
  "sha2",
 ]
 

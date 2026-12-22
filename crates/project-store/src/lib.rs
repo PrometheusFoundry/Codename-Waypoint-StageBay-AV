@@ -964,6 +964,32 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        29,
+        "stock catalogue: append-only stock item revisions from the product export (staged through import_batches)",
+        "
+    CREATE TABLE stock_items (
+        id         TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+        product_id TEXT NOT NULL UNIQUE,
+        name       TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE stock_item_revisions (
+        item_id       TEXT NOT NULL REFERENCES stock_items (id),
+        revision      INTEGER NOT NULL CHECK (revision >= 1),
+        source_sha256 TEXT NOT NULL,
+        batch_id      TEXT NOT NULL,
+        applied_at    TEXT NOT NULL,
+        data_json     TEXT NOT NULL CHECK (json_valid(data_json)),
+        PRIMARY KEY (item_id, revision)
+    ) STRICT;
+    CREATE TRIGGER stock_item_revisions_no_update
+        BEFORE UPDATE ON stock_item_revisions
+        BEGIN SELECT RAISE(ABORT, 'stock_item_revisions is append-only'); END;
+    CREATE TRIGGER stock_item_revisions_no_delete
+        BEFORE DELETE ON stock_item_revisions
+        BEGIN SELECT RAISE(ABORT, 'stock_item_revisions is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1087,6 +1113,7 @@ mod show;
 mod showfile;
 mod signal;
 mod sources;
+mod stock;
 mod sync;
 mod validation;
 mod workspace;
@@ -1112,6 +1139,7 @@ pub use showfile::{
 };
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use stock::StockRecord;
 pub use sync::{ConflictRecord, PreviewItem, Resolution, SyncLogRecord, SyncReport};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{
