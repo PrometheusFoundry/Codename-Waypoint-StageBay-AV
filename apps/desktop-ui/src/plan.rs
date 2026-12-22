@@ -138,7 +138,16 @@ pub fn PlanView(
 ) -> impl IntoView {
     let badges = StoredValue::new(badges);
     let um_per_unit = plan.scale_um_per_unit;
-    let fit = canvas::fit_view_box(plan.extents);
+    // "Fit" frames the whole drawing once the viewer has read it (its extents
+    // include blocks and curves), else the traceable lines.
+    let plan_extents = plan.extents;
+    let fit_box = Memo::new(move |_| {
+        canvas::fit_view_box(
+            ws.view
+                .with(|v| v.as_ref().map_or(plan_extents, |v| v.core)),
+        )
+    });
+    let fit = move || fit_box.get();
     let snaps = StoredValue::new(plan.snaps.clone());
     let layer_of: std::collections::HashMap<String, String> = plan
         .snaps
@@ -157,7 +166,7 @@ pub fn PlanView(
     // Pointer over the canvas: Space then pans even if a toolbar button
     // still has focus (CAD habit); elsewhere Space keeps its normal action.
     let hover = StoredValue::new(false);
-    let cur = move || vb.get().unwrap_or(fit);
+    let cur = move || vb.get().unwrap_or_else(fit);
     // Canvas frame in pixels and its page origin, refreshed on pointer
     // events and window resizes (`None` size while hidden).
     let size = RwSignal::new([0.0_f64, 0.0]);
@@ -174,7 +183,7 @@ pub fn PlanView(
         }
     };
     // Pixels per drawing unit; a plain fit-based estimate while unmeasured.
-    let scale = move || canvas::px_per_unit(cur(), size.get()).unwrap_or(1000.0 / fit[2]);
+    let scale = move || canvas::px_per_unit(cur(), size.get()).unwrap_or(1000.0 / fit()[2]);
     // Equipment marks and names keep their size on screen at any zoom.
     let r_equip = move || 5.5 / scale();
     let to_user = move |cx: f64, cy: f64| {
@@ -184,7 +193,7 @@ pub fn PlanView(
     #[cfg(target_arch = "wasm32")]
     {
         // Effects need the browser executor (not available in SSR tests).
-        Effect::new(move |_| ws.zoom.set(canvas::zoom_factor(fit, cur())));
+        Effect::new(move |_| ws.zoom.set(canvas::zoom_factor(fit(), cur())));
         // A takeoff row asked to see its route: frame it, then clear the request.
         Effect::new(move |_| {
             if let Some(id) = ws.focus_route.get() {
@@ -193,7 +202,7 @@ pub fn PlanView(
                         .find(|p| p.route_id == id)
                         .map(|p| p.points.clone())
                 });
-                if let Some(v) = pts.and_then(|p| canvas::route_view_box(&p, fit)) {
+                if let Some(v) = pts.and_then(|p| canvas::route_view_box(&p, fit())) {
                     vb.set(Some(v));
                 }
                 ws.focus_route.set(None);
@@ -519,6 +528,8 @@ pub fn PlanView(
             _ => None,
         };
         let bad = unresolved.get();
+        let depts = ws.route_depts.get();
+        let styles = ws.departments.get();
         let mut items = traced.get();
         // The selected route is drawn last, on top.
         items.sort_by_key(|t| sel.as_deref() == Some(t.route_id.as_str()));
@@ -532,15 +543,24 @@ pub fn PlanView(
                     if sel.as_deref() == Some(t.route_id.as_str()) { " selected" } else { "" },
                 );
                 let pts = points_attr(&t.points);
+                // Display only: a department's colour and visibility never touch a length.
+                let dept = depts
+                    .get(&t.route_id)
+                    .and_then(|k| styles.iter().find(|d| &d.key == k));
+                let tint = dept
+                    .filter(|_| !bad.contains(&t.route_id))
+                    .map(|d| d.color.clone());
+                let off = dept.is_some_and(|d| !d.visible)
+                    && sel.as_deref() != Some(t.route_id.as_str());
                 view! {
-                    <g class="route" on:click=move |ev| {
+                    <g class="route" class:hidden=off on:click=move |ev| {
                         if ws.tool.get_untracked() == Tool::Select && !moved.get_value() {
                             ev.stop_propagation();
                             ws.selection.set(Selection::Route(id.clone()));
                         }
                     }>
                         <polyline class="route-hit" points=pts.clone() vector-effect="non-scaling-stroke"></polyline>
-                        <polyline class=class data-route=t.route_id.clone()
+                        <polyline class=class data-route=t.route_id.clone() style:stroke=tint
                             points=pts vector-effect="non-scaling-stroke"></polyline>
                     </g>
                 }
@@ -902,11 +922,82 @@ pub fn PlanView(
         let factor = (-ev.delta_y() * lines * 0.0015).exp();
         let at = to_user(f64::from(ev.client_x()), f64::from(ev.client_y()))
             .unwrap_or_else(|| canvas::centre(cur()));
-        vb.set(Some(canvas::zoom_about(fit, cur(), at, factor)));
+        vb.set(Some(canvas::zoom_about(fit(), cur(), at, factor)));
+    };
+    // The whole drawing, read by the backend and drawn on a canvas under the
+    // SVG (pan, zoom and layers follow the same view box). The SVG keeps the
+    // snap points, routes and tools on top; its own lines are hidden while
+    // the canvas shows them.
+    let bg_ref = NodeRef::<leptos::html::Canvas>::new();
+    #[cfg(all(target_arch = "wasm32", feature = "tauri"))]
+    {
+        let key = format!("{}|{:?}", plan.file_name, plan_extents);
+        if ws.view_key.get_untracked() != key {
+            ws.view_key.set(key.clone());
+            ws.view.set(None);
+            ws.view_state.set("loading".to_string());
+            leptos::task::spawn_local(async move {
+                let got = crate::api::plan_view()
+                    .await
+                    .and_then(|j| crate::plan_view::parse_info(&j));
+                if ws.view_key.get_untracked() != key {
+                    return;
+                }
+                match got {
+                    Ok(info) => {
+                        ws.hidden_layers.set(info.off_layers());
+                        ws.view.set(Some(info));
+                        ws.view_state.set(String::new());
+                    }
+                    Err(e) => ws.view_state.set(format!("failed: {e}")),
+                }
+            });
+        }
+        let pass = StoredValue::new(0u32);
+        Effect::new(move |_| {
+            let v = cur();
+            let _ = size.get();
+            let hidden = ws.hidden_layers.get();
+            if ws.view.with(Option::is_none) {
+                return;
+            }
+            let Some(el) = bg_ref.get() else { return };
+            let el: leptos::wasm_bindgen::JsValue = el.into();
+            // A quick pass while the view moves; the rest once it rests.
+            let done = crate::api::plan_view_draw(&el, v, &hidden, 30.0);
+            pass.update_value(|n| *n += 1);
+            let mine = pass.get_value();
+            if !done {
+                set_timeout(
+                    move || {
+                        if pass.get_value() == mine {
+                            crate::api::plan_view_draw(&el, v, &hidden, 8000.0);
+                        }
+                    },
+                    std::time::Duration::from_millis(120),
+                );
+            }
+        });
+    }
+    let reading_note = move || {
+        let st = ws.view_state.get();
+        if st.is_empty() {
+            return None;
+        }
+        let text = match st.strip_prefix("failed: ") {
+            Some(why) => format!("{} {why}", tr("Plan complet indisponible :")),
+            None => tr("Lecture compl\u{e8}te du plan\u{2026} un gros DWG prend une minute.")
+                .to_string(),
+        };
+        Some(
+            view! { <p class="view-note small muted" role="status" data-testid="view-note">{text}</p> },
+        )
     };
     view! {
-        <div class="plan-view" data-testid="plan-view">
+        <div class="plan-view" data-testid="plan-view" class:has-view=move || ws.view.with(Option::is_some)>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+            {reading_note}
+            <canvas class="plan-bg" node_ref=bg_ref aria-hidden="true" data-testid="plan-bg"></canvas>
             <svg class="plan-svg" node_ref=svg_ref
                 class:tool-select=move || ws.tool.get() == Tool::Select
                 class:tool-pan=move || ws.tool.get() == Tool::Pan

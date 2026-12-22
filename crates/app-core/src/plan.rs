@@ -34,6 +34,9 @@ pub struct PlanSession {
     picks: Vec<Vec<String>>,
     /// Operator's note on each cable line (same order as `traced`).
     notes: Vec<String>,
+    /// Department of each traced route (same order as `traced`), by
+    /// `cable_departments.key`; `None` while unassigned (ADR-0012).
+    departments: Vec<Option<String>>,
     /// The applied stock inventory, when there is one.
     inventory: Option<Inventory>,
     /// Percentage slack per cable type (ADR-0003).
@@ -93,6 +96,7 @@ impl PlanSession {
             cable_types: Vec::new(),
             picks: Vec::new(),
             notes: Vec::new(),
+            departments: Vec::new(),
             inventory: None,
             slack: SlackSettings::new(),
             runs: Vec::new(),
@@ -293,6 +297,7 @@ impl PlanSession {
         self.cable_types.push(None);
         self.picks.push(picks.to_vec());
         self.notes.push(String::new());
+        self.departments.push(None);
         Ok(())
     }
 
@@ -453,6 +458,7 @@ impl PlanSession {
         self.cable_types.pop();
         self.picks.pop();
         self.notes.pop();
+        self.departments.pop();
     }
 
     /// Remove one traced route by id.
@@ -462,7 +468,12 @@ impl PlanSession {
         self.cable_types.remove(i);
         self.picks.remove(i);
         self.notes.remove(i);
+        self.departments.remove(i);
         Ok(())
+    }
+
+    pub(crate) fn has_route(&self, route_id: &str) -> bool {
+        self.traced.iter().any(|t| t.route.id == route_id)
     }
 
     fn index(&self, route_id: &str) -> Result<usize, AppError> {
@@ -476,6 +487,23 @@ impl PlanSession {
     pub fn set_route_notes(&mut self, route_id: &str, notes: &str) -> Result<(), AppError> {
         let i = self.index(route_id)?;
         self.notes[i] = clean_notes(notes)?;
+        Ok(())
+    }
+
+    /// Put the listed routes in a department (`None` clears it). The key is
+    /// checked by the workspace, which knows the department list.
+    pub(crate) fn set_departments(
+        &mut self,
+        route_ids: &[String],
+        key: Option<&str>,
+    ) -> Result<(), AppError> {
+        let idx = route_ids
+            .iter()
+            .map(|id| self.index(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        for i in idx {
+            self.departments[i] = key.map(str::to_string);
+        }
         Ok(())
     }
 
@@ -494,6 +522,7 @@ impl PlanSession {
                 cable_type: self.cable_types[i].clone(),
                 notes: self.notes[i].clone(),
                 drawing_source_id: None,
+                department: self.departments[i].clone(),
             })
             .collect()
     }
@@ -511,6 +540,7 @@ impl PlanSession {
         self.cable_types.clear();
         self.picks.clear();
         self.notes.clear();
+        self.departments.clear();
         self.restore(&records)
     }
 
@@ -529,6 +559,7 @@ impl PlanSession {
                     let i = self.traced.len() - 1;
                     self.cable_types[i] = r.cable_type.clone();
                     self.notes[i] = r.notes.clone();
+                    self.departments[i] = r.department.clone();
                 }
                 Err(e) => failed.push((r.clone(), e.to_string())),
             }
@@ -564,7 +595,8 @@ impl ProjectSource for PlanSession {
             .iter()
             .zip(&self.cable_types)
             .zip(&self.notes)
-            .map(|((t, cable_type), notes)| RouteSummary {
+            .zip(&self.departments)
+            .map(|(((t, cable_type), notes), department)| RouteSummary {
                 route_id: t.route.id.clone(),
                 label: if self.synthetic {
                     format!("SYNTHETIC: {}", t.label)
@@ -582,6 +614,7 @@ impl ProjectSource for PlanSession {
                 traced: true,
                 sheet_length: None,
                 drawing: None,
+                department: department.clone(),
             })
             .collect()
     }

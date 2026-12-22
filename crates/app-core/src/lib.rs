@@ -232,6 +232,7 @@ impl ProjectSource for SyntheticProject {
                 traced: true,
                 sheet_length: None,
                 drawing: None,
+                department: None,
             })
             .collect()
     }
@@ -416,6 +417,7 @@ impl ProjectSource for StoreProject {
                 traced: true,
                 sheet_length: None,
                 drawing: None,
+                department: None,
             })
             .collect()
     }

@@ -43,6 +43,7 @@ fn route(id: &str) -> RouteSummary {
         traced: true,
         sheet_length: None,
         drawing: None,
+        department: None,
     }
 }
 

@@ -71,6 +71,7 @@ fn record() -> WorkspaceRecord {
                 cable_type: Some("SDI".into()),
                 notes: "via passerelle, \"court\"".into(),
                 drawing_source_id: None,
+                department: Some("audio".into()),
             },
             TracedRecord {
                 route_id: "C-002".into(),
@@ -78,6 +79,7 @@ fn record() -> WorkspaceRecord {
                 cable_type: None,
                 notes: String::new(),
                 drawing_source_id: None,
+                department: None,
             },
         ],
         slack: vec![
@@ -562,4 +564,40 @@ fn a_version_19_project_gets_its_drawing_list_and_route_ownership() {
     let w = s.load_workspace().unwrap();
     assert!(w.drawings.is_empty());
     assert!(w.routes.iter().all(|r| r.drawing_source_id.is_none()));
+}
+
+#[test]
+fn cable_departments_are_seeded_styled_and_unique() {
+    let dir = tmp("cabdept").join("p.cablepath");
+    let mut s = ProjectStore::create(&dir).unwrap();
+    let keys: Vec<_> = s
+        .cable_departments()
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.key, d.color))
+        .collect();
+    assert_eq!(
+        keys.iter().map(|k| k.0.as_str()).collect::<Vec<_>>(),
+        ["electrical", "audio", "video", "lighting"]
+    );
+    s.set_cable_department_style("audio", Some("#AABBCC"), Some(false))
+        .unwrap();
+    assert!(
+        s.set_cable_department_style("audio", Some("blue"), None)
+            .is_err()
+    );
+    assert!(
+        s.set_cable_department_style("nope", None, Some(true))
+            .is_err()
+    );
+    let d = s.add_cable_department("Rigging Plan", "#00ff88").unwrap();
+    assert_eq!(d.key, "rigging_plan");
+    assert!(s.add_cable_department("rigging plan", "#00ff88").is_err());
+    drop(s);
+    let s = ProjectStore::open(&dir).unwrap();
+    let all = s.cable_departments().unwrap();
+    assert_eq!(all.len(), 5);
+    let audio = all.iter().find(|d| d.key == "audio").unwrap();
+    assert!(!audio.visible);
+    assert_eq!(audio.color.to_lowercase(), "#aabbcc");
 }

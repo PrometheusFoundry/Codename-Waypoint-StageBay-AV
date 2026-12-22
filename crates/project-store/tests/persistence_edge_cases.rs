@@ -281,6 +281,7 @@ fn base_workspace() -> WorkspaceRecord {
             cable_type: Some("SDI".into()),
             notes: "n".into(),
             drawing_source_id: None,
+            department: None,
         }],
         cable_types: vec![sdi_type(1)],
         ..Default::default()
@@ -788,6 +789,7 @@ fn workspace_text_fields_keep_unicode_quotes_empties_and_long_values_exactly() {
             cable_type: None,
             notes: long.clone(),
             drawing_source_id: None,
+            department: None,
         },
         TracedRecord {
             route_id: String::new(),
@@ -795,6 +797,7 @@ fn workspace_text_fields_keep_unicode_quotes_empties_and_long_values_exactly() {
             cable_type: Some(String::new()),
             notes: String::new(),
             drawing_source_id: None,
+            department: None,
         },
     ];
     w.planned[0].description = long.clone();
