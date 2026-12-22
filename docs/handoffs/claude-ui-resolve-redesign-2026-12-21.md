@@ -28,7 +28,7 @@ No change to the data model, the store, the engine or any length calculation.
 ## Checks and outcomes
 | Check | Outcome |
 | --- | --- |
-| `cargo test -p cablepath-desktop-ui` | VERIFIED: 285 passed, 0 failed |
+| `cargo test -p cablepath-desktop-ui` | VERIFIED: 286 passed, 0 failed (after merging main) |
 | `cargo test -p cablepath-desktop-tauri` | VERIFIED: 2 passed, 0 failed |
 | Clippy on both crates, all targets, `-D warnings`; `cargo fmt --check` | VERIFIED: clean |
 | Real app in a Linux window (Xvfb): start, open a DWG through the file window without a project and again inside a project, trace 3 cables, table, LED wall, cues, live, other pages | VERIFIED on a synthetic R2018 DWG; no alert shown |
@@ -37,6 +37,11 @@ No change to the data model, the store, the engine or any length calculation.
 | `scripts/e2e/flow.py` | NOT RUN after its edit |
 | Windows, macOS | NOT RUN |
 | A real client DWG in this interface | NOT RUN |
+
+| Trace RACK-01 to SPK-L with real mouse clicks in the browser demo, FR and EN, at 1600, 1366, 1200 and 1000 px | VERIFIED: Finish is visible and clickable, no control overlaps, the destination is recorded |
+
+## Trace fix (from the Windows check of af130b4)
+A click 10 px beside a marker, or on its name, used to add a free point: the cable had no destination and a straight-line length (about 53 ft instead of 131 ft in the demo plan). A click within 14 px now picks the equipment, else the nearest vertex, and a name picks its equipment. Further away it is still a free point. Cables already traced that way are not changed.
 
 ## Known issues
 - A large DWG is slow and heavy: an earlier project run of an 85 MB file took about 30 s and 3.5 GB of memory.
