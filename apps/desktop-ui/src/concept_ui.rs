@@ -187,7 +187,7 @@ pub fn SystemDesign(ctl: Option<ProjectCtl>) -> impl IntoView {
             <div class="page-head"><h2>{tr("Conception du syst\u{e8}me")}</h2></div>
             {match ctl {
                 Some(ctl) => view! { <crate::signal_ui::SignalFlowCard ctl=ctl /> }.into_any(),
-                None => view! { <p class="muted" data-testid="sd-no-project">{tr("Ouvrez un projet pour concevoir son flux de signal.")}</p> }.into_any(),
+                None => view! { <crate::components::NeedProject text=tr("Ouvrez un projet pour concevoir son flux de signal.") testid="sd-no-project" /> }.into_any(),
             }}
         </div>
     }

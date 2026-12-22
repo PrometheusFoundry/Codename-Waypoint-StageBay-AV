@@ -1,4 +1,4 @@
-# Handoff: interface rework, PR 1 (shell and Cable Path)
+# Handoff: interface rework, PR 182 (shell, Cable Path and the plain pages)
 
 - Owner: Claude (project thread "Rework StageBay UI with design skills")
 - Date: 2026-12-22
@@ -6,7 +6,7 @@
 - Status: PARTIALLY VERIFIED (browser and the real window on Linux; Windows and macOS NOT RUN)
 
 ## Scope
-The frame around every page, and the Cable Path drawing page. Other pages take the new type, colours and panels but keep their old content; they are the next PRs.
+The frame around every page, the Cable Path drawing page, then the Project, Delivery, Settings, Takeoff and Validation pages.
 
 ## Decisions
 - One top bar (menus, project, drawing, saved state, panel toggles) instead of a menu bar, a title bar and a ribbon.
@@ -15,12 +15,16 @@ The frame around every page, and the Cable Path drawing page. Other pages take t
 - Parts that do not exist yet are no longer drawn on this page (measure and annotate buttons, integration chips, disabled Connector and Path fields, export options, donut).
 - Inspector: folding sections (Longueur, Câble, Feuille de tirage, Trace de calcul, Formule).
 - The explorer shows only on pages that list drawings or cables.
+- Project: Accueil and Projet are one page (commands, counts, facts). The mock client fields and mock pull sheet block are gone; the real pull sheet import stays in Settings.
+- Delivery: export settings on the left, pull list and cables on the right. No explorer there.
+- Settings: name and explanation on the left, controls on the right. The mock engine block is gone.
+- Every page that needs a project shows one button that opens the project page (`NeedProject`). The LED page keeps its own text (another thread edits it).
 - Fichier menu: open, replace and close a drawing, close the project.
 - Font: Source Sans 3 replaces Open Sans (see `docs/third-party/source-sans-3.md`). Standard text is 13 px, was 12.
 - The new Audio workspace shared the class name `.strip` with the calculation strip, which flattened the faders. Its rules are now scoped to `.strips > .strip`. No other Audio change.
 
 ## Files
-`apps/desktop-ui/src/{app,components,details,i18n_en,menu_ui,plan,shell,takeoff,typography,workspace,workspace_state}.rs`, `style.css`, `fonts/`, `tests/{render,i18n,layout_prefs}.rs`, `scripts/e2e/run1.py`, `docs/third-party/`.
+`apps/desktop-ui/src/{app,components,details,i18n_en,menu_ui,plan,shell,takeoff,typography,workspace,workspace_state}.rs`, the page files (`sections`, `project_ui`, `language_ui`, `signal_ui`, `show_ui`, `cue_ui`, `live_ui`, `library_ui`, `validation_ui`, `production_ui`, `concept_ui`), `style.css`, `fonts/`, `tests/{render,i18n,layout_prefs}.rs`, `scripts/e2e/run1.py`, `docs/third-party/`.
 
 ## Checks
 | Check | Result |
@@ -29,6 +33,7 @@ The frame around every page, and the Cable Path drawing page. Other pages take t
 | Interface tests again after the last style edits | 294 passed, 0 failed |
 | clippy `-D warnings`, workspace and wasm/tauri; `cargo fmt --check` | VERIFIED |
 | Real Tauri window on Linux: create a project, import the synthetic DXF, trace 3 cables, menu, zoom, Terminer visible at 1200 x 800 | VERIFIED |
+| Real Tauri window on Linux after the page changes: every page opened with a project, and the button from an empty page to the project page | VERIFIED |
 | Browser at 1600, 1366, 1200, 1000 px, French; 1600 px, English | VERIFIED by screenshot |
 | `scripts/e2e/run1.py` after its edit | NOT RUN (the same steps ran from a scratch script) |
 | Windows, macOS, a real client DWG | NOT RUN |
@@ -41,7 +46,7 @@ Tests that described the removed parts were changed to the new layout. No test w
 
 ## Known issues
 - Under about 860 px of drawing width the line key is hidden, so that it does not cover the drawing.
-- Project, Settings, Livraison and the empty pages still have their old structure.
+- Production, System design, Library and the LED, media server, network and documentation pages take the new style but were not reorganised; other threads work on several of them.
 
 ## Next step
-PR 2: Project and Livraison pages, then Settings and the empty pages. Check this PR on the Windows PC.
+Check this PR on the Windows PC, with a real client DWG. Then reorganise Production, System design and Library.

@@ -82,7 +82,7 @@ pub fn ShowCard(ctl: ProjectCtl) -> impl IntoView {
     };
     view! {
         <section class="card" aria-label=tr("Conduite") data-testid="show-card">
-            <h2>{tr("Conduite")}</h2>
+            <h3>{tr("Conduite")}</h3>
             <p class="muted small">{tr("Les tops dans l'ordre, avec une dur\u{e9}e estim\u{e9}e. L'heure de chaque top est calcul\u{e9}e \u{e0} partir de l'heure de d\u{e9}but.")}</p>
             <label>
                 <span class="rd-label">{tr("Heure de d\u{e9}but")}</span>

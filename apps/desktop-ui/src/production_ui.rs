@@ -419,7 +419,7 @@ pub fn ProductionSection(open: Signal<bool>) -> impl IntoView {
             view! {
                 <div class="page" data-testid="section-production">
                     <div class="page-head"><h2>{tr("Production")}</h2></div>
-                    <p class="muted" data-testid="prod-no-project">{tr("Ouvrez un projet pour g\u{e9}rer sa production.")}</p>
+                    <crate::components::NeedProject text=tr("Ouvrez un projet pour g\u{e9}rer sa production.") testid="prod-no-project" />
                 </div>
             }.into_any()
         } else {

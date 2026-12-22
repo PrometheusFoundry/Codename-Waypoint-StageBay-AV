@@ -59,7 +59,9 @@ pub fn LanguageCard() -> impl IntoView {
                 {Lang::ALL.map(button).collect_view()}
             </div>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="language-error">{e}</p> })}
-            <h4>{tr("Langue des exports")}</h4>
+        </section>
+        <section class="card" aria-label=tr("Langue des exports")>
+            <h3>{tr("Langue des exports")}</h3>
             <p class="muted small">{tr("Langue des fichiers export\u{e9}s (CSV, XLSX, PDF, DXF, \u{e9}tiquettes). Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais reste la langue par d\u{e9}faut, car les en-t\u{ea}tes de colonnes font partie du format du fichier.")}</p>
             <div class="seg-control" role="group" aria-label=tr("Langue des exports") data-testid="export-lang">
                 {export_button(ExportLang::Fr, "Fran\u{e7}ais")}
