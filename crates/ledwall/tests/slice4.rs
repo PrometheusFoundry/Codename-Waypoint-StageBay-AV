@@ -283,3 +283,30 @@ fn resizing_a_wall_prunes_what_falls_outside_and_never_leaves_half_runs() {
     p.walls.push(w);
     let _ = analyze(&p); // must not panic
 }
+
+#[test]
+fn a_custom_panel_is_built_from_millimetres_and_bad_fields_are_named() {
+    use cablepath_ledwall::catalog::custom_panel;
+    let p = custom_panel("ACME", "Strip 2.5", 100, 50, 500, 250, 80, 3200, 90, 30).unwrap();
+    assert_eq!(
+        (p.px_w, p.px_h, p.width.um(), p.height.um()),
+        (100, 50, 500_000, 250_000)
+    );
+    assert_eq!(p.verified, None);
+    assert_eq!(
+        custom_panel("", " ", 1, 1, 100, 100, 10, 1, 1, 1).unwrap_err(),
+        "name"
+    );
+    assert_eq!(
+        custom_panel("", "x", 0, 1, 100, 100, 10, 1, 1, 1).unwrap_err(),
+        "px_w"
+    );
+    assert_eq!(
+        custom_panel("", "x", 1, 1, 100, 100, 10, 1, 10, 11).unwrap_err(),
+        "w_avg"
+    );
+    assert_eq!(
+        custom_panel("", "x", 1, 1, 100, 100, 10, 0, 10, 1).unwrap_err(),
+        "grams"
+    );
+}

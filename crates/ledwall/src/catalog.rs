@@ -1450,6 +1450,60 @@ pub fn processor_named(name: &str) -> Option<ProcessorSpec> {
         .find(|sp| sp.name == name)
 }
 
+/// A panel typed in by the user ("My Panels" in ledwalltool). Sizes come in millimetres, weights in
+/// grams and power in watts, and the result is flagged as entered by the user (`verified: None`).
+/// Zero or absurd values are refused with the field's name rather than corrected.
+#[allow(clippy::too_many_arguments)]
+pub fn custom_panel(
+    mfr: &str,
+    name: &str,
+    px_w: u32,
+    px_h: u32,
+    width_mm: u32,
+    height_mm: u32,
+    depth_mm: u32,
+    grams: u32,
+    w_max: u32,
+    w_avg: u32,
+) -> Result<PanelSpec, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("name".into());
+    }
+    for (field, v, lo, hi) in [
+        ("px_w", px_w, 1, 4096),
+        ("px_h", px_h, 1, 4096),
+        ("width_mm", width_mm, 10, 5000),
+        ("height_mm", height_mm, 10, 5000),
+        ("depth_mm", depth_mm, 1, 2000),
+        ("grams", grams, 1, 200_000),
+        ("w_max", w_max, 1, 10_000),
+    ] {
+        if !(lo..=hi).contains(&v) {
+            return Err(field.into());
+        }
+    }
+    if w_avg > w_max {
+        return Err("w_avg".into());
+    }
+    let mm = |v: u32| Length::from_um(i64::from(v) * 1000);
+    Ok(PanelSpec {
+        mfr: mfr.trim().to_string(),
+        name: name.to_string(),
+        px_w,
+        px_h,
+        width: mm(width_mm),
+        height: mm(height_mm),
+        depth: mm(depth_mm),
+        grams,
+        w_max,
+        w_avg,
+        max_per_port: 0,
+        max_per_power_link: 0,
+        verified: None,
+    })
+}
+
 /// A blank processor to edit, like ledwalltool's "Custom processor".
 pub fn custom_processor() -> ProcessorSpec {
     ProcessorSpec {
