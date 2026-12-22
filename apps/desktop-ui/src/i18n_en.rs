@@ -2137,4 +2137,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
     ("Jeu de dessins (PDF)", "Drawing set (PDF)"),
+    ("Taille (panneaux)", "Size (panels)"),
+    (
+        "Les circuits dessin\u{e9}s \u{e0} la main ont \u{e9}t\u{e9} remis au sch\u{e9}ma choisi.",
+        "Hand-drawn runs were reset to the chosen pattern.",
+    ),
+    ("Quincaillerie (g par panneau)", "Hardware (g per panel)"),
+    ("Couleur du mur (hex)", "Wall colour (hex)"),
 ];
