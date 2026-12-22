@@ -204,6 +204,21 @@ pub fn RouteList(
 }
 
 /// An honest empty state for a part of the design that is not built yet.
+/// A page that needs an open project: what it is for, and the way to one.
+#[component]
+pub fn NeedProject(text: &'static str, testid: &'static str) -> impl IntoView {
+    let section = use_context::<RwSignal<crate::workspace_state::Section>>();
+    view! {
+        <div class="empty">
+            <p data-testid=testid>{text}</p>
+            {section.map(|s| view! {
+                <button type="button" class="btn primary" data-testid="need-project-go"
+                    on:click=move |_| s.set(crate::workspace_state::Section::Projects)>{tr("Ouvrir ou cr\u{e9}er un projet")}</button>
+            })}
+        </div>
+    }
+}
+
 #[component]
 pub fn NotBuilt(title: &'static str, note: &'static str) -> impl IntoView {
     view! {

@@ -369,7 +369,7 @@ pub fn LibrarySection(
         return view! {
             <div class="page" data-testid="section-library">
                 <div class="page-head"><h2>{tr("Biblioth\u{e8}que de c\u{e2}bles")}</h2></div>
-                <p class="muted">{tr("Ouvrez ou cr\u{e9}ez un projet : la biblioth\u{e8}que est enregistr\u{e9}e dans le projet.")}</p>
+                <crate::components::NeedProject text=tr("Ouvrez ou cr\u{e9}ez un projet : la biblioth\u{e8}que est enregistr\u{e9}e dans le projet.") testid="lib-no-project" />
             </div>
         }
         .into_any();

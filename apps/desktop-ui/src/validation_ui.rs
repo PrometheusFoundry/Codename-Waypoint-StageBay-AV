@@ -282,7 +282,7 @@ pub fn ValidationSection(
         return view! {
             <div class="page" data-testid="section-validation">
                 <div class="page-head"><h2>{tr("Validation")}</h2></div>
-                <p class="muted">{tr("Ouvrez un projet : la validation lit ses donn\u{e9}es enregistr\u{e9}es (plan, parcours, feuille de tirage, fichiers).")}</p>
+                <crate::components::NeedProject text=tr("Ouvrez un projet : la validation lit ses donn\u{e9}es enregistr\u{e9}es (plan, parcours, feuille de tirage, fichiers).") testid="validation-no-project" />
             </div>
         }
         .into_any();

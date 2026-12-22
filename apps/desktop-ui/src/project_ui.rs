@@ -1087,10 +1087,12 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
 pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
     view! {
         <section class="card" aria-label=tr("Exporter le takeoff") data-testid="export-card">
-            <h3>{icons::download()}{tr("Exporter le takeoff")}</h3>
+            <h3>{tr("Exporter le takeoff")}</h3>
             <p class="muted small">{tr("Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide.")}</p>
             <ExportBody ctl=ctl />
-            <h4>{tr("\u{c9}tiquettes de c\u{e2}ble (PDF)")}</h4>
+        </section>
+        <section class="card" aria-label=tr("\u{c9}tiquettes de c\u{e2}ble (PDF)")>
+            <h3>{tr("\u{c9}tiquettes de c\u{e2}ble (PDF)")}</h3>
             <p class="muted small">{tr("Une \u{e9}tiquette par c\u{e2}ble : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur. Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai.")}</p>
             <crate::label_ui::LabelSheetForm opts=ctl.label_opts count=ctl.label_count />
             <div class="plan-bar">
@@ -1107,7 +1109,9 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
                 }.into_any(),
                 Err(e) => view! { <p class="chip err" data-testid="labels-export-error">{e}</p> }.into_any(),
             })}
-            <h4>{tr("Plan annot\u{e9} (DXF)")}</h4>
+        </section>
+        <section class="card" aria-label=tr("Plan annot\u{e9} (DXF)")>
+            <h3>{tr("Plan annot\u{e9} (DXF)")}</h3>
             <p class="muted small">{tr("Une copie du dessin import\u{e9} avec chaque c\u{e2}ble trac\u{e9} sur le calque STAGEBAY-ROUTES (parcours, num\u{e9}ro, type, longueur). L'original n'est jamais modifi\u{e9}.")}</p>
             <div class="plan-bar">
                 <button type="button" class="btn" data-testid="export-dxf"

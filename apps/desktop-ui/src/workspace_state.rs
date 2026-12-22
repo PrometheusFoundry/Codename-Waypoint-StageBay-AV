@@ -29,7 +29,6 @@ pub enum Selection {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Section {
-    Dashboard,
     Projects,
     #[default]
     Drawings,
@@ -89,12 +88,7 @@ impl Space {
     /// Pages of the workspace, first one shown when it is chosen.
     pub fn sections(self) -> &'static [Section] {
         match self {
-            Space::Project => &[
-                Section::Dashboard,
-                Section::Projects,
-                Section::Validation,
-                Section::Production,
-            ],
+            Space::Project => &[Section::Projects, Section::Validation, Section::Production],
             Space::SystemDesign => &[Section::SystemDesign],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],

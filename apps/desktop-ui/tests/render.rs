@@ -516,7 +516,7 @@ fn synthetic_snapshot() -> ProjectSnapshotDto {
 /// The shell on the dashboard (the stat strip lives there only), with the
 /// first route selected so the inspector is mounted.
 fn command_center(summary: TakeoffSummaryDto) -> String {
-    section_html(Section::Dashboard, Some(summary))
+    section_html(Section::Projects, Some(summary))
 }
 
 fn section_html(section: Section, summary: Option<TakeoffSummaryDto>) -> String {
@@ -1077,12 +1077,12 @@ fn cues_page_asks_for_a_project_and_lists_cues_and_patch_when_open() {
 }
 
 #[test]
-fn stat_strip_is_on_the_dashboard_only() {
+fn stat_strip_is_on_the_project_page_only() {
     let drawings = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
     assert!(!drawings.contains("data-testid=\"kpi-routes\""));
-    let dash = section_html(Section::Dashboard, Some(synthetic_snapshot().summary));
+    let dash = section_html(Section::Projects, Some(synthetic_snapshot().summary));
     assert!(dash.contains("data-testid=\"kpi-routes\""));
-    assert!(dash.contains("Projets r\u{e9}cents") && dash.contains("Aucun dessin ouvert"));
+    assert!(dash.contains("data-testid=\"dash-project\"") && dash.contains("Aucun dessin ouvert"));
 }
 
 #[test]
@@ -1122,19 +1122,17 @@ fn context_panel_follows_the_selection() {
 fn other_sections_are_real_or_labelled_concepts() {
     let s = Some(synthetic_snapshot().summary);
     let projects = section_html(Section::Projects, s.clone());
-    assert!(projects.contains("Concept \u{b7} non construit") && projects.contains("Pull sheets"));
-    assert!(projects.contains("Magasin de projets"));
+    // The browser demo has no project store and says so; no mock fields.
+    assert!(projects.contains("data-testid=\"projects-demo-note\""));
+    assert!(!projects.contains("Concept \u{b7} non construit"));
     let takeoff = section_html(Section::Takeoff, s.clone());
     assert!(takeoff.contains("data-testid=\"takeoff-full\""));
-    let reports = section_html(Section::Reports, s.clone());
+    // With an owner, as in the app, the page can offer the way to a project.
+    let reports = Owner::new().with(|| section_html(Section::Reports, s.clone()));
     assert!(reports.contains("data-testid=\"report-preview\"") && reports.contains("R-001"));
-    // Search inside the Reports section (the ribbon has its own "PDF" button).
-    let section = &reports[reports.find("data-testid=\"section-reports\"").unwrap()..];
-    for fmt in ["CSV", "XLSX", "PDF"] {
-        let at = section.find(&format!(">{fmt}<")).expect(fmt);
-        let tag = &section[section[..at].rfind("<button").unwrap()..at];
-        assert!(tag.contains("disabled") && tag.contains("M5"), "{fmt}");
-    }
+    // Without a project there is nothing to export: the page says where to go.
+    assert!(reports.contains("data-testid=\"reports-no-project\""));
+    assert!(reports.contains("data-testid=\"need-project-go\""));
     let settings = section_html(Section::Settings, s);
     let settings = &settings[settings.find("data-testid=\"section-settings\"").unwrap()..];
     // Imperial first: ft-in, ft-in + m, m, um, m + um.
@@ -1144,7 +1142,7 @@ fn other_sections_are_real_or_labelled_concepts() {
         assert!(at > last, "{unit} out of order");
         last = at;
     }
-    assert!(settings.contains("d\u{e9}cid\u{e9}, moteur \u{e0} venir"));
+    assert!(!settings.contains("Concept \u{b7} non construit"));
 }
 
 #[test]
@@ -2187,7 +2185,6 @@ fn english_mode_shows_no_french_leftovers_on_any_page() {
     i18n::set(Lang::En);
     let mut found = Vec::new();
     for section in [
-        Section::Dashboard,
         Section::Projects,
         Section::Drawings,
         Section::Takeoff,
