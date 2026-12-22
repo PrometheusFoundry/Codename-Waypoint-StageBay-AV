@@ -217,10 +217,14 @@
       if (!(await draw())) throw new Error('no picture of this output');
       const stream = canvas.captureStream(), track = stream.getVideoTracks()[0];
       (async () => {
+        let took = 0;
         while (track.readyState === 'live') {
-          await new Promise((r) => setTimeout(r, 80));
+          // A large output takes longer to draw: the preview then slows down, not the show.
+          await new Promise((r) => setTimeout(r, Math.max(80, 3 * took)));
+          const from = performance.now();
           // A hidden output (its display is unplugged) has no picture for a while.
           if (!(await draw().catch(() => false))) await new Promise((r) => setTimeout(r, 1000));
+          else took = performance.now() - from;
         }
       })();
       return stream;
