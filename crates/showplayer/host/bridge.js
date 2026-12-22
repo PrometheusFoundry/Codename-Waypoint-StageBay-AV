@@ -132,7 +132,7 @@
     tplList: inv('tpl:list'), tplRead: inv('tpl:read'), tplSave: inv('tpl:save'), tplDelete: inv('tpl:delete'),
     scriptGet: inv('script:get'), scriptSet: inv('script:set'),
     dmxSend: (spec) => post('dmx:send', spec), netSend: (spec) => call('net:send', spec), netGet: inv('net:get'), netSet: inv('net:set'),
-    midiGet: inv('midi:get'), midiSet: inv('midi:set'),
+    patchGet: inv('patch:get'), midiGet: inv('midi:get'), midiSet: inv('midi:set'),
     oscReply: say('osc:reply'), oscFeedback: say('osc:feedback'), pbBeat: say('pb:beat'), outputsRestored: say('outputs:restored'),
     closeConfirmed: say('app:close-confirmed'), setTitle: () => {},
     pathForFile: (f) => { const p = dropped.get(fileKey(f)); if (!p) dropHint(); return p || ''; },
@@ -231,7 +231,11 @@
   };
 
   // Local files come from the host, not from file:// addresses.
-  window.stagebayPatchModel = () => { Model.fileUrl = mediaUrl; };
+  // Flashback forgot two tabs in its list of all tabs, so a Light or Script cue could not be edited at all.
+  window.stagebayPatchModel = () => {
+    Model.fileUrl = mediaUrl;
+    for (const t of ['light', 'script']) if (!Model.ALL_TABS.includes(t)) Model.ALL_TABS.push(t);
+  };
 
   // ---------- menu keys ----------
   // Electron ran the menu shortcuts itself; here the page does.

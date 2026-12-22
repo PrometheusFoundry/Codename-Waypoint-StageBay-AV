@@ -80,6 +80,10 @@ pub trait Platform: Send + Sync + 'static {
     /// End a playback page that no longer answers. The crash that follows is
     /// handled as any other.
     fn end_playback(&self);
+    /// The lighting patch of the open StageBay project, asked twice a
+    /// second.
+    /// `None`: it cannot be read right now, keep the last one.
+    fn patch(&self) -> Option<Value>;
     /// `None`: no such window, or this system cannot do it.
     fn picture(&self, window: &str, max_width: u32) -> Option<Picture>;
     fn pick_files(&self, title: &str, filters: &[FileFilter], multiple: bool) -> Vec<PathBuf>;

@@ -3,12 +3,13 @@
 use crate::events::{Events, Role};
 use crate::media::Media;
 use crate::menu::{self, Action};
-use crate::net::{self, Dmx, Limiter};
+use crate::net::{self, Light, Limiter};
 use crate::osc;
 use crate::platform::{FileFilter, Placement, Platform, displays_json};
 use crate::store::{self, Log, now_ms};
 use crate::vst::Vst;
 use crate::{shows, synctest, web};
+use cablepath_showctl::wire;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
@@ -121,7 +122,10 @@ pub struct Host {
     prefs: Mutex<Value>,
     actions: Mutex<Vec<Action>>,
     osc: Mutex<OscState>,
-    dmx: Mutex<(Dmx, Limiter)>,
+    wire: wire::Shared,
+    dmx_limit: Mutex<Limiter>,
+    /// The open StageBay project's lighting patch, as last read.
+    patch: Mutex<Value>,
     net_limit: Mutex<Limiter>,
     /// A recovery copy found at start belongs to a session that did not close
     /// well: it is set aside, never overwritten.
@@ -214,11 +218,12 @@ pub struct Tools {
 impl Host {
     /// `dir` is the player's own data folder. `standalone` is the settings
     /// file of a Flashback Player installed beside StageBay, read once on the
-    /// first start.
+    /// first start. `wire` is the lighting output shared with the Cues page.
     pub fn new(
         dir: PathBuf,
         standalone: Option<&Path>,
         tools: Tools,
+        wire: wire::Shared,
         platform: Box<dyn Platform>,
     ) -> Arc<Self> {
         let log = Arc::new(Log::open(dir.join("logs")));
@@ -231,14 +236,6 @@ impl Host {
             ),
         );
         let prefs = store::load_prefs(&dir, standalone, &log);
-        let seed = store::hash(&format!(
-            "{}{}{}",
-            now_ms(),
-            std::process::id(),
-            dir.display()
-        ));
-        let mut cid = [0u8; 16];
-        cid.copy_from_slice(&seed.as_bytes()[..16]);
         let host = Arc::new_cyclic(|me| Self {
             me: me.clone(),
             dir,
@@ -248,7 +245,9 @@ impl Host {
             prefs: Mutex::new(prefs),
             actions: Mutex::default(),
             osc: Mutex::default(),
-            dmx: Mutex::new((Dmx::new(cid), Limiter::new(1200))),
+            wire,
+            dmx_limit: Mutex::new(Limiter::new(1200)),
+            patch: Mutex::new(json!([])),
             net_limit: Mutex::new(Limiter::new(200)),
             recovery_owned: Mutex::new(false),
             media: Media::new(tools.ffmpeg),
@@ -1277,13 +1276,15 @@ impl Host {
                 done(net::send(&a, self.allow_public()))
             }
             "dmx:send" => {
-                let public = self.allow_public();
-                let mut d = lock(&self.dmx);
-                if !d.1.allow() {
+                if !lock(&self.dmx_limit).allow() {
                     return Ok(json!({ "error": "Too many lighting frames per second" }));
                 }
-                done(d.0.send(&a, public))
+                done(Light::read(&a, self.allow_public()).and_then(|l| {
+                    let sent = lock(&self.wire).send(wire::Part::Flashback, &l.frame());
+                    sent.map_err(|e| e.to_string())
+                }))
             }
+            "patch:get" => lock(&self.patch).clone(),
             "osc:reply" => {
                 let (address, list) = (next(), next());
                 self.osc_reply(

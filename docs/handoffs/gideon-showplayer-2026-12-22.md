@@ -58,3 +58,21 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - Checks: 53 crate tests; `player-browser.js` PASS with a plug-in on a playing cue (level halved, no break in 3 s) and dry sound after the helper crashed.
 - NOT RUN: the real helper, real plug-ins, plug-in windows, sound breaks on Windows.
 - Next, decided by Mubeen on 2026-12-22 (repo audit, question 6): Flashback's light cues use StageBay's lighting patch and DMX sender (`showctl`) instead of `patch.js` and `lib/dmx.js`, with existing shows still working.
+
+### Windows test of slice 2 (commit f16f381, throwaway profile)
+- VERIFIED: the Media Tools screen with H.264 and HEVC hardware encoders, ProRes converted to H.264 on the Intel encoder, thumbnails, FFmpeg taken from the installed Flashback.
+- PARTIALLY VERIFIED: waveform; a simulated drop, whose full path was found.
+- UNKNOWN cause: once, the first drop came together with a crash of StageBay's page. It reloaded and offered the unsaved show. Repeats and crash records are asked for in the next Windows test, which is paused.
+
+## Slice 5 (same day): light cues on StageBay's patch and one lighting output
+- Slice 4 is merged (PR 194).
+- `crates/showctl/src/wire.rs` is now the only sender. The Cues page (`app-core/dmxout.rs`) and Flashback (`net.rs`, `Light`) both use it. Their network rules stay as they were: IPv4 on the local network for the Cues page, Flashback's own setting for its cues. sACN source name: StageBay.
+- Fixed on the way: a frame ended at the last lit channel, so a receiver could keep a channel that had just gone dark. Frames no longer get shorter.
+- `host/light-patch.js` adds the project's fixtures to light cues, the patch window, the dashboard and the checks. The host reads them twice a second and never waits for a busy project.
+- Flashback defect found: `model.js` leaves `light` and `script` out of its list of tabs, so these cues could not be edited. Corrected in `bridge.js`; Flashback's own source still has it.
+- `serde_json` is now a direct dependency of the Tauri crate (already in the tree, MIT OR Apache-2.0, offline).
+- Checks: 40 showctl and 55 showplayer tests, all app-core and Tauri crate tests; `player-browser.js` PASS with light cues on both patches; the real Linux window: a project's fixture reaches the player, both senders give one merged count, closing the project removes it; clippy clean for Linux and the Windows target.
+- NOT RUN: Windows, macOS, real lamps or nodes.
+- Next: the Windows test of slices 3, 4 and 5.
+
+Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: ready for review on Linux, Windows not run).

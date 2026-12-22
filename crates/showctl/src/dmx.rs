@@ -72,22 +72,10 @@ pub fn is_local(ip: std::net::Ipv4Addr) -> bool {
         || (o[0] == 239 && o[1] == 255)
 }
 
-/// What to put on the wire for one frame: destination and bytes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Datagram {
-    pub addr: std::net::SocketAddrV4,
-    pub bytes: Vec<u8>,
-}
-
-/// Build the datagram for a frame. An empty host means sACN multicast or
-/// Art-Net broadcast. Only IPv4 literals on the local network are accepted;
-/// host names are refused (no DNS lookups). French messages, shown to the user.
-pub fn encode(
-    spec: &crate::UniverseSpec,
-    seq: u8,
-    cid: [u8; 16],
-    data: &[u8],
-) -> Result<Datagram, String> {
+/// Where a frame goes. An empty host means sACN multicast or Art-Net
+/// broadcast. Only IPv4 literals on the local network are accepted; host names
+/// are refused (no DNS lookups). French messages, shown to the user.
+pub fn destination(spec: &crate::UniverseSpec) -> Result<std::net::SocketAddrV4, String> {
     use crate::Protocol;
     let port = match spec.protocol {
         Protocol::ArtNet => ARTNET_PORT,
@@ -113,14 +101,7 @@ pub fn encode(
             "Adresse {ip} refusée : l'éclairage ne sort que sur le réseau local."
         ));
     }
-    let bytes = match spec.protocol {
-        Protocol::ArtNet => artnet_packet(spec.universe, seq, data),
-        Protocol::Sacn => sacn_packet(spec.universe, seq, cid, "StageBay", 100, data),
-    };
-    Ok(Datagram {
-        addr: std::net::SocketAddrV4::new(ip, port),
-        bytes,
-    })
+    Ok(std::net::SocketAddrV4::new(ip, port))
 }
 
 #[cfg(test)]
@@ -128,24 +109,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encode_defaults_and_guard() {
+    fn destination_defaults_and_guard() {
         use crate::{Protocol, UniverseSpec};
         let s = |p, h: &str| UniverseSpec {
             protocol: p,
             universe: 1,
             host: h.into(),
         };
-        let a = encode(&s(Protocol::ArtNet, ""), 1, [0; 16], &[1, 2]).unwrap();
-        assert_eq!(a.addr.to_string(), "255.255.255.255:6454");
-        let c = encode(&s(Protocol::Sacn, ""), 1, [0; 16], &[1, 2]).unwrap();
-        assert_eq!(c.addr.to_string(), "239.255.0.1:5568");
-        let d = encode(&s(Protocol::ArtNet, " 192.168.1.20 "), 1, [0; 16], &[1]).unwrap();
-        assert_eq!(d.addr.to_string(), "192.168.1.20:6454");
-        assert!(encode(&s(Protocol::ArtNet, "8.8.8.8"), 0, [0; 16], &[1]).is_err());
-        assert!(encode(&s(Protocol::Sacn, "example.com"), 0, [0; 16], &[1]).is_err());
-        assert!(encode(&s(Protocol::ArtNet, "172.32.0.1"), 0, [0; 16], &[1]).is_err());
-        assert!(encode(&s(Protocol::ArtNet, "172.16.0.1"), 0, [0; 16], &[1]).is_ok());
-        assert!(encode(&s(Protocol::ArtNet, "127.0.0.1"), 0, [0; 16], &[1]).is_ok());
+        let a = destination(&s(Protocol::ArtNet, "")).unwrap();
+        assert_eq!(a.to_string(), "255.255.255.255:6454");
+        let c = destination(&s(Protocol::Sacn, "")).unwrap();
+        assert_eq!(c.to_string(), "239.255.0.1:5568");
+        let d = destination(&s(Protocol::ArtNet, " 192.168.1.20 ")).unwrap();
+        assert_eq!(d.to_string(), "192.168.1.20:6454");
+        assert!(destination(&s(Protocol::ArtNet, "8.8.8.8")).is_err());
+        assert!(destination(&s(Protocol::Sacn, "example.com")).is_err());
+        assert!(destination(&s(Protocol::ArtNet, "172.32.0.1")).is_err());
+        assert!(destination(&s(Protocol::ArtNet, "172.16.0.1")).is_ok());
+        assert!(destination(&s(Protocol::ArtNet, "127.0.0.1")).is_ok());
     }
 
     #[test]

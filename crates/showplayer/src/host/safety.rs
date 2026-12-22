@@ -177,11 +177,30 @@ impl Host {
             loop {
                 std::thread::sleep(LOOK);
                 match me.upgrade() {
-                    Some(h) => h.look(Instant::now()),
+                    Some(h) => {
+                        h.look(Instant::now());
+                        h.read_patch();
+                    }
                     None => return,
                 }
             }
         });
+    }
+
+    /// Tells both pages when the project's fixtures changed, whichever way
+    /// they did: another project, an import, the Cues page.
+    pub(super) fn read_patch(&self) {
+        let Some(new) = self.platform.patch() else {
+            return;
+        };
+        let mut old = lock(&self.patch);
+        if *old != new {
+            *old = new;
+            drop(old);
+            for role in [Role::Ui, Role::Playback] {
+                self.events.send(role, "patch:changed", json!([]));
+            }
+        }
     }
 
     /// `/__picture?w=out:main`: width and height (4 bytes each, little

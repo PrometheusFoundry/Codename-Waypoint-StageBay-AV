@@ -526,6 +526,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-showplayer",
  "cablepath-view",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
