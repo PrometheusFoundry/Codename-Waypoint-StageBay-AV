@@ -70,6 +70,27 @@
     Object.defineProperty(navigator, 'mediaDevices', { value: none });
   }
 
+  // The browser gives each address its own ids for the sound devices, and names them only to a page that may use the
+  // microphone. The playback page is the one that plays: its list counts, and the operator page shows that list.
+  if (role === 'pb') {
+    let named = false;
+    const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    const publish = async () => {
+      let l = await list();
+      if (!named && !l.some((d) => d.label)) {
+        named = true;
+        try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); l = await list(); navigator.mediaDevices.dispatchEvent(new Event('devicechange')); }
+        catch (e) { tell('log:write', 'WARN', `Sound outputs have no names, only the default one can be used: ${e.message}`); }
+      }
+      tell('devices:put', l.map(({ deviceId, groupId, kind, label }) => ({ deviceId, groupId, kind, label })));
+    };
+    navigator.mediaDevices.addEventListener('devicechange', () => publish().catch(() => {}));
+    publish().catch(() => {});
+  } else {
+    navigator.mediaDevices.enumerateDevices = () => call('devices:get');
+    on('devices:changed', () => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+  }
+
   const inv = (op) => (...a) => call(op, ...a);
   const say = (op) => (...a) => tell(op, ...a);
   window.sp = {
@@ -165,14 +186,20 @@
   }
 
   // Output and cart windows: the host is told which one is coming just before the window is asked for.
+  // A show that opens closes its outputs and opens them again at once, under the same names. So a close is finished
+  // before anything else happens, and the browser never gets the same name twice: it would hand out the dying window.
   const realOpen = window.open.bind(window);
-  window.open = (url, name, features) => {
+  let opened = 0;
+  const now = (op, name) => {
     const x = new XMLHttpRequest();
-    x.open('POST', `${base}__rpc/window:next`, false);
-    x.send(JSON.stringify([String(name || '')]));
-    if (x.status !== 200 || x.responseText !== 'true') return null;
-    const win = realOpen(url || 'about:blank', name, features);
-    if (win) { win.close = () => tell('output:close', name); if (/^cart:/.test(name)) holdDrops(win); }
+    x.open('POST', `${base}__rpc/${op}`, false);
+    x.send(JSON.stringify([name]));
+    return x.status === 200 && x.responseText;
+  };
+  window.open = (url, name, features) => {
+    if (now('window:next', String(name || '')) !== 'true') return null;
+    const win = realOpen(url || 'about:blank', `${name}~${++opened}`, features);
+    if (win) { win.close = () => { now('output:close', name); }; if (/^cart:/.test(name)) holdDrops(win); }
     return win;
   };
 

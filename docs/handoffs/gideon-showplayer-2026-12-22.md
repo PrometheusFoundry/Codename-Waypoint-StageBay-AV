@@ -42,3 +42,11 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - Checks: 47 crate tests; `player-browser.js` PASS, now with the preview, a 3 s hang of the operator screen (longest gap in playback timers 37 ms), the freeze warning, a playback crash and a screen crash; the real window on Linux with two displays: the key covers the second display and gives it back, and StageBay reloads itself after its web process is killed; clippy clean for Linux and the Windows target.
 - NOT RUN: Windows, macOS. To check there: separate processes for the two pages, covers above a full-screen output, crash detection, the preview's cost on a 4K output.
 - Next: slice 4, VST3.
+
+### Windows test of slice 1 (commit 125c654, throwaway profile)
+- VERIFIED: builds, the player shows, a 1080p MP4 plays at full speed on an output and keeps playing while StageBay is minimised, the meter moves, OSC `/panic` stops it, a show opens.
+- FAILED, fixed here: once, right after a show was opened, its output closed and the cue stopped. Opening a show closes the outputs and opens them again under the same names, and the late close could hit the new window. That order is now fixed and tested in Chromium; the Windows recheck is NOT RUN.
+- FAILED, fixed here: one Rust test expected `/` in a Windows path.
+- Sound outputs had no names until microphone access was given. Fixed here, recheck NOT RUN.
+- UNVERIFIED: the save question when closing on Windows. The show was saved, but no question was seen.
+- Flashback `2b48716` differs from our `db654a7` copy by one default (OSC status to this computer, port 53101). Taken over in `store.rs`.

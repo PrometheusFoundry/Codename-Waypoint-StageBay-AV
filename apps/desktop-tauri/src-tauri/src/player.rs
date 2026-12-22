@@ -110,6 +110,14 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 &format!("Files cannot be dropped on the player: {e}"),
             );
         }
+        if let Err(e) = win::allow_devices(&w)
+            && let Some(h) = HOST.get()
+        {
+            h.log(
+                "ERROR",
+                &format!("Sound and MIDI devices may ask first: {e}"),
+            );
+        }
         if let Err(e) = win::listen_for_crashes(&w)
             && let Some(h) = HOST.get()
         {
@@ -533,9 +541,13 @@ impl Platform for Shell {
         }
     }
     fn close_window(&self, name: &str) {
-        if let Some(w) = self.window(name) {
-            let _ = w.destroy();
+        let Some(w) = self.window(name) else { return };
+        // The page already knows. A late "closed" would hit the output it opens
+        // next under the same name.
+        if name.starts_with("out:") {
+            windows().open.retain(|(_, l)| l != w.label());
         }
+        let _ = w.destroy();
     }
     fn pick_files(&self, title: &str, filters: &[FileFilter], multiple: bool) -> Vec<PathBuf> {
         let mut d = self.files(title);

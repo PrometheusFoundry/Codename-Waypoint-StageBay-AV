@@ -16,10 +16,10 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=12', '-f', 'lavfi', '-i', 'sine=440:d=12', '-c:v', 'libvpx', '-c:a', 'libvorbis', clip]);
   const srv = spawn(path.join(root, 'target/debug/examples/serve'), [String(port), path.join(dir, 'data')], { env: { ...process.env, PICK: clip, SAVE: show } });
   let said = ''; srv.stdout.on('data', (d) => { said += d; });
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--site-per-process', '--disable-features=ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes'] });
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--site-per-process', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes'] });
   try {
     await wait('server', () => /ready/.test(said));
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 }, permissions: ['midi', 'midi-sysex'] });
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 }, permissions: ['midi', 'midi-sysex', 'microphone'] });
     const page = await ctx.newPage(); page.setDefaultTimeout(5000);
     await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`);
     await wait('operator page', () => page.frames().some((f) => /index\.html/.test(f.url())));
@@ -51,6 +51,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await wait('the saved show', () => fs.existsSync(show));
     assert.equal(JSON.parse(fs.readFileSync(show)).cues.length, 2);
 
+    const engine = () => page.frames().find((f) => /playback\.html/.test(f.url()));
     // The preview: the pretend host's red picture must reach the operator screen.
     await ui.locator('#cueBody tr').first().click();
     await page.keyboard.press('Space');
@@ -63,8 +64,18 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     }));
     await ui.evaluate(() => app.preview.toggle());
 
+    // What opening a show does: close every output and open it again in one go. The new window must live.
+    await engine().evaluate(() => { playback.outputs.closeAll(); playback.outputs.openAll(); });
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.ok(await engine().evaluate(() => { const o = playback.outputs.wins.get('main'); return !!o && !o.win.closed; }), 'the reopened output is gone');
+    assert.match(said, /close out:main\nexpect out:main/);
+
+    // Both pages must mean the same sound output by the same id.
+    const ids = (f) => f.evaluate(async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.label).map((d) => d.deviceId).sort().join());
+    await wait('named sound outputs on the operator screen', async () => (await ids(ui)).length > 10);
+    assert.equal(await ids(ui), await ids(engine()));
+
     // A frozen operator screen must not hold up the show: the playback page's timers keep their pace, on any page of StageBay.
-    const engine = () => page.frames().find((f) => /playback\.html/.test(f.url()));
     const pace = (hidden) => page.evaluate((h) => { document.getElementById('flashback-frame').style.visibility = h ? 'hidden' : 'visible'; }, hidden)
       .then(() => engine().evaluate(() => new Promise((done) => { let last = performance.now(), worst = 0, n = 0; const t = setInterval(() => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (++n === 60) { clearInterval(t); done(worst); } }, 33); })));
     const hang = ui.evaluate(() => { const t = Date.now(); while (Date.now() - t < 3000); });
@@ -94,7 +105,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await page.evaluate(() => stagebayPlayerReload('ui'));
     const screen = () => page.frames().find((f) => /index\.html/.test(f.url()) && f !== ui);
     await wait('the running cue in the new screen', async () => screen() && /Opener one/.test(await screen().locator('#activeList').innerText().catch(() => '')));
-    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash`);
+    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, one list of sound outputs, outputs closed and reopened at once, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash`);
   } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

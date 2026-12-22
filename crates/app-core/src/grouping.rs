@@ -6,7 +6,7 @@ use cablepath_app_dto::{RouteSummary, TakeoffGroupDto};
 use cablepath_domain::{CalculationResult, summarize};
 
 /// What a takeoff can be grouped by, as sent in [`TakeoffGroupDto::by`].
-pub const GROUP_BY: [&str; 4] = ["type", "from", "to", "status"];
+pub const GROUP_BY: [&str; 5] = ["type", "from", "to", "status", "department"];
 
 /// Status keys, in the order their groups are listed (problems first).
 pub const STATUS_UNRESOLVED: &str = "unresolved";
@@ -34,6 +34,7 @@ fn value(by: &str, r: &RouteSummary, c: &CalculationResult) -> Option<String> {
         "type" => text(&r.cable_type),
         "from" => text(&r.from),
         "to" => text(&r.to),
+        "department" => text(&r.department),
         _ => Some(status(r, c).to_string()),
     }
 }

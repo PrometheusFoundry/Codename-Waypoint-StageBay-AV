@@ -254,6 +254,10 @@ fn close_plan(plan: State<'_, OpenPlan>) {
 
 type Workspace = Mutex<Option<ProjectWorkspace>>;
 
+/// The viewer's display list of the last drawing asked for, by source id
+/// (the original is immutable once registered, so the id is the cache key).
+type ViewCache = Mutex<Option<(String, std::sync::Arc<Vec<u8>>)>>;
+
 fn lock_ws<'a>(
     ws: &'a State<'_, Workspace>,
 ) -> std::sync::MutexGuard<'a, Option<ProjectWorkspace>> {
@@ -334,6 +338,28 @@ fn ws_add_drawing(
     with_ws(&ws, |w| w.add_drawing(Path::new(path.trim()), copy))
 }
 
+/// The whole open drawing for the plan viewer, as one binary display list
+/// (`cablepath_view` format; the page gets an `ArrayBuffer`). Display only:
+/// nothing measured comes from it. Slow on a big DWG (about 35 s for 85 MB),
+/// so it runs off the main thread, holds no lock while it builds, and is
+/// kept for the next call.
+#[tauri::command(async)]
+fn ws_plan_view(
+    ws: State<'_, Workspace>,
+    cache: State<'_, ViewCache>,
+) -> Result<tauri::ipc::Response, AppError> {
+    let (id, bytes) = with_ws(&ws, |w| w.open_drawing_bytes())?;
+    if let Some((cid, data)) = cache.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+        && *cid == id
+    {
+        return Ok(tauri::ipc::Response::new(data.as_ref().clone()));
+    }
+    let view = cablepath_view::build_view(&bytes).map_err(|e| AppError::Plan(e.to_string()))?;
+    let data = std::sync::Arc::new(view.encode());
+    *cache.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, data.clone()));
+    Ok(tauri::ipc::Response::new(data.as_ref().clone()))
+}
+
 /// Open another drawing of the project.
 #[tauri::command(async)]
 fn ws_activate_drawing(
@@ -360,8 +386,12 @@ fn ws_remove_drawing(
 }
 
 #[tauri::command]
-fn ws_trace(picks: Vec<String>, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, AppError> {
-    with_ws(&ws, |w| w.trace(&picks))
+fn ws_trace(
+    picks: Vec<String>,
+    department: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.trace_in(&picks, department.as_deref()))
 }
 
 /// Re-trace an existing route through edited picks (keeps id, type, notes).
@@ -647,6 +677,40 @@ fn ws_set_cable_type_many(
     with_ws(&ws, |w| {
         w.set_cable_type_many(&route_ids, family.as_deref())
     })
+}
+
+/// Put cables in a cable path department (or none), all or nothing (ADR-0012).
+#[tauri::command]
+fn ws_set_department_many(
+    route_ids: Vec<String>,
+    department: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_department_many(&route_ids, department.as_deref())
+    })
+}
+
+/// A department's colour and/or visibility on the plan (display only).
+#[tauri::command]
+fn ws_set_department_style(
+    key: String,
+    color: Option<String>,
+    visible: Option<bool>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_department_style(&key, color.as_deref(), visible)
+    })
+}
+
+#[tauri::command]
+fn ws_add_department(
+    name: String,
+    color: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.add_department(&name, &color))
 }
 
 #[tauri::command]
@@ -1313,6 +1377,7 @@ pub fn run() {
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
+        .manage::<ViewCache>(Mutex::new(None))
         .setup(|app| {
             player::set_up(app)?;
             Ok(())
@@ -1341,6 +1406,7 @@ pub fn run() {
             ws_state,
             ws_close,
             ws_import_drawing,
+            ws_plan_view,
             ws_add_drawing,
             ws_activate_drawing,
             ws_measure_drawings,
@@ -1370,6 +1436,9 @@ pub fn run() {
             ws_revert_sheet_value,
             ws_set_cable_type,
             ws_set_cable_type_many,
+            ws_set_department_many,
+            ws_set_department_style,
+            ws_add_department,
             ws_set_notes,
             ws_preview_inventory,
             ws_apply_inventory,

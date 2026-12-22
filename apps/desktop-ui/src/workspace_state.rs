@@ -29,7 +29,6 @@ pub enum Selection {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Section {
-    Dashboard,
     Projects,
     #[default]
     Drawings,
@@ -89,12 +88,7 @@ impl Space {
     /// Pages of the workspace, first one shown when it is chosen.
     pub fn sections(self) -> &'static [Section] {
         match self {
-            Space::Project => &[
-                Section::Dashboard,
-                Section::Projects,
-                Section::Validation,
-                Section::Production,
-            ],
+            Space::Project => &[Section::Projects, Section::Validation, Section::Production],
             Space::SystemDesign => &[Section::SystemDesign],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],
@@ -177,6 +171,23 @@ pub struct Workspace {
     pub zoom: RwSignal<f64>,
     /// Layers hidden by the operator (display only; tracing is unaffected).
     pub hidden_layers: RwSignal<Vec<String>>,
+    /// The project's cable path departments (ADR-0012), from each saved state.
+    pub departments: RwSignal<Vec<cablepath_app_dto::CableDepartmentDto>>,
+    /// Department key of each cable that has one, by cable id.
+    pub route_depts: RwSignal<std::collections::HashMap<String, String>>,
+    /// Per department key: cables and the core's total of their resolved
+    /// required lengths (µm).
+    pub dept_totals: RwSignal<Vec<(String, u32, Option<i64>)>>,
+    /// Department a newly traced cable goes in.
+    pub active_department: RwSignal<Option<String>>,
+    /// The whole drawing read for the viewer (layers with their colours),
+    /// once the backend has built it; `None` shows only the traceable lines.
+    pub view: RwSignal<Option<crate::plan_view::ViewInfo>>,
+    /// Which drawing `view` belongs to, so a rebuilt screen does not read it
+    /// again.
+    pub view_key: RwSignal<String>,
+    /// `loading`, `failed: <why>` or empty.
+    pub view_state: RwSignal<String>,
     /// Operator view preferences. They live here, not in the screen, so they
     /// survive the screen rebuild after each trace or undo.
     pub units: RwSignal<crate::format::UnitMode>,
@@ -251,6 +262,13 @@ impl Workspace {
             cursor: RwSignal::new(None),
             zoom: RwSignal::new(1.0),
             hidden_layers: RwSignal::new(Vec::new()),
+            departments: RwSignal::new(Vec::new()),
+            route_depts: RwSignal::new(Default::default()),
+            dept_totals: RwSignal::new(Vec::new()),
+            active_department: RwSignal::new(None),
+            view: RwSignal::new(None),
+            view_key: RwSignal::new(String::new()),
+            view_state: RwSignal::new(String::new()),
             units: RwSignal::new(crate::format::UnitMode::default()),
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
             drawer: RwSignal::new(true),
