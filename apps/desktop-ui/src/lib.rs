@@ -11,6 +11,7 @@ pub mod cue_ui;
 pub mod department_ui;
 pub mod details;
 pub mod drawing_tabs;
+pub mod equipment_ui;
 pub mod findings;
 pub mod flashback_ui;
 pub mod format;

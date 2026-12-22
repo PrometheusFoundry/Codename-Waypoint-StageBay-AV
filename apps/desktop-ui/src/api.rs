@@ -596,6 +596,61 @@ mod tauri_ipc {
         )
     }
 
+    pub async fn ws_equipment_library()
+    -> Result<Vec<cablepath_app_dto::equipment::EquipmentTypeDto>, String> {
+        serde_json::from_str(&invoke_json("ws_equipment_library", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_equipment_pending()
+    -> Result<Option<cablepath_app_dto::equipment::StagedEquipmentImportDto>, String> {
+        serde_json::from_str(&invoke_json("ws_equipment_pending", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_equipment_stage(
+        path: &str,
+    ) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, String> {
+        serde_json::from_str(
+            &invoke_json("ws_equipment_stage", serde_json::json!({ "path": path })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    /// `position: None` decides every row that has something to accept.
+    pub async fn ws_equipment_decide(
+        batch: &str,
+        position: Option<i64>,
+        accept: bool,
+    ) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, String> {
+        serde_json::from_str(
+            &invoke_json(
+                "ws_equipment_decide",
+                serde_json::json!({ "batch": batch, "position": position, "accept": accept }),
+            )
+            .await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_equipment_apply(
+        batch: &str,
+    ) -> Result<cablepath_app_dto::equipment::EquipmentApplyDto, String> {
+        serde_json::from_str(
+            &invoke_json("ws_equipment_apply", serde_json::json!({ "batch": batch })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_equipment_discard(batch: &str) -> Result<(), String> {
+        invoke_json(
+            "ws_equipment_discard",
+            serde_json::json!({ "batch": batch }),
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn ws_export_annotated_dxf() -> Result<ExportResultDto, String> {
         parse_export_result(&invoke_json("ws_export_annotated_dxf", serde_json::json!({})).await?)
     }
@@ -817,7 +872,9 @@ pub use tauri_ipc::{
     plan_view_unload, preview_inventory, project_command, project_snapshot, save_language,
     save_last_project, save_layout, save_shortcuts, set_export_language, sf_call, today_iso,
     ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
-    ws_create_archive, ws_create_backup, ws_export, ws_export_annotated_dxf, ws_export_labels,
-    ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
-    ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
+    ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
+    ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
+    ws_export, ws_export_annotated_dxf, ws_export_labels, ws_export_led, ws_export_library,
+    ws_export_pull_list, ws_export_selection, ws_list_backups, ws_preview_inventory,
+    ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };

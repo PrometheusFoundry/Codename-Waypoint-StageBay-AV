@@ -9,6 +9,7 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod dmxout;
+pub mod equipment;
 pub mod grouping;
 pub mod inventory;
 pub mod library;

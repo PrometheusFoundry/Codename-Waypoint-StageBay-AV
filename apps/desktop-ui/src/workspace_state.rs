@@ -35,6 +35,8 @@ pub enum Section {
     Takeoff,
     /// Cable library (spec §8).
     Library,
+    /// Equipment library and staged GDTF import (ADR-0013).
+    Equipment,
     Reports,
     /// Project validation (spec §12).
     Validation,
@@ -88,7 +90,12 @@ impl Space {
     /// Pages of the workspace, first one shown when it is chosen.
     pub fn sections(self) -> &'static [Section] {
         match self {
-            Space::Project => &[Section::Projects, Section::Validation, Section::Production],
+            Space::Project => &[
+                Section::Projects,
+                Section::Validation,
+                Section::Production,
+                Section::Equipment,
+            ],
             Space::SystemDesign => &[Section::SystemDesign],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],
