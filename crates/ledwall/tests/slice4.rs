@@ -219,3 +219,22 @@ fn schedule_and_parts_csv_follow_the_engine() {
     assert!(parts.starts_with("Cat\u{e9}gorie,Article,Qt\u{e9},Rechange,Total\n"));
     assert!(parts.lines().any(|l| l.starts_with("LED,")), "{parts}");
 }
+
+#[test]
+fn every_built_in_label_renders_to_escaped_svg() {
+    use cablepath_ledwall::label_svg::label_svg;
+    use cablepath_ledwall::labels;
+    let p = cablepath_ledwall::LedProject::default();
+    let mut r = labels::sample(&p);
+    r.values.insert("port".into(), "<A&B>".into());
+    for t in labels::built_ins() {
+        let svg = label_svg(&t, &r);
+        assert!(
+            svg.starts_with("<svg") && svg.ends_with("</svg>"),
+            "{}",
+            t.id
+        );
+        assert!(!svg.contains("<A&B>"), "unescaped field in {}", t.id);
+        assert!(svg.contains(&format!("viewBox=\"0 0 {} {}\"", t.width, t.height)));
+    }
+}
