@@ -489,6 +489,7 @@ dependencies = [
  "cablepath-library",
  "cablepath-project-store",
  "cablepath-pullsheet",
+ "cablepath-rigging",
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",

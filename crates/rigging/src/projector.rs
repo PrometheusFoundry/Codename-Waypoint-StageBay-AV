@@ -80,7 +80,7 @@ pub fn image_height(width: Length, aspect: Aspect) -> Result<Length, Unresolved>
 }
 
 /// Where a lens can place an image of a given width.
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThrowRange {
     /// Shortest distance, at the lens's shortest throw ratio.
@@ -100,7 +100,7 @@ pub fn throw_range_for_width(lens: &Lens, width: Length) -> Result<ThrowRange, U
 }
 
 /// Image sizes a lens gives at a fixed distance.
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WidthRange {
     /// Smallest image (longest throw ratio).
@@ -130,7 +130,7 @@ pub fn width_range_at(
 }
 
 /// Result of fitting a wanted image width at a distance.
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fit {
     /// Throw ratio the setup needs, thousandths (rounded to nearest).
@@ -167,7 +167,7 @@ pub fn fit(
 }
 
 /// Outcome of a lens-shift check.
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShiftCheck {
     Within {
