@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+<title id="title">StageBay — AV production engineering</title>
+<desc id="desc">A dark technical drawing inspired banner with an animated cable route connecting equipment nodes, representing StageBay's AV production engineering workspace.</desc>
+<defs>
+  <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08121e"/><stop offset=".58" stop-color="#101f30"/><stop offset="1" stop-color="#182b3c"/></linearGradient>
+  <linearGradient id="route" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#55d6be"/><stop offset=".72" stop-color="#67cbd4"/><stop offset="1" stop-color="#f5ad55"/></linearGradient>
+  <pattern id="minor" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#8ba4b8" stroke-opacity=".10" stroke-width="1"/></pattern>
+  <pattern id="major" width="120" height="120" patternUnits="userSpaceOnUse"><path d="M120 0H0V120" fill="none" stroke="#8ba4b8" stroke-opacity=".12" stroke-width="1"/></pattern>
+  <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="spot"><stop stop-color="#55d6be" stop-opacity=".16"/><stop offset="1" stop-color="#55d6be" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="300" rx="20" fill="url(#background)"/>
+<rect width="1200" height="300" rx="20" fill="url(#minor)"/>
+<rect width="1200" height="300" rx="20" fill="url(#major)"/>
+<circle cx="930" cy="135" r="260" fill="url(#spot)"/>
+<g font-family="Arial,Helvetica,sans-serif">
+  <text x="64" y="73" fill="#55d6be" font-size="12" font-weight="700" letter-spacing="4">PROMETHEUSFOUNDRY / AV SYSTEMS</text>
+  <text x="60" y="153" fill="#f1f7fa" font-size="66" font-weight="700" letter-spacing="-2">StageBay</text>
+  <text x="64" y="190" fill="#b4c7d2" font-size="20">AV production engineering, from drawing to show-ready information.</text>
+  <text x="64" y="246" fill="#7f9aaa" font-size="11" font-weight="700" letter-spacing="2">MEASURE  /  CONNECT  /  PLAN  /  VERIFY</text>
+</g>
+<!-- Technical drawing marks -->
+<g fill="none" stroke="#557286" stroke-opacity=".55" stroke-width="1">
+  <path d="M690 48H1128V250H690Z" stroke-dasharray="4 7"/>
+  <path d="M720 82H1085V218H720Z"/>
+  <path d="M720 150H1085M900 82V218M810 82V218M990 82V218" stroke-opacity=".3"/>
+  <path d="M690 65H1128M690 235H1128" stroke-opacity=".45"/>
+  <circle cx="810" cy="150" r="31"/><circle cx="900" cy="150" r="31"/><circle cx="990" cy="150" r="31"/>
+</g>
+<g fill="#102b39" stroke="#55d6be" stroke-width="2">
+  <rect x="770" y="130" width="80" height="40" rx="7"/>
+  <rect x="860" y="130" width="80" height="40" rx="7"/>
+  <rect x="950" y="130" width="80" height="40" rx="7"/>
+</g>
+<g fill="#cfe3e8" font-family="Arial,Helvetica,sans-serif" font-size="9" text-anchor="middle" letter-spacing="1">
+  <text x="810" y="154">SOURCE</text><text x="900" y="154">ROUTE</text><text x="990" y="154">DEST</text>
+</g>
+<path d="M850 150H860M940 150H950" stroke="url(#route)" stroke-width="3" stroke-linecap="round"/>
+<path d="M770 150H730V100H1068V190H1030" fill="none" stroke="url(#route)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 10" opacity=".9"/>
+<path d="M770 150H730V100H1068V190H1030" fill="none" stroke="#55d6be" stroke-width="2" stroke-linecap="round" stroke-dasharray="70 700" filter="url(#glow)">
+  <animate attributeName="stroke-dashoffset" values="770;0" dur="5.5s" repeatCount="indefinite"/>
+</path>
+<circle r="5" fill="#f5ad55" filter="url(#glow)"><animateMotion dur="5.5s" repeatCount="indefinite" path="M770 150H730V100H1068V190H1030"/></circle>
+<g fill="#55d6be"><circle cx="730" cy="100" r="3"/><circle cx="1068" cy="100" r="3"/><circle cx="1068" cy="190" r="3"/></g>
+<g fill="#8ba4b8" font-family="Arial,Helvetica,sans-serif" font-size="9" letter-spacing="1.5">
+  <text x="710" y="39">PLAN / 01</text><text x="1128" y="272" text-anchor="end">LOCAL-FIRST WORKSPACE</text>
+</g>
+</svg>
