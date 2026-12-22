@@ -838,6 +838,14 @@ fn ws_import_ledwall(
 }
 
 #[tauri::command]
+fn ws_set_gear(
+    gear: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_gear(gear.as_deref()))
+}
+
+#[tauri::command]
 fn ws_set_led_project(
     project: Option<String>,
     ws: State<'_, Workspace>,
@@ -1494,6 +1502,7 @@ pub fn run() {
             ws_set_slack,
             ws_set_signal_flow,
             ws_set_led_project,
+            ws_set_gear,
             ws_export_led,
             ws_import_ledwall,
             ws_set_show,

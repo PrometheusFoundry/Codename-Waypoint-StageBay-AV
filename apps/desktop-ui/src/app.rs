@@ -243,6 +243,8 @@ pub fn App() -> impl IntoView {
     let signal_flow: RwSignal<cablepath_app_dto::SignalFlowDto> = RwSignal::new(Default::default());
     let led_project: RwSignal<Option<String>> = RwSignal::new(None);
     let led_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_error: RwSignal<Option<String>> = RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
@@ -308,6 +310,7 @@ pub fn App() -> impl IntoView {
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());
         led_project.set(st.led_project.clone());
+        gear.set(st.gear.clone());
         led_import_notes.set(st.led_import_notes.clone());
         show.set(st.show.clone());
         cue_list.set(st.cue_list.clone());
@@ -863,6 +866,7 @@ pub fn App() -> impl IntoView {
                     slack.set(Vec::new());
                     signal_flow.set(Default::default());
                     led_project.set(None);
+                    gear.set(None);
                     led_export.set(None);
                     led_import_notes.set(Vec::new());
                     show.set(Default::default());
@@ -1354,6 +1358,16 @@ pub fn App() -> impl IntoView {
         signal_error,
         led_project,
         led_error,
+        gear,
+        gear_error,
+        on_set_gear: Callback::new(move |g: Option<String>| {
+            invoke_ws(
+                "ws_set_gear",
+                crate::api::ws_gear_args(g.as_deref()),
+                gear_error,
+                true,
+            )
+        }),
         led_export,
         led_import_notes,
         on_import_ledwall: Callback::new(move |(path, replace): (String, bool)| {
