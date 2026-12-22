@@ -99,17 +99,32 @@ fn preset_label(p: PatternPreset) -> &'static str {
     }
 }
 
-/// (core field name, French label, test id) of the custom panel form's inputs after maker and name.
-const CP_FIELDS: [(&str, &str, &str); 8] = [
-    ("px_w", "Pixels de large", "led-cp-pxw"),
-    ("px_h", "Pixels de haut", "led-cp-pxh"),
-    ("width_mm", "Largeur (mm)", "led-cp-wmm"),
-    ("height_mm", "Hauteur (mm)", "led-cp-hmm"),
-    ("depth_mm", "Profondeur (mm)", "led-cp-dmm"),
-    ("grams", "Poids (g)", "led-cp-g"),
-    ("w_max", "Puissance max (W)", "led-cp-wmax"),
-    ("w_avg", "Puissance typique (W)", "led-cp-wavg"),
+/// (core field name, test id) of the custom panel form's inputs after maker and name.
+const CP_FIELDS: [(&str, &str); 8] = [
+    ("px_w", "led-cp-pxw"),
+    ("px_h", "led-cp-pxh"),
+    ("width_mm", "led-cp-wmm"),
+    ("height_mm", "led-cp-hmm"),
+    ("depth_mm", "led-cp-dmm"),
+    ("grams", "led-cp-g"),
+    ("w_max", "led-cp-wmax"),
+    ("w_avg", "led-cp-wavg"),
 ];
+
+fn cp_label(field: &str) -> String {
+    match field {
+        "px_w" => tr("Pixels de large"),
+        "px_h" => tr("Pixels de haut"),
+        "width_mm" => tr("Largeur (mm)"),
+        "height_mm" => tr("Hauteur (mm)"),
+        "depth_mm" => tr("Profondeur (mm)"),
+        "grams" => tr("Poids (g)"),
+        "w_max" => tr("Puissance max (W)"),
+        "w_avg" => tr("Puissance typique (W)"),
+        _ => tr("Nom du panneau"),
+    }
+    .to_string()
+}
 
 fn run_color(port_index: u32) -> String {
     format!("hsl({} 55% 42%)", (port_index * 47) % 360)
@@ -171,14 +186,10 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 nw_panel.set(new_index.to_string());
             }
             Err(field) => {
-                let label = CP_FIELDS
-                    .iter()
-                    .find(|(k, _, _)| *k == field)
-                    .map_or("", |(_, l, _)| *l);
                 cp_error.set(Some(format!(
                     "{} : {}",
                     tr("Valeur refus\u{e9}e"),
-                    tr(label)
+                    cp_label(&field)
                 )));
             }
         }
@@ -298,7 +309,10 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .panel_types
             .iter()
             .enumerate()
-            .map(|(i, s)| view! { <option value=i.to_string()>{format!("{} {}", s.mfr, s.name)}</option> })
+            .map(|(i, s)| {
+                let chosen = nw_panel.get_untracked() == i.to_string();
+                view! { <option value=i.to_string() selected=chosen>{format!("{} {}", s.mfr, s.name)}</option> }
+            })
             .collect_view();
         let models: Vec<_> = catalog::processors()
             .into_iter()
@@ -338,10 +352,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <input class="field" data-testid="led-cp-name" placeholder=tr("Nom du panneau") aria-label=tr("Nom du panneau")
                     prop:value=move || cp.get()[1].clone()
                     on:input=move |e| cp.update(|v| v[1] = event_target_value(&e)) />
-                {CP_FIELDS.iter().enumerate().map(|(i, (_, label, id))| {
+                {CP_FIELDS.iter().enumerate().map(|(i, (field, id))| {
+                    let label = cp_label(field);
                     let idx = i + 2;
                     view! {
-                        <label class="concept-row"><span class="grow">{tr(label)}</span>
+                        <label class="concept-row"><span class="grow">{label}</span>
                             <input class="field" inputmode="numeric" data-testid=*id
                                 prop:value=move || cp.get()[idx].clone()
                                 on:input=move |e| cp.update(|v| v[idx] = event_target_value(&e)) /></label>

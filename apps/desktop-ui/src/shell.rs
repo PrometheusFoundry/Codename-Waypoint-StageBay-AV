@@ -946,6 +946,10 @@ pub fn AppView(
     )
     .into_any();
     let pages = page_bar(section, engine).into_any();
+    // `open` is set again on every save, and a plain signal notifies even for an equal value: reading
+    // it in the section switch below rebuilt the page after each edit and reset its tabs and forms.
+    // The memo only changes when the project really opens or closes.
+    let led_open = Memo::new(move |_| project_ctl.is_some_and(|c| c.open.get()));
     let sections = move || {
         match section.get() {
         Section::Drawings => ().into_any(),
@@ -974,7 +978,7 @@ pub fn AppView(
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
-        Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::MediaServer => view! { <crate::flashback_ui::FlashbackWorkspace /> }.into_any(),
         Section::Audio => view! { <crate::audio_ui::AudioWorkspace /> }.into_any(),
         Section::Network | Section::Documentation => {
