@@ -484,12 +484,11 @@ dependencies = [
  "cablepath-gdtf",
  "cablepath-gear",
  "cablepath-inventory",
- "cablepath-ipplan",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-library",
  "cablepath-project-store",
  "cablepath-pullsheet",
- "cablepath-rack",
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",
@@ -631,15 +630,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cablepath-ipplan"
-version = "0.1.0"
-dependencies = [
- "cablepath-gear",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "cablepath-labels"
 version = "0.1.0"
 
@@ -648,6 +638,14 @@ name = "cablepath-ledwall"
 version = "0.1.0"
 dependencies = [
  "cablepath-domain",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "cablepath-library"
+version = "0.1.0"
+dependencies = [
  "serde",
  "serde_json",
 ]
@@ -685,17 +683,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "cablepath-rack"
+name = "cablepath-rigging"
 version = "0.1.0"
 dependencies = [
- "cablepath-gear",
+ "cablepath-domain",
  "serde",
- "serde_json",
 ]
 
 [[package]]
 name = "cablepath-showctl"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cablepath-showfile"
