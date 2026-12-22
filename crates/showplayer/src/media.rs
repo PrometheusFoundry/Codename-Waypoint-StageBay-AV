@@ -27,9 +27,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-struct Done {
+pub(crate) struct Done {
     ok: bool,
-    out: Vec<u8>,
+    pub(crate) out: Vec<u8>,
     err: String,
 }
 
@@ -45,7 +45,7 @@ impl Done {
     }
 }
 
-type Sink<'a> = &'a mut dyn FnMut(&[u8]);
+pub(crate) type Sink<'a> = &'a mut dyn FnMut(&[u8]);
 
 impl Media {
     pub fn new(places: Vec<PathBuf>) -> Self {
@@ -87,7 +87,7 @@ impl Media {
 
     /// Runs a tool to its end. `on_out` sees its output as it arrives; without
     /// it the output is collected.
-    fn run(
+    pub(crate) fn run(
         &self,
         tool: &Path,
         args: &[String],

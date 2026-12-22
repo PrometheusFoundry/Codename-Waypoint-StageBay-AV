@@ -93,7 +93,7 @@ fn host(name: &str) -> (Arc<Host>, Fake, PathBuf) {
     )
     .unwrap();
     (
-        Host::new(d.clone(), None, vec![], Box::new(f.clone())),
+        Host::new(d.clone(), None, Tools::default(), Box::new(f.clone())),
         f,
         d,
     )
@@ -429,4 +429,87 @@ fn the_preview_gets_a_small_picture() {
         body: b"",
     });
     assert_eq!(r.body, [2, 0, 0, 0, 1, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7]);
+}
+
+/// The pretend helper that `cargo test` builds beside this test.
+fn helper(d: &Path) -> Option<PathBuf> {
+    let exe = std::env::consts::EXE_SUFFIX;
+    let me = std::env::current_exe().unwrap();
+    let built = me
+        .parent()?
+        .parent()?
+        .join("examples")
+        .join(format!("pretend-vsthost{exe}"));
+    if !built.is_file() {
+        eprintln!("SKIPPED: build the example pretend-vsthost first");
+        return None;
+    }
+    let dir = d.join("vst");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(built, dir.join(format!("sp-vsthost{exe}"))).unwrap();
+    Some(dir)
+}
+
+#[test]
+fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
+    let d = temp("vst");
+    let Some(dir) = helper(&d) else { return };
+    let plugins = d.join("plugins");
+    fs::create_dir_all(plugins.join("sub/Half.vst3")).unwrap();
+    fs::create_dir_all(plugins.join("again")).unwrap();
+    fs::write(plugins.join("again/half.VST3"), "").unwrap();
+    fs::write(plugins.join("broken.vst3"), "").unwrap();
+    fs::write(
+        d.join("prefs.json"),
+        json!({ "osc": { "enabled": false } }).to_string(),
+    )
+    .unwrap();
+    let tools = Tools {
+        vst: vec![dir],
+        vst_plugins: vec![plugins],
+        ..Tools::default()
+    };
+    let h = Host::new(d.clone(), None, tools, Box::new(Fake::default()));
+
+    let r = call(&h, "vst:scan", json!([]));
+    assert_eq!((&r["files"], &r["failed"]), (&json!(3), &json!(1)), "{r}");
+    assert_eq!(r["plugins"].as_array().unwrap().len(), 1, "same one twice");
+    let s = call(&h, "vst:status", json!([]));
+    assert_eq!(
+        (&s["available"], &s["running"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(s["plugins"][0]["name"], "Half");
+
+    let ok = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
+    assert_eq!((&ok["ok"], &ok["num"]), (&json!(true), &json!(1)));
+    let port = call(&h, "vst:open-port", json!(["cue-1"]));
+    let sound = |n: usize| {
+        let body: Vec<u8> = (0..n * 512).flat_map(|_| 0.5f32.to_le_bytes()).collect();
+        h.handle(&Request {
+            method: "POST",
+            path: "/__vst",
+            query: &format!("port={port}"),
+            range: None,
+            body: &body,
+        })
+    };
+    // Late blocks may come with the next answer, but none is lost.
+    let mut back = sound(3).body;
+    while back.len() < 3 * 2048 {
+        back.extend(sound(0).body);
+    }
+    assert_eq!(back.len(), 3 * 2048);
+    assert!(back.chunks(4).all(|s| s == 0.25f32.to_le_bytes()));
+
+    let r = call(&h, "vst:cmd", json!([{ "cmd": "crash" }]));
+    assert_eq!(r["error"], "VST host exited");
+    assert_eq!(sound(1).status, 404, "the page falls back to dry sound");
+    let ev = json!(["vst:event", [{ "ev": "host-exit", "reason": "(exit code 3)" }]]);
+    std::thread::sleep(Duration::from_millis(200));
+    for role in [Role::Ui, Role::Playback] {
+        assert!(events(&h, role).contains(&ev));
+    }
+    let r = call(&h, "vst:cmd", json!([{ "cmd": "load", "chain": "cue-1" }]));
+    assert_eq!(r["ok"], true, "started again on next use");
 }

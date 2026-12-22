@@ -7,7 +7,8 @@ use std::ptr::{null, null_mut};
 use tauri::webview::PlatformWebview;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    GetProcessExtendedInfosCompletedHandler, ProcessFailedEventHandler, take_pwstr,
+    GetProcessExtendedInfosCompletedHandler, PermissionRequestedEventHandler,
+    ProcessFailedEventHandler, take_pwstr,
 };
 use windows_core::{BOOL, Interface, PWSTR, w};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND};
@@ -38,6 +39,36 @@ fn is_page(source: &str, scheme: &str) -> bool {
     ["http", "https"]
         .iter()
         .any(|p| source.starts_with(&format!("{p}://{scheme}.localhost/")))
+}
+
+/// Flashback's pages, and only they, use sound devices and MIDI without a
+/// question, as they did in Flashback.
+pub fn allow_devices(w: &PlatformWebview) -> windows_core::Result<()> {
+    let mut token = 0;
+    // SAFETY: plain COM calls on the window's own thread, as Tauri makes them.
+    unsafe {
+        w.controller().CoreWebView2()?.add_PermissionRequested(
+            &PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                args.PermissionKind(&mut kind)?;
+                let mut s = PWSTR::null();
+                args.Uri(&mut s)?;
+                let from = take_pwstr(s);
+                if (is_page(&from, SCHEME) || is_page(&from, ENGINE_SCHEME))
+                    && matches!(
+                        kind,
+                        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE
+                            | COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES
+                    )
+                {
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )
+    }
 }
 
 pub fn listen_for_crashes(w: &PlatformWebview) -> windows_core::Result<()> {

@@ -3,7 +3,7 @@
 //! (`;` between files), `SAVE` every "save as" box.
 
 use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
-use cablepath_showplayer::{Host, Platform, Request};
+use cablepath_showplayer::{Host, Platform, Request, Tools};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -161,7 +161,13 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let port: u16 = args.next().and_then(|p| p.parse().ok()).expect("port");
     let dir = PathBuf::from(args.next().expect("data folder"));
-    let host = Host::new(dir, None, vec![], Box::new(Pretend));
+    let from = |k| std::env::var_os(k).map(PathBuf::from).into_iter().collect();
+    let tools = Tools {
+        vst: from("VST"),
+        vst_plugins: from("PLUGINS"),
+        ..Tools::default()
+    };
+    let host = Host::new(dir, None, tools, Box::new(Pretend));
     let l = TcpListener::bind(("127.0.0.1", port)).expect("listen");
     println!("ready http://127.0.0.1:{port}/");
     for s in l.incoming().flatten() {

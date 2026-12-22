@@ -70,6 +70,54 @@
     Object.defineProperty(navigator, 'mediaDevices', { value: none });
   }
 
+  // The browser gives each address its own ids for the sound devices, and names them only to a page that may use the
+  // microphone. The playback page is the one that plays: its list counts, and the operator page shows that list.
+  if (role === 'pb') {
+    let named = false;
+    const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    const publish = async () => {
+      let l = await list();
+      if (!named && !l.some((d) => d.label)) {
+        named = true;
+        try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); l = await list(); navigator.mediaDevices.dispatchEvent(new Event('devicechange')); }
+        catch (e) { tell('log:write', 'WARN', `Sound outputs have no names, only the default one can be used: ${e.message}`); }
+      }
+      tell('devices:put', l.map(({ deviceId, groupId, kind, label }) => ({ deviceId, groupId, kind, label })));
+    };
+    navigator.mediaDevices.addEventListener('devicechange', () => publish().catch(() => {}));
+    publish().catch(() => {});
+  } else {
+    navigator.mediaDevices.enumerateDevices = () => call('devices:get');
+    on('devices:changed', () => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+  }
+
+  // A cue's sound through its plug-ins: blocks leave the audio thread by a port, and each request to the host takes all
+  // that are waiting and brings back what is ready.
+  async function vstOpenPort({ req, chain }) {
+    const id = await call('vst:open-port', chain).catch(() => null);
+    // No helper: the page then plays the cue without plug-ins, as when it stops half way.
+    if (!id) emit('vst:event', [{ ev: 'host-exit', reason: '(it did not start)' }]);
+    const { port1, port2 } = new MessageChannel();
+    let waiting = [], busy = false;
+    port1.onmessage = async (e) => {
+      // A long stall is cut out, or the sound would stay that much late for the rest of the cue.
+      waiting.push(e.data); if (waiting.length > 32) waiting.shift();
+      if (busy) return;
+      busy = true;
+      while (waiting.length) {
+        const blocks = waiting; waiting = [];
+        const all = new Float32Array(blocks.reduce((n, b) => n + b.length, 0));
+        let at = 0; for (const b of blocks) { all.set(b, at); at += b.length; }
+        const r = await fetch(`${base}__vst?port=${id}`, { method: 'POST', body: all }).catch(() => null);
+        if (!r || !r.ok) { port1.close(); return; }
+        const back = new Float32Array(await r.arrayBuffer());
+        if (back.length) port1.postMessage(back, [back.buffer]);
+      }
+      busy = false;
+    };
+    window.dispatchEvent(new MessageEvent('message', { data: { spVstPort: { req, portId: id } }, ports: [port2], source: window }));
+  }
+
   const inv = (op) => (...a) => call(op, ...a);
   const say = (op) => (...a) => tell(op, ...a);
   window.sp = {
@@ -96,7 +144,7 @@
     recoveryPut: inv('recovery:put'), recoveryGet: inv('recovery:get'), recoveryClear: inv('recovery:clear'),
     powerBlock: say('power:block'), listFonts: inv('fonts:list'),
     vstStatus: inv('vst:status'), vstScan: inv('vst:scan'), vstCmd: inv('vst:cmd'), vstSetFolders: inv('vst:set-folders'), vstSetFavorites: inv('vst:set-favorites'),
-    vstOpenPort: () => {}, vstClosePort: () => {}, vstOn: (fn) => on('vst:event', fn),
+    vstOpenPort, vstClosePort: say('vst:close-port'), vstOn: (fn) => on('vst:event', fn),
     on,
   };
 
@@ -165,14 +213,20 @@
   }
 
   // Output and cart windows: the host is told which one is coming just before the window is asked for.
+  // A show that opens closes its outputs and opens them again at once, under the same names. So a close is finished
+  // before anything else happens, and the browser never gets the same name twice: it would hand out the dying window.
   const realOpen = window.open.bind(window);
-  window.open = (url, name, features) => {
+  let opened = 0;
+  const now = (op, name) => {
     const x = new XMLHttpRequest();
-    x.open('POST', `${base}__rpc/window:next`, false);
-    x.send(JSON.stringify([String(name || '')]));
-    if (x.status !== 200 || x.responseText !== 'true') return null;
-    const win = realOpen(url || 'about:blank', name, features);
-    if (win) { win.close = () => tell('output:close', name); if (/^cart:/.test(name)) holdDrops(win); }
+    x.open('POST', `${base}__rpc/${op}`, false);
+    x.send(JSON.stringify([name]));
+    return x.status === 200 && x.responseText;
+  };
+  window.open = (url, name, features) => {
+    if (now('window:next', String(name || '')) !== 'true') return null;
+    const win = realOpen(url || 'about:blank', `${name}~${++opened}`, features);
+    if (win) { win.close = () => { now('output:close', name); }; if (/^cart:/.test(name)) holdDrops(win); }
     return win;
   };
 
