@@ -772,6 +772,9 @@ pub struct DrawingDto {
 pub struct WorkspaceStateDto {
     pub project_name: String,
     pub project_path: String,
+    /// The unnamed project used while no project is open.
+    #[serde(default)]
+    pub scratch: bool,
     /// Registered drawing (source id and file name), when one is imported.
     pub drawing_source_id: Option<String>,
     pub drawing_name: Option<String>,

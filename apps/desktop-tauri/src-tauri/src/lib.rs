@@ -307,6 +307,63 @@ fn ws_open(path: String, ws: State<'_, Workspace>) -> Result<WorkspaceStateDto, 
     Ok(state)
 }
 
+/// Where the scratch project lives (`<app local data dir>/scratch`).
+fn scratch_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    use tauri::Manager;
+    app.path()
+        .app_local_data_dir()
+        .map(|d| d.join("scratch"))
+        .map_err(|e| {
+            AppError::Store(format!(
+                "dossier de travail sans projet introuvable ; d\u{e9}tail : {e}"
+            ))
+        })
+}
+
+/// Close what is open and work without a named project: every workspace stays
+/// usable, and the work is kept for the next start (`scratch`).
+#[tauri::command(async)]
+fn ws_open_scratch(
+    app: tauri::AppHandle,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    let root = scratch_root(&app)?;
+    let mut guard = lock_ws(&ws);
+    *guard = None;
+    let mut w = cablepath_app_core::scratch::open_scratch(&root)?;
+    w.set_export_lang(export_lang_now());
+    let state = w.state()?;
+    *guard = Some(w);
+    Ok(state)
+}
+
+/// Save the work done without a project as the new project `path`, and open it.
+#[tauri::command(async)]
+fn ws_save_scratch_as(
+    path: String,
+    app: tauri::AppHandle,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    use cablepath_app_core::scratch;
+    let root = scratch_root(&app)?;
+    let at = utc_now()?;
+    let mut guard = lock_ws(&ws);
+    let open = guard
+        .as_ref()
+        .ok_or_else(|| AppError::Store("aucun projet ouvert".to_string()))?;
+    let mut w = scratch::save_scratch_as(open, Path::new(path.trim()), &at)?;
+    w.set_export_lang(export_lang_now());
+    let state = w.state()?;
+    // Assigning closes the scratch, so its folder can be moved.
+    *guard = Some(w);
+    if let Err(e) = scratch::retire_scratch(&root) {
+        // The project is saved; the next work without a project only starts
+        // from the same content instead of empty.
+        eprintln!("scratch project not set aside: {e}");
+    }
+    Ok(state)
+}
+
 #[tauri::command]
 fn ws_state(ws: State<'_, Workspace>) -> Result<Option<WorkspaceStateDto>, AppError> {
     lock_ws(&ws).as_ref().map(|w| w.state()).transpose()
@@ -1393,6 +1450,8 @@ pub fn run() {
             ws_open,
             ws_state,
             ws_close,
+            ws_open_scratch,
+            ws_save_scratch_as,
             ws_import_drawing,
             ws_plan_view,
             ws_add_drawing,

@@ -1137,6 +1137,15 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Copier dans le projet", "Copy into the project"),
     ("Fermer le projet", "Close the project"),
     (
+        "Enregistrer comme projet\u{2026}",
+        "Save as a project\u{2026}",
+    ),
+    ("Sans projet", "No project"),
+    (
+        "Aucun projet nomm\u{e9} ouvert : le travail est gard\u{e9} sur ce poste.",
+        "No named project is open: the work is kept on this computer.",
+    ),
+    (
         "Aucun dessin import\u{e9} dans ce projet.",
         "No drawing imported in this project.",
     ),
