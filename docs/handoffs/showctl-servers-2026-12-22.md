@@ -35,3 +35,23 @@ Scope: ADR-0014 slice S, first increment. Pure crate work only: no storage, no n
 
 ## Exact next step
 Slice S2: add migration 38 (servers) and 39 (cue payload column), `ServerRecord`, DTO mapping in `app-dto/src/showcontrol.rs` for the new kinds, with round-trip tests.
+
+
+---
+# Slice S2: storage, DTOs, checks (same owner, same day)
+
+## Files
+- `crates/project-store`: migration 29 (rebuilds `cues` to allow kinds `server`, `goto`, `countdown`, cont `link`, and a JSON `payload` column; existing cues copied) and 30 (`show_servers`). `ServerRecord`; `CueListRecord.servers`; save and load in one transaction.
+- `crates/app-dto`: `CueDto.payload`, `ServerDto`, `CueListDto.servers`; payload helpers in `showcontrol.rs` (server items, GO TO target, countdown); engine mapping of the new kinds and `link`.
+- `crates/app-core/src/showcontrol.rs`: mapping, `run_ms`, problems for new kinds (unreadable payload, empty actions, server that no longer exists, GO TO number not in the list).
+- Test fixtures that rebuild an old schema drop `show_servers` too (`changes.rs`, `showfile.rs`, `showfile_departments.rs`).
+
+## Decision: migration numbers 29 and 30, not the reserved 38 and 39
+The store runs only migrations above a project's version, and its upgrade tests expect 1 to latest with no gap. A migration that lands later with a lower number would be skipped on projects already past it. Slice S took the next free numbers; the matrix now says so. Other slices must do the same and renumber on rebase.
+
+## Checks
+- `cargo test --workspace --exclude cablepath-desktop-tauri` and clippy `-D warnings`: pass (VERIFIED). New tests: servers and kinds round trip with rollback on bad JSON, unknown server kind, duplicate id; upgrade from version 28 keeps old cues; payload round trips.
+- wasm32 check of the UI crate: NOT RUN here. No UI change in this slice.
+
+## Next
+S3: network client (HTTP and OSC, Art-Net through `showctl::wire`) behind OFF-at-start switches, private addresses only, tested against a local fake server.

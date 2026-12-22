@@ -75,6 +75,7 @@ fn cue_list_and_patch_round_trip_in_order() {
             },
         ],
         fixtures: vec![fixture()],
+        ..CueListRecord::default()
     };
     store.save_cue_list(&r).unwrap();
     drop(store);
@@ -94,6 +95,7 @@ fn bad_saves_roll_back_and_leave_the_old_list() {
     let good = CueListRecord {
         cues: vec![light(1)],
         fixtures: vec![fixture()],
+        ..CueListRecord::default()
     };
     store.save_cue_list(&good).unwrap();
     let mut bad = good.clone();
@@ -146,8 +148,120 @@ fn an_old_run_of_show_reads_as_memo_cues_without_writing() {
         .save_cue_list(&CueListRecord {
             cues: vec![light(5)],
             fixtures: vec![],
+            ..CueListRecord::default()
         })
         .unwrap();
     assert_eq!(store.load_cue_list().unwrap().cues.len(), 1);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn servers_and_the_new_cue_kinds_round_trip_and_bad_ones_are_refused() {
+    let root = tmp();
+    let mut store = ProjectStore::create(&root.join("p")).unwrap();
+    let r = CueListRecord {
+        cues: vec![
+            CueRecord {
+                id: 1,
+                number: "1".into(),
+                kind: "server".into(),
+                cont: "link".into(),
+                payload: r#"{"items":[]}"#.into(),
+                armed: true,
+                ..CueRecord::default()
+            },
+            CueRecord {
+                id: 2,
+                number: "2".into(),
+                kind: "goto".into(),
+                payload: r#"{"target":"1"}"#.into(),
+                cont: "follow".into(),
+                armed: true,
+                ..CueRecord::default()
+            },
+            CueRecord {
+                id: 3,
+                kind: "countdown".into(),
+                cont: "none".into(),
+                payload: r#"{"after_ms":5000}"#.into(),
+                armed: true,
+                ..CueRecord::default()
+            },
+        ],
+        servers: vec![
+            ServerRecord {
+                id: "srv-a".into(),
+                kind: "resolume".into(),
+                name: "Arena".into(),
+                host: "192.168.1.20".into(),
+                port: 8080,
+                osc_port: 7000,
+                universe: 0,
+                elements: "[]".into(),
+            },
+            ServerRecord {
+                id: "srv-b".into(),
+                kind: "artnet".into(),
+                name: "Lights".into(),
+                host: "10.0.0.9".into(),
+                port: 0,
+                osc_port: 0,
+                universe: 2,
+                elements: r#"[{"kind":"trigger"}]"#.into(),
+            },
+        ],
+        ..CueListRecord::default()
+    };
+    store.save_cue_list(&r).unwrap();
+    assert_eq!(store.load_cue_list().unwrap(), r);
+    let mut bad = r.clone();
+    bad.cues[0].payload = "{not json".into();
+    assert!(store.save_cue_list(&bad).is_err(), "payload must be JSON");
+    let mut bad = r.clone();
+    bad.servers[0].kind = "qlab".into();
+    assert!(store.save_cue_list(&bad).is_err(), "unknown server kind");
+    let mut bad = r.clone();
+    bad.servers[1].id = "srv-a".into();
+    assert!(store.save_cue_list(&bad).is_err(), "duplicate server id");
+    let mut bad = r.clone();
+    bad.servers[0].elements = "nope".into();
+    assert!(store.save_cue_list(&bad).is_err(), "elements must be JSON");
+    assert_eq!(store.load_cue_list().unwrap(), r, "failed saves roll back");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_project_saved_before_the_new_kinds_keeps_its_cues_on_upgrade() {
+    use rusqlite::Connection;
+    let root = tmp();
+    let dir = root.join("p");
+    drop(ProjectStore::create(&dir).unwrap());
+    // Put the database back at version 28 with an old-style cue in it.
+    let db = dir.join("data").join("project.sqlite");
+    let conn = Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DELETE FROM schema_migrations WHERE version > 28;",
+    )
+    .unwrap();
+    conn.execute_batch(
+        "CREATE TABLE cues (id INTEGER PRIMARY KEY, position INTEGER NOT NULL UNIQUE, number TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL CHECK (kind IN ('memo','wait','light','osc')), duration_ms INTEGER NOT NULL DEFAULT 0, pre_wait_ms INTEGER NOT NULL DEFAULT 0, post_wait_ms INTEGER NOT NULL DEFAULT 0, cont TEXT NOT NULL DEFAULT 'none', armed INTEGER NOT NULL DEFAULT 1, protocol TEXT NOT NULL DEFAULT '', universe INTEGER NOT NULL DEFAULT 0, host TEXT NOT NULL DEFAULT '', channels TEXT NOT NULL DEFAULT '', fade_ms INTEGER NOT NULL DEFAULT 0, osc_address TEXT NOT NULL DEFAULT '', osc_args TEXT NOT NULL DEFAULT '') STRICT;
+         INSERT INTO cues (id, position, number, name, kind, duration_ms) VALUES (5, 0, '5', 'Doors', 'wait', 1500);",
+    )
+    .unwrap();
+    drop(conn);
+    let store = ProjectStore::open(&dir).unwrap();
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
+    let l = store.load_cue_list().unwrap();
+    assert_eq!(l.cues.len(), 1);
+    assert_eq!(
+        (
+            l.cues[0].id,
+            l.cues[0].name.as_str(),
+            l.cues[0].duration_ms,
+            l.cues[0].payload.as_str()
+        ),
+        (5, "Doors", 1500, "")
+    );
+    assert!(l.servers.is_empty());
     let _ = std::fs::remove_dir_all(root);
 }

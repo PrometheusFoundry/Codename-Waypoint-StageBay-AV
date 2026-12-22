@@ -5,7 +5,7 @@
 
 ## Files changed
 - `crates/inventory/src/catalog.rs`, `tests/catalog.rs`: `parse_catalog` (same bytes and revision id as `parse`), `diff_catalog`. Zero or blank weight is unknown, negative `Owned` is kept and flagged, `Sort` and package columns stay raw, duplicate ids keep the first row and are reported.
-- `crates/project-store`: migration 29 (`stock_items`, append-only `stock_item_revisions`), `stock.rs` (`stage_stock_import`, `apply_staged_stock_import`, `list_stock`, `stock_history`). Batches reuse `import_batches` and `import_staged_rows` with kind `inventory-csv`; deciding and discarding reuse the equipment functions. `pending_equipment_batch` now only sees `gdtf` batches. The three rewind tests also drop the migration 29 tables.
+- `crates/project-store`: migration 31 (`stock_items`, append-only `stock_item_revisions`), `stock.rs` (`stage_stock_import`, `apply_staged_stock_import`, `list_stock`, `stock_history`). Batches reuse `import_batches` and `import_staged_rows` with kind `inventory-csv`; deciding and discarding reuse the equipment functions. `pending_equipment_batch` now only sees `gdtf` batches. The three rewind tests also drop the migration 31 tables.
 
 ## Checks
 - `cargo test -p cablepath-inventory`: pass (4 new, existing 90).

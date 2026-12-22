@@ -1,4 +1,4 @@
-//! Stock catalogue from the product export (migration 29). Staged exactly like equipment:
+//! Stock catalogue from the product export (migration 31). Staged exactly like equipment:
 //! the batch, its rows and the per-row decisions live in `import_batches` and
 //! `import_staged_rows` (kind `inventory-csv`; `type_id` holds the stock item id). Deciding and
 //! discarding reuse the equipment functions; staging and applying write the stock tables.
