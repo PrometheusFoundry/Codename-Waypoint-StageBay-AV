@@ -963,6 +963,7 @@ pub fn AppView(
     let centre_drawing = drawing.clone().unwrap_or_else(|| tr("Aucun dessin").into());
     let centre = view! {
         <div class="ws-centre">
+            {project_ctl.map(|ctl| view! { <crate::drawing_tabs::DrawingTabs ctl=ctl /> })}
             {viewer_head(ws, centre_drawing, drawing_open, selected, all, summary.clone())}
             <div class="plan">
                 {match plan {
@@ -1001,6 +1002,7 @@ pub fn AppView(
     let objects = crate::sidebar_objects::project_objects(
         section,
         side_drawing.clone(),
+        project_ctl,
         all.with_value(|v| {
             v.iter()
                 .map(|e| (e.route_id.clone(), shows_resolved(&e.result)))

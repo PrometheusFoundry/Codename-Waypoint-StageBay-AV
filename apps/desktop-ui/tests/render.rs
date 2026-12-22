@@ -126,6 +126,7 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
         result: r,
     }
 }
@@ -815,6 +816,7 @@ fn unresolved_ids_come_from_the_shows_resolved_rule() {
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
         result: r,
     };
     let ids = unresolved_ids(&[entry("A", resolved()), entry("B", unresolved())]);

@@ -105,6 +105,7 @@ pub enum SortKey {
     To,
     Measured,
     Total,
+    Drawing,
 }
 
 impl SortKey {
@@ -116,6 +117,7 @@ impl SortKey {
             SortKey::To => "to",
             SortKey::Measured => "measured",
             SortKey::Total => "total",
+            SortKey::Drawing => "drawing",
         }
     }
 }
@@ -171,6 +173,7 @@ pub fn sort_entries(entries: &mut [RouteEntry], key: SortKey, descending: bool) 
             SortKey::CableType => e.cable_type.clone(),
             SortKey::From => e.from.clone(),
             SortKey::To => e.to.clone(),
+            SortKey::Drawing => e.drawing.as_ref().map(|d| d.name.clone()),
             _ => None,
         }
     }
@@ -208,12 +211,13 @@ pub fn sort_entries(entries: &mut [RouteEntry], key: SortKey, descending: bool) 
 
 pub(crate) fn haystack(e: &RouteEntry) -> String {
     format!(
-        "{} {} {} {} {}",
+        "{} {} {} {} {} {}",
         e.route_id,
         e.label,
         e.from.clone().unwrap_or_default(),
         e.to.clone().unwrap_or_default(),
-        e.cable_type.clone().unwrap_or_default()
+        e.cable_type.clone().unwrap_or_default(),
+        e.drawing.as_ref().map_or("", |d| d.name.as_str())
     )
     .to_lowercase()
 }
@@ -520,6 +524,7 @@ fn takeoff_row(
     edit: Option<RowEdit>,
     issues: Option<Signal<Vec<ValidationIssueDto>>>,
     ctx: RwSignal<Option<RowMenu>>,
+    show_drawing: bool,
 ) -> impl IntoView {
     let id = e.route_id.clone();
     let ctx_id = e.route_id.clone();
@@ -584,16 +589,17 @@ fn takeoff_row(
     let notes_title = e.notes.clone();
     let from = e.from.clone().unwrap_or_else(dash);
     let to = e.to.clone().unwrap_or_else(dash);
+    let drawing = e.drawing.as_ref().map_or_else(dash, |d| d.name.clone());
     let state = untraced_state(&e);
     let len = move |um: Option<i64>| match (state, ok, um) {
-        (Some(s), _, _) => s.to_string(),
+        (Some(s), _, _) => state_label(s).to_string(),
         (None, true, Some(v)) => format_length(v, units.get()),
         _ => unresolved().to_string(),
     };
     // The measured path shows once the geometry is measured, even while
     // the total is unresolved (no cable type yet).
     let measured_len = move |um: Option<i64>| match (state, um) {
-        (Some(s), _) => s.to_string(),
+        (Some(s), _) => state_label(s).to_string(),
         (None, Some(v)) => format_length(v, units.get()),
         _ => unresolved().to_string(),
     };
@@ -632,6 +638,7 @@ fn takeoff_row(
             }}
             <td class="mono" data-col="from">{from}</td>
             <td class="mono" data-col="to">{to}</td>
+            {show_drawing.then(|| view! { <td class="mono" data-col="drawing" title=drawing.clone()>{drawing.clone()}</td> })}
             <td class=measured_class data-col="measured">{move || measured_len(measured)}</td>
             <td class="mono num" data-col="rules" title=rules_title>
                 {move || if rules.is_empty() {
@@ -745,6 +752,8 @@ pub fn TakeoffTable(
 ) -> impl IntoView {
     let sort: RwSignal<Option<(SortKey, bool)>> = RwSignal::new(None);
     let ctx: RwSignal<Option<RowMenu>> = RwSignal::new(None);
+    // Only a project with several drawings names them.
+    let show_drawing = entries.iter().any(|e| e.drawing.is_some());
     let entries = StoredValue::new(entries);
     let shown_in = move |ids: &[String]| {
         let f = filter.map(|f| f.get()).unwrap_or_default();
@@ -758,7 +767,18 @@ pub fn TakeoffTable(
     };
     let row = move |e: RouteEntry, folded: Signal<bool>| {
         takeoff_row(
-            e, units, on_select, selected, filter, query, selection, folded, edit, issues, ctx,
+            e,
+            units,
+            on_select,
+            selected,
+            filter,
+            query,
+            selection,
+            folded,
+            edit,
+            issues,
+            ctx,
+            show_drawing,
         )
     };
     let rows = move || {
@@ -813,7 +833,7 @@ pub fn TakeoffTable(
                             aria-label=format!("{} : {title}", tr("Replier ou d\u{e9}plier"))
                             on:click=toggle>{move || if is_folded.get() { "\u{25b8}" } else { "\u{25be}" }}</button>
                     </td>
-                    <td colspan="4">
+                    <td colspan=if show_drawing { "5" } else { "4" }>
                         <strong data-testid="tk-group-title">{title.clone()}</strong>
                         <span class="muted small" data-testid="tk-group-count">{move || {
                             let s = shown();
@@ -909,6 +929,7 @@ pub fn TakeoffTable(
                 {head(tr("Type de c\u{e2}ble"), SortKey::CableType, false)}
                 {head(tr("De"), SortKey::From, false)}
                 {head(tr("\u{c0}"), SortKey::To, false)}
+                {show_drawing.then(|| head(tr("Plan"), SortKey::Drawing, false))}
                 {head(tr("Longueur mesur\u{e9}e"), SortKey::Measured, true)}
                 <th class="num">{tr("R\u{e8}gles")}</th>
                 {head(tr("Longueur totale"), SortKey::Total, true)}

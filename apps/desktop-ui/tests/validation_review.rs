@@ -154,6 +154,7 @@ fn entry(id: &str) -> RouteEntry {
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
         result: r,
     }
 }

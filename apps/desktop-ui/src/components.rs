@@ -12,6 +12,13 @@ use crate::i18n::tr;
 use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
 
+/// The drawing a cable was traced on, and whether it is the open one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawingRef {
+    pub name: String,
+    pub open: bool,
+}
+
 /// One selectable route with the core result shown for it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RouteEntry {
@@ -31,6 +38,8 @@ pub struct RouteEntry {
     pub traced: bool,
     /// The pull sheet's own length text (evidence only, never calculated on).
     pub sheet_length: Option<String>,
+    /// Its drawing, set only when the project has several.
+    pub drawing: Option<DrawingRef>,
     pub result: CalculationResultDto,
 }
 
@@ -100,6 +109,9 @@ pub fn untraced_state(e: &RouteEntry) -> Option<&'static str> {
     if e.traced {
         return None;
     }
+    if e.drawing.as_ref().is_some_and(|d| !d.open) {
+        return Some("sur un autre plan");
+    }
     let restored_failed = e
         .result
         .findings
@@ -124,6 +136,7 @@ pub fn unresolved() -> &'static str {
 pub fn state_label(state: &str) -> &'static str {
     match state {
         "non restaur\u{e9}" => tr("non restaur\u{e9}"),
+        "sur un autre plan" => tr("sur un autre plan"),
         _ => tr("non trac\u{e9}"),
     }
 }
@@ -241,6 +254,7 @@ pub fn loaded_from_snapshot(
             notes: summary.notes,
             traced: summary.traced,
             sheet_length: summary.sheet_length,
+            drawing: None,
             result,
         });
     }

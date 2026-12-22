@@ -33,6 +33,7 @@ fn entry(r: CalculationResultDto) -> RouteEntry {
         notes: String::new(),
         traced: true,
         sheet_length: None,
+        drawing: None,
         result: r,
     }
 }
@@ -397,6 +398,7 @@ fn unrestored_cables_and_opening_warnings_are_always_listed() {
         picks: vec!["a".into(), "b".into()],
         cable_type: None,
         reason: "point introuvable sur le plan".into(),
+        drawing_source_id: None,
     }]);
     let html = view! { <WorkspaceNotices ctl=ctl /> }.to_html();
     assert!(html.contains("salle.dxf"));

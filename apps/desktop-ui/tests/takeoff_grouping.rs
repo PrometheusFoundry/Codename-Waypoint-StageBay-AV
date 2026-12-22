@@ -19,6 +19,7 @@ fn entry(id: &str, ty: Option<&str>, traced: bool) -> RouteEntry {
     let mut r = resolved();
     r.route_id = id.into();
     RouteEntry {
+        drawing: None,
         route_id: id.into(),
         label: id.into(),
         from: Some("RACK-01".into()),

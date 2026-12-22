@@ -19,6 +19,7 @@ fn entry(id: &str, ty: Option<&str>, traced: bool, sheet: Option<&str>) -> Route
         notes: String::new(),
         traced,
         sheet_length: sheet.map(str::to_string),
+        drawing: None,
         result: r,
     }
 }

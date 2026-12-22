@@ -62,6 +62,10 @@ fn a_second_drawing_parks_the_first_ones_routes_unresolved() {
     // C-001 stays in the project, parked and unresolved: never retraced.
     assert_eq!(st.unrestored.len(), 1);
     assert_eq!(st.unrestored[0].route_id, "C-001");
+    assert_eq!(
+        st.unrestored[0].drawing_source_id.as_deref(),
+        Some(venue_id.as_str())
+    );
     assert!(st.unrestored[0].reason.contains("venue.dxf"));
     assert_eq!(st.drawings[0].route_count, 1);
     assert_eq!(st.drawings[1].route_count, 0);

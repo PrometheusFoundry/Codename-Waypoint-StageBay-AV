@@ -714,6 +714,9 @@ pub struct UnrestoredRouteDto {
     pub picks: Vec<String>,
     pub cable_type: Option<String>,
     pub reason: String,
+    /// Drawing the route was traced on (ADR-0011), when known.
+    #[serde(default)]
+    pub drawing_source_id: Option<String>,
 }
 
 /// One drawing of the project, in tab order (ADR-0011).
