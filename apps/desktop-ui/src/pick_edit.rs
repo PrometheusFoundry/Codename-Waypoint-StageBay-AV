@@ -75,6 +75,22 @@ pub fn nearest<'a>(
         .map(|(id, _)| id)
 }
 
+/// How far from a point a click still means that point, in screen pixels.
+pub const CLICK_SNAP_PX: f64 = 14.0;
+
+/// The point a click within `tol` (drawing units) means: the nearest tagged
+/// equipment, else the nearest vertex. `points`: id, position, is equipment.
+pub fn near_miss<'a>(
+    points: impl IntoIterator<Item = (&'a str, [f64; 2], bool)>,
+    at: [f64; 2],
+    tol: f64,
+) -> Option<&'a str> {
+    let (equipment, vertices): (Vec<_>, Vec<_>) = points.into_iter().partition(|p| p.2);
+    let of =
+        |v: Vec<(&'a str, [f64; 2], bool)>| nearest(v.into_iter().map(|p| (p.0, p.1)), at, tol);
+    of(equipment).or_else(|| of(vertices))
+}
+
 fn at_end(len: usize, i: usize) -> Option<usize> {
     (i < len).then_some(i)
 }

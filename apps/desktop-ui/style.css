@@ -645,6 +645,8 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .end-source { fill: var(--bg-0); stroke: var(--accent-2); stroke-width: 3; }
 .end-dest { fill: var(--accent-2); stroke: var(--bg-0); stroke-width: 2; }
 .plan-text, .plan-tag { pointer-events: none; }
+.plan-svg.tool-route .plan-tag, .plan-svg.tool-select .plan-tag { pointer-events: auto; cursor: pointer; }
+.plan-svg.space .plan-tag { pointer-events: none; }
 
 /* Bottom-left overlay column: scale bar above the legend, one panel each. */
 .canvas-bl { position: absolute; left: var(--s3); bottom: var(--s3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); max-width: calc(100% - 2 * var(--s3)); pointer-events: none; }
