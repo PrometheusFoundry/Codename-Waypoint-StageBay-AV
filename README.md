@@ -124,6 +124,18 @@ The application also includes desktop-oriented conveniences such as a command pa
 
 > **Important distinction:** a workspace destination or visible concept is not proof that every planned tool inside it is complete. The capability guide below separates working foundations from partial, experimental and not-yet-built areas.
 
+## Visual reference gallery and module examples
+
+The reference gallery connects external AV and CAD workflows to concrete StageBay interface examples. It includes source-attributed images from NexCue, SpaceCrafter Studio, Meyer Sound and Autodesk Community, alongside original StageBay concept SVGs.
+
+- [External reference gallery and attribution](docs/reference-images/README.md)
+- [Show control / cue rundown example](docs/examples/reference-nexcue-show-control.svg)
+- [Spatial plan / wayfinding example](docs/examples/reference-spacecrafter-spatial-plan.svg)
+- [Audio processing / system documentation example](docs/examples/reference-meyersound-audio-processing.svg)
+- [CAD drawing workspace example](docs/examples/reference-autodesk-cad-workspace.svg)
+
+The external images are embedded from their publishers and require an internet connection. The local SVGs are original design studies, not captured screenshots or claims of implemented functionality.
+
 ## UI/UX direction
 
 A module-by-module design blueprint is available in [`docs/design/UI-UX-RECOMMENDATIONS.md`](docs/design/UI-UX-RECOMMENDATIONS.md). It covers the recommended shell, information hierarchy, interaction patterns, safety states and priorities for every major StageBay workspace, including Projects, Drawings, Cable Path, Takeoff, Pull Sheets, Library, Inventory, Validation, Reports, Labels, Signal Flow, Video & LED, Audio, Network, Media Server, Documentation, Run of Show, Live and Production coordination.
