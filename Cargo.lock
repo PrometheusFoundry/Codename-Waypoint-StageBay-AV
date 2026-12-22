@@ -566,6 +566,7 @@ dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
  "cablepath-labels",
+ "cablepath-ledwall",
  "cablepath-showfile",
  "rust_xlsxwriter",
  "zip 9.10.0",

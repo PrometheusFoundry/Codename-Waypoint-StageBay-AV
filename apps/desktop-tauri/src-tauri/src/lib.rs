@@ -121,6 +121,9 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "drawing" => dialog
             .add_filter("DWG, DXF", &["dwg", "DWG", "dxf", "DXF"])
             .blocking_pick_file(),
+        "ledwall" => dialog
+            .add_filter("LED Wall Tool", &["ledwall"])
+            .blocking_pick_file(),
         "project" => dialog.blocking_pick_folder(),
         "new-project" => dialog
             .set_file_name("Projet.cablepath")

@@ -96,6 +96,9 @@ fn led_exports_are_written_to_the_project_and_refused_when_empty() {
             .unwrap()
             .starts_with("<svg")
     );
+    let r = ws.export_led("drawings", "2026-12-21T00:00:00Z").unwrap();
+    assert!(r.path.ends_with(".pdf"), "{}", r.path);
+    assert!(std::fs::read(&r.path).unwrap().starts_with(b"%PDF-"));
     assert!(ws.export_led("nonsense", "2026-12-21T00:00:00Z").is_err());
 }
 
@@ -133,4 +136,45 @@ fn a_ledwall_file_is_imported_once_and_replaced_only_when_confirmed() {
     std::fs::write(&bad, "{\"panelTypes\":[{\"spec\":{\"pxW\":-1}}]}").unwrap();
     assert!(ws.import_ledwall(&bad, true).is_err());
     assert!(ws.state().unwrap().led_project.is_some());
+}
+
+#[test]
+fn the_drawing_set_for_the_upstream_demo_arena_set_has_every_sheet_and_the_upstream_totals() {
+    let path = project_dir("drawings");
+    let mut ws = ProjectWorkspace::create(&path).unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ledwall/tests/fixtures/ledwalltool/demo-arena-set.ledwall");
+    ws.import_ledwall(&fixture, false).unwrap();
+    let r = ws.export_led("drawings", "2026-12-22T00:00:00Z").unwrap();
+    let pdf = std::fs::read(&r.path).unwrap();
+    let text = String::from_utf8_lossy(&pdf);
+    // Summary + 4 walls x (data, power, rear) + 2 schedule pages + BOM + 4 processor pixel maps.
+    assert!(text.contains("/Count 20"), "page count");
+    // Figures upstream's own drawing set prints for this file (docs/samples/demo-drawing-set.pdf).
+    for want in ["388", "14.30 MP", "2444.4 kg", "46.56 kW", "15.52 kW"] {
+        assert!(text.contains(want), "{want}");
+    }
+    // Every sheet number is printed in its title block, each once as a big number.
+    for no in [
+        "001", "101", "102", "103", "104", "201", "202", "203", "204", "301", "302", "303", "304",
+        "401", "501", "601", "602", "603", "604",
+    ] {
+        assert!(
+            text.matches(&format!("(LED-{no}) Tj")).count() >= 1,
+            "sheet {no}"
+        );
+    }
+}
+
+#[test]
+fn feet_marks_in_the_drawing_set_are_not_turned_into_question_marks() {
+    let path = project_dir("prime");
+    let mut ws = ProjectWorkspace::create(&path).unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ledwall/tests/fixtures/ledwalltool/demo-arena-set.ledwall");
+    ws.import_ledwall(&fixture, false).unwrap();
+    let r = ws.export_led("drawings", "2026-12-22T00:00:00Z").unwrap();
+    let text = String::from_utf8_lossy(&std::fs::read(&r.path).unwrap()).to_string();
+    assert!(text.contains("(100')"), "length with the foot mark");
+    assert!(!text.contains("(100?)"));
 }

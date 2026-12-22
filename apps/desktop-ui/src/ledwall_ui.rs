@@ -621,7 +621,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                                     <button type="button" class="btn" data-testid=format!("led-export-{k}")
                                         disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(k)>{tr("Exporter en CSV")}</button>
                                 });
-                                view! { {csv}{pix} }
+                                let pdf = view! {
+                                    <button type="button" class="btn" data-testid="led-export-drawings"
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("drawings")>{tr("Jeu de dessins (PDF)")}</button>
+                                };
+                                view! { {csv}{pix}{pdf} }
                             }}
                             {move || ctl.led_export.get().map(|r| match r {
                                 Ok(x) => view! { <span class="muted small mono" data-testid="led-export-done">{format!("{} {}", tr("Export\u{e9} :"), x.path)}</span> }.into_any(),
@@ -658,6 +662,16 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
             ctl.on_import_ledwall.run((p, replace.get_untracked()));
         }
     };
+    // The system file window exists only in the desktop build.
+    let browse = move |_| {
+        #[cfg(feature = "tauri")]
+        leptos::task::spawn_local(async move {
+            if let Ok(Some(p)) = crate::api::pick_path("ledwall").await {
+                path.set(p.clone());
+                ctl.on_import_ledwall.run((p, replace.get_untracked()));
+            }
+        });
+    };
     view! {
         <div class="concept-rows" data-testid="led-import">
             <p class="muted small">{tr("Importer un fichier .ledwall (LED Wall Tool). L\u{2019}original est conserv\u{e9} dans le projet.")}</p>
@@ -667,6 +681,7 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
                 <label class="muted small"><input type="checkbox" data-testid="led-import-replace" prop:checked=move || replace.get()
                     on:change=move |e| replace.set(event_target_checked(&e)) />{tr("Remplacer les murs LED existants")}</label>
             })}
+            <button type="button" class="btn" data-testid="led-import-browse" disabled=move || ctl.busy.get() on:click=browse>{tr("Choisir un fichier\u{2026}")}</button>
             <button type="button" class="btn" data-testid="led-import-go" disabled=move || ctl.busy.get() on:click=go>{tr("Importer")}</button>
             {move || {
                 let n = ctl.led_import_notes.get();
