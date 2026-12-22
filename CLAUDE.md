@@ -6,12 +6,12 @@ Inspect and report repository contents; do not assume inputs exist. Never commit
 client drawings, pull sheets, or lists without explicit authorization and
 sanitization.
 
-Source of truth: `docs/cablepath-av-claude-code-starter-brief.md`, then
+Source of truth: `docs/project-starter-brief.md`, then
 `docs/av-cable-calculator-implementation-plan.md`, then accepted ADRs in
 `docs/decisions/`. Latest status: newest file in `docs/handoffs/`.
 
 ## Non-negotiable rules
-- The shipped app runs locally/offline. Claude Code is not a runtime dependency.
+- The shipped app runs locally/offline. Development assistants and model providers are not runtime dependencies.
   Add no hosted AI, cloud service, paid API, telemetry, or required network call.
 - Calculations are deterministic and traceable. Never invent or silently fill a
   length. Missing evidence remains unresolved.
@@ -46,12 +46,10 @@ Source of truth: `docs/cablepath-av-claude-code-starter-brief.md`, then
   Do not claim completion without acceptance evidence.
 
 ## Orchestration and governance
-The user's Universal Claude Code Foundation (v2, 2026-10-24) is the baseline.
+The project's agent collaboration foundation (v2, 2026-10-24) is the baseline.
 This section specializes it for StageBay and does not repeat it.
 
-- **GIDEON** is the lead orchestrator: this main session on Claude Opus 5.5
-  (`claude-opus-5-5`, pinned in `.claude/settings.json`). If another model
-  serves the session, report it and ask before accepting it.
+- **GIDEON** is the lead orchestrator. Use the configured primary model and report any provider or model substitution before proceeding.
 - **`AGENTS.md`** is the agent registry (named roles, boundaries, how each one
   is actually invoked). It is not auto-loaded; read it before delegating.
   Defined subagents: `forge` (Sonnet), `oracle` (Haiku), `critic` (Sonnet,
@@ -71,11 +69,10 @@ This section specializes it for StageBay and does not repeat it.
   directory (file tools are denied there by `.claude/settings.json`);
   **only the user can approve a skill.**
 - **Knowledge:** Obsidian vault `C:\Users\m.ahmed\Documents\Obsidian Vault`,
-  project folder `StageBay` (renamed 2026-12-19; backup `Waypoint - CablePath AV.bak-20261219`) (PC only; cloud sessions can't
-  reach it, so record there from PC sessions). Graphify 0.9.77 is on the PC
+  project folder `StageBay` (renamed 2026-12-19; backup `Waypoint - CablePath AV.bak-20261219`) (PC-local; remote environments cannot reach it, so record there from the PC). Graphify 0.9.77 is on the PC
   (`/graphify` skill, `graphify query`); no graph exists for this repo yet.
 - **NVIDIA:** reached only from the PC, by GIDEON running
-  `node ~/.claude/bin/nv.mjs <light|general|strong> <prompt-file>`. Text only.
+  `the configured NVIDIA helper <light|general|strong> <prompt-file>`. Text only.
   Never send client drawings or data; log each call in the model registry.
 - **GitHub:** allowed since 2026-10-25 (the earlier no-GitHub decision was
   lifted by the user). Remote:
