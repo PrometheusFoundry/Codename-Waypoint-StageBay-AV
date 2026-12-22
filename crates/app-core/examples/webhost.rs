@@ -1,0 +1,162 @@
+//! Test harness, not shipped: serves a built UI folder and answers the few Tauri commands the
+//! Video & LED page uses, backed by the real `ProjectWorkspace`. Lets a real browser drive the
+//! real page against the real core on a machine that cannot build the Tauri shell.
+//!
+//! Run: `cargo run -p cablepath-app-core --example webhost -- <site-dir> <port>`
+//! Local only (127.0.0.1). Commands outside the list answer an error naming themselves.
+
+use cablepath_app_core::ProjectWorkspace;
+use serde_json::{Value, json};
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::path::Path;
+
+fn mime(p: &str) -> &'static str {
+    match p.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html",
+        "js" => "text/javascript",
+        "wasm" => "application/wasm",
+        "css" => "text/css",
+        "svg" => "image/svg+xml",
+        "woff2" => "font/woff2",
+        _ => "application/octet-stream",
+    }
+}
+
+fn reply(s: &mut std::net::TcpStream, code: &str, ctype: &str, body: &[u8]) {
+    let h = format!(
+        "HTTP/1.1 {code}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = s.write_all(h.as_bytes());
+    let _ = s.write_all(body);
+}
+
+fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Value, String> {
+    let ser = |r: Result<_, cablepath_app_core::AppError>| -> Result<Value, String> {
+        r.map_err(|e| e.to_string())
+            .and_then(|v: cablepath_app_dto::WorkspaceStateDto| {
+                serde_json::to_value(v).map_err(|e| e.to_string())
+            })
+    };
+    let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    match cmd {
+        "ws_create" => {
+            let w =
+                ProjectWorkspace::create(Path::new(s("path").trim())).map_err(|e| e.to_string())?;
+            let st = ser(w.state());
+            *ws = Some(w);
+            st
+        }
+        "ws_open" => {
+            let w =
+                ProjectWorkspace::open(Path::new(s("path").trim())).map_err(|e| e.to_string())?;
+            let st = ser(w.state());
+            *ws = Some(w);
+            st
+        }
+        "ws_state" => match ws.as_ref() {
+            Some(w) => ser(w.state()),
+            None => Ok(Value::Null),
+        },
+        "ws_close" => {
+            *ws = None;
+            Ok(Value::Null)
+        }
+        "ws_set_led_project" => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            let p = a.get("project").and_then(Value::as_str);
+            ser(w.set_led_project(p))
+        }
+        "ws_import_ledwall" => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            let rep = a.get("replace").and_then(Value::as_bool).unwrap_or(false);
+            ser(w.import_ledwall(Path::new(s("path").trim()), rep))
+        }
+        "ws_export_led" => {
+            let w = ws.as_ref().ok_or("aucun projet ouvert")?;
+            let r = w
+                .export_led(&s("kind"), "2026-12-22T00:00:00Z")
+                .map_err(|e| e.to_string())?;
+            serde_json::to_value(r).map_err(|e| e.to_string())
+        }
+        other => Err(format!("not in harness: {other}")),
+    }
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let site = args.next().expect("site dir");
+    let port = args.next().unwrap_or_else(|| "8765".into());
+    let l = TcpListener::bind(format!("127.0.0.1:{port}")).expect("bind");
+    let mut ws: Option<ProjectWorkspace> = None;
+    for conn in l.incoming() {
+        let Ok(mut s) = conn else { continue };
+        let mut buf = vec![0u8; 1 << 16];
+        let mut n = 0;
+        // Read until headers and the declared body are complete.
+        loop {
+            let Ok(k) = s.read(&mut buf[n..]) else { break };
+            if k == 0 {
+                break;
+            }
+            n += k;
+            let text = String::from_utf8_lossy(&buf[..n]).to_string();
+            if let Some(i) = text.find("\r\n\r\n") {
+                let cl = text[..i]
+                    .lines()
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                    })
+                    .unwrap_or(0);
+                if n >= i + 4 + cl {
+                    break;
+                }
+            }
+            if n == buf.len() {
+                buf.resize(buf.len() * 2, 0);
+            }
+        }
+        let text = String::from_utf8_lossy(&buf[..n]).to_string();
+        let first = text.lines().next().unwrap_or("");
+        let mut it = first.split_whitespace();
+        let (method, path) = (it.next().unwrap_or(""), it.next().unwrap_or("/"));
+        if method == "POST" && path.starts_with("/invoke/") {
+            let body = text.split("\r\n\r\n").nth(1).unwrap_or("{}");
+            let a: Value = serde_json::from_str(body).unwrap_or(json!({}));
+            match invoke(&mut ws, &path["/invoke/".len()..], &a) {
+                Ok(v) => reply(
+                    &mut s,
+                    "200 OK",
+                    "application/json",
+                    v.to_string().as_bytes(),
+                ),
+                Err(e) => {
+                    eprintln!("invoke error: {e}");
+                    reply(
+                        &mut s,
+                        "500 Error",
+                        "application/json",
+                        json!(e).to_string().as_bytes(),
+                    )
+                }
+            }
+        } else {
+            let rel = if path == "/" {
+                "index.html"
+            } else {
+                path.trim_start_matches('/')
+            };
+            if rel.contains("..") {
+                reply(&mut s, "400 Bad", "text/plain", b"bad");
+                continue;
+            }
+            match std::fs::read(Path::new(&site).join(rel)) {
+                Ok(b) => reply(&mut s, "200 OK", mime(rel), &b),
+                Err(_) => reply(&mut s, "404 Not Found", "text/plain", b"nf"),
+            }
+        }
+    }
+}

@@ -2211,4 +2211,5 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Mettre une nouvelle version \u{e0} la place du plan ouvert : ses c\u{e2}bles sont retrac\u{e9}s avec les m\u{ea}mes points, longueurs \u{e0} v\u{e9}rifier",
         "Put a new version in place of the open drawing: its cables are traced again through the same points, lengths to be checked",
     ),
+    ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
 ];
