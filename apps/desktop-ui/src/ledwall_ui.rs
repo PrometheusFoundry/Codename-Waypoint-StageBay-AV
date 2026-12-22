@@ -246,13 +246,17 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .enumerate()
             .map(|(i, s)| view! { <option value=i.to_string()>{format!("{} {}", s.mfr, s.name)}</option> })
             .collect_view();
-        let models: Vec<_> = catalog::processors().into_iter().map(|(n, _)| n).collect();
+        let models: Vec<_> = catalog::processors()
+            .into_iter()
+            .map(|(n, sp)| (n, format!("{} {}", sp.vendor, sp.name)))
+            .collect();
         let model_opts = models
             .into_iter()
-            .map(|n| view! { <option value=n>{n}</option> })
+            .map(|(n, label)| view! { <option value=n>{label}</option> })
             .collect_view();
         view! {
             <div class="pane-head"><h2>{tr("Murs LED")}</h2></div>
+            <p class="muted" data-testid="led-disclaimer">{tr("Outil de planification : v\u{e9}rifiez toujours avec les fiches des fabricants.")}</p>
             <ul class="cw-list" data-testid="led-walls">{walls}</ul>
             <div class="concept-rows">
                 <input class="field" data-testid="led-nw-name" placeholder=tr("Nom du mur") aria-label=tr("Nom du mur")

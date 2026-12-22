@@ -53,6 +53,7 @@ fn a_saved_wall_shows_its_map_totals_and_a_missing_processor() {
     );
     assert!(html.contains("Main Wall \u{b7} "), "{html}");
     assert!(html.contains("led-tab-procs"), "processors tab: {html}");
+    assert!(html.contains("led-disclaimer"), "{html}");
 }
 
 #[test]
