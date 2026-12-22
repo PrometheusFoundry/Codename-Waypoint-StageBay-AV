@@ -642,6 +642,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-library"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cablepath-mvr"
 version = "0.1.0"
 dependencies = [
