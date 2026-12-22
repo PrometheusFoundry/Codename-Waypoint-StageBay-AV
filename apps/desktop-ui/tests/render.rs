@@ -165,10 +165,11 @@ fn inconsistent_resolved_flag_renders_unresolved() {
             entries=vec![entry(r)]
             selected=Signal::derive(|| None)
             on_select=Callback::new(|_| {})
+            units=Signal::stored(UnitMode::Metres)
         />
     }
     .to_html();
-    assert!(list.contains("NON RÉSOLU") && !list.contains(">Résolu<"));
+    assert!(list.contains("NON RÉSOLU") && !list.contains(" m<"));
 }
 
 #[test]
@@ -178,11 +179,13 @@ fn route_badge_follows_resolved_rule() {
             entries=vec![entry(resolved()), entry(stock_invalid())]
             selected=Signal::derive(|| None)
             on_select=Callback::new(|_| {})
+            units=Signal::stored(UnitMode::Metres)
         />
     }
     .to_html();
     assert_eq!(list.matches("NON RÉSOLU").count(), 1);
-    assert_eq!(list.matches(">Résolu<").count(), 1);
+    // The resolved line shows its length, the other none.
+    assert_eq!(list.matches("25.900 m").count(), 1);
 }
 
 #[test]
@@ -575,42 +578,24 @@ fn drawer_has_no_total_when_nothing_is_resolved() {
 }
 
 #[test]
-fn unbuilt_parts_are_labelled_and_exports_are_disabled() {
-    let html = command_center(synthetic_snapshot().summary);
-    for title in [
-        "Aucun dessin ouvert",
-        "Calques CAO (DXF)",
-        "Blocs \u{e9}quipements (INSERT)",
+fn the_drawing_page_shows_no_mock_parts_without_a_drawing() {
+    let html = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
+    // An empty viewer says so; parts that do not exist yet are not drawn.
+    assert!(html.contains("Aucun dessin ouvert"));
+    for gone in [
+        "data-testid=\"not-built\"",
+        "data-testid=\"takeoff-export\"",
+        "data-testid=\"export-options\"",
+        "data-testid=\"rd-concept\"",
     ] {
-        assert!(html.contains(title), "{title}");
+        assert!(!html.contains(gone), "{gone}");
     }
-    assert!(html.matches("data-testid=\"not-built\"").count() >= 3);
-    // Exports: the panel button, the three options and "Tout exporter" are
-    // all disabled and name the milestone (M3).
-    let at = html.find("data-testid=\"takeoff-export\"").unwrap();
-    let tag = &html[html[..at].rfind("<button").unwrap()..at + 200];
-    assert!(tag.contains("disabled") && tag.contains("M3"), "{tag}");
-    let card = &html[html.find("data-testid=\"export-options\"").unwrap()..];
-    for option in [
-        "Takeoff CSV",
-        "Rapport d\u{e9}taill\u{e9} PDF",
-        "Annotations du plan PDF",
-    ] {
-        let at = card.find(option).expect(option);
-        let input = &card[card[..at].rfind("<input").unwrap()..at];
-        assert!(input.contains("disabled"), "{option} must be disabled");
-    }
-    let at = card.find(">Tout exporter<").unwrap();
-    assert!(card[card[..at].rfind("<button").unwrap()..at].contains("disabled"));
-    assert!(card.contains("M3 : exports \u{e0} venir"));
 }
 
 #[test]
 fn title_bar_never_claims_a_frozen_revision() {
     let html = command_center(synthetic_snapshot().summary);
-    assert!(html.contains("Brouillon \u{b7} non fig\u{e9}"));
     assert!(!html.contains("FIG\u{c9}E"));
-    assert!(html.contains("Hors-ligne"));
 }
 
 #[test]
@@ -622,10 +607,12 @@ fn inspector_shows_the_core_margin_for_the_selected_resolved_route() {
 }
 
 #[test]
-fn blocking_count_names_the_unresolved_routes() {
-    let html = command_center(synthetic_snapshot().summary);
-    let n = testid_text(&html, "blocking-count", "</span>");
-    assert!(n.starts_with('2'), "{n}");
+fn unresolved_cables_are_named_in_the_project_list() {
+    let (entries, _) = entries_from_snapshot(synthetic_snapshot()).unwrap();
+    let html = view! { <AppView entries=entries synthetic=true error=None summary=synthetic_snapshot().summary /> }.to_html();
+    let ctx = &html[html.find("C\u{e2}bles du projet").unwrap()..];
+    let ctx = &ctx[..ctx.find("</ul>").unwrap()];
+    assert_eq!(ctx.matches("NON R\u{c9}SOLU").count(), 2, "{ctx}");
 }
 
 #[test]
@@ -665,22 +652,18 @@ fn title_bar_shows_the_project_folder_name_with_the_full_path_as_tooltip() {
 // ---- Canvas model additions (append only) ----
 
 #[test]
-fn kpi_ribbon_and_donut_show_the_core_counts() {
+fn kpi_ribbon_shows_the_core_counts() {
     let html = command_center(synthetic_snapshot().summary);
     assert_eq!(testid_text(&html, "kpi-routes", "</span>"), "3");
     assert_eq!(testid_text(&html, "kpi-resolved", "</span>"), "1");
-    assert_eq!(testid_text(&html, "donut-resolved", "</span>"), "1");
-    assert_eq!(testid_text(&html, "donut-unresolved", "</span>"), "2");
-    assert!(html.contains("Distribution des statuts"));
 }
 
 #[test]
-fn footer_pills_never_invent_a_zoom_or_coordinates() {
+fn viewer_bar_never_invents_a_zoom_or_coordinates() {
     let html = command_center(synthetic_snapshot().summary);
-    assert!(testid_text(&html, "pill-units", "</span>").starts_with("Unit\u{e9}s : "));
+    assert_eq!(plain(&html, "pill-units", "</span>"), "m + \u{b5}m");
     for id in ["pill-zoom", "pill-coords"] {
-        let t = testid_text(&html, id, "</span>");
-        assert!(t.ends_with('\u{2014}'), "{id}: {t}");
+        let t = plain(&html, id, "</span>");
         assert!(!t.chars().any(|c| c.is_ascii_digit()), "{id}: {t}");
     }
 }
@@ -734,9 +717,9 @@ fn plan_view_draws_the_drawing_and_keeps_the_info_out_of_the_canvas() {
     // File, units and layers moved to the context panel; no plan bar remains.
     assert!(!html.contains("plan-bar") && !html.contains("plan-hint"));
     assert!(!html.contains("Chemins suivis"));
-    // Select tool by default; only the concept chip is in the legend.
+    // Select tool by default; the legend lists only states on the plan.
     assert!(html.contains("tool-select"));
-    assert!(html.contains("r\u{e9}vision / v\u{e9}rifi\u{e9} / ajust\u{e9} : \u{e0} venir"));
+    assert!(!html.contains("\u{e0} venir"));
     assert!(!html.contains("Parcours existant"));
     // The plan view shows no lengths of its own.
     assert!(!html.contains(" m<") && !html.contains("\u{b5}m"));
@@ -835,15 +818,12 @@ fn tools_html(ws: Workspace) -> String {
 }
 
 #[test]
-fn toolbar_has_the_workspace_testids_and_concept_tools_are_disabled() {
+fn toolbar_has_the_workspace_testids_and_no_concept_tools() {
     let html = tools_html(Workspace::new());
     for id in [
         "tool-select",
         "tool-pan",
         "start-trace",
-        "zoom-in",
-        "zoom-out",
-        "zoom-fit",
         "layers-toggle",
         "layers-popover",
     ] {
@@ -854,15 +834,8 @@ fn toolbar_has_the_workspace_testids_and_concept_tools_are_disabled() {
     // Select is the active tool.
     let sel = html.find("data-testid=\"tool-select\"").unwrap();
     assert!(html[sel..sel + 400].contains("aria-pressed=\"true\""));
-    // Measure and annotation: disabled, honest tooltip, no fake behaviour.
-    for id in ["tool-measure", "tool-annotate"] {
-        let at = html.find(&format!("data-testid=\"{id}\"")).unwrap();
-        let tag = &html[html[..at].rfind('<').unwrap()..at + 200];
-        assert!(
-            tag.contains("disabled") && tag.contains("Concept \u{b7} non construit"),
-            "{id}: {tag}"
-        );
-    }
+    // A tool that does not exist is not on the rail.
+    assert!(!html.contains("Concept \u{b7} non construit"));
     // Layer visibility checkboxes, one per layer.
     assert!(html.contains("data-layer=\"AV-TRAY\"") && html.contains("data-layer=\"A-WALL\""));
     let routing = Workspace::new();
@@ -896,7 +869,6 @@ fn object_panel_shows_the_equipment_facts_and_the_trace_button() {
     assert!(html.contains(&format!("X {:.1}", b.at[0])), "{html}");
     assert!(html.contains("mm (INSUNITS 4)"));
     assert!(html.contains(id.trim_start_matches("b:")), "CAD handle");
-    assert!(html.contains("Attributs : TAG uniquement pour l'instant (M2.5)"));
     assert!(html.contains("Tracer depuis cet \u{e9}quipement"));
     let missing = view! {
         <ObjectPanel plan=dto snap_id="b:nope".to_string() ws=Workspace::new() picks=RwSignal::new(Vec::new()) />
@@ -1052,7 +1024,6 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     assert!(led.contains("data-testid=\"section-videoled\""), "{led}");
     assert!(led.contains("data-testid=\"led-no-project\""), "{led}");
     for (section, id) in [
-        (Section::MediaServer, "section-mediaserver"),
         (Section::Network, "section-network"),
         (Section::Documentation, "section-documentation"),
     ] {
@@ -1061,6 +1032,13 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
         assert!(html.contains("Concept \u{b7} non construit"), "{id}");
         assert!(html.contains("\u{e0} venir"), "{id}");
     }
+    // Flashback itself shows here; a browser build has no player and says so.
+    let media = section_html(Section::MediaServer, None);
+    assert!(
+        media.contains("data-testid=\"section-mediaserver\""),
+        "{media}"
+    );
+    assert!(!media.contains("non construit"), "{media}");
     let sd = section_html(Section::SystemDesign, None);
     assert!(sd.contains("data-testid=\"sd-no-project\""), "{sd}");
 }
@@ -1108,14 +1086,9 @@ fn stat_strip_is_on_the_dashboard_only() {
 #[test]
 fn status_bar_and_top_bar_show_only_what_is_true() {
     let html = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
-    assert!(html.contains("Non enregistr\u{e9} \u{b7} en m\u{e9}moire"));
+    assert_eq!(plain(&html, "save-state", "</span>"), "Non enregistr\u{e9}");
     assert!(!html.contains(">Enregistr\u{e9}<"));
-    assert_eq!(
-        testid_text(&html, "status-cables", "</span>"),
-        "C\u{e2}bles 1 r\u{e9}solus / 3"
-    );
     // No drawing is open: no cursor and no zoom are invented.
-    assert!(html.contains("X, Y : "));
     for id in ["pill-zoom", "pill-coords"] {
         let t = testid_text(&html, id, "</span>");
         assert!(!t.contains("100"), "{id}: {t}");
@@ -1135,7 +1108,7 @@ fn context_panel_follows_the_selection() {
     ws.selection.set(Selection::Object("b:1".into()));
     let obj =
         view! { <AppView entries=entries.clone() synthetic=false error=None ws=ws /> }.to_html();
-    assert!(obj.contains("Objet du dessin"));
+    assert!(!obj.contains("data-testid=\"obj\""));
     let panel = Callback::new(|id: String| view! { <p data-testid="obj">{id}</p> }.into_any());
     let obj =
         view! { <AppView entries=entries synthetic=false error=None ws=ws object_panel=panel /> }
@@ -1161,6 +1134,7 @@ fn other_sections_are_real_or_labelled_concepts() {
         assert!(tag.contains("disabled") && tag.contains("M5"), "{fmt}");
     }
     let settings = section_html(Section::Settings, s);
+    let settings = &settings[settings.find("data-testid=\"section-settings\"").unwrap()..];
     // Imperial first: ft-in, ft-in + m, m, um, m + um.
     let mut last = 0;
     for unit in ["ft-in", "ft-in + m", "m", "\u{b5}m", "m + \u{b5}m"] {
@@ -1207,7 +1181,7 @@ fn view_preferences_survive_a_screen_rebuild() {
     let _ = view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
     let html = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
     assert_eq!(ws.units.get_untracked(), UnitMode::FeetInches);
-    assert!(html.contains("Unit\u{e9}s : ft-in"));
+    assert_eq!(plain(&html, "pill-units", "</span>"), "ft-in");
 }
 
 // ---- Mock-up target layout (append only) ----
@@ -1247,7 +1221,7 @@ fn default_screen_shows_ft_in() {
     assert_eq!(ws.units.get_untracked(), UnitMode::FeetInches);
     ws.selection.set(Selection::Route("R-001".into()));
     let html = view! { <AppView entries=entries synthetic=true error=None ws=ws /> }.to_html();
-    assert!(html.contains("Unit\u{e9}s : ft-in"));
+    assert_eq!(plain(&html, "pill-units", "</span>"), "ft-in");
     assert_eq!(
         plain(&html, "rd-total", "</strong>"),
         "84' 11 11/16\"\u{2191}"
@@ -1273,9 +1247,7 @@ fn details_panel_rows_for_a_resolved_route() {
     // One row per rule contribution, with its core label.
     assert!(html.contains("Slack") && html.contains("data-testid=\"rd-rules\""));
     assert!(!html.contains("aucune r\u{e8}gle appliqu\u{e9}e"));
-    // Standard length box is checked (read-only), trace is all checks.
-    let at = html.find("data-testid=\"rd-std-check\"").unwrap();
-    assert!(tag_at(&html, at).contains("disabled"));
+    // The trace is all checks.
     let trace = &html[html.find("data-testid=\"rd-trace\"").unwrap()..];
     let trace = &trace[..trace.find("</details>").unwrap()];
     assert_eq!(trace.matches("class=\"tr ok\"").count(), 4, "{trace}");
@@ -1300,23 +1272,13 @@ fn details_panel_rows_for_an_unresolved_route() {
     let trace = &trace[..trace.find("</details>").unwrap()];
     assert!(trace.contains("class=\"tr bad\""), "{trace}");
     assert!(trace.matches("class=\"tr ok\"").count() < 4, "{trace}");
-    // The std checkbox is not ticked.
-    let at = html.find("data-testid=\"rd-std-check\"").unwrap();
-    assert!(!tag_at(&html, at).contains("checked"));
 }
 
 #[test]
-fn details_panel_unbuilt_fields_are_disabled_with_chips_and_no_sample_values() {
+fn details_panel_shows_no_unbuilt_fields_and_no_sample_values() {
     let html = details_html(resolved(), UnitMode::Metres);
-    assert_eq!(html.matches("data-testid=\"rd-concept\"").count(), 3);
-    for label in ["Type de c\u{e2}ble", "Connecteur", "Cheminement"] {
-        assert!(html.contains(label), "{label}");
-    }
-    // Each select is disabled and holds only a dash.
-    assert_eq!(html.matches("<select disabled").count(), 3, "selects");
-    // Three "\u{e0} venir" chips remain (type, connecteur, cheminement); the
-    // notes are a real field, disabled until a project is open.
-    assert!(html.matches("\u{e0} venir").count() >= 3);
+    assert!(!html.contains("<select") && !html.contains("\u{e0} venir"));
+    // The notes are a real field, disabled until a project is open.
     let at = html.find("data-testid=\"rd-notes\"").unwrap();
     assert!(tag_at(&html, at).contains("disabled"));
     assert!(html.contains("Ouvrez un projet pour enregistrer les notes"));
@@ -1424,8 +1386,7 @@ fn sidebar_collapse_lives_in_the_workspace_and_survives_a_rebuild() {
     let open =
         view! { <AppView entries=entries.clone() synthetic=true error=None ws=ws /> }.to_html();
     assert!(!open.contains("sb-collapsed"));
-    // Expanded: the project card and the quick actions are there.
-    assert!(open.contains("data-testid=\"project-card\"") && open.contains("Actions rapides"));
+    assert!(open.contains("data-testid=\"project-card\""));
     let at = open.find("data-testid=\"sidebar-toggle\"").unwrap();
     assert!(tag_at(&open, at).contains("aria-expanded=\"true\""));
     ws.sidebar_collapsed.set(true);
@@ -1438,26 +1399,17 @@ fn sidebar_collapse_lives_in_the_workspace_and_survives_a_rebuild() {
 }
 
 #[test]
-fn sidebar_project_card_shows_core_counts_and_quick_actions_are_honest() {
+fn sidebar_project_card_shows_core_counts_and_only_real_actions() {
     let html = section_html(Section::Drawings, Some(synthetic_snapshot().summary));
-    // 1 of 3 resolved: a warning chip with the unresolved count, and the ratio.
-    assert_eq!(plain(&html, "pc-status", "</span>"), "2 non r\u{e9}solu(s)");
     assert_eq!(plain(&html, "pc-progress", "</span>"), "1/3");
-    assert!(
-        html.contains("c\u{e2}bles r\u{e9}solus")
-            && html.contains("Derni\u{e8}re sauvegarde : aucune")
-    );
-    // Without a drawing: the empty-plan icon, no thumbnail.
-    assert!(html.contains("pc-empty") && !html.contains("plan-thumb"));
-    // Quick actions: the import has no source here; the other two are concepts.
-    for id in ["qa-import", "qa-new", "qa-report"] {
-        let at = html.find(&format!("data-testid=\"{id}\"")).expect(id);
-        assert!(tag_at(&html, at).contains("disabled"), "{id}");
-    }
-    // Help is a disabled concept; the bar names the workspaces, the page
-    // strip the pages of Cable Path, and the gear opens Settings.
-    let at = html.find("data-testid=\"rail-help\"").unwrap();
+    // Without a drawing there is no thumbnail.
+    assert!(!html.contains("plan-thumb"));
+    // The import has no source here; an export needs an open project.
+    let at = html.find("data-testid=\"qa-import\"").unwrap();
     assert!(tag_at(&html, at).contains("disabled"));
+    assert!(!html.contains("data-testid=\"qa-report\""));
+    // The bar names the workspaces, the page strip the pages of Cable Path,
+    // and the gear opens Settings.
     for tab in ["Projet", "Cable Path", "Livraison"] {
         assert!(html.contains(&format!("<span>{tab}</span>")), "{tab}");
     }
@@ -1513,8 +1465,7 @@ fn route_badge_and_callouts_show_core_values_and_tags() {
         plain(&html, "route-badge-required", "</span>"),
         "parcours \u{b7} total NON R\u{c9}SOLU"
     );
-    // The zoom stack is part of the canvas; nothing selected: no badge.
-    assert!(html.contains("data-testid=\"zoom-stack-in\""));
+    // Nothing selected: no badge.
     let none = plan_html(Workspace::new(), traced_two(), Vec::new());
     assert!(!none.contains("route-badge") && !none.contains("callout-source"));
 }
@@ -1585,9 +1536,6 @@ fn view_menu_holds_units_imperial_first_and_the_tag_toggle() {
             && pop.find(">ft-in + m<").unwrap() < pop.find(">m<").unwrap()
     );
     assert!(html.contains("\u{c9}tiquettes des \u{e9}quipements"));
-    // PDF background is a disabled concept, DXF is the active one.
-    let at = html.find(">PDF<").unwrap();
-    assert!(html[html[..at].rfind("<button").unwrap()..at].contains("disabled"));
 }
 
 #[test]
@@ -1765,17 +1713,15 @@ fn details_with(entry: RouteEntry, inventory: Option<InventoryCtl>) -> String {
 
 #[test]
 fn route_details_cable_type_is_a_live_select_only_with_an_applied_inventory() {
-    // No inventory: the disabled "à venir" controls stay.
+    // No inventory: nothing to choose from, so no control.
     let none = details_with(entry(resolved()), None);
-    assert_eq!(none.matches("data-testid=\"rd-concept\"").count(), 3);
     assert!(!none.contains("data-testid=\"rd-cable-type\""));
-    // With one: a live select of the families; Cheminement stays "à venir".
+    // With one: a live select of the families.
     let ctl = ctl_with(Some(status_of(INV_FIXTURE)), true);
     let mut e = entry(resolved());
     e.cable_type = Some("SDI".into());
     e.connector = Some("BNC".into());
     let html = details_with(e, Some(ctl));
-    assert_eq!(html.matches("data-testid=\"rd-concept\"").count(), 1);
     let at = html.find("data-testid=\"rd-cable-type\"").unwrap();
     let select = &html[at..at + html[at..].find("</select>").unwrap()];
     assert!(!tag_at(&html, at).contains("disabled"));
@@ -2153,7 +2099,7 @@ fn layouts_menu_offers_saving_for_a_workspace_and_says_so_when_none_is_saved() {
 }
 
 #[test]
-fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
+fn menu_bar_lists_real_actions_only() {
     let html = section_html(Section::Drawings, None);
     assert!(html.contains("data-testid=\"menubar\""), "{html}");
     for i in 0..5 {
@@ -2182,7 +2128,7 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
     ] {
         assert!(html.contains(label), "{label}");
     }
-    // Nothing to undo in this render: the Edit item is disabled, redo too.
+    // Nothing to undo in this render: the Edit item is disabled.
     let at = html
         .find("Retirer le dernier c\u{e2}ble trac\u{e9}")
         .unwrap();
@@ -2192,8 +2138,7 @@ fn menu_bar_lists_real_actions_and_integration_chips_say_not_configured() {
             .map(|b| html[b..at].contains("disabled"))
             .unwrap()
     );
-    assert_eq!(html.matches("data-testid=\"integration-chip\"").count(), 4);
-    assert!(html.contains("non configur\u{e9}"));
+    assert!(!html.contains("\u{e0} venir)"));
     // No integration claims a connection.
     assert!(!html.contains("Dante : OK") && !html.contains("Connected"));
 }

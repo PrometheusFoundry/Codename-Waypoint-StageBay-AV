@@ -9,6 +9,7 @@ use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::catalog;
 use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
+use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
 use cablepath_ledwall::{Cell, LedProject, PatternPreset, Processor, Wall};
@@ -137,6 +138,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let sel = RwSignal::new(0usize);
     let tab = RwSignal::new(Tab::Data);
     let label_tpl = RwSignal::new(0usize);
+    let proc_view = RwSignal::new(0u32);
     let size_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
     let nw_name = RwSignal::new(String::new());
@@ -563,7 +565,28 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                         })
                     })
                     .collect_view();
-                view! { <table class="table" data-testid="led-procs"><thead><tr><th>{tr("Processeur")}</th><th>{tr("Port")}</th><th>{tr("Panneaux")}</th><th>{tr("Pixels")}</th><th>{tr("Capacit\u{e9}")}</th><th>{tr("Charge")}</th><th>{tr("Fen\u{ea}tres canevas")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+                let shown = if p.processors.iter().any(|x| x.id == proc_view.get()) {
+                    proc_view.get()
+                } else {
+                    p.processors.first().map_or(0, |x| x.id)
+                };
+                let svg = pixel_map::canvas_svg(&p, &rep, shown).unwrap_or_default();
+                let opts = p
+                    .processors
+                    .iter()
+                    .map(|x| {
+                        let (id, name) = (x.id, x.name.clone());
+                        view! { <option value=id.to_string() selected=move || id == shown>{name}</option> }
+                    })
+                    .collect_view();
+                view! {
+                    <div class="concept-row">
+                        <select class="field grow" aria-label=tr("Processeur") data-testid="led-proc-view"
+                            on:change=move |e| proc_view.set(event_target_value(&e).parse().unwrap_or(0))>{opts}</select>
+                    </div>
+                    <div class="led-canvas-view" data-testid="led-canvas" inner_html=svg></div>
+                    <table class="table" data-testid="led-procs"><thead><tr><th>{tr("Processeur")}</th><th>{tr("Port")}</th><th>{tr("Panneaux")}</th><th>{tr("Pixels")}</th><th>{tr("Capacit\u{e9}")}</th><th>{tr("Charge")}</th><th>{tr("Fen\u{ea}tres canevas")}</th></tr></thead><tbody>{rows}</tbody></table>
+                }.into_any()
             }
             Tab::Data => {
                 let rows = all
