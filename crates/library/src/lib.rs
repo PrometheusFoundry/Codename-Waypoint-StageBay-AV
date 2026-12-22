@@ -53,6 +53,24 @@ impl Family {
         }
     }
 
+    pub const ALL: [Family; 11] = [
+        Family::Sdi,
+        Family::Tmds,
+        Family::DisplayPort,
+        Family::Ethernet,
+        Family::FibreSingle,
+        Family::FibreMulti,
+        Family::Sync,
+        Family::Timecode,
+        Family::AudioBalanced,
+        Family::Usb,
+        Family::Power,
+    ];
+
+    pub fn from_label(s: &str) -> Option<Family> {
+        Family::ALL.into_iter().find(|f| f.label() == s)
+    }
+
     /// The sub-diagram this family is drawn in.
     pub fn diagram(self) -> Diagram {
         match self {
@@ -118,6 +136,27 @@ pub enum Connector {
 }
 
 impl Connector {
+    pub const ALL: [Connector; 14] = [
+        Connector::Bnc,
+        Connector::Hdmi,
+        Connector::MiniHdmi,
+        Connector::Dvi,
+        Connector::DisplayPort,
+        Connector::FibreLc,
+        Connector::FibreSc,
+        Connector::Rj45,
+        Connector::EtherCon,
+        Connector::Xlr3,
+        Connector::UsbA,
+        Connector::UsbC,
+        Connector::PowerCon,
+        Connector::Iec,
+    ];
+
+    pub fn from_label(s: &str) -> Option<Connector> {
+        Connector::ALL.into_iter().find(|c| c.label() == s)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Connector::Bnc => "BNC",
