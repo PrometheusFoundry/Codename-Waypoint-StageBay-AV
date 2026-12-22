@@ -157,6 +157,8 @@ pub struct FileMenu {
     pub replace_drawing: Signal<Option<Callback<()>>>,
     pub close_drawing: (Callback<()>, Signal<bool>),
     pub close_project: (Callback<()>, Signal<bool>),
+    /// Save the work done without a project as a named project.
+    pub save_scratch: (Callback<()>, Signal<bool>),
     pub busy: Signal<bool>,
 }
 

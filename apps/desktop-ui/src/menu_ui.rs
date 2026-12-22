@@ -102,7 +102,8 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
                 close(tr("Fermer le plan"), |m| m.close_drawing),
                 item(tr("Exporter"), go(Section::Reports)).group(),
                 item(tr("R\u{e9}glages"), go(Section::Settings)),
-                close(tr("Fermer le projet"), |m| m.close_project).group(),
+                close(tr("Enregistrer comme projet\u{2026}"), |m| m.save_scratch).group(),
+                close(tr("Fermer le projet"), |m| m.close_project),
             ],
         ),
         (

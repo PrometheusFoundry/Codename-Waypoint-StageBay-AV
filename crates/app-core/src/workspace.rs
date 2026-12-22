@@ -109,7 +109,9 @@ pub struct ProjectWorkspace {
     next_run_number: u32,
     /// The project's cable library (spec §8). The plan session keeps a copy.
     library: CableLibrary,
-    notices: Vec<String>,
+    pub(crate) notices: Vec<String>,
+    /// The unnamed project used while no project is open (`scratch`).
+    pub(crate) scratch: bool,
     /// Display and entry preferences (ADR-0004); never changes a length.
     measurement: MeasurementSettings,
     /// Language of exported files (operator preference, French by default).
@@ -348,6 +350,7 @@ impl ProjectWorkspace {
             next_run_number: 1,
             library: CableLibrary::new(),
             notices: Vec::new(),
+            scratch: false,
             measurement: MeasurementSettings::default(),
             export_lang: ExportLang::default(),
             led_import_notes: Vec::new(),
@@ -1145,6 +1148,7 @@ impl ProjectWorkspace {
         let mut st = WorkspaceStateDto {
             project_name: self.name(),
             project_path: self.dir.to_string_lossy().into_owned(),
+            scratch: self.scratch,
             drawing_source_id: self.drawing_source_id.clone(),
             drawing_name: self.drawing_name.clone(),
             drawings: self.drawing_dtos(),

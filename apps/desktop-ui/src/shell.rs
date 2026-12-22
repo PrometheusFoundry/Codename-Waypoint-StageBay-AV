@@ -36,6 +36,9 @@ pub fn ProjectToolbar(
     available: bool,
     path: RwSignal<String>,
     active_path: Signal<Option<String>>,
+    /// The work goes to the unnamed project (nothing is lost, no folder chosen).
+    #[prop(optional)]
+    scratch: Signal<bool>,
     error: Signal<Option<String>>,
     busy: Signal<bool>,
     on_action: Callback<(ProjectAction, String)>,
@@ -75,6 +78,7 @@ pub fn ProjectToolbar(
             <p class="muted small" data-testid="active-project">
                 {move || match active_path.get() {
                     Some(p) => format!("{} : {p}", tr("Projet actif")),
+                    None if scratch.get() => tr("Aucun projet nomm\u{e9} ouvert : le travail est gard\u{e9} sur ce poste.").to_string(),
                     None => tr("Projet actif : \u{e9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9} (non enregistr\u{e9})").to_string(),
                 }}
             </p>

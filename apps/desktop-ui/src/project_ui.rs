@@ -274,6 +274,9 @@ pub fn DrawingImportBar(
     on_import: Callback<(String, bool)>,
     on_undo: Callback<()>,
     on_close: Callback<()>,
+    /// No named project is open: offer to save the work as one instead.
+    scratch: Signal<bool>,
+    on_save_scratch: Callback<()>,
 ) -> impl IntoView {
     view! {
         <section aria-label=tr("Plan du projet") class="project-toolbar plan-toolbar" data-testid="import-bar">
@@ -301,8 +304,13 @@ pub fn DrawingImportBar(
             <button type="button" data-testid="undo-route"
                 disabled=move || busy.get() || !can_undo.get()
                 on:click=move |_| on_undo.run(())>{icons::undo()}{tr("Retirer le dernier c\u{e2}ble")}</button>
-            <button type="button" data-testid="close-project" disabled=move || busy.get()
-                on:click=move |_| on_close.run(())>{icons::close()}{tr("Fermer le projet")}</button>
+            {move || if scratch.get() {
+                view! { <button type="button" data-testid="save-scratch" disabled=move || busy.get()
+                    on:click=move |_| on_save_scratch.run(())>{icons::download()}{tr("Enregistrer comme projet\u{2026}")}</button> }.into_any()
+            } else {
+                view! { <button type="button" data-testid="close-project" disabled=move || busy.get()
+                    on:click=move |_| on_close.run(())>{icons::close()}{tr("Fermer le projet")}</button> }.into_any()
+            }}
         </section>
     }
 }
