@@ -777,6 +777,8 @@ p.chip { white-space: normal; align-items: baseline; }
 .cw-list { padding: var(--s1) 0; overflow: auto; }
 .cw-list li { display: flex; align-items: center; gap: var(--s2); min-height: 22px; padding: 0 var(--s3); color: var(--text-2); }
 .cw-canvas { flex: 1; min-height: 0; display: grid; place-items: center; padding: var(--s4); text-align: center; background: var(--bg-0); }
+.cw-canvas .concept-rows { max-width: 44rem; margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }
+.cw-canvas .concept-rows > :is(p, input[type="text"], .field, .concept-rows) { flex: 1 0 100%; }
 .cw-bottom { grid-column: 1 / -1; display: flex; align-items: stretch; background: var(--bg-1); overflow: hidden; min-height: 0; }
 .cw-tabs { flex: none; height: 27px; padding: 0 var(--s1); }
 .cw-pane > .concept-rows, .cw-pane > .facts, .cw-pane > p { padding: var(--s1) var(--s3); }

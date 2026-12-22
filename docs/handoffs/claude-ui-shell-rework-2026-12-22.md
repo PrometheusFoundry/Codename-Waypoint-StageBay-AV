@@ -1,4 +1,4 @@
-# Handoff: interface rework, PR 182 (shell, Cable Path and the plain pages)
+# Handoff: interface rework (shell and Cable Path in PR 182, the plain pages in the next PR)
 
 - Owner: Claude (project thread "Rework StageBay UI with design skills")
 - Date: 2026-12-22
@@ -29,7 +29,7 @@ The frame around every page, the Cable Path drawing page, then the Project, Deli
 ## Checks
 | Check | Result |
 |---|---|
-| `cargo test --workspace` (without the Tauri crate) | 1295 passed, 0 failed |
+| `cargo test --workspace` (without the Tauri crate) | 1295 passed for PR 182; 1339 passed, 0 failed after the page changes and the merge with main |
 | Interface tests again after the last style edits | 294 passed, 0 failed |
 | clippy `-D warnings`, workspace and wasm/tauri; `cargo fmt --check` | VERIFIED |
 | Real Tauri window on Linux: create a project, import the synthetic DXF, trace 3 cables, menu, zoom, Terminer visible at 1200 x 800 | VERIFIED |
@@ -46,6 +46,7 @@ Tests that described the removed parts were changed to the new layout. No test w
 
 ## Known issues
 - Under about 860 px of drawing width the line key is hidden, so that it does not cover the drawing.
+- Audio: in the Linux app window (WebKit) the faders draw as horizontal sliders. In Chromium, the engine family WebView2 uses, they are vertical. For the Audio thread.
 - Production, System design, Library and the LED, media server, network and documentation pages take the new style but were not reorganised; other threads work on several of them.
 
 ## Next step
