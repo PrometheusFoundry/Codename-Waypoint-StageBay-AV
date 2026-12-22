@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/brand/stagebay-logo.svg" width="180" alt="StageBay logo">
+
 <img src="assets/brand/stagebay-readme-banner.svg" width="100%" alt="StageBay — AV production engineering">
 
 <h1>StageBay</h1>
