@@ -30,6 +30,8 @@ pub enum GdtfError {
     NotAZip(String),
     TooManyEntries(usize),
     MissingDescription,
+    MissingEntry(String),
+    EntryTooLarge { limit: u64 },
     DescriptionTooLarge,
     Xml(String),
     DoctypeNotAllowed,
@@ -49,6 +51,8 @@ impl std::fmt::Display for GdtfError {
             Self::TooManyEntries(n) => {
                 write!(f, "archive has {n} entries, over the {MAX_ENTRIES} limit")
             }
+            Self::MissingEntry(n) => write!(f, "archive has no entry {n}"),
+            Self::EntryTooLarge { limit } => write!(f, "entry is over {limit} bytes uncompressed"),
             Self::MissingDescription => write!(f, "archive has no description.xml"),
             Self::DescriptionTooLarge => write!(
                 f,
@@ -128,21 +132,23 @@ pub struct FixtureType {
 
 // ---- minimal tree ----
 
+/// One XML element: name, attributes, trimmed text, children. Shared with the MVR reader.
 #[derive(Debug, Default)]
-struct Node {
-    name: String,
-    attrs: BTreeMap<String, String>,
-    children: Vec<Node>,
+pub struct Node {
+    pub name: String,
+    pub attrs: BTreeMap<String, String>,
+    pub text: String,
+    pub children: Vec<Node>,
 }
 
 impl Node {
-    fn attr(&self, k: &str) -> &str {
+    pub fn attr(&self, k: &str) -> &str {
         self.attrs.get(k).map(String::as_str).unwrap_or("")
     }
-    fn child(&self, name: &str) -> Option<&Node> {
+    pub fn child(&self, name: &str) -> Option<&Node> {
         self.children.iter().find(|c| c.name == name)
     }
-    fn kids<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Node> {
+    pub fn kids<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Node> {
         self.children.iter().filter(move |c| c.name == name)
     }
 }
@@ -162,11 +168,13 @@ fn open_node(e: &quick_xml::events::BytesStart<'_>) -> Result<Node, GdtfError> {
     Ok(Node {
         name,
         attrs,
+        text: String::new(),
         children: Vec::new(),
     })
 }
 
-fn parse_tree(xml: &[u8]) -> Result<Node, GdtfError> {
+/// Parse an XML document with the depth, node-count and DOCTYPE limits.
+pub fn parse_xml(xml: &[u8]) -> Result<Node, GdtfError> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut stack: Vec<Node> = Vec::new();
     let mut root: Option<Node> = None;
@@ -199,12 +207,42 @@ fn parse_tree(xml: &[u8]) -> Result<Node, GdtfError> {
                 }
             }
             Event::End(_) => {
-                let n = stack
+                let mut n = stack
                     .pop()
                     .ok_or_else(|| GdtfError::Xml("unbalanced end tag".into()))?;
+                n.text = n.text.trim().to_string();
                 match stack.last_mut() {
                     Some(p) => p.children.push(n),
                     None => root = Some(n),
+                }
+            }
+            Event::Text(t) => {
+                if let Some(top) = stack.last_mut() {
+                    top.text.push_str(&t.xml10_content());
+                }
+            }
+            Event::CData(t) => {
+                if let Some(top) = stack.last_mut() {
+                    top.text.push_str(&t.xml10_content());
+                }
+            }
+            Event::GeneralRef(r) => {
+                // Only the five predefined entities and numeric references; no custom entities.
+                let resolved = match r.resolve_char_ref() {
+                    Ok(Some(c)) => c,
+                    _ => match &*r {
+                        "amp" => '&',
+                        "lt" => '<',
+                        "gt" => '>',
+                        "quot" => '"',
+                        "apos" => '\'',
+                        other => {
+                            return Err(GdtfError::Xml(format!("unknown entity &{other};")));
+                        }
+                    },
+                };
+                if let Some(top) = stack.last_mut() {
+                    top.text.push(resolved);
                 }
             }
             Event::Eof => break,
@@ -357,53 +395,82 @@ fn extract(gdtf: &Node, sha: String) -> Result<FixtureType, GdtfError> {
 
 /// Parse a description.xml document that is already unpacked.
 pub fn parse_description(xml: &[u8], source_sha256: String) -> Result<FixtureType, GdtfError> {
-    let root = parse_tree(xml)?;
+    let root = parse_xml(xml)?;
     extract(&root, source_sha256)
 }
 
-/// Read a `.gdtf` file (ZIP) from memory.
-pub fn read_gdtf(bytes: &[u8]) -> Result<FixtureType, GdtfError> {
+/// One entry read out of a ZIP held in memory (shared with the MVR reader).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZipEntry {
+    /// Entry bytes with trailing NUL bytes removed (some writers add one).
+    pub data: Vec<u8>,
+    /// SHA-256 of the whole archive, lowercase hex.
+    pub archive_sha256: String,
+    /// Names of every other safe entry, in archive order (nothing is read from them).
+    pub names: Vec<String>,
+    /// Unsafe entry names are listed here as warnings; they are never read.
+    pub warnings: Vec<String>,
+}
+
+/// Read one named entry from a ZIP with the archive limits. Nothing is extracted to disk.
+/// `Err(MissingEntry)` when the entry is absent; `Err(EntryTooLarge)` past `max_bytes`.
+pub fn read_zip_entry(bytes: &[u8], entry: &str, max_bytes: u64) -> Result<ZipEntry, GdtfError> {
     if bytes.len() > MAX_ARCHIVE_BYTES {
         return Err(GdtfError::TooLarge { bytes: bytes.len() });
     }
-    let sha = hex(&Sha256::digest(bytes));
+    let archive_sha256 = hex(&Sha256::digest(bytes));
     let mut zip =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| GdtfError::NotAZip(e.to_string()))?;
     if zip.len() > MAX_ENTRIES {
         return Err(GdtfError::TooManyEntries(zip.len()));
     }
-    let mut odd_names = Vec::new();
+    let mut names = Vec::new();
+    let mut warnings = Vec::new();
     for name in zip.file_names().filter_map(|n| n.ok()) {
         let bad = name.starts_with('/')
             || name.starts_with('\\')
             || name.split(['/', '\\']).any(|s| s == "..");
         if bad {
-            odd_names.push(name.to_string());
+            warnings.push(format!(
+                "archive entry name '{name}' is unsafe; it was not read (nothing is extracted)"
+            ));
+        } else {
+            names.push(name.to_string());
         }
     }
-    let mut xml = Vec::new();
+    let mut data = Vec::new();
     {
-        let entry = zip
-            .by_name("description.xml")
-            .map_err(|_| GdtfError::MissingDescription)?;
-        let mut limited = entry.take(MAX_DESCRIPTION_BYTES + 1);
+        let e = zip
+            .by_name(entry)
+            .map_err(|_| GdtfError::MissingEntry(entry.to_string()))?;
+        let mut limited = e.take(max_bytes + 1);
         limited
-            .read_to_end(&mut xml)
+            .read_to_end(&mut data)
             .map_err(|e| GdtfError::NotAZip(e.to_string()))?;
     }
-    if xml.len() as u64 > MAX_DESCRIPTION_BYTES {
-        return Err(GdtfError::DescriptionTooLarge);
+    if data.len() as u64 > max_bytes {
+        return Err(GdtfError::EntryTooLarge { limit: max_bytes });
     }
-    // Some writers end the file with a NUL byte.
-    while xml.last() == Some(&0) {
-        xml.pop();
+    while data.last() == Some(&0) {
+        data.pop();
     }
-    let mut ft = parse_description(&xml, sha)?;
-    for n in odd_names {
-        ft.warnings.push(format!(
-            "archive entry name '{n}' is unsafe; it was not read (nothing is extracted)"
-        ));
-    }
+    Ok(ZipEntry {
+        data,
+        archive_sha256,
+        names,
+        warnings,
+    })
+}
+
+/// Read a `.gdtf` file (ZIP) from memory.
+pub fn read_gdtf(bytes: &[u8]) -> Result<FixtureType, GdtfError> {
+    let e = match read_zip_entry(bytes, "description.xml", MAX_DESCRIPTION_BYTES) {
+        Err(GdtfError::MissingEntry(_)) => return Err(GdtfError::MissingDescription),
+        Err(GdtfError::EntryTooLarge { .. }) => return Err(GdtfError::DescriptionTooLarge),
+        other => other?,
+    };
+    let mut ft = parse_description(&e.data, e.archive_sha256)?;
+    ft.warnings.extend(e.warnings);
     Ok(ft)
 }
 
