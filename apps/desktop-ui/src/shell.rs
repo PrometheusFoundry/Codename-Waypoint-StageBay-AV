@@ -1021,6 +1021,7 @@ pub fn AppView(
             {main}
             {pages}
             {palette}
+            <crate::ctx_menu::ContextMenu ws=ws section=section ctl=project_ctl focus=focus cables=all />
         </div>
     }
 }

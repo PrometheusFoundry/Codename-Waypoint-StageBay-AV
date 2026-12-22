@@ -90,7 +90,9 @@ pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::
     let opener = handle.clone();
     let main = WebviewWindowBuilder::from_config(&handle, config)?
         .title(super::window_title())
-        .on_new_window(move |_, features| open_window(&opener, features));
+        .on_new_window(move |_, features| open_window(&opener, features))
+        // The StageBay right-click menu pastes; without this Windows asks first.
+        .enable_clipboard_access();
     #[cfg(windows)]
     let main = main.additional_browser_args(BROWSER_ARGS);
     let main = main.build()?;

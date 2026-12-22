@@ -110,10 +110,10 @@ fn cable_row(
     selected: Signal<Option<String>>,
     focus: Callback<String>,
 ) -> impl IntoView {
-    let (id_cur, id_click) = (id.clone(), id.clone());
+    let (id_cur, id_click, id_ctx) = (id.clone(), id.clone(), id.clone());
     view! {
         <li>
-            <button type="button" class="obj-row" data-testid="obj-cable"
+            <button type="button" class="obj-row" data-testid="obj-cable" data-cable=id_ctx
                 aria-current=move || (selected.get().as_deref() == Some(id_cur.as_str())).then_some("true")
                 on:click=move |_| focus.run(id_click.clone())>
                 <span class=if ok { "dot ok" } else { "dot err" }
