@@ -105,6 +105,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Live => tr("En direct"),
         Section::Settings => tr("R\u{e9}glages"),
         Section::SystemDesign => tr("Conception du syst\u{e8}me"),
+        Section::Gear => tr("\u{c9}quipement et patch"),
         Section::VideoLed => tr("Vid\u{e9}o et LED"),
         Section::MediaServer => tr("Serveur m\u{e9}dia"),
         Section::Audio => tr("Audio"),
@@ -1068,6 +1069,7 @@ pub fn AppView(
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Audio => view! { <crate::audio_ui::AudioWorkspace /> }.into_any(),
         Section::MediaServer | Section::Network | Section::Documentation => {

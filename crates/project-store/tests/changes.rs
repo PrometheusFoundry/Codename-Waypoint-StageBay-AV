@@ -337,7 +337,7 @@ fn history_before_the_migration_does_not_flood_notifications() {
     let db = dir.join("data").join("project.sqlite");
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE sf_grant; DROP TABLE sf_change_cursor; DROP TABLE sf_notification; DROP TABLE sf_change;
+        "DROP TABLE gear_project; DROP TABLE sf_grant; DROP TABLE sf_change_cursor; DROP TABLE sf_notification; DROP TABLE sf_change;
          DELETE FROM schema_migrations WHERE version >= 24;",
     )
     .unwrap();

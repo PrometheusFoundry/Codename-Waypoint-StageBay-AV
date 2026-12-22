@@ -444,7 +444,7 @@ fn old_projects_migrate_without_touching_existing_data() {
         conn.execute_batch(&format!("DROP TABLE {n};")).unwrap();
     }
     conn.execute_batch(
-        "DROP TABLE workspace_drawings;
+        "DROP TABLE gear_project; DROP TABLE workspace_drawings;
          ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
          ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
          DELETE FROM schema_migrations WHERE version >= 18;",

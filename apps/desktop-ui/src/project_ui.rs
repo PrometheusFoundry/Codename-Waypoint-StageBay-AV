@@ -71,6 +71,10 @@ pub struct ProjectCtl {
     /// The LED wall project as saved (JSON text of the planner's format), its last refusal, and the save.
     pub led_project: RwSignal<Option<String>>,
     pub led_error: RwSignal<Option<String>>,
+    /// Equipment document (JSON of `cablepath_gear::Gear`), saved with the project.
+    pub gear: RwSignal<Option<String>>,
+    pub gear_error: RwSignal<Option<String>>,
+    pub on_set_gear: Callback<Option<String>>,
     pub on_set_led_project: Callback<Option<String>>,
     /// Result of the last LED CSV export and the export itself (`"cables"`, `"parts"` or `"labels"`).
     /// Imports a ledwalltool `.ledwall` file: (path, replace existing LED data). Notes list what was not carried over.
@@ -192,6 +196,9 @@ impl ProjectCtl {
             on_set_signal_flow: Callback::new(|_: cablepath_app_dto::SignalFlowDto| {}),
             led_project: RwSignal::new(None),
             led_error: RwSignal::new(None),
+            gear: RwSignal::new(None),
+            gear_error: RwSignal::new(None),
+            on_set_gear: Callback::new(|_: Option<String>| {}),
             on_set_led_project: Callback::new(|_: Option<String>| {}),
             on_import_ledwall: Callback::new(|_: (String, bool)| {}),
             led_import_notes: RwSignal::new(Vec::new()),

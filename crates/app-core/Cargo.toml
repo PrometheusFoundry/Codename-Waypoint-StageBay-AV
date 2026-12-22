@@ -14,6 +14,7 @@ cablepath-project-store = { path = "../project-store" }
 cablepath-export = { path = "../export" }
 cablepath-labels = { path = "../labels" }
 cablepath-signalflow = { path = "../signalflow" }
+cablepath-gear = { path = "../gear" }
 cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
