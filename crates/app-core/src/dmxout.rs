@@ -4,6 +4,7 @@
 
 use cablepath_app_dto::FrameDto;
 use cablepath_showctl::dmx::{Datagram, encode};
+pub use cablepath_showctl::osc::FLASHBACK_PORT;
 use std::collections::HashMap;
 use std::net::{SocketAddrV4, UdpSocket};
 
@@ -72,5 +73,49 @@ impl DmxSender {
             sent += 1;
         }
         Ok(sent)
+    }
+}
+
+/// Sends OSC messages to Flashback on this machine (or another host on the
+/// local network). Off unless the operator turns it on in the screen.
+pub struct OscSender {
+    socket: UdpSocket,
+}
+
+impl OscSender {
+    pub fn new() -> Result<Self, String> {
+        let socket =
+            UdpSocket::bind("0.0.0.0:0").map_err(|e| format!("Sortie OSC indisponible : {e}"))?;
+        Ok(Self { socket })
+    }
+
+    /// Send one message to `host:port` (an IPv4 literal on the local network;
+    /// empty host means this machine). Returns where it went.
+    pub fn send(
+        &self,
+        host: &str,
+        port: u16,
+        address: &str,
+        args: &[String],
+    ) -> Result<SocketAddrV4, String> {
+        let bytes = cablepath_showctl::osc::encode(address, args)?;
+        let host = if host.trim().is_empty() {
+            "127.0.0.1"
+        } else {
+            host.trim()
+        };
+        let ip: std::net::Ipv4Addr = host.parse().map_err(|_| {
+            format!("Adresse « {host} » refusée : entrez une adresse IPv4 (pas de nom d'hôte).")
+        })?;
+        if !cablepath_showctl::dmx::is_local(ip) || ip.is_broadcast() {
+            return Err(format!(
+                "Adresse {ip} refusée : OSC reste sur le réseau local."
+            ));
+        }
+        let to = SocketAddrV4::new(ip, port);
+        self.socket
+            .send_to(&bytes, to)
+            .map_err(|e| format!("Envoi OSC vers {to} impossible : {e}"))?;
+        Ok(to)
     }
 }
