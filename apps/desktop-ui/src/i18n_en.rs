@@ -2169,4 +2169,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("D\u{e9}partements", "Departments"),
     ("Changements", "Changes"),
+    ("Capacit\u{e9}", "Capacity"),
+    ("Fen\u{ea}tres canevas", "Canvas windows"),
 ];

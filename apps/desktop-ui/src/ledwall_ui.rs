@@ -15,6 +15,7 @@ use leptos::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tab {
+    Procs,
     Data,
     Power,
     Cables,
@@ -438,6 +439,23 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         let lang = text_lang();
         let all: Vec<usize> = (0..p.walls.len()).collect();
         match tab.get() {
+            Tab::Procs => {
+                let rows = p
+                    .processors
+                    .iter()
+                    .filter_map(|pr| rep.processors.get(&pr.id).map(|r| (pr, r)))
+                    .flat_map(|(pr, r)| {
+                        let name = pr.name.clone();
+                        let cap = r.port_capacity;
+                        let slots = r.slots.len();
+                        r.ports.iter().map(move |(port, l)| {
+                            let load = (l.pixels * 1000).checked_div(cap).unwrap_or(0);
+                            view! { <tr><td>{name.clone()}</td><td class="mono">{*port + 1}</td><td class="mono">{l.panels}</td><td class="mono">{l.pixels}</td><td class="mono">{cap}</td><td class="mono">{format!("{:.1} %", load as f64 / 10.0)}</td><td class="mono">{slots}</td></tr> }
+                        })
+                    })
+                    .collect_view();
+                view! { <table class="table" data-testid="led-procs"><thead><tr><th>{tr("Processeur")}</th><th>{tr("Port")}</th><th>{tr("Panneaux")}</th><th>{tr("Pixels")}</th><th>{tr("Capacit\u{e9}")}</th><th>{tr("Charge")}</th><th>{tr("Fen\u{ea}tres canevas")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+            }
             Tab::Data => {
                 let rows = all
                     .iter()
@@ -518,6 +536,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     }
 
     let tabs = [
+        (Tab::Procs, tr("Processeurs")),
         (Tab::Data, tr("Donn\u{e9}es")),
         (Tab::Power, tr("Alimentation")),
         (Tab::Cables, tr("C\u{e2}bles")),
