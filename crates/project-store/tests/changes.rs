@@ -338,6 +338,7 @@ fn history_before_the_migration_does_not_flood_notifications() {
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "DROP TABLE gear_project; DROP TABLE sf_grant; DROP TABLE sf_change_cursor; DROP TABLE sf_notification; DROP TABLE sf_change;
+         DROP TABLE cable_departments; ALTER TABLE traced_routes DROP COLUMN department;
          DELETE FROM schema_migrations WHERE version >= 24;",
     )
     .unwrap();

@@ -174,7 +174,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         return view! {
             <div class="page" data-testid="section-cues">
                 <div class="page-head"><h2>{tr("Cues")}</h2></div>
-                <p class="muted" data-testid="cues-no-project">{tr("Ouvrez un projet pour g\u{e9}rer ses cues.")}</p>
+                <crate::components::NeedProject text=tr("Ouvrez un projet pour g\u{e9}rer ses cues.") testid="cues-no-project" />
             </div>
         }
         .into_any();

@@ -102,6 +102,16 @@ pub fn App() -> impl IntoView {
             open_demo();
         }
     });
+    ws.file_menu.set(Some(crate::workspace_state::FileMenu {
+        open_drawing: on_import,
+        replace_drawing: Signal::stored(None),
+        close_drawing: (
+            Callback::new(move |()| plan.set(None)),
+            Signal::derive(move || plan.with(Option::is_some)),
+        ),
+        close_project: (Callback::new(|()| {}), Signal::stored(false)),
+        busy: Signal::stored(false),
+    }));
     let on_finish = Callback::new(move |()| {
         let result = plan.with_untracked(|p| {
             p.as_ref().map(|p| {
@@ -126,8 +136,8 @@ pub fn App() -> impl IntoView {
     move || match plan.get() {
         None => {
             let open = view! {
-                <div class="plan-empty">
-                    <NotBuilt title=tr("Plan CAO 2D") note=tr("Cette d\u{e9}mo dans le navigateur ne lit pas de fichiers. L'application de bureau ouvre les DWG et les DXF.") />
+                <div class="empty">
+                    <p>{tr("Cette d\u{e9}mo dans le navigateur ne lit pas de fichiers. L'application de bureau ouvre les DWG et les DXF.")}</p>
                     <button type="button" class="btn primary" data-testid="open-demo-plan" on:click=open_plan>
                         {crate::icons::map()}
                         {tr("Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)")}
@@ -211,6 +221,7 @@ pub fn App() -> impl IntoView {
     let dxf_copy = RwSignal::new(true);
     let picks = RwSignal::new(Vec::<String>::new());
     let ws = Workspace::new();
+    provide_context(ws);
     crate::shortcuts_ui::load(ws);
     crate::layout_prefs::install(ws);
     let section = RwSignal::new(Section::default());
@@ -308,6 +319,39 @@ pub fn App() -> impl IntoView {
         reconciliation.set(st.reconciliation.clone());
         sheet_links.set(st.sheet_links.clone());
         tk_groups.set(st.takeoff_groups.clone());
+        ws.departments.set(st.departments.clone());
+        ws.route_depts.set(
+            st.cable_list
+                .routes
+                .iter()
+                .filter_map(|r| r.department.clone().map(|d| (r.route_id.clone(), d)))
+                .collect(),
+        );
+        ws.dept_totals.set(
+            st.takeoff_groups
+                .iter()
+                .filter(|g| g.by == "department")
+                .filter_map(|g| {
+                    g.key.clone().map(|k| {
+                        (
+                            k,
+                            g.route_ids.len() as u32,
+                            g.summary.total_required_resolved_um,
+                        )
+                    })
+                })
+                .collect(),
+        );
+        // New cables go in the chosen department; the first one until then.
+        let current = ws.active_department.get_untracked();
+        if !st
+            .departments
+            .iter()
+            .any(|d| Some(&d.key) == current.as_ref())
+        {
+            ws.active_department
+                .set(st.departments.first().map(|d| d.key.clone()));
+        }
         validation.set(st.validation.clone());
         pull_list.set(st.pull_list.clone());
         validation_history.set(st.validation_history.clone());
@@ -719,7 +763,12 @@ pub fn App() -> impl IntoView {
                 true,
             );
         } else {
-            invoke_ws("ws_trace", crate::api::trace_args(&p), plan_error, true);
+            invoke_ws(
+                "ws_trace",
+                crate::api::ws_trace_args(&p, ws.active_department.get_untracked().as_deref()),
+                plan_error,
+                true,
+            );
         }
     });
     let on_close = Callback::new(move |()| {
@@ -1312,6 +1361,24 @@ pub fn App() -> impl IntoView {
                 true,
             )
         }),
+        on_department_style: Callback::new(
+            move |(key, color, visible): (String, Option<String>, Option<bool>)| {
+                invoke_ws(
+                    "ws_set_department_style",
+                    crate::api::ws_department_style_args(&key, color.as_deref(), visible),
+                    run_error,
+                    true,
+                )
+            },
+        ),
+        on_department_add: Callback::new(move |(name, color): (String, String)| {
+            invoke_ws(
+                "ws_add_department",
+                crate::api::ws_add_department_args(&name, &color),
+                run_error,
+                true,
+            )
+        }),
         on_remove_slack: Callback::new(move |family: Option<String>| {
             invoke_ws(
                 "ws_remove_slack",
@@ -1326,6 +1393,17 @@ pub fn App() -> impl IntoView {
             busy: busy.into(),
             error: tk_error,
             exported: tk_exported,
+            on_assign_department: Callback::new(
+                move |(ids, department): (Vec<String>, Option<String>)| {
+                    tk_exported.set(None);
+                    invoke_ws(
+                        "ws_set_department_many",
+                        crate::api::ws_department_many_args(&ids, department.as_deref()),
+                        tk_error,
+                        true,
+                    )
+                },
+            ),
             on_assign: Callback::new(move |(ids, family): (Vec<String>, Option<String>)| {
                 tk_exported.set(None);
                 invoke_ws(
@@ -1447,6 +1525,19 @@ pub fn App() -> impl IntoView {
     let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
     let can_undo = Signal::derive(move || plan_view().is_some_and(|p| !p.traced.is_empty()));
     ws.edit_undo.set(Some((on_undo, can_undo)));
+    ws.file_menu.set(Some(crate::workspace_state::FileMenu {
+        open_drawing: on_import,
+        replace_drawing: replace,
+        close_drawing: (
+            on_close,
+            Signal::derive(move || wst.with(Option::is_none) && plan_open.get()),
+        ),
+        close_project: (
+            on_close_project,
+            Signal::derive(move || wst.with(Option::is_some)),
+        ),
+        busy: busy.into(),
+    }));
     let traced = Signal::derive(move || plan_view().map(|p| p.traced).unwrap_or_default());
     let unresolved = Signal::derive(move || {
         let snapshot = wst

@@ -1,4 +1,4 @@
-//! Equipment and patches (migration 26): one JSON document, written and read in one
+//! Equipment and patches (migration 27): one JSON document, written and read in one
 //! transaction. The application layer parses and validates it.
 
 use crate::{ProjectStore, StoreError};

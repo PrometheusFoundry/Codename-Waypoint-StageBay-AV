@@ -29,7 +29,6 @@ pub enum Selection {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Section {
-    Dashboard,
     Projects,
     #[default]
     Drawings,
@@ -91,12 +90,7 @@ impl Space {
     /// Pages of the workspace, first one shown when it is chosen.
     pub fn sections(self) -> &'static [Section] {
         match self {
-            Space::Project => &[
-                Section::Dashboard,
-                Section::Projects,
-                Section::Validation,
-                Section::Production,
-            ],
+            Space::Project => &[Section::Projects, Section::Validation, Section::Production],
             Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],
@@ -156,6 +150,18 @@ impl TakeoffFilter {
     }
 }
 
+/// What the "Fichier" menu can do with drawings and the open project. Each
+/// close command comes with whether there is something to close. `Copy`.
+#[derive(Clone, Copy)]
+pub struct FileMenu {
+    pub open_drawing: Callback<()>,
+    /// Put a new version in place of the open drawing (`None`: nothing open).
+    pub replace_drawing: Signal<Option<Callback<()>>>,
+    pub close_drawing: (Callback<()>, Signal<bool>),
+    pub close_project: (Callback<()>, Signal<bool>),
+    pub busy: Signal<bool>,
+}
+
 /// Signals shared across the workspace. `Copy`, so it is passed by value.
 #[derive(Clone, Copy)]
 pub struct Workspace {
@@ -167,6 +173,23 @@ pub struct Workspace {
     pub zoom: RwSignal<f64>,
     /// Layers hidden by the operator (display only; tracing is unaffected).
     pub hidden_layers: RwSignal<Vec<String>>,
+    /// The project's cable path departments (ADR-0012), from each saved state.
+    pub departments: RwSignal<Vec<cablepath_app_dto::CableDepartmentDto>>,
+    /// Department key of each cable that has one, by cable id.
+    pub route_depts: RwSignal<std::collections::HashMap<String, String>>,
+    /// Per department key: cables and the core's total of their resolved
+    /// required lengths (µm).
+    pub dept_totals: RwSignal<Vec<(String, u32, Option<i64>)>>,
+    /// Department a newly traced cable goes in.
+    pub active_department: RwSignal<Option<String>>,
+    /// The whole drawing read for the viewer (layers with their colours),
+    /// once the backend has built it; `None` shows only the traceable lines.
+    pub view: RwSignal<Option<crate::plan_view::ViewInfo>>,
+    /// Which drawing `view` belongs to, so a rebuilt screen does not read it
+    /// again.
+    pub view_key: RwSignal<String>,
+    /// `loading`, `failed: <why>` or empty.
+    pub view_state: RwSignal<String>,
     /// Operator view preferences. They live here, not in the screen, so they
     /// survive the screen rebuild after each trace or undo.
     pub units: RwSignal<crate::format::UnitMode>,
@@ -178,13 +201,18 @@ pub struct Workspace {
     /// Undo of the last traced cable (the one undo that exists): the action and
     /// whether there is something to undo. Set by the app root; absent in tests.
     pub edit_undo: RwSignal<Option<(Callback<()>, Signal<bool>)>>,
+    /// Drawing and project commands of the "Fichier" menu. Set by the app
+    /// root; absent in tests.
+    pub file_menu: RwSignal<Option<FileMenu>>,
+    /// Zoom factor asked by the viewer bar (cleared by the plan once done).
+    pub zoom_request: RwSignal<Option<f64>>,
     /// Sidebar and details widths in px (drag handles; display only).
     pub sidebar_width: RwSignal<f64>,
     pub context_width: RwSignal<f64>,
     pub search: RwSignal<String>,
     /// Named layouts saved per workspace (display only, saved by `layout_prefs`).
     pub layouts: RwSignal<Vec<crate::layout_prefs::NamedLayout>>,
-    /// Sidebar folded to its 52 px icon rail.
+    /// Sidebar hidden.
     pub sidebar_collapsed: RwSignal<bool>,
     /// Inspector shown (toolbar button, "Affichage" menu).
     pub context_open: RwSignal<bool>,
@@ -236,12 +264,21 @@ impl Workspace {
             cursor: RwSignal::new(None),
             zoom: RwSignal::new(1.0),
             hidden_layers: RwSignal::new(Vec::new()),
+            departments: RwSignal::new(Vec::new()),
+            route_depts: RwSignal::new(Default::default()),
+            dept_totals: RwSignal::new(Vec::new()),
+            active_department: RwSignal::new(None),
+            view: RwSignal::new(None),
+            view_key: RwSignal::new(String::new()),
+            view_state: RwSignal::new(String::new()),
             units: RwSignal::new(crate::format::UnitMode::default()),
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
             drawer: RwSignal::new(true),
             dock_height: RwSignal::new(236.0),
             bottom_tab: RwSignal::new(crate::schedule_tabs::BottomTab::default()),
             edit_undo: RwSignal::new(None),
+            file_menu: RwSignal::new(None),
+            zoom_request: RwSignal::new(None),
             sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
             context_width: RwSignal::new(crate::pane_resize::CONTEXT_DEFAULT),
             search: RwSignal::new(String::new()),

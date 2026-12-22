@@ -447,6 +447,7 @@ fn old_projects_migrate_without_touching_existing_data() {
         "DROP TABLE gear_project; DROP TABLE workspace_drawings;
          ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
          ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
+         DROP TABLE cable_departments; ALTER TABLE traced_routes DROP COLUMN department;
          DELETE FROM schema_migrations WHERE version >= 18;",
     )
     .unwrap();

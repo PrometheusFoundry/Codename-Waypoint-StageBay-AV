@@ -71,10 +71,11 @@ fn cable_sheet(
     ws.set_name(t(l, "Liste de câbles")).map_err(xe)?;
     let widths = [
         14.0, 14.0, 14.0, 18.0, 14.0, 22.0, 22.0, 20.0, 18.0, 18.0, 16.0, 18.0, 12.0, 20.0, 50.0,
-        14.0, 30.0, 18.0, 16.0, 60.0, 28.0,
+        14.0, 30.0, 18.0, 16.0, 60.0, 28.0, 18.0,
     ];
     let drawings = crate::names_drawings(rows);
-    let names = headers(fmt, l, drawings);
+    let departments = crate::names_departments(rows);
+    let names = headers(fmt, l, drawings, departments);
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     header_row(ws, &names, &widths, bold)?;
     for (i, r) in rows.iter().enumerate() {
@@ -101,6 +102,9 @@ fn cable_sheet(
         write_text(ws, row, 19, &r.validation_issues)?;
         if drawings {
             write_text(ws, row, 20, &r.drawing)?;
+        }
+        if departments {
+            write_text(ws, row, if drawings { 21 } else { 20 }, &r.department)?;
         }
     }
     // The autofilter must span the data rows.

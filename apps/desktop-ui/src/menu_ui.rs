@@ -1,15 +1,13 @@
-//! Application menu bar (master UI prompt, section 4) and the integration
-//! status chips of the header (section 5). Every menu item runs something that
-//! already exists: it opens a page, folds the sidebar, opens the command
-//! palette, sets the text size or resets the pane widths. Nothing is
-//! simulated: the integration chips say "not configured" because no Dante,
-//! QLab, Resolume or console link exists yet.
+//! Application menu bar (master UI prompt, section 4). Every menu item runs
+//! something that already exists: it opens a drawing or a page, folds a panel,
+//! opens the command palette, sets the text size or resets the pane widths.
 
 use crate::i18n::tr;
+use crate::keymap::Action;
 use crate::menu_nav::{self, Key, Pos};
 use crate::pane_resize::{CONTEXT_DEFAULT, SIDEBAR_DEFAULT};
 use crate::typography::{self, TextSize};
-use crate::workspace_state::{Section, Space, Workspace};
+use crate::workspace_state::{FileMenu, Section, Space, Workspace};
 use leptos::prelude::*;
 
 /// One menu entry: label, then what it does.
@@ -18,6 +16,25 @@ struct Item {
     run: Callback<()>,
     /// True when the item cannot run now (shown disabled).
     off: Signal<bool>,
+    /// Action whose current keys are shown at the right of the item.
+    keys: Option<Action>,
+    /// Starts a new group (hairline above).
+    group: bool,
+}
+
+impl Item {
+    fn keys(mut self, a: Action) -> Item {
+        self.keys = Some(a);
+        self
+    }
+    fn group(mut self) -> Item {
+        self.group = true;
+        self
+    }
+    fn off_when(mut self, off: Signal<bool>) -> Item {
+        self.off = off;
+        self
+    }
 }
 
 fn item(label: &'static str, f: impl Fn() + Send + Sync + 'static) -> Item {
@@ -25,11 +42,28 @@ fn item(label: &'static str, f: impl Fn() + Send + Sync + 'static) -> Item {
         label,
         run: Callback::new(move |()| f()),
         off: Signal::stored(false),
+        keys: None,
+        group: false,
     }
 }
 
 fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<Item>)> {
     let go = move |s: Section| move || section.set(s);
+    let files = ws.file_menu;
+    let close = move |label: &'static str, which: fn(&FileMenu) -> (Callback<()>, Signal<bool>)| {
+        item(label, move || {
+            if let Some((run, can)) = files.with_untracked(|m| m.as_ref().map(which))
+                && can.get_untracked()
+            {
+                run.run(());
+            }
+        })
+        .off_when(Signal::derive(move || {
+            files
+                .get()
+                .is_none_or(|m| m.busy.get() || !which(&m).1.get())
+        }))
+    };
     let workspaces = Space::ALL
         .into_iter()
         .map(|sp| {
@@ -43,31 +77,47 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
             tr("Fichier"),
             vec![
                 item(tr("Projets"), go(Section::Projects)),
-                item(tr("Exporter"), go(Section::Reports)),
+                item(tr("Ouvrir un DWG ou DXF"), move || {
+                    if let Some(m) = files.get_untracked() {
+                        m.open_drawing.run(());
+                    }
+                })
+                .off_when(Signal::derive(move || {
+                    files.get().is_none_or(|m| m.busy.get())
+                }))
+                .group(),
+                item(tr("Remplacer le plan ouvert"), move || {
+                    if let Some(cb) = files
+                        .get_untracked()
+                        .and_then(|m| m.replace_drawing.get_untracked())
+                    {
+                        cb.run(());
+                    }
+                })
+                .off_when(Signal::derive(move || {
+                    files
+                        .get()
+                        .is_none_or(|m| m.busy.get() || m.replace_drawing.get().is_none())
+                })),
+                close(tr("Fermer le plan"), |m| m.close_drawing),
+                item(tr("Exporter"), go(Section::Reports)).group(),
                 item(tr("R\u{e9}glages"), go(Section::Settings)),
+                close(tr("Fermer le projet"), |m| m.close_project).group(),
             ],
         ),
         (
             tr("\u{c9}dition"),
             vec![
-                Item {
-                    label: tr("Retirer le dernier c\u{e2}ble trac\u{e9}"),
-                    run: Callback::new(move |()| {
-                        if let Some((undo, can)) = ws.edit_undo.get_untracked()
-                            && can.get_untracked()
-                        {
-                            undo.run(());
-                        }
-                    }),
-                    off: Signal::derive(move || {
-                        ws.edit_undo.get().is_none_or(|(_, can)| !can.get())
-                    }),
-                },
-                Item {
-                    label: tr("R\u{e9}tablir (\u{e0} venir)"),
-                    run: Callback::new(|()| {}),
-                    off: Signal::stored(true),
-                },
+                item(tr("Retirer le dernier c\u{e2}ble trac\u{e9}"), move || {
+                    if let Some((undo, can)) = ws.edit_undo.get_untracked()
+                        && can.get_untracked()
+                    {
+                        undo.run(());
+                    }
+                })
+                .off_when(Signal::derive(move || {
+                    ws.edit_undo.get().is_none_or(|(_, can)| !can.get())
+                })),
             ],
         ),
         (
@@ -75,7 +125,8 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
             vec![
                 item(tr("Replier le menu lat\u{e9}ral"), move || {
                     ws.sidebar_collapsed.update(|c| *c = !*c)
-                }),
+                })
+                .keys(Action::ToggleSidebar),
                 item(tr("Afficher ou masquer les pistes"), move || {
                     ws.drawer.update(|o| *o = !*o)
                 }),
@@ -84,8 +135,10 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
                 }),
                 item(tr("Palette de commandes"), move || {
                     ws.palette_open.set(true)
-                }),
-                item(tr("Texte compact"), || typography::set(TextSize::Compact)),
+                })
+                .keys(Action::Palette)
+                .group(),
+                item(tr("Texte compact"), || typography::set(TextSize::Compact)).group(),
                 item(tr("Texte standard"), || typography::set(TextSize::Standard)),
                 item(tr("Texte grand"), || typography::set(TextSize::Large)),
                 item(tr("R\u{e9}initialiser les panneaux"), move || {
@@ -94,7 +147,8 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
                     ws.sidebar_collapsed.set(false);
                     ws.context_open.set(true);
                     ws.drawer.set(true);
-                }),
+                })
+                .group(),
             ],
         ),
         (tr("Espace de travail"), workspaces),
@@ -246,15 +300,18 @@ pub fn MenuBar(ws: Workspace, section: RwSignal<Section>) -> impl IntoView {
             let rows = items
                 .into_iter()
                 .map(|it| {
-                    let (run, off) = (it.run, it.off);
+                    let (run, off, keys) = (it.run, it.off, it.keys);
                     view! {
-                        <button type="button" role="menuitem" class="menu-item" data-testid="menu-item"
+                        <button type="button" role="menuitem" class="menu-item" class:sep=it.group data-testid="menu-item"
                             disabled=move || off.get()
                             on:click=move |ev| {
                                 focus_title(&event_target::<leptos::web_sys::Element>(&ev), i);
                                 open.set(None);
                                 run.run(());
-                            }>{it.label}</button>
+                            }>
+                            <span>{it.label}</span>
+                            {keys.map(|a| view! { <kbd class="menu-key">{move || ws.keymap.with(|km| km.labels(a))}</kbd> })}
+                        </button>
                     }
                 })
                 .collect_view();
@@ -278,23 +335,6 @@ pub fn MenuBar(ws: Workspace, section: RwSignal<Section>) -> impl IntoView {
             {buttons}
             <LayoutsMenu ws=ws section=section open=open index=layouts_index />
         </nav>
-    }
-}
-
-/// Integration status chips of the header. None is connected today.
-#[component]
-pub fn IntegrationChips() -> impl IntoView {
-    let chip = |name: &'static str| {
-        view! {
-            <span class="chip concept" data-testid="integration-chip" title=tr("Int\u{e9}gration \u{e0} venir : aucun lien n'existe encore")>
-                {name}" \u{b7} "{tr("non configur\u{e9}")}
-            </span>
-        }
-    };
-    view! {
-        <span class="integrations" data-testid="integrations">
-            {chip("Dante")}{chip("QLab")}{chip("Resolume")}{chip(tr("Console audio"))}
-        </span>
     }
 }
 

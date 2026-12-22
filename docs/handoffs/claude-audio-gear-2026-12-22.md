@@ -8,7 +8,7 @@
 1. `crates/audio` (pure): X32/M32 fader law, OSC codec, strip bank, replies applied to strips. 13 tests.
 2. Audio page (`audio_ui.rs`): faders, pan, mute, names, family tabs, inspector. Edits strips locally only.
 3. `crates/gear` (pure): items with modules and ports, patches (direction, same signal, one source per input), bulk patch module to module, patch list and CSV (formulas neutralised). 9 tests.
-4. Gear page under System Design, saved with the project: migration 26 (`gear_project`, one JSON document), `Workspace::set_gear`, Tauri command `ws_set_gear`.
+4. Gear page under System Design, saved with the project: migration 27 (`gear_project`, one JSON document), `Workspace::set_gear`, Tauri command `ws_set_gear`.
 
 ## Checks and outcomes
 | Check | Outcome |
@@ -24,5 +24,5 @@ Found by the browser run and fixed: the Gear page lost its selected device on ev
 ## Known issues and next step
 - Audio strips are not saved and there is no IP link: next is a UDP session in the Tauri layer (switch OFF at start, like OSC output) that sends `Bank::read_all`, keeps `/xremote` alive and feeds replies to `Bank::apply`.
 - Gear has no catalog, no CSV file export (the CSV is on screen), no GearConnect-style drawing canvas, no per-cable link to the takeoff beyond a typed cable id.
-- Migration number 26: check main before merging.
+- Migration number 27: check main before merging.
 - A draft LED panel picker (catalog panels and custom panels for walls) is at `/mnt/project-files/led-panel-picker-draft.patch` for the LED thread.

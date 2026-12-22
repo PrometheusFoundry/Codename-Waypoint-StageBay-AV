@@ -188,6 +188,10 @@ pub struct RouteSummary {
     /// several (ADR-0011).
     #[serde(default)]
     pub drawing: Option<RouteDrawingDto>,
+    /// The department whose cable path this is (`electrical`, `audio`,
+    /// `video`, `lighting` or one the project added); `None` = unassigned.
+    #[serde(default)]
+    pub department: Option<String>,
 }
 
 /// The drawing of a cable, to show beside it.
@@ -737,6 +741,18 @@ pub struct UnrestoredRouteDto {
     pub unmeasured: bool,
 }
 
+/// A cable path department (ADR-0012): its colour on the plan and whether
+/// its cable paths are shown. Display only; lengths never depend on it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CableDepartmentDto {
+    pub key: String,
+    pub name_fr: String,
+    pub name_en: String,
+    /// `#rrggbb`.
+    pub color: String,
+    pub visible: bool,
+}
+
 /// One drawing of the project, in tab order (ADR-0011).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DrawingDto {
@@ -763,6 +779,9 @@ pub struct WorkspaceStateDto {
     #[serde(default)]
     pub drawings: Vec<DrawingDto>,
     pub plan: Option<PlanStateDto>,
+    /// The project's cable path departments, in list order (ADR-0012).
+    #[serde(default)]
+    pub departments: Vec<CableDepartmentDto>,
     pub inventory: Option<InventoryStatusDto>,
     pub inventory_source_id: Option<String>,
     pub slack: Vec<SlackPolicyDto>,

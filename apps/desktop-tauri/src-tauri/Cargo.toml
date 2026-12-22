@@ -15,6 +15,8 @@ tauri-build = { version = "=2.7.3", features = [] }
 [dependencies]
 cablepath-app-core = { path = "../../../crates/app-core" }
 cablepath-app-dto = { path = "../../../crates/app-dto" }
+cablepath-view = { path = "../../../crates/view", features = ["build"] }
+cablepath-showplayer = { path = "../../../crates/showplayer" }
 tauri = { version = "=2.12.4", features = [] }
 # Second launch focuses the running window instead of crashing on the
 # shared WebView2 profile. Official Tauri plugin, Apache-2.0 OR MIT, offline.
@@ -22,3 +24,27 @@ tauri-plugin-single-instance = "=2.5.5"
 # Native open and save windows, called from Rust only: the page gets no dialog
 # or fs permission. Official Tauri plugin, Apache-2.0 OR MIT, offline.
 tauri-plugin-dialog = "=2.8.4"
+# One key that works while another program has the keyboard: the emergency
+# blackout. Rust only. Official Tauri plugin, Apache-2.0 OR MIT, offline.
+tauri-plugin-global-shortcut = "=2.4.1"
+
+[target.'cfg(windows)'.dependencies]
+# Where a dropped file is on disk, and which page crashed. MIT, already in the
+# tree through Tauri.
+webview2-com = "0.39.1"
+windows-core = "0.62.2"
+# Keep the screens awake, black covers, output preview, end a hung page.
+# Microsoft, MIT OR Apache-2.0, already in the tree through Tauri.
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Linux is only a test bench: lets OSC and timers open an output window, which
+# WebView2 allows by default. MIT, already in the tree through Tauri.
+webkit2gtk = "2.0.2"

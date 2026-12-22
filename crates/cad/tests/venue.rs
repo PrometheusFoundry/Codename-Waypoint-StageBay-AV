@@ -356,6 +356,7 @@ fn annotate_dxf_adds_routes_on_their_own_layer_and_keeps_the_drawing() {
     let notes = [Annotation {
         polyline: vec![Pt { x: 0.0, y: 0.0 }, Pt { x: 4000.0, y: 0.0 }],
         label: "C-001 XLR3 12 ft".into(),
+        department: None,
     }];
     let out = annotate_dxf(VENUE, &notes, 50.0).unwrap();
     let after = parse_dxf(&out, "b-annotated.dxf").unwrap();
@@ -396,6 +397,7 @@ fn annotate_dxf_refuses_a_short_path_and_bad_bytes() {
     let short = [Annotation {
         polyline: vec![Pt { x: 0.0, y: 0.0 }],
         label: "x".into(),
+        department: None,
     }];
     assert_eq!(
         annotate_dxf(VENUE, &short, 1.0),
@@ -456,4 +458,43 @@ fn the_conversion_reports_what_it_read() {
         dwg::dwg_to_dxf(b"AC1032 truncated"),
         Err(CadError::Parse(_))
     ));
+}
+
+#[test]
+fn annotate_dxf_puts_each_department_on_its_own_layer() {
+    let notes = [
+        Annotation {
+            polyline: vec![Pt { x: 0.0, y: 0.0 }, Pt { x: 4000.0, y: 0.0 }],
+            label: "C-001".into(),
+            department: Some(("audio".into(), 1)),
+        },
+        Annotation {
+            polyline: vec![
+                Pt { x: 0.0, y: 100.0 },
+                Pt {
+                    x: 4000.0,
+                    y: 100.0,
+                },
+            ],
+            label: "C-002".into(),
+            department: Some(("video".into(), 5)),
+        },
+        Annotation {
+            polyline: vec![
+                Pt { x: 0.0, y: 200.0 },
+                Pt {
+                    x: 4000.0,
+                    y: 200.0,
+                },
+            ],
+            label: "C-003".into(),
+            department: None,
+        },
+    ];
+    let out = annotate_dxf(VENUE, &notes, 50.0).unwrap();
+    let after = parse_dxf(&out, "d.dxf").unwrap();
+    for layer in ["STAGEBAY-AUDIO", "STAGEBAY-VIDEO", ANNOTATION_LAYER] {
+        assert!(after.layers.iter().any(|l| l == layer), "{layer}");
+        assert_eq!(after.paths.iter().filter(|p| p.layer == layer).count(), 1);
+    }
 }

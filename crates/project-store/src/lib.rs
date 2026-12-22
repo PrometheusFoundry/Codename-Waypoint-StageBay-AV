@@ -883,6 +883,27 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (
         26,
+        "cable path departments: colour and visibility per department, department on each traced route (ADR-0012)",
+        "
+    ALTER TABLE traced_routes ADD COLUMN department TEXT;
+    CREATE TABLE cable_departments (
+        key      TEXT PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 32
+                     AND key NOT GLOB '*[^a-z0-9_]*' AND key GLOB '[a-z]*'),
+        position INTEGER NOT NULL UNIQUE,
+        name_fr  TEXT NOT NULL CHECK (length(trim(name_fr)) > 0),
+        name_en  TEXT NOT NULL CHECK (length(trim(name_en)) > 0),
+        color    TEXT NOT NULL CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+        visible  INTEGER NOT NULL DEFAULT 1 CHECK (visible IN (0, 1))
+    ) STRICT;
+    INSERT INTO cable_departments (key, position, name_fr, name_en, color) VALUES
+        ('electrical', 0, 'Électricité', 'Electrical', '#f2a900'),
+        ('audio',      1, 'Audio',       'Audio',      '#ff5c5c'),
+        ('video',      2, 'Vidéo',       'Video',      '#4da3ff'),
+        ('lighting',   3, 'Éclairage',   'Lighting',   '#b180ff');
+    ",
+    ),
+    (
+        27,
         "equipment, modules and patches: one JSON document (versioned by its own format)",
         "
     CREATE TABLE gear_project (
@@ -998,6 +1019,7 @@ pub struct ProjectStore {
 
 mod archive;
 mod backups;
+mod cable_departments;
 mod changes;
 mod cuelist;
 mod deps;
@@ -1020,6 +1042,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use cable_departments::CableDepartmentRecord;
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};

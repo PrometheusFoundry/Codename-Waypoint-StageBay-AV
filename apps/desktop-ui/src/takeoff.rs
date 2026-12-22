@@ -4,7 +4,7 @@ use crate::components::*;
 use crate::format::{UnitMode, format_length};
 use crate::i18n::tr;
 use crate::icons;
-use crate::workspace_state::TakeoffFilter;
+use crate::workspace_state::{TakeoffFilter, Workspace};
 use cablepath_app_dto::{
     ContributionSourceDto, ExportResultDto, SeverityDto, TakeoffGroupDto, TakeoffSummaryDto,
     ValidationIssueDto,
@@ -58,19 +58,6 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
         </section>
     }
     .into_any()
-}
-
-/// Resolved and unresolved cable counts, one line each.
-#[component]
-pub fn StatusCounts(resolved: u32, unresolved: u32) -> impl IntoView {
-    view! {
-        <section class="pane-section" aria-label=tr("Distribution des statuts")>
-            <ul class="legend">
-                    <li class="legend-item"><span><span class="legend-indicator ok"></span>{tr("R\u{e9}solus")}</span><span class="mono" data-testid="donut-resolved">{resolved}</span></li>
-                    <li class="legend-item"><span><span class="legend-indicator bad"></span>{tr("Non r\u{e9}solus")}</span><span class="mono" data-testid="donut-unresolved">{unresolved}</span></li>
-            </ul>
-        </section>
-    }
 }
 
 /// Smallest and largest-fraction bounds of the takeoff table's height.
@@ -241,15 +228,17 @@ pub enum GroupBy {
     From,
     To,
     Status,
+    Department,
 }
 
 impl GroupBy {
-    pub const ALL: [GroupBy; 5] = [
+    pub const ALL: [GroupBy; 6] = [
         GroupBy::None,
         GroupBy::CableType,
         GroupBy::From,
         GroupBy::To,
         GroupBy::Status,
+        GroupBy::Department,
     ];
 
     /// The core's `TakeoffGroupDto::by` value (`""` for no grouping).
@@ -260,6 +249,7 @@ impl GroupBy {
             GroupBy::From => "from",
             GroupBy::To => "to",
             GroupBy::Status => "status",
+            GroupBy::Department => "department",
         }
     }
 
@@ -277,6 +267,7 @@ impl GroupBy {
             GroupBy::From => tr("De"),
             GroupBy::To => tr("\u{c0}"),
             GroupBy::Status => tr("Statut"),
+            GroupBy::Department => tr("D\u{e9}partement"),
         }
     }
 }
@@ -287,10 +278,13 @@ pub fn group_title(by: GroupBy, key: Option<&str>) -> String {
         (GroupBy::Status, Some("resolved")) => tr("R\u{e9}solus").into(),
         (GroupBy::Status, Some("unresolved")) => tr("Non r\u{e9}solus").into(),
         (GroupBy::Status, Some("untraced")) => tr("Non trac\u{e9}s").into(),
+        (GroupBy::Department, Some(k)) => use_context::<Workspace>()
+            .map_or_else(|| k.to_string(), |ws| crate::department_ui::name_of(ws, k)),
         (_, Some(k)) => k.to_string(),
         (GroupBy::CableType, None) => tr("Sans type").into(),
         (GroupBy::From, None) => tr("Sans origine (De)").into(),
         (GroupBy::To, None) => tr("Sans destination (\u{c0})").into(),
+        (GroupBy::Department, None) => tr("Sans d\u{e9}partement").into(),
         _ => dash(),
     }
 }
@@ -638,6 +632,7 @@ fn takeoff_row(
             }}
             <td class="mono" data-col="from">{from}</td>
             <td class="mono" data-col="to">{to}</td>
+            {department_cell(e.route_id.clone())}
             {show_drawing.then(|| view! { <td class="mono" data-col="drawing" title=drawing.clone()>{drawing.clone()}</td> })}
             <td class=measured_class data-col="measured">{move || measured_len(measured)}</td>
             <td class="mono num" data-col="rules" title=rules_title>
@@ -833,7 +828,7 @@ pub fn TakeoffTable(
                             aria-label=format!("{} : {title}", tr("Replier ou d\u{e9}plier"))
                             on:click=toggle>{move || if is_folded.get() { "\u{25b8}" } else { "\u{25be}" }}</button>
                     </td>
-                    <td colspan=if show_drawing { "5" } else { "4" }>
+                    <td colspan=if show_drawing { "6" } else { "5" }>
                         <strong data-testid="tk-group-title">{title.clone()}</strong>
                         <span class="muted small" data-testid="tk-group-count">{move || {
                             let s = shown();
@@ -929,6 +924,7 @@ pub fn TakeoffTable(
                 {head(tr("Type de c\u{e2}ble"), SortKey::CableType, false)}
                 {head(tr("De"), SortKey::From, false)}
                 {head(tr("\u{c0}"), SortKey::To, false)}
+                <th>{tr("D\u{e9}partement")}</th>
                 {show_drawing.then(|| head(tr("Plan"), SortKey::Drawing, false))}
                 {head(tr("Longueur mesur\u{e9}e"), SortKey::Measured, true)}
                 <th class="num">{tr("R\u{e8}gles")}</th>
@@ -964,7 +960,7 @@ pub fn TakeoffPanel(
     filter: RwSignal<TakeoffFilter>,
     search: RwSignal<String>,
     search_ref: NodeRef<leptos::html::Input>,
-    /// Opens the export card (absent: the button stays disabled).
+    /// Opens the export page (absent: no button).
     #[prop(default = None)]
     on_export: Option<Callback<()>>,
     /// Validation issues of the open project (badge beside each id).
@@ -1071,9 +1067,11 @@ pub fn TakeoffPanel(
                     {filter_button(TakeoffFilter::Resolved, tr("R\u{e9}solus"))}
                     {filter_button(TakeoffFilter::Unresolved, tr("Non r\u{e9}solus"))}
                 </div>
-                <button type="button" class="btn" disabled=on_export.is_none() data-testid="takeoff-export"
-                    title=if on_export.is_some() { tr("Exporter : CSV, Excel ou PDF (section Rapports)") } else { tr("Exports : \u{e0} venir (M3)") }
-                    on:click=move |_| if let Some(cb) = on_export { cb.run(()) }>{tr("Exporter")}{icons::chevron_down()}</button>
+                {on_export.map(|cb| view! {
+                    <button type="button" class="btn" data-testid="takeoff-export"
+                        title=tr("Exporter : CSV, Excel ou PDF (section Rapports)")
+                        on:click=move |_| cb.run(())>{tr("Exporter")}</button>
+                })}
                 <button type="button" class="btn icon-btn" data-testid="takeoff-collapse"
                     aria-expanded=move || if open.get() { "true" } else { "false" }
                     aria-label=move || if open.get() { tr("R\u{e9}duire le panneau takeoff") } else { tr("D\u{e9}velopper le panneau takeoff") }
@@ -1118,28 +1116,6 @@ pub fn TakeoffPanel(
     .into_any()
 }
 
-/// "Options d'export": all disabled until the exports exist (M3).
-#[component]
-pub fn ExportOptions() -> impl IntoView {
-    let option = |label: &'static str| {
-        view! { <label><input type="checkbox" disabled=true />{label}</label> }
-    };
-    view! {
-        <aside class="export-card" aria-label=tr("Options d'export") data-testid="export-options">
-            <div class="ex-inner">
-                <h2>{icons::download()}{tr("Options d'export")}</h2>
-                <div class="ex-list">
-                    {option(tr("Takeoff CSV"))}
-                    {option(tr("Rapport d\u{e9}taill\u{e9} PDF"))}
-                    {option(tr("Annotations du plan PDF"))}
-                </div>
-                <button type="button" class="btn primary" disabled=true title=tr("Exports : \u{e0} venir (M3)")>{tr("Tout exporter")}</button>
-                <span class="chip concept mini">{tr("M3 : exports \u{e0} venir")}</span>
-            </div>
-        </aside>
-    }
-}
-
 /// Takeoff bulk actions of an open project (spec §10). `Copy`.
 #[derive(Clone, Copy)]
 pub struct TakeoffCtl {
@@ -1150,6 +1126,8 @@ pub struct TakeoffCtl {
     pub exported: RwSignal<Option<Result<ExportResultDto, String>>>,
     /// (cable ids, type or `None` to clear): one save, all or nothing.
     pub on_assign: Callback<(Vec<String>, Option<String>)>,
+    /// (cable ids, department key or `None` to clear): one save, all or nothing.
+    pub on_assign_department: Callback<(Vec<String>, Option<String>)>,
     /// (`"csv"`, `"xlsx"` or `"pdf"`, cable ids in list order).
     pub on_export: Callback<(&'static str, Vec<String>)>,
     /// (cable id, notes): inline notes of a traced row.
@@ -1177,6 +1155,7 @@ impl TakeoffCtl {
             error: RwSignal::new(None),
             exported: RwSignal::new(None),
             on_assign: Callback::new(|_: (Vec<String>, Option<String>)| {}),
+            on_assign_department: Callback::new(|_: (Vec<String>, Option<String>)| {}),
             on_export: Callback::new(|_: (&'static str, Vec<String>)| {}),
             on_set_notes: Callback::new(|_: (String, String)| {}),
             sheet_ids: Signal::stored(Vec::new()),
@@ -1241,6 +1220,32 @@ pub fn BulkBar(
     let blocked = move || {
         ctl.busy.get() || count() == 0 || choice.with(String::is_empty) || !untraced().is_empty()
     };
+    // Department of the selection (cable paths only, like the type).
+    let dept_choice = RwSignal::new(String::new());
+    let dept_ws = use_context::<Workspace>();
+    let dept_options = move || {
+        dept_ws.map(|ws| {
+            ws.departments
+                .get()
+                .into_iter()
+                .map(|d| {
+                    let name = crate::department_ui::dept_name(&d);
+                    view! { <option value=d.key.clone()>{name}</option> }
+                })
+                .collect_view()
+        })
+    };
+    let assign_dept = move |_| {
+        let c = dept_choice.get_untracked();
+        let dept = (c != CLEAR_TYPE).then_some(c);
+        ctl.on_assign_department.run((ids(), dept));
+    };
+    let dept_blocked = move || {
+        ctl.busy.get()
+            || count() == 0
+            || dept_choice.with(String::is_empty)
+            || !untraced().is_empty()
+    };
     // "Valider la sélection": show the ticked cables' issues (live).
     let checked = RwSignal::new(false);
     // Bulk De/À: sheet lines only.
@@ -1294,6 +1299,19 @@ pub fn BulkBar(
                 </label>
                 <button type="button" class="btn primary" data-testid="tk-bulk-assign"
                     disabled=blocked on:click=assign>{tr("Attribuer \u{e0} la s\u{e9}lection")}</button>
+                <label class="bulk-field">
+                    <span>{tr("D\u{e9}partement")}</span>
+                    <select data-testid="tk-bulk-department" aria-label=tr("D\u{e9}partement \u{e0} attribuer")
+                        disabled=move || ctl.busy.get()
+                        prop:value=move || dept_choice.get()
+                        on:change=move |ev| dept_choice.set(event_target_value(&ev))>
+                        <option value="">{tr("\u{2014} choisir \u{2014}")}</option>
+                        <option value=CLEAR_TYPE>{tr("Retirer le d\u{e9}partement")}</option>
+                        {dept_options}
+                    </select>
+                </label>
+                <button type="button" class="btn primary" data-testid="tk-bulk-department-assign"
+                    disabled=dept_blocked on:click=assign_dept>{tr("Attribuer \u{e0} la s\u{e9}lection")}</button>
                 <button type="button" class="btn" data-testid="tk-validate"
                     aria-pressed=move || checked.get().to_string()
                     disabled=move || count() == 0
@@ -1396,5 +1414,21 @@ pub fn BulkBar(
             {move || ctl.error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="tk-bulk-error">{e}</p> })}
             {exported}
         </section>
+    }
+}
+
+/// Department of a cable: colour swatch and name (display only).
+fn department_cell(route_id: String) -> impl IntoView {
+    let ws = use_context::<Workspace>();
+    view! {
+        <td class="mono" data-col="department">{move || {
+            let ws = ws?;
+            let key = ws.route_depts.with(|m| m.get(&route_id).cloned())?;
+            let color = crate::department_ui::color_of(ws, &key);
+            Some(view! {
+                <i class="layer-sw" style:background=color></i>
+                {crate::department_ui::name_of(ws, &key)}
+            })
+        }}</td>
     }
 }

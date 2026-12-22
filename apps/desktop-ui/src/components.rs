@@ -8,6 +8,7 @@
 //! the snapshot. Parts that are not built yet are labelled empty panels,
 //! never sample numbers.
 
+use crate::format::{UnitMode, format_length};
 use crate::i18n::tr;
 use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
@@ -154,6 +155,7 @@ pub fn RouteList(
     selected: Signal<Option<String>>,
     on_select: Callback<String>,
     #[prop(optional)] filter: Option<Signal<String>>,
+    units: Signal<UnitMode>,
 ) -> impl IntoView {
     let count = entries.len();
     let items = entries
@@ -166,7 +168,8 @@ pub fn RouteList(
             let (dot, badge) = if let Some(state) = untraced_state(&e) {
                 ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state_label(state)}</span> }.into_any())
             } else if ok {
-                ("dot ok", view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any())
+                let um = e.result.required_length_um;
+                ("dot ok", view! { <span class="mono val">{move || um.map(|v| format_length(v, units.get()))}</span> }.into_any())
             } else {
                 ("dot bad", unresolved_badge().into_any())
             };
@@ -201,6 +204,21 @@ pub fn RouteList(
 }
 
 /// An honest empty state for a part of the design that is not built yet.
+/// A page that needs an open project: what it is for, and the way to one.
+#[component]
+pub fn NeedProject(text: &'static str, testid: &'static str) -> impl IntoView {
+    let section = use_context::<RwSignal<crate::workspace_state::Section>>();
+    view! {
+        <div class="empty">
+            <p data-testid=testid>{text}</p>
+            {section.map(|s| view! {
+                <button type="button" class="btn primary" data-testid="need-project-go"
+                    on:click=move |_| s.set(crate::workspace_state::Section::Projects)>{tr("Ouvrir ou cr\u{e9}er un projet")}</button>
+            })}
+        </div>
+    }
+}
+
 #[component]
 pub fn NotBuilt(title: &'static str, note: &'static str) -> impl IntoView {
     view! {

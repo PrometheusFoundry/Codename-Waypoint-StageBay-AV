@@ -11,9 +11,6 @@ use crate::workspace_state::{Section, Selection, Tool, Workspace};
 use cablepath_app_dto::PlanDto;
 use leptos::prelude::*;
 
-/// Tooltip of the tools that exist only as a design concept.
-pub const CONCEPT_TIP: &str = "Concept \u{b7} non construit";
-
 /// Switch tool. Leaving the Route tool drops the clicks picked so far;
 /// entering it starts a fresh pick list.
 pub fn set_tool(ws: Workspace, picks: RwSignal<Vec<String>>, tool: Tool) {
@@ -82,6 +79,38 @@ pub fn calibration_preview(
     ))
 }
 
+/// Layer rows with a visibility box and the layer's colour: every layer of
+/// the drawing once the viewer has read it, else the traceable layers only.
+fn layer_items(ws: Workspace, fallback: Vec<String>) -> impl Fn() -> leptos::prelude::AnyView {
+    move || {
+        let rows: Vec<(String, Option<String>, u32)> = match ws.view.get() {
+            Some(v) => v
+                .layers
+                .iter()
+                .filter(|l| l.strokes > 0)
+                .map(|l| (l.name.clone(), Some(l.color.clone()), l.strokes))
+                .collect(),
+            None => fallback.iter().map(|l| (l.clone(), None, 0)).collect(),
+        };
+        rows.into_iter()
+            .map(|(l, color, n)| {
+                let (l1, l2, name) = (l.clone(), l.clone(), l.clone());
+                view! {
+                    <li><label>
+                        <input type="checkbox" data-layer=l
+                            prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l1))
+                            on:change=move |_| toggle_layer(ws, &l2) />
+                        {color.map(|c| view! { <i class="layer-sw" style:background=c></i> })}
+                        <span class="mono small">{name}</span>
+                        {(n > 0).then(|| view! { <span class="muted small">{n}</span> })}
+                    </label></li>
+                }
+            })
+            .collect_view()
+            .into_any()
+    }
+}
+
 /// Show or hide a layer on the canvas (display only; tracing is unaffected).
 pub fn toggle_layer(ws: Workspace, layer: &str) {
     ws.hidden_layers.update(|h| {
@@ -114,7 +143,11 @@ pub(crate) fn typing_in_field(ev: &leptos::web_sys::KeyboardEvent) -> bool {
 }
 
 /// Tooltip with the action's current key (`Sélection (V)`), from the keymap.
-fn keyed_title(ws: Workspace, label: &'static str, action: Action) -> impl Fn() -> String {
+pub(crate) fn keyed_title(
+    ws: Workspace,
+    label: &'static str,
+    action: Action,
+) -> impl Fn() -> String {
     move || match ws.keymap.with(|km| km.labels(action)) {
         k if k.is_empty() => label.to_string(),
         k => format!("{label} ({k})"),
@@ -122,7 +155,7 @@ fn keyed_title(ws: Workspace, label: &'static str, action: Action) -> impl Fn() 
 }
 
 /// `aria-keyshortcuts` value for the action's first key.
-fn aria_keys(ws: Workspace, action: Action) -> impl Fn() -> String {
+pub(crate) fn aria_keys(ws: Workspace, action: Action) -> impl Fn() -> String {
     move || {
         ws.keymap
             .with(|km| km.chords(action).first().map(|c| c.to_text()))
@@ -130,7 +163,7 @@ fn aria_keys(ws: Workspace, action: Action) -> impl Fn() -> String {
     }
 }
 
-/// Ribbon button: icon over a short label (40x52 in CSS).
+/// Tool rail button: an icon; the name and the key are in the tooltip.
 #[allow(clippy::too_many_arguments)]
 fn tool_button(
     ws: Workspace,
@@ -147,40 +180,6 @@ fn tool_button(
             title=keyed_title(ws, label, action) aria-keyshortcuts=aria_keys(ws, action)
             aria-pressed=move || (ws.tool.get() == tool).to_string()
             on:click=move |_| set_tool(ws, picks, tool)>
-            {icon}
-            <span class="tl">{short}</span>
-        </button>
-    }
-}
-
-fn action_button(
-    ws: Workspace,
-    label: &'static str,
-    short: &'static str,
-    action: Action,
-    testid: &'static str,
-    icon: AnyView,
-    on_click: impl Fn() + 'static,
-) -> impl IntoView {
-    view! {
-        <button type="button" class="tool" data-testid=testid aria-label=label
-            title=keyed_title(ws, label, action) aria-keyshortcuts=aria_keys(ws, action)
-            on:click=move |_| on_click()>
-            {icon}
-            <span class="tl">{short}</span>
-        </button>
-    }
-}
-
-fn concept_button(
-    label: &'static str,
-    short: &'static str,
-    testid: &'static str,
-    icon: AnyView,
-) -> impl IntoView {
-    view! {
-        <button type="button" class="tool" data-testid=testid aria-label=label disabled
-            title=format!("{label} : {}", tr(CONCEPT_TIP))>
             {icon}
             <span class="tl">{short}</span>
         </button>
@@ -236,12 +235,15 @@ pub fn WorkspaceTools(
         picks.update(|p| ws.pick_cursor.set(crate::pick_edit::insert(p, cursor, id)));
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let _ = section;
+    let _ = (section, extents, vb);
+    #[cfg(target_arch = "wasm32")]
     let fit = canvas::fit_view_box(extents);
+    #[cfg(target_arch = "wasm32")]
     let zoom_by = move |f: f64| {
         let cur = vb.get_untracked().unwrap_or(fit);
         vb.set(Some(canvas::zoom_about(fit, cur, canvas::centre(cur), f)));
     };
+    #[cfg(target_arch = "wasm32")]
     let reset_view = move || vb.set(None);
     // "Ajuster au dessin" from the command palette.
     #[cfg(target_arch = "wasm32")]
@@ -251,24 +253,18 @@ pub fn WorkspaceTools(
             ws.fit_request.set(false);
         }
     });
+    // Zoom buttons of the viewer bar.
+    #[cfg(target_arch = "wasm32")]
+    Effect::new(move |_| {
+        if let Some(f) = ws.zoom_request.get() {
+            zoom_by(f);
+            ws.zoom_request.set(None);
+        }
+    });
     let routing = move || ws.tool.get() == Tool::Route;
     let count = move || picks.with(Vec::len);
     let layers_open = RwSignal::new(false);
-    let layer_rows = layers
-        .into_iter()
-        .map(|l| {
-            let l2 = l.clone();
-            let name = l.clone();
-            view! {
-                <li><label>
-                    <input type="checkbox" data-layer=l.clone()
-                        prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l))
-                        on:change=move |_| toggle_layer(ws, &l2) />
-                    <span class="mono">{name}</span>
-                </label></li>
-            }
-        })
-        .collect_view();
+    let layer_rows = layer_items(ws, layers);
     let finish = move || {
         if count() >= 2 {
             on_finish.run(());
@@ -396,7 +392,14 @@ pub fn WorkspaceTools(
         <div class="tools" role="group" aria-label=tr("Outils")>
             {tool_button(ws, picks, Tool::Select, tr("S\u{e9}lection"), tr("S\u{e9}lection"), Action::Select, "tool-select", icons::select().into_any())}
             {tool_button(ws, picks, Tool::Pan, tr("Panoramique"), tr("Pan"), Action::Pan, "tool-pan", icons::pan().into_any())}
-            {concept_button(tr("Mesure"), tr("Mesure"), "tool-measure", icons::ruler().into_any())}
+            <button type="button" class="tool" data-testid="start-trace" aria-label=tr("Tracer un parcours")
+                title=keyed_title(ws, tr("Tracer un parcours"), Action::Command(CommandId::NewRoute))
+                aria-keyshortcuts=aria_keys(ws, Action::Command(CommandId::NewRoute))
+                aria-pressed=move || routing().to_string()
+                on:click=move |_| set_tool(ws, picks, Tool::Route)>
+                {icons::route()}
+                <span class="tl">{tr("Parcours")}</span>
+            </button>
             {match calibrate {
                 Some(_) => tool_button(ws, picks, Tool::Calibrate, tr("\u{c9}talonner le dessin"), tr("\u{c9}talonner"), Action::Command(CommandId::Calibrate), "tool-calibrate", icons::ruler().into_any()).into_any(),
                 None => view! {
@@ -407,20 +410,6 @@ pub fn WorkspaceTools(
                     </button>
                 }.into_any(),
             }}
-            <button type="button" class="tool" data-testid="start-trace" aria-label=tr("Tracer un parcours")
-                title=keyed_title(ws, tr("Tracer un parcours"), Action::Command(CommandId::NewRoute))
-                aria-keyshortcuts=aria_keys(ws, Action::Command(CommandId::NewRoute))
-                aria-pressed=move || routing().to_string()
-                on:click=move |_| set_tool(ws, picks, Tool::Route)>
-                {icons::route()}
-                <span class="tl">{tr("Parcours")}</span>
-            </button>
-            {concept_button(tr("C\u{e2}ble (type de c\u{e2}ble, M1.4)"), tr("C\u{e2}ble"), "tool-cable", icons::cable().into_any())}
-            {concept_button(tr("Annotation"), tr("Annoter"), "tool-annotate", icons::annotate().into_any())}
-            <span class="tool-sep" aria-hidden="true"></span>
-            {action_button(ws, tr("Zoom +"), tr("Zoom +"), Action::ZoomIn, "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
-            {action_button(ws, tr("Zoom \u{2212}"), tr("Zoom \u{2212}"), Action::ZoomOut, "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}
-            {action_button(ws, tr("Ajuster au dessin"), tr("Ajuster"), Action::Command(CommandId::FitDrawing), "zoom-fit", icons::fit().into_any(), reset_view)}
             <span class="tool-sep" aria-hidden="true"></span>
             <div class="pop-wrap">
                 <button type="button" class="tool" data-testid="layers-toggle" aria-label=tr("Calques")
@@ -434,15 +423,24 @@ pub fn WorkspaceTools(
                 <div class="popover" data-testid="layers-popover" role="group" aria-label=tr("Visibilit\u{e9} des calques")
                     class:hidden=move || !layers_open.get()>
                     <p class="eyebrow">{tr("Calques affich\u{e9}s")}</p>
-                    <ul>{layer_rows}</ul>
+                    <p class="row">
+                        <button type="button" class="link small" data-testid="layers-show-all"
+                            on:click=move |_| ws.hidden_layers.set(Vec::new())>{tr("Tout afficher")}</button>
+                        <button type="button" class="link small" data-testid="layers-hide-all"
+                            on:click=move |_| ws.hidden_layers.set(ws.view.with(|v| v.as_ref().map(|v| v.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default()))>{tr("Tout masquer")}</button>
+                    </p>
+                    <ul class="layer-scroll">{layer_rows}</ul>
                 </div>
             </div>
-            {move || (ws.tool.get() == Tool::Calibrate).then(|| calibrate.map(|ctl| view! {
-                <span class="tool-sep" aria-hidden="true"></span>
+        </div>
+        // Controls of the tool in use take the viewer's bar while it runs.
+        {move || (ws.tool.get() == Tool::Calibrate).then(|| calibrate.map(|ctl| view! {
+            <div class="tool-context" role="group" aria-label=tr("\u{c9}talonner le dessin")>
                 <CalibrateBar ws=ws picks=picks ctl=ctl />
-            }))}
-            {move || routing().then(|| view! {
-                <span class="tool-sep" aria-hidden="true"></span>
+            </div>
+        }))}
+        {move || routing().then(|| view! {
+            <div class="tool-context" role="group" aria-label=tr("Tracer un parcours")>
                 <button type="button" class="tool" aria-label=tr("Retirer le point") data-testid="remove-pick"
                     title=tr("Retirer le point avant le curseur, le dernier par d\u{e9}faut (Retour arri\u{e8}re)") disabled=move || count() == 0
                     on:click=move |_| remove_before_cursor(ws, picks)>{icons::undo()}<span class="tl">{tr("Retirer")}</span></button>
@@ -487,8 +485,8 @@ pub fn WorkspaceTools(
                     title=tr("Le trac\u{e9} suit le r\u{e9}seau de chemins de c\u{e2}bles au plus court ; deux points non reli\u{e9}s sont joints en ligne directe. Un clic hors d'un point d'accroche pose un point libre (Maj : horizontal ou vertical). L'aper\u{e7}u en pointill\u{e9} relie seulement les clics. Points du trac\u{e9} : glisser pour d\u{e9}placer, clic pour ins\u{e9}rer apr\u{e8}s, Alt+clic pour supprimer.")>
                     {status}
                 </span>
-            })}
-        </div>
+            </div>
+        })}
     }
 }
 
@@ -549,7 +547,6 @@ pub fn ObjectPanel(
                 <dt>{tr("Poign\u{e9}e CAO")}</dt>
                 <dd class="mono">{cad_handle(&snap_id)}</dd>
             </dl>
-            <p class="muted small">{tr("Attributs : TAG uniquement pour l'instant (M2.5)")}</p>
             {is_equipment.then(|| view! {
                 <button type="button" class="btn primary" data-testid="trace-from-object"
                     on:click=move |_| {
@@ -578,21 +575,7 @@ pub fn DrawingInfo(
     #[prop(default = None)]
     project: Option<crate::project_ui::ProjectCtl>,
 ) -> impl IntoView {
-    let layers = plan
-        .layers
-        .iter()
-        .map(|l| {
-            let l1 = l.clone();
-            let l2 = l.clone();
-            view! {
-                <li><label>
-                    <input type="checkbox" prop:checked=move || ws.hidden_layers.with(|h| !h.contains(&l1))
-                        on:change=move |_| toggle_layer(ws, &l2) />
-                    <span class="mono small">{l.clone()}</span>
-                </label></li>
-            }
-        })
-        .collect_view();
+    let layers = layer_items(ws, plan.layers.clone());
     let blocks = plan
         .equipment
         .iter()
@@ -634,6 +617,7 @@ pub fn DrawingInfo(
                 </p>
             })}
         </section>
+        {project.map(|ctl| view! { <crate::department_ui::DepartmentsPanel ws=ws ctl=ctl /> })}
         <section class="pane-section" data-testid="plan-layers">
             <h2 class="pane-title">{tr("Calques CAO (DXF)")}" "<span class="muted">{plan.layers.len()}</span></h2>
             <ul class="inv-list layer-list">{layers}</ul>

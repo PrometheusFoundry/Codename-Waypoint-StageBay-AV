@@ -167,7 +167,7 @@ fn the_typography_card_offers_three_sizes_and_follows_the_choice() {
         assert!(html.contains(&format!("data-testid=\"{code}\"")), "{html}");
     }
     assert!(
-        html.contains("12 px") && html.contains("13 px") && html.contains("11 px"),
+        html.contains("13 px") && html.contains("14 px") && html.contains("12 px"),
         "{html}"
     );
     assert_eq!(typography::current(), TextSize::Standard);

@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 cablepath-domain = { path = "../domain" }
 cablepath-cad = { path = "../cad" }
+# Whole-drawing display list for the plan viewer (display only).
+cablepath-view = { path = "../view", features = ["build"] }
 cablepath-app-dto = { path = "../app-dto" }
 cablepath-inventory = { path = "../inventory" }
 cablepath-project-store = { path = "../project-store" }

@@ -856,6 +856,16 @@ pub struct Annotation {
     pub polyline: Vec<Pt>,
     /// Text placed at the middle of the path (id, type, length...).
     pub label: String,
+    /// A department's own layer (`STAGEBAY-<KEY>`) and its AutoCAD colour
+    /// index; `None` draws on [`ANNOTATION_LAYER`].
+    pub department: Option<(String, i16)>,
+}
+
+fn annotation_layer(a: &Annotation) -> String {
+    match &a.department {
+        Some((key, _)) => format!("STAGEBAY-{}", key.to_ascii_uppercase()),
+        None => ANNOTATION_LAYER.to_string(),
+    }
 }
 
 /// Write a copy of `source` (DXF bytes) with each annotation added on the
@@ -874,15 +884,22 @@ pub fn annotate_dxf(
 
     let mut drawing =
         Drawing::load(&mut &source[..]).map_err(|e| CadError::Parse(e.to_string()))?;
-    if !drawing.layers().any(|l| l.name == ANNOTATION_LAYER) {
-        drawing.add_layer(dxf::tables::Layer {
-            name: ANNOTATION_LAYER.to_string(),
-            ..Default::default()
-        });
-    }
     for a in annotations {
         if a.polyline.len() < 2 {
             return Err(CadError::TooFewPoints);
+        }
+        let layer = annotation_layer(a);
+        if !drawing.layers().any(|l| l.name == layer) {
+            let mut l = dxf::tables::Layer {
+                name: layer.clone(),
+                ..Default::default()
+            };
+            if let Some((_, aci)) = &a.department
+                && (1..=255).contains(aci)
+            {
+                l.color = dxf::Color::from_index(*aci as u8);
+            }
+            drawing.add_layer(l);
         }
         let poly = LwPolyline {
             vertices: a
@@ -897,7 +914,7 @@ pub fn annotate_dxf(
             ..Default::default()
         };
         let mut e = Entity::new(EntityType::LwPolyline(poly));
-        e.common.layer = ANNOTATION_LAYER.to_string();
+        e.common.layer = layer.clone();
         drawing.add_entity(e);
 
         let mid = midpoint(&a.polyline);
@@ -908,7 +925,7 @@ pub fn annotate_dxf(
             ..Default::default()
         };
         let mut e = Entity::new(EntityType::Text(text));
-        e.common.layer = ANNOTATION_LAYER.to_string();
+        e.common.layer = layer;
         drawing.add_entity(e);
     }
     let mut out = Vec::new();

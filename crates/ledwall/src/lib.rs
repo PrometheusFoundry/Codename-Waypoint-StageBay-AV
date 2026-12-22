@@ -16,6 +16,8 @@ pub mod catalog;
 pub mod comp;
 pub mod csv;
 pub mod equipment;
+#[cfg(feature = "import")]
+pub mod examples;
 pub mod geometry;
 #[cfg(feature = "import")]
 pub mod import;
@@ -323,6 +325,37 @@ pub struct CompPlacement {
 }
 
 impl Wall {
+    /// Largest wall the planner accepts, in panels per side.
+    pub const MAX_SIDE: u32 = 512;
+
+    /// Change the size. Sides are kept within 1..=[`Wall::MAX_SIDE`]. Everything that names a panel
+    /// outside the new size is dropped: disabled panels and zone panels are pruned, and hand-drawn
+    /// runs are cleared (back to the pattern) because a run cut in half would be wrong silently.
+    /// Returns true when hand-drawn runs were cleared, so the caller can say so.
+    pub fn resize(&mut self, cols: u32, rows: u32) -> bool {
+        let (cols, rows) = (cols.clamp(1, Self::MAX_SIDE), rows.clamp(1, Self::MAX_SIDE));
+        if (cols, rows) == (self.cols, self.rows) {
+            return false;
+        }
+        self.cols = cols;
+        self.rows = rows;
+        let inside = |c: &Cell| c.c < cols && c.r < rows;
+        self.disabled.retain(inside);
+        for z in &mut self.zones {
+            z.cells.retain(inside);
+        }
+        let mut cleared = false;
+        for w in [&mut self.data, &mut self.power] {
+            if w.custom || !w.runs.is_empty() {
+                cleared |= w.custom;
+                w.custom = false;
+                w.runs.clear();
+                w.fer_overrides.clear();
+            }
+        }
+        cleared
+    }
+
     pub fn new(name: &str, panel_type: usize, cols: u32, rows: u32) -> Wall {
         Wall {
             name: name.to_string(),
