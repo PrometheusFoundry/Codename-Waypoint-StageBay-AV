@@ -7,7 +7,8 @@ use crate::i18n::tr;
 use leptos::prelude::*;
 use std::cell::Cell;
 
-/// Text size choice. Menus stay at 12 px in Standard (spec: compact 12 px).
+/// Text size choice. Menus are 13 px in Standard and 12 px in Compact: Source Sans
+/// draws small for its size.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TextSize {
     Compact,
@@ -53,7 +54,7 @@ impl TextSize {
 }
 
 /// The size roles shown on the Réglages card: (role, px at Standard).
-pub const ROLES: [(u8, u8); 4] = [(0, 12), (1, 13), (2, 12), (3, 11)];
+pub const ROLES: [(u8, u8); 4] = [(0, 13), (1, 14), (2, 13), (3, 12)];
 
 fn role_label(role: u8) -> &'static str {
     match role {

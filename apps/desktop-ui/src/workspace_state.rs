@@ -154,6 +154,18 @@ impl TakeoffFilter {
     }
 }
 
+/// What the "Fichier" menu can do with drawings and the open project. Each
+/// close command comes with whether there is something to close. `Copy`.
+#[derive(Clone, Copy)]
+pub struct FileMenu {
+    pub open_drawing: Callback<()>,
+    /// Put a new version in place of the open drawing (`None`: nothing open).
+    pub replace_drawing: Signal<Option<Callback<()>>>,
+    pub close_drawing: (Callback<()>, Signal<bool>),
+    pub close_project: (Callback<()>, Signal<bool>),
+    pub busy: Signal<bool>,
+}
+
 /// Signals shared across the workspace. `Copy`, so it is passed by value.
 #[derive(Clone, Copy)]
 pub struct Workspace {
@@ -176,13 +188,18 @@ pub struct Workspace {
     /// Undo of the last traced cable (the one undo that exists): the action and
     /// whether there is something to undo. Set by the app root; absent in tests.
     pub edit_undo: RwSignal<Option<(Callback<()>, Signal<bool>)>>,
+    /// Drawing and project commands of the "Fichier" menu. Set by the app
+    /// root; absent in tests.
+    pub file_menu: RwSignal<Option<FileMenu>>,
+    /// Zoom factor asked by the viewer bar (cleared by the plan once done).
+    pub zoom_request: RwSignal<Option<f64>>,
     /// Sidebar and details widths in px (drag handles; display only).
     pub sidebar_width: RwSignal<f64>,
     pub context_width: RwSignal<f64>,
     pub search: RwSignal<String>,
     /// Named layouts saved per workspace (display only, saved by `layout_prefs`).
     pub layouts: RwSignal<Vec<crate::layout_prefs::NamedLayout>>,
-    /// Sidebar folded to its 52 px icon rail.
+    /// Sidebar hidden.
     pub sidebar_collapsed: RwSignal<bool>,
     /// Inspector shown (toolbar button, "Affichage" menu).
     pub context_open: RwSignal<bool>,
@@ -240,6 +257,8 @@ impl Workspace {
             dock_height: RwSignal::new(236.0),
             bottom_tab: RwSignal::new(crate::schedule_tabs::BottomTab::default()),
             edit_undo: RwSignal::new(None),
+            file_menu: RwSignal::new(None),
+            zoom_request: RwSignal::new(None),
             sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
             context_width: RwSignal::new(crate::pane_resize::CONTEXT_DEFAULT),
             search: RwSignal::new(String::new()),
