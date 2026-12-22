@@ -17,6 +17,7 @@ StageBay hosts **Flashback's own operator screen and playback engine, unchanged*
 - `Host::handle(request) -> reply` is plain Rust with no Tauri in it. The shell serves it at a private address (`http://flashback.localhost/` on Windows). It is not a network port: nothing outside StageBay can reach it.
 - `host/bridge.js` offers the `window.sp` object that Electron's `preload.js` offered. Calls are requests; events are one waiting request per page; media is read in parts, up to 4 MB each.
 - The operator page (`http://flashback.localhost/`) and the playback page (`http://flashback-engine.localhost/`) have different addresses, so WebView2 is expected to give each its own process, as Flashback's split mode did. `flashback-slot.js` joins them. A hung or crashed operator screen leaves the running cue alone.
+- VST3 plug-ins run in Flashback's own helper program (`vst.rs`), as before. Their sound goes over the same private address, not over a network port. Limit: it passes through StageBay's window thread, so a StageBay that stands still longer than the VST buffer (2048 samples, about 43 ms) makes a gap in those cues only.
 - `Platform` is the list of things only the shell can do: windows, displays, dialogs, staying awake.
 - `flashback-slot.js` keeps one player frame alive for the whole session. Leaving the Media Server page, opening a project or changing language does not stop a cue.
 - Nothing starts (no OSC port, no MIDI) until the Media Server page is first opened.

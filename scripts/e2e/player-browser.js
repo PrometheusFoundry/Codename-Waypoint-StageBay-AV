@@ -1,20 +1,22 @@
 // Flashback inside StageBay, checked in Chromium (the engine WebView2 uses): import a clip, GO, look at the output
 // window, OSC panic, save, output preview, then a frozen operator screen, a frozen and a crashed playback page.
 // Synthetic media, pretend windows and dialogs. The three pages have the addresses they have in StageBay.
-//   cargo build -p cablepath-showplayer --example serve && node scripts/e2e/player-browser.js
+//   cargo build -p cablepath-showplayer --examples && node scripts/e2e/player-browser.js
 // Needs playwright and ffmpeg. WebM, because the test Chromium has no H.264.
 'use strict';
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..', '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'player-'));
-const clip = path.join(dir, 'Opener one.webm'), show = path.join(dir, 'tour.showplayer'), port = 4711;
+const clip = path.join(dir, 'Opener one.webm'), vst = path.join(dir, 'vst'), show = path.join(dir, 'tour.showplayer'), port = 4711;
 const wait = async (what, fn) => { for (let i = 0; i < 80; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`never happened: ${what}`); };
 const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length & ~3) + 4); b.write(s); return b; }; return Buffer.concat([pad(address), pad(',')]); };
 
 (async () => {
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=12', '-f', 'lavfi', '-i', 'sine=440:d=12', '-c:v', 'libvpx', '-c:a', 'libvorbis', clip]);
-  const srv = spawn(path.join(root, 'target/debug/examples/serve'), [String(port), path.join(dir, 'data')], { env: { ...process.env, PICK: clip, SAVE: show } });
+  fs.mkdirSync(vst); fs.writeFileSync(path.join(vst, 'Half.vst3'), '');
+  fs.copyFileSync(path.join(root, 'target/debug/examples/pretend-vsthost'), path.join(vst, 'sp-vsthost')); fs.chmodSync(path.join(vst, 'sp-vsthost'), 0o755);
+  const srv = spawn(path.join(root, 'target/debug/examples/serve'), [String(port), path.join(dir, 'data')], { env: { ...process.env, PICK: clip, SAVE: show, VST: vst, PLUGINS: vst } });
   let said = ''; srv.stdout.on('data', (d) => { said += d; });
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--site-per-process', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes'] });
   try {
@@ -75,6 +77,30 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await wait('named sound outputs on the operator screen', async () => (await ids(ui)).length > 10);
     assert.equal(await ids(ui), await ids(engine()));
 
+    // A plug-in on the cue, in a pretend helper that halves the sound.
+    await engine().evaluate(() => playback.engine.stopAll && playback.engine.stopAll());
+    const cue = await ui.evaluate(async () => {
+      await app.vst.refreshStatus(); await app.vst.rescan();
+      const c = app.show.cues[0]; c.vst = c.vst || { bypass: false, slots: [] };
+      await app.vst.addPlugin(c, app.vst.plugins[0]); return c.id;
+    });
+    await ui.locator('#cueBody tr').first().click();
+    await page.keyboard.press('Space');
+    await wait('the plug-in in the sound path', () => engine().evaluate((id) => [...playback.engine.runs.values()].some((r) => r.cue.id === id && r.vst), cue));
+    await new Promise((r) => setTimeout(r, 500));
+    const vstSound = await engine().evaluate(async (id) => {
+      const r = [...playback.engine.runs.values()].find((x) => x.cue.id === id && x.vst), ctx = r.g.ctx;
+      const tap = (n) => { const a = ctx.createAnalyser(); a.fftSize = 8192; n.connect(a); return a; }, a = tap(r.g.makeup), b = tap(r.vst.node);
+      let breaks = 0; r.vst.node.port.onmessage = (e) => { if (e.data.type === 'underrun') breaks++; };
+      await new Promise((d) => setTimeout(d, 3000));
+      const rms = (x) => { const v = new Float32Array(8192); x.getFloatTimeDomainData(v); return Math.sqrt(v.reduce((s, y) => s + y * y, 0) / v.length); };
+      return { ratio: rms(b) / rms(a), breaks };
+    }, cue);
+    assert.ok(Math.abs(vstSound.ratio - 0.5) < 0.03, `the plug-in's sound is wrong: ${JSON.stringify(vstSound)}`);
+    assert.equal(vstSound.breaks, 0, 'breaks in the sound');
+    await ui.evaluate(() => sp.vstCmd({ cmd: 'crash' }));
+    await wait('dry sound after the helper crashed', () => engine().evaluate((id) => [...playback.engine.runs.values()].some((r) => r.cue.id === id && !r.vst), cue));
+
     // A frozen operator screen must not hold up the show: the playback page's timers keep their pace, on any page of StageBay.
     const pace = (hidden) => page.evaluate((h) => { document.getElementById('flashback-frame').style.visibility = h ? 'hidden' : 'visible'; }, hidden)
       .then(() => engine().evaluate(() => new Promise((done) => { let last = performance.now(), worst = 0, n = 0; const t = setInterval(() => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (++n === 60) { clearInterval(t); done(worst); } }, 33); })));
@@ -105,7 +131,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await page.evaluate(() => stagebayPlayerReload('ui'));
     const screen = () => page.frames().find((f) => /index\.html/.test(f.url()) && f !== ui);
     await wait('the running cue in the new screen', async () => screen() && /Opener one/.test(await screen().locator('#activeList').innerText().catch(() => '')));
-    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, one list of sound outputs, outputs closed and reopened at once, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash`);
+    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, one list of sound outputs, outputs closed and reopened at once, plug-in sound without a break, helper crash, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash`);
   } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

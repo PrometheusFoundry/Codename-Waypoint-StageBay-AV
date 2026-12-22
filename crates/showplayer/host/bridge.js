@@ -91,6 +91,33 @@
     on('devices:changed', () => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
   }
 
+  // A cue's sound through its plug-ins: blocks leave the audio thread by a port, and each request to the host takes all
+  // that are waiting and brings back what is ready.
+  async function vstOpenPort({ req, chain }) {
+    const id = await call('vst:open-port', chain).catch(() => null);
+    // No helper: the page then plays the cue without plug-ins, as when it stops half way.
+    if (!id) emit('vst:event', [{ ev: 'host-exit', reason: '(it did not start)' }]);
+    const { port1, port2 } = new MessageChannel();
+    let waiting = [], busy = false;
+    port1.onmessage = async (e) => {
+      // A long stall is cut out, or the sound would stay that much late for the rest of the cue.
+      waiting.push(e.data); if (waiting.length > 32) waiting.shift();
+      if (busy) return;
+      busy = true;
+      while (waiting.length) {
+        const blocks = waiting; waiting = [];
+        const all = new Float32Array(blocks.reduce((n, b) => n + b.length, 0));
+        let at = 0; for (const b of blocks) { all.set(b, at); at += b.length; }
+        const r = await fetch(`${base}__vst?port=${id}`, { method: 'POST', body: all }).catch(() => null);
+        if (!r || !r.ok) { port1.close(); return; }
+        const back = new Float32Array(await r.arrayBuffer());
+        if (back.length) port1.postMessage(back, [back.buffer]);
+      }
+      busy = false;
+    };
+    window.dispatchEvent(new MessageEvent('message', { data: { spVstPort: { req, portId: id } }, ports: [port2], source: window }));
+  }
+
   const inv = (op) => (...a) => call(op, ...a);
   const say = (op) => (...a) => tell(op, ...a);
   window.sp = {
@@ -117,7 +144,7 @@
     recoveryPut: inv('recovery:put'), recoveryGet: inv('recovery:get'), recoveryClear: inv('recovery:clear'),
     powerBlock: say('power:block'), listFonts: inv('fonts:list'),
     vstStatus: inv('vst:status'), vstScan: inv('vst:scan'), vstCmd: inv('vst:cmd'), vstSetFolders: inv('vst:set-folders'), vstSetFavorites: inv('vst:set-favorites'),
-    vstOpenPort: () => {}, vstClosePort: () => {}, vstOn: (fn) => on('vst:event', fn),
+    vstOpenPort, vstClosePort: say('vst:close-port'), vstOn: (fn) => on('vst:event', fn),
     on,
   };
 

@@ -17,9 +17,10 @@ pub mod platform;
 mod shows;
 mod store;
 mod synctest;
+mod vst;
 mod web;
 
-pub use host::{Host, Reply, Request};
+pub use host::{Host, Reply, Request, Tools};
 pub use platform::Platform;
 
 #[cfg(test)]

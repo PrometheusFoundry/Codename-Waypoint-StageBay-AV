@@ -6,7 +6,7 @@ mod covers;
 mod win;
 
 use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
-use cablepath_showplayer::{Host, Platform, Request};
+use cablepath_showplayer::{Host, Platform, Request, Tools};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -63,7 +63,7 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let host = Host::new(
         dir,
         standalone.as_deref(),
-        ffmpeg_places(app),
+        tools(app),
         Box::new(Shell(handle.clone())),
     );
     let _ = HOST.set(host.clone());
@@ -165,30 +165,43 @@ fn lost(part: Part, reason: String) {
     });
 }
 
-/// StageBay's own copy of FFmpeg, then the one Flashback Player installed.
-fn ffmpeg_places(app: &tauri::App) -> Vec<PathBuf> {
-    let mut l = Vec::new();
+/// StageBay's own copies of the helper programs, then the ones Flashback
+/// Player installed.
+fn tools(app: &tauri::App) -> Tools {
+    let mut t = Tools::default();
     if let Some(d) = std::env::current_exe()
         .ok()
         .as_deref()
         .and_then(Path::parent)
     {
-        l.push(d.join("ffmpeg"));
+        t.ffmpeg.push(d.join("ffmpeg"));
+        t.vst.push(d.join("vst"));
     }
     if cfg!(windows) {
+        let shared = std::env::var_os("CommonProgramFiles")
+            .unwrap_or_else(|| "C:\\Program Files\\Common Files".into());
+        t.vst_plugins.push(PathBuf::from(shared).join("VST3"));
         if let Ok(d) = app.path().local_data_dir() {
             let r = d
                 .join("Programs")
                 .join("Flashback Player")
                 .join("resources");
             for p in ["app.asar.unpacked", "app"] {
-                l.push(r.join(p).join("native").join("ffmpeg"));
+                let native = r.join(p).join("native");
+                t.ffmpeg.push(native.join("ffmpeg"));
+                t.vst.push(native.join("bin"));
+                // Steinberg's sample plug-in: something to try on any computer.
+                let sample = native.join("test-plugins");
+                if sample.is_dir() {
+                    t.vst_plugins.push(sample);
+                }
             }
         }
     } else {
-        l.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+        t.ffmpeg
+            .extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
     }
-    l
+    t
 }
 
 /// WebView2 hands the files of a drop to the program with their real path.

@@ -50,3 +50,11 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - Sound outputs had no names until microphone access was given. Fixed here, recheck NOT RUN.
 - UNVERIFIED: the save question when closing on Windows. The show was saved, but no question was seen.
 - Flashback `2b48716` differs from our `db654a7` copy by one default (OSC status to this computer, port 53101). Taken over in `store.rs`.
+
+## Slice 4 (same day): VST3 plug-ins
+- `crates/showplayer/src/vst.rs` ports `lib/vsthost.js`. The helper `sp-vsthost.exe` is found like FFmpeg; its C++ source is not in the Flashback repository, only described in its README.
+- `Host::new` now takes `Tools` (folders for FFmpeg, the VST helper and plug-ins).
+- `examples/pretend-vsthost.rs` stands in for the helper in tests: it halves the sound and can crash.
+- Checks: 53 crate tests; `player-browser.js` PASS with a plug-in on a playing cue (level halved, no break in 3 s) and dry sound after the helper crashed.
+- NOT RUN: the real helper, real plug-ins, plug-in windows, sound breaks on Windows.
+- Next, decided by Mubeen on 2026-12-22 (repo audit, question 6): Flashback's light cues use StageBay's lighting patch and DMX sender (`showctl`) instead of `patch.js` and `lib/dmx.js`, with existing shows still working.
