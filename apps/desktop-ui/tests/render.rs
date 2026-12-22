@@ -1053,7 +1053,6 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     assert!(led.contains("data-testid=\"led-no-project\""), "{led}");
     for (section, id) in [
         (Section::MediaServer, "section-mediaserver"),
-        (Section::Audio, "section-audio"),
         (Section::Network, "section-network"),
         (Section::Documentation, "section-documentation"),
     ] {
@@ -1064,6 +1063,18 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     }
     let sd = section_html(Section::SystemDesign, None);
     assert!(sd.contains("data-testid=\"sd-no-project\""), "{sd}");
+}
+
+#[test]
+fn audio_workspace_shows_console_strips_and_says_it_is_offline() {
+    let a = section_html(Section::Audio, None);
+    assert!(a.contains("data-testid=\"section-audio\""), "{a}");
+    assert!(!a.contains("Concept \u{b7} non construit"));
+    // 32 input channels by default, each with a fader and a mute button.
+    assert!(a.contains("data-testid=\"fader-ch-32\""));
+    assert!(a.contains("data-testid=\"mute-ch-1\""));
+    assert!(a.contains("data-testid=\"audio-host\""));
+    assert!(a.contains("Hors ligne"));
 }
 
 #[test]

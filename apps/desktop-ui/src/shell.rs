@@ -1069,7 +1069,8 @@ pub fn AppView(
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
-        Section::MediaServer | Section::Audio | Section::Network | Section::Documentation => {
+        Section::Audio => view! { <crate::audio_ui::AudioWorkspace /> }.into_any(),
+        Section::MediaServer | Section::Network | Section::Documentation => {
             view! { <crate::concept_ui::ConceptWorkspace section=section.get() /> }.into_any()
         }
         Section::Production => {
