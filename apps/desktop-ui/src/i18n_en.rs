@@ -2031,6 +2031,19 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Encha\u{ee}ner", "Auto-continue"),
     ("Suivre", "Auto-follow"),
     ("Cues", "Cues"),
+    ("Aux in", "Aux in"),
+    ("Matrices", "Matrices"),
+    ("Principal", "Main"),
+    ("DCA", "DCA"),
+    ("Mute", "Mute"),
+    (
+        "Hors ligne : la liaison r\u{e9}seau avec la console n\u{2019}est pas encore branch\u{e9}e. Les faders se r\u{e9}glent ici seulement.",
+        "Offline: the network link to the console is not wired yet. Faders are set here only.",
+    ),
+    (
+        "\u{c9}galiseur, dynamique, envois : \u{e0} venir.",
+        "EQ, dynamics and sends: coming.",
+    ),
     (
         "Ouvrez un projet pour g\u{e9}rer ses cues.",
         "Open a project to manage its cues.",
@@ -2207,4 +2220,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Le lecteur Flashback fonctionne dans l'application StageBay, pas dans la d\u{e9}mo du navigateur.",
         "The Flashback player runs in the StageBay app, not in the browser demo.",
     ),
+    ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
+    ("Jeu de dessins (PDF)", "Drawing set (PDF)"),
+    ("Taille (panneaux)", "Size (panels)"),
+    (
+        "Les circuits dessin\u{e9}s \u{e0} la main ont \u{e9}t\u{e9} remis au sch\u{e9}ma choisi.",
+        "Hand-drawn runs were reset to the chosen pattern.",
+    ),
+    ("Quincaillerie (g par panneau)", "Hardware (g per panel)"),
+    ("Couleur du mur (hex)", "Wall colour (hex)"),
 ];
