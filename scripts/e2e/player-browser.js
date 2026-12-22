@@ -1,5 +1,6 @@
 // Flashback inside StageBay, checked in Chromium (the engine WebView2 uses): import a clip, GO, look at the output
-// window, OSC panic, save. Synthetic media, pretend windows and dialogs.
+// window, OSC panic, save, output preview, then a frozen operator screen, a frozen and a crashed playback page.
+// Synthetic media, pretend windows and dialogs. The three pages have the addresses they have in StageBay.
 //   cargo build -p cablepath-showplayer --example serve && node scripts/e2e/player-browser.js
 // Needs playwright and ffmpeg. WebM, because the test Chromium has no H.264.
 'use strict';
@@ -15,12 +16,12 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=12', '-f', 'lavfi', '-i', 'sine=440:d=12', '-c:v', 'libvpx', '-c:a', 'libvorbis', clip]);
   const srv = spawn(path.join(root, 'target/debug/examples/serve'), [String(port), path.join(dir, 'data')], { env: { ...process.env, PICK: clip, SAVE: show } });
   let said = ''; srv.stdout.on('data', (d) => { said += d; });
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--site-per-process', '--disable-features=ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes'] });
   try {
     await wait('server', () => /ready/.test(said));
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 }, permissions: ['midi', 'midi-sysex'] });
     const page = await ctx.newPage(); page.setDefaultTimeout(5000);
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`);
     await wait('operator page', () => page.frames().some((f) => /index\.html/.test(f.url())));
     const ui = page.frames().find((f) => /index\.html/.test(f.url()));
     await ui.getByText('New session').click();
@@ -49,7 +50,51 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await page.keyboard.press('Control+s');
     await wait('the saved show', () => fs.existsSync(show));
     assert.equal(JSON.parse(fs.readFileSync(show)).cues.length, 2);
-    console.log('PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save');
+
+    // The preview: the pretend host's red picture must reach the operator screen.
+    await ui.locator('#cueBody tr').first().click();
+    await page.keyboard.press('Space');
+    await wait('the cue again', playing);
+    await ui.evaluate(() => app.preview.toggle());
+    await wait('preview picture', () => ui.evaluate(() => {
+      const v = document.querySelector('#previewBox video'); if (!v || !v.videoWidth) return false;
+      const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 1, 1);
+      return x.getImageData(0, 0, 1, 1).data[0] > 150;
+    }));
+    await ui.evaluate(() => app.preview.toggle());
+
+    // A frozen operator screen must not hold up the show: the playback page's timers keep their pace, on any page of StageBay.
+    const engine = () => page.frames().find((f) => /playback\.html/.test(f.url()));
+    const pace = (hidden) => page.evaluate((h) => { document.getElementById('flashback-frame').style.visibility = h ? 'hidden' : 'visible'; }, hidden)
+      .then(() => engine().evaluate(() => new Promise((done) => { let last = performance.now(), worst = 0, n = 0; const t = setInterval(() => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (++n === 60) { clearInterval(t); done(worst); } }, 33); })));
+    const hang = ui.evaluate(() => { const t = Date.now(); while (Date.now() - t < 3000); });
+    const worst = await pace(true); await hang; await pace(false);
+    assert.ok(worst < 400, `playback stood still for ${Math.round(worst)} ms while the operator screen hung`);
+
+    // A frozen playback page is reported; a crashed one comes back with its output, and the covers go.
+    engine().evaluate(() => { const t = Date.now(); while (Date.now() - t < 5000); }).catch(() => {});
+    await wait('the frozen warning', async () => /not answering/.test(await ui.locator('body').innerText()));
+    await wait('the warning gone', async () => !/not answering/.test(await ui.locator('body').innerText()));
+    const before = engine();
+    const cdp = await ctx.newCDPSession(before); cdp.send('Page.crash').catch(() => {});
+    const gone = await Promise.race([before.evaluate(() => 'alive').catch(() => 'gone'), new Promise((r) => setTimeout(r, 1000, 'gone'))]);
+    assert.equal(gone, 'gone'); assert.equal(await ui.evaluate(() => 'alive'), 'alive');
+    await fetch(`http://127.0.0.1:${port}/__test/lost/pb`);
+    await wait('covers, then a reload', () => /cover Crash 1[\s\S]*reload Playback/.test(said));
+    await page.evaluate(() => stagebayPlayerReload('pb'));
+    await wait('a new playback page', () => engine() && engine() !== before);
+    await wait('the operator told', async () => /Playback window restarted/.test(await ui.locator('body').innerText()));
+    await wait('covers lifted', () => /cover Crash 0/.test(said));
+    await ui.locator('#cueBody tr').first().click();
+    await page.keyboard.press('Space');
+    await wait('GO after the crash', async () => /Opener one/.test(await ui.locator('#activeList').innerText()));
+
+    // The operator screen crashes: the running cue goes on and the new screen picks it up.
+    await fetch(`http://127.0.0.1:${port}/__test/lost/ui`);
+    await page.evaluate(() => stagebayPlayerReload('ui'));
+    const screen = () => page.frames().find((f) => /index\.html/.test(f.url()) && f !== ui);
+    await wait('the running cue in the new screen', async () => screen() && /Opener one/.test(await screen().locator('#activeList').innerText().catch(() => '')));
+    console.log(`PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save, preview, playback at pace beside a hung screen (worst ${Math.round(worst)} ms), freeze warning, playback crash, screen crash`);
   } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

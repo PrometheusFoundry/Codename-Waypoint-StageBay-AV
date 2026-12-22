@@ -30,6 +30,33 @@ pub enum Placement {
     Hide,
 }
 
+/// Why outputs are covered in black. The two never remove each other's covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cover {
+    /// The outputs died with their page; lifted when they are back.
+    Crash,
+    /// The operator pressed the emergency key.
+    Blackout,
+}
+
+/// The parts that can crash apart from each other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// Flashback's operator screen; the running show does not depend on it.
+    Ui,
+    /// The playback page, with the outputs and the sound.
+    Playback,
+    /// StageBay's own page, which holds the two others.
+    All,
+}
+
+/// What one output shows, small: RGBA, top row first.
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
 pub struct FileFilter {
     pub name: &'static str,
     pub extensions: &'static [&'static str],
@@ -42,6 +69,19 @@ pub trait Platform: Send + Sync + 'static {
     /// Returns false when no such window is open.
     fn place_window(&self, name: &str, title: Option<&str>, to: Placement) -> bool;
     fn close_window(&self, name: &str);
+    /// Every open output (`out:<id>`) with the display it is on, then the
+    /// display StageBay's own window is on.
+    fn outputs(&self) -> (Vec<(String, Display)>, Option<String>);
+    /// Black windows over these displays, above the outputs, without taking
+    /// the keyboard. An empty list removes the covers of this kind.
+    fn cover(&self, why: Cover, displays: &[Display]);
+    /// Load a crashed part again.
+    fn reload(&self, part: Part);
+    /// End a playback page that no longer answers. The crash that follows is
+    /// handled as any other.
+    fn end_playback(&self);
+    /// `None`: no such window, or this system cannot do it.
+    fn picture(&self, window: &str, max_width: u32) -> Option<Picture>;
     fn pick_files(&self, title: &str, filters: &[FileFilter], multiple: bool) -> Vec<PathBuf>;
     fn pick_folder(&self, title: &str) -> Option<PathBuf>;
     fn save_file(&self, title: &str, default: &str, filter: &FileFilter) -> Option<PathBuf>;

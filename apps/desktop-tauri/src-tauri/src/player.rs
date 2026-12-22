@@ -1,7 +1,11 @@
 //! Flashback Player inside StageBay (ADR-0012): gives `cablepath-showplayer`
 //! its private address, its output windows, displays and native dialogs.
 
-use cablepath_showplayer::platform::{Display, FileFilter, Placement};
+mod covers;
+#[cfg(windows)]
+mod win;
+
+use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
 use cablepath_showplayer::{Host, Platform, Request};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -18,6 +22,11 @@ use tauri_plugin_dialog::{
 
 /// `http://flashback.localhost/` on Windows, `flashback://localhost/` elsewhere.
 pub const SCHEME: &str = "flashback";
+/// The playback page answers at an address of its own, so that the web view
+/// runs it in its own process, as Flashback did.
+pub const ENGINE_SCHEME: &str = "flashback-engine";
+
+const BLACKOUT_KEY: &str = "CommandOrControl+Shift+F12";
 
 static HOST: OnceLock<Arc<Host>> = OnceLock::new();
 static WINDOWS: Mutex<Windows> = Mutex::new(Windows {
@@ -41,7 +50,7 @@ fn windows() -> std::sync::MutexGuard<'static, Windows> {
 /// Keeps cues and fades at full speed behind other windows. The first two are
 /// the defaults these arguments replace.
 #[cfg(windows)]
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
 pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
@@ -58,6 +67,15 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Box::new(Shell(handle.clone())),
     );
     let _ = HOST.set(host.clone());
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+        if let Err(e) = handle.global_shortcut().register(BLACKOUT_KEY) {
+            host.log(
+                "ERROR",
+                &format!("Emergency blackout key {BLACKOUT_KEY} not available: {e}"),
+            );
+        }
+    }
 
     let config = app
         .config()
@@ -79,6 +97,8 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(s) = WebViewExt::settings(&w.inner()) {
             s.set_javascript_can_open_windows_automatically(true);
         }
+        w.inner()
+            .connect_web_process_terminated(|_, why| lost(Part::All, format!("{why:?}")));
     })?;
     #[cfg(windows)]
     main.with_webview(|w| {
@@ -89,6 +109,11 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 "WARN",
                 &format!("Files cannot be dropped on the player: {e}"),
             );
+        }
+        if let Err(e) = win::listen_for_crashes(&w)
+            && let Some(h) = HOST.get()
+        {
+            h.log("ERROR", &format!("Crashes will not be noticed: {e}"));
         }
     })?;
     #[cfg(target_os = "macos")]
@@ -107,6 +132,29 @@ pub fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     Ok(())
+}
+
+/// Ctrl+Shift+F12 (Cmd on a Mac) blacks out the outputs from any program.
+pub fn blackout_key() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use tauri_plugin_global_shortcut::{Builder, ShortcutState};
+    Builder::new()
+        .with_handler(|_, _, event| {
+            if event.state == ShortcutState::Pressed
+                && let Some(h) = HOST.get()
+            {
+                h.blackout_key();
+            }
+        })
+        .build()
+}
+
+/// Off the window's thread: what follows moves windows and shows a message.
+fn lost(part: Part, reason: String) {
+    std::thread::spawn(move || {
+        if let Some(h) = HOST.get() {
+            h.lost(part, &reason);
+        }
+    });
 }
 
 /// StageBay's own copy of FFmpeg, then the one Flashback Player installed.
@@ -414,7 +462,75 @@ impl Platform for Shell {
         if let Some(t) = title {
             let _ = w.set_title(t);
         }
-        place(&w, &to).is_ok()
+        let ok = place(&w, &to).is_ok();
+        // An output moved during a blackout must stay under it.
+        covers::raise(&self.0);
+        ok
+    }
+    fn outputs(&self) -> (Vec<(String, Display)>, Option<String>) {
+        let all = displays(&self.0);
+        let on = |w: &WebviewWindow| {
+            let m = w.current_monitor().ok().flatten()?;
+            all.iter()
+                .find(|d| (d.x, d.y) == (m.position().x, m.position().y))
+                .cloned()
+        };
+        let names: Vec<String> = windows()
+            .open
+            .iter()
+            .filter(|(n, _)| n.starts_with("out:"))
+            .map(|(n, _)| n.clone())
+            .collect();
+        let outputs = names
+            .into_iter()
+            .filter_map(|n| {
+                let d = on(&self.window(&n)?)?;
+                Some((n, d))
+            })
+            .collect();
+        (outputs, self.main().and_then(|w| on(&w)).map(|d| d.id))
+    }
+    fn cover(&self, why: Cover, displays: &[Display]) {
+        covers::set(&self.0, why, displays);
+    }
+    fn reload(&self, part: Part) {
+        let Some(w) = self.main() else { return };
+        let r = match part {
+            Part::All => w.reload(),
+            Part::Ui => w.eval("stagebayPlayerReload('ui')"),
+            Part::Playback => w.eval("stagebayPlayerReload('pb')"),
+        };
+        if let (Err(e), Some(h)) = (r, HOST.get()) {
+            h.log("ERROR", &format!("{part:?} not loaded again: {e}"));
+        }
+    }
+    fn end_playback(&self) {
+        #[cfg(windows)]
+        if let Some(w) = self.main() {
+            let _ = w.with_webview(|w| {
+                if let Err(e) = win::end_playback(&w)
+                    && let Some(h) = HOST.get()
+                {
+                    h.log("ERROR", &format!("Playback page not restarted: {e}"));
+                }
+            });
+        }
+    }
+    fn picture(&self, window: &str, max_width: u32) -> Option<Picture> {
+        #[cfg(windows)]
+        {
+            let w = self.window(window)?;
+            if !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
+                return None;
+            }
+            let (p, s) = (w.inner_position().ok()?, w.inner_size().ok()?);
+            win::picture(p.x, p.y, s.width, s.height, max_width)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (window, max_width);
+            None
+        }
     }
     fn close_window(&self, name: &str) {
         if let Some(w) = self.window(name) {
