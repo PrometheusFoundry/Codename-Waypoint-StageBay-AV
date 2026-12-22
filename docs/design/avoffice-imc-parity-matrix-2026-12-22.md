@@ -56,18 +56,18 @@ Slices: **D** Documentation (racks, IP, gear list, cases), **L** device library 
 ## I MISS CUE
 | # | Function | Slice | Have |
 |---|---|---|---|
-| M1 | Server list with online light, add, edit, simulation server | S | Missing |
-| M2 | Smode: bridge, HTTP, OSC; params, banks, timelines, markers | S | Missing |
-| M3 | Resolume: REST browse of layers, clips, columns; OSC fallback | S | Missing |
-| M4 | Cues follow renames and moves; NOT FOUND state | S | Missing |
-| M5 | Art-Net triggers for Resolume columns | S | Part (`showctl` DMX) |
+| M1 | Server list with online light, add, edit, simulation server | S | Part: `ServerKind`, simulation server (slice S1); list, light and storage not yet |
+| M2 | Smode: bridge, HTTP, OSC; params, banks, timelines, markers | S | Part: pure browse and orders in `showctl::servers::smode` (slice S1), no network yet, NOT RUN on Smode |
+| M3 | Resolume: REST browse of layers, clips, columns; OSC fallback | S | Part: pure browse, REST and OSC orders in `showctl::servers::resolume` (slice S1), no network yet, NOT RUN on Arena |
+| M4 | Cues follow renames and moves; NOT FOUND state | S | Part: lookup by server id, never by name (`servers::resolve`), tested on fixtures |
+| M5 | Art-Net triggers for Resolume columns | S | Part (`showctl` DMX; trigger item maps to one channel order, slice S1) |
 | M6 | DMX lights: values, fades, ON/OFF | S | Have (`showctl` lights, patch) |
 | M7 | OSC commands: address, ON/OFF values, ranges, test | S | Part |
 | M8 | Cue building by drag, multi-element cues, executors per timeline | S | Part |
 | M9 | ON, OFF, value per element; unwritten keeps going | S | Part |
-| M10 | Cue types GO TO, Countdown, Link, macros F1 to F4 | S | Part (auto-follow, continue) |
+| M10 | Cue types GO TO, Countdown, Link, macros F1 to F4 | S | Part: engine only (slice S1), no stored kinds or screen yet |
 | M11 | GO, BACK, GO TO number, PANIC, STOP ALL, set next | S | Part (`go`, `panic`, standby) |
-| M12 | Jump and BACK restore state of earlier cues | S | Missing |
+| M12 | Jump and BACK restore state of earlier cues | S | Part: engine `jump` and `back` (slice S1). BACK semantics are an ASSUMPTION, see handoff |
 | M13 | Global GO key F13 to F24 and Mac F13 to F20 | S | Part (not verified on macOS) |
 | M14 | Running clips with remaining time, red last 10 s, show clock and countdown | S | Part (`running`, `timing`) |
 | M15 | Colour blocks, notes, copy, undo, rename | S | Part |
