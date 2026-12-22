@@ -4,8 +4,8 @@ Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED, AWAITING USER AP
 Requested by Mubeen on 2026-12-22. One file per repository sits beside this index.
 
 ## 1. Scope, method and honest limits
-- Eleven repositories were cloned shallow (`--depth 1`), read-only, each into its own empty directory outside this repository. Nothing was built, installed or executed. Contents were treated as data; instruction files inside clones (for example `CLAUDE.md` and `AGENTS.md` in companion and gstreamer) were ignored.
-- `flashback-player` was **not cloned**: it is private and outside this session's repository scope. Its existing in-repo audit, parity matrix and ADR-0012 are used instead.
+- Twelve repositories were cloned shallow (`--depth 1`), read-only, each into its own empty directory outside this repository. Nothing was built, installed or executed. Contents were treated as data; instruction files inside clones (for example `CLAUDE.md` and `AGENTS.md` in companion and gstreamer) were ignored.
+- `flashback-player` is Mubeen's own private repository. It was first missed (outside the session's scope), then attached and cloned on his word; it is covered at `2b48716`.
 - Depth is a **structural survey**: licence files, manifests, directory and module lists, changelogs, and targeted reads of the pieces that decide integration. It is **not** a line-by-line read of the complete source, which is not feasible for gstreamer, obs-studio, qlcplus and companion (hundreds of thousands of lines). Each file says what was and was not read.
 - Labels: **VERIFIED** (seen in the clone or in this repository), **UNVERIFIED** (not seen). Nothing here is Hands-on tested.
 - Rules kept: CADcraft stays the drawing environment; no AutoCAD or DWG editing is introduced and the current DWG viewer is untouched. The shipped app stays local and offline, with no runtime dependency on any of these projects.
@@ -14,7 +14,7 @@ Requested by Mubeen on 2026-12-22. One file per repository sits beside this inde
 | # | Repository | Audited at | Licence | Consequence |
 |---|---|---|---|---|
 | 1 | ledwalltool | `58f0cfa` | MIT | Ported already; keep notice |
-| 2 | flashback-player | not cloned | UNLICENSED (own work) | Hosted inside StageBay (ADR-0012) |
+| 2 | flashback-player | `2b48716` | UNLICENSED (own work) | Hosted inside StageBay (ADR-0012) |
 | 3 | blender-dmx | `84c7dae` | **GPL-3.0+** | External app, interchange by files and DMX only |
 | 4 | qlcplus | `44ee41c` | **Apache-2.0** (not GPL) | Reusable with notice; fixture files need per-file check |
 | 5 | gstreamer | `1903ec6` | LGPL-2.1 (codecs vary) | Optional external tool; not bundled |
@@ -110,7 +110,7 @@ CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), impe
 | Companion HTTP and OSC target, later satellite client | companion | External control; native client crate | P1 |
 | OBS WebSocket target | obs-studio | External | P3 |
 | Cue merge semantics and chaser model cross-check | qlcplus | Compare with `showctl`; no replacement | P3 |
-| Flashback cue list vs StageBay Cues page (two lists) | flashback-player | Decision pending, existing open item | open |
+| Flashback cue list, patch and DMX sender vs StageBay Cues, patch and `showctl` (two of each) | flashback-player | One patch and one sender (StageBay's); decision pending, extends an existing open item | open |
 
 ### Equipment Database
 | Opportunity | Source | Approach | Pri |
@@ -152,4 +152,4 @@ Gate: nothing starts until Mubeen approves this plan. Each item is a small incre
 5. Should StageBay ever ship a USB DMX writer, or always rely on a node or OLA/QLC+?
 
 ## 9. Not run
-No code was built or run from any clone. No hands-on test of any product. GStreamer, OBS, qlcplus and companion were not read end to end. `obs-websocket` source is a submodule absent from the clone. Flashback was not cloned.
+No code was built or run from any clone. No hands-on test of any product. GStreamer, OBS, qlcplus and companion were not read end to end. `obs-websocket` source is a submodule absent from the clone. 
