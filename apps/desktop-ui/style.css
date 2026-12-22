@@ -958,3 +958,9 @@ th.num .th-sort { display: block; text-align: right; }
 /* A row that adds an item: controls sit together, not spread over the page. */
 .cues > .rd-row, .rd-row:has(> .field.compact) { justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 .cues > .rd-row > .field.compact, .rd-row > .field.compact { flex: 0 1 11rem; width: 11rem; }
+
+.reading-overlay { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; background: rgba(8, 9, 10, 0.62); pointer-events: all; cursor: progress; }
+.reading-card { display: flex; flex-direction: column; align-items: center; gap: var(--s3); max-width: 28rem; padding: var(--s5, 24px); text-align: center; background: var(--bg-1); border: 1px solid var(--line, #3a3d42); border-radius: 6px; }
+.reading-spinner { width: 28px; height: 28px; border: 3px solid var(--line, #3a3d42); border-top-color: #2585D8; border-radius: 50%; animation: reading-spin 0.9s linear infinite; }
+@keyframes reading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .reading-spinner { animation: none; } }

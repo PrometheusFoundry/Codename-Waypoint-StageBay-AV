@@ -2297,3 +2297,33 @@ fn typography_readouts_change_with_the_text_size() {
     assert!(html.contains("14 px") && html.contains("15 px"), "{html}");
     assert!(!html.contains(">12 px<"), "{html}");
 }
+
+/// A venue-sized drawing (the real one has 92 000 snap dots and 40 000
+/// lines) must not become 130 000 DOM nodes: lines are one path per layer and
+/// the dots outside the view are not drawn.
+#[test]
+fn a_big_drawing_is_drawn_with_few_nodes() {
+    let mut dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let base = dto.snaps[0].clone();
+    let line = dto.paths[0].clone();
+    dto.snaps = (0..6000)
+        .map(|i| {
+            let mut s = base.clone();
+            s.id = format!("sn-{i}");
+            s.at = [(i % 100) as f64 * 1000.0, (i / 100) as f64 * 1000.0];
+            s
+        })
+        .collect();
+    dto.paths = (0..4000).map(|_| line.clone()).collect();
+    dto.extents = [0.0, 0.0, 100_000.0, 60_000.0];
+    let html = view! {
+        <PlanView plan=dto picks=RwSignal::new(Vec::new()) ws=Workspace::new() vb=RwSignal::new(None)
+            traced=Signal::derive(Vec::new) unresolved=Signal::derive(Vec::new)
+            error=Signal::derive(|| None) />
+    }
+    .to_html();
+    // Fitted whole drawing: more than the cap in view, so no dots at all.
+    assert_eq!(html.matches("data-snap=").count(), 0);
+    assert_eq!(html.matches("<polyline class=\"plan-path").count(), 0);
+    assert!(html.matches("<path class=\"plan-path").count() <= 5);
+}

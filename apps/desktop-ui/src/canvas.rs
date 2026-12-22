@@ -176,3 +176,41 @@ pub fn scale_bar_step_um(target_um: f64, imperial: bool) -> i64 {
             .round() as i64
     }
 }
+
+/// Drawings with more point objects (snap dots, equipment) than this are drawn
+/// only inside the visible window; below it everything is drawn as before.
+pub const CULL_ABOVE: usize = 2500;
+/// The most point objects drawn at once in a culled drawing. Zoomed out past
+/// this, none are drawn (the lines still show the plan) instead of an
+/// arbitrary subset, which would look like missing equipment.
+pub const CULL_CAP: usize = 1500;
+
+/// The visible window for culling, in user space: `vb` grown by half its
+/// size on each side and snapped outward to a power-of-two grid, so a small
+/// pan or zoom gives the same window and the dots are not rebuilt.
+pub fn cull_window(vb: ViewBox) -> [f64; 4] {
+    let step = 2f64.powf((vb[2].max(vb[3]).max(f64::MIN_POSITIVE) / 4.0).log2().floor());
+    let snap_lo = |v: f64| (v / step).floor() * step;
+    let snap_hi = |v: f64| (v / step).ceil() * step;
+    [
+        snap_lo(vb[0] - vb[2] * 0.5),
+        snap_lo(vb[1] - vb[3] * 0.5),
+        snap_hi(vb[0] + vb[2] * 1.5),
+        snap_hi(vb[1] + vb[3] * 1.5),
+    ]
+}
+
+/// Indexes of the `points` (drawing coordinates, y up) inside `win` (user
+/// space, y down). Empty when more than `cap` fall inside. Display only.
+pub fn cull_indices(points: &[[f64; 2]], win: [f64; 4], cap: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    for (i, p) in points.iter().enumerate() {
+        if p[0] >= win[0] && p[0] <= win[2] && -p[1] >= win[1] && -p[1] <= win[3] {
+            if out.len() >= cap {
+                return Vec::new();
+            }
+            out.push(i);
+        }
+    }
+    out
+}

@@ -871,6 +871,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Lecture du dessin\u{2026} un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire.",
         "Reading the drawing\u{2026} a large DWG can take a minute and several GB of memory.",
     ),
+    ("Lecture du dessin\u{2026}", "Reading the drawing\u{2026}"),
+    (
+        "Un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire. La fen\u{ea}tre reste active ; ne la fermez pas.",
+        "A large DWG can take a minute and several GB of memory. The window stays responsive; do not close it.",
+    ),
     ("Plan de d\u{e9}mo", "Demo drawing"),
     ("Retirer le dernier c\u{e2}ble", "Remove the last cable"),
     ("Fermer le plan", "Close the drawing"),
