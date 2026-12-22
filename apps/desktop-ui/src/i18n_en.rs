@@ -2096,6 +2096,22 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Examples (files published with LED Wall Tool):",
     ),
     (
+        "Position dans l\u{2019}espace (po)",
+        "Position in space (in)",
+    ),
+    (
+        "Rotation (\u{b0}) : lacet, tangage, roulis",
+        "Rotation (\u{b0}): yaw, pitch, roll",
+    ),
+    (
+        "Courbe : angle entre colonnes (\u{b0}, valeurs mixtes)",
+        "Curve: angle between columns (\u{b0}, mixed values)",
+    ),
+    (
+        "Courbe : angle entre colonnes (\u{b0})",
+        "Curve: angle between columns (\u{b0})",
+    ),
+    (
         "Fichier de production ma\u{ee}tre",
         "Master production file",
     ),

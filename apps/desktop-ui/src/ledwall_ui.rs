@@ -85,6 +85,17 @@ fn edit(
     }
 }
 
+fn fmt_in(um: i64) -> String {
+    let v = um as f64 / 25_400.0;
+    let t = format!("{v:.2}");
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+fn fmt_deg(mdeg: i32) -> String {
+    let t = format!("{:.3}", mdeg as f64 / 1000.0);
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
 fn preset_label(p: PatternPreset) -> &'static str {
     match p {
         PatternPreset::Recommend => tr("Recommand\u{e9}"),
@@ -476,6 +487,9 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             };
             let (dp, pp) = (w.data.pattern.preset, w.power.pattern.preset);
             let (cx, cy, flown) = (w.canvas_x, w.canvas_y, w.flown);
+            let (pos, ang) = (w.position, [w.yaw_mdeg, w.pitch_mdeg, w.roll_mdeg]);
+            let hinge = w.col_angles.first().copied().unwrap_or(0);
+            let hinge_mixed = w.col_angles.iter().any(|a| *a != hinge);
             let (wc, wr, ptype, xg, hex) = (w.cols, w.rows, w.panel_type, w.extra_grams_per_panel, w.color_hex.clone());
             let ptype_opts = p
                 .panel_types
@@ -530,6 +544,21 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                             on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<i64>() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.canvas_x = n; }); } } />
                         <input class="field" inputmode="numeric" data-testid="led-i-cy" aria-label="Y" prop:value=cy.to_string()
                             on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<i64>() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.canvas_y = n; }); } } /></div>
+                    <div class="concept-row"><span class="grow">{tr("Position dans l\u{2019}espace (po)")}</span>
+                        {[("x", 0usize), ("y", 1), ("z", 2)].into_iter().map(|(k, i)| view! {
+                            <input class="field" inputmode="decimal" data-testid=format!("led-i-pos-{k}") aria-label=k.to_uppercase()
+                                prop:value=fmt_in(pos[i])
+                                on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.position[i] = (v * 25_400.0).round() as i64; }); } } />
+                        }).collect_view()}</div>
+                    <div class="concept-row"><span class="grow">{tr("Rotation (\u{b0}) : lacet, tangage, roulis")}</span>
+                        {[("yaw", 0usize), ("pitch", 1), ("roll", 2)].into_iter().map(|(k, i)| view! {
+                            <input class="field" inputmode="decimal" data-testid=format!("led-i-{k}") aria-label=k
+                                prop:value=fmt_deg(ang[i])
+                                on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { let m = (v.clamp(-360.0, 360.0) * 1000.0).round() as i32; edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { match i { 0 => w.yaw_mdeg = m, 1 => w.pitch_mdeg = m, _ => w.roll_mdeg = m } }); } } />
+                        }).collect_view()}</div>
+                    <label class="concept-row"><span class="grow">{if hinge_mixed { tr("Courbe : angle entre colonnes (\u{b0}, valeurs mixtes)") } else { tr("Courbe : angle entre colonnes (\u{b0})") }}</span>
+                        <input class="field" inputmode="decimal" data-testid="led-i-hinge" prop:value=fmt_deg(hinge)
+                            on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { let m = (v.clamp(-45.0, 45.0) * 1000.0).round() as i32; edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.col_angles = if m == 0 { Vec::new() } else { vec![m; w.cols.saturating_sub(1) as usize] }; }); } } /></label>
                     <label class="concept-row"><span class="grow">{tr("Mur suspendu")}</span>
                         <input type="checkbox" data-testid="led-i-flown" prop:checked=flown
                             on:change=move |e| { let on = event_target_checked(&e); edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.flown = on; }); } /></label>
