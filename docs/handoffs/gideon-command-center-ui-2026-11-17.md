@@ -1,6 +1,6 @@
-# Handoff: Command Center UI (GIDEON, cloud session)
+# Handoff: Command Center UI (GIDEON)
 
-- **Owner:** GIDEON (cloud session)
+- **Owner:** GIDEON
 - **Date:** 2026-11-17
 - **Branch:** `feat/command-center-ui`, based on `feat/store-hardening`
 - **Scope:** Rework the desktop UI into the "CablePath AV Command Center" layout

@@ -1,6 +1,6 @@
 # qlcplus (Q Light Controller Plus)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `mcallegari/qlcplus`, audited at `44ee41c` (2026-12-21), version 4.14.4 per `CMakeLists.txt`. Read-only shallow clone; nothing executed.
 Depth: structural survey plus targeted greps (fixture XML, engine file list, plugin list). Labels: **VERIFIED** / **UNVERIFIED**.
 
@@ -12,7 +12,7 @@ A C++/Qt (5 or 6) lighting controller: fixture library, scenes, chasers, EFX (pa
 - EFX algorithms present in code: Circle, Eight, Line, Line2, Diamond, Square, SquareChoppy, SquareTrue, Leaf, Lissajous. **VERIFIED** (`engine/src/efx.cpp`)
 
 ## 2. Licence
-**Apache-2.0** (`COPYING`, README line "Licensed under the Apache 2.0 License"). **VERIFIED**. The coordinator brief assumed GPL; it is not. Apache-2.0 allows reuse and port with notice and a NOTICE carry-over, and is compatible with a permissive or proprietary StageBay. Fixture definition files carry per-author credit in the XML (`<Author>`); whether each author licensed their file under Apache-2.0 is **UNVERIFIED**, so the library should not be bulk copied into StageBay's installer without a licence check. Qt itself is LGPL/GPL/commercial and is not relevant unless StageBay links QLC+ code.
+**Apache-2.0** (`COPYING`, README line "Licensed under the Apache 2.0 License"). **VERIFIED**. The audit brief assumed GPL; it is not. Apache-2.0 allows reuse and port with notice and a NOTICE carry-over, and is compatible with a permissive or proprietary StageBay. Fixture definition files carry per-author credit in the XML (`<Author>`); whether each author licensed their file under Apache-2.0 is **UNVERIFIED**, so the library should not be bulk copied into StageBay's installer without a licence check. Qt itself is LGPL/GPL/commercial and is not relevant unless StageBay links QLC+ code.
 
 ## 3. Useful functionality
 | Item | Use in StageBay | Department |

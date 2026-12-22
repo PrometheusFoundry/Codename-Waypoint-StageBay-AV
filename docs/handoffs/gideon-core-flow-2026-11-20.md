@@ -1,6 +1,6 @@
 # GIDEON handoff: core flow end to end (2026-11-20)
 
-- **Owner:** GIDEON (lead orchestrator, cloud session)
+- **Owner:** GIDEON (lead orchestrator)
 - **Date:** 2026-11-20
 - **Branch / PR:** `claude/project-thread-8wvmeg`, draft PR #21 (base `feat/stock-inventory`)
 - **Scope:** user asked (2026-11-19) to stop the demo and make the real flow work:

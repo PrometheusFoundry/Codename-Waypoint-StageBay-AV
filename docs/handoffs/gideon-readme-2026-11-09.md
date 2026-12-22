@@ -1,7 +1,7 @@
 # Handoff: README rewrite
 
 - **Task:** Make the GitHub README detailed and fun to read (style reference: github.com/ChiefGyk3D)
-- **Owner / date:** GIDEON (cloud project thread), 2026-11-09
+- **Owner / date:** GIDEON, 2026-11-09
 - **Status:** PARTIALLY VERIFIED. Content checked against code and handoffs; GitHub rendering (badges, Mermaid, tables) not previewed before the PR.
 
 ## Scope and files changed

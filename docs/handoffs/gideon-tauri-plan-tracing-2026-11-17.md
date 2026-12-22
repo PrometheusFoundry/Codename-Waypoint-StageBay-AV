@@ -1,6 +1,6 @@
 # Handoff: plan tracing in the desktop app (M2.3, second slice)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-17
 - Scope: wire DXF plan opening and cable path tracing into the Tauri shell so the operator can run the demo in the Windows app.
 

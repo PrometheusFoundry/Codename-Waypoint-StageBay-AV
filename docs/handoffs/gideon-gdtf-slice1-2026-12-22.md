@@ -1,6 +1,6 @@
 # Handoff: GDTF reader, slice 1
 
-Owner: audit thread (cloud, Sonnet 5.5). Date: 2026-12-22. Status: PARTIALLY VERIFIED.
+Owner: GIDEON (repo audit, Sonnet 5.5). Date: 2026-12-22. Status: PARTIALLY VERIFIED.
 
 - **Scope:** `crates/gdtf` (new), ADR-0013, notice `docs/third-party/pygdtf-NOTICE.md`, workspace member added. No migration, no UI, no other crate touched.
 - **Checks:** `cargo test -p cablepath-gdtf` 8 passed; `cargo clippy -p cablepath-gdtf --all-targets` no warnings; `cargo fmt --check` clean (Linux cloud, 2026-12-22). Not run: whole-workspace build, Windows, macOS, any real `.gdtf`.

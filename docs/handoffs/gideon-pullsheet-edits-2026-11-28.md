@@ -1,6 +1,6 @@
 # Handoff: manual edits beside the pull sheet's original values (revamp stage 9f, spec §9)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-28
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §9 "Clearly distinguish between original pull-sheet values and manually edited values", with the build contract's "reviewer override history" and "preserve originals and raw parsed values".

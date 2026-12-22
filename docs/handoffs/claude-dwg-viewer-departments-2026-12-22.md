@@ -1,6 +1,6 @@
 # Handoff: DWG viewer and department cable paths
 
-Owner: Claude (cloud session, project thread). Date: 2026-12-22.
+Owner: Claude. Date: 2026-12-22.
 
 ## Scope
 Whole-drawing canvas viewer in the Plan pane; per-department cable paths

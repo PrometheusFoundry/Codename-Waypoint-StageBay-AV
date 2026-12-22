@@ -1,6 +1,6 @@
 # Handoff: docs refresh to match main through PR #100
 
-- **Owner:** GIDEON docs thread (SCRIBE-style work; SCRIBE and DISPATCH have no definition files, so they did not take part).
+- **Owner:** GIDEON docs refresh (SCRIBE-style work; SCRIBE and DISPATCH have no definition files, so they did not take part).
 - **Date:** 2026-12-20. **Served model:** `claude-sonnet-5-5` (the repo pins `claude-opus-5-5`; reported in `docs/model-registry.md`, awaiting Mubeen's call).
 - **Base:** `main` at a815e6e (merge of PR #100).
 
@@ -26,7 +26,7 @@ Bring the README (EN and FR), `docs/roadmap.md`, `docs/model-registry.md` and `d
 - CRITIC (read-only) reviewed the diff: 6 findings, 5 applied, 1 outside scope (a formatting slip near migrations 14 and 15 in `crates/project-store/src/lib.rs`; run `cargo fmt` to confirm, NOT RUN).
 
 ## Agents and skills actually used
-ORACLE (3 runs), CRITIC (1 run), GIDEON as orchestrator. Not used: FORGE, SCRIBE, DISPATCH, ATLAS, SHERLOCK, SENTINEL, AEGIS, VECTOR, PHOENIX. Skill invoked: `superpowers:verification-before-completion`. No Obsidian, Graphify or NVIDIA use (cloud session).
+ORACLE (3 runs), CRITIC (1 run), GIDEON as orchestrator. Not used: FORGE, SCRIBE, DISPATCH, ATLAS, SHERLOCK, SENTINEL, AEGIS, VECTOR, PHOENIX. Skill invoked: `superpowers:verification-before-completion`. No Obsidian, Graphify or NVIDIA use.
 
 ## Known issues
 - PRs #42, #54, #56 to #58, #61, #91 are absent from merge history and were not checked on GitHub (API access to the renamed repo failed through the proxy): UNVERIFIED.

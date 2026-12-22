@@ -1,6 +1,6 @@
 # Handoff: GIDEON, M1.2 project store (first increment)
 
-- **Owner:** GIDEON (orchestrator, PC session), working directly with no sub-agents
+- **Owner:** GIDEON (orchestrator), working directly with no sub-agents
 - **Date:** 2026-11-17
 - **Branch:** `feat/project-store`, from PR #4 head `f4ec332` (`claude/project-thread-2jg8q9`)
 - **Status:** VERIFIED for the scope below (synthetic data only). M1.2 as a whole is PARTIALLY VERIFIED.
@@ -83,7 +83,7 @@ The tests cover:
 
 ## Next step
 
-1. A CRITIC review of this branch, then a draft PR. The coordinator opens it.
+1. A CRITIC review of this branch, then a draft PR. It is opened separately.
 2. Then add a `ProjectSource` implementation backed by `ProjectStore`, plus the Tauri commands `open_project` and `save_project`. After that comes M1.3: source registration with SHA-256 hashes, with originals never modified.
 
 ## Agents, models, skills

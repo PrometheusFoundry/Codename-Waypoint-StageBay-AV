@@ -1,6 +1,6 @@
 # Handoff: command palette (revamp stage 11a, spec §11)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-02 (work done 2026-12-01)
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: spec §11, a global Ctrl+K command palette with search, keyboard navigation, recent commands, context-aware commands, descriptions and a shortcut reference.

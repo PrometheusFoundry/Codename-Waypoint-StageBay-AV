@@ -1,6 +1,6 @@
 # Handoff: explicit pull sheet links (revamp stage 9b, spec §9)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-27 (work done 2026-11-25)
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §9 "one item may reference several routes and several items one route", and "never delete or overwrite route assignments during a sheet update".

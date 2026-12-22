@@ -1,6 +1,6 @@
-# Handoff: real-drawing DWG test and ARC measuring (Claude thread, 2026-12-20)
+# Handoff: real-drawing DWG test and ARC measuring (2026-12-20)
 
-Owner: Claude (thread session). Scope: ADR-0008 first test on two authorised real AutoCAD DWGs (client data, never in git; only aggregate counts are recorded here), plus the smallest fix for what it showed.
+Owner: Claude. Scope: ADR-0008 first test on two authorised real AutoCAD DWGs (client data, never in git; only aggregate counts are recorded here), plus the smallest fix for what it showed.
 
 ## Results (VERIFIED, Linux release build, main 760487d)
 - Both files are AC1032, open and convert with `cad::dwg`. No error, no panic.

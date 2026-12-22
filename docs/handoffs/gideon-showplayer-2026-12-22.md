@@ -1,6 +1,6 @@
 # Handoff: Flashback inside StageBay, slice 1 (2026-12-22)
 
-- Owner: GIDEON, thread "Integrate all of Flashback into StageBay". No subagents.
+- Owner: GIDEON. No subagents.
 - Scope: ADR-0012, first working slice. Status: PARTIALLY VERIFIED (Linux only).
 
 ## Files

@@ -1,6 +1,6 @@
 # Handoff: MVR reader, slice 1
 
-Owner: audit thread (cloud, Sonnet 5.5). Date: 2026-12-22. Status: PARTIALLY VERIFIED.
+Owner: GIDEON (repo audit, Sonnet 5.5). Date: 2026-12-22. Status: PARTIALLY VERIFIED.
 
 - **Scope:** `crates/mvr` (new, depends on `cablepath-gdtf`); `crates/gdtf` gained a shared, public hardened layer (`read_zip_entry`, `parse_xml`, `Node` with element text) and now resolves the five predefined XML entities and numeric references while refusing any other entity. Behaviour of `read_gdtf` is unchanged.
 - **MVR output:** layers, items (fixture, truss, support, video screen, projector, scene object) with uuid, name, layer, group path, GDTF spec and mode, ids, raw and parsed 4x3 matrix, DMX addresses split into break, universe and slot, and whether the named GDTF file is in the archive.

@@ -1,6 +1,6 @@
 # Handoff: live takeoff manager, first increment (revamp stage 10a, spec §10)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-30
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: spec §10 "Live Takeoff Manager". The takeoff was already derived by the core from routes and the pull sheet (no separate copy). This stage adds sorting, multi-selection, bulk cable-type assignment, export of the selection, search and filter on the Takeoff page, and "click a row → the route on the plan".

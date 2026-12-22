@@ -1,6 +1,6 @@
 # Handoff: cable library (revamp stage 7a, spec §8)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-25
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §8, a project cable library. Cable types carry their standard lengths, so the engine uses the library instead of hardcoded types or lengths.

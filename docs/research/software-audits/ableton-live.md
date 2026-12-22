@@ -1,6 +1,6 @@
 # Software audit: Ableton Live (and Ableton Link)
 
-- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
+- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research group B.
 - **Class (spec section 23):** the spec asks for audio playback and synchronisation. Native StageBay work (A) is a **session/clip launch and Follow Action model** inside Show Control and Playback. Live itself would be an external application (B) reached through MIDI, MIDI clock or MTC, and Ableton **Link** for tempo and phase. Link is also a possible **library** (C-like), but its licence needs a decision first (section 10).
 - **Feature rows:** `docs/research/feature-matrix/ableton-live.csv` (26 rows).
 

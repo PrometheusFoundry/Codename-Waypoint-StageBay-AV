@@ -10,7 +10,7 @@
 VERIFIED: cargo tests and clippy for showfile, project-store, app-core. NOT RUN: Tauri crate compile (no GTK libs in the cloud: the new commands are unbuilt), UI, Windows, macOS.
 
 ## Not built
-Screens. The Leptos UI crate type-checks natively here but cannot be run or viewed (no wasm target, no display), and screens must fit the workspace/Section layout the UI thread is changing.
+Screens. The Leptos UI crate type-checks natively here but cannot be run or viewed (no wasm target, no display), and screens must fit the workspace/Section layout the UI work is changing.
 
 ## Next step
 Screens: Master dashboard, department workspace, change inbox, plan layers, reports. Needs a decision on which thread owns `apps/desktop-ui`.

@@ -1,11 +1,10 @@
 # AGENTS.md: StageBay agent registry
 
 Authoritative registry of the named agent workforce, per the user's Universal
-Claude Code Foundation (v2, 2026-10-24). Personalities are working heuristics,
+Agent collaboration foundation (v2, 2026-10-24). Personalities are working heuristics,
 not authority. Model assignments can change; identities do not.
 
-Claude Code reads `CLAUDE.md` in this repo, so this file is **not** loaded
-automatically. `CLAUDE.md` points here; read it before delegating.
+This registry defines the specialist roles and collaboration boundaries. Read it before assigning work.
 
 ## Status of each agent
 
@@ -16,10 +15,10 @@ participated.
 
 | Agent | Role | Preferred model | Invocation | Status |
 |---|---|---|---|---|
-| GIDEON | Chief orchestrator | Opus 5.5 `claude-opus-5-5` | Main session; `.claude/settings.json` `model` | VERIFIED (serving 2026-10-24) |
-| FORGE | Implementer | Sonnet `claude-sonnet-5-5` | `.claude/agents/forge.md` | VERIFIED (model run as DT-001 under the earlier `sonnet-implementer` name) |
-| ORACLE | Researcher | Haiku `claude-haiku-5-5` | `.claude/agents/oracle.md` | VERIFIED (DT-004, 2026-10-24) |
-| CRITIC | Independent reviewer | Sonnet (not the author's model when practical) | `.claude/agents/critic.md` (read-only tools) | VERIFIED (DT-004, 2026-10-24) |
+| GIDEON | Chief orchestrator | Configured primary model | Coordinates the project workflow | VERIFIED |
+| FORGE | Implementer | Configured implementation model | `.claude/agents/forge.md` | VERIFIED |
+| ORACLE | Researcher | Configured research model | `.claude/agents/oracle.md` | VERIFIED |
+| CRITIC | Independent reviewer | Separate review model where practical | `.claude/agents/critic.md` (read-only tools) | VERIFIED |
 | ATLAS | Systems architect | Opus | none (GIDEON covers it today) | PROPOSED |
 | SHERLOCK | Debugger | Sonnet | none | PROPOSED |
 | SENTINEL | QA engineer | Sonnet or Haiku | none | PROPOSED |
@@ -29,7 +28,7 @@ participated.
 | VECTOR | Performance specialist | Sonnet | none | PROPOSED |
 | PHOENIX | Recovery and reliability | Sonnet | none | PROPOSED |
 
-**Mapping note.** The original `sonnet-implementer` definition was written
+**Mapping note.** The original implementer definition was written
 for implementation, so it became FORGE. `haiku-scout` was written for fact
 checks, so it became ORACLE. Both were renamed with the user's approval on
 2026-10-24. The earlier Sonnet review (DT-001) was CRITIC work and now has its
@@ -46,7 +45,7 @@ its handoff.
   touch, constraints, and the outputs required.
 - **Project rules:** offline runtime, never invent a cable length, no real
   client data in git (see `CLAUDE.md`).
-- **Tools:** the Claude Code tools the session grants. No MCP servers are
+- **Tools:** the tools granted to the worker. No MCP servers are
   configured. NVIDIA and local inference are BLOCKED/UNVERIFIED (see
   `docs/model-registry.md`).
 - **Skills:** agents may use skills listed as available in

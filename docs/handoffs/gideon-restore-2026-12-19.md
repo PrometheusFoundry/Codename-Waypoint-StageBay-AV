@@ -1,6 +1,6 @@
 # Handoff: restore and automatic backup (revamp stage 13b, spec §13)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-19
 - Status: PARTIALLY VERIFIED. Store, core and render tests, clippy (native, wasm32, Tauri crate) pass. Real Tauri window NOT RUN in this handoff (see the window-check note if one was added). Windows NOT RUN.
 - Objective: spec §13 recovery. Restore a checked backup, and take a backup before the two updates that rewrite most project data.

@@ -1,7 +1,7 @@
 # Handoff: PR #1 finding M2, cap every sum at 2^53 µm
 
 - **Task:** Q5 / M1.1 sub-item (PR #1 CRITIC finding M2)
-- **Owner / date:** GIDEON (cloud project thread, Opus 5.5), 2026-11-17
+- **Owner / date:** GIDEON (Opus 5.5), 2026-11-17
 - **Status:** VERIFIED in the cloud (Linux). Windows run NOT RUN.
 - **Decision:** Mubeen chose "Cap every sum, change test" on 2026-11-17.
 
