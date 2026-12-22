@@ -612,6 +612,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-mvr"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gdtf",
+ "zip 9.10.0",
+]
+
+[[package]]
 name = "cablepath-project-store"
 version = "0.1.0"
 dependencies = [

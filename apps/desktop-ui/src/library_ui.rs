@@ -127,7 +127,35 @@ fn FilesCard(ctl: LibraryCtl) -> impl IntoView {
             }
         })
     };
-    let review = move || {
+    view! {
+        <section data-testid="lib-files" aria-label=tr("Fichiers de biblioth\u{e8}que")>
+            <h3>{tr("Importer, exporter, mod\u{e8}les")}</h3>
+            <div class="side-actions">
+                <input class="field mono" type="text" data-testid="lib-file-path" aria-label=tr("Fichier de biblioth\u{e8}que")
+                    placeholder=tr("Chemin absolu du fichier .csv")
+                    prop:value=move || ctl.file_path.get()
+                    on:input=move |ev| ctl.file_path.set(event_target_value(&ev)) />
+                <button type="button" class="btn" data-testid="lib-import-preview"
+                    disabled=move || ctl.busy.get() || path_empty()
+                    on:click=move |_| ctl.on_preview.run(ctl.file_path.get_untracked())>{icons::upload()}{tr("Charger / importer")}</button>
+                <button type="button" class="btn" data-testid="lib-save-template"
+                    disabled=move || ctl.busy.get() || path_empty() || ctl.types.with(Vec::is_empty)
+                    on:click=move |_| ctl.on_export.run(Some(ctl.file_path.get_untracked()))>{tr("Enregistrer comme mod\u{e8}le")}</button>
+                <button type="button" class="btn" data-testid="lib-export"
+                    disabled=move || ctl.busy.get() || ctl.types.with(Vec::is_empty)
+                    on:click=move |_| ctl.on_export.run(None)>{tr("Exporter (dossier du projet)")}</button>
+            </div>
+            {exported}
+            <p class="muted small">{tr("Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais.")}</p>
+            <p class="muted small">{tr("Enregistr\u{e9}e dans le projet. Le type choisi pour un c\u{e2}ble fixe ses longueurs standard ; chaque modification cr\u{e9}e une r\u{e9}vision, not\u{e9}e dans le r\u{e9}sultat du c\u{e2}ble.")}</p>
+        </section>
+    }
+}
+
+/// What an import would change, shown before anything is applied.
+#[component]
+fn ImportReview(ctl: LibraryCtl) -> impl IntoView {
+    move || {
         ctl.preview.get().map(|p| {
             let can = p.can_apply();
             let count = |c: &str| p.rows.iter().filter(|r| r.change == c).count();
@@ -189,29 +217,6 @@ fn FilesCard(ctl: LibraryCtl) -> impl IntoView {
                 </div>
             }
         })
-    };
-    view! {
-        <section class="card lib-files" data-testid="lib-files" aria-label=tr("Fichiers de biblioth\u{e8}que")>
-            <h3>{tr("Importer, exporter, mod\u{e8}les")}</h3>
-            <p class="muted small">{tr("Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais.")}</p>
-            <div class="plan-bar lib-filters">
-                <input class="field mono" type="text" data-testid="lib-file-path" aria-label=tr("Fichier de biblioth\u{e8}que")
-                    placeholder=tr("Chemin absolu du fichier .csv")
-                    prop:value=move || ctl.file_path.get()
-                    on:input=move |ev| ctl.file_path.set(event_target_value(&ev)) />
-                <button type="button" class="btn" data-testid="lib-import-preview"
-                    disabled=move || ctl.busy.get() || path_empty()
-                    on:click=move |_| ctl.on_preview.run(ctl.file_path.get_untracked())>{icons::upload()}{tr("Charger / importer")}</button>
-                <button type="button" class="btn" data-testid="lib-save-template"
-                    disabled=move || ctl.busy.get() || path_empty() || ctl.types.with(Vec::is_empty)
-                    on:click=move |_| ctl.on_export.run(Some(ctl.file_path.get_untracked()))>{tr("Enregistrer comme mod\u{e8}le")}</button>
-                <button type="button" class="btn" data-testid="lib-export"
-                    disabled=move || ctl.busy.get() || ctl.types.with(Vec::is_empty)
-                    on:click=move |_| ctl.on_export.run(None)>{tr("Exporter (dossier du projet)")}</button>
-            </div>
-            {exported}
-            {review}
-        </section>
     }
 }
 
@@ -287,6 +292,11 @@ fn TypeForm(ctl: LibraryCtl, editing: Option<String>) -> impl IntoView {
             </label>
         }
     };
+    let archived = editing.as_ref().is_some_and(|id| {
+        ctl.types
+            .with_untracked(|ts| ts.iter().any(|t| &t.type_id == id && t.archived))
+    });
+    let edited = editing.clone();
     let title = match &editing {
         Some(id) => format!("{} {id}", tr("Modifier")),
         None => tr("Nouveau type de c\u{e2}ble").to_string(),
@@ -300,9 +310,9 @@ fn TypeForm(ctl: LibraryCtl, editing: Option<String>) -> impl IntoView {
     };
     let inventory = move || f.with(|x| x.stock == "inventory");
     view! {
-        <section class="card lib-form" data-testid="lib-form" aria-label=title.clone()>
-            <h3>{icons::cable()}{title.clone()}</h3>
-            <div class="form-grid">
+        <section class="lib-form" data-testid="lib-form" aria-label=title.clone()>
+            <h3>{title.clone()}</h3>
+            <div class="side-form">
                 {field(tr("Nom"), "lib-name", |x| x.name.clone(), |x, v| x.name = v)}
                 {field(tr("Cat\u{e9}gorie"), "lib-category", |x| x.category.clone(), |x, v| x.category = v)}
                 {field(tr("Connecteur"), "lib-connector", |x| x.connector.clone(), |x, v| x.connector = v)}
@@ -354,6 +364,18 @@ fn TypeForm(ctl: LibraryCtl, editing: Option<String>) -> impl IntoView {
                     on:click=save>{icons::check()}{tr("Enregistrer")}</button>
                 <button type="button" class="btn" data-testid="lib-cancel"
                     on:click=move |_| { ctl.error.set(None); ctl.form.set(None); }>{tr("Annuler")}</button>
+                {edited.map(|id| {
+                    let id_a = id.clone();
+                    view! {
+                        <span class="row-break"></span>
+                        <button type="button" class="btn" data-testid="lib-duplicate" disabled=move || ctl.busy.get()
+                            on:click=move |_| ctl.on_duplicate.run(id.clone())>{tr("Dupliquer")}</button>
+                        <button type="button" class="btn" data-testid="lib-archive" disabled=move || ctl.busy.get()
+                            title=if archived { tr("Rendre ce type de nouveau disponible") } else { tr("Masquer pour les nouveaux c\u{e2}bles ; les c\u{e2}bles qui l'utilisent le gardent") }
+                            on:click=move |_| { ctl.form.set(None); ctl.on_archive.run((id_a.clone(), !archived)); }>
+                            {if archived { tr("Restaurer") } else { tr("Archiver") }}</button>
+                    }
+                })}
             </div>
         </section>
     }
@@ -403,7 +425,7 @@ pub fn LibrarySection(
         });
         if list.is_empty() {
             return view! {
-                <tr><td colspan="10" class="muted" data-testid="lib-empty">
+                <tr><td colspan="9" class="muted" data-testid="lib-empty">
                     {if ctl.types.with(Vec::is_empty) { tr("Aucun type de c\u{e2}ble : cr\u{e9}ez le premier.") } else { tr("Aucun type ne correspond au filtre.") }}
                 </td></tr>
             }
@@ -417,7 +439,7 @@ pub fn LibrarySection(
                     lengths_text(&t, units)
                 };
                 let source = if t.stock == "own" { tr("propres") } else { tr("inventaire") };
-                let (id_e, id_d, id_a) = (t.type_id.clone(), t.type_id.clone(), t.type_id.clone());
+                let (id_e, id_s) = (t.type_id.clone(), t.type_id.clone());
                 let archived = t.archived;
                 let maker = [t.manufacturer.as_str(), t.part_number.as_str()]
                     .iter()
@@ -426,31 +448,23 @@ pub fn LibrarySection(
                     .collect::<Vec<_>>()
                     .join(" \u{b7} ");
                 view! {
-                    <tr data-testid="lib-row" data-type=t.type_id.clone() class:archived=archived>
+                    <tr data-testid="lib-row" data-type=t.type_id.clone() class:archived=archived
+                        class:sel=move || ctl.form.with(|f| f.as_ref().and_then(Option::as_ref) == Some(&id_s))
+                        on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(Some(id_e.clone()))); }>
                         <td><i class="swatch" style:background=t.color.clone() aria-hidden="true"></i>
                             <span class="mono">{t.type_id.clone()}</span></td>
-                        <td><strong>{t.name.clone()}</strong>
+                        <td><button type="button" class="cell-link" data-testid="lib-edit" title=tr("Modifier")>{t.name.clone()}</button>
                             {archived.then(|| view! { <span class="chip mini">{tr("archiv\u{e9}")}</span> })}
-                            <div class="muted small">{t.description.clone()}</div></td>
+                            {(!t.description.is_empty()).then(|| view! { <div class="muted small">{t.description.clone()}</div> })}</td>
                         <td>{t.category.clone()}</td>
                         <td>{t.connector.clone()}</td>
                         <td class="small">{maker}</td>
                         <td class="mono" data-testid="lib-lengths-cell"
                             title=t.catalog_revision.clone().unwrap_or_else(|| tr("aucune longueur : c\u{e2}ble NON R\u{c9}SOLU").into())>
-                            {lengths}<div class="muted small">{source}</div></td>
+                            {lengths}<span class="muted small src">{source}</span></td>
                         <td class="small" data-testid="lib-slack-cell">{slack_text(&t.name, &ctl.slack.get(), units).unwrap_or_else(|| "\u{2014}".into())}</td>
                         <td class="mono">{t.routes}</td>
                         <td class="mono">{format!("r{}", t.revision)}</td>
-                        <td><div class="lib-actions">
-                            <button type="button" class="btn compact" data-testid="lib-edit" disabled=move || ctl.busy.get()
-                                on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(Some(id_e.clone()))); }>{tr("Modifier")}</button>
-                            <button type="button" class="btn compact" data-testid="lib-duplicate" disabled=move || ctl.busy.get()
-                                on:click=move |_| ctl.on_duplicate.run(id_d.clone())>{tr("Dupliquer")}</button>
-                            <button type="button" class="btn compact" data-testid="lib-archive" disabled=move || ctl.busy.get()
-                                title=if archived { tr("Rendre ce type de nouveau disponible") } else { tr("Masquer pour les nouveaux c\u{e2}bles ; les c\u{e2}bles qui l'utilisent le gardent") }
-                                on:click=move |_| ctl.on_archive.run((id_a.clone(), !archived))>
-                                {if archived { tr("Restaurer") } else { tr("Archiver") }}</button>
-                        </div></td>
                     </tr>
                 }
             })
@@ -458,16 +472,11 @@ pub fn LibrarySection(
             .into_any()
     };
     view! {
-        <div class="page" data-testid="section-library">
-            <div class="page-head">
-                <h2>{tr("Biblioth\u{e8}que de c\u{e2}bles")}</h2>
-                <button type="button" class="btn primary" data-testid="lib-new" disabled=move || ctl.busy.get()
-                    on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(None)); }>{icons::plus()}{tr("Nouveau type")}</button>
-            </div>
-            <p class="muted small">{tr("Enregistr\u{e9}e dans le projet. Le type choisi pour un c\u{e2}ble fixe ses longueurs standard ; chaque modification cr\u{e9}e une r\u{e9}vision, not\u{e9}e dans le r\u{e9}sultat du c\u{e2}ble.")}</p>
-            {move || ctl.form.get().map(|editing| view! { <TypeForm ctl=ctl editing=editing /> })}
-            <FilesCard ctl=ctl />
-            <div class="plan-bar lib-filters">
+        <div class="page flush" data-testid="section-library">
+            <div class="page-head"><h2>{tr("Biblioth\u{e8}que de c\u{e2}bles")}</h2></div>
+            <div class="split">
+            <section class="split-main" aria-label=tr("Biblioth\u{e8}que de c\u{e2}bles")>
+            <div class="split-bar lib-filters">
                 <input class="field" type="search" data-testid="lib-search" aria-label=tr("Rechercher un type")
                     placeholder=tr("Rechercher (nom, cat\u{e9}gorie, connecteur, r\u{e9}f\u{e9}rence)")
                     prop:value=move || search.get() on:input=move |ev| search.set(event_target_value(&ev)) />
@@ -476,18 +485,29 @@ pub fn LibrarySection(
                     <option value="">{tr("Toutes les cat\u{e9}gories")}</option>
                     {move || categories().into_iter().map(|c| view! { <option value=c.clone()>{c.clone()}</option> }).collect_view()}
                 </select>
-                <label class="small"><input type="checkbox" data-testid="lib-show-archived"
+                <label class="check-inline"><input type="checkbox" data-testid="lib-show-archived"
                     prop:checked=move || show_archived.get()
                     on:change=move |ev| show_archived.set(event_target_checked(&ev)) />{tr(" Afficher les archiv\u{e9}s")}</label>
+                <button type="button" class="btn primary" data-testid="lib-new" disabled=move || ctl.busy.get()
+                    on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(None)); }>{icons::plus()}{tr("Nouveau type")}</button>
             </div>
             {move || (ctl.form.get().is_none()).then(|| ctl.error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> }))}
+            <ImportReview ctl=ctl />
             <table class="table lib-table" data-testid="lib-table">
                 <thead><tr>
                     <th>"ID"</th><th>{tr("Nom")}</th><th>{tr("Cat\u{e9}gorie")}</th><th>{tr("Connecteur")}</th>
-                    <th>{tr("Fabricant \u{b7} r\u{e9}f.")}</th><th>{tr("Longueurs standard")}</th><th title=tr("R\u{e8}gle de mou (R\u{e9}glages), par nom de type")>{tr("Mou")}</th><th>{tr("C\u{e2}bles")}</th><th>{tr("R\u{e9}v.")}</th><th></th>
+                    <th>{tr("Fabricant \u{b7} r\u{e9}f.")}</th><th>{tr("Longueurs standard")}</th><th title=tr("R\u{e8}gle de mou (R\u{e9}glages), par nom de type")>{tr("Mou")}</th><th>{tr("C\u{e2}bles")}</th><th>{tr("R\u{e9}v.")}</th>
                 </tr></thead>
                 <tbody>{rows}</tbody>
             </table>
+            </section>
+            <aside class="split-side">
+                {move || match ctl.form.get() {
+                    Some(editing) => view! { <TypeForm ctl=ctl editing=editing /> }.into_any(),
+                    None => view! { <FilesCard ctl=ctl /> }.into_any(),
+                }}
+            </aside>
+            </div>
         </div>
     }
     .into_any()

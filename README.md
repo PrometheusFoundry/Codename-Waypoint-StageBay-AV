@@ -1,495 +1,758 @@
 <div align="center">
 
+<img src="assets/brand/stagebay-logo.svg" width="180" alt="StageBay logo">
+
+<img src="assets/brand/stagebay-readme-banner.svg" width="100%" alt="StageBay — AV production engineering">
+
+<h1>StageBay</h1>
+
+<p><strong>One production. One connected workspace. From the drawing to showtime.</strong></p>
+
+<p>
+  StageBay is a local-first desktop environment for audiovisual production engineering.
+  It brings drawing-based cable takeoff together with project data, equipment planning,
+  signal-flow modelling, LED-wall tools, show preparation, validation and delivery.
+</p>
+
+[![Rust](https://img.shields.io/badge/Rust-2024%20Edition-111827?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?style=for-the-badge&logo=tauri&logoColor=111827)](https://tauri.app/)
+[![Leptos](https://img.shields.io/badge/Leptos-0.8-EF3939?style=for-the-badge)](https://leptos.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-local%20storage-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![Status](https://img.shields.io/badge/status-active%20development-55D6BE?style=for-the-badge)](#project-status)
+
 **English** · [Français](docs/readme/README.fr.md)
 
-# 🎛️ StageBay
-
-### *Every metre of cable, explained.*
-
-> **StageBay is the one-stop shop for AV technicians.** Cable takeoff is the foundation, and more modules are planned on top of it. **CablePath** is the cable takeoff module. The product was renamed from "CablePath AV" on 2026-12-19; crate names, the app identifier and file formats are unchanged.
-
-| Module | What it covers | Status |
-|---|---|---|
-| **CablePath** (core) | Drawings, measured routes, takeoff, pull sheets, stock, validation, exports, backups | ✅ Built · synthetic data |
-| **Labels** | Cable labels on Avery sheets, `{field}` fill, CSV of fields | 🧪 Built (`crates/labels`): model, takeoff rows to labels, label-sheet PDF, export from the app. Printed sheet sizes UNVERIFIED; window and printing NOT RUN |
-| **Show playback** | Exchange with [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) | 📋 Planned. No writer is on `main` (an earlier README listed `crates/showplayer`, which is not in the repository). Scope still to be confirmed ([integration plan](docs/design/integration-plan-2026-12-19.md)) |
-| **Signal flow** | Devices, links with metre limits, findings in Validation | 🧪 Partial (`crates/signalflow`, migration 14, a screen). No ports, rack or drag-and-drop canvas. Limits for HDMI, SDI and Dante UNVERIFIED |
-| **LED wall** | Wall sizing, processors, data and power runs | 📋 Planned. Only the window restyle took ideas from ledwalltool |
-| **Timing and sync** | Run of show, countdown clocks | 🧪 Partial (`crates/timing`, migration 15, a Conduite card, a Live Mode workspace with clock and cue countdown). No cue triggering; the live clock NOT RUN in a real window |
-
-The plan and the licence review of the reference repos are in [`docs/design/integration-plan-2026-12-19.md`](docs/design/integration-plan-2026-12-19.md). Credits are at the [bottom of this page](#credits-and-references).
-
-**Turn AV drawings and pull sheets into a cable takeoff you can actually defend:<br>
-measured routes on the drawing, a clean cable list for the crew, and a receipt for every length.**
-
-[![Rust](https://img.shields.io/badge/Rust-2024_edition-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Leptos](https://img.shields.io/badge/UI-Leptos_0.8-EF3939?style=for-the-badge)](https://leptos.dev/)
-[![Tauri](https://img.shields.io/badge/Shell-Tauri_2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
-[![WebAssembly](https://img.shields.io/badge/WASM-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)](https://webassembly.org/)
-
-[![Offline](https://img.shields.io/badge/runtime-100%25_offline-2EA44F?style=for-the-badge)](#-the-rules-we-dont-break)
-[![No cloud](https://img.shields.io/badge/cloud_calls-zero-2EA44F?style=for-the-badge&logo=icloud&logoColor=white)](#-the-rules-we-dont-break)
-[![Windows · macOS planned](https://img.shields.io/badge/platform-Windows_·_macOS_planned-0078D6?style=for-the-badge&logo=windows&logoColor=white)](docs/decisions/ADR-0002-desktop-stack.md)
-[![Status](https://img.shields.io/badge/status-prototype_·_synthetic_data-F59E0B?style=for-the-badge)](#-where-we-are-right-now)
-
-<sub>Built by an AV technical director at the Palais des congrès de Montréal, for crews who want a reason behind every number.</sub>
+[The idea](#the-stagebay-idea) · [Explore the workspace](#the-stagebay-workspace) · [Capabilities](#capability-guide) · [Workflow](#from-first-drawing-to-showtime) · [Architecture](#under-the-hood) · [Build](#build-from-source) · [Roadmap](#project-status)
 
 </div>
 
 ---
 
-## 📑 Contents
+## The StageBay idea
 
-- [🎬 The pitch](#-the-pitch)
-- [🧾 A length with receipts](#-a-length-with-receipts)
-- [🖥️ What it looks like today](#️-what-it-looks-like-today)
-- [🧭 At a glance](#-at-a-glance)
-- [🛠️ Features: built vs on the bench](#️-features-built-vs-on-the-bench)
-- [🧱 Architecture](#-architecture)
-- [📜 The rules we don't break](#-the-rules-we-dont-break)
-- [📍 Where we are right now](#-where-we-are-right-now)
-- [🗺️ Roadmap](#️-roadmap)
-- [🚀 Build it yourself](#-build-it-yourself)
-- [🗂️ Repo map](#️-repo-map)
-- [🤖 How it's built](#-how-its-built)
-- [❓ FAQ](#-faq)
+An AV production is not a collection of unrelated spreadsheets. It is a system of connected decisions.
 
----
+A drawing describes physical routes. A pull sheet describes equipment requirements. An inventory describes what is available. A signal plan describes how devices connect. A schedule describes when the system is used. Changes in one place can affect several others.
 
-## 🎬 The pitch
+StageBay is being built around that reality.
 
-Picture load-in day. Ballroom, three rooms, forty speaker drops, a rack in the back corner.
-Somebody asks: *"Why is this run 30 metres and not 25?"*
+Its foundation is **CablePath**, a drawing-based cable takeoff workflow. From there, the application is expanding into a connected production engineering environment: project setup, drawing review, cable libraries, stock reconciliation, signal flow, LED-wall planning, show timing, cue control, production records and delivery.
 
-The usual answer is a shrug, a spreadsheet nobody else understands, and a tech's gut.
-**StageBay's answer is a breakdown:**
+The ambition is straightforward:
 
-> The route is **18.4 m** measured off the drawing, plus a **6 m** vertical rise and **1.5 m** of
-> approved slack. That's **25.9 m** required, so we pull a **30 m** stock cable from catalogue
-> `CAT-2026-01`. Every number links back to the drawing entity or the approved rule it came from.
+- **Design with context.** Keep drawings, devices, cables, schedules and project records connected.
+- **Measure with evidence.** Make units, geometry, allowances and calculation rules visible.
+- **Find problems before load-in.** Surface missing information, mismatches and unresolved decisions while there is still time to act.
+- **Create useful production documents.** Turn reviewed project data into takeoffs, pull lists, labels, reports and exports.
+- **Keep the operator in control.** Imports are reviewed, changes are explicit and show-control output is opt-in.
+- **Work locally.** Keep project files and core engineering workflows on the workstation rather than depending on a hosted service.
 
-And when there's no evidence for a length? The app **does not guess**. It says
-**`UNRESOLVED`** in big red letters, tells you why, and blocks approval until a human fixes it.
+StageBay is not presented as a finished, production-certified suite. It is an actively developed platform, and the status of each capability is called out below.
 
-That's the whole philosophy: **deterministic, traceable, reviewable, offline.**
 
----
+## See StageBay in motion
 
-## 🧾 A length with receipts
+The diagrams below are **animated product illustrations**, not screenshots or claims of finished UI. They show how the major engineering workflows fit together.
 
-Every calculated length is a stack of named contributions. Nothing hides in a fudge factor.
+<div align="center">
+  <img src="assets/animations/cable-path.svg" width="100%" alt="Animated illustration of a cable route traced from source through patch and rack to destination">
+  <p><strong>CABLE PATH</strong> · Drawings become measured routes and actionable cable requirements.</p>
+  <img src="assets/animations/signal-flow.svg" width="100%" alt="Animated signal-flow illustration connecting source, processing, distribution and destination">
+  <p><strong>SIGNAL FLOW</strong> · Model devices, signal types, connections and validation limits.</p>
+  <img src="assets/animations/video-led.svg" width="100%" alt="Animated LED wall planning illustration showing display geometry and data and power planning">
+  <p><strong>VIDEO &amp; LED</strong> · Organise wall geometry, processor context and infrastructure planning.</p>
+  <img src="assets/animations/showtime.svg" width="100%" alt="Animated run-of-show cue list and GO control illustration">
+  <p><strong>SHOWTIME</strong> · Prepare cue timing and a focused live-operating view.</p>
+</div>
 
-```text
-Route R-001                                   source                     length
-──────────────────────────────────────────────────────────────────────────────────
-  segment S1                                  synthetic.dxf#S1           12.400 m
-  segment S2                                  synthetic.dxf#S2            6.000 m
-                                                          measured path  18.400 m
-  + vertical rise                             VerticalTransition r1       6.000 m
-  + slack                                     Slack r1                    1.500 m
-                                                        required length  25.900 m
-  ➜ selected stock                            catalogue CAT-2026-01      30.000 m
-```
 
-<sub>Numbers from the synthetic `R-001` fixture of the calculation core's tests.</sub>
+## Product workspace previews
 
-Under the hood:
+These are **repo-owned SVG interface concept illustrations** created to communicate a possible information hierarchy and workflow. They are not captured screenshots of a running StageBay build, and they do not claim that every depicted control is implemented.
 
-- 📏 **Lengths are integer micrometres**, not floats. No rounding drift, no `0.1 + 0.2` surprises.
-- 📐 **Imperial is the team's primary display:** feet and inches to 1/16 in, rounded up. Metric is supported everywhere ([ADR-0004](docs/decisions/ADR-0004-measurement-service.md)).
-- 🧮 **Units are explicit.** A drawing with no declared units does not get silently treated as millimetres.
-- ✅ **Rules only count when approved.** A slack rule with no approver and date is excluded and flagged. Slack is a percentage with a min and max per cable family, and needs approval ([ADR-0003](docs/decisions/ADR-0003-slack-percent-and-cable-joins.md)).
-- 🧷 **Every contribution carries a source reference**, so a reviewer can walk back to the evidence.
-
----
-
-## 🖥️ What it looks like today
-
-The current workspace, captured in a real Tauri window on Linux with synthetic files only.
+<div align="center">
+  <img src="docs/screenshots/command-center-concept.svg" width="100%" alt="Synthetic StageBay command-centre concept preview">
+  <p><strong>COMMAND CENTRE</strong> · Project overview and operational status.</p>
+</div>
 
 <table>
-<tr>
-<td width="50%" align="center"><b>📐 Plan view and route tracing</b></td>
-<td width="50%" align="center"><b>🧾 Takeoff and pull sheet reconciliation</b></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/plan-workspace-synthetic.png" alt="Plans: synthetic arc-tray DXF with cable C-001 traced along a measured arc, shared run PC-01, route details with the length NON RÉSOLU until a cable type is chosen, takeoff table below"></td>
-<td><img src="docs/screenshots/takeoff-reconciliation-synthetic.png" alt="Takeoff: five cables from a synthetic PDF pull sheet, reconciliation listing lines without a traced route and MON-09 missing its destination"></td>
-</tr>
-<tr>
-<td>A route traced on the drawing and measured in ft-in (arc included), reused through shared run <code>PC-01</code>. No cable type yet, so the total stays <b>NON RÉSOLU</b>.</td>
-<td>A pull sheet applied after review. Reconciliation reports what doesn't match (no route yet, a missing destination) and changes nothing on its own.</td>
-</tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/plan-workspace-concept.svg" width="100%" alt="Synthetic drawing workspace concept"><br><strong>DRAWING WORKSPACE</strong><br><sub>Plan context and engineering workspace.</sub></td>
+    <td width="50%"><img src="docs/screenshots/plan-tracing-concept.svg" width="100%" alt="Synthetic cable route tracing concept"><br><strong>ROUTE TRACING</strong><br><sub>Measured paths and route-level detail.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pullsheet-review-concept.svg" width="100%" alt="Synthetic pull-sheet import review concept"><br><strong>PULL-SHEET REVIEW</strong><br><sub>Preview, map and review imported source lines.</sub></td>
+    <td width="50%"><img src="docs/screenshots/takeoff-reconciliation-concept.svg" width="100%" alt="Synthetic takeoff reconciliation concept"><br><strong>TAKEOFF RECONCILIATION</strong><br><sub>Compare traced requirements with source data.</sub></td>
+  </tr>
 </table>
 
-<details>
-<summary><b>More screens</b></summary>
-<br>
-<img src="docs/screenshots/pullsheet-review-synthetic.png" alt="Pull sheet review for a synthetic two-page PDF: header line, column mapping with sample values, page-named issues, lines to add, Apply and Cancel">
-<br><sub>Pull sheet review (synthetic PDF): header line, column mapping, issues named by page, then Apply.</sub>
-<br><br>
-Earlier screens:
-<a href="docs/screenshots/command-center-synthetic.png">command centre</a> and
-<a href="docs/screenshots/plan-tracing-synthetic.png">first plan tracing</a> (2026-11-17), and the first prototype,
-<a href="docs/screens/ui-resolved.png">resolved route R-001</a> and
-<a href="docs/screens/ui-unresolved.png">unresolved route R-002</a>.
-</details>
+## Engineering diagrams
 
----
+The diagrams below describe the intended product workflows and local architecture. They are explanatory diagrams, not implementation-completeness claims.
 
-## 🧭 At a glance
+<div align="center">
+  <img src="assets/diagrams/production-pipeline.svg" width="100%" alt="StageBay production engineering pipeline diagram">
+  <p><strong>FROM SOURCE TO DELIVERY</strong> · A connected, reviewable production workflow.</p>
+  <img src="assets/diagrams/validation-loop.svg" width="100%" alt="StageBay validation and operator review loop">
+  <p><strong>VALIDATE, REVIEW, REVALIDATE</strong> · Findings remain visible until addressed or dispositioned.</p>
+  <img src="assets/diagrams/local-architecture.svg" width="100%" alt="StageBay local-first desktop architecture diagram">
+  <p><strong>LOCAL-FIRST ARCHITECTURE</strong> · Desktop UI, Rust services and local project data.</p>
+</div>
 
-| | |
+## The StageBay workspace
+
+StageBay is organised around a project and a set of specialised workspaces. The intention is to let a technical team move from planning to verification without losing the project context.
+
+| Workspace | Purpose |
 |---|---|
-| 🎯 **What** | Local-first desktop app for AV cable route takeoffs and cable lists |
-| 👷 **Who** | AV system designers, technical directors, production crew, and whoever signs off the takeoff |
-| 📥 **Inputs** | DXF plans (import, plan view, route tracing). Pull sheets as CSV/TXT, Excel/OpenDocument, and text PDF (experimental). Rental-house stock CSV. Cable library CSV. DWG and PDF drawings are not supported yet |
-| 📤 **Outputs** | Cable list and route takeoff exported to CSV, XLSX and PDF, in the project's units. Frozen, approved revisions are planned |
-| 🦀 **Stack** | Rust everywhere: pure domain and adapter crates, Leptos UI compiled to WASM, Tauri 2 desktop shell |
-| 🔌 **Network** | None at runtime. No hosted AI, no telemetry, no account, no API keys |
-| 🧪 **Data in this repo** | Synthetic fixtures only. Real client drawings and pull sheets never go in git |
+| **Projects** | Create, open and manage production projects, their metadata, drawings and saved state. |
+| **Drawings** | Inspect CAD geometry, layers and drawing objects; establish scale and trace physical routes. |
+| **Cable Path** | Build measured cable routes and convert them into a structured takeoff. |
+| **Takeoff** | Review cable requirements, groups, totals, unresolved items and source-sheet reconciliation. |
+| **Library** | Maintain cable definitions and reusable project cable information. |
+| **Inventory** | Import stock information and compare required cable with available products and lengths. |
+| **Validation** | Review findings, warnings, accepted decisions and project checks. |
+| **Reports & Delivery** | Produce supported exports and operational lists from project data. |
+| **Signal Flow** | Model devices, connections, signal types and cable-length constraints. |
+| **Video & LED** | Plan LED walls, processors, canvases and related video infrastructure. |
+| **Media Server** | A dedicated workspace destination for media-server planning; capability is still being developed. |
+| **Audio** | Audio-system planning and console-control foundations, with the extent of the current UI clearly separated from future work. |
+| **Network** | A home for network devices, switches, interfaces, addressing and topology planning. |
+| **Documentation** | A destination for project documents, data sheets, previews and templates; not all document workflows are wired yet. |
+| **Run of Show** | Organise cue order, estimated durations and calculated schedule times. |
+| **Live** | Follow the current and next cue in a show-oriented live workspace. |
+
+The application also includes desktop-oriented conveniences such as a command palette, keyboard shortcuts, adjustable panels, saved workspace layouts, language and typography preferences, project backup and restore.
+
+> **Important distinction:** a workspace destination or visible concept is not proof that every planned tool inside it is complete. The capability guide below separates working foundations from partial, experimental and not-yet-built areas.
+
+## Visual reference gallery and module examples
+
+The reference gallery connects external AV and CAD workflows to concrete StageBay interface examples. It includes source-attributed images from NexCue, SpaceCrafter Studio, Meyer Sound and Autodesk Community, alongside original StageBay concept SVGs.
+
+- [External reference gallery and attribution](docs/reference-images/README.md)
+- [Show control / cue rundown example](docs/examples/reference-nexcue-show-control.svg)
+- [Spatial plan / wayfinding example](docs/examples/reference-spacecrafter-spatial-plan.svg)
+- [Audio processing / system documentation example](docs/examples/reference-meyersound-audio-processing.svg)
+- [CAD drawing workspace example](docs/examples/reference-autodesk-cad-workspace.svg)
+
+The external images are embedded from their publishers and require an internet connection. The local SVGs are original design studies, not captured screenshots or claims of implemented functionality.
+
+## UI/UX direction
+
+A module-by-module design blueprint is available in [`docs/design/UI-UX-RECOMMENDATIONS.md`](docs/design/UI-UX-RECOMMENDATIONS.md). It covers the recommended shell, information hierarchy, interaction patterns, safety states and priorities for every major StageBay workspace, including Projects, Drawings, Cable Path, Takeoff, Pull Sheets, Library, Inventory, Validation, Reports, Labels, Signal Flow, Video & LED, Audio, Network, Media Server, Documentation, Run of Show, Live and Production coordination.
+
+The core design principle is to keep the engineering work visible: drawings remain central while routing, measurement provenance, validation and object details stay one action away. Imports and external outputs are reviewed before they are applied or armed.
+
+## Capability guide
+
+### 1. Project workspace and project lifecycle
+
+A production project is the shared container for the work. The project model is intended to keep drawings, cable routes, inventory, signal-flow data, LED-wall plans, show information and production records associated with the same job.
+
+Current foundations include:
+
+- Create and open saved projects.
+- Persist project state through a local SQLite-backed project store.
+- Reopen the last project where supported by the desktop workflow.
+- Save project changes through the desktop backend.
+- Manage project backups.
+- Restore a backup as a new project rather than silently overwriting the active project.
+- Archive project data.
+- Track project-level metadata such as client, event and project name.
+- Apply schema migrations as the project model evolves.
+
+**Status:** project persistence, storage and backup workflows are implemented in stages. Full lifecycle acceptance and every cross-module workflow still require validation.
+
+### 2. Drawing and CAD workspace
+
+The drawing workspace is the spatial foundation for cable planning. It is designed to make the drawing useful as engineering data, not just as a picture.
+
+The intended workflow includes:
+
+- Open supported DWG or DXF sources in the desktop application.
+- Inspect drawing extents, layers and entities.
+- Confirm drawing units instead of silently assuming a scale.
+- Calibrate or establish measurement scale where required.
+- Pan, zoom, select and inspect drawing objects.
+- Trace cable paths against drawing geometry.
+- Keep route geometry and source references available for review.
+- Identify unsupported or unresolved drawing entities.
+- Work across multiple drawings within a project as the workflow matures.
+- Export supported annotated drawing information.
+
+The established route workflow is DXF-based. DWG support and the larger drawing viewer are still under validation. PDF drawing import is not currently an established capability.
+
+**Status:** DXF ingestion and synthetic-fixture route tracing are the established foundation. Broader CAD compatibility, block transformations, complex entities and real-world drawing acceptance remain active engineering work.
+
+### 3. Cable Path and measured takeoff
+
+<img src="assets/animations/cable-path.svg" width="100%" alt="Cable Path animated workflow">
+
+Cable Path is the central StageBay workflow. It turns physical routes into explicit cable requirements.
+
+A route can carry information such as:
+
+- A route identifier and source drawing context.
+- The measured path geometry.
+- The assigned cable type or family.
+- Route grouping and takeoff categorisation.
+- Explicit length allowances and joining rules where configured.
+- A resolved or unresolved state.
+- Findings that explain why a route cannot yet be counted as a reliable requirement.
+
+The takeoff engine is designed to distinguish measured geometry from additional allowances. It should not silently invent a length when units, geometry or cable assignment are missing.
+
+The workflow is intended to support:
+
+- Multiple cable routes on a drawing.
+- Cable type assignment.
+- Shared or grouped route organisation.
+- Cable-family-based calculations.
+- Resolved totals and unresolved route visibility.
+- Takeoff grouping and filtering.
+- Route-to-drawing navigation.
+- Reconciliation against imported pull-sheet lines.
+- Export of supported takeoff data.
+
+**Status:** this is the core workflow and the most established part of the product. Some advanced project-wide and multi-drawing behaviours remain under development.
+
+### 4. Pull sheets and source reconciliation
+
+Pull sheets are an important source of production requirements. StageBay is designed to import them through a staged process instead of immediately treating every imported row as correct.
+
+The workflow includes:
+
+1. Select a supported source file.
+2. Inspect the imported content.
+3. Identify or map the relevant columns.
+4. Review parsed rows and any warnings.
+5. Apply corrections where needed.
+6. Compare the imported lines with traced cable routes.
+7. Inspect matched, unmatched or unresolved information.
+
+The reconciliation view is intended to answer practical questions:
+
+- Does the drawing-based takeoff agree with the source pull sheet?
+- Which source lines have corresponding traced routes?
+- Which routes are not represented in the imported sheet?
+- Which sheet lines have not been traced?
+- Are there cable-type or length discrepancies?
+- Which values were manually corrected?
+
+Nothing should be silently changed simply because a comparison found a mismatch.
+
+**Format notes:** spreadsheet reading is demonstrated with synthetic fixtures. Text-based PDF pull-sheet extraction is experimental. Scanned PDFs and OCR are not supported.
+
+### 5. Cable library and inventory
+
+The cable library provides reusable cable definitions. Inventory adds the question of what is actually available to fulfil the calculated requirements.
+
+The model is intended to support:
+
+- Cable types and families.
+- Reusable cable definitions.
+- Import and export of cable-library data where supported.
+- Inventory and stock imports.
+- Staged preview before applying imported stock.
+- Product-to-cable-family association.
+- Standard stock lengths.
+- Required-versus-owned comparisons.
+- Identification of stock shortages and unresolved product mappings.
+- Pull-list generation from resolved takeoff requirements.
+
+A critical distinction is maintained between **owned stock** and **reserved stock**. An inventory quantity does not automatically mean that equipment has been reserved for a specific show.
+
+**Status:** cable library and stock-import foundations are implemented. Real inventory formats, broader product matching and end-to-end warehouse workflows need additional validation.
+
+### 6. Validation and review
+
+Validation is intended to make uncertainty visible before information is delivered to the crew.
+
+Depending on the workflow, findings can include:
+
+- Missing or unconfirmed drawing units.
+- Unsupported drawing geometry.
+- Routes without cable assignments.
+- Unresolved cable lengths.
+- Pull-sheet mismatches.
+- Missing inventory associations.
+- Signal connections that exceed configured length limits.
+- Cue or schedule problems.
+- Incomplete project information.
+
+The review model includes findings, dispositions and history foundations. The long-term goal is to make it possible to understand what was flagged, what was reviewed, who accepted a warning and what changed.
+
+**Status:** validation findings and review foundations exist. Complete approval history and consistent review coverage across every module remain in development.
+
+### 7. Reports, exports and delivery
+
+StageBay is intended to turn project data into usable production outputs rather than leaving it trapped in the application.
+
+Supported or developing output paths include:
+
+- CSV data exports.
+- XLSX spreadsheet exports.
+- PDF reports and documents for supported workflows.
+- Annotated DXF output for supported drawing workflows.
+- Cable pull lists.
+- Cable label sheets.
+- LED-wall planning exports.
+- Project archive and backup files.
+
+The exact export options depend on the module and its current implementation. A format appearing in the overall platform does not imply that every module can export to it.
+
+**Status:** export foundations are implemented for supported workflows. Format-specific validation, layout polish and physical print checks remain outstanding in some areas.
+
+### 8. Cable labels
+
+Cable labels are derived from takeoff information so that the label output can remain connected to the route and cable data.
+
+The model includes options such as:
+
+- Label sheet configuration.
+- Copies per cable.
+- First available label number.
+- Cable and route identifiers.
+- Output to a PDF sheet.
+
+**Status:** label data and PDF output are partial. Physical printer alignment and label-stock compatibility have not been verified.
+
+### 9. Signal-flow design
+
+<img src="assets/animations/signal-flow.svg" width="100%" alt="Signal Flow animated workflow">
+
+Signal Flow moves beyond the physical cable route and describes what is connected to what.
+
+The underlying model includes:
+
+- Devices with identifiers and names.
+- Source and destination devices.
+- Signal types.
+- Connection records.
+- Cable association.
+- Configurable cable-length limits.
+- Findings when a connection exceeds its configured limit.
+
+The larger vision is a project-level system-design workspace where technical teams can understand signal paths alongside the physical cable plan.
+
+Potential future extensions include port-level connections, rack elevations, device templates, drag-and-drop diagrams and richer signal documentation.
+
+**Status:** the device/link model and validation foundations are present. A complete visual system-design canvas and advanced port/rack workflows are not yet complete.
+
+### 10. Video and LED-wall planning
+
+<img src="assets/animations/video-led.svg" width="100%" alt="Video and LED animated planning workflow">
+
+The LED-wall planning domain is intended to describe the physical and signal requirements of display systems.
+
+The current model and UI work cover areas such as:
+
+- LED wall records.
+- Panel and wall configuration.
+- Processor information.
+- Data and power run planning.
+- Planning checks and findings.
+- Wall and processor inspection.
+- Import of supported `.ledwall` project data.
+- CSV planning exports.
+
+The wider direction includes more complete wall geometry, mapping, processor configuration, screen and equipment planning, labels and drawing integration.
+
+**Status:** meaningful planning foundations and an inspector workflow exist, but the complete LED design and drawing toolset is still in progress. Imported project compatibility must be validated against real files.
+
+### 11. Run of show, cues and Live
+
+<img src="assets/animations/showtime.svg" width="100%" alt="Run of Show and Live animated workflow">
+
+The timing and show-control foundations are intended to connect the production plan to the actual schedule.
+
+The Run of Show model supports:
+
+- Ordered cues.
+- Cue names.
+- Estimated durations.
+- A configurable start time.
+- Calculated cue start and end times.
+- Time remaining and schedule progression.
+- Validation of invalid times and incomplete cue information.
+
+The Live workspace is designed to focus attention on the current cue and the next cue rather than presenting the full planning interface during operation.
+
+Show-control foundations include:
+
+- Cue-list and GO-engine logic.
+- Lighting patch data.
+- Channel levels and fades.
+- Art-Net and sACN packet construction.
+- OSC foundations.
+- Local-network output designed to be opt-in.
+
+**Status:** timing, cue and show-control foundations exist. Real console, lighting-network and hardware behaviour has not yet completed production acceptance. Do not treat protocol foundations as proof of compatibility with a particular device.
+
+### 12. Audio and console foundations
+
+The audio domain is being developed as a dedicated part of the wider AV workflow.
+
+Current code foundations include an offline console-control model for the X32/M32 family, OSC message encoding, fader-law logic and channel-strip data.
+
+The wider direction includes:
+
+- Console and scene context.
+- Channel strips.
+- DCA groups.
+- EQ and dynamics.
+- Sends and buses.
+- Mixer views.
+- Meters and RTA.
+- Networked audio-device context.
+
+**Status:** the underlying offline model is present, while several of the richer console interaction surfaces are explicitly future work. Faders, mutes, solos and live metering are not represented as completed hardware-control features.
+
+### 13. Network planning
+
+The network workspace is intended to document the infrastructure that connects the AV system.
+
+The planned information model includes:
+
+- Network devices.
+- Switches.
+- Dante interfaces.
+- Servers.
+- IP addresses.
+- VLANs.
+- Physical and logical ports.
+- Device status.
+- Addressing plans.
+- Network topology.
+
+This is an important future connection between system design and deployment documentation: knowing which devices exist is useful, but knowing how they are addressed and connected is what makes a network plan actionable.
+
+**Status:** the workspace direction is defined; addressing-plan and topology tools are not yet built out as a complete workflow.
+
+### 14. Media-server planning
+
+Media-server planning is a dedicated workspace direction within StageBay's video and show ecosystem.
+
+The intended scope is to keep media-server equipment and related production information within the same project context as displays, processors, signal paths and show documentation.
+
+**Status:** workspace destination / planned capability. Do not interpret it as a finished media-server control or playback engine.
+
+### 15. Documentation and production records
+
+Production documentation should be generated from the same information used to plan the system.
+
+The project model is being extended toward:
+
+- Department-oriented records.
+- Structured production information.
+- Change notices.
+- Reports.
+- Equipment and system documentation.
+- Data sheets and document previews.
+- Reusable templates.
+- Project revisions and delivery records.
+
+**Status:** project-record and department foundations exist. The complete document-management, template and end-to-end reporting experience remains in development.
+
+### 16. GDTF and MVR interoperability
+
+StageBay includes early readers for two lighting-related exchange formats:
+
+- **GDTF** for fixture-type descriptions.
+- **MVR** for exchanging structured stage and lighting data.
+
+The goal is to make imported fixture and venue information useful to the wider project model instead of isolating it in a separate file.
+
+**Status:** experimental reader foundations. Real-world interoperability, broad version coverage and complex production-file validation are not yet established.
+
+### 17. Desktop experience and operator controls
+
+The desktop application is intended to feel like an engineering workspace rather than a sequence of forms.
+
+Current interface foundations include:
+
+- A command palette.
+- Keyboard shortcut support.
+- Adjustable navigation and detail panels.
+- Show/hide controls for workspace panels.
+- Saved workspace layouts.
+- Compact, standard and larger typography options.
+- Interface language preferences.
+- Project backup and restore surfaces.
+- Drawing, inspector and takeoff navigation.
+- Desktop-only capabilities where file-system access is required.
+
+The browser demo uses synthetic data and does not have the same file access as the Tauri desktop application.
 
 ---
 
-## 🛠️ Features: built vs on the bench
+## From first drawing to showtime
 
-Honest labels only. Built means automated tests and cloud runs on synthetic data. Nothing is claimed beyond that.
+The intended end-to-end production journey looks like this:
 
-| | Feature | Status |
+<div align="center">
+
+<strong>PROJECT</strong> &nbsp; → &nbsp; <strong>DRAWINGS</strong> &nbsp; → &nbsp; <strong>DESIGN</strong> &nbsp; → &nbsp; <strong>VALIDATE</strong> &nbsp; → &nbsp; <strong>DELIVER</strong> &nbsp; → &nbsp; <strong>LIVE</strong>
+
+</div>
+
+| Stage | Engineering activity | StageBay workspace |
 |---|---|---|
-| 🧮 | Deterministic calculation core: segments, vertical transitions, slack, measured-before-stock, integer µm | ✅ Built · automated tests on synthetic data |
-| 📦 | Stock-length selection from a versioned catalogue, plus rental-house stock import | ✅ Built · synthetic data |
-| 🚩 | Findings (errors block, warnings explain); unresolved lengths stay unresolved | ✅ Built |
-| 🧷 | Provenance on every contribution (source ref, rule ID, catalogue revision) | ✅ Built |
-| 📐 | DXF import in the app, plan view, route tracing on the drawing | ✅ Built · synthetic DXF |
-| 📏 | Bulge arcs measured, free points, drawing-unit confirmation and calibration (*Étalonner*) | ✅ Built · synthetic DXF |
-| ✏️ | Route editing: retrace, drag, insert and delete handles | ✅ Built · synthetic data |
-| 🔗 | Shared runs (`PC-nn`) reused by several cables | ✅ Built · synthetic data |
-| 📚 | Cable library: own types and lengths, archive, history, CSV import/export | ✅ Built · synthetic data |
-| 💾 | Project store: `*.cablepath` folder, SQLite, migrations 1–15, backup before migrating, save/reopen, undo | ✅ Built · synthetic data |
-| 🧾 | Pull sheets: staged preview and diff before apply, header choice, manual column mapping, saved reading per template | ✅ Built · CSV/TXT, XLSX/XLS/ODS (ADR-0005) |
-| 🔗 | Pull sheet ↔ route links, reconciliation findings (missing endpoint, quantity mismatch, no route) | ✅ Built · synthetic data |
-| ✍️ | Manual edits kept beside original values, with append-only history | ✅ Built · synthetic data |
-| 📄 | Text PDF pull sheets | 🧪 Experimental (ADR-0006). Scans refused. No real client PDF tested |
-| 📤 | Exports: CSV, XLSX, PDF in the project's units | ✅ Built · synthetic data. Exports of edited values NOT RUN |
-| 🖥️ | Desktop UI in French: dashboard, projects, plans, takeoff, library, reports, settings | ✅ Built · synthetic data |
-| 🪟 | Tauri 2 shell with 78 thin `#[tauri::command]` functions (counted in `apps/desktop-tauri/src-tauri/src/lib.rs`) over the application core | ✅ Built · checked in a real Linux window. Windows run of latest stages NOT RUN |
-| 💾 | Backups: a checked copy on demand (Settings), a backup before updates, restore as a new project | 🧪 Built, partial (PARTIALLY VERIFIED in its handoffs) · synthetic data. Real Tauri window NOT RUN ([handoff](docs/handoffs/gideon-restore-2026-12-19.md)) |
-| 🗂️ | Takeoff manager: sort, group, multi-select, bulk type, bulk from/to, selection export | ✅ Built · synthetic data |
-| ✅ | Validation: project checks with fixes, shown in the takeoff and before export, warning dispositions in exports | ✅ Built · synthetic data |
-| ⌨️ | Command palette and configurable keyboard shortcuts | ✅ Built · synthetic data |
-| 🏷️ | Cable labels: Avery layouts, `{field}` fill, CSV, rows from the takeoff, label-sheet PDF, export from the app | 🧪 Built · synthetic data. Sheet sizes UNVERIFIED on a printed page. Window, printing and PDF viewer NOT RUN. The labels-UI handoff did not run the desktop-ui tests (a compiler crash on that PC) |
-| 🗄️ | Project archive: zip with database, originals, exports and a SHA-256 manifest, with verify | ✅ Built · checked in a real Linux window with synthetic data (ADR-0007). Windows and macOS NOT RUN. No restore from an archive |
-| 📑 | Pull list (*liste de sortie*) from gear inventory with a shortage check, CSV | ✅ Built · synthetic data. Device profiles (stage 2) not started. Windows NOT RUN |
-| 📤 | Annotated DXF export: route polylines and length labels on a layer | 🧪 Built · opening in a CAD viewer NOT RUN |
-| 🧱 | DWG spike: read a synthetic DWG by conversion ([ADR-0008](docs/decisions/ADR-0008-dwg-import-spike.md)) | 🧪 Spike only. Real AutoCAD DWG NOT RUN. Not shipped; decision open |
-| 🔌 | Signal flow: devices, links, metre limits, findings in Validation | 🧪 Partial · synthetic data. UI tests and a real window NOT RUN |
-| ⏱️ | Run of show (*Conduite*) and Live Mode workspace | 🧪 Partial · synthetic data. No cue triggering. Start time and window clock NOT RUN |
-| 🌐 | French and English interface (selector, French-keyed catalogue, slices 1 to 4a) | 🧪 Partial. Exports files stay French (decision pending). English window on Windows NOT RUN |
-| 🧭 | Workspace shell: ten bottom-bar workspaces, resizable panes, text size, explorer tree and takeoff tabs | 🧪 Built in handoffs as unit/SSR-tested UI. Real-window screenshots NOT RUN for most; several workspaces are concept layouts marked *à venir* |
-| 🧩 | LED wall, projection, media server, audio, network design, equipment manager | 📋 Planned ([master roadmap](docs/roadmap/master-spec-2026-12-20.md), PROPOSED) |
-| 🕰️ | Immutable takeoff revisions and approval workflow | 📋 Planned |
-| 📜 | Edit-history display in the UI | 📋 Planned |
-| 📄 | PDF drawings (import, calibration, tracing) | 📋 Planned |
-| 🧱 | DWG direct reading | ⛔ Deferred ([ADR-0001](docs/decisions/ADR-0001-cad-ingestion.md), still proposed) |
-| 📈 | Historical list comparison (evidence only, never changes a length) | 📋 Planned |
-| 🎛️ | Live takeoff (revamp spec §10) | 📋 Planned · next stage |
-| 🔒 | Acceptance on a real AutoCAD drawing and a real pull sheet | ⛔ Blocked: needs an authorised, sanitised sample |
-| 🏟️ | Shared rule and catalogue packs per venue for multi-TD teams | 💡 Proposed |
+| **01 · Establish** | Create the project, identify the event and organise source information. | Projects |
+| **02 · Understand** | Open drawings, inspect geometry, confirm units and establish scale. | Drawings |
+| **03 · Measure** | Trace cable paths, assign cable types and build the takeoff. | Cable Path / Takeoff |
+| **04 · Reconcile** | Compare traced requirements with pull sheets and available stock. | Pull Sheets / Inventory |
+| **05 · Design** | Develop signal-flow, video, LED and other system information. | Signal Flow / Video & LED / Audio / Network |
+| **06 · Verify** | Review warnings, unresolved values, mismatches and project decisions. | Validation |
+| **07 · Prepare** | Produce pull lists, labels, reports and project documentation. | Reports / Documentation / Delivery |
+| **08 · Operate** | Follow cue timing and use the Live workspace; connect control only where validated. | Run of Show / Live |
 
----
+This is the product direction, not a claim that every stage is already fully automated or production-ready.
 
-## 🧱 Architecture
+## Under the hood
 
-Clean layers, one direction of dependency. The maths never knows a UI, a database or a file format exists.
+StageBay separates the desktop shell, user interface, application workflows, domain logic, persistence and file-format adapters. The objective is to keep engineering rules testable and independent from the interface.
 
 ```mermaid
-flowchart LR
-    subgraph Inputs["📥 Inputs"]
-        DXF["DXF plans"]
-        PDFD["PDF drawings"]
-        PULL["Pull sheets<br/>CSV · XLSX · text PDF"]
-        STOCK["Rental stock CSV<br/>library CSV"]
+flowchart TB
+    subgraph INPUTS["PRODUCTION INPUTS"]
+      CAD["CAD drawings"]
+      SHEETS["Pull sheets"]
+      STOCK["Cable libraries and inventory"]
+      SHOW["Show and system data"]
     end
 
-    subgraph Adapters["🔌 Adapters"]
-        CAD["crates/cad<br/>DXF plan adapter"]
-        PS["crates/pullsheet<br/>pull sheet reader"]
-        INV["crates/inventory<br/>stock families"]
-        EXP["crates/export<br/>CSV · XLSX · PDF"]
-        DB[("crates/project-store<br/>SQLite *.cablepath")]
+    subgraph ADAPTERS["LOCAL FILE ADAPTERS"]
+      CADIN["CAD and geometry"]
+      PULL["CSV / XLSX / ODS / text PDF"]
+      IMPORT["Inventory and project imports"]
+      OUTPUT["CSV / XLSX / PDF / DXF"]
     end
 
-    subgraph Core["🧠 Core"]
-        APP["crates/app-core<br/>application layer"]
-        DOM["crates/domain<br/>pure calculation, integer µm"]
-        DTO["crates/app-dto<br/>UI contract"]
+    subgraph CORE["STAGEBAY ENGINE"]
+      PROJECT["Project workflows"]
+      DOMAIN["Measurement and domain rules"]
+      VALIDATE["Validation and reconciliation"]
+      STORE[("SQLite project store")]
+      MODULES["Signal flow · LED · Timing · Show control"]
     end
 
-    subgraph Desktop["🖥️ Desktop"]
-        UI["apps/desktop-ui<br/>Leptos → WASM"]
-        SHELL["Tauri 2 shell"]
+    subgraph APP["DESKTOP EXPERIENCE"]
+      UI["Leptos interface · WebAssembly"]
+      TAURI["Tauri desktop shell"]
     end
 
-    DXF --> CAD
-    PDFD -.-> CAD
-    PULL --> PS
-    STOCK --> INV
-    CAD --> APP
-    PS --> APP
-    INV --> APP
-    APP <--> DB
-    APP --> DOM
-    DOM --> DTO --> UI --> SHELL
-    APP --> EXP
-
-    classDef built fill:#14532d,stroke:#22c55e,color:#fff
-    classDef planned fill:#3f3f46,stroke:#a1a1aa,color:#fff,stroke-dasharray: 5 5
-    class DOM,DTO,APP,UI,SHELL,DB,CAD,PS,INV,EXP,DXF,PULL,STOCK built
-    class PDFD planned
+    CAD --> CADIN
+    SHEETS --> PULL
+    STOCK --> IMPORT
+    SHOW --> PROJECT
+    CADIN --> PROJECT
+    PULL --> PROJECT
+    IMPORT --> PROJECT
+    PROJECT --> DOMAIN
+    PROJECT --> VALIDATE
+    PROJECT <--> STORE
+    PROJECT <--> MODULES
+    DOMAIN --> PROJECT
+    VALIDATE --> PROJECT
+    PROJECT --> OUTPUT
+    PROJECT <--> UI
+    UI <--> TAURI
 ```
 
-<sub>🟩 built (synthetic data, tested) · ⬜ dashed = planned. PDF drawings are the only planned input.</sub>
 
-Why this stack? It's all in [ADR-0002](docs/decisions/ADR-0002-desktop-stack.md): a small installer,
-a Rust core that reuses the proven DXF spike, and UI types shared with the core (`app-dto`) so the screen
-can't drift from the maths. CAD strategy
-(DXF R2000+ first, direct DWG deferred) is in [ADR-0001](docs/decisions/ADR-0001-cad-ingestion.md), which is still marked proposed.
-Spreadsheets and PDF pull sheets are covered by [ADR-0005](docs/decisions/ADR-0005-xlsx-pull-sheets.md) and [ADR-0006](docs/decisions/ADR-0006-pdf-pull-sheets.md).
+<div align="center">
+  <img src="assets/diagrams/local-architecture.svg" width="100%" alt="StageBay local-first architecture">
+</div>
 
----
+### Technology stack
 
-## 📜 The rules we don't break
-
-These are the non-negotiables. They're in [`CLAUDE.md`](CLAUDE.md) and enforced in review.
-
-| | Rule |
+| Layer | Technology |
 |---|---|
-| 🛜 | **Runs offline.** No hosted AI, cloud service, paid API, telemetry or required network call. Ever. |
-| 🎲 | **No guessing.** Missing evidence stays `UNRESOLVED`. A length is never invented or silently filled. |
-| 🧾 | **Every result is traceable:** units, method, sources, rule and catalogue versions, engine version, override history. |
-| ✍️ | **Humans review before approval.** Editable takeoff, then a frozen revision, then export. The frozen-revision step is still planned. |
-| 🗄️ | **Originals are sacred.** Raw parsed values kept; imports are staged, transactional, repeatable, and diffed. |
-| 📚 | **History is evidence, not a model.** Past cable lists can be compared, never used to quietly change lengths. |
-| 🧱 | **Pure domain.** Calculations don't depend on UI, persistence or parsers. Formats live behind adapters. |
+| Core and application logic | Rust, 2024 edition |
+| Desktop shell | Tauri 2 |
+| User interface | Leptos 0.8 |
+| Frontend target | WebAssembly |
+| Project storage | SQLite |
+| CAD and geometry | Dedicated Rust CAD and view crates |
+| Spreadsheet reading | Rust spreadsheet adapters |
+| Data exchange | CSV, XLSX, PDF and DXF adapters |
+| Domain modules | Cable takeoff, inventory, signal flow, LED wall, timing, show control, audio, GDTF, MVR and project records |
 
----
+### Repository structure
 
-## 📍 Where we are right now
+```text
+StageBay/
+├── apps/
+│   ├── desktop-ui/          Leptos interface and WebAssembly frontend
+│   └── desktop-tauri/       Tauri desktop application and native commands
+├── crates/
+│   ├── domain/              Units, measurement and core rules
+│   ├── cad/                 CAD ingestion and drawing geometry
+│   ├── view/                Drawing view and rendering support
+│   ├── app-dto/             UI/backend data contracts
+│   ├── app-core/            Application workflows and use cases
+│   ├── project-store/       SQLite persistence and migrations
+│   ├── pullsheet/           Pull-sheet parsing and reconciliation inputs
+│   ├── inventory/           Cable library and stock models
+│   ├── export/              Export adapters
+│   ├── labels/              Cable label models and output
+│   ├── signalflow/          Device, link and signal validation model
+│   ├── ledwall/             LED wall planning model
+│   ├── timing/              Run-of-show timing
+│   ├── showctl/             Cue engine and local show-control foundations
+│   ├── audio/               Offline audio-console model and OSC codec
+│   ├── showplayer/          Native show-player host foundations
+│   ├── showfile/            Unified production show-file rules
+│   ├── gdtf/                GDTF reader
+│   └── mvr/                 MVR reader
+├── fixtures/
+│   └── synthetic/           Fabricated test drawings and source data
+├── docs/
+│   ├── decisions/           Architecture decision records
+│   ├── handoffs/            Implementation and verification notes
+│   ├── screenshots/         Synthetic reference images
+│   ├── format-support-matrix.md
+│   └── platforms.md
+└── assets/
+    └── brand/               StageBay identity assets
+```
 
-> **TL;DR:** the calculation core, project store, DXF tracing, libraries, exports and pull sheets are
-> built and tested on synthetic data. Revisions and approval come next. Real client files are still blocked.
+## Engineering principles
 
-- 🧠 **Calculation core:** pure Rust, integer micrometres, measured before stock. Sums above 2^53 µm are refused, never rounded.
-- 📐 **Plan view and tracing:** DXF import in the app, routes traced on the drawing, bulge arcs measured, unit confirmation and calibration. Demonstrated on synthetic DXF only.
-- 💾 **Project store:** `*.cablepath` folder with SQLite, migrations 1–15, a backup before any migration, save, reopen and undo.
-- 📚 **Libraries and stock:** cable library with CSV import and export, and rental-house stock import.
-- 🧾 **Pull sheets:** staged reading with a diff before apply, column mapping, reconciliation findings, and manual edits kept beside the original values.
-- 📤 **Exports:** CSV, XLSX and PDF in the project's units. PDF pull sheets are experimental.
-- 🧪 **Checks:** `cargo test --workspace --exclude cablepath-desktop-tauri` gave 476 passed, 0 failed on 2026-11-28 (cloud Linux). Later handoffs record higher counts, the newest being 553 passed, 0 failed in the archive handoff (2026-12-19); a fresh run on 2026-12-20 (main at a815e6e, cloud Linux, `--locked`) gave 618 passed, 0 failed ([handoff](docs/handoffs/gideon-docs-refresh-2026-12-20.md)). The latest handoffs also report clippy, a wasm32 build and a real Tauri window driven on Linux with synthetic inputs.
-- 💾 **Backups and around:** checked backup on demand, backup before updates, restore as a new project. Also the takeoff manager, validation, command palette and shortcuts.
-- ⚠️ **Not run:** the latest stages on Windows (NOT RUN). Any real client file (NOT RUN).
-- 🧩 **Platform modules (PRs 52 to 100):** labels with PDF export, signal flow, run of show, a Live Mode workspace, a pull list, a project archive, an annotated DXF export, a DWG spike, a French/English selector and a restyled workspace shell. Each is partial and synthetic-only; see the table above and the [handoffs](docs/handoffs/).
-- 📋 **Still open:** immutable revisions and approval, edit-history display, PDF drawings, shipping DWG, historical comparison, live takeoff (revamp spec §10), and everything in the [master roadmap](docs/roadmap/master-spec-2026-12-20.md) beyond the above.
-- ⛔ **Blocker:** real acceptance needs one authorised, sanitised sample drawing and pull sheet on the PC. Nothing from a client is ever committed.
+| Principle | How it shapes the product |
+|---|---|
+| **Measured, not guessed** | Missing units or unsupported geometry remain unresolved instead of becoming fabricated lengths. |
+| **Explicit units** | Drawing and project units are confirmed and carried through calculations. |
+| **Traceable results** | Source geometry, assignments and calculation rules remain distinguishable. |
+| **Staged imports** | Imported information is previewed and reviewed before it is applied. |
+| **No silent reconciliation** | A mismatch is a finding, not permission to overwrite source information. |
+| **Deterministic core** | Domain calculations are separated from UI, storage and file parsing. |
+| **Local-first by design** | Core project work does not depend on a hosted account or remote AI service. |
+| **Operator-controlled output** | Network control is opt-in and disabled by default at startup. |
+| **Evidence-led status** | Implemented, partial, experimental and planned capabilities are labelled separately. |
 
-Everything here runs on **synthetic data**. No real venue or client drawing has been imported yet,
-and we don't claim support for anything we haven't demonstrated. The evidence for each stage is in the
-[handoffs](docs/handoffs/), for example [pull sheet PDF reading](docs/handoffs/gideon-pullsheet-pdf-2026-11-28.md)
-and [route editing](docs/handoffs/gideon-route-editing-2026-11-25.md).
+## Project status
 
----
+**Active development.** Cable Path and the project engineering foundations are the centre of the platform. Other workspaces are being connected incrementally.
 
-## 🗺️ Roadmap
+### Status legend
 
-Next, in order of dependency:
+| Label | Meaning |
+|---|---|
+| **Core foundation** | A working implementation exists and is central to the current product. |
+| **Implemented in stages** | The main model or workflow exists, but complete acceptance is outstanding. |
+| **Partial** | Useful components exist, but the full workflow is not connected or complete. |
+| **Experimental** | Early implementation; compatibility and real-world behaviour are not established. |
+| **Planned / concept** | A workspace direction or future capability, not a completed feature. |
 
-1. **Revisions and approval:** immutable takeoff revisions, a frozen revision that a person approves, and export of approved output.
-2. **Edit history in the UI:** show the override trail that the store already keeps.
-3. **Live takeoff** (revamp spec §10) and the remaining milestones.
-4. **Platform modules:** finish signal flow (ports, rack, canvas) and the run of show (cue triggering), then the LED wall, and the Flashback Player exchange once its scope is confirmed. The proposed phase order (A to J) is in [`docs/roadmap/master-spec-2026-12-20.md`](docs/roadmap/master-spec-2026-12-20.md); it awaits Mubeen's review.
-5. **Later:** PDF drawings, direct DWG (only after the licensing decision), historical list comparison, a Windows run of the latest stages, a macOS check by hand, and acceptance on real samples.
+### Known limitations
 
-The milestone-by-milestone plan, with dependencies, evidence and blockers, is in
-[`docs/roadmap.md`](docs/roadmap.md). Its item statuses were refreshed on 2026-12-20 (see its section 0); the
-handoffs remain the evidence. The original plan is
-[`docs/av-cable-calculator-implementation-plan.md`](docs/av-cable-calculator-implementation-plan.md).
+- Synthetic fixtures remain the primary automated acceptance data. No customer drawings or pull sheets are committed.
+- DXF is the established drawing workflow; broad DWG support and large-drawing acceptance remain under validation.
+- Complex CAD entities, block transforms, xrefs and some coordinate-system cases are not fully supported.
+- PDF drawing import is not implemented. Text-based PDF pull-sheet extraction is experimental; scanned PDFs are not supported.
+- Spreadsheet and import evidence is based on synthetic fixtures, not a broad set of real production documents.
+- Cable-label output still needs physical printer and stock alignment checks.
+- Signal Flow is not yet a complete port-level, rack-elevation or drag-and-drop system-design canvas.
+- LED-wall planning is not yet a complete design, mapping and drawing environment.
+- Audio-console UI and live hardware control are not complete.
+- Art-Net, sACN and OSC foundations require testing against real network devices and consoles.
+- Network topology, addressing and media-server workflows remain planned or partial.
+- GDTF and MVR readers are experimental and need real-world interoperability testing.
+- Windows is the primary target. A complete current Windows acceptance pass is still required; macOS has not been validated.
 
----
+See the [format support matrix](docs/format-support-matrix.md) for format-level evidence and the [platform notes](docs/platforms.md) for platform validation.
 
-## 🚀 Build it yourself
+### What comes next
 
-**You'll need:** Rust 1.97+ (2024 edition). For the UI build, also
-[`trunk`](https://trunkrs.dev/) 0.22 and the `wasm32-unknown-unknown` target.
+1. Validate the drawing-to-takeoff workflow against authorised, sanitised real-world samples.
+2. Improve CAD compatibility and multi-drawing project behaviour.
+3. Strengthen source reconciliation, review history and project safety.
+4. Connect signal-flow, LED, audio, network and show data through consistent project records.
+5. Complete the production-document and delivery workflows.
+6. Validate desktop behaviour and show-control integrations on real target equipment.
 
-```sh
-# 🧪 Run the test suite (domain, DTOs, app core, project store, pull sheets, export, UI tests).
-# The Tauri crate is excluded here because it embeds apps/desktop-ui/dist, which is not in git.
-cargo test --workspace --exclude cablepath-desktop-tauri
+## Build from source
 
-# 🎨 Build the Leptos UI to WASM (browser demo build)
+### Prerequisites
+
+- Rust stable toolchain (2024 edition)
+- `wasm32-unknown-unknown` target
+- [Trunk 0.22](https://trunkrs.dev/)
+- [Tauri CLI 2](https://tauri.app/)
+- Platform build dependencies required by Tauri
+
+### Run the checks
+
+From the repository root:
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --no-fail-fast
+```
+
+### Run the browser demo
+
+The browser build uses synthetic sample data and does not read local drawing files.
+
+```bash
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.22.0
-cd apps/desktop-ui
-trunk build --release        # output in apps/desktop-ui/dist
 
-# 📐 Poke the DXF spike with a synthetic ballroom
-cd ../../spikes/cad-ingest-spike
-cargo test
-cargo run -- ../../fixtures/synthetic/dxf/synthetic-ballroom-mm-r2018.dxf AV-CABLE-ROUTE
+cd apps/desktop-ui
+trunk serve
 ```
 
-```sh
-# 🪟 Build the desktop app and its NSIS/MSI installers (needs tauri-cli 2).
-# dist/ must exist first: build the UI with the tauri feature, then the shell.
+### Build the desktop application
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install trunk --locked --version 0.22.0
 cargo install tauri-cli --locked --version "^2"
+
 cd apps/desktop-ui
 trunk build --release --no-default-features --features tauri --config Trunk.toml
+
 cd ../desktop-tauri
 cargo tauri build
 ```
 
-The synthetic test fixtures are tracked in git: DXF drawings under `fixtures/synthetic/dxf/` and the
-pull sheet files under `crates/pullsheet/tests/fixtures/`. Real drawings and sheets stay out of git.
+The desktop build uses the Tauri-backed application interface. Packaging, signing and platform-specific acceptance require separate validation.
 
-In VS Code, `.vscode/tasks.json` has these as one-click tasks.
+## Data, privacy and network behaviour
 
----
+StageBay is designed to run locally:
 
-## 🗂️ Repo map
+- Project data is stored in local project files and SQLite.
+- Core workflows do not require a hosted account, cloud backend or AI service.
+- Drawings and pull sheets do not need to be uploaded to a remote service.
+- Optional show-control output uses the local network and is disabled by default at startup.
+- Test fixtures are synthetic. Real production files should only be used when authorised and should not be committed.
 
-```text
-StageBay/
-├─ 🧠 crates/domain/            pure, deterministic length calculation (integer µm, units)
-├─ 📐 crates/cad/               DXF plan adapter: geometry for display and traced routes (pure)
-├─ 🔗 crates/app-dto/           the contract between core and UI
-├─ ⚙️ crates/app-core/          application layer: ProjectWorkspace, reconciliation, library, inventory, pull sheet flow
-├─ 💾 crates/project-store/     versioned SQLite project folder (*.cablepath), 15 migrations
-├─ 🧾 crates/pullsheet/         pull sheet reader: CSV/TXT, Excel/OpenDocument, text PDF (pure)
-├─ 📦 crates/inventory/         rental-house product list → cable families with stock lengths (pure)
-├─ 📤 crates/export/            CSV, XLSX and PDF export (pure, deterministic)
-├─ 🏷️ crates/labels/            cable label sheets, field fill, CSV (pure)
-├─ 🔌 crates/signalflow/        devices, links, metre-limit findings (pure)
-├─ ⏱️ crates/timing/            run of show: cues, schedule, running cue (pure)
-├─ 🖥️ apps/desktop-ui/          Leptos 0.8 UI (CSR → WASM), French and English labels, render tests
-├─ 🪟 apps/desktop-tauri/       Tauri 2 shell (src-tauri): thin commands, installers
-├─ 📐 spikes/cad-ingest-spike/  throwaway offline DXF reader (Phase 0, not in the workspace)
-├─ 🧪 fixtures/synthetic/       fabricated drawings with hand-checked answers
-├─ 🧪 scripts/                  dev-time helpers: fixture generators and WebDriver e2e (never shipped)
-├─ 🎨 assets/                   brand assets
-└─ 📚 docs/
-   ├─ cablepath-av-claude-code-starter-brief.md   product brief (source of truth)
-   ├─ av-cable-calculator-implementation-plan.md  implementation plan
-   ├─ roadmap.md                milestones and dependencies
-   ├─ decisions/                ADRs 0001–0008
-   ├─ handoffs/                 every worker's status report
-   ├─ format-support-matrix.md  what we can read, and how sure we are
-   ├─ screenshots/              synthetic screenshots used in this README
-   └─ screens/                  first prototype screenshots
-```
+This describes the architecture direction; it is not a claim that every module or platform has completed security and release acceptance.
 
----
+## Technical documentation
 
-## 🤖 How it's built
+- [CAD ingestion decision](docs/decisions/ADR-0001-cad-ingestion.md)
+- [Desktop architecture decision](docs/decisions/ADR-0002-desktop-stack.md)
+- [Project archive decision](docs/decisions/ADR-0007-project-archive.md)
+- [Format support matrix](docs/format-support-matrix.md)
+- [Platform validation notes](docs/platforms.md)
+- [Third-party notices](docs/third-party/pygdtf-NOTICE.md)
 
-StageBay is built with an AI-assisted crew, under a strict contract:
+## Licensing
 
-- **GIDEON** (lead orchestrator) plans, verifies and integrates.
-- **FORGE** implements against golden tests GIDEON writes first.
-- **CRITIC** reviews read-only and files findings.
-- **ORACLE** (Haiku) researches sources and reports what it could and could not confirm.
-- Every worker leaves a handoff in [`docs/handoffs/`](docs/handoffs/), and every claim carries a status:
-  `VERIFIED`, `PARTIALLY VERIFIED`, `UNVERIFIED`, `BLOCKED`, `NOT RUN`…
-
-AI helps **write** the code. It is **never** a runtime dependency of the app you install.
-Roles are in [`AGENTS.md`](AGENTS.md), models in [`docs/model-registry.md`](docs/model-registry.md).
-
----
-
-## ❓ FAQ
-
-<details>
-<summary><b>Will it guess a length if the drawing is incomplete?</b></summary>
-<br>
-No. That's the point. An unmeasurable segment (a spline or an unsupported entity today, a missing waypoint tomorrow) makes the
-whole route <code>UNRESOLVED</code>, with a finding that says exactly why. Approval is blocked until a
-person resolves it.
-</details>
-
-<details>
-<summary><b>Does it read DWG?</b></summary>
-<br>
-Not directly. DXF is what works today, exported from your CAD tool; the DXF import is tested on synthetic R12 and R2018 files only. Direct DWG is
-deferred until the licensing question is answered. See <a href="docs/decisions/ADR-0001-cad-ingestion.md">ADR-0001</a>.
-</details>
-
-<details>
-<summary><b>Can it read our pull sheets?</b></summary>
-<br>
-CSV/TXT and Excel or OpenDocument workbooks are read, always through a staged preview and diff. Text PDF pull sheets are
-experimental (<a href="docs/decisions/ADR-0006-pdf-pull-sheets.md">ADR-0006</a>): tested on synthetic PDFs only. Scanned PDFs are refused. Real client files have not been tested.
-</details>
-
-<details>
-<summary><b>Does it need the internet?</b></summary>
-<br>
-No. The installed app makes no network calls: no AI, no telemetry, no licence server. Your drawings
-never leave your machine.
-</details>
-
-<details>
-<summary><b>Can I use our old cable lists to "teach" it?</b></summary>
-<br>
-Historical lists are comparison evidence. The app can show where a new takeoff differs from a past one
-and help you write an explicit rule, but nothing silently adjusts a calculated length. Historical comparison itself is still planned.
-</details>
-
-<details>
-<summary><b>Mac or Linux?</b></summary>
-<br>
-Windows first. Older stages were tested on a real PC (main @ 0492f6c: 380 workspace and 210 UI tests pass; installers built and the app run on synthetic data). There is no paid CI: GitHub-hosted runs are off (manual trigger only). macOS is planned but NOT RUN and not supported today. The free way to check it is by hand on a Mac you own: install Rust, Trunk and `wasm-bindgen-cli 0.2.129`, run `cargo test --workspace --locked`, then `cargo tauri build` (the `.app`/`.dmg` config is in `tauri.macos.conf.json`). Details: [docs/platforms.md](docs/platforms.md).
-</details>
-
-## Credits and references
-
-Licences below were read from GitHub or the crate metadata on 2026-12-19. Nothing here is legal advice. The Avery sheet sizes in `crates/labels` are unverified against a printed sheet.
-
-### Reference repositories
-
-| Repository | Licence | How it was used |
-|---|---|---|
-| [samandrsn/ledwalltool](https://github.com/samandrsn/ledwalltool) | MIT (© 2026 Sam Anderson) | Ideas only: cable label model, label sheet slot logic, checks wording. Independent Rust code, no code copied (`crates/labels`). |
-| [samandrsn/StreamingTimerSync](https://github.com/samandrsn/StreamingTimerSync) | MIT | Reviewed, not used yet. Planned for the timing and sync module. |
-| [larszu/cable-planner](https://github.com/larszu/cable-planner) | Proprietary, all rights reserved | Public feature list only, as a market check. No code, assets or design used. |
-| [FedyaLight/align](https://github.com/FedyaLight/align) | GPL-3.0 | Reviewed for ideas only. No code used. |
-| [GearConnect](https://gearconnect.ca/) | Proprietary web app | Public home and pricing pages only. No login, scraping or assets. Feature ideas only. |
-| [Dhi13man/avsync](https://github.com/Dhi13man/avsync), [HuxerUI/Lib-Media](https://github.com/HuxerUI/Lib-Media), [TristonYoder/macAdminTools](https://github.com/TristonYoder/macAdminTools) | MIT | Reviewed, not used. |
-| [n1m21n/Infinite](https://github.com/n1m21n/Infinite), [BlazeWild/Hav-Cocap](https://github.com/BlazeWild/Hav-Cocap) | Other / none found | Reviewed, not used. Not relevant to cable takeoff. |
-| [stingalleman/awesome-audiovisual](https://github.com/stingalleman/awesome-audiovisual), [awelist/awesome-audiovisual](https://github.com/awelist/awesome-audiovisual) | CC0 / none found | Link sources only. No text copied. |
-
-### Third-party crates
-
-| Crate | Licence | Used for |
-|---|---|---|
-| calamine | MIT | read Excel pull sheets |
-| [acadrust](https://github.com/hakanaktt/acadrust) 0.6.9 | MPL-2.0 | read DXF and DWG drawings. Used unmodified as a dependency; its source stays available at that link |
-| pdf-extract | MIT | read text PDF pull sheets |
-| dxf | MIT | read DXF drawings |
-| rust_xlsxwriter | MIT OR Apache-2.0 | write Excel exports |
-| rusqlite | MIT | project files |
-| zip | MIT | archives and tests |
-| leptos | MIT | user interface |
-| tauri | Apache-2.0 OR MIT | desktop shell |
-| serde, serde_json, uuid, wasm-bindgen | MIT OR Apache-2.0 | data and glue |
-
-Copyright notice kept for ledwalltool: Copyright (c) 2026 Sam Anderson, MIT License.
+A repository-wide project licence has not yet been added. Do not assume that StageBay source is available for unrestricted reuse or redistribution. Third-party dependencies and imported reference formats retain their own licence terms; see the dependency manifests and [third-party notices](docs/third-party/pygdtf-NOTICE.md).
 
 ---
 
 <div align="center">
 
-**🎚️ Measure twice. Pull once. Explain everything.**
+**From the first line on the drawing to the final cue: make every production decision visible.**
 
-<sub>StageBay · ex-CablePath AV · codename <i>Waypoint</i> · made in Montréal 🍁</sub>
+<sub>StageBay · AV production engineering · PrometheusFoundry</sub>
 
 </div>
