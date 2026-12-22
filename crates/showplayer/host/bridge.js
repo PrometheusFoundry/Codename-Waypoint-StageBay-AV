@@ -87,7 +87,7 @@
     midiGet: inv('midi:get'), midiSet: inv('midi:set'),
     oscReply: say('osc:reply'), oscFeedback: say('osc:feedback'), pbBeat: () => {}, outputsRestored: () => {},
     closeConfirmed: say('app:close-confirmed'), setTitle: () => {},
-    pathForFile: () => { dropHint(); return ''; },
+    pathForFile: (f) => { const p = dropped.get(fileKey(f)); if (!p) dropHint(); return p || ''; },
     metrics: inv('app:metrics'), log: say('log:write'),
     menuGet: async () => { const m = await call('menu:get'); readKeys(m); return m; }, menuClick,
     logsOpen: inv('logs:open'), logsReport: inv('logs:report'), logsDir: inv('logs:dir'),
@@ -100,15 +100,31 @@
     on,
   };
 
-  // The browser only hands over a dropped file's content, never where it is on disk.
+  // A page never learns where a dropped file is on disk, and Flashback asks for the path at once. So the drop is held
+  // back, StageBay's window looks the paths up (flashback-slot.js), and then the same drop is given to Flashback.
+  const dropped = new Map(), fileKey = (f) => [f.name, f.size, f.lastModified].join('|');
+  function holdDrops(w) {
+    w.addEventListener('drop', async (e) => {
+      const files = e.isTrusted || e.stagebayTest ? [...((e.dataTransfer && e.dataTransfer.files) || [])] : [];
+      if (!files.length) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const { target, clientX, clientY, ctrlKey, shiftKey, altKey } = e, id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const again = new w.DataTransfer(); for (const f of files) again.items.add(f);
+      parent.stagebayDrop(id, files);
+      const paths = await call('drop:paths', id).catch(() => []);
+      dropped.clear();
+      // Folders have no File entry of their own kind: Flashback skips what is not media.
+      files.forEach((f, i) => { if (paths[i]) dropped.set(fileKey(f), paths[i]); });
+      target.dispatchEvent(new w.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: again, clientX, clientY, ctrlKey, shiftKey, altKey }));
+    }, true);
+  }
+  holdDrops(window);
   let hinted = 0;
   function dropHint() {
     if (Date.now() - hinted < 2000) return; hinted = Date.now();
-    if (window.app && app.toast) app.toast('Dropping files from Explorer does not work inside StageBay yet: use Media… (Ctrl+I).', 'error');
+    if (window.app && app.toast) app.toast('StageBay could not find where that file is on disk: use Media… (Ctrl+I).', 'error');
   }
 
-  // Flashback only takes a port that its own window sent; which window counts as the sender of a real message
-  // differs between web views, so the event is made here.
   window.stagebayPort = (info, port) => window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: info }, ports: [port], source: window }));
 
   // Output and cart windows: the host is told which one is coming just before the window is asked for.
@@ -119,7 +135,7 @@
     x.send(JSON.stringify([String(name || '')]));
     if (x.status !== 200 || x.responseText !== 'true') return null;
     const win = realOpen(url || 'about:blank', name, features);
-    if (win) win.close = () => tell('output:close', name);
+    if (win) { win.close = () => tell('output:close', name); if (/^cart:/.test(name)) holdDrops(win); }
     return win;
   };
 

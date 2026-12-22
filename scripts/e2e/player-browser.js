@@ -35,10 +35,21 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     assert.match(said, /place out:main/);
     require('dgram').createSocket('udp4').send(osc('/panic'), 53100, '127.0.0.1');
     await wait('OSC panic', async () => /Nothing playing/.test(await ui.locator('#activeList').innerText()));
+    // A dropped file: the test stands in for StageBay's window, which looks the path up.
+    await page.evaluate(() => addEventListener('message', (e) => { if (e.data.stagebayDrop) fetch(`/__test/dropped/${e.data.stagebayDrop}`); }));
+    await ui.evaluate(() => {
+      const dt = new DataTransfer(); dt.items.add(new File(['x'], 'Opener one.webm'));
+      const e = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }); e.stagebayTest = true;
+      document.getElementById('cueTable').dispatchEvent(e);
+    });
+    await wait('the dropped cue', async () => (await ui.locator('#cueBody tr').count()) === 2);
+    // FFmpeg: the thumbnail and the waveform of the clip.
+    await wait('thumbnail', () => fs.existsSync(path.join(dir, 'data/thumbs')) && fs.readdirSync(path.join(dir, 'data/thumbs')).some((f) => /\w{8}\.jpg$/.test(f)));
+    await wait('waveform', () => fs.existsSync(path.join(dir, 'data/peaks')) && fs.readdirSync(path.join(dir, 'data/peaks')).some((f) => /"ffmpeg"/.test(fs.readFileSync(path.join(dir, 'data/peaks', f), 'utf8'))));
     await page.keyboard.press('Control+s');
     await wait('the saved show', () => fs.existsSync(show));
-    assert.equal(JSON.parse(fs.readFileSync(show)).cues.length, 1);
-    console.log('PASS: import, GO, picture, sound level, OSC panic, save');
+    assert.equal(JSON.parse(fs.readFileSync(show)).cues.length, 2);
+    console.log('PASS: import, GO, picture, sound level, OSC panic, dropped file, thumbnail, FFmpeg waveform, save');
   } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

@@ -30,6 +30,7 @@
     zoom = cmd === 'zoom-reset' ? 1 : Math.max(0.5, Math.min(2, zoom + (cmd === 'zoom-in' ? 0.1 : -0.1)));
     fit();
   };
+  window.stagebayDrop = (id, files) => window.top.postMessage({ stagebayDrop: id, files }, '*');
   window.addEventListener('resize', fit);
   fit();
   window.addEventListener('focus', () => ui.contentWindow.focus());

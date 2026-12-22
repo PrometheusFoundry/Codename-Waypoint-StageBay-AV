@@ -66,7 +66,11 @@ fn host(name: &str) -> (Arc<Host>, Fake, PathBuf) {
         json!({ "osc": { "enabled": false, "port": 53100 } }).to_string(),
     )
     .unwrap();
-    (Host::new(d.clone(), None, Box::new(f.clone())), f, d)
+    (
+        Host::new(d.clone(), None, vec![], Box::new(f.clone())),
+        f,
+        d,
+    )
 }
 fn call(h: &Host, op: &str, args: Value) -> Value {
     let r = h.handle(&Request {
@@ -278,6 +282,19 @@ fn osc_reaches_the_playback_page() {
         UdpSocket::bind(("127.0.0.1", free)).is_ok(),
         "the port is free again"
     );
+}
+
+#[test]
+fn a_drop_waits_for_its_paths() {
+    let (h, _, _) = host("drop");
+    let late = h.clone();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        late.dropped("other", vec!["x".into()]);
+        late.dropped("d1", vec!["C:\\a.mp4".into()]);
+    });
+    assert_eq!(call(&h, "drop:paths", json!(["d1"])), json!(["C:\\a.mp4"]));
+    t.join().unwrap();
 }
 
 #[test]
