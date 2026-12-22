@@ -1,0 +1,19 @@
+[package]
+name = "cablepath-view"
+version = "0.1.0"
+edition = "2024"
+description = "Whole-drawing display list for the plan viewer (DWG/DXF to coloured strokes per layer). Display only: it never measures."
+publish = false
+
+[features]
+# `build` reads DWG/DXF (native backend only). The wasm UI uses just the
+# data model and its binary decoder, which have no dependencies.
+build = ["dep:acadrust"]
+
+[dependencies]
+# Same pinned reader as cablepath-cad. The `render` feature (wgpu display
+# compiler) is NOT used: compiling the real 85 MB drawing with it took 15 min.
+acadrust = { version = "=0.6.9", default-features = false, optional = true }
+
+[dev-dependencies]
+acadrust = { version = "=0.6.9", default-features = false }

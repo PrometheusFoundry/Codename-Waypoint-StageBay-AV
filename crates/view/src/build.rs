@@ -1,0 +1,690 @@
+//! Builds a [`DrawingView`] straight from a DWG or DXF (no DXF round trip).
+//!
+//! Model space only. Blocks are expanded with their transform (nested to a
+//! fixed depth, with a point budget), curves become short chords. What cannot
+//! be drawn as lines (meshes, ACIS solids, surfaces, hatch fills, OLE) is
+//! counted in `skipped`, never silently dropped.
+
+use crate::{DrawingView, Group, Run, ViewLayer, ViewText};
+use acadrust::entities::EntityType;
+use acadrust::types::{Color, Vector3};
+use std::collections::{BTreeMap, HashMap};
+use std::io::Cursor;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ViewError {
+    Unreadable(String),
+}
+
+impl std::fmt::Display for ViewError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let ViewError::Unreadable(m) = self;
+        write!(f, "{m}")
+    }
+}
+
+const MAX_DEPTH: usize = 8;
+const MAX_POINTS: usize = 40_000_000;
+const MAX_TEXTS: usize = 150_000;
+const MAX_ARRAY: usize = 20_000;
+const ARC_STEP: f64 = std::f64::consts::PI / 24.0;
+
+/// 2D affine map: x' = a x + c y + tx, y' = b x + d y + ty.
+#[derive(Clone, Copy)]
+struct Xf {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    tx: f64,
+    ty: f64,
+}
+
+impl Xf {
+    const ID: Xf = Xf {
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
+        tx: 0.0,
+        ty: 0.0,
+    };
+    fn apply(&self, x: f64, y: f64) -> (f64, f64) {
+        (
+            self.a * x + self.c * y + self.tx,
+            self.b * x + self.d * y + self.ty,
+        )
+    }
+    /// `self` after `inner` (apply inner first).
+    fn after(&self, inner: &Xf) -> Xf {
+        Xf {
+            a: self.a * inner.a + self.c * inner.b,
+            b: self.b * inner.a + self.d * inner.b,
+            c: self.a * inner.c + self.c * inner.d,
+            d: self.b * inner.c + self.d * inner.d,
+            tx: self.a * inner.tx + self.c * inner.ty + self.tx,
+            ty: self.b * inner.tx + self.d * inner.ty + self.ty,
+        }
+    }
+    fn scale_y(&self) -> f64 {
+        (self.c * self.c + self.d * self.d).sqrt()
+    }
+    fn angle(&self) -> f64 {
+        self.b.atan2(self.a)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Ctx {
+    layer: usize,
+    rgb: [u8; 3],
+}
+
+#[derive(Default)]
+struct GroupAcc {
+    runs: Vec<(u32, u32, [f64; 4])>,
+    coords: Vec<f64>,
+}
+
+struct B<'a> {
+    doc: &'a acadrust::CadDocument,
+    layer_names: Vec<String>,
+    layer_rgb: Vec<[u8; 3]>,
+    layer_off: Vec<bool>,
+    layer_strokes: Vec<u32>,
+    layer_idx: HashMap<String, usize>,
+    groups: BTreeMap<(usize, [u8; 3]), GroupAcc>,
+    texts: Vec<(usize, [u8; 3], f64, f64, f64, f64, String)>,
+    skipped: BTreeMap<String, u32>,
+    points: usize,
+    truncated: bool,
+}
+
+fn white() -> [u8; 3] {
+    [255, 255, 255]
+}
+
+fn colour_rgb(c: &Color) -> Option<[u8; 3]> {
+    c.rgb().map(|(r, g, b)| [r, g, b])
+}
+
+impl<'a> B<'a> {
+    fn layer(&mut self, name: &str) -> usize {
+        let key = name.to_ascii_lowercase();
+        if let Some(&i) = self.layer_idx.get(&key) {
+            return i;
+        }
+        let i = self.layer_names.len();
+        self.layer_names.push(name.to_string());
+        self.layer_rgb.push(white());
+        self.layer_off.push(false);
+        self.layer_strokes.push(0);
+        self.layer_idx.insert(key, i);
+        i
+    }
+
+    /// Layer and colour of an entity given what its block insert passes down.
+    fn ctx_of(&mut self, common: &acadrust::entities::EntityCommon, parent: Option<Ctx>) -> Ctx {
+        let layer = if common.layer == "0" {
+            parent.map(|p| p.layer).unwrap_or_else(|| self.layer("0"))
+        } else {
+            self.layer(&common.layer)
+        };
+        let rgb = match &common.color {
+            Color::ByLayer | Color::None => self.layer_rgb[layer],
+            Color::ByBlock => parent.map(|p| p.rgb).unwrap_or(self.layer_rgb[layer]),
+            other => colour_rgb(other).unwrap_or(self.layer_rgb[layer]),
+        };
+        Ctx { layer, rgb }
+    }
+
+    fn push(&mut self, ctx: Ctx, xf: &Xf, pts: &[(f64, f64)]) {
+        if pts.len() < 2 || self.points + pts.len() > MAX_POINTS {
+            if pts.len() >= 2 {
+                self.truncated = true;
+            }
+            return;
+        }
+        let acc = self.groups.entry((ctx.layer, ctx.rgb)).or_default();
+        let start = (acc.coords.len() / 2) as u32;
+        let mut bb = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for &(x, y) in pts {
+            let (x, y) = xf.apply(x, y);
+            if !x.is_finite() || !y.is_finite() {
+                acc.coords.truncate(start as usize * 2);
+                return;
+            }
+            bb[0] = bb[0].min(x);
+            bb[1] = bb[1].min(y);
+            bb[2] = bb[2].max(x);
+            bb[3] = bb[3].max(y);
+            acc.coords.push(x);
+            acc.coords.push(y);
+        }
+        acc.runs.push((start, pts.len() as u32, bb));
+        self.layer_strokes[ctx.layer] += 1;
+        self.points += pts.len();
+    }
+
+    fn skip(&mut self, e: &EntityType) {
+        let dbg = format!("{e:?}");
+        let kind = dbg.split(['(', ' ', '{']).next().unwrap_or("?").to_string();
+        *self.skipped.entry(kind).or_default() += 1;
+    }
+
+    fn entity(&mut self, e: &EntityType, xf: &Xf, parent: Option<Ctx>, depth: usize) {
+        let common = e.common();
+        if common.invisible {
+            return;
+        }
+        let ctx = self.ctx_of(common, parent);
+        match e {
+            EntityType::Line(l) => {
+                self.push(ctx, xf, &[(l.start.x, l.start.y), (l.end.x, l.end.y)])
+            }
+            EntityType::LwPolyline(p) => {
+                let v: Vec<(f64, f64, f64)> = p
+                    .vertices
+                    .iter()
+                    .map(|v| (v.location.x, v.location.y, v.bulge))
+                    .collect();
+                self.polyline(ctx, xf, &v, p.is_closed);
+            }
+            EntityType::Polyline2D(p) => {
+                let v: Vec<(f64, f64, f64)> = p
+                    .vertices
+                    .iter()
+                    .map(|v| (v.location.x, v.location.y, v.bulge))
+                    .collect();
+                self.polyline(ctx, xf, &v, p.flags.is_closed());
+            }
+            EntityType::Polyline3D(p) => {
+                let v: Vec<(f64, f64, f64)> = p
+                    .vertices
+                    .iter()
+                    .map(|v| (v.position.x, v.position.y, 0.0))
+                    .collect();
+                self.polyline(ctx, xf, &v, p.flags.closed);
+            }
+            EntityType::Arc(a) => {
+                let flip = a.normal.z < 0.0;
+                let (mut s, mut en) = (a.start_angle, a.end_angle);
+                if en <= s {
+                    en += std::f64::consts::TAU;
+                }
+                let pts = arc_points(a.center.x, a.center.y, a.radius, s, en, flip);
+                s = 0.0;
+                let _ = s;
+                self.push(ctx, xf, &pts);
+            }
+            EntityType::Circle(c) => {
+                let flip = c.normal.z < 0.0;
+                let pts = arc_points(
+                    c.center.x,
+                    c.center.y,
+                    c.radius,
+                    0.0,
+                    std::f64::consts::TAU,
+                    flip,
+                );
+                self.push(ctx, xf, &pts);
+            }
+            EntityType::Ellipse(el) => {
+                let (mx, my) = (el.major_axis.x, el.major_axis.y);
+                let ratio = el.minor_axis_ratio;
+                let (mut t0, mut t1) = (el.start_parameter, el.end_parameter);
+                if t1 <= t0 {
+                    t1 += std::f64::consts::TAU;
+                }
+                let n = (((t1 - t0) / ARC_STEP).ceil() as usize).clamp(8, 96);
+                let pts: Vec<(f64, f64)> = (0..=n)
+                    .map(|i| {
+                        let t = t0 + (t1 - t0) * i as f64 / n as f64;
+                        let (c, s) = (t.cos(), t.sin());
+                        (
+                            el.center.x + mx * c - my * ratio * s,
+                            el.center.y + my * c + mx * ratio * s,
+                        )
+                    })
+                    .collect();
+                t0 = 0.0;
+                let _ = t0;
+                self.push(ctx, xf, &pts);
+            }
+            EntityType::Spline(s) => {
+                let pts = spline_points(
+                    &s.control_points,
+                    &s.knots,
+                    &s.weights,
+                    s.degree,
+                    &s.fit_points,
+                );
+                self.push(ctx, xf, &pts);
+            }
+            EntityType::Solid(s) => {
+                let p = [
+                    s.first_corner,
+                    s.second_corner,
+                    s.fourth_corner,
+                    s.third_corner,
+                ];
+                self.quad(ctx, xf, p);
+            }
+            EntityType::Face3D(f) => {
+                let p = [
+                    f.first_corner,
+                    f.second_corner,
+                    f.third_corner,
+                    f.fourth_corner,
+                ];
+                self.quad(ctx, xf, p);
+            }
+            EntityType::Text(t) => self.text(
+                ctx,
+                xf,
+                t.insertion_point.x,
+                t.insertion_point.y,
+                t.height,
+                t.rotation,
+                &t.value,
+            ),
+            EntityType::MText(t) => {
+                let v = clean_mtext(&t.value);
+                self.text(
+                    ctx,
+                    xf,
+                    t.insertion_point.x,
+                    t.insertion_point.y,
+                    t.height,
+                    t.rotation,
+                    &v,
+                )
+            }
+            EntityType::Insert(ins) => self.insert(ins, xf, ctx, depth),
+            EntityType::Dimension(d) => {
+                let name = d.base().block_name.clone();
+                if !name.is_empty() && depth < MAX_DEPTH {
+                    let doc = self.doc;
+                    for child in doc.entities_in_block(&name) {
+                        self.entity(child, xf, Some(ctx), depth + 1);
+                    }
+                }
+            }
+            EntityType::Block(_) | EntityType::BlockEnd(_) | EntityType::AttributeDefinition(_) => {
+            }
+            other => self.skip(other),
+        }
+    }
+
+    fn quad(&mut self, ctx: Ctx, xf: &Xf, p: [Vector3; 4]) {
+        let mut pts: Vec<(f64, f64)> = p.iter().map(|v| (v.x, v.y)).collect();
+        pts.dedup();
+        if pts.len() > 2 {
+            pts.push(pts[0]);
+        }
+        self.push(ctx, xf, &pts);
+    }
+
+    fn polyline(&mut self, ctx: Ctx, xf: &Xf, v: &[(f64, f64, f64)], closed: bool) {
+        let mut pts: Vec<(f64, f64)> = Vec::with_capacity(v.len());
+        let n = v.len();
+        for i in 0..n {
+            let (x, y, bulge) = v[i];
+            pts.push((x, y));
+            let last = i + 1 == n;
+            if bulge != 0.0 && (!last || closed) {
+                let (nx, ny, _) = v[(i + 1) % n];
+                bulge_points((x, y), (nx, ny), bulge, &mut pts);
+            }
+        }
+        if closed && n > 1 {
+            pts.push(pts[0]);
+        }
+        self.push(ctx, xf, &pts);
+    }
+
+    fn text(&mut self, ctx: Ctx, xf: &Xf, x: f64, y: f64, h: f64, rot: f64, s: &str) {
+        let s = s.trim();
+        if s.is_empty() || self.texts.len() >= MAX_TEXTS || h <= 0.0 {
+            return;
+        }
+        let (px, py) = xf.apply(x, y);
+        if !px.is_finite() || !py.is_finite() {
+            return;
+        }
+        let h = h * xf.scale_y();
+        self.texts.push((
+            ctx.layer,
+            ctx.rgb,
+            px,
+            py,
+            h,
+            rot + xf.angle(),
+            s.chars().take(200).collect(),
+        ));
+    }
+
+    fn insert(&mut self, ins: &acadrust::entities::Insert, xf: &Xf, ctx: Ctx, depth: usize) {
+        if depth >= MAX_DEPTH {
+            self.truncated = true;
+            return;
+        }
+        let doc = self.doc;
+        let base = doc
+            .block_records
+            .get(&ins.block_name)
+            .and_then(|br| doc.get_entity(br.block_entity_handle))
+            .and_then(|e| match e {
+                EntityType::Block(b) => Some((b.base_point.x, b.base_point.y)),
+                _ => None,
+            })
+            .unwrap_or((0.0, 0.0));
+        let flip = if ins.normal.z < 0.0 { -1.0 } else { 1.0 };
+        let (sx, sy) = (ins.x_scale() * flip, ins.y_scale());
+        let (cr, sr) = (ins.rotation.cos(), ins.rotation.sin());
+        let (cols, rows) = (
+            ins.column_count.max(1) as usize,
+            ins.row_count.max(1) as usize,
+        );
+        if cols * rows > MAX_ARRAY {
+            self.truncated = true;
+            return;
+        }
+        for r in 0..rows {
+            for c in 0..cols {
+                let (ox, oy) = (c as f64 * ins.column_spacing, r as f64 * ins.row_spacing);
+                let local = Xf {
+                    a: cr * sx,
+                    b: sr * sx,
+                    c: -sr * sy,
+                    d: cr * sy,
+                    tx: ins.insert_point.x + cr * ox - sr * oy,
+                    ty: ins.insert_point.y + sr * ox + cr * oy,
+                };
+                let shift = Xf {
+                    tx: -base.0,
+                    ty: -base.1,
+                    ..Xf::ID
+                };
+                let child = xf.after(&local).after(&shift);
+                for e in doc.entities_in_block(&ins.block_name) {
+                    self.entity(e, &child, Some(ctx), depth + 1);
+                    if self.truncated && self.points >= MAX_POINTS {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn arc_points(cx: f64, cy: f64, r: f64, a0: f64, a1: f64, flip: bool) -> Vec<(f64, f64)> {
+    let n = (((a1 - a0) / ARC_STEP).ceil() as usize).clamp(4, 96);
+    (0..=n)
+        .map(|i| {
+            let t = a0 + (a1 - a0) * i as f64 / n as f64;
+            let x = cx + r * t.cos();
+            let y = cy + r * t.sin();
+            if flip { (-x, y) } else { (x, y) }
+        })
+        .collect()
+}
+
+/// Intermediate points of a bulged span (the end point is added by the caller).
+fn bulge_points(p0: (f64, f64), p1: (f64, f64), bulge: f64, out: &mut Vec<(f64, f64)>) {
+    let (dx, dy) = (p1.0 - p0.0, p1.1 - p0.1);
+    let chord = (dx * dx + dy * dy).sqrt();
+    if chord <= 0.0 || !bulge.is_finite() {
+        return;
+    }
+    let theta = 4.0 * bulge.atan();
+    let radius = chord / (2.0 * (theta / 2.0).sin().abs());
+    let mid = ((p0.0 + p1.0) / 2.0, (p0.1 + p1.1) / 2.0);
+    let h = (radius * radius - chord * chord / 4.0).max(0.0).sqrt();
+    let (nx, ny) = (-dy / chord, dx / chord);
+    let sign = if bulge > 0.0 { 1.0 } else { -1.0 };
+    let big = if theta.abs() > std::f64::consts::PI {
+        -1.0
+    } else {
+        1.0
+    };
+    let (cx, cy) = (mid.0 - sign * big * nx * h, mid.1 - sign * big * ny * h);
+    let a0 = (p0.1 - cy).atan2(p0.0 - cx);
+    let n = ((theta.abs() / ARC_STEP).ceil() as usize).clamp(2, 64);
+    for i in 1..n {
+        let t = a0 + theta * i as f64 / n as f64;
+        out.push((cx + radius * t.cos(), cy + radius * t.sin()));
+    }
+}
+
+fn spline_points(
+    ctrl: &[Vector3],
+    knots: &[f64],
+    weights: &[f64],
+    degree: i32,
+    fit: &[Vector3],
+) -> Vec<(f64, f64)> {
+    let p = degree.max(1) as usize;
+    let n = ctrl.len();
+    if n > p && knots.len() == n + p + 1 {
+        let (lo, hi) = (knots[p], knots[n]);
+        if hi > lo && lo.is_finite() && hi.is_finite() {
+            let samples = (n * 4).clamp(8, 128);
+            let rational = weights.len() == n && weights.iter().all(|w| *w > 0.0);
+            let mut out = Vec::with_capacity(samples + 1);
+            for i in 0..=samples {
+                let u = lo + (hi - lo) * i as f64 / samples as f64;
+                out.push(de_boor(ctrl, knots, weights, rational, p, u));
+            }
+            return out;
+        }
+    }
+    let src = if !fit.is_empty() { fit } else { ctrl };
+    src.iter().map(|v| (v.x, v.y)).collect()
+}
+
+fn de_boor(
+    ctrl: &[Vector3],
+    knots: &[f64],
+    w: &[f64],
+    rational: bool,
+    p: usize,
+    u: f64,
+) -> (f64, f64) {
+    let n = ctrl.len();
+    let mut k = p;
+    while k + 1 < n && u >= knots[k + 1] {
+        k += 1;
+    }
+    let mut d: Vec<(f64, f64, f64)> = (0..=p)
+        .map(|j| {
+            let i = j + k - p;
+            let wt = if rational { w[i] } else { 1.0 };
+            (ctrl[i].x * wt, ctrl[i].y * wt, wt)
+        })
+        .collect();
+    for r in 1..=p {
+        for j in (r..=p).rev() {
+            let i = j + k - p;
+            let den = knots[i + p + 1 - r] - knots[i];
+            let a = if den.abs() < 1e-12 {
+                0.0
+            } else {
+                (u - knots[i]) / den
+            };
+            d[j] = (
+                (1.0 - a) * d[j - 1].0 + a * d[j].0,
+                (1.0 - a) * d[j - 1].1 + a * d[j].1,
+                (1.0 - a) * d[j - 1].2 + a * d[j].2,
+            );
+        }
+    }
+    let (x, y, wt) = d[p];
+    if rational && wt.abs() > 1e-12 {
+        (x / wt, y / wt)
+    } else {
+        (x, y)
+    }
+}
+
+/// Plain text of an MTEXT value: formatting codes dropped, `\P` a space.
+fn clean_mtext(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '{' | '}' => {}
+            '\\' => match it.next() {
+                Some('P') | Some('p') => out.push(' '),
+                Some('\\') => out.push('\\'),
+                Some('{') => out.push('{'),
+                Some('}') => out.push('}'),
+                Some(_) => {
+                    for d in it.by_ref() {
+                        if d == ';' {
+                            break;
+                        }
+                    }
+                }
+                None => {}
+            },
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Read a DWG (`AC10xx` header) or a DXF and build its display list.
+pub fn build_view(bytes: &[u8]) -> Result<DrawingView, ViewError> {
+    let is_dwg = bytes.len() > 6 && bytes.starts_with(b"AC10");
+    // The third-party reader may panic on a damaged file: refuse it instead.
+    let doc = std::panic::catch_unwind(|| {
+        if is_dwg {
+            acadrust::DwgReader::from_stream(Cursor::new(bytes.to_vec()))
+                .read()
+                .map_err(|e| e.to_string())
+        } else {
+            acadrust::DxfReader::from_reader(Cursor::new(bytes.to_vec()))
+                .and_then(|r| r.read())
+                .map_err(|e| e.to_string())
+        }
+    })
+    .map_err(|_| ViewError::Unreadable("fichier illisible ou endommagé".into()))?
+    .map_err(|e| ViewError::Unreadable(format!("fichier illisible : {e}")))?;
+
+    let mut b = B {
+        doc: &doc,
+        layer_names: Vec::new(),
+        layer_rgb: Vec::new(),
+        layer_off: Vec::new(),
+        layer_strokes: Vec::new(),
+        layer_idx: HashMap::new(),
+        groups: BTreeMap::new(),
+        texts: Vec::new(),
+        skipped: BTreeMap::new(),
+        points: 0,
+        truncated: false,
+    };
+    for l in doc.layers.iter() {
+        let i = b.layer(&l.name);
+        b.layer_rgb[i] = colour_rgb(&l.color).unwrap_or_else(white);
+        b.layer_off[i] = l.flags.off || l.flags.frozen;
+    }
+    for e in doc.model_space_entities() {
+        b.entity(e, &Xf::ID, None, 0);
+    }
+
+    // Extents over every stroke and text, then points relative to the origin.
+    let mut ext = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for g in b.groups.values() {
+        for r in &g.runs {
+            ext[0] = ext[0].min(r.2[0]);
+            ext[1] = ext[1].min(r.2[1]);
+            ext[2] = ext[2].max(r.2[2]);
+            ext[3] = ext[3].max(r.2[3]);
+        }
+    }
+    for t in &b.texts {
+        ext[0] = ext[0].min(t.2);
+        ext[1] = ext[1].min(t.3);
+        ext[2] = ext[2].max(t.2);
+        ext[3] = ext[3].max(t.3);
+    }
+    if ext[0] > ext[2] {
+        ext = [0.0; 4];
+    }
+    let origin = [(ext[0] + ext[2]) / 2.0, (ext[1] + ext[3]) / 2.0];
+    let rel = |x: f64, y: f64| ((x - origin[0]) as f32, (y - origin[1]) as f32);
+
+    let groups = b
+        .groups
+        .into_iter()
+        .map(|((layer, rgb), acc)| {
+            let mut idx: Vec<usize> = (0..acc.runs.len()).collect();
+            let size = |i: usize| {
+                let bb = acc.runs[i].2;
+                (bb[2] - bb[0]).max(bb[3] - bb[1])
+            };
+            idx.sort_by(|&x, &y| size(y).total_cmp(&size(x)));
+            let mut coords: Vec<f32> = Vec::with_capacity(acc.coords.len());
+            let mut runs = Vec::with_capacity(idx.len());
+            for i in idx {
+                let (start, len, bb) = acc.runs[i];
+                let ns = (coords.len() / 2) as u32;
+                for k in 0..len as usize {
+                    let (x, y) = rel(
+                        acc.coords[(start as usize + k) * 2],
+                        acc.coords[(start as usize + k) * 2 + 1],
+                    );
+                    coords.push(x);
+                    coords.push(y);
+                }
+                let (x0, y0) = rel(bb[0], bb[1]);
+                let (x1, y1) = rel(bb[2], bb[3]);
+                runs.push(Run {
+                    start: ns,
+                    len,
+                    bbox: [x0, y0, x1, y1],
+                });
+            }
+            Group {
+                layer: layer as u32,
+                rgb,
+                runs,
+                coords,
+            }
+        })
+        .collect();
+    let texts = b
+        .texts
+        .into_iter()
+        .map(|(layer, rgb, x, y, h, rot, text)| {
+            let (px, py) = rel(x, y);
+            ViewText {
+                layer: layer as u32,
+                rgb,
+                at: [px, py],
+                height: h as f32,
+                rotation: rot as f32,
+                text,
+            }
+        })
+        .collect();
+    let layers = (0..b.layer_names.len())
+        .map(|i| ViewLayer {
+            name: b.layer_names[i].clone(),
+            rgb: b.layer_rgb[i],
+            off: b.layer_off[i],
+            strokes: b.layer_strokes[i],
+        })
+        .collect();
+    Ok(DrawingView {
+        origin,
+        extents: ext,
+        layers,
+        groups,
+        texts,
+        skipped: b.skipped.into_iter().collect(),
+        truncated: b.truncated,
+    })
+}
