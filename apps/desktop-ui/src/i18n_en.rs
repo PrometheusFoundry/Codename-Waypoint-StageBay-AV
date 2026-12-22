@@ -2187,4 +2187,5 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Outil de planification : v\u{e9}rifiez toujours avec les fiches des fabricants.",
         "Planning tool: always verify against the manufacturers' data sheets.",
     ),
+    ("Mod\u{e8}le d'\u{e9}tiquette", "Label template"),
 ];
