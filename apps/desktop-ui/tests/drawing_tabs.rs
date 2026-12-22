@@ -2,9 +2,10 @@
 
 use cablepath_app_dto::{CalculationResultDto, DrawingDto, UnrestoredRouteDto};
 use cablepath_desktop_ui::components::{
-    DrawingRef, ProjectCtl, RouteEntry, TakeoffTable, WorkspaceNotices, untraced_state,
+    DrawingRef, InspectorTab, ProjectCtl, RouteDetails, RouteEntry, TakeoffTable, WorkspaceNotices,
+    badges_from, untraced_state,
 };
-use cablepath_desktop_ui::drawing_tabs::{DrawingTabs, is_parked};
+use cablepath_desktop_ui::drawing_tabs::DrawingTabs;
 use cablepath_desktop_ui::format::UnitMode;
 use leptos::prelude::*;
 
@@ -18,13 +19,14 @@ fn drawing(id: &str, active: bool, cables: u32) -> DrawingDto {
     }
 }
 
-fn unrestored(id: &str, on: Option<&str>) -> UnrestoredRouteDto {
+fn unrestored(id: &str, on: &str, unmeasured: bool) -> UnrestoredRouteDto {
     UnrestoredRouteDto {
         route_id: id.into(),
         picks: vec!["a".into(), "b".into()],
         cable_type: None,
         reason: format!("raison {id}"),
-        drawing_source_id: on.map(Into::into),
+        drawing_source_id: Some(on.into()),
+        unmeasured,
     }
 }
 
@@ -43,6 +45,7 @@ fn entry(id: &str, traced: bool, on: Option<(&str, bool)>) -> RouteEntry {
         traced,
         sheet_length: None,
         drawing: on.map(|(name, open)| DrawingRef {
+            source_id: name.into(),
             name: name.into(),
             open,
         }),
@@ -78,21 +81,25 @@ fn only_a_closed_drawing_without_cables_can_be_removed() {
 }
 
 #[test]
-fn cables_of_a_closed_drawing_are_counted_and_failures_stay_listed() {
-    let list = vec![drawing("salle", true, 1), drawing("scene", false, 1)];
-    assert!(is_parked(&unrestored("C-001", Some("scene")), &list));
-    assert!(!is_parked(&unrestored("C-002", Some("salle")), &list));
-    assert!(!is_parked(&unrestored("C-003", None), &list));
-    assert!(!is_parked(&unrestored("C-004", Some("inconnu")), &list));
+fn unread_drawings_offer_to_measure_and_failures_stay_listed() {
     let ctl = ProjectCtl::inert(true, true);
-    ctl.drawings.set(list);
+    ctl.drawings
+        .set(vec![drawing("salle", true, 1), drawing("scene", false, 2)]);
+    let html = || view! { <WorkspaceNotices ctl=ctl /> }.to_html();
+    assert!(
+        !html().contains("parked-cables"),
+        "closed cables are measured"
+    );
     ctl.unrestored.set(vec![
-        unrestored("C-001", Some("scene")),
-        unrestored("C-002", Some("salle")),
+        unrestored("C-001", "scene", true),
+        unrestored("C-002", "salle", false),
+        unrestored("C-003", "scene", false),
     ]);
-    let html = view! { <WorkspaceNotices ctl=ctl /> }.to_html();
+    let html = html();
     assert!(html.contains("data-testid=\"parked-cables\"") && html.contains("1 c\u{e2}ble(s)"));
-    assert!(html.contains("raison C-002") && !html.contains("raison C-001"));
+    assert!(html.contains("data-testid=\"measure-drawings\""));
+    assert!(html.contains("raison C-002") && html.contains("raison C-003"));
+    assert!(!html.contains("raison C-001"));
 }
 
 #[test]
@@ -102,19 +109,42 @@ fn the_cable_list_names_the_drawing_only_when_there_are_several() {
             .to_html()
     };
     assert!(!table(vec![entry("C-001", true, None)]).contains("data-col=\"drawing\""));
-    let parked = entry("C-002", false, Some(("scene.dwg", false)));
-    assert_eq!(untraced_state(&parked), Some("sur un autre plan"));
+    let unread = entry("C-003", false, Some(("scene.dwg", false)));
+    assert_eq!(untraced_state(&unread), Some("sur un autre plan"));
     let html = table(vec![
         entry("C-001", true, Some(("salle.dwg", true))),
-        parked,
+        entry("C-002", true, Some(("scene.dwg", false))),
+        unread,
     ]);
-    assert_eq!(html.matches("data-col=\"drawing\"").count(), 2);
+    assert_eq!(html.matches("data-col=\"drawing\"").count(), 3);
     assert!(html.contains("salle.dwg") && html.contains("scene.dwg"));
-    // The closed drawing's cable shows its state in place of both lengths.
-    let row = &html[html.find("data-route-row=\"C-002\"").unwrap()..];
-    for col in ["measured", "total"] {
+    let cell = |id: &str, col: &str| {
+        let row = &html[html.find(&format!("data-route-row=\"{id}\"")).unwrap()..];
         let cell = &row[row.find(&format!("data-col=\"{col}\"")).unwrap()..];
-        let cell = &cell[..cell.find("</td>").unwrap()];
-        assert!(cell.contains("sur un autre plan"), "{cell}");
+        cell[..cell.find("</td>").unwrap()].to_string()
+    };
+    for col in ["measured", "total"] {
+        // Closed or open, the same lengths; none for a drawing not read.
+        assert_eq!(cell("C-002", col), cell("C-001", col));
+        assert!(cell("C-003", col).contains("sur un autre plan"));
     }
+}
+
+#[test]
+fn a_cable_of_a_closed_drawing_is_edited_after_opening_it() {
+    let here = entry("C-001", true, Some(("salle.dwg", true)));
+    let away = entry("C-002", true, Some(("scene.dwg", false)));
+    // Its path is not on the canvas, so neither is its length badge.
+    let badges = badges_from(&[here.clone(), away.clone()]);
+    assert_eq!(badges.len(), 1);
+    assert_eq!(badges[0].route_id, "C-001");
+    let details = |e: RouteEntry| {
+        let ctl = ProjectCtl::inert(true, true);
+        view! { <RouteDetails entry=e units=UnitMode::FeetInches margin_um=None tab=RwSignal::new(InspectorTab::Formula) project=Some(ctl) /> }.to_html()
+    };
+    let html = details(here);
+    assert!(html.contains("edit-route") && !html.contains("open-its-drawing"));
+    let html = details(away);
+    assert!(!html.contains("edit-route") && html.contains("open-its-drawing"));
+    assert!(html.contains("scene.dwg"));
 }

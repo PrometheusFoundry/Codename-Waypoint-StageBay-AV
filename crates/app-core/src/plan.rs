@@ -49,6 +49,34 @@ fn plan_error(e: impl std::fmt::Display) -> AppError {
     AppError::Plan(e.to_string())
 }
 
+/// An operator's note as saved: trimmed, at most 500 characters.
+pub(crate) fn clean_notes(notes: &str) -> Result<String, AppError> {
+    let notes = notes.trim();
+    if notes.chars().count() > 500 {
+        return Err(AppError::Plan(
+            "note trop longue (500 caractères au plus)".to_string(),
+        ));
+    }
+    Ok(notes.to_string())
+}
+
+/// The canonical name of a cable type that can be assigned (`None` clears).
+pub(crate) fn assignable_type(
+    library: &[cablepath_project_store::CableTypeRecord],
+    inventory: Option<&Inventory>,
+    family: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    family
+        .map(|f| {
+            crate::library::assignable(library, inventory, f).ok_or_else(|| {
+                AppError::Inventory(format!(
+                    "type de câble inconnu ou archivé : {f} (bibliothèque de câbles ou inventaire appliqué)"
+                ))
+            })
+        })
+        .transpose()
+}
+
 impl PlanSession {
     /// A session on an already parsed drawing (from a registered source).
     pub fn from_plan(plan: Plan, synthetic: bool) -> Self {
@@ -147,18 +175,7 @@ impl PlanSession {
             .iter()
             .position(|t| t.route.id == route_id)
             .ok_or_else(|| AppError::UnknownRoute(route_id.to_string()))?;
-        let name = match family {
-            None => None,
-            Some(f) => Some(
-                crate::library::assignable(&self.library, self.inventory.as_ref(), f).ok_or_else(
-                    || {
-                        AppError::Inventory(format!(
-                            "type de câble inconnu ou archivé : {f} (bibliothèque de câbles ou inventaire appliqué)"
-                        ))
-                    },
-                )?,
-            ),
-        };
+        let name = assignable_type(&self.library, self.inventory.as_ref(), family)?;
         self.cable_types[i] = name;
         Ok(())
     }
@@ -179,18 +196,7 @@ impl PlanSession {
                 .ok_or_else(|| AppError::UnknownRoute(id.clone()))?;
             at.push(i);
         }
-        let name = match family {
-            None => None,
-            Some(f) => Some(
-                crate::library::assignable(&self.library, self.inventory.as_ref(), f).ok_or_else(
-                    || {
-                        AppError::Inventory(format!(
-                            "type de câble inconnu ou archivé : {f} (bibliothèque de câbles ou inventaire appliqué)"
-                        ))
-                    },
-                )?,
-            ),
-        };
+        let name = assignable_type(&self.library, self.inventory.as_ref(), family)?;
         for i in at {
             self.cable_types[i] = name.clone();
         }
@@ -469,14 +475,14 @@ impl PlanSession {
     /// Set the operator's note on a cable line (trimmed; at most 500 chars).
     pub fn set_route_notes(&mut self, route_id: &str, notes: &str) -> Result<(), AppError> {
         let i = self.index(route_id)?;
-        let notes = notes.trim();
-        if notes.chars().count() > 500 {
-            return Err(AppError::Plan(
-                "note trop longue (500 caractères au plus)".to_string(),
-            ));
-        }
-        self.notes[i] = notes.to_string();
+        self.notes[i] = clean_notes(notes)?;
         Ok(())
+    }
+
+    /// The traced routes alone, without the drawing: what is needed to
+    /// calculate them again once this drawing is closed (ADR-0011).
+    pub(crate) fn into_traced(self) -> Vec<TracedRoute> {
+        self.traced
     }
 
     /// The traced routes as they are saved: picks, cable type and notes.
@@ -575,6 +581,7 @@ impl ProjectSource for PlanSession {
                 notes: notes.clone(),
                 traced: true,
                 sheet_length: None,
+                drawing: None,
             })
             .collect()
     }

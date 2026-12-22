@@ -2188,6 +2188,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Planning tool: always verify against the manufacturers' data sheets.",
     ),
     ("Mod\u{e8}le d'\u{e9}tiquette", "Label template"),
+    ("Mesurer ces c\u{e2}bles", "Measure these cables"),
+    ("Ouvrir le plan", "Open drawing"),
     ("sur un autre plan", "on another drawing"),
     ("Plans du projet", "Project drawings"),
     (
@@ -2200,8 +2202,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "This drawing has cables or shared runs: open it and remove them first",
     ),
     (
-        "c\u{e2}ble(s) sur un autre plan : non r\u{e9}solus, donc absents des totaux et sans longueur dans les exports, tant que leur plan n'est pas ouvert.",
-        "cable(s) on another drawing: unresolved, so left out of the totals and without a length in the exports, until their drawing is open.",
+        "c\u{e2}ble(s) sur un gros plan pas encore lu : absents des totaux. Un export les mesure d'abord.",
+        "cable(s) on a large drawing not read yet: missing from the totals. An export measures them first.",
     ),
     ("Remplacer le plan ouvert", "Replace the open drawing"),
     (

@@ -13,11 +13,7 @@ use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, Takeoff
 use leptos::prelude::*;
 
 /// The drawing a cable was traced on, and whether it is the open one.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DrawingRef {
-    pub name: String,
-    pub open: bool,
-}
+pub use cablepath_app_dto::RouteDrawingDto as DrawingRef;
 
 /// One selectable route with the core result shown for it.
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +39,11 @@ pub struct RouteEntry {
     pub result: CalculationResultDto,
 }
 
+/// False for a cable of a closed drawing (ADR-0011).
+pub fn on_open_drawing(e: &RouteEntry) -> bool {
+    e.drawing.as_ref().is_none_or(|d| d.open)
+}
+
 /// What the canvas overlays show for a route: core values only. The measured
 /// path shows as soon as the geometry is measured ([`measured_shown`]); the
 /// required length only while the whole result is shown as resolved.
@@ -57,9 +58,11 @@ pub struct RouteBadge {
     pub to: Option<String>,
 }
 
+/// Cables of a closed drawing get no badge: their path is not on the canvas.
 pub fn badges_from(entries: &[RouteEntry]) -> Vec<RouteBadge> {
     entries
         .iter()
+        .filter(|e| on_open_drawing(e))
         .map(|e| {
             let ok = shows_resolved(&e.result);
             RouteBadge {
@@ -254,7 +257,7 @@ pub fn loaded_from_snapshot(
             notes: summary.notes,
             traced: summary.traced,
             sheet_length: summary.sheet_length,
-            drawing: None,
+            drawing: summary.drawing,
             result,
         });
     }

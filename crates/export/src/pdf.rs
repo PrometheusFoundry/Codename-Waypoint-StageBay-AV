@@ -322,8 +322,8 @@ impl<'a> Layout<'a> {
     }
 }
 
-fn route_cells(r: &CableRow) -> Vec<String> {
-    vec![
+fn route_cells(r: &CableRow, drawings: bool) -> Vec<String> {
+    let mut cells = vec![
         r.cable.clone(),
         r.from.clone(),
         r.to.clone(),
@@ -332,7 +332,11 @@ fn route_cells(r: &CableRow) -> Vec<String> {
         r.stock_txt.clone(),
         r.status.to_string(),
         r.validation.to_string(),
-    ]
+    ];
+    if drawings {
+        cells.push(r.drawing.clone());
+    }
+    cells
 }
 
 /// Greedy wrap of ids as `a, b, c` into lines no wider than the page body.
@@ -366,21 +370,31 @@ fn build_pages(snapshot: &ProjectSnapshotDto, meta: &ExportMeta, rows: &[CableRo
     let u = fmt.unit_label();
     let lg = meta.lang;
 
-    let routes = Table {
+    // A project with several drawings names each cable's one, in a last column.
+    let drawings = crate::names_drawings(rows);
+    let w = if drawings {
+        [70, 80, 80, 85, 85, 100, 65, 70, 85]
+    } else {
+        [80, 90, 90, 100, 100, 110, 70, 80, 0]
+    };
+    let mut routes = Table {
         cols: vec![
-            (t(lg, "Câble").to_string(), 80),
-            (t(lg, "De").to_string(), 90),
-            (t(lg, "À").to_string(), 90),
-            (t(lg, "Type").to_string(), 100),
-            (format!("{} ({u})", t(lg, "Requise")), 100),
-            (format!("{} ({u})", t(lg, "Stock")), 110),
-            (t(lg, "Statut").to_string(), 70),
-            (t(lg, "Validation").to_string(), 80),
+            (t(lg, "Câble").to_string(), w[0]),
+            (t(lg, "De").to_string(), w[1]),
+            (t(lg, "À").to_string(), w[2]),
+            (t(lg, "Type").to_string(), w[3]),
+            (format!("{} ({u})", t(lg, "Requise")), w[4]),
+            (format!("{} ({u})", t(lg, "Stock")), w[5]),
+            (t(lg, "Statut").to_string(), w[6]),
+            (t(lg, "Validation").to_string(), w[7]),
         ],
     };
+    if drawings {
+        routes.cols.push((t(lg, "Plan").to_string(), w[8]));
+    }
     l.table_header(&routes);
     for r in rows {
-        l.row(&routes, &route_cells(r));
+        l.row(&routes, &route_cells(r, drawings));
     }
 
     // Stock summary block.

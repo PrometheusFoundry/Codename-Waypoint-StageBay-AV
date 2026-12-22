@@ -33,6 +33,8 @@ pub struct ProjectCtl {
     pub on_add_drawing: Callback<()>,
     pub on_activate_drawing: Callback<String>,
     pub on_remove_drawing: Callback<String>,
+    /// Read the closed drawings left out when the project opened.
+    pub on_measure_drawings: Callback<()>,
     /// Pick a file that takes the open drawing's place (cables retraced).
     pub on_replace_drawing: Callback<()>,
     /// Warnings found while opening (changed or missing originals...).
@@ -165,6 +167,7 @@ impl ProjectCtl {
             on_add_drawing: Callback::new(|()| {}),
             on_activate_drawing: Callback::new(|_: String| {}),
             on_remove_drawing: Callback::new(|_: String| {}),
+            on_measure_drawings: Callback::new(|_| {}),
             on_replace_drawing: Callback::new(|()| {}),
             notices: RwSignal::new(Vec::new()),
             unrestored: RwSignal::new(Vec::new()),
@@ -325,8 +328,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
     };
     let unrestored = move || {
         let mut list = ctl.unrestored.get();
-        ctl.drawings
-            .with(|d| list.retain(|u| !crate::drawing_tabs::is_parked(u, d)));
+        list.retain(|u| !u.unmeasured);
         (!list.is_empty()).then(|| {
             let n = list.len();
             let rows = list
@@ -356,20 +358,19 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
             }
         })
     };
-    // Cables of the other drawings: nothing failed, but they count nowhere.
+    // Cables of a large closed drawing: nothing failed, but they count
+    // nowhere until it is read.
     let parked = move || {
-        let n = ctl.drawings.with(|d| {
-            ctl.unrestored.with(|u| {
-                u.iter()
-                    .filter(|u| crate::drawing_tabs::is_parked(u, d))
-                    .count()
-            })
-        });
+        let n = ctl
+            .unrestored
+            .with(|u| u.iter().filter(|u| u.unmeasured).count());
         (n > 0).then(|| {
             view! {
-                <p class="warn-note" role="status" data-testid="parked-cables">
-                    {format!("{n} {}", tr("c\u{e2}ble(s) sur un autre plan : non r\u{e9}solus, donc absents des totaux et sans longueur dans les exports, tant que leur plan n'est pas ouvert."))}
-                </p>
+                <div class="warn-note confirm-inline" role="status" data-testid="parked-cables">
+                    <span>{format!("{n} {}", tr("c\u{e2}ble(s) sur un gros plan pas encore lu : absents des totaux. Un export les mesure d'abord."))}</span>
+                    <button type="button" class="btn" data-testid="measure-drawings" disabled=move || ctl.busy.get()
+                        on:click=move |_| ctl.on_measure_drawings.run(())>{tr("Mesurer ces c\u{e2}bles")}</button>
+                </div>
             }
         })
     };
