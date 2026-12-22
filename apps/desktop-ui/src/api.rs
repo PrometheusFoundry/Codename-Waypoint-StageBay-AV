@@ -682,6 +682,17 @@ mod tauri_ipc {
             .map_err(|e| js_to_string(&e))
     }
 
+    /// The system's file window (`drawing`, `project` or `new-project`);
+    /// `None` when the operator cancels.
+    pub async fn pick_path(kind: &str) -> Result<Option<String>, String> {
+        let args = js_sys::JSON::parse(&serde_json::json!({ "kind": kind }).to_string())
+            .map_err(|e| js_to_string(&e))?;
+        let out = tauri_invoke("pick_path", args)
+            .await
+            .map_err(|e| js_to_string(&e))?;
+        Ok(out.as_string())
+    }
+
     /// The saved path of the last project, `None` before any was opened.
     pub async fn load_last_project() -> Result<Option<String>, String> {
         let out = tauri_invoke("load_last_project", js_sys::Object::new().into())
@@ -712,7 +723,7 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, calculate_route, cancel_inventory, close_plan, dmx_send, inventory_status,
     list_routes, load_export_language, load_language, load_last_project, load_layout,
-    load_shortcuts, now_iso, osc_send, plan_command, preview_inventory, project_command,
+    load_shortcuts, now_iso, osc_send, pick_path, plan_command, preview_inventory, project_command,
     project_snapshot, save_language, save_last_project, save_layout, save_shortcuts,
     set_export_language, sf_call, today_iso, ws_cancel_inventory, ws_cancel_library,
     ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup, ws_export,

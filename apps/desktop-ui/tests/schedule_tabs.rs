@@ -73,8 +73,11 @@ fn the_tabs_render_counts_and_never_a_length_total() {
 }
 
 #[test]
-fn the_four_bottom_tabs_have_stable_codes() {
+fn the_bottom_tabs_have_stable_codes() {
     let codes: Vec<&str> = BottomTab::ALL.iter().map(|t| t.code()).collect();
-    assert_eq!(codes, ["schedule", "pullsheets", "groups", "stats"]);
-    assert_eq!(BottomTab::default(), BottomTab::Schedule);
+    assert_eq!(
+        codes,
+        ["tracks", "schedule", "pullsheets", "groups", "stats"]
+    );
+    assert_eq!(BottomTab::default(), BottomTab::Tracks);
 }

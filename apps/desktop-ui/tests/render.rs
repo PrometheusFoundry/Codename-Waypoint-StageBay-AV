@@ -575,7 +575,7 @@ fn drawer_has_no_total_when_nothing_is_resolved() {
 fn unbuilt_parts_are_labelled_and_exports_are_disabled() {
     let html = command_center(synthetic_snapshot().summary);
     for title in [
-        "Plan CAO 2D",
+        "Aucun dessin ouvert",
         "Calques CAO (DXF)",
         "Blocs \u{e9}quipements (INSERT)",
     ] {
@@ -944,6 +944,7 @@ fn plan_toolbar(open: bool, error: Option<&str>) -> String {
     view! {
         <PlanToolbar path=RwSignal::new(String::new()) open=Signal::stored(open)
             can_undo=Signal::stored(false) busy=Signal::stored(false)
+            on_pick=Callback::new(|()| {}) reading=Signal::stored(false)
             error=Signal::stored(error) on_open_dxf=Callback::new(|_: String| {})
             on_demo=Callback::new(|()| {}) on_undo=Callback::new(|()| {})
             on_close=Callback::new(|()| {}) />
@@ -957,6 +958,7 @@ fn plan_toolbar_offers_open_and_demo_then_undo_and_close() {
     assert!(
         closed.contains("data-testid=\"dxf-path\"") && closed.contains("data-testid=\"open-dxf\"")
     );
+    assert!(closed.contains("data-testid=\"pick-drawing\""));
     assert!(closed.contains("data-testid=\"open-demo-plan\""));
     assert!(!closed.contains("close-plan"));
     assert!(
@@ -968,6 +970,16 @@ fn plan_toolbar_offers_open_and_demo_then_undo_and_close() {
     );
     // While a drawing is open, its errors are shown by the plan view.
     assert!(!open.contains("plan-error"));
+}
+
+#[test]
+fn an_empty_viewer_offers_to_open_a_dwg_only_where_files_can_be_read() {
+    let offer = "data-testid=\"viewer-open-drawing\"";
+    let with = view! { <AppView entries=vec![] synthetic=false error=None on_import=Callback::new(|()| {}) /> }
+        .to_html();
+    assert!(with.contains(offer) && with.contains("DWG"));
+    let without = view! { <AppView entries=vec![] synthetic=false error=None /> }.to_html();
+    assert!(!without.contains(offer));
 }
 
 #[test]

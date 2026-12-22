@@ -95,7 +95,7 @@ pub fn App() -> impl IntoView {
         Err(e) => plan_error.set(Some(e)),
     };
     let open_plan = move |_| open_demo();
-    // "Importer un DXF": the browser build has only the demo drawing.
+    // "Ouvrir un DWG ou DXF": the browser build has only the demo drawing.
     let on_import = Callback::new(move |()| {
         section.set(Section::Drawings);
         if plan.with_untracked(Option::is_none) {
@@ -127,7 +127,7 @@ pub fn App() -> impl IntoView {
         None => {
             let open = view! {
                 <div class="plan-empty">
-                    <NotBuilt title=tr("Plan CAO 2D") note=tr("Aucun dessin ouvert. Exportez le DWG en DXF depuis AutoCAD (Enregistrer sous \u{2192} DXF), puis importez-le.") />
+                    <NotBuilt title=tr("Plan CAO 2D") note=tr("Cette d\u{e9}mo dans le navigateur ne lit pas de fichiers. L'application de bureau ouvre les DWG et les DXF.") />
                     <button type="button" class="btn primary" data-testid="open-demo-plan" on:click=open_plan>
                         {crate::icons::map()}
                         {tr("Ouvrir le plan de d\u{e9}mo (DXF synth\u{e9}tique)")}
@@ -481,7 +481,30 @@ pub fn App() -> impl IntoView {
         }
         busy.set(true);
         leptos::task::spawn_local(async move {
-            let typed = typed.trim().to_string();
+            let mut typed = typed.trim().to_string();
+            // Nothing typed: ask with the system's file window.
+            if typed.is_empty() && action != ProjectAction::SaveDemo {
+                let kind = if action == ProjectAction::New {
+                    "new-project"
+                } else {
+                    "project"
+                };
+                match crate::api::pick_path(kind).await {
+                    Ok(Some(p)) => {
+                        typed = p;
+                        path.set(typed.clone());
+                    }
+                    Ok(None) => {
+                        busy.set(false);
+                        return;
+                    }
+                    Err(e) => {
+                        toolbar_error.set(Some(e));
+                        busy.set(false);
+                        return;
+                    }
+                }
+            }
             match action {
                 ProjectAction::New | ProjectAction::Open => {
                     let cmd = if action == ProjectAction::New {
@@ -757,24 +780,27 @@ pub fn App() -> impl IntoView {
             true,
         )
     });
-    // "Importer un DXF": go to the drawings section and focus the DXF path
-    // field of the command strip.
+    // "Ouvrir un DWG ou DXF": the system's file window, then the Cable Path
+    // viewer. In a project the drawing is imported; otherwise it just opens.
     let on_import = Callback::new(move |()| {
         section.set(Section::Drawings);
-        set_timeout(
-            move || {
-                use leptos::wasm_bindgen::JsCast;
-                if let Some(el) = document()
-                    .query_selector("[data-testid=dxf-path]")
-                    .ok()
-                    .flatten()
-                    .and_then(|el| el.dyn_into::<leptos::web_sys::HtmlElement>().ok())
-                {
-                    let _ = el.focus();
+        leptos::task::spawn_local(async move {
+            let project = in_project();
+            match crate::api::pick_path("drawing").await {
+                Ok(Some(p)) => {
+                    dxf_path.set(p.clone());
+                    if project {
+                        on_import_drawing.run((p, dxf_copy.get_untracked()));
+                    } else {
+                        reading.set(!busy.get_untracked());
+                        on_open_dxf.run(p);
+                    }
                 }
-            },
-            std::time::Duration::ZERO,
-        );
+                Ok(None) => {}
+                Err(e) if project => ws_error.set(Some(e)),
+                Err(e) => plan_error.set(Some(e)),
+            }
+        });
     });
     // Export.
     let on_export = Callback::new(move |format: &'static str| {
@@ -1374,13 +1400,13 @@ pub fn App() -> impl IntoView {
             {move || if wst.with(Option::is_some) {
                 view! {
                     <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into() can_undo=can_undo
-                        on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
+                        on_pick=on_import on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
                     <WorkspaceNotices ctl=project_ctl />
                 }
                 .into_any()
             } else {
                 view! {
-                    <PlanToolbar path=dxf_path open=plan_open can_undo=can_undo busy=busy.into()
+                    <PlanToolbar path=dxf_path open=plan_open on_pick=on_import reading=reading.into() can_undo=can_undo busy=busy.into()
                         error=plan_error.into() on_open_dxf=on_open_dxf on_demo=on_demo
                         on_undo=on_undo on_close=on_close />
                 }

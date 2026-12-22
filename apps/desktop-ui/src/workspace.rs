@@ -180,7 +180,7 @@ fn concept_button(
 ) -> impl IntoView {
     view! {
         <button type="button" class="tool" data-testid=testid aria-label=label disabled
-            title=format!("{label} : {CONCEPT_TIP}")>
+            title=format!("{label} : {}", tr(CONCEPT_TIP))>
             {icon}
             <span class="tl">{short}</span>
         </button>
@@ -394,9 +394,9 @@ pub fn WorkspaceTools(
     };
     view! {
         <div class="tools" role="group" aria-label=tr("Outils")>
-            {tool_button(ws, picks, Tool::Select, "S\u{e9}lection", "S\u{e9}lection", Action::Select, "tool-select", icons::select().into_any())}
-            {tool_button(ws, picks, Tool::Pan, "Panoramique", "Pan", Action::Pan, "tool-pan", icons::pan().into_any())}
-            {concept_button("Mesure", "Mesure", "tool-measure", icons::ruler().into_any())}
+            {tool_button(ws, picks, Tool::Select, tr("S\u{e9}lection"), tr("S\u{e9}lection"), Action::Select, "tool-select", icons::select().into_any())}
+            {tool_button(ws, picks, Tool::Pan, tr("Panoramique"), tr("Pan"), Action::Pan, "tool-pan", icons::pan().into_any())}
+            {concept_button(tr("Mesure"), tr("Mesure"), "tool-measure", icons::ruler().into_any())}
             {match calibrate {
                 Some(_) => tool_button(ws, picks, Tool::Calibrate, tr("\u{c9}talonner le dessin"), tr("\u{c9}talonner"), Action::Command(CommandId::Calibrate), "tool-calibrate", icons::ruler().into_any()).into_any(),
                 None => view! {
@@ -416,7 +416,7 @@ pub fn WorkspaceTools(
                 <span class="tl">{tr("Parcours")}</span>
             </button>
             {concept_button(tr("C\u{e2}ble (type de c\u{e2}ble, M1.4)"), tr("C\u{e2}ble"), "tool-cable", icons::cable().into_any())}
-            {concept_button("Annotation", "Annoter", "tool-annotate", icons::annotate().into_any())}
+            {concept_button(tr("Annotation"), tr("Annoter"), "tool-annotate", icons::annotate().into_any())}
             <span class="tool-sep" aria-hidden="true"></span>
             {action_button(ws, tr("Zoom +"), tr("Zoom +"), Action::ZoomIn, "zoom-in", icons::zoom_in().into_any(), move || zoom_by(canvas::ZOOM_STEP))}
             {action_button(ws, tr("Zoom \u{2212}"), tr("Zoom \u{2212}"), Action::ZoomOut, "zoom-out", icons::zoom_out().into_any(), move || zoom_by(1.0 / canvas::ZOOM_STEP))}

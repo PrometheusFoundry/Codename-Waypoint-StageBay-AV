@@ -184,6 +184,8 @@ pub struct Workspace {
     pub layouts: RwSignal<Vec<crate::layout_prefs::NamedLayout>>,
     /// Sidebar folded to its 52 px icon rail.
     pub sidebar_collapsed: RwSignal<bool>,
+    /// Inspector shown (toolbar button, "Affichage" menu).
+    pub context_open: RwSignal<bool>,
     /// The "Vue" menu is open (Escape closes it before anything else).
     pub view_open: RwSignal<bool>,
     /// Takeoff panel row filter.
@@ -235,7 +237,7 @@ impl Workspace {
             units: RwSignal::new(crate::format::UnitMode::default()),
             tab: RwSignal::new(crate::inspector::InspectorTab::Formula),
             drawer: RwSignal::new(true),
-            dock_height: RwSignal::new(180.0),
+            dock_height: RwSignal::new(236.0),
             bottom_tab: RwSignal::new(crate::schedule_tabs::BottomTab::default()),
             edit_undo: RwSignal::new(None),
             sidebar_width: RwSignal::new(crate::pane_resize::SIDEBAR_DEFAULT),
@@ -243,6 +245,7 @@ impl Workspace {
             search: RwSignal::new(String::new()),
             layouts: RwSignal::new(Vec::new()),
             sidebar_collapsed: RwSignal::new(false),
+            context_open: RwSignal::new(true),
             view_open: RwSignal::new(false),
             filter: RwSignal::new(TakeoffFilter::default()),
             show_tags: RwSignal::new(true),
