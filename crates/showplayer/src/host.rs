@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
+mod safety;
+
 pub struct Request<'a> {
     pub method: &'a str,
     pub path: &'a str,
@@ -127,6 +129,7 @@ pub struct Host {
     drops: (Mutex<Drops>, Condvar),
     fonts: Mutex<Option<Value>>,
     closing: Mutex<Closing>,
+    safety: safety::Safety,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -215,7 +218,7 @@ impl Host {
         ));
         let mut cid = [0u8; 16];
         cid.copy_from_slice(&seed.as_bytes()[..16]);
-        Arc::new_cyclic(|me| Self {
+        let host = Arc::new_cyclic(|me| Self {
             me: me.clone(),
             dir,
             platform,
@@ -231,7 +234,10 @@ impl Host {
             drops: Default::default(),
             fonts: Mutex::default(),
             closing: Mutex::default(),
-        })
+            safety: Default::default(),
+        });
+        Self::keep_looking(&host);
+        host
     }
 
     pub fn handle(&self, r: &Request) -> Reply {
@@ -264,6 +270,10 @@ impl Host {
                     .unwrap_or(-1);
                 Reply::json(200, &self.events.poll(role, after, POLL))
             }
+            "__picture" => match self.picture(&percent_decode(query(r.query, "w").unwrap_or(""))) {
+                Some(b) => Reply::new(200, "application/octet-stream", b),
+                None => Reply::missing(),
+            },
             "__media" => self.media(&percent_decode(query(r.query, "p").unwrap_or("")), r.range),
             _ => match web::page(path) {
                 Some(p) => {
@@ -977,7 +987,10 @@ impl Host {
                 json!(out)
             }
             "page:ready" => {
+                self.log
+                    .write("INFO", &format!("Page ready: {}", str_of(&a)));
                 if a == "ui" {
+                    self.covers_go_soon();
                     let (started, status) = {
                         let s = lock(&self.osc);
                         (s.started, s.status.clone())
@@ -987,6 +1000,8 @@ impl Host {
                     } else {
                         self.start_osc();
                     }
+                } else {
+                    self.playback_ready();
                 }
                 Value::Null
             }
@@ -998,6 +1013,9 @@ impl Host {
                 if ok {
                     self.log.write("INFO", &format!("Window opened: {name}"));
                     self.platform.expect_window(&name);
+                    if name.starts_with("out:") {
+                        self.covers_go_soon();
+                    }
                 }
                 json!(ok)
             }
@@ -1134,7 +1152,19 @@ impl Host {
                     .into()
             }
             "drop:paths" => self.wait_for_drop(str_of(&a)),
-            "output:source-id" => Value::Null,
+            // The preview: a picture now means there will be more.
+            "output:source-id" => match self.platform.picture(str_of(&a), 16) {
+                Some(_) => a.clone(),
+                None => Value::Null,
+            },
+            "outputs:restored" => {
+                self.outputs_restored();
+                Value::Null
+            }
+            "pb:beat" => {
+                self.beat();
+                Value::Null
+            }
             // Settings
             "prefs:get" => lock(&self.prefs).clone(),
             "prefs:set-osc" => {

@@ -2,11 +2,16 @@
 //! Windows and dialogs are pretend. `PICK` answers every "choose a file" box
 //! (`;` between files), `SAVE` every "save as" box.
 
-use cablepath_showplayer::platform::{Display, FileFilter, Placement};
+use cablepath_showplayer::platform::{Cover, Display, FileFilter, Part, Picture, Placement};
 use cablepath_showplayer::{Host, Platform, Request};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+
+const SLOT: &str = include_str!("../../../apps/desktop-ui/flashback-slot.js");
+const STAGEBAY: &str = "<!doctype html><title>StageBay</title><style>html,body{margin:0;height:100%}flashback-slot{height:100%}</style>
+<script>window.__TAURI_INTERNALS__ = { convertFileSrc: (_, s) => `http://${s}.localhost:${location.port}/` };</script>
+<script>SLOT</script><body><flashback-slot></flashback-slot>";
 
 struct Pretend;
 impl Platform for Pretend {
@@ -32,6 +37,27 @@ impl Platform for Pretend {
     }
     fn close_window(&self, name: &str) {
         println!("close {name}");
+    }
+    fn outputs(&self) -> (Vec<(String, Display)>, Option<String>) {
+        let projector = self.displays().remove(1);
+        (
+            vec![("out:main".into(), projector)],
+            Some("Operator".into()),
+        )
+    }
+    fn cover(&self, why: Cover, on: &[Display]) {
+        println!("cover {why:?} {}", on.len());
+    }
+    fn reload(&self, part: Part) {
+        println!("reload {part:?}");
+    }
+    fn end_playback(&self) {}
+    fn picture(&self, _: &str, _: u32) -> Option<Picture> {
+        Some(Picture {
+            width: 160,
+            height: 90,
+            rgba: [200, 30, 10, 255].repeat(160 * 90),
+        })
     }
     fn pick_files(&self, _: &str, _: &[FileFilter], _: bool) -> Vec<PathBuf> {
         std::env::var("PICK")
@@ -95,6 +121,22 @@ fn answer(host: &Host, mut stream: TcpStream) -> std::io::Result<()> {
     // Stands in for the shell, which learns the paths from WebView2.
     if let Some(id) = path.strip_prefix("/__test/dropped/") {
         host.dropped(id, vec![std::env::var("PICK").unwrap_or_default()]);
+    }
+    if let Some(part) = path.strip_prefix("/__test/lost/") {
+        host.lost(
+            if part == "ui" {
+                Part::Ui
+            } else {
+                Part::Playback
+            },
+            "test",
+        );
+    }
+    // StageBay's own page, as far as the player can tell.
+    if path == "/__test/stagebay" {
+        let page = STAGEBAY.replace("SLOT", SLOT);
+        let head = "HTTP/1.1 200 x\r\nConnection: close\r\nContent-Type: text/html\r\n\r\n";
+        return stream.write_all(format!("{head}{page}").as_bytes());
     }
     let r = host.handle(&Request {
         method,

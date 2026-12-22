@@ -85,7 +85,7 @@
     scriptGet: inv('script:get'), scriptSet: inv('script:set'),
     dmxSend: (spec) => post('dmx:send', spec), netSend: (spec) => call('net:send', spec), netGet: inv('net:get'), netSet: inv('net:set'),
     midiGet: inv('midi:get'), midiSet: inv('midi:set'),
-    oscReply: say('osc:reply'), oscFeedback: say('osc:feedback'), pbBeat: () => {}, outputsRestored: () => {},
+    oscReply: say('osc:reply'), oscFeedback: say('osc:feedback'), pbBeat: say('pb:beat'), outputsRestored: say('outputs:restored'),
     closeConfirmed: say('app:close-confirmed'), setTitle: () => {},
     pathForFile: (f) => { const p = dropped.get(fileKey(f)); if (!p) dropHint(); return p || ''; },
     metrics: inv('app:metrics'), log: say('log:write'),
@@ -125,7 +125,44 @@
     if (window.app && app.toast) app.toast('StageBay could not find where that file is on disk: use Media… (Ctrl+I).', 'error');
   }
 
-  window.stagebayPort = (info, port) => window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: info }, ports: [port], source: window }));
+  // The link between the two pages comes from StageBay's window (flashback-slot.js). Flashback only accepts a port from
+  // its own window, so it is handed on as such.
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.top || !e.data || !e.data.stagebayPort || !e.ports[0]) return;
+    window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: e.data.stagebayPort }, ports: [e.ports[0]], source: window }));
+  });
+  window.addEventListener('load', () => window.top.postMessage({ stagebayLoaded: role }, '*'));
+
+  // The output preview asks for a window capture, which would open the browser's own chooser. Here the host takes the
+  // picture of that output, and the page gets it as the same kind of stream.
+  if (role === 'ui') {
+    let asked = null;
+    const sourceId = window.sp.outputSourceId;
+    window.sp.outputSourceId = async (name) => { asked = await sourceId(name); return asked; };
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const name = asked; asked = null;
+      if (!name) throw new Error('no output chosen');
+      const canvas = document.createElement('canvas'), cx = canvas.getContext('2d');
+      const draw = async () => {
+        const r = await fetch(`${base}__picture?w=${encodeURIComponent(name)}`);
+        if (!r.ok) return false;
+        const b = await r.arrayBuffer(), [w, h] = new Uint32Array(b, 0, 2);
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        cx.putImageData(new ImageData(new Uint8ClampedArray(b, 8), w, h), 0, 0);
+        return true;
+      };
+      if (!(await draw())) throw new Error('no picture of this output');
+      const stream = canvas.captureStream(), track = stream.getVideoTracks()[0];
+      (async () => {
+        while (track.readyState === 'live') {
+          await new Promise((r) => setTimeout(r, 80));
+          // A hidden output (its display is unplugged) has no picture for a while.
+          if (!(await draw().catch(() => false))) await new Promise((r) => setTimeout(r, 1000));
+        }
+      })();
+      return stream;
+    };
+  }
 
   // Output and cart windows: the host is told which one is coming just before the window is asked for.
   const realOpen = window.open.bind(window);

@@ -33,3 +33,12 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - `crates/showplayer/src/media.rs` ports `lib/media.js`. FFmpeg stays a separate program, found at run time; nothing is bundled. Shipping it with the StageBay installer is an open decision (download size, and the GPL terms of builds with x264).
 - Dropped files: the page passes them to StageBay's own window, WebView2 gives their paths (`player.rs`), the page then repeats the drop for Flashback. New direct Windows dependencies `webview2-com` and `windows-core` were already in the tree.
 - Checks: 41 crate tests (with a real ProRes conversion), `player-browser.js` PASS (drop, thumbnail, FFmpeg waveform added), clippy clean for Linux and the Windows target. Windows NOT RUN.
+
+## Slice 3 (same day): what must work when a page does not
+- Slices 1 and 2 are merged (PR 183, PR 186).
+- `crates/showplayer/src/health.rs` (port of `lib/watchdog.js`), `src/host/safety.rs` (blackout key, crash handling, preview picture), `player/covers.rs` and `player/win.rs` in the Tauri crate. New dependency `tauri-plugin-global-shortcut`.
+- The playback page moved out of `host.html` to an address and process of its own.
+- The preview does not use the browser's window capture, because WebView2 would show a chooser. Windows copies the output's part of the screen, 480 pixels wide, about 12 times a second.
+- Checks: 47 crate tests; `player-browser.js` PASS, now with the preview, a 3 s hang of the operator screen (longest gap in playback timers 37 ms), the freeze warning, a playback crash and a screen crash; the real window on Linux with two displays: the key covers the second display and gives it back, and StageBay reloads itself after its web process is killed; clippy clean for Linux and the Windows target.
+- NOT RUN: Windows, macOS. To check there: separate processes for the two pages, covers above a full-screen output, crash detection, the preview's cost on a 4K output.
+- Next: slice 4, VST3.

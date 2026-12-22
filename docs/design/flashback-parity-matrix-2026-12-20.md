@@ -43,8 +43,8 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 31 | Media Tools: FFmpeg probe, conversion, thumbnails, fast waveforms, hardware encoder check | Probe, ProRes to H.264, thumbnail and waveform VERIFIED (T, C); hardware encoders and the Media Tools screen NOT RUN. FFmpeg itself is not in the installer: StageBay uses a `ffmpeg` folder beside it, the installed Flashback's copy, then PATH | Windows |
 | 32 | Dropping files from Explorer on the list or a cart | Page side VERIFIED (C); finding the path through WebView2 compiles, NOT RUN. macOS MISSING | Windows |
 | 33 | VST3 plug-ins and their windows | MISSING | PR 3 |
-| 34 | Output preview on the operator screen | MISSING | PR 4 |
-| 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze watchdog, performance readout | MISSING | PR 4 |
+| 34 | Output preview on the operator screen | Page side VERIFIED (C) with a pretend picture. The real picture is taken by Windows code that compiles, NOT RUN. macOS MISSING | Windows |
+| 35 | Emergency blackout key (Ctrl+Shift+F12), black covers after a crash, freeze warning, playback apart from the operator screen | VERIFIED: key and covers on a second display (W), a page crash and reload (W), freeze warning, playback crash and screen crash (C, T). Windows has its own code for covers and crash detection: compiles, NOT RUN. Restart of a frozen player (off by default) is Windows only, NOT RUN. The performance readout (`app:metrics`) answers empty: no Flashback screen uses it | Windows |
 | 36 | English and French | Flashback itself is English only | Later |
 
 A row moves to VERIFIED only with a test or a recorded manual check.

@@ -1368,6 +1368,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(player::SCHEME, player::serve)
+        .register_asynchronous_uri_scheme_protocol(player::ENGINE_SCHEME, player::serve)
+        .plugin(player::blackout_key())
         .on_window_event(player::on_window_event)
         .manage(source)
         .manage(DmxOut(std::sync::Mutex::new(None)))

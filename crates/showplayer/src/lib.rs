@@ -7,6 +7,7 @@
 //! behind a private address and the tests can put it behind a local socket.
 
 mod events;
+mod health;
 mod host;
 mod media;
 mod menu;
