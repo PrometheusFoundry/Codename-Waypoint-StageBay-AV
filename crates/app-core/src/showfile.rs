@@ -333,6 +333,119 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Write a department package (`.stagebay-dept`) to `<project>/exports/`.
+    /// `changes` = what the department changed since the last
+    /// synchronisation; otherwise a snapshot of what it owns. Needs Read on
+    /// that department. Never replaces a file.
+    pub fn sf_export_package(
+        &self,
+        person: &str,
+        dept: &str,
+        changes: bool,
+        generated_at: &str,
+    ) -> Result<ReportFileDto, AppError> {
+        use cablepath_showfile::package::PackageKind;
+        self.sf_need(
+            person,
+            Action::Read,
+            &Target {
+                dept: Some(dept.to_string()),
+                ..Default::default()
+            },
+        )?;
+        let kind = if changes {
+            PackageKind::Changes
+        } else {
+            PackageKind::Snapshot
+        };
+        let pkg = self
+            .store_ref()
+            .export_package(dept, kind, person)
+            .map_err(err)?;
+        let dir = self.exports_dir();
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| AppError::Export(format!("export impossible : {e}")))?;
+        let stamp: String = generated_at
+            .chars()
+            .filter(|c| c.is_ascii_digit())
+            .take(14)
+            .collect();
+        let safe: String = dept
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '_' })
+            .collect();
+        let ext = cablepath_project_store::PACKAGE_EXT;
+        let mut n = 0;
+        let path = loop {
+            let name = if n == 0 {
+                format!("paquet-{safe}-{stamp}.{ext}")
+            } else {
+                format!("paquet-{safe}-{stamp}-{n}.{ext}")
+            };
+            let p = dir.join(name);
+            if !p.exists() {
+                break p;
+            }
+            n += 1;
+            if n > 999 {
+                return Err(AppError::Export("trop de paquets du même instant".into()));
+            }
+        };
+        cablepath_project_store::write_package_file(&path, &pkg).map_err(err)?;
+        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        Ok(ReportFileDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: size,
+        })
+    }
+
+    /// Import a department package. Every revision in it is checked against
+    /// `person`'s Write right first (on the revision's department, kind and
+    /// record); a package for a department this show lacks needs Manage.
+    /// Nothing is applied if any check fails. Conflicts are stored for a
+    /// person to resolve, never overwritten.
+    pub fn sf_import_package(
+        &mut self,
+        person: &str,
+        path: &str,
+    ) -> Result<ImportReportDto, AppError> {
+        let (pkg, sha) =
+            cablepath_project_store::read_package_file(std::path::Path::new(path)).map_err(err)?;
+        if self
+            .store_ref()
+            .get_department(&pkg.dept.id)
+            .map_err(err)?
+            .is_none()
+        {
+            self.sf_manage(person)?;
+        }
+        for item in &pkg.items {
+            for r in &item.revs {
+                self.sf_need(
+                    person,
+                    Action::Write,
+                    &Target {
+                        dept: r.owner_dept.clone(),
+                        kind: Some(r.kind.clone()),
+                        record: Some(item.id.clone()),
+                    },
+                )?;
+            }
+        }
+        let rep = self
+            .store_mut()
+            .apply_package(&pkg, &sha, person)
+            .map_err(err)?;
+        self.sf_sweep(person)?;
+        Ok(ImportReportDto {
+            department: pkg.dept.id,
+            created: rep.created,
+            fast_forwarded: rep.fast_forwarded,
+            unchanged: rep.noop,
+            conflicts: rep.conflicts.len(),
+        })
+    }
+
     fn sf_need(&self, actor: &str, action: Action, t: &Target) -> Result<(), AppError> {
         self.store_ref().require(actor, action, t).map_err(err)
     }
