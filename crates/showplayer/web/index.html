@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file: blob:">
+  <title>Flashback Player</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="page-edit">
+  <div id="titlebar"><span id="tbIcon"></span><nav id="menubar"></nav><span id="tbTitle">Flashback Player</span></div>
+  <header id="top">
+    <div class="go-area">
+      <div class="standby">
+        <div class="label">STANDING BY · SPACE TO PLAY</div>
+        <div class="sbx"><div id="standbyName">—</div></div>
+        <div class="sbx"><div id="standbyNotes"></div></div>
+      </div>
+    </div>
+    <div class="transport">
+      <button id="pauseBtn" class="tbtn" title="Pause / resume all (P)"><i data-ic="pause"></i>Pause All</button>
+      <button id="stopBtn" class="tbtn" title="Stop all immediately"><i data-ic="stop"></i>Stop All</button>
+      <span class="panic-pair"><button id="panicBtn" class="tbtn danger" title="Panic (Esc)">PANIC</button><button id="panicModeBtn" class="tbtn panic-mode" title="What Esc / PANIC does — click to switch between Fade out and Cut">FADE</button></span>
+      <button id="resetBtn" class="tbtn" title="Reset cues: clear the greyed-out 'played' state of every cue"><i data-ic="reset"></i>Reset Cues</button>
+      <button id="blackBtn" class="tbtn" title="Video black (B): fade every video output to black — audio keeps playing. Click again to bring the picture back."><i data-ic="black"></i>Video Black</button>
+    </div>
+    <div class="top-right">
+    <div id="hdrMeter" title="Output level — loudest playing cue (after its fader)"><div class="hm-fill"></div><div class="hm-peak"></div></div>
+    <div class="clock">
+      <div id="bigTimer">--:--.-</div>
+      <div id="bigTimerLabel">No active cue</div>
+    </div>
+    <div class="pages" role="tablist" title="EDIT = build the show · SHOW = run it">
+      <button id="pageEdit" class="active" title="Edit page (Ctrl+1)">EDIT</button>
+      <button id="pageShow" title="Show page (Ctrl+2)">SHOW</button>
+    </div>
+    <div class="status">
+      <div id="wallClock">00:00:00</div>
+      <div class="badges">
+        <span id="oscBadge" class="badge" title="OSC control">OSC</span>
+        <button id="settingsBtn" class="badge btnbadge" title="Settings (Ctrl+,)"><i data-ic="gear"></i></button>
+      </div>
+    </div>
+    </div>
+    <div id="hdrProg" title="Progress of the cue on the big timer"><i></i></div>
+  </header>
+
+  <div id="toolbar"></div>
+
+  <main id="main">
+    <aside id="sideNav"></aside>
+    <section id="center">
+    <div id="listBar" class="list-bar"><span class="lb-title">CUE LIST</span><span class="grow"></span><button id="listEfBtn" class="mp-btn edit-only" title="When on, the cue being edited follows the cue played on the Show page. Off: coming back to the Edit page restores the cue you were editing.">EDIT FOLLOWS SHOW: OFF</button><button id="listElBtn" class="mp-btn edit-only" title="EDIT LOOP ON: playing / stopping a cue never moves the selection to the next one — play the same cue again and again while you adjust it.">EDIT LOOP: OFF</button><button id="listMpBtn" class="mp-btn on show-only" title="Cue list — MULTIPLAY ON: cues you start play together (default). OFF: GO stops the other cues started from the list (cart cues aren't affected).">MULTIPLAY ON</button></div>
+    <section id="listWrap"><div id="listScroll">
+      <table id="cueTable">
+        <thead>
+          <tr>
+            <th class="c-ph"></th><th class="c-st"></th><th class="c-num">#</th><th class="c-type"></th>
+            <th class="c-name">Name</th><th class="c-tgt">File / Target</th>
+            <th class="c-time">Pre-wait</th><th class="c-time">Action</th><th class="c-time">Post-wait</th>
+            <th class="c-cont" title="Continue mode">↓</th><th class="c-key">Key</th>
+          </tr>
+        </thead>
+        <tbody id="cueBody"></tbody>
+      </table>
+      <div id="emptyHint">
+        <div class="big">Drop video, audio or image files here</div>
+        <div>or use the toolbar above to add cues. Space = GO · Esc = Panic</div>
+      </div>
+    </div></section>
+    <section id="cartView" class="hidden"></section>
+    </section>
+    <aside id="activePanel">
+      <div id="previewBox" class="preview-box hidden"></div>
+      <h3>Active Cues</h3>
+      <div id="activeList"></div>
+    </aside>
+  </main>
+  <section id="scrubPanel" class="scrub-panel"></section>
+
+  <div id="splitter" title="Drag to resize"></div>
+  <section id="inspector">
+    <div id="insWrap">
+      <nav id="tabs"></nav>
+      <div id="tabBody"></div>
+    </div>
+  </section>
+  <footer id="statusBar">
+    <span id="sbLeft"></span>
+    <span class="sb-right">
+      <button id="sbNav" class="sbtog on" title="Show / hide the lists &amp; carts sidebar"><i data-ic="sideLeft"></i>Lists &amp; Carts</button>
+      <button id="sbScrub" class="sbtog on" title="Show / hide the scrub waveform"><i data-ic="waveform"></i>Scrub</button>
+      <button id="sbInspector" class="sbtog on" title="Show / hide the inspector"><i data-ic="panelBottom"></i>Inspector</button>
+      <button id="sbActive" class="sbtog on" title="Show / hide active cues"><i data-ic="sideRight"></i>Active</button>
+      <button id="sbPreview" class="sbtog" title="Live preview of the open video outputs on this screen. Off = completely off (no capture running)."><i data-ic="pip"></i>Preview</button>
+    </span>
+  </footer>
+
+  <div id="modalBack" class="hidden"><div id="modal"></div></div>
+  <div id="toasts"></div>
+  <div id="dropOverlay" class="hidden"><div>Drop to add cues</div></div>
+
+  <script src="icons.js"></script>
+<script src="titlebar.js"></script>
+<script src="model.js"></script>
+  <script src="outputs.js"></script>
+  <script src="bufferplayer.js"></script>
+  <script src="engine.js"></script>
+  <script src="oscaddr.js"></script>
+  <script src="oscprops.js"></script>
+  <script src="midiout.js"></script>
+  <script src="lights.js"></script>
+  <script src="patch.js"></script>
+  <script src="lightui.js"></script>
+  <script src="midifile.js"></script>
+  <script src="timecode.js"></script>
+  <script src="transport.js"></script>
+  <script src="pbcmd.js"></script>
+  <script src="waveform.js"></script>
+  <script src="knob.js"></script>
+  <script src="vst.js"></script>
+  <script src="mediatools.js"></script>
+  <script src="cuecheck.js"></script>
+  <script src="versionsui.js"></script>
+  <script src="preshow.js"></script>
+  <script src="preview.js"></script>
+  <script src="inspector.js"></script>
+  <script src="cart.js"></script>
+  <script src="scrub.js"></script>
+  <script src="pbproxy.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

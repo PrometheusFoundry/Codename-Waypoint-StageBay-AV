@@ -1,0 +1,168 @@
+// Stands in for Flashback's preload.js: the same `window.sp` API, answered by StageBay's Rust host instead of
+// Electron. Loaded before every other script of index.html and playback.html. The channel names are the ones
+// main.js used, so the Rust side reads like the original.
+(function () {
+  'use strict';
+  const role = /playback\.html$/.test(location.pathname) ? 'pb' : 'ui';
+  const base = new URL('/', location.href).href;
+  const listeners = new Map();
+  const on = (channel, fn) => { if (!listeners.has(channel)) listeners.set(channel, []); listeners.get(channel).push(fn); };
+  const emit = (channel, args) => { for (const fn of listeners.get(channel) || []) { try { fn(...args); } catch (e) { console.error(channel, e); } } };
+
+  async function call(op, ...args) {
+    const r = await fetch(`${base}__rpc/${op}`, { method: 'POST', body: JSON.stringify(args) });
+    const v = await r.json();
+    if (!r.ok) throw new Error((v && v.error) || `${op}: ${r.status}`);
+    return v;
+  }
+  // Messages whose order matters (OSC feedback, lighting frames, log lines): one request at a time, batched.
+  let queue = [], busy = false;
+  function post(op, ...args) {
+    return new Promise((resolve, reject) => { queue.push({ op, args, resolve, reject }); pump(); });
+  }
+  async function pump() {
+    if (busy || !queue.length) return;
+    busy = true;
+    const batch = queue; queue = [];
+    try { const out = await call('batch', batch.map((b) => [b.op, b.args])); batch.forEach((b, i) => b.resolve(out[i])); }
+    catch (e) { batch.forEach((b) => b.reject(e)); }
+    busy = false; pump();
+  }
+  const tell = (op, ...args) => { post(op, ...args).catch(() => {}); };
+
+  // Events from the host: a request that waits until there is something to say.
+  (async function listen() {
+    let after = -1;
+    for (;;) {
+      try {
+        const r = await fetch(`${base}__events?role=${role}&after=${after}`), d = await r.json();
+        const first = after < 0; after = d.seq;
+        for (const [channel, args] of d.events) emit(channel, args);
+        if (first) window.addEventListener('load', () => tell('page:ready', role), { once: true }), document.readyState === 'complete' && tell('page:ready', role);
+      } catch { await new Promise((r) => setTimeout(r, 500)); }
+    }
+  })();
+
+  const mediaUrl = (p) => (p ? `${base}__media?p=${encodeURIComponent(p)}` : '');
+  const CHUNK = 8 * 1024 * 1024, MAX_WAVE = 1.5 * 1024 * 1024 * 1024;
+  async function readMedia(file) {
+    try {
+      const st = await call('media:size', file);
+      if (st.error) return st;
+      if (st.size > MAX_WAVE) return { error: 'File too large for a waveform (over 1.5 GB)' };
+      const data = new Uint8Array(st.size);
+      for (let at = 0; at < st.size;) {
+        const r = await fetch(mediaUrl(file), { headers: { Range: `bytes=${at}-${Math.min(st.size, at + CHUNK) - 1}` } });
+        if (!r.ok) return { error: `read failed (${r.status})` };
+        const part = new Uint8Array(await r.arrayBuffer());
+        if (!part.length) return { error: 'read failed (empty answer)' };
+        data.set(part, at); at += part.length;
+      }
+      return { data };
+    } catch (e) { return { error: e.message }; }
+  }
+
+  // Some web views have no audio device list outside a secure address: the page then plays on the default output.
+  if (!navigator.mediaDevices) {
+    const none = new EventTarget();
+    none.enumerateDevices = async () => [];
+    none.getUserMedia = none.getDisplayMedia = async () => { throw new Error('No audio device list here'); };
+    Object.defineProperty(navigator, 'mediaDevices', { value: none });
+  }
+
+  const inv = (op) => (...a) => call(op, ...a);
+  const say = (op) => (...a) => tell(op, ...a);
+  window.sp = {
+    listDisplays: inv('displays:list'), placeOutput: inv('output:place'), closeOutput: inv('output:close'), outputSourceId: inv('output:source-id'),
+    pickMedia: inv('dialog:media'), pickFile: inv('dialog:file'), pickFolder: inv('dialog:folder'),
+    openShow: inv('show:open'), saveShow: inv('show:save'), autosave: inv('show:autosave'), packageShow: inv('show:package'),
+    onPackageProgress: (fn) => on('package:progress', fn),
+    filesExist: inv('files:exist'), readMedia,
+    peaksGet: inv('peaks:get'), peaksPut: inv('peaks:put'), peaksFFmpeg: inv('peaks:ffmpeg'), onPeaksProgress: (fn) => on('peaks:progress', fn),
+    confirm: inv('confirm'), getPrefs: inv('prefs:get'), setOsc: inv('prefs:set-osc'),
+    verSave: inv('ver:save'), verList: inv('ver:list'), verRead: inv('ver:read'),
+    tplList: inv('tpl:list'), tplRead: inv('tpl:read'), tplSave: inv('tpl:save'), tplDelete: inv('tpl:delete'),
+    scriptGet: inv('script:get'), scriptSet: inv('script:set'),
+    dmxSend: (spec) => post('dmx:send', spec), netSend: (spec) => call('net:send', spec), netGet: inv('net:get'), netSet: inv('net:set'),
+    midiGet: inv('midi:get'), midiSet: inv('midi:set'),
+    oscReply: say('osc:reply'), oscFeedback: say('osc:feedback'), pbBeat: () => {}, outputsRestored: () => {},
+    closeConfirmed: say('app:close-confirmed'), setTitle: () => {},
+    pathForFile: (f) => { const p = dropped.get(fileKey(f)); if (!p) dropHint(); return p || ''; },
+    metrics: inv('app:metrics'), log: say('log:write'),
+    menuGet: async () => { const m = await call('menu:get'); readKeys(m); return m; }, menuClick,
+    logsOpen: inv('logs:open'), logsReport: inv('logs:report'), logsDir: inv('logs:dir'),
+    mediaAvailable: inv('media:available'), mediaProbe: inv('media:probe'), mediaConvert: inv('media:convert'), mediaHw: inv('media:hw'),
+    mediaExists: inv('media:exists'), mediaThumb: inv('media:thumb'), mediaFind: inv('media:find'), onMediaProgress: (fn) => on('media:progress', fn),
+    recoveryPut: inv('recovery:put'), recoveryGet: inv('recovery:get'), recoveryClear: inv('recovery:clear'),
+    powerBlock: say('power:block'), listFonts: inv('fonts:list'),
+    vstStatus: inv('vst:status'), vstScan: inv('vst:scan'), vstCmd: inv('vst:cmd'), vstSetFolders: inv('vst:set-folders'), vstSetFavorites: inv('vst:set-favorites'),
+    vstOpenPort: () => {}, vstClosePort: () => {}, vstOn: (fn) => on('vst:event', fn),
+    on,
+  };
+
+  // A page never learns where a dropped file is on disk, and Flashback asks for the path at once. So the drop is held
+  // back, StageBay's window looks the paths up (flashback-slot.js), and then the same drop is given to Flashback.
+  const dropped = new Map(), fileKey = (f) => [f.name, f.size, f.lastModified].join('|');
+  function holdDrops(w) {
+    w.addEventListener('drop', async (e) => {
+      const files = e.isTrusted || e.stagebayTest ? [...((e.dataTransfer && e.dataTransfer.files) || [])] : [];
+      if (!files.length) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const { target, clientX, clientY, ctrlKey, shiftKey, altKey } = e, id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const again = new w.DataTransfer(); for (const f of files) again.items.add(f);
+      parent.stagebayDrop(id, files);
+      const paths = await call('drop:paths', id).catch(() => []);
+      dropped.clear();
+      // Folders have no File entry of their own kind: Flashback skips what is not media.
+      files.forEach((f, i) => { if (paths[i]) dropped.set(fileKey(f), paths[i]); });
+      target.dispatchEvent(new w.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: again, clientX, clientY, ctrlKey, shiftKey, altKey }));
+    }, true);
+  }
+  holdDrops(window);
+  let hinted = 0;
+  function dropHint() {
+    if (Date.now() - hinted < 2000) return; hinted = Date.now();
+    if (window.app && app.toast) app.toast('StageBay could not find where that file is on disk: use Media… (Ctrl+I).', 'error');
+  }
+
+  window.stagebayPort = (info, port) => window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: info }, ports: [port], source: window }));
+
+  // Output and cart windows: the host is told which one is coming just before the window is asked for.
+  const realOpen = window.open.bind(window);
+  window.open = (url, name, features) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `${base}__rpc/window:next`, false);
+    x.send(JSON.stringify([String(name || '')]));
+    if (x.status !== 200 || x.responseText !== 'true') return null;
+    const win = realOpen(url || 'about:blank', name, features);
+    if (win) { win.close = () => tell('output:close', name); if (/^cart:/.test(name)) holdDrops(win); }
+    return win;
+  };
+
+  // Local files come from the host, not from file:// addresses.
+  window.stagebayPatchModel = () => { Model.fileUrl = mediaUrl; };
+
+  // ---------- menu keys ----------
+  // Electron ran the menu shortcuts itself; here the page does.
+  let keys = new Map();
+  function readKeys(items) {
+    if (role !== 'ui') return;
+    keys = new Map();
+    (function walk(list) { for (const i of list || []) { if (i.submenu) walk(i.submenu); else if (i.accel && i.key) keys.set(i.accel.toLowerCase(), i); } })(items);
+  }
+  // Zoom belongs to the frame around the page (host.js).
+  on('menu', (cmd) => { if (/^zoom-/.test(cmd)) parent.stagebayZoom(cmd); });
+  on('app:request-close', () => tell('app:close-seen'));
+  function menuClick(id) { tell('menu:click', id); }
+  window.addEventListener('keydown', (e) => {
+    // A browser reload would drop every running cue.
+    if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyR')) e.preventDefault();
+    else if (e.defaultPrevented) return;
+    if (role !== 'ui' || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = /^Key/.test(e.code) ? e.code.slice(3) : /^Digit/.test(e.code) ? e.code.slice(5) : e.key;
+    const it = keys.get(`ctrl+${e.shiftKey ? 'shift+' : ''}${k}`.toLowerCase());
+    if (it) { e.preventDefault(); if (it.enabled) menuClick(it.id); }
+  });
+  window.addEventListener('error', (e) => tell('log:write', 'ERROR', `${role}: ${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno})`));
+  window.addEventListener('unhandledrejection', (e) => tell('log:write', 'ERROR', `${role}: ${(e.reason && e.reason.message) || e.reason}`));
+})();

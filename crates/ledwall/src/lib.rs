@@ -16,6 +16,8 @@ pub mod catalog;
 pub mod comp;
 pub mod csv;
 pub mod equipment;
+#[cfg(feature = "import")]
+pub mod examples;
 pub mod geometry;
 #[cfg(feature = "import")]
 pub mod import;

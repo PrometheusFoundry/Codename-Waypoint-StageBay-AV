@@ -1,0 +1,304 @@
+use super::*;
+use crate::platform::Display;
+use crate::testing::temp;
+
+#[derive(Default)]
+struct Seen {
+    placed: Vec<(String, Placement)>,
+    closed: bool,
+    answer: usize,
+    pick: Vec<PathBuf>,
+}
+#[derive(Clone, Default)]
+struct Fake(Arc<Mutex<Seen>>);
+
+fn display(id: &str, primary: bool) -> Display {
+    Display {
+        id: id.into(),
+        label: String::new(),
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+        scale: 1.0,
+        primary,
+    }
+}
+
+impl Platform for Fake {
+    fn displays(&self) -> Vec<Display> {
+        vec![display("A", true), display("B", false)]
+    }
+    fn expect_window(&self, _: &str) {}
+    fn place_window(&self, name: &str, _: Option<&str>, to: Placement) -> bool {
+        lock(&self.0).placed.push((name.into(), to));
+        true
+    }
+    fn close_window(&self, _: &str) {}
+    fn pick_files(&self, _: &str, _: &[FileFilter], _: bool) -> Vec<PathBuf> {
+        lock(&self.0).pick.clone()
+    }
+    fn pick_folder(&self, _: &str) -> Option<PathBuf> {
+        None
+    }
+    fn save_file(&self, _: &str, _: &str, _: &FileFilter) -> Option<PathBuf> {
+        lock(&self.0).pick.first().cloned()
+    }
+    fn confirm(&self, _: &str, _: &str, _: &[String]) -> usize {
+        lock(&self.0).answer
+    }
+    fn message(&self, _: &str, _: &str, _: bool) {}
+    fn open_path(&self, _: &Path) {}
+    fn reveal(&self, _: &Path) {}
+    fn keep_awake(&self, _: bool) {}
+    fn toggle_fullscreen(&self) {}
+    fn request_quit(&self) {}
+    fn close_confirmed(&self) {
+        lock(&self.0).closed = true;
+    }
+}
+
+fn host(name: &str) -> (Arc<Host>, Fake, PathBuf) {
+    let (d, f) = (temp(name), Fake::default());
+    // OSC off: tests must not fight over the port.
+    fs::write(
+        d.join("prefs.json"),
+        json!({ "osc": { "enabled": false, "port": 53100 } }).to_string(),
+    )
+    .unwrap();
+    (
+        Host::new(d.clone(), None, vec![], Box::new(f.clone())),
+        f,
+        d,
+    )
+}
+fn call(h: &Host, op: &str, args: Value) -> Value {
+    let r = h.handle(&Request {
+        method: "POST",
+        path: &format!("/__rpc/{op}"),
+        query: "",
+        range: None,
+        body: args.to_string().as_bytes(),
+    });
+    assert_eq!(r.status, 200, "{op}: {}", String::from_utf8_lossy(&r.body));
+    serde_json::from_slice(&r.body).unwrap()
+}
+fn events(h: &Host, role: Role) -> Vec<Value> {
+    h.events.poll(role, 0, Duration::ZERO)["events"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn every_call_the_bridge_makes_is_answered() {
+    let (h, _, _) = host("calls");
+    let bridge = include_str!("../../host/bridge.js");
+    let mut n = 0;
+    for start in ["inv('", "say('", "call('", "post('", "tell('"] {
+        for part in bridge.split(start).skip(1) {
+            let op = part.split('\'').next().unwrap();
+            if let Err(e) = h.call(op, vec![]) {
+                assert!(!e.starts_with("unknown call"), "{e}");
+            }
+            n += 1;
+        }
+    }
+    assert!(n > 60, "{n}");
+    assert!(h.call("nope", vec![]).is_err());
+}
+
+#[test]
+fn media_is_served_in_parts() {
+    let (h, _, d) = host("media");
+    let f = d.join("é clip.mp4");
+    fs::write(&f, b"0123456789").unwrap();
+    let get = |range| {
+        h.handle(&Request {
+            method: "GET",
+            path: "/__media",
+            query: &format!(
+                "p={}",
+                f.to_string_lossy()
+                    .replace(' ', "%20")
+                    .replace('é', "%C3%A9")
+            ),
+            range,
+            body: &[],
+        })
+    };
+    let header = |r: &Reply, k: &str| {
+        r.headers
+            .iter()
+            .find(|(n, _)| *n == k)
+            .map(|(_, v)| v.clone())
+    };
+    let r = get(Some("bytes=2-5"));
+    assert_eq!((r.status, &r.body[..]), (206, &b"2345"[..]));
+    assert_eq!(header(&r, "Content-Range").unwrap(), "bytes 2-5/10");
+    assert_eq!(header(&r, "Content-Type").unwrap(), "video/mp4");
+    assert_eq!(get(Some("bytes=7-")).body, b"789");
+    assert_eq!(get(Some("bytes=-2")).body, b"89");
+    assert_eq!(get(Some("bytes=10-")).status, 416);
+    assert_eq!((get(None).status, get(None).body.len()), (200, 10));
+    assert_eq!(
+        h.handle(&Request {
+            method: "GET",
+            path: "/__media",
+            query: "p=",
+            range: None,
+            body: &[]
+        })
+        .status,
+        404
+    );
+}
+
+#[test]
+fn outputs_never_cover_the_operator_by_accident() {
+    let (h, f, _) = host("place");
+    let place = |id: &str, mode: &str, keep: bool| {
+        call(
+            &h,
+            "output:place",
+            json!([{ "frameName": "out:main", "mode": mode, "displayId": id, "keepIfMissing": keep }]),
+        )
+    };
+    place("B", "fullscreen", false);
+    place("gone", "fullscreen", false);
+    assert_eq!(place("gone", "fullscreen", true), "missing");
+    let placed: Vec<Placement> = lock(&f.0).placed.iter().map(|p| p.1.clone()).collect();
+    assert_eq!(
+        placed,
+        [
+            Placement::Fullscreen {
+                display: display("B", false),
+                on_top: true
+            },
+            Placement::Window {
+                display: display("A", true)
+            },
+            Placement::Hide,
+        ]
+    );
+}
+
+#[test]
+fn shows_save_open_and_become_recent() {
+    let (h, f, d) = host("show");
+    lock(&f.0).pick = vec![d.join("tour")];
+    let file = call(
+        &h,
+        "show:save",
+        json!([{ "file": null, "data": { "name": "T", "cues": [] } }]),
+    );
+    assert!(file.as_str().unwrap().ends_with("tour.showplayer"));
+    assert_eq!(call(&h, "show:open", json!([file]))["data"]["name"], "T");
+    assert_eq!(call(&h, "prefs:get", json!([]))["recent"], json!([file]));
+    assert_eq!(
+        call(&h, "menu:get", json!([]))[0]["submenu"][2]["submenu"][0]["label"],
+        file
+    );
+    fs::write(d.join("bad.showplayer"), "{").unwrap();
+    assert!(
+        call(
+            &h,
+            "show:open",
+            json!([d.join("bad.showplayer").to_string_lossy()])
+        )
+        .is_null()
+    );
+}
+
+#[test]
+fn an_older_recovery_copy_is_kept() {
+    let (h, _, d) = host("recovery");
+    fs::write(d.join("recovery.showplayer"), "{\"data\":1}").unwrap();
+    assert_eq!(call(&h, "recovery:get", json!([]))["data"], 1);
+    call(&h, "recovery:put", json!([{ "data": 2 }]));
+    call(&h, "recovery:put", json!([{ "data": 3 }]));
+    assert_eq!(call(&h, "recovery:get", json!([]))["data"], 3);
+    let kept = fs::read_dir(&d)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("recovery-"))
+        .count();
+    assert_eq!(kept, 1);
+}
+
+#[test]
+fn closing_waits_for_the_page_and_never_forever() {
+    let (h, f, _) = host("close");
+    assert!(h.may_close(), "no page open");
+    h.events.poll(Role::Ui, -1, Duration::ZERO);
+    assert!(!h.may_close());
+    assert_eq!(events(&h, Role::Ui)[0][0], "app:request-close");
+    call(&h, "app:close-seen", json!([]));
+    // Cancelled in the dialog; a later close asks again.
+    assert!(!h.may_close());
+    assert!(!lock(&f.0).closed);
+    lock(&h.closing).asked = Instant::now().checked_sub(CLOSE_GRACE * 2);
+    h.events.poll(Role::Ui, 0, Duration::ZERO);
+    assert!(h.may_close(), "asked, never answered");
+    call(&h, "app:close-confirmed", json!([]));
+    assert!(lock(&f.0).closed);
+}
+
+#[test]
+fn batches_keep_order_and_carry_errors() {
+    let (h, _, _) = host("batch");
+    let r = call(
+        &h,
+        "batch",
+        json!([[["net:get", []], ["nope", []], ["dmx:send", [{}]]]]),
+    );
+    assert_eq!(r[0]["allowPublic"], false);
+    assert!(r[1]["error"].is_string() && r[2]["error"].is_string());
+}
+
+#[test]
+fn osc_reaches_the_playback_page() {
+    let (h, _, _) = host("osc");
+    let free = UdpSocket::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    call(
+        &h,
+        "prefs:set-osc",
+        json!([{ "enabled": true, "port": free, "bindAddress": "127.0.0.1", "allowWrite": true }]),
+    );
+    assert_eq!(events(&h, Role::Ui).last().unwrap()[1][0]["running"], true);
+    UdpSocket::bind("127.0.0.1:0")
+        .unwrap()
+        .send_to(&osc::encode("/go", &[]), ("127.0.0.1", free))
+        .unwrap();
+    let e = h.events.poll(Role::Playback, 0, Duration::from_secs(5));
+    assert_eq!(e["events"][0][1][0]["address"], "/go");
+    assert_eq!(e["events"][0][1][0]["write"], true);
+    call(&h, "prefs:set-osc", json!([{ "enabled": false }]));
+    assert!(
+        UdpSocket::bind(("127.0.0.1", free)).is_ok(),
+        "the port is free again"
+    );
+}
+
+#[test]
+fn a_drop_waits_for_its_paths() {
+    let (h, _, _) = host("drop");
+    let late = h.clone();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        late.dropped("other", vec!["x".into()]);
+        late.dropped("d1", vec!["C:\\a.mp4".into()]);
+    });
+    assert_eq!(call(&h, "drop:paths", json!(["d1"])), json!(["C:\\a.mp4"]));
+    t.join().unwrap();
+}
+
+#[test]
+fn font_names() {
+    let reg = "\r\nHKEY\r\n    Arial Bold (TrueType)    REG_SZ    a.ttf\r\n    Arial (TrueType)    REG_SZ    b.ttf\r\n    Cambria & Cambria Math (TrueType)    REG_SZ    c.ttc\r\n    8514oem    REG_SZ    x.fon\r\n";
+    assert_eq!(font_families(reg), ["Arial", "Cambria", "Cambria Math"]);
+}

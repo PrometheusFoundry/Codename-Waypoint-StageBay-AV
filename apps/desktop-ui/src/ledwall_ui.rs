@@ -9,6 +9,7 @@ use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::catalog;
 use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
+use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
 use cablepath_ledwall::{Cell, LedProject, PatternPreset, Processor, Wall};
@@ -125,6 +126,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let sel = RwSignal::new(0usize);
     let tab = RwSignal::new(Tab::Data);
     let label_tpl = RwSignal::new(0usize);
+    let proc_view = RwSignal::new(0u32);
     let size_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
     let nw_name = RwSignal::new(String::new());
@@ -495,7 +497,28 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                         })
                     })
                     .collect_view();
-                view! { <table class="table" data-testid="led-procs"><thead><tr><th>{tr("Processeur")}</th><th>{tr("Port")}</th><th>{tr("Panneaux")}</th><th>{tr("Pixels")}</th><th>{tr("Capacit\u{e9}")}</th><th>{tr("Charge")}</th><th>{tr("Fen\u{ea}tres canevas")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
+                let shown = if p.processors.iter().any(|x| x.id == proc_view.get()) {
+                    proc_view.get()
+                } else {
+                    p.processors.first().map_or(0, |x| x.id)
+                };
+                let svg = pixel_map::canvas_svg(&p, &rep, shown).unwrap_or_default();
+                let opts = p
+                    .processors
+                    .iter()
+                    .map(|x| {
+                        let (id, name) = (x.id, x.name.clone());
+                        view! { <option value=id.to_string() selected=move || id == shown>{name}</option> }
+                    })
+                    .collect_view();
+                view! {
+                    <div class="concept-row">
+                        <select class="field grow" aria-label=tr("Processeur") data-testid="led-proc-view"
+                            on:change=move |e| proc_view.set(event_target_value(&e).parse().unwrap_or(0))>{opts}</select>
+                    </div>
+                    <div class="led-canvas-view" data-testid="led-canvas" inner_html=svg></div>
+                    <table class="table" data-testid="led-procs"><thead><tr><th>{tr("Processeur")}</th><th>{tr("Port")}</th><th>{tr("Panneaux")}</th><th>{tr("Pixels")}</th><th>{tr("Capacit\u{e9}")}</th><th>{tr("Charge")}</th><th>{tr("Fen\u{ea}tres canevas")}</th></tr></thead><tbody>{rows}</tbody></table>
+                }.into_any()
             }
             Tab::Data => {
                 let rows = all
@@ -696,6 +719,25 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
             ctl.on_import_ledwall.run((p, replace.get_untracked()));
         }
     };
+    // Sample projects ship with the planner; they go through the same import as a user's file.
+    let sample_buttons = cablepath_ledwall::examples::SAMPLES
+        .iter()
+        .map(|(name, text)| {
+            let text: &'static str = text;
+            let name: &'static str = name;
+            view! {
+                <button type="button" class="btn" data-testid="led-sample"
+                    disabled=move || ctl.busy.get() || (has_project && !replace.get())
+                    on:click=move |_| {
+                        if let Ok(rep) = cablepath_ledwall::import::import_ledwall(text)
+                            && let Ok(j) = serde_json::to_string(&rep.project)
+                        {
+                            ctl.on_set_led_project.run(Some(j));
+                        }
+                    }>{name}</button>
+            }
+        })
+        .collect_view();
     // The system file window exists only in the desktop build.
     let browse = move |_| {
         #[cfg(feature = "tauri")]
@@ -715,6 +757,8 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
                 <label class="muted small"><input type="checkbox" data-testid="led-import-replace" prop:checked=move || replace.get()
                     on:change=move |e| replace.set(event_target_checked(&e)) />{tr("Remplacer les murs LED existants")}</label>
             })}
+            <p class="muted small">{tr("Exemples (fichiers fournis avec LED Wall Tool) :")}</p>
+            <div class="concept-rows" data-testid="led-samples">{sample_buttons}</div>
             <button type="button" class="btn" data-testid="led-import-browse" disabled=move || ctl.busy.get() on:click=browse>{tr("Choisir un fichier\u{2026}")}</button>
             <button type="button" class="btn" data-testid="led-import-go" disabled=move || ctl.busy.get() on:click=go>{tr("Importer")}</button>
             {move || {

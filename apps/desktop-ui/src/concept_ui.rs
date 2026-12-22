@@ -1,5 +1,5 @@
 //! Workspaces from the master UI prompt that have no engine behind them yet
-//! (Video & LED, Media Server, Audio, Network, Documentation) and the System
+//! (Video & LED, Audio, Network, Documentation) and the System
 //! Design shell. Each has its own layout (lists left, working area centre,
 //! inspector right, tabs below) with labelled "à venir" panels. No numbers,
 //! devices or signals are drawn: nothing here pretends to be data.
@@ -75,36 +75,6 @@ pub fn ConceptWorkspace(section: Section) -> impl IntoView {
                 ],
             ),
             vec![tr("\u{c9}crans"), tr("Cartographie"), tr("Sorties")],
-        ),
-        Section::MediaServer => (
-            "section-mediaserver",
-            concept_pane(
-                tr("Biblioth\u{e8}que de m\u{e9}dias"),
-                "cw-left",
-                vec![
-                    tr("Vid\u{e9}os"),
-                    tr("Images"),
-                    tr("Audio"),
-                    tr("Contenu LED"),
-                ],
-            ),
-            centre_pane(
-                tr("Composition"),
-                tr("Lecture et composition visuelle : \u{e0} venir."),
-            ),
-            concept_pane(
-                tr("Inspecteur"),
-                "cw-right",
-                vec![tr("Clip"), tr("Calque"), tr("Effets")],
-            ),
-            vec![
-                tr("M\u{e9}dias"),
-                tr("Effets"),
-                tr("Calques"),
-                tr("Composition"),
-                tr("Mappage"),
-                tr("Sorties"),
-            ],
         ),
         Section::Audio => (
             "section-audio",
