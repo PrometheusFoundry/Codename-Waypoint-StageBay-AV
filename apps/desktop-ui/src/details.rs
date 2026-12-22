@@ -1,6 +1,6 @@
 //! "Détails du parcours": the right-hand panel for a selected cable. Core
-//! values only; fields the core does not provide yet are disabled controls
-//! with an "à venir" chip. Nothing here adds or estimates a length.
+//! values only, in folding sections (length, cable, sheet, trace, formula).
+//! Nothing here adds or estimates a length.
 
 use crate::components::*;
 use crate::format::{UnitMode, format_length, joint_label};
@@ -10,23 +10,10 @@ use crate::inspector::InspectorTab;
 use cablepath_app_dto::{ContributionSourceDto, SeverityDto};
 use leptos::prelude::*;
 
-/// A disabled select with an "à venir" chip naming the milestone.
-fn concept_select(label: &'static str, milestone: &'static str) -> impl IntoView {
-    view! {
-        <div class="rd-row" data-testid="rd-concept">
-            <label class="rd-field">
-                <span class="rd-label">{label}</span>
-                <select disabled=true aria-label=label><option>"\u{2014}"</option></select>
-            </label>
-            <span class="chip concept mini" title=format!("{label} : {milestone}")>{tr("\u{e0} venir")}</span>
-        </div>
-    }
-}
-
 /// "Type de câble" and "Connecteur" of a route. The select offers the
 /// project's active library types first, then the applied inventory's
-/// families that no library type shadows. With neither, both stay disabled
-/// "à venir" controls. Choosing a type only picks which catalog the core
+/// families that no library type shadows. With neither there is nothing to
+/// choose from, and the panel says where a type comes from. Choosing a type only picks which catalog the core
 /// uses; the connector is read-only (from the library type or the family).
 fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoView + use<> {
     let route_id = entry.route_id.clone();
@@ -130,8 +117,6 @@ fn cable_rows(entry: &RouteEntry, inventory: Option<InventoryCtl>) -> impl IntoV
 fn no_type_rows(missing: bool) -> impl IntoView {
     view! {
         {missing.then(|| view! { <p class="chip warn" role="note" data-testid="rd-choose-type">{tr("Choisissez le type de c\u{e2}ble : cr\u{e9}ez un type (Biblioth\u{e8}que) ou appliquez un inventaire (R\u{e9}glages).")}</p> })}
-        {concept_select(tr("Type de c\u{e2}ble"), tr("biblioth\u{e8}que ou inventaire des c\u{e2}bles"))}
-        {concept_select(tr("Connecteur"), tr("biblioth\u{e8}que ou inventaire des c\u{e2}bles"))}
     }
 }
 
@@ -155,7 +140,7 @@ pub fn RouteDetails(
     units: UnitMode,
     margin_um: Option<i64>,
     tab: RwSignal<InspectorTab>,
-    /// Stock inventory handles (absent: the cable controls stay "à venir").
+    /// Stock inventory handles (absent: the cable type cannot be chosen).
     #[prop(default = None)]
     inventory: Option<InventoryCtl>,
     /// Saved-project handles (absent: notes stay read-only, no delete).
@@ -166,7 +151,7 @@ pub fn RouteDetails(
     let ok = shows_resolved(&r);
     let len = move |um: Option<i64>, id: &'static str| match (ok, um) {
         (true, Some(v)) => {
-            view! { <strong class="mono" data-testid=id>{format_length(v, units)}</strong> }
+            view! { <strong class="mono val" data-testid=id>{format_length(v, units)}</strong> }
                 .into_any()
         }
         _ => view! { <strong class="unresolved" data-testid=id>{unresolved()}</strong> }.into_any(),
@@ -181,9 +166,9 @@ pub fn RouteDetails(
         .iter()
         .map(|c| {
             view! {
-                <li class="rd-rule">
-                    <span>{c.label.clone()}</span>
-                    <span class="mono">{format_length(c.length_um, units)}</span>
+                <li class="rd-row">
+                    <span class="rd-label">{c.label.clone()}</span>
+                    <span class="mono val">{format_length(c.length_um, units)}</span>
                 </li>
             }
         })
@@ -330,6 +315,8 @@ pub fn RouteDetails(
         })
         .unwrap_or_default();
     let several = sheet.len() > 1;
+    let has_sheet = !sheet.is_empty()
+        || project.is_some_and(|c| !placeholder && !c.sheet_lines.with_untracked(Vec::is_empty));
     let sheet_block = sheet
         .into_iter()
         .map(|s| view! { <SheetValues line=s several=several ctl=project /> })
@@ -361,52 +348,60 @@ pub fn RouteDetails(
     view! {
         <section class="route-details" aria-label=tr("D\u{e9}tails du parcours") data-testid="route-details">
             <div class="rd-id">
-                <h3 class="mono">{entry.route_id.clone()}</h3>
+                <h3>{entry.route_id.clone()}</h3>
                 {status}
-                <p class="muted small" title=entry.label.clone()>{entry.label.clone()}</p>
+                <p class="muted" title=entry.label.clone()>{entry.label.clone()}</p>
             </div>
-            <dl class="rd-totals">
-                <dt>{tr("Parcours mesur\u{e9}")}</dt>
-                <dd>{match measured_shown(&r) {
-                    Some(v) => view! { <strong class="mono" data-testid="rd-measured">{format_length(v, units)}</strong> }.into_any(),
-                    None => view! { <strong class="unresolved" data-testid="rd-measured">{unresolved()}</strong> }.into_any(),
-                }}</dd>
-            </dl>
-            <div class="rd-group">
-                <p class="rd-label">{tr("Mou / r\u{e8}gles")}</p>
-                {rules_block}
-            </div>
-            <dl class="rd-totals total">
-                <dt>{tr("Longueur totale")}</dt>
-                <dd>{len(r.required_length_um, "rd-total")}</dd>
-            </dl>
-            {cable_rows(&entry, inventory)}
-            {concept_select(tr("Cheminement"), tr("mappage des calques, M2.5"))}
-            <div class="rd-row std">
-                <label>
-                    <input type="checkbox" disabled=true prop:checked=stock_selected
-                        data-testid="rd-std-check" aria-readonly="true" />
-                    <span class="rd-label">{tr("Longueur standard")}</span>
-                </label>
-                {stock}
-            </div>
-            {joined}
-            {untraced}
-            {sheet_length}
-            {links}
-            {sheet_block}
-            {notes_field}
             {elsewhere}
-            {edit}
-            {delete}
-            <details class="rd-fold" open=true data-testid="rd-trace">
+            <details class="ins" open=true>
+                <summary>{tr("Longueur")}</summary>
+                <div class="ins-body">
+                    <div class="rd-row">
+                        <span class="rd-label">{tr("Parcours mesur\u{e9}")}</span>
+                        {match measured_shown(&r) {
+                            Some(v) => view! { <strong class="mono val" data-testid="rd-measured">{format_length(v, units)}</strong> }.into_any(),
+                            None => view! { <strong class="unresolved" data-testid="rd-measured">{unresolved()}</strong> }.into_any(),
+                        }}
+                    </div>
+                    {rules_block}
+                    <div class="rd-row total">
+                        <span class="rd-label">{tr("Longueur totale")}</span>
+                        {len(r.required_length_um, "rd-total")}
+                    </div>
+                    <div class="rd-row std">
+                        <span class="rd-label">{tr("Longueur standard")}</span>
+                        {stock}
+                    </div>
+                    {joined}
+                    {sheet_length}
+                    {untraced}
+                </div>
+            </details>
+            <details class="ins" open=true>
+                <summary>{tr("C\u{e2}ble")}</summary>
+                <div class="ins-body">
+                    {cable_rows(&entry, inventory)}
+                    {notes_field}
+                    {edit}
+                    {delete}
+                </div>
+            </details>
+            {has_sheet.then(|| view! {
+                <details class="ins" open=true>
+                    <summary>{tr("Feuille de tirage")}</summary>
+                    <div class="ins-body">{links}{sheet_block}</div>
+                </details>
+            })}
+            <details class="ins" open=true data-testid="rd-trace">
                 <summary>{tr("Trace de calcul")}</summary>
                 <ul class="rd-trace">{trace}</ul>
             </details>
-            <details class="rd-fold" data-testid="rd-formula">
+            <details class="ins" data-testid="rd-formula">
                 <summary>{tr("Formule d\u{e9}taill\u{e9}e (\u{b5}m)")}</summary>
-                <RouteStrip result=result />
-                <Inspector entry=entry units=units margin_um=margin_um tab=tab />
+                <div class="ins-body">
+                    <RouteStrip result=result />
+                    <Inspector entry=entry units=units margin_um=margin_um tab=tab />
+                </div>
             </details>
         </section>
     }

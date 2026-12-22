@@ -8,6 +8,7 @@
 //! the snapshot. Parts that are not built yet are labelled empty panels,
 //! never sample numbers.
 
+use crate::format::{UnitMode, format_length};
 use crate::i18n::tr;
 use cablepath_app_dto::{CalculationResultDto, RouteSummary, SeverityDto, TakeoffSummaryDto};
 use leptos::prelude::*;
@@ -154,6 +155,7 @@ pub fn RouteList(
     selected: Signal<Option<String>>,
     on_select: Callback<String>,
     #[prop(optional)] filter: Option<Signal<String>>,
+    units: Signal<UnitMode>,
 ) -> impl IntoView {
     let count = entries.len();
     let items = entries
@@ -166,7 +168,8 @@ pub fn RouteList(
             let (dot, badge) = if let Some(state) = untraced_state(&e) {
                 ("dot", view! { <span class="chip concept" data-testid="untraced-chip">{state_label(state)}</span> }.into_any())
             } else if ok {
-                ("dot ok", view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any())
+                let um = e.result.required_length_um;
+                ("dot ok", view! { <span class="mono val">{move || um.map(|v| format_length(v, units.get()))}</span> }.into_any())
             } else {
                 ("dot bad", unresolved_badge().into_any())
             };

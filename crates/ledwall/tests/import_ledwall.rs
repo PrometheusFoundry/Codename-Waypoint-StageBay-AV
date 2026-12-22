@@ -131,3 +131,18 @@ fn every_shipped_example_imports_and_analyzes_without_errors() {
         (388, 14_303_232, 17, 27)
     );
 }
+
+#[test]
+fn processor_canvas_svg_has_one_window_per_slot_and_refuses_unknown_ids() {
+    use cablepath_ledwall::{analysis::analyze, import::import_ledwall, pixel_map::canvas_svg};
+    let p = import_ledwall(include_str!("fixtures/ledwalltool/demo-arena-set.ledwall"))
+        .unwrap()
+        .project;
+    let rep = analyze(&p);
+    for pr in &p.processors {
+        let svg = canvas_svg(&p, &rep, pr.id).expect("svg");
+        let slots = rep.processors[&pr.id].slots.len();
+        assert_eq!(svg.matches("<rect").count(), 1 + slots, "{}", pr.name);
+    }
+    assert!(canvas_svg(&p, &rep, 9999).is_none());
+}
