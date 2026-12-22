@@ -76,3 +76,7 @@ The backend lock is held during a call (1 to 2.5 s timeout), so a dead server sl
 
 ## Next (S4)
 Screen: server panel (add, edit, light, browse, drag into cue), server/GO TO/countdown cue types, GO TO box, BACK, macros, printable cue sheet. Waiting for the live-view PR (moves the running show to `show_run.rs`, adds migration 31); my fired-item handling goes in `show_run::fired`. Use migration 32 or later.
+
+---
+# Slice S5: printable cue sheet (same owner, same day)
+`crates/export/src/cue_sheet.rs`: `cue_sheet_pdf(&CueListDto, &CueSheetMeta)` makes a Letter portrait PDF with the server list, one row per cue (number, name, one-line action, pre-wait, follow mode, empty Notes column to write in), paged, French or English, no clock (date and revision passed in), same input same bytes. 4 tests; clippy clean. Not wired to a button yet: the Cues page button waits for the live view PR (it owns `cue_ui.rs`). Visual check of the PDF in a viewer: NOT RUN.
