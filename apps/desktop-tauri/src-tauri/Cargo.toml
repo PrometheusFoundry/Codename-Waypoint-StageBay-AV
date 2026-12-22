@@ -19,3 +19,6 @@ tauri = { version = "=2.12.4", features = [] }
 # Second launch focuses the running window instead of crashing on the
 # shared WebView2 profile. Official Tauri plugin, Apache-2.0 OR MIT, offline.
 tauri-plugin-single-instance = "=2.5.5"
+# Native open and save windows, called from Rust only: the page gets no dialog
+# or fs permission. Official Tauri plugin, Apache-2.0 OR MIT, offline.
+tauri-plugin-dialog = "=2.8.4"

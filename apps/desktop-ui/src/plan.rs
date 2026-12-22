@@ -953,9 +953,35 @@ pub fn PlanThumb(plan: PlanDto) -> impl IntoView {
     }
 }
 
-/// Desktop toolbar for drawings: a DXF path plus Open / Demo drawing, and
-/// Undo last cable / Close while a drawing is open. The path is a plain text
-/// field; the core checks it (absolute path to a `.dxf`, read only).
+/// The typed-path way to a drawing (network shares, scripts), folded away: the
+/// file window is the normal way.
+#[component]
+pub fn DrawingPathField(path: RwSignal<String>, children: Children) -> impl IntoView {
+    view! {
+        <details class="by-path">
+            <summary>{tr("Par chemin")}</summary>
+            <input type="text" class="mono" data-testid="dxf-path" aria-label=tr("Plan (.dxf ou .dwg)")
+                placeholder=tr("Chemin absolu du fichier .dxf ou .dwg")
+                prop:value=move || path.get()
+                on:input=move |ev| path.set(event_target_value(&ev)) />
+            {children()}
+        </details>
+    }
+}
+
+/// Shown while a drawing is read: a large DWG takes a while.
+#[component]
+pub fn ReadingNote() -> impl IntoView {
+    view! {
+        <span class="small muted" role="status" data-testid="reading-drawing">
+            {tr("Lecture du dessin\u{2026} un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire.")}
+        </span>
+    }
+}
+
+/// Desktop toolbar for drawings: open a DWG or DXF with the system's file
+/// window (or by a typed path), the demo drawing, and Undo last cable / Close
+/// while a drawing is open. The core checks the path (read only).
 #[component]
 pub fn PlanToolbar(
     path: RwSignal<String>,
@@ -965,6 +991,8 @@ pub fn PlanToolbar(
     /// Shown here only while no drawing is open (the plan view shows it
     /// otherwise).
     error: Signal<Option<String>>,
+    on_pick: Callback<()>,
+    reading: Signal<bool>,
     on_open_dxf: Callback<String>,
     on_demo: Callback<()>,
     on_undo: Callback<()>,
@@ -972,15 +1000,13 @@ pub fn PlanToolbar(
 ) -> impl IntoView {
     view! {
         <section aria-label=tr("Plan") class="project-toolbar plan-toolbar">
-            <label>
-                <span class="eyebrow">{tr("Plan (.dxf ou .dwg)")}</span>
-                <input type="text" class="mono" data-testid="dxf-path"
-                    placeholder=tr("Chemin absolu du fichier .dxf ou .dwg")
-                    prop:value=move || path.get()
-                    on:input=move |ev| path.set(event_target_value(&ev)) />
-            </label>
-            <button type="button" data-testid="open-dxf" disabled=move || busy.get()
-                on:click=move |_| on_open_dxf.run(path.get_untracked())>{icons::folder()}{tr("Ouvrir le DXF")}</button>
+            <button type="button" data-testid="pick-drawing" disabled=move || busy.get()
+                on:click=move |_| on_pick.run(())>{icons::folder()}{tr("Ouvrir un DWG ou DXF")}</button>
+            <DrawingPathField path=path>
+                <button type="button" data-testid="open-dxf" disabled=move || busy.get() || path.with(|p| p.trim().is_empty())
+                    on:click=move |_| on_open_dxf.run(path.get_untracked())>{tr("Ouvrir")}</button>
+            </DrawingPathField>
+            <Show when=move || reading.get()><ReadingNote /></Show>
             <button type="button" data-testid="open-demo-plan" disabled=move || busy.get()
                 on:click=move |_| on_demo.run(())>{icons::map()}{tr("Plan de d\u{e9}mo")}</button>
             {move || open.get().then(|| view! {

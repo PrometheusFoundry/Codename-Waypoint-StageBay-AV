@@ -109,8 +109,43 @@ fn open_demo_plan(
     Ok(state)
 }
 
-/// Open a DXF exported from AutoCAD (read only; the file is never changed).
-#[tauri::command]
+/// The system's file window: a drawing to open, a project folder to open, or
+/// the place of a new project. `None` when the operator cancels. Only the
+/// chosen path comes back; the core still checks it. `async`: the blocking
+/// dialog calls must not run on the main thread.
+#[tauri::command(async)]
+fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppError> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = window.dialog().file().set_parent(&window);
+    let picked = match kind.as_str() {
+        "drawing" => dialog
+            .add_filter("DWG, DXF", &["dwg", "DWG", "dxf", "DXF"])
+            .blocking_pick_file(),
+        "project" => dialog.blocking_pick_folder(),
+        "new-project" => dialog
+            .set_file_name("Projet.cablepath")
+            .blocking_save_file(),
+        other => {
+            return Err(AppError::Prefs(format!(
+                "type de fen\u{ea}tre inconnu : {other}"
+            )));
+        }
+    };
+    picked
+        .map(|p| {
+            let path = p
+                .into_path()
+                .map_err(|e| AppError::Prefs(format!("chemin illisible ; d\u{e9}tail : {e}")))?;
+            path.into_os_string()
+                .into_string()
+                .map_err(|p| AppError::Prefs(format!("chemin illisible : {}", p.to_string_lossy())))
+        })
+        .transpose()
+}
+
+/// Open a DWG or DXF (read only; the file is never changed). `async`: a large
+/// DWG takes tens of seconds, which would freeze the window.
+#[tauri::command(async)]
 fn open_dxf(
     path: String,
     plan: State<'_, OpenPlan>,
@@ -1180,6 +1215,7 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
+        .plugin(tauri_plugin_dialog::init())
         .manage(source)
         .manage(DmxOut(std::sync::Mutex::new(None)))
         .manage::<OpenPlan>(Mutex::new(None))
@@ -1201,6 +1237,7 @@ pub fn run() {
             save_synthetic_demo,
             open_demo_plan,
             open_dxf,
+            pick_path,
             trace_plan_route,
             undo_plan_route,
             preview_inventory,

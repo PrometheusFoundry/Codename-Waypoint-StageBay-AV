@@ -56,7 +56,7 @@ pub fn ProjectToolbar(
         }
     };
     view! {
-        <section aria-label=tr("Projet") class="project-toolbar">
+        <section aria-label=tr("Projet") class="project-toolbar project-file">
             <label>
                 <span class="eyebrow">{tr("Projet (.cablepath)")}</span>
                 <input
@@ -314,7 +314,7 @@ fn project_card(
             </div>
             <p class="pc-name mono" title=project_title data-testid="pc-project">{project}</p>
             {drawing.map(|d| { let t = d.clone(); view! { <p class="pc-draw mono muted" data-testid="pc-drawing" title=t>{d}</p> } })}
-            <div class="pc-row" title=tr("Derni\u{e8}re sauvegarde : aucune")><span class="mono muted" data-testid="pc-progress">{format!("{resolved}/{total}")}</span>{status}</div>
+            <div class="pc-row" title=format!("{resolved}/{total} {}. {}", tr("c\u{e2}bles r\u{e9}solus"), tr("Derni\u{e8}re sauvegarde : aucune"))><span class="mono muted" data-testid="pc-progress">{format!("{resolved}/{total}")}</span>{status}</div>
         </section>
     }
 }
@@ -339,15 +339,15 @@ fn sidebar(
     let import = match on_import {
         Some(cb) => view! {
             <button type="button" class="qa" data-testid="qa-import"
-                title=tr("Importer un DXF") on:click=move |_| cb.run(())>
-                {icons::upload()}<span class="nav-label">{tr("Importer un DXF")}</span>
+                title=tr("Ouvrir un DWG ou DXF") on:click=move |_| cb.run(())>
+                {icons::upload()}<span class="nav-label">{tr("Ouvrir un DWG ou DXF")}</span>
             </button>
         }
         .into_any(),
         None => view! {
             <button type="button" class="qa" data-testid="qa-import" disabled=true
-                title=tr("Importer un DXF : pas de source de plans dans cette version")>
-                {icons::upload()}<span class="nav-label">{tr("Importer un DXF")}</span>
+                title=tr("Ouvrir un DWG ou DXF : pas de source de plans dans cette version")>
+                {icons::upload()}<span class="nav-label">{tr("Ouvrir un DWG ou DXF")}</span>
             </button>
         }
         .into_any(),
@@ -589,7 +589,7 @@ fn ribbon_view_group(ws: Workspace, view_open: RwSignal<bool>, blocking: usize) 
 /// Slots for the drawing workspace: `tools` (tool ribbon), `plan` (canvas),
 /// `inventory` (layers/blocks in the details panel), `object_panel` (details
 /// for a selected drawing object), `thumb` (mini plan of the project card)
-/// and `on_import` (the "Importer un DXF" quick action).
+/// and `on_import` (the "Ouvrir un DWG ou DXF" quick action).
 #[component]
 pub fn AppView(
     entries: Vec<RouteEntry>,
@@ -622,7 +622,7 @@ pub fn AppView(
     /// Mini plan for the project card.
     #[prop(optional)]
     thumb: Option<AnyView>,
-    /// "Importer un DXF" quick action (absent: the button is disabled).
+    /// "Ouvrir un DWG ou DXF" quick action (absent: the button is disabled).
     #[prop(optional)]
     on_import: Option<Callback<()>>,
     /// Stock inventory handles: settings card and route cable type.
@@ -967,7 +967,16 @@ pub fn AppView(
             <div class="plan">
                 {match plan {
                     Some(p) => p,
-                    None => view! { <NotBuilt title=tr("Plan CAO 2D") note=tr("Aucun dessin ouvert. Le plan, les calques et le tra\u{e7}age des c\u{e2}bles s'affichent quand un DXF est import\u{e9}. Rien n'est dessin\u{e9} sans g\u{e9}om\u{e9}trie r\u{e9}elle.") /> }.into_any(),
+                    None => view! {
+                        <div class="plan-empty">
+                            <NotBuilt title=tr("Aucun dessin ouvert") note=tr("Ouvrez le plan de la salle en DWG ou en DXF : il s'affiche ici, et les c\u{e2}bles se tracent dessus.") />
+                            {on_import.map(|cb| view! {
+                                <button type="button" class="btn primary" data-testid="viewer-open-drawing" on:click=move |_| cb.run(())>
+                                    {icons::folder()}{tr("Ouvrir un DWG ou DXF")}
+                                </button>
+                            })}
+                        </div>
+                    }.into_any(),
                 }}
             </div>
         </div>

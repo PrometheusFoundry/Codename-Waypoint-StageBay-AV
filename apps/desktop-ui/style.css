@@ -362,8 +362,16 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .cmd-strip { grid-area: strip; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s3); padding: 5px var(--s3); background: var(--bg-1); border-bottom: 2px solid var(--void); }
 .cmd-strip:empty { display: none; }
 .project-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 auto; }
+.by-path { flex: 0 1 auto; }
+.by-path[open] { flex: 1 1 24rem; display: flex; align-items: center; gap: var(--s2); }
+.by-path > summary { flex: none; color: var(--text-2); font-size: var(--fs-sec); cursor: pointer; }
 .project-toolbar label { display: flex; align-items: center; gap: var(--s2); flex: 1 1 18rem; }
-.project-toolbar input { flex: 1; }
+.project-toolbar input:not([type="checkbox"]) { flex: 1; }
+.project-toolbar label.check-inline { flex: none; gap: 6px; }
+/* Creating and opening projects is the Project page's job: over the viewer
+   only the drawing commands and any message stay. */
+.cc.edit .project-file > :not([role="alert"]), .cc.edit [data-testid="ws-drawing"] { display: none; }
+.cc.edit .project-file:not(:has([role="alert"])) { display: none; }
 .project-toolbar p { flex-basis: 100%; }
 
 /* ------------------------------------------------------------- Workspace */
@@ -689,6 +697,7 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .card > .seg-control, .panel > .seg-control, .card > .btn { align-self: flex-start; }
 .seg-control .eyebrow { padding: 0 var(--s2); }
 .card > .not-built { max-width: none; padding: 0; }
+.card .concept-rows { max-width: 44rem; }
 .concept-row { display: flex; align-items: center; gap: var(--s3); min-height: 24px; border-bottom: 1px solid var(--bg-2); }
 .concept-row:last-child { border-bottom: 0; }
 .check-list { display: grid; gap: var(--s1) var(--s4); grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
@@ -720,6 +729,16 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .cw-canvas { flex: 1; min-height: 0; display: grid; place-items: center; padding: var(--s4); text-align: center; background: var(--bg-0); }
 .cw-bottom { grid-column: 1 / -1; display: flex; align-items: stretch; background: var(--bg-1); overflow: hidden; min-height: 0; }
 .cw-tabs { flex: none; height: 27px; padding: 0 var(--s1); }
+.cw-pane > .concept-rows, .cw-pane > .facts, .cw-pane > p { padding: var(--s1) var(--s3); }
+.cw-pane > .concept-row { padding: var(--s1) var(--s3); border: 0; }
+.cw-pane .concept-row { gap: 6px; border-bottom: 0; min-height: 26px; }
+.cw-pane .concept-rows > .field { width: 100%; margin-bottom: 4px; }
+.cw-pane .concept-row > .field { flex: 1 1 0; width: 0; min-width: 3rem; }
+.cw-pane .concept-row > .grow:not(.field) { flex: 1 1 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-list li.led-proc { flex-wrap: wrap; padding-block: 4px; }
+.led-proc > .grow { flex: 1 0 100%; color: var(--text); }
+.led-proc .field { flex: 1 1 0; width: 0; min-width: 2.6rem; }
+.led-proc label { display: flex; align-items: center; gap: 5px; }
 .led-ws { grid-template-rows: minmax(0, 1fr) 220px; }
 .led-bottom { flex-direction: column; }
 .led-table { flex: 1; min-height: 0; overflow: auto; background: var(--bg-0); }
@@ -916,3 +935,7 @@ th.num .th-sort { display: block; text-align: right; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* A row that adds an item: controls sit together, not spread over the page. */
+.cues > .rd-row, .rd-row:has(> .field.compact) { justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.cues > .rd-row > .field.compact, .rd-row > .field.compact { flex: 0 1 11rem; width: 11rem; }

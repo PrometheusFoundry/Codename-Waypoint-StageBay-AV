@@ -236,8 +236,8 @@ impl ProjectCtl {
 
 // --- Import bar and warnings -------------------------------------------
 
-/// Command strip of an open project: DXF path, "Copier dans le projet",
-/// import, undo and close.
+/// Command strip of an open project: open a drawing, "Copier dans le projet",
+/// undo and close.
 #[component]
 pub fn DrawingImportBar(
     path: RwSignal<String>,
@@ -245,35 +245,29 @@ pub fn DrawingImportBar(
     busy: Signal<bool>,
     reading: Signal<bool>,
     can_undo: Signal<bool>,
+    on_pick: Callback<()>,
     on_import: Callback<(String, bool)>,
     on_undo: Callback<()>,
     on_close: Callback<()>,
 ) -> impl IntoView {
     view! {
         <section aria-label=tr("Plan du projet") class="project-toolbar plan-toolbar" data-testid="import-bar">
-            <label>
-                <span class="eyebrow">{tr("Plan (.dxf ou .dwg)")}</span>
-                <input type="text" class="mono" data-testid="dxf-path"
-                    placeholder=tr("Chemin absolu du fichier .dxf ou .dwg")
-                    prop:value=move || path.get()
-                    on:input=move |ev| path.set(event_target_value(&ev)) />
-            </label>
+            <button type="button" data-testid="pick-drawing" disabled=move || busy.get()
+                on:click=move |_| on_pick.run(())>{icons::folder()}{tr("Ouvrir un DWG ou DXF")}</button>
             <label class="check-inline">
                 <input type="checkbox" data-testid="dxf-copy"
                     prop:checked=move || copy.get()
                     on:change=move |ev| copy.set(event_target_checked(&ev)) />
                 <span>{tr("Copier dans le projet")}</span>
             </label>
-            <button type="button" data-testid="import-dxf"
-                disabled=move || busy.get() || path.with(|p| p.trim().is_empty())
-                on:click=move |_| on_import.run((path.get_untracked(), copy.get_untracked()))>
-                {icons::upload()}{tr("Importer le DXF")}
-            </button>
-            <Show when=move || reading.get()>
-                <span class="small muted" role="status" data-testid="reading-drawing">
-                    {tr("Lecture du dessin\u{2026} un gros DWG peut prendre une minute et plusieurs Go de m\u{e9}moire.")}
-                </span>
-            </Show>
+            <crate::plan::DrawingPathField path=path>
+                <button type="button" data-testid="import-dxf"
+                    disabled=move || busy.get() || path.with(|p| p.trim().is_empty())
+                    on:click=move |_| on_import.run((path.get_untracked(), copy.get_untracked()))>
+                    {tr("Importer")}
+                </button>
+            </crate::plan::DrawingPathField>
+            <Show when=move || reading.get()><crate::plan::ReadingNote /></Show>
             <button type="button" data-testid="undo-route"
                 disabled=move || busy.get() || !can_undo.get()
                 on:click=move |_| on_undo.run(())>{icons::undo()}{tr("Retirer le dernier c\u{e2}ble")}</button>
