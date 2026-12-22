@@ -4,12 +4,12 @@
 
 <h1>StageBay</h1>
 
-<p><strong>Plan the system. Measure the routes. Make the work explainable.</strong></p>
+<p><strong>One production. One connected workspace. From the drawing to showtime.</strong></p>
 
 <p>
-  A local-first desktop workspace for audiovisual production engineering.
-  Built around drawing-based cable takeoff, with connected tools for planning,
-  validation, production data, and show workflows.
+  StageBay is a local-first desktop environment for audiovisual production engineering.
+  It brings drawing-based cable takeoff together with project data, equipment planning,
+  signal-flow modelling, LED-wall tools, show preparation, validation and delivery.
 </p>
 
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-111827?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
@@ -20,234 +20,612 @@
 
 **English** · [Français](docs/readme/README.fr.md)
 
-[Overview](#what-is-stagebay) · [Screenshots](#inside-stagebay) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Build](#build-from-source) · [Roadmap](#project-status)
+[The idea](#the-stagebay-idea) · [Explore the workspace](#the-stagebay-workspace) · [Capabilities](#capability-guide) · [Workflow](#from-first-drawing-to-showtime) · [Architecture](#under-the-hood) · [Build](#build-from-source) · [Roadmap](#project-status)
 
 </div>
 
 ---
 
-## What is StageBay?
+## The StageBay idea
 
-StageBay is an AV production engineering application designed around the work that happens before a show: understanding the drawings, planning signal and cable paths, reconciling equipment information, and producing documentation that a crew can actually use.
+An AV production is not a collection of unrelated spreadsheets. It is a system of connected decisions.
 
-Its foundation is **CablePath**, a drawing-based cable takeoff workflow. Routes are measured from drawing geometry, cable requirements are reconciled against pull sheets and stock, and results remain reviewable instead of disappearing into a black-box calculation.
+A drawing describes physical routes. A pull sheet describes equipment requirements. An inventory describes what is available. A signal plan describes how devices connect. A schedule describes when the system is used. Changes in one place can affect several others.
 
-The wider application is being developed as a set of focused modules around a shared project. The goal is not to bolt unrelated utilities together. It is to give technical teams one coherent place to prepare, inspect, and communicate production information.
+StageBay is being built around that reality.
 
-### Design priorities
+Its foundation is **CablePath**, a drawing-based cable takeoff workflow. From there, the application is expanding into a connected production engineering environment: project setup, drawing review, cable libraries, stock reconciliation, signal flow, LED-wall planning, show timing, cue control, production records and delivery.
 
-- **Measured, not guessed.** A missing unit, unsupported entity, or incomplete route stays visible as unresolved.
-- **Evidence travels with the result.** Sources, units, calculation rules, and review decisions should be inspectable.
-- **One project, connected workflows.** Drawings, routes, inventory, validation, and production records share project context.
-- **Local-first operation.** Project data stays on the machine. No hosted account or cloud service is required to use the core workflows.
-- **Human review stays in charge.** Imports are staged, changes are visible, and consequential network output is opt-in.
+The ambition is straightforward:
+
+- **Design with context.** Keep drawings, devices, cables, schedules and project records connected.
+- **Measure with evidence.** Make units, geometry, allowances and calculation rules visible.
+- **Find problems before load-in.** Surface missing information, mismatches and unresolved decisions while there is still time to act.
+- **Create useful production documents.** Turn reviewed project data into takeoffs, pull lists, labels, reports and exports.
+- **Keep the operator in control.** Imports are reviewed, changes are explicit and show-control output is opt-in.
+- **Work locally.** Keep project files and core engineering workflows on the workstation rather than depending on a hosted service.
+
+StageBay is not presented as a finished, production-certified suite. It is an actively developed platform, and the status of each capability is called out below.
+
+## The StageBay workspace
+
+StageBay is organised around a project and a set of specialised workspaces. The intention is to let a technical team move from planning to verification without losing the project context.
+
+| Workspace | Purpose |
+|---|---|
+| **Projects** | Create, open and manage production projects, their metadata, drawings and saved state. |
+| **Drawings** | Inspect CAD geometry, layers and drawing objects; establish scale and trace physical routes. |
+| **Cable Path** | Build measured cable routes and convert them into a structured takeoff. |
+| **Takeoff** | Review cable requirements, groups, totals, unresolved items and source-sheet reconciliation. |
+| **Library** | Maintain cable definitions and reusable project cable information. |
+| **Inventory** | Import stock information and compare required cable with available products and lengths. |
+| **Validation** | Review findings, warnings, accepted decisions and project checks. |
+| **Reports & Delivery** | Produce supported exports and operational lists from project data. |
+| **Signal Flow** | Model devices, connections, signal types and cable-length constraints. |
+| **Video & LED** | Plan LED walls, processors, canvases and related video infrastructure. |
+| **Media Server** | A dedicated workspace destination for media-server planning; capability is still being developed. |
+| **Audio** | Audio-system planning and console-control foundations, with the extent of the current UI clearly separated from future work. |
+| **Network** | A home for network devices, switches, interfaces, addressing and topology planning. |
+| **Documentation** | A destination for project documents, data sheets, previews and templates; not all document workflows are wired yet. |
+| **Run of Show** | Organise cue order, estimated durations and calculated schedule times. |
+| **Live** | Follow the current and next cue in a show-oriented live workspace. |
+
+The application also includes desktop-oriented conveniences such as a command palette, keyboard shortcuts, adjustable panels, saved workspace layouts, language and typography preferences, project backup and restore.
+
+> **Important distinction:** a workspace destination or visible concept is not proof that every planned tool inside it is complete. The capability guide below separates working foundations from partial, experimental and not-yet-built areas.
+
+## Capability guide
+
+### 1. Project workspace and project lifecycle
+
+A production project is the shared container for the work. The project model is intended to keep drawings, cable routes, inventory, signal-flow data, LED-wall plans, show information and production records associated with the same job.
+
+Current foundations include:
+
+- Create and open saved projects.
+- Persist project state through a local SQLite-backed project store.
+- Reopen the last project where supported by the desktop workflow.
+- Save project changes through the desktop backend.
+- Manage project backups.
+- Restore a backup as a new project rather than silently overwriting the active project.
+- Archive project data.
+- Track project-level metadata such as client, event and project name.
+- Apply schema migrations as the project model evolves.
+
+**Status:** project persistence, storage and backup workflows are implemented in stages. Full lifecycle acceptance and every cross-module workflow still require validation.
+
+### 2. Drawing and CAD workspace
+
+The drawing workspace is the spatial foundation for cable planning. It is designed to make the drawing useful as engineering data, not just as a picture.
+
+The intended workflow includes:
+
+- Open supported DWG or DXF sources in the desktop application.
+- Inspect drawing extents, layers and entities.
+- Confirm drawing units instead of silently assuming a scale.
+- Calibrate or establish measurement scale where required.
+- Pan, zoom, select and inspect drawing objects.
+- Trace cable paths against drawing geometry.
+- Keep route geometry and source references available for review.
+- Identify unsupported or unresolved drawing entities.
+- Work across multiple drawings within a project as the workflow matures.
+- Export supported annotated drawing information.
+
+The established route workflow is DXF-based. DWG support and the larger drawing viewer are still under validation. PDF drawing import is not currently an established capability.
+
+**Status:** DXF ingestion and synthetic-fixture route tracing are the established foundation. Broader CAD compatibility, block transformations, complex entities and real-world drawing acceptance remain active engineering work.
+
+### 3. Cable Path and measured takeoff
+
+Cable Path is the central StageBay workflow. It turns physical routes into explicit cable requirements.
+
+A route can carry information such as:
+
+- A route identifier and source drawing context.
+- The measured path geometry.
+- The assigned cable type or family.
+- Route grouping and takeoff categorisation.
+- Explicit length allowances and joining rules where configured.
+- A resolved or unresolved state.
+- Findings that explain why a route cannot yet be counted as a reliable requirement.
+
+The takeoff engine is designed to distinguish measured geometry from additional allowances. It should not silently invent a length when units, geometry or cable assignment are missing.
+
+The workflow is intended to support:
+
+- Multiple cable routes on a drawing.
+- Cable type assignment.
+- Shared or grouped route organisation.
+- Cable-family-based calculations.
+- Resolved totals and unresolved route visibility.
+- Takeoff grouping and filtering.
+- Route-to-drawing navigation.
+- Reconciliation against imported pull-sheet lines.
+- Export of supported takeoff data.
+
+**Status:** this is the core workflow and the most established part of the product. Some advanced project-wide and multi-drawing behaviours remain under development.
+
+### 4. Pull sheets and source reconciliation
+
+Pull sheets are an important source of production requirements. StageBay is designed to import them through a staged process instead of immediately treating every imported row as correct.
+
+The workflow includes:
+
+1. Select a supported source file.
+2. Inspect the imported content.
+3. Identify or map the relevant columns.
+4. Review parsed rows and any warnings.
+5. Apply corrections where needed.
+6. Compare the imported lines with traced cable routes.
+7. Inspect matched, unmatched or unresolved information.
+
+The reconciliation view is intended to answer practical questions:
+
+- Does the drawing-based takeoff agree with the source pull sheet?
+- Which source lines have corresponding traced routes?
+- Which routes are not represented in the imported sheet?
+- Which sheet lines have not been traced?
+- Are there cable-type or length discrepancies?
+- Which values were manually corrected?
+
+Nothing should be silently changed simply because a comparison found a mismatch.
+
+**Format notes:** spreadsheet reading is demonstrated with synthetic fixtures. Text-based PDF pull-sheet extraction is experimental. Scanned PDFs and OCR are not supported.
+
+### 5. Cable library and inventory
+
+The cable library provides reusable cable definitions. Inventory adds the question of what is actually available to fulfil the calculated requirements.
+
+The model is intended to support:
+
+- Cable types and families.
+- Reusable cable definitions.
+- Import and export of cable-library data where supported.
+- Inventory and stock imports.
+- Staged preview before applying imported stock.
+- Product-to-cable-family association.
+- Standard stock lengths.
+- Required-versus-owned comparisons.
+- Identification of stock shortages and unresolved product mappings.
+- Pull-list generation from resolved takeoff requirements.
+
+A critical distinction is maintained between **owned stock** and **reserved stock**. An inventory quantity does not automatically mean that equipment has been reserved for a specific show.
+
+**Status:** cable library and stock-import foundations are implemented. Real inventory formats, broader product matching and end-to-end warehouse workflows need additional validation.
+
+### 6. Validation and review
+
+Validation is intended to make uncertainty visible before information is delivered to the crew.
+
+Depending on the workflow, findings can include:
+
+- Missing or unconfirmed drawing units.
+- Unsupported drawing geometry.
+- Routes without cable assignments.
+- Unresolved cable lengths.
+- Pull-sheet mismatches.
+- Missing inventory associations.
+- Signal connections that exceed configured length limits.
+- Cue or schedule problems.
+- Incomplete project information.
+
+The review model includes findings, dispositions and history foundations. The long-term goal is to make it possible to understand what was flagged, what was reviewed, who accepted a warning and what changed.
+
+**Status:** validation findings and review foundations exist. Complete approval history and consistent review coverage across every module remain in development.
+
+### 7. Reports, exports and delivery
+
+StageBay is intended to turn project data into usable production outputs rather than leaving it trapped in the application.
+
+Supported or developing output paths include:
+
+- CSV data exports.
+- XLSX spreadsheet exports.
+- PDF reports and documents for supported workflows.
+- Annotated DXF output for supported drawing workflows.
+- Cable pull lists.
+- Cable label sheets.
+- LED-wall planning exports.
+- Project archive and backup files.
+
+The exact export options depend on the module and its current implementation. A format appearing in the overall platform does not imply that every module can export to it.
+
+**Status:** export foundations are implemented for supported workflows. Format-specific validation, layout polish and physical print checks remain outstanding in some areas.
+
+### 8. Cable labels
+
+Cable labels are derived from takeoff information so that the label output can remain connected to the route and cable data.
+
+The model includes options such as:
+
+- Label sheet configuration.
+- Copies per cable.
+- First available label number.
+- Cable and route identifiers.
+- Output to a PDF sheet.
+
+**Status:** label data and PDF output are partial. Physical printer alignment and label-stock compatibility have not been verified.
+
+### 9. Signal-flow design
+
+Signal Flow moves beyond the physical cable route and describes what is connected to what.
+
+The underlying model includes:
+
+- Devices with identifiers and names.
+- Source and destination devices.
+- Signal types.
+- Connection records.
+- Cable association.
+- Configurable cable-length limits.
+- Findings when a connection exceeds its configured limit.
+
+The larger vision is a project-level system-design workspace where technical teams can understand signal paths alongside the physical cable plan.
+
+Potential future extensions include port-level connections, rack elevations, device templates, drag-and-drop diagrams and richer signal documentation.
+
+**Status:** the device/link model and validation foundations are present. A complete visual system-design canvas and advanced port/rack workflows are not yet complete.
+
+### 10. Video and LED-wall planning
+
+The LED-wall planning domain is intended to describe the physical and signal requirements of display systems.
+
+The current model and UI work cover areas such as:
+
+- LED wall records.
+- Panel and wall configuration.
+- Processor information.
+- Data and power run planning.
+- Planning checks and findings.
+- Wall and processor inspection.
+- Import of supported `.ledwall` project data.
+- CSV planning exports.
+
+The wider direction includes more complete wall geometry, mapping, processor configuration, screen and equipment planning, labels and drawing integration.
+
+**Status:** meaningful planning foundations and an inspector workflow exist, but the complete LED design and drawing toolset is still in progress. Imported project compatibility must be validated against real files.
+
+### 11. Run of show, cues and Live
+
+The timing and show-control foundations are intended to connect the production plan to the actual schedule.
+
+The Run of Show model supports:
+
+- Ordered cues.
+- Cue names.
+- Estimated durations.
+- A configurable start time.
+- Calculated cue start and end times.
+- Time remaining and schedule progression.
+- Validation of invalid times and incomplete cue information.
+
+The Live workspace is designed to focus attention on the current cue and the next cue rather than presenting the full planning interface during operation.
+
+Show-control foundations include:
+
+- Cue-list and GO-engine logic.
+- Lighting patch data.
+- Channel levels and fades.
+- Art-Net and sACN packet construction.
+- OSC foundations.
+- Local-network output designed to be opt-in.
+
+**Status:** timing, cue and show-control foundations exist. Real console, lighting-network and hardware behaviour has not yet completed production acceptance. Do not treat protocol foundations as proof of compatibility with a particular device.
+
+### 12. Audio and console foundations
+
+The audio domain is being developed as a dedicated part of the wider AV workflow.
+
+Current code foundations include an offline console-control model for the X32/M32 family, OSC message encoding, fader-law logic and channel-strip data.
+
+The wider direction includes:
+
+- Console and scene context.
+- Channel strips.
+- DCA groups.
+- EQ and dynamics.
+- Sends and buses.
+- Mixer views.
+- Meters and RTA.
+- Networked audio-device context.
+
+**Status:** the underlying offline model is present, while several of the richer console interaction surfaces are explicitly future work. Faders, mutes, solos and live metering are not represented as completed hardware-control features.
+
+### 13. Network planning
+
+The network workspace is intended to document the infrastructure that connects the AV system.
+
+The planned information model includes:
+
+- Network devices.
+- Switches.
+- Dante interfaces.
+- Servers.
+- IP addresses.
+- VLANs.
+- Physical and logical ports.
+- Device status.
+- Addressing plans.
+- Network topology.
+
+This is an important future connection between system design and deployment documentation: knowing which devices exist is useful, but knowing how they are addressed and connected is what makes a network plan actionable.
+
+**Status:** the workspace direction is defined; addressing-plan and topology tools are not yet built out as a complete workflow.
+
+### 14. Media-server planning
+
+Media-server planning is a dedicated workspace direction within StageBay's video and show ecosystem.
+
+The intended scope is to keep media-server equipment and related production information within the same project context as displays, processors, signal paths and show documentation.
+
+**Status:** workspace destination / planned capability. Do not interpret it as a finished media-server control or playback engine.
+
+### 15. Documentation and production records
+
+Production documentation should be generated from the same information used to plan the system.
+
+The project model is being extended toward:
+
+- Department-oriented records.
+- Structured production information.
+- Change notices.
+- Reports.
+- Equipment and system documentation.
+- Data sheets and document previews.
+- Reusable templates.
+- Project revisions and delivery records.
+
+**Status:** project-record and department foundations exist. The complete document-management, template and end-to-end reporting experience remains in development.
+
+### 16. GDTF and MVR interoperability
+
+StageBay includes early readers for two lighting-related exchange formats:
+
+- **GDTF** for fixture-type descriptions.
+- **MVR** for exchanging structured stage and lighting data.
+
+The goal is to make imported fixture and venue information useful to the wider project model instead of isolating it in a separate file.
+
+**Status:** experimental reader foundations. Real-world interoperability, broad version coverage and complex production-file validation are not yet established.
+
+### 17. Desktop experience and operator controls
+
+The desktop application is intended to feel like an engineering workspace rather than a sequence of forms.
+
+Current interface foundations include:
+
+- A command palette.
+- Keyboard shortcut support.
+- Adjustable navigation and detail panels.
+- Show/hide controls for workspace panels.
+- Saved workspace layouts.
+- Compact, standard and larger typography options.
+- Interface language preferences.
+- Project backup and restore surfaces.
+- Drawing, inspector and takeoff navigation.
+- Desktop-only capabilities where file-system access is required.
+
+The browser demo uses synthetic data and does not have the same file access as the Tauri desktop application.
 
 ---
 
-## Inside StageBay
+## From first drawing to showtime
 
-The screenshots below use synthetic project data.
+The intended end-to-end production journey looks like this:
 
 <div align="center">
 
-<img src="docs/screenshots/plan-workspace-synthetic.png" width="49%" alt="StageBay plan workspace with a synthetic drawing">
-<img src="docs/screenshots/plan-tracing-synthetic.png" width="49%" alt="StageBay drawing with measured cable route tracing">
-
-<img src="docs/screenshots/pullsheet-review-synthetic.png" width="49%" alt="StageBay pull sheet import and review">
-<img src="docs/screenshots/takeoff-reconciliation-synthetic.png" width="49%" alt="StageBay cable takeoff reconciliation">
+<strong>PROJECT</strong> &nbsp; → &nbsp; <strong>DRAWINGS</strong> &nbsp; → &nbsp; <strong>DESIGN</strong> &nbsp; → &nbsp; <strong>VALIDATE</strong> &nbsp; → &nbsp; <strong>DELIVER</strong> &nbsp; → &nbsp; <strong>LIVE</strong>
 
 </div>
 
----
-
-## Capabilities
-
-StageBay is under active development. The status labels below are intentionally conservative.
-
-| Area | What it does | Status |
+| Stage | Engineering activity | StageBay workspace |
 |---|---|---|
-| **Cable takeoff** | Drawing-based route measurement, cable assignments, shared runs, department paths, multi-drawing projects, takeoff lists | **Core workflow** |
-| **Drawing workspace** | DXF import, unit confirmation, calibration, route tracing, geometry inspection, annotated DXF export | **Implemented on synthetic fixtures** |
-| **DWG viewing** | DWG reading and large-drawing viewer work | **In validation** |
-| **Pull sheets** | CSV, spreadsheet and text-PDF reading, column mapping, staged review, reconciliation and manual corrections | **Core formats implemented; PDF experimental** |
-| **Cable library & stock** | Cable definitions, CSV library exchange, rental-stock import and standard-length selection | **Implemented** |
-| **Validation** | Findings, unresolved values, review dispositions and export checks | **Implemented; approval revisions remain planned** |
-| **Project safety** | SQLite project storage, migrations, backups, archive and restore-as-new-project | **Implemented in stages** |
-| **Exports** | CSV, XLSX, PDF and annotated DXF for supported workflows | **Implemented; format-specific limits apply** |
-| **Cable labels** | Label data derived from takeoff rows and PDF sheet output | **Partial; physical print alignment not verified** |
-| **Signal flow** | Device and connection records with configurable cable-length findings | **Partial; no full port/rack canvas yet** |
-| **LED wall planning** | Wall data, processor settings, inspector, import and CSV planning exports | **Partial; design and drawing tools remain in progress** |
-| **Run of show & Live** | Schedule data, cue workflow, Live workspace and show-control foundations | **Partial; real hardware validation pending** |
-| **Production records** | Project departments, records, change notices and reporting foundations | **Partial; some workflows are not yet wired end to end** |
-| **GDTF / MVR** | Initial readers for fixture and venue-description formats | **Experimental; real-world files not yet validated** |
+| **01 · Establish** | Create the project, identify the event and organise source information. | Projects |
+| **02 · Understand** | Open drawings, inspect geometry, confirm units and establish scale. | Drawings |
+| **03 · Measure** | Trace cable paths, assign cable types and build the takeoff. | Cable Path / Takeoff |
+| **04 · Reconcile** | Compare traced requirements with pull sheets and available stock. | Pull Sheets / Inventory |
+| **05 · Design** | Develop signal-flow, video, LED and other system information. | Signal Flow / Video & LED / Audio / Network |
+| **06 · Verify** | Review warnings, unresolved values, mismatches and project decisions. | Validation |
+| **07 · Prepare** | Produce pull lists, labels, reports and project documentation. | Reports / Documentation / Delivery |
+| **08 · Operate** | Follow cue timing and use the Live workspace; connect control only where validated. | Run of Show / Live |
 
-### The CablePath workflow
+This is the product direction, not a claim that every stage is already fully automated or production-ready.
 
-<div align="center">
+## Under the hood
 
-<strong>DRAWING</strong> &nbsp; → &nbsp; <strong>MEASURE</strong> &nbsp; → &nbsp; <strong>RECONCILE</strong> &nbsp; → &nbsp; <strong>VALIDATE</strong> &nbsp; → &nbsp; <strong>EXPORT</strong>
+StageBay separates the desktop shell, user interface, application workflows, domain logic, persistence and file-format adapters. The objective is to keep engineering rules testable and independent from the interface.
 
-</div>
-
-1. **Bring in the source.** Open a supported drawing and import the relevant pull sheet or stock list.
-2. **Establish the geometry.** Confirm units, calibrate the drawing where needed, and trace the actual cable path.
-3. **Build the takeoff.** Assign cable types, group routes, apply explicit allowances, and reconcile against source lists.
-4. **Review the findings.** Inspect unresolved routes, missing assignments, discrepancies, and manual changes.
-5. **Produce the paperwork.** Export the reviewed takeoff in the supported formats.
-
-A calculated length is not a guess. It is derived from measured geometry and explicit rules. When the source does not support a defensible result, StageBay should say so.
-
----
-
-## Architecture
-
-StageBay keeps the calculation engine separate from the user interface, storage, and file-format adapters. That makes the core easier to test and prevents drawing or spreadsheet parsing details from becoming hidden calculation rules.
-
-~~~mermaid
+```mermaid
 flowchart TB
-    subgraph Sources["INPUTS"]
-        CAD["DXF / DWG drawings"]
-        SHEETS["Pull sheets"]
-        STOCK["Cable libraries / stock"]
-        PROJECT["Project data"]
+    subgraph INPUTS["PRODUCTION INPUTS"]
+      CAD["CAD drawings"]
+      SHEETS["Pull sheets"]
+      STOCK["Cable libraries and inventory"]
+      SHOW["Show and system data"]
     end
 
-    subgraph Adapters["LOCAL ADAPTERS"]
-        CADIN["Drawing & geometry"]
-        PULLIN["CSV / XLSX / ODS / text PDF"]
-        INVENTORY["Inventory import"]
-        EXPORT["CSV / XLSX / PDF / DXF"]
+    subgraph ADAPTERS["LOCAL FILE ADAPTERS"]
+      CADIN["CAD and geometry"]
+      PULL["CSV / XLSX / ODS / text PDF"]
+      IMPORT["Inventory and project imports"]
+      OUTPUT["CSV / XLSX / PDF / DXF"]
     end
 
-    subgraph Core["APPLICATION CORE"]
-        APP["Use cases & project workflows"]
-        DOMAIN["Deterministic measurement engine"]
-        VALIDATION["Validation & reconciliation"]
-        STORE[("SQLite project store")]
+    subgraph CORE["STAGEBAY ENGINE"]
+      PROJECT["Project workflows"]
+      DOMAIN["Measurement and domain rules"]
+      VALIDATE["Validation and reconciliation"]
+      STORE[("SQLite project store")]
+      MODULES["Signal flow · LED · Timing · Show control"]
     end
 
-    subgraph Desktop["DESKTOP APPLICATION"]
-        UI["Leptos UI · WebAssembly"]
-        TAURI["Tauri 2 shell"]
+    subgraph APP["DESKTOP EXPERIENCE"]
+      UI["Leptos interface · WebAssembly"]
+      TAURI["Tauri desktop shell"]
     end
 
     CAD --> CADIN
-    SHEETS --> PULLIN
-    STOCK --> INVENTORY
-    PROJECT --> STORE
-    CADIN --> APP
-    PULLIN --> APP
-    INVENTORY --> APP
-    APP --> DOMAIN
-    APP --> VALIDATION
-    APP <--> STORE
-    APP --> EXPORT
-    DOMAIN --> APP
-    VALIDATION --> APP
-    APP <--> UI
+    SHEETS --> PULL
+    STOCK --> IMPORT
+    SHOW --> PROJECT
+    CADIN --> PROJECT
+    PULL --> PROJECT
+    IMPORT --> PROJECT
+    PROJECT --> DOMAIN
+    PROJECT --> VALIDATE
+    PROJECT <--> STORE
+    PROJECT <--> MODULES
+    DOMAIN --> PROJECT
+    VALIDATE --> PROJECT
+    PROJECT --> OUTPUT
+    PROJECT <--> UI
     UI <--> TAURI
+```
 
-    classDef source fill:#172638,stroke:#557286,color:#edf6fa
-    classDef adapter fill:#12333d,stroke:#55d6be,color:#edf6fa
-    classDef core fill:#182b3b,stroke:#67cbd4,color:#edf6fa
-    classDef desktop fill:#302719,stroke:#f5ad55,color:#fff3e3
-    class CAD,SHEETS,STOCK,PROJECT source
-    class CADIN,PULLIN,INVENTORY,EXPORT adapter
-    class APP,DOMAIN,VALIDATION,STORE core
-    class UI,TAURI desktop
-~~~
-
-### Technology
+### Technology stack
 
 | Layer | Technology |
 |---|---|
 | Core and application logic | Rust, 2024 edition |
 | Desktop shell | Tauri 2 |
-| User interface | Leptos 0.8, compiled to WebAssembly |
+| User interface | Leptos 0.8 |
+| Frontend target | WebAssembly |
 | Project storage | SQLite |
-| Drawing and geometry | Rust CAD adapters and a dedicated view layer |
+| CAD and geometry | Dedicated Rust CAD and view crates |
+| Spreadsheet reading | Rust spreadsheet adapters |
 | Data exchange | CSV, XLSX, PDF and DXF adapters |
+| Domain modules | Cable takeoff, inventory, signal flow, LED wall, timing, show control, audio, GDTF, MVR and project records |
 
----
+### Repository structure
+
+```text
+StageBay/
+├── apps/
+│   ├── desktop-ui/          Leptos interface and WebAssembly frontend
+│   └── desktop-tauri/       Tauri desktop application and native commands
+├── crates/
+│   ├── domain/              Units, measurement and core rules
+│   ├── cad/                 CAD ingestion and drawing geometry
+│   ├── view/                Drawing view and rendering support
+│   ├── app-dto/             UI/backend data contracts
+│   ├── app-core/            Application workflows and use cases
+│   ├── project-store/       SQLite persistence and migrations
+│   ├── pullsheet/           Pull-sheet parsing and reconciliation inputs
+│   ├── inventory/           Cable library and stock models
+│   ├── export/              Export adapters
+│   ├── labels/              Cable label models and output
+│   ├── signalflow/          Device, link and signal validation model
+│   ├── ledwall/             LED wall planning model
+│   ├── timing/              Run-of-show timing
+│   ├── showctl/             Cue engine and local show-control foundations
+│   ├── audio/               Offline audio-console model and OSC codec
+│   ├── showplayer/          Native show-player host foundations
+│   ├── showfile/            Unified production show-file rules
+│   ├── gdtf/                GDTF reader
+│   └── mvr/                 MVR reader
+├── fixtures/
+│   └── synthetic/           Fabricated test drawings and source data
+├── docs/
+│   ├── decisions/           Architecture decision records
+│   ├── handoffs/            Implementation and verification notes
+│   ├── screenshots/         Synthetic reference images
+│   ├── format-support-matrix.md
+│   └── platforms.md
+└── assets/
+    └── brand/               StageBay identity assets
+```
 
 ## Engineering principles
 
-| Principle | What it means in StageBay |
+| Principle | How it shapes the product |
 |---|---|
-| **No invented measurements** | Unsupported geometry or missing source information produces an unresolved result. |
-| **Explicit units** | Drawing units and project units are confirmed and carried through calculations. |
-| **Traceable calculations** | Measured segments and applied rules remain distinguishable. |
-| **Staged imports** | Imported data is previewed and reconciled before it changes the project. |
-| **Preserve source information** | Original values and source context are not silently replaced by normalized edits. |
-| **Deterministic core** | The calculation engine is independent of UI, storage, and file parsers. |
-| **Local control** | Network output is optional, local-network scoped, and disabled by default at startup. |
-| **Honest status** | Tested, partial, experimental, blocked, and unverified work are labelled separately. |
-
----
+| **Measured, not guessed** | Missing units or unsupported geometry remain unresolved instead of becoming fabricated lengths. |
+| **Explicit units** | Drawing and project units are confirmed and carried through calculations. |
+| **Traceable results** | Source geometry, assignments and calculation rules remain distinguishable. |
+| **Staged imports** | Imported information is previewed and reviewed before it is applied. |
+| **No silent reconciliation** | A mismatch is a finding, not permission to overwrite source information. |
+| **Deterministic core** | Domain calculations are separated from UI, storage and file parsing. |
+| **Local-first by design** | Core project work does not depend on a hosted account or remote AI service. |
+| **Operator-controlled output** | Network control is opt-in and disabled by default at startup. |
+| **Evidence-led status** | Implemented, partial, experimental and planned capabilities are labelled separately. |
 
 ## Project status
 
-**Active development.** The cable takeoff workflow is the foundation. The broader AV workspace is being built incrementally, and not every module is production-ready.
+**Active development.** Cable Path and the project engineering foundations are the centre of the platform. Other workspaces are being connected incrementally.
 
-### Known limits
+### Status legend
 
-- **Synthetic fixtures remain the main automated acceptance data.** No customer drawings or pull sheets are committed to the repository.
-- **DXF tracing is the established drawing workflow.** DWG reading and large-drawing viewing are being validated; the newest viewer work still needs a complete Windows desktop acceptance run.
-- **PDF drawing import is not implemented.** Text-based PDF pull-sheet reading is experimental; scanned PDFs are not supported.
-- **Labels need print validation.** The generated sheet layout has not yet been verified against physical label stock.
-- **Signal flow is not a full system-design canvas.** Port-level modelling, rack elevations, and drag-and-drop design remain future work.
-- **LED wall planning is incomplete.** Several geometry, mapping, label, and drawing capabilities remain in development.
-- **Show-control protocols need hardware testing.** Local Art-Net, sACN, and OSC foundations exist, but packet behavior has not been validated against real devices.
-- **Platform validation is uneven.** Windows is the primary target; the latest stages still need a full Windows acceptance pass. macOS has not been validated.
+| Label | Meaning |
+|---|---|
+| **Core foundation** | A working implementation exists and is central to the current product. |
+| **Implemented in stages** | The main model or workflow exists, but complete acceptance is outstanding. |
+| **Partial** | Useful components exist, but the full workflow is not connected or complete. |
+| **Experimental** | Early implementation; compatibility and real-world behaviour are not established. |
+| **Planned / concept** | A workspace direction or future capability, not a completed feature. |
 
-For format-level detail, see the [format support matrix](docs/format-support-matrix.md). Platform evidence and outstanding checks are tracked in [platform notes](docs/platforms.md).
+### Known limitations
 
-### Current direction
+- Synthetic fixtures remain the primary automated acceptance data. No customer drawings or pull sheets are committed.
+- DXF is the established drawing workflow; broad DWG support and large-drawing acceptance remain under validation.
+- Complex CAD entities, block transforms, xrefs and some coordinate-system cases are not fully supported.
+- PDF drawing import is not implemented. Text-based PDF pull-sheet extraction is experimental; scanned PDFs are not supported.
+- Spreadsheet and import evidence is based on synthetic fixtures, not a broad set of real production documents.
+- Cable-label output still needs physical printer and stock alignment checks.
+- Signal Flow is not yet a complete port-level, rack-elevation or drag-and-drop system-design canvas.
+- LED-wall planning is not yet a complete design, mapping and drawing environment.
+- Audio-console UI and live hardware control are not complete.
+- Art-Net, sACN and OSC foundations require testing against real network devices and consoles.
+- Network topology, addressing and media-server workflows remain planned or partial.
+- GDTF and MVR readers are experimental and need real-world interoperability testing.
+- Windows is the primary target. A complete current Windows acceptance pass is still required; macOS has not been validated.
 
-1. Complete and validate the drawing-to-takeoff workflow on authorised, sanitised real-world samples.
-2. Strengthen multi-drawing projects, review, and approval history.
-3. Connect the production modules through a consistent project model.
-4. Validate the desktop experience on the target operating system and real equipment where applicable.
+See the [format support matrix](docs/format-support-matrix.md) for format-level evidence and the [platform notes](docs/platforms.md) for platform validation.
 
-The roadmap is deliberately evidence-led. A module appearing in the interface does not mean its full feature set is complete.
+### What comes next
 
----
+1. Validate the drawing-to-takeoff workflow against authorised, sanitised real-world samples.
+2. Improve CAD compatibility and multi-drawing project behaviour.
+3. Strengthen source reconciliation, review history and project safety.
+4. Connect signal-flow, LED, audio, network and show data through consistent project records.
+5. Complete the production-document and delivery workflows.
+6. Validate desktop behaviour and show-control integrations on real target equipment.
 
 ## Build from source
 
 ### Prerequisites
 
 - Rust stable toolchain (2024 edition)
-- <code>wasm32-unknown-unknown</code> target for the WebAssembly UI
-- [Trunk 0.22](https://trunkrs.dev/) for building the Leptos frontend
-- [Tauri CLI 2](https://tauri.app/) for desktop packaging
+- `wasm32-unknown-unknown` target
+- [Trunk 0.22](https://trunkrs.dev/)
+- [Tauri CLI 2](https://tauri.app/)
 - Platform build dependencies required by Tauri
 
 ### Run the checks
 
 From the repository root:
 
-~~~bash
+```bash
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
-~~~
+```
 
 ### Run the browser demo
 
-The default UI feature is a browser demo that uses synthetic sample data.
+The browser build uses synthetic sample data and does not read local drawing files.
 
-~~~bash
+```bash
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.22.0
 
 cd apps/desktop-ui
 trunk serve
-~~~
+```
 
 ### Build the desktop application
 
-~~~bash
+```bash
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.22.0
 cargo install tauri-cli --locked --version "^2"
@@ -257,64 +635,21 @@ trunk build --release --no-default-features --features tauri --config Trunk.toml
 
 cd ../desktop-tauri
 cargo tauri build
-~~~
+```
 
-The desktop build uses the Tauri-backed application interface rather than the synthetic browser-demo fixtures. Platform-specific packaging and signing still require their own validation.
+The desktop build uses the Tauri-backed application interface. Packaging, signing and platform-specific acceptance require separate validation.
 
----
-
-## Repository map
-
-~~~text
-StageBay/
-├── apps/
-│   ├── desktop-ui/          Leptos interface and WebAssembly frontend
-│   └── desktop-tauri/       Tauri desktop shell
-├── crates/
-│   ├── domain/              Deterministic measurement and unit logic
-│   ├── cad/                 Drawing ingestion and CAD geometry
-│   ├── view/                Drawing view and rendering support
-│   ├── app-dto/             Shared application/UI data contracts
-│   ├── app-core/            Project workflows and use cases
-│   ├── project-store/       SQLite storage and migrations
-│   ├── pullsheet/           Pull-sheet readers and reconciliation inputs
-│   ├── inventory/           Cable libraries and stock data
-│   ├── export/              Project and takeoff exports
-│   ├── labels/              Cable label models and output
-│   ├── signalflow/          Signal-flow data and validation
-│   ├── ledwall/             LED wall planning model
-│   ├── timing/              Run-of-show timing
-│   ├── showctl/             Cue and local show-control foundations
-│   ├── showfile/            Production records and project structure
-│   ├── gdtf/                GDTF reader
-│   └── mvr/                 MVR reader
-├── fixtures/
-│   └── synthetic/           Fabricated test drawings and source data
-├── docs/
-│   ├── decisions/           Architecture decision records
-│   ├── handoffs/            Implementation and verification notes
-│   ├── screenshots/         Synthetic application screenshots
-│   ├── format-support-matrix.md
-│   └── platforms.md
-└── assets/
-    └── brand/               StageBay identity assets
-~~~
-
----
-
-## Data, privacy & network behavior
+## Data, privacy and network behaviour
 
 StageBay is designed to run locally:
 
 - Project data is stored in local project files and SQLite.
-- Core workflows do not require a hosted account, cloud backend, or AI service.
-- The application does not need to upload drawings or pull sheets to a remote service.
+- Core workflows do not require a hosted account, cloud backend or AI service.
+- Drawings and pull sheets do not need to be uploaded to a remote service.
 - Optional show-control output uses the local network and is disabled by default at startup.
-- Test fixtures are synthetic. Real project files should only be used when authorised and should not be committed.
+- Test fixtures are synthetic. Real production files should only be used when authorised and should not be committed.
 
-This is an engineering direction, not a claim that every module or platform has completed security and release acceptance.
-
----
+This describes the architecture direction; it is not a claim that every module or platform has completed security and release acceptance.
 
 ## Technical documentation
 
@@ -325,17 +660,15 @@ This is an engineering direction, not a claim that every module or platform has 
 - [Platform validation notes](docs/platforms.md)
 - [Third-party notices](docs/third-party/pygdtf-NOTICE.md)
 
----
-
 ## Licensing
 
-A repository-wide project licence has not yet been added. Do not assume that the StageBay source is available for unrestricted reuse or redistribution. Third-party dependencies and imported reference formats retain their own licence terms; see the dependency manifests and [third-party notices](docs/third-party/pygdtf-NOTICE.md).
+A repository-wide project licence has not yet been added. Do not assume that StageBay source is available for unrestricted reuse or redistribution. Third-party dependencies and imported reference formats retain their own licence terms; see the dependency manifests and [third-party notices](docs/third-party/pygdtf-NOTICE.md).
 
 ---
 
 <div align="center">
 
-**Measure the route. Explain the result. Give the crew something they can trust.**
+**From the first line on the drawing to the final cue: make every production decision visible.**
 
 <sub>StageBay · AV production engineering · PrometheusFoundry</sub>
 
