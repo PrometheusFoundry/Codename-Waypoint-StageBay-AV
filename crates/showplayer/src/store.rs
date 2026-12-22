@@ -195,6 +195,7 @@ pub fn midi_config(c: &Value) -> Value {
     json!({ "enabled": c["enabled"] == true, "listenChannel": channel(&c["listenChannel"]), "mappings": mappings, "msc": { "enabled": c["msc"]["enabled"] == true, "device": device } })
 }
 
+/// The mark inside the file, unchanged so that Flashback reads it too.
 const SETTINGS_APP: &str = "Flashback Player settings";
 
 /// Never carries what widens who can reach the app: bind address, write
@@ -226,8 +227,7 @@ pub fn import_settings(file: &Value, current: &Value) -> Import {
     let mut r = Import::default();
     let s = &file["settings"];
     if file["app"] != SETTINGS_APP || file["version"] != 1 || !s.is_object() {
-        r.skipped
-            .push("not a Flashback Player settings file".into());
+        r.skipped.push("not a StageBay Media settings file".into());
         return r;
     }
     for k in ["bindAddress", "allowWrite", "net", "scripts"] {

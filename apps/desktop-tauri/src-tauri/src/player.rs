@@ -53,6 +53,24 @@ fn windows() -> std::sync::MutexGuard<'static, Windows> {
 #[cfg(windows)]
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
+/// The show among these arguments goes to the player, once its page is up.
+fn open_show(args: impl Iterator<Item = std::ffi::OsString>, cwd: &Path) -> bool {
+    let mut files = args.map(|a| cwd.join(a));
+    let show = files.find(|f| cablepath_showplayer::is_show(f) && f.is_file());
+    let (Some(show), Some(host)) = (show, HOST.get()) else {
+        return false;
+    };
+    host.open_show(&show);
+    true
+}
+
+/// StageBay was started again, perhaps by a double-click on a show.
+pub fn started_again(main: &WebviewWindow, args: Vec<String>, cwd: &str) {
+    if open_show(args.into_iter().skip(1).map(Into::into), Path::new(cwd)) {
+        let _ = main.eval("window.stagebayShowPlayer()");
+    }
+}
+
 /// `wire` is the lighting output, shared with the Cues page.
 pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
@@ -87,10 +105,17 @@ pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::
         .iter()
         .find(|w| w.label == "main")
         .ok_or("tauri.conf.json has no main window")?;
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let opened = open_show(std::env::args_os().skip(1), &cwd);
     let opener = handle.clone();
     let main = WebviewWindowBuilder::from_config(&handle, config)?
         .title(super::window_title())
         .on_new_window(move |_, features| open_window(&opener, features));
+    let main = if opened {
+        main.initialization_script("window.stagebayOpened = true")
+    } else {
+        main
+    };
     #[cfg(windows)]
     let main = main.additional_browser_args(BROWSER_ARGS);
     let main = main.build()?;

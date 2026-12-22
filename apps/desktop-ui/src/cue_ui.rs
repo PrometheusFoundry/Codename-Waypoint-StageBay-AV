@@ -544,7 +544,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             <input type="checkbox" data-testid="cue-osc" prop:checked=move || osc_on.get()
                                 disabled=move || clock_ms().is_none()
                                 on:change=move |ev| osc_on.set(event_target_checked(&ev)) />
-                            {tr("Piloter Flashback (OSC, port 53100)")}
+                            {tr("Piloter le serveur m\u{e9}dia (OSC, port 53100)")}
                         </label>
                         {move || (!net_on.get()).then(|| view! { <p class="muted small" data-testid="cue-net-off">{tr("Sortie r\u{e9}seau coup\u{e9}e : les niveaux s'affichent seulement.")}</p> })}
                     </section>

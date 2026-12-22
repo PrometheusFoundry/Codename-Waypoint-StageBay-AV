@@ -31,6 +31,15 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "fileAssociations": [
+      {
+        "ext": ["stagebay-media"],
+        "name": "StageBay Media show",
+        "description": "StageBay Media show",
+        "role": "Editor",
+        "mimeType": "application/x-stagebay-media"
+      }
+    ],
     "windows": {
       "webviewInstallMode": { "type": "offlineInstaller", "silent": true },
       "nsis": { "installerIcon": "icons/icon.ico" }

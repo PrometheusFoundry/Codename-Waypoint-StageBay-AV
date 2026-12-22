@@ -213,7 +213,7 @@ pub fn package(
             m.insert("file".into(), json!(d.to_string_lossy()));
         }
     });
-    let file = root.join(format!("{name}.showplayer"));
+    let file = root.join(format!("{name}.{}", crate::host::SHOW));
     save(&file, data)?;
     progress(json!({ "done": total, "total": total, "finished": true }));
     Ok(

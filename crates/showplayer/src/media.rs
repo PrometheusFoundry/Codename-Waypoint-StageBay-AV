@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-pub const MISSING: &str = "FFmpeg was not found. Install Flashback Player or FFmpeg, or put ffmpeg and ffprobe in a folder named ffmpeg beside StageBay.";
+pub const MISSING: &str = "FFmpeg was not found. Install FFmpeg, or put ffmpeg and ffprobe in a folder named ffmpeg beside StageBay.";
 
 pub struct Media {
     /// Folders to look in, best first.

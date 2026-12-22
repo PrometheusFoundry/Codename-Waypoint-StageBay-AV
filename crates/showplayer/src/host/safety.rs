@@ -70,6 +70,9 @@ impl Host {
     /// A part crashed. The dead outputs are covered before they are removed.
     pub fn lost(&self, part: Part, reason: &str) {
         self.log.write("ERROR", &format!("{part:?} gone: {reason}"));
+        if part != Part::Playback {
+            lock(&self.asked).0 = false;
+        }
         if part != Part::Ui {
             *lock(&self.safety.watch) = None;
             {

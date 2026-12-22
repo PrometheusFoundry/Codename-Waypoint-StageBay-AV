@@ -136,6 +136,9 @@ fn answer(host: &Host, mut stream: TcpStream) -> std::io::Result<()> {
             "test",
         );
     }
+    if let Some(file) = path.strip_prefix("/__test/open/") {
+        host.open_show(Path::new(&file.replace("%2F", "/")));
+    }
     // StageBay's own page, as far as the player can tell.
     if path == "/__test/stagebay" {
         let page = STAGEBAY.replace("SLOT", SLOT);

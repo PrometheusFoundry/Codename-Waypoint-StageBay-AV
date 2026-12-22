@@ -1411,12 +1411,13 @@ pub fn run() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch hands over to the
         // running window instead of failing on the shared WebView2 profile.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             use tauri::Manager;
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
+                player::started_again(&w, args, &cwd);
             }
         }))
         .plugin(tauri_plugin_dialog::init())
