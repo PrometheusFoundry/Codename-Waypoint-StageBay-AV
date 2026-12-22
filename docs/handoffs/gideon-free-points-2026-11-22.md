@@ -1,6 +1,6 @@
 # Handoff: free route points (revamp stage 6a)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-22
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §6, routes are no longer limited to snap points.

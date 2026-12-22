@@ -1,6 +1,6 @@
 # Handoff: reference software research, group C, part 2 (TouchDesigner, Dante Controller, LED Wall Tool)
 
-- Owner: GIDEON research thread for group C (Claude Sonnet 5.5 cloud session)
+- Owner: GIDEON, research group C (Claude Sonnet 5.5)
 - Date: 2026-12-20
 - Status: PROPOSED. Docs only, awaiting Mubeen's review. Nothing built or run.
 - Objective: spec sections 21 to 26 for the second half of group C. Part 1 is draft PR 129.

@@ -1,6 +1,6 @@
 # python-gdtf (pygdtf)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `open-stage/python-gdtf`, audited at `5252bcc` (2026-08-23), pygdtf 1.4.5. Read-only shallow clone; nothing executed.
 Depth: structural survey (licence, manifest, module list, class list, changelog, test layout). Not a line-by-line read. Evidence labels: **VERIFIED** = seen in the clone; **UNVERIFIED** = not seen.
 

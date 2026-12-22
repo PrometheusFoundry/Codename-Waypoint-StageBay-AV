@@ -1,6 +1,6 @@
 # Handoff: M1.3 source registration (GIDEON, cloud)
 
-- **Owner:** GIDEON (cloud session) · **Date:** 2026-11-17
+- **Owner:** GIDEON · **Date:** 2026-11-17
 - **Branch:** `feat/source-registration`, stacked on `feat/ui-polish-fr` (PR #12)
 - **Status:** PARTIALLY VERIFIED (store and app layer done and tested; no Tauri command or UI yet)
 

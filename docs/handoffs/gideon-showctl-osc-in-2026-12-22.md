@@ -1,6 +1,6 @@
 # GIDEON handoff: Flashback feedback in (slice 5b, core only)
 
-Owner: GIDEON (thread "Plan Flashback and Media Server in StageBay"). Date: 2026-12-22. No sub-agents invoked.
+Owner: GIDEON. Date: 2026-12-22. No sub-agents invoked.
 
 ## Scope
 Read what Flashback reports about itself, in core and tests only (no UI or Tauri files, while the restyle is under way).

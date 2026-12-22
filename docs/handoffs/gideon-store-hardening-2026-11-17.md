@@ -1,6 +1,6 @@
 # Handoff: GIDEON, store hardening (CRITIC findings F1 to F6)
 
-- **Owner:** GIDEON (orchestrator, PC session), working directly with no sub-agents
+- **Owner:** GIDEON (orchestrator), working directly with no sub-agents
 - **Date:** 2026-11-17
 - **Input:** `docs/handoffs/critic-project-stack-review-2026-11-17.md` (CRITIC, read-only review of PRs #5 to #8)
 - **Branch:** `feat/store-hardening`, on top of 3db6c3f. Pushed under Mubeen's standing auto-push rule for feature branches.
@@ -56,6 +56,6 @@
 
 ## Agents, models, skills
 
-- Agents: none invoked by this session. The CRITIC review was run and recorded by the cloud session.
+- Agents: none invoked by this session. The CRITIC review was run and recorded in the cloud.
 - NVIDIA: not used.
 - Skills: none invoked through the Skill tool. TDD (RED, then GREEN) was followed manually for each crate.

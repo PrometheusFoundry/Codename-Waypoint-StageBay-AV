@@ -1,6 +1,6 @@
 # Handoff: warning dispositions and validation in exports (revamp stage 12c, spec §12/§14, plan §7)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-01
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective:

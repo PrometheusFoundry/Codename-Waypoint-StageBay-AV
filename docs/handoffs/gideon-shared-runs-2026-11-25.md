@@ -1,6 +1,6 @@
 # Handoff: shared runs (revamp stage 6c)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-25
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §6 "Shared segments": several cables travel one physical path (FOH to a stage position) before branching; the path is stored once and lengths stay correct.

@@ -1,6 +1,6 @@
 # sounddocs (SoundDocs)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `SoundDocs/sounddocs`, audited at `533451d` (2026-06-15). Read-only shallow clone; nothing run.
 Depth: structural survey plus function lists of the calculation modules. Labels: **VERIFIED** / **UNVERIFIED**.
 

@@ -1,6 +1,6 @@
 # Handoff: show the measured path before the cable type is chosen
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-22
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: after calibration the operator sees the measured route length

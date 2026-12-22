@@ -1,6 +1,6 @@
 # Handoff: Excel and OpenDocument pull sheets (revamp stage 9c, spec §9)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-27
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN. Real client workbooks NOT RUN (synthetic only).
 - Objective: spec §9 "XLSX" pull sheets, through the same staged preview, diff, apply and reconciliation as CSV.

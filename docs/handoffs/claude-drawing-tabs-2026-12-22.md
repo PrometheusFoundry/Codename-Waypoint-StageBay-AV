@@ -1,6 +1,6 @@
 # Handoff: drawing tabs in the Cable Path viewer
 
-- Owner: Claude (thread "Redesign StageBay UI with Opus 5.6"). No other agent took part.
+- Owner: Claude. No other agent took part.
 - Date: 2026-12-22. Status: PARTIALLY VERIFIED (Linux window; Windows and macOS NOT RUN).
 
 ## Scope

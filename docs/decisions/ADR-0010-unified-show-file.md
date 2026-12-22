@@ -51,7 +51,7 @@ The Master is the same database viewed without a department filter: dashboard qu
 |---|---|
 | Takeoff, routes, pull sheet, validation | Stay authoritative. A record with `source_ref = takeoff.route:<id>` indexes them for dashboards and ownership; revision comes from the module's own history. Phase 1 changes none of their tables or numbers. |
 | Signal flow, run of show, show control | Same `source_ref` indexing; owner defaults to Audio/Video/Lighting by the user's choice, not by guess. |
-| LED wall | Persisted as a `led_wall` record (owner Video) when its store lands (LED wall thread); the Phase 6 impact demo uses it. |
+| LED wall | Persisted as a `led_wall` record (owner Video) when its store lands (LED wall work); the Phase 6 impact demo uses it. |
 | Equipment / inventory | Equipment records become department-owned; the cable inventory stays the engine's catalog. |
 | Drawings | Phase 5: a registered drawing becomes the master floor plan; layers are owned by departments (§8). |
 | Export | Phase 7 reuses the `export` crate (CSV, XLSX, PDF). |

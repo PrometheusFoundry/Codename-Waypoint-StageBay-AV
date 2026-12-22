@@ -1,6 +1,6 @@
 # Handoff: units in the exports (revamp stage 5)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-22
 - Status: VERIFIED in the cloud (tests, clippy, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec 7A, exports use the project's length format and say so.

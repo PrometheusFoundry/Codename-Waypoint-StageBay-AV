@@ -1,6 +1,6 @@
 # Handoff: every drawing's cables in totals and exports
 
-- Owner: Claude (thread "Redesign StageBay UI with Opus 5.6"); no other agent invoked.
+- Owner: Claude; no other agent invoked.
 - Date: 2026-12-22. Follows `claude-drawing-tabs-2026-12-22.md`, which listed this gap.
 - Scope: a cable traced on a drawing that is not open had no length in the cable list, totals and exports. ADR-0011 rules kept: one cable on one drawing, scale per drawing, lengths from the engine only.
 

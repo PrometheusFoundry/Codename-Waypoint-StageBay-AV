@@ -1,6 +1,6 @@
 # Handoff: Production, System design, Library and Cues pages
 
-- Owner: Claude (project thread "Rework StageBay UI with design skills")
+- Owner: Claude
 - Date: 2026-12-22
 - Follows: `claude-ui-shell-rework-2026-12-22.md` (PRs 182 and 187, merged)
 - Status: PARTIALLY VERIFIED (real window on Linux; Windows and macOS NOT RUN)
@@ -28,7 +28,7 @@ No calculation, storage or command changed.
 | Windows, macOS, sending to real lighting or Flashback | NOT RUN |
 
 ## Skills
-frontend-design and ui-ux-pro-max, loaded earlier in the thread. The ui-ux-pro-max search database is not installed in the cloud session.
+frontend-design and ui-ux-pro-max, loaded earlier. The ui-ux-pro-max search database is not installed in the cloud session.
 
 ## Next step
 Check on the Windows PC with a real client DWG.

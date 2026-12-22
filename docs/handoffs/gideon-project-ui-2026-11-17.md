@@ -1,6 +1,6 @@
 # Handoff: GIDEON, project toolbar and route provenance (M1.2 increment 3)
 
-- **Owner:** GIDEON (orchestrator, PC session), working directly with no sub-agents
+- **Owner:** GIDEON (orchestrator), working directly with no sub-agents
 - **Date:** 2026-11-17
 - **Requested by:** Mubeen ("go" on adding Open, New and Save buttons, then launching the app to check the whole flow)
 - **Branch:** `feat/project-ui`, from `feat/project-store-wiring` (9725284). Committed locally, NOT pushed.

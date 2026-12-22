@@ -1,6 +1,6 @@
 # Handoff: edit a traced route (revamp stage 6b)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-25
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §6, a traced route can be corrected (move, insert or delete points) without deleting and re-tracing it.
@@ -31,7 +31,7 @@ crates/app-core/src/{plan,workspace}.rs, crates/app-core/tests/route_editing.rs 
 - `cargo test --workspace --exclude cablepath-desktop-tauri`: VERIFIED, 412 passed, 0 failed (+8: app-core edit/keep type and notes/bad edit/reopen; pick_edit x5; handles render; edit button and banner; `ws_edit_route` args).
 - `cargo clippy --workspace --all-targets -D warnings`, fmt, wasm32 clippy (`--features tauri`): VERIFIED clean.
 - Real Tauri window (Xvfb + tauri-driver, scratch synthetic arc DXF, not committed): traced C-001 `21' 3 15/16"↑`; "Modifier le tracé" loaded 3 handles; drag moved the end point; click + canvas click inserted a point (4 handles); Alt+click deleted it (3); insert again and Terminer: still one row, C-001, `33' 8 1/2"↑`, no alerts; Escape during an edit removed the banner; reopen restored C-001 at `33' 8 1/2"↑`. Screenshots: project files `cablepath/e2e-2026-11-25-route-edit/`.
-- Windows: NOT RUN (the PC thread owns Windows runs).
+- Windows: NOT RUN (Windows runs are separate).
 
 ## Next actions
 Shared segments (one tray run used by several cables), then the cable library (§8), pull-sheet reconciliation, validation, persistence/recovery, palette.

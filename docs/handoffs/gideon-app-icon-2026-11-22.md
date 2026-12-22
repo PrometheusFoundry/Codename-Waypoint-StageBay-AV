@@ -1,6 +1,6 @@
 # Handoff: CablePath AV app icon
 
-- **Owner:** GIDEON (cloud thread "Add the CablePath AV app icon")
+- **Owner:** GIDEON 
 - **Date:** 2026-11-22
 - **Scope:** turn Mubeen's icon concept into the app icon (Tauri bundle) and the
   in-app logo/favicon. Icon assets and config only; no engine, joining or

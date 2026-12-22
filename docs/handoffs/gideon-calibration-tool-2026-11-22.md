@@ -1,7 +1,7 @@
 # GIDEON handoff: calibration tool on the canvas, revamp stage 3 (2026-11-22)
 
 - **Task ID:** REV-03 (revamp spec §5 "Calibration", 7A §4)
-- **Owner:** GIDEON (lead orchestrator, cloud session)
+- **Owner:** GIDEON (lead orchestrator)
 - **Date:** 2026-11-22
 - **Branch / PR:** `claude/project-thread-e5eyjq` (restarted from main after
   PR #25 merged), new draft PR, base `main`
@@ -44,7 +44,7 @@ app.rs (wiring), style.css; tests/measurement_ui.rs (+4 tests); this handoff.
   "étalonné : 5.000 unités = 20 ft"; settings preview shows
   24.6 m → 80' 8 9/16"↑. Layout fixes after the first run: settings form
   grid, preview as a chip under the input, banner moved top-left.
-- Windows: NOT RUN (PC thread).
+- Windows: NOT RUN (PC run).
 
 ## Model / agent usage
 GIDEON only. No subagent, NVIDIA or skill invocation.

@@ -1,7 +1,7 @@
 # ADR-0011: Several drawings per project (and what the Plans tabs can show)
 
 - Status: PROPOSED, AWAITING USER APPROVAL. No code changes with this ADR.
-- Date: 2026-12-20. Author: Claude (thread "Add menu keyboard navigation and drawing tabs"); no other agent invoked.
+- Date: 2026-12-20. Author: Claude; no other agent invoked.
 - Context: the Resolve-style UI wants drawing tabs in the Plans workspace (open several drawings, switch, close). Today a project holds exactly one drawing:
   - `workspace` is a single row with one `drawing_source_id` (migration 5); `ProjectWorkspace` has one `plan: Option<PlanSession>`, one `drawing_name`, one `drawing_source_id`.
   - Opening another DXF replaces the plan and retraces every saved route on it with the same picks, with a notice asking the operator to check lengths (`workspace.rs`, "nouveau plan ...").

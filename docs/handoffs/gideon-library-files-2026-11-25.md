@@ -1,6 +1,6 @@
 # Handoff: cable library files and templates (revamp stage 7b, spec §8)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-25
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec §8 library import, export and company templates (one library reused across projects); slack rules per cable type.

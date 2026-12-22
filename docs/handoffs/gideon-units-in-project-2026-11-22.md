@@ -1,7 +1,7 @@
 # GIDEON handoff: units saved with the project, revamp stage 2 (2026-11-22)
 
 - **Task ID:** REV-02 (revamp spec 7A sections 2 to 4)
-- **Owner:** GIDEON (lead orchestrator, cloud session)
+- **Owner:** GIDEON (lead orchestrator)
 - **Date:** 2026-11-22
 - **Branch / PR:** `claude/project-thread-e5eyjq` (restarted from main after
   PR #24 merged), new draft PR, base `main`
@@ -55,7 +55,7 @@ workspace.rs, tests/measurement_ui.rs new), this handoff.
   with a throwaway placeholder `apps/desktop-ui/dist` (not committed).
 - `cargo check -p cablepath-desktop-ui --target wasm32-unknown-unknown`:
   VERIFIED clean. `trunk build`: NOT RUN.
-- Real Tauri window / screenshots: NOT RUN. Windows: NOT RUN (PC thread).
+- Real Tauri window / screenshots: NOT RUN. Windows: NOT RUN (PC run).
 
 ## Decisions
 - A file-header scale is never stored as a person's choice; "no row" means

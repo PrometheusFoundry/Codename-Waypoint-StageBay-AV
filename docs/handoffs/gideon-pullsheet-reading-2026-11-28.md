@@ -1,6 +1,6 @@
 # Handoff: pull sheet reading saved with the project (revamp stage 9e, spec §9)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-28
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: a sheet mapped by hand (stage 9d) does not have to be mapped again for each update of the same template. Also records how the applied sheet was read (provenance).

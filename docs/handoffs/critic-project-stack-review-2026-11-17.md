@@ -1,7 +1,7 @@
 # CRITIC review of the project stack (PRs #5-#8)
 
 - **Task:** independent review of the project store, VS Code workspace, store wiring and project toolbar.
-- **Owner:** CRITIC subagent (read-only), invoked by GIDEON in the cloud session on 2026-11-17. Recorded by GIDEON, because CRITIC cannot write files.
+- **Owner:** CRITIC subagent (read-only), invoked by GIDEON in the cloud on 2026-11-17. Recorded by GIDEON, because CRITIC cannot write files.
 - **Head reviewed:** 315d546 (feat/project-ui). **Method:** source reading only; CRITIC ran nothing.
 - **Independence limit:** the same model family wrote and reviewed this code.
 - **Status:** PASS WITH FINDINGS. 0 blocking, 5 important, 6 minor. F1-F5 PARTIALLY VERIFIED by reading; F6-F11 UNVERIFIED at runtime.
