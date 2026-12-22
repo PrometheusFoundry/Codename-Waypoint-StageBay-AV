@@ -1,6 +1,6 @@
 # Handoff: project backups (revamp stage 13a, spec §13)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-19
 - Status: PARTIALLY VERIFIED. Store, core, UI render tests, clippy (native, wasm32, Tauri crate) pass. Real Tauri window NOT RUN. Windows NOT RUN.
 - Objective: spec §13 persistence. Every change is already saved at once (autosave exists), so 13a adds manual backups; restore and archives come next.

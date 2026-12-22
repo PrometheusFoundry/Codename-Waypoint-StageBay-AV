@@ -2,7 +2,7 @@
 
 Status: PROPOSED. Written from ledwalltool v1.3.1 (MIT, © 2026 Sam Anderson), read from the cloned repo `docs/getting-started.md`, `docs/images/app-data.png`, `app-resources.png`, `app-export.png` and the file names under `LEDWallTool/Views`. Nothing was run (it is a macOS Swift app). No Swift code is reused; this is a layout and flow reference only. The licence notice and credit stay in the README.
 
-Ownership: the build thread owns the app shell (`shell.rs`, `workspace*.rs`). This spec changes nothing there. Staging below says who edits what.
+Ownership: the build owner owns the app shell (`shell.rs`, `workspace*.rs`). This spec changes nothing there. Staging below says who edits what.
 
 ## What LED Wall Tool's window is
 One window, four zones, native macOS dark look:
@@ -41,7 +41,7 @@ Other patterns worth copying: **Resources** is a dashboard of capacity bars per 
 ## Decisions for Mubeen
 - Is "just like" the **layout and flow** (above), or also **macOS styling** (traffic lights, SF font)? StageBay is Windows first, so I propose layout and flow only.
 - Keep French labels (proposed).
-- Stage 2 and 3 move the navigation. They need the build thread's agreement, since it owns the shell.
+- Stage 2 and 3 move the navigation. They need the build owner's agreement, since it owns the shell.
 
 ## Rules kept
 No Swift code or image assets from ledwalltool are copied into StageBay. The UI never computes a length. Existing `data-testid` values keep their meaning.

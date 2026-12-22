@@ -1,6 +1,6 @@
 # Software audit: Flashback Player (mandatory repository B, category C)
 
-- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
+- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research group B.
 - **Subject:** `ahmedibnmubeen-ops/flashback-player`, Mubeen's own private Electron app (FL Medias). Read at commit `db654a7` (v1.3.0, `package.json` says `"license": "UNLICENSED"`, `"private": true`).
 - **Class:** C, repository integration. Flashback keeps its original functionality; StageBay ports its control logic and bridges to the rest. The decision is ADR-0009 (`docs/decisions/ADR-0009-flashback-and-media-server.md`, hybrid option C).
 - **Do not duplicate:** the 30-row parity matrix (PORT, BRIDGE, KEEP per feature) is in `docs/design/flashback-parity-matrix-2026-12-20.md`. It is in draft PR 120 and not yet on `main` when this audit was written. This audit adds the independent source read and the per-feature CSV in `docs/research/feature-matrix/flashback-player.csv`. Where the two disagree, the code wins and the difference is listed under "Discrepancies".

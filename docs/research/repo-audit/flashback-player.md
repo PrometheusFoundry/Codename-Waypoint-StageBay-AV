@@ -1,6 +1,6 @@
 # flashback-player
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `ahmedibnmubeen-ops/flashback-player`, Mubeen's own Electron app. Cloned read-only on 2026-12-22 after he confirmed it is his repository (it was first missed because it was outside the session's scope). Audited at `2b48716` (2026-12-22), v1.3.0; the earlier in-repo audit and ADR-0012 cite `db654a7`, so they predate this head. Nothing was run. Labels: **VERIFIED** / **UNVERIFIED**.
 Depth: structural survey (manifest, file list, line counts, main-process requires, IPC count, tests list, selected greps); not a line-by-line read.
 

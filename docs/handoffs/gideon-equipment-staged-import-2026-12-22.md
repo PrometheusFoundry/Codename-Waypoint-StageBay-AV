@@ -1,6 +1,6 @@
 # Handoff: equipment library and staged import (slice 3)
 
-Owner: audit thread (cloud, Sonnet 5.5). Date: 2026-12-22. Status: PARTIALLY VERIFIED.
+Owner: GIDEON (repo audit, Sonnet 5.5). Date: 2026-12-22. Status: PARTIALLY VERIFIED.
 
 - **Scope:** new `crates/equipment`; migration 27 and `equipment.rs` in `crates/project-store`; tests; ADR-0013 update. No UI, no app-core command, no desktop shell change.
 - **Migration number:** 27. Main was at 26; no open PR existed when checked (2026-12-22 ~14:50 ET). If another PR (for example Audio/Gear 179) takes 27 first, renumber this one; the rewind tests (`changes.rs`, `showfile.rs`, `showfile_departments.rs`) drop the new tables and must be kept in step.

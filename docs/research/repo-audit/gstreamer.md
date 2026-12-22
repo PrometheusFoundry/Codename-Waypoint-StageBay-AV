@@ -1,6 +1,6 @@
 # gstreamer
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `GStreamer/gstreamer` (monorepo), audited at `1903ec6` (2026-12-22), core version 1.29.2.1 (development series). Read-only shallow clone (280 MB); nothing built or run.
 Depth: top-level and plugin-directory survey only. The monorepo is too large to read in full; **UNVERIFIED** for anything not listed. Labels: **VERIFIED** / **UNVERIFIED**.
 

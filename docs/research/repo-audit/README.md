@@ -1,6 +1,6 @@
 # Twelve-repository audit for StageBay integration
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED, AWAITING USER APPROVAL. Docs only: no production code, no `src` change.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED, AWAITING USER APPROVAL. Docs only: no production code, no `src` change.
 Requested by Mubeen on 2026-12-22. One file per repository sits beside this index.
 
 ## 1. Scope, method and honest limits
@@ -80,7 +80,7 @@ CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), impe
 ### LED Walls
 | Opportunity | Source | Approach | Pri |
 |---|---|---|---|
-| Finish parity rows (breakout BOM, feeder size, pixel map export, PDF set) | ledwalltool | Native, LED wall thread | in flight |
+| Finish parity rows (breakout BOM, feeder size, pixel map export, PDF set) | ledwalltool | Native, LED wall work | in flight |
 | MVR `VideoScreen` and `Projector` objects feed the LED wall model | python-mvr | Adapter maps into existing `Wall`, never a second model | P2 |
 | Pixel map comparison | sounddocs | Feature check only | P4 |
 

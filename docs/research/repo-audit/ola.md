@@ -1,6 +1,6 @@
 # ola (Open Lighting Architecture)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `OpenLightingProject/ola`, audited at `3f870a7` (2026-10-14). Read-only shallow clone; nothing executed.
 Depth: structural survey. Labels: **VERIFIED** / **UNVERIFIED**.
 

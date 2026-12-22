@@ -1,6 +1,6 @@
 # Handoff: right-click menu on takeoff rows (2026-12-20)
 
-Owner: Claude (thread "Build StageBay Resolve-style UI"). Scope: `apps/desktop-ui` only.
+Owner: Claude. Scope: `apps/desktop-ui` only.
 
 ## What changed
 - `takeoff.rs`: right-click on a cable row opens a menu at the pointer (`row_menu`): "Cadrer sur le plan" (same call as a row click, which frames the route) and "Copier l'identifiant" (clipboard, window build only). Backdrop click or a second right-click closes it.

@@ -1,6 +1,6 @@
 # python-mvr (pymvr)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `open-stage/python-mvr`, audited at `9bbcabc` (2026-08-23), pymvr 1.0.7. Read-only shallow clone; nothing executed.
 Depth: structural survey. Labels: **VERIFIED** (seen in clone) / **UNVERIFIED**.
 

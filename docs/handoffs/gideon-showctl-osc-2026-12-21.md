@@ -1,6 +1,6 @@
 # GIDEON handoff: OSC output to Flashback (slice 5a)
 
-Owner: GIDEON (thread "Plan Flashback and Media Server in StageBay"). Date: 2026-12-21. No sub-agents invoked.
+Owner: GIDEON. Date: 2026-12-21. No sub-agents invoked.
 
 ## Scope
 OSC cues now reach Flashback: StageBay is the controller, Flashback stays the player (ADR-0009 BRIDGE). Output only; Flashback feedback (`/showplayer/...`) and the Media Server workspace are NOT STARTED.

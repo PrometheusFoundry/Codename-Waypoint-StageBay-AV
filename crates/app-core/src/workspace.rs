@@ -109,7 +109,9 @@ pub struct ProjectWorkspace {
     next_run_number: u32,
     /// The project's cable library (spec §8). The plan session keeps a copy.
     library: CableLibrary,
-    notices: Vec<String>,
+    pub(crate) notices: Vec<String>,
+    /// The unnamed project used while no project is open (`scratch`).
+    pub(crate) scratch: bool,
     /// Display and entry preferences (ADR-0004); never changes a length.
     measurement: MeasurementSettings,
     /// Language of exported files (operator preference, French by default).
@@ -348,6 +350,7 @@ impl ProjectWorkspace {
             next_run_number: 1,
             library: CableLibrary::new(),
             notices: Vec::new(),
+            scratch: false,
             measurement: MeasurementSettings::default(),
             export_lang: ExportLang::default(),
             led_import_notes: Vec::new(),
@@ -1066,6 +1069,26 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Replace the equipment document. The text must parse as `cablepath_gear::Gear`; the stored
+    /// form is the canonical re-serialisation. `None` removes it.
+    pub fn set_gear(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = match json {
+            None => None,
+            Some(j) => {
+                let g: cablepath_gear::Gear = serde_json::from_str(j)
+                    .map_err(|e| AppError::Rules(format!("\u{e9}quipement refus\u{e9} : {e}")))?;
+                Some(
+                    serde_json::to_string(&g)
+                        .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?,
+                )
+            }
+        };
+        self.store
+            .save_gear(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
     fn signal_flow_dto(&self) -> Result<SignalFlowDto, AppError> {
         let r = self.store.load_signal_flow().map_err(store_err)?;
         Ok(SignalFlowDto {
@@ -1145,6 +1168,7 @@ impl ProjectWorkspace {
         let mut st = WorkspaceStateDto {
             project_name: self.name(),
             project_path: self.dir.to_string_lossy().into_owned(),
+            scratch: self.scratch,
             drawing_source_id: self.drawing_source_id.clone(),
             drawing_name: self.drawing_name.clone(),
             drawings: self.drawing_dtos(),
@@ -1196,6 +1220,7 @@ impl ProjectWorkspace {
             cue_list: crate::showcontrol::to_dto(&self.store.load_cue_list().map_err(store_err)?),
             cue_problems: Vec::new(),
             led_project: self.store.load_led_project().map_err(store_err)?,
+            gear: self.store.load_gear().map_err(store_err)?,
             led_import_notes: self.led_import_notes.clone(),
         };
         st.cue_problems = crate::showcontrol::problems(&st.cue_list);

@@ -1,6 +1,6 @@
 # Handoff: big-drawing render freeze (2026-12-22)
 
-Owner: Claude (thread "Fix DWG import in Cable Path"). Scope: the installed app froze after a large DWG loaded.
+Owner: Claude. Scope: the installed app froze after a large DWG loaded.
 
 ## Finding (MEASURED, cloud, release build, real 85 MB OneYoung DWG, not committed)
 - Backend open + state: 37 s, JSON payload 23 MB.

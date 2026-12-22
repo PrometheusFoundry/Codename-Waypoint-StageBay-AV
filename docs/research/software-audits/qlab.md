@@ -1,6 +1,6 @@
 # Software audit: QLab (Figure 53)
 
-- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
+- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research group B.
 - **Class (spec section 23):** B, external application integration for control and interchange; A only for StageBay's own cue model. StageBay does not recreate QLab and must not say it does.
 - **Prior draft:** `/mnt/project-files/research-drafts-2026-12-20/qlab.md` (GIDEON thread). I reused its structure, re-read the manual, and corrected or relabelled what I could not confirm.
 - **Companion work:** Flashback Player already has a QLab 5 parity analysis (`docs/qlab5-parity.md` in that repo, summarised in `docs/research/software-audits/flashback-player.md`). It was written from the same public manual. Link, do not repeat.

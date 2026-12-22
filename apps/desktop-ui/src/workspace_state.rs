@@ -48,6 +48,8 @@ pub enum Section {
     /// Workspaces of the master UI prompt (System Design has the signal-flow
     /// editor; the others are labelled concept layouts).
     SystemDesign,
+    /// Equipment, modules and patch lists (System Designer).
+    Gear,
     VideoLed,
     MediaServer,
     Audio,
@@ -96,7 +98,7 @@ impl Space {
                 Section::Production,
                 Section::Equipment,
             ],
-            Space::SystemDesign => &[Section::SystemDesign],
+            Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],
             Space::MediaServer => &[Section::MediaServer],
@@ -164,6 +166,8 @@ pub struct FileMenu {
     pub replace_drawing: Signal<Option<Callback<()>>>,
     pub close_drawing: (Callback<()>, Signal<bool>),
     pub close_project: (Callback<()>, Signal<bool>),
+    /// Save the work done without a project as a named project.
+    pub save_scratch: (Callback<()>, Signal<bool>),
     pub busy: Signal<bool>,
 }
 

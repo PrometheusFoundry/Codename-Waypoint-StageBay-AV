@@ -1,6 +1,6 @@
 # Handoff: French error messages and title-bar path (GIDEON, cloud)
 
-- **Owner:** GIDEON (cloud session) · **Date:** 2026-11-17
+- **Owner:** GIDEON · **Date:** 2026-11-17
 - **Branch:** `feat/ui-polish-fr`, based on `feat/tauri-shell` (after PRs #10 and #11 merged)
 - **Scope:** the two nits found in the Windows window check of the Command Center:
   English path/store errors (review finding F9) and a long project path in the title bar.

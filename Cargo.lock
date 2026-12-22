@@ -482,6 +482,7 @@ dependencies = [
  "cablepath-equipment",
  "cablepath-export",
  "cablepath-gdtf",
+ "cablepath-gear",
  "cablepath-inventory",
  "cablepath-labels",
  "cablepath-ledwall",
@@ -548,6 +549,7 @@ dependencies = [
  "cablepath-audio",
  "cablepath-cad",
  "cablepath-domain",
+ "cablepath-gear",
  "cablepath-inventory",
  "cablepath-labels",
  "cablepath-ledwall",
@@ -600,6 +602,14 @@ dependencies = [
  "quick-xml",
  "sha2",
  "zip 9.10.0",
+]
+
+[[package]]
+name = "cablepath-gear"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

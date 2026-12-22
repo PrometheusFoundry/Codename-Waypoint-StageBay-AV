@@ -36,6 +36,9 @@ pub fn ProjectToolbar(
     available: bool,
     path: RwSignal<String>,
     active_path: Signal<Option<String>>,
+    /// The work goes to the unnamed project (nothing is lost, no folder chosen).
+    #[prop(optional)]
+    scratch: Signal<bool>,
     error: Signal<Option<String>>,
     busy: Signal<bool>,
     on_action: Callback<(ProjectAction, String)>,
@@ -75,6 +78,7 @@ pub fn ProjectToolbar(
             <p class="muted small" data-testid="active-project">
                 {move || match active_path.get() {
                     Some(p) => format!("{} : {p}", tr("Projet actif")),
+                    None if scratch.get() => tr("Aucun projet nomm\u{e9} ouvert : le travail est gard\u{e9} sur ce poste.").to_string(),
                     None => tr("Projet actif : \u{e9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9} (non enregistr\u{e9})").to_string(),
                 }}
             </p>
@@ -98,13 +102,14 @@ fn tab_label(s: Section) -> &'static str {
         Section::Drawings => tr("Plans"),
         Section::Takeoff => tr("Takeoff c\u{e2}bles"),
         Section::Library => tr("Biblioth\u{e8}que"),
-        Section::Equipment => tr("\u{c9}quipements"),
+        Section::Equipment => tr("Types d'\u{e9}quipement"),
         Section::Reports => tr("Rapports"),
         Section::Validation => tr("Validation"),
         Section::Cues => tr("Cues"),
         Section::Live => tr("En direct"),
         Section::Settings => tr("R\u{e9}glages"),
         Section::SystemDesign => tr("Conception du syst\u{e8}me"),
+        Section::Gear => tr("\u{c9}quipement et patch"),
         Section::VideoLed => tr("Vid\u{e9}o et LED"),
         Section::MediaServer => tr("Serveur m\u{e9}dia"),
         Section::Audio => tr("Audio"),
@@ -984,6 +989,7 @@ pub fn AppView(
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::MediaServer => view! { <crate::flashback_ui::FlashbackWorkspace /> }.into_any(),
         Section::Audio => view! { <crate::audio_ui::AudioWorkspace /> }.into_any(),

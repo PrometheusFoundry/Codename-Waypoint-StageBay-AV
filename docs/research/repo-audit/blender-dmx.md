@@ -1,6 +1,6 @@
 # blender-dmx (BlenderDMX)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `open-stage/blender-dmx`, audited at `84c7dae` (2026-12-13), add-on 2.3.2, Blender >= 4.2. Read-only shallow clone; nothing executed.
 Depth: structural survey. Labels: **VERIFIED** / **UNVERIFIED**.
 

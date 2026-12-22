@@ -1,6 +1,6 @@
 # Handoff: text PDF pull sheets (revamp stage 9g, spec §9, ADR-0006)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-28
 - Status: VERIFIED in the cloud on synthetic PDFs (tests, clippy, wasm32, real Tauri window on Linux). **Experimental**: no real client PDF tested. Windows NOT RUN.
 - Objective: spec §9 lists PDF among pull sheet formats. Mubeen accepted ADR-0006 (pdf-extract) on 2026-11-28.

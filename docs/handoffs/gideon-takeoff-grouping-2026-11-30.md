@@ -1,6 +1,6 @@
 # Handoff: takeoff grouping and inline editing (revamp stage 10b, spec §10)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-30
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: spec §10 "Grouping" and "Inline editing", on top of stage 10a (sort, multi-selection, bulk type, selection export).

@@ -1,6 +1,6 @@
 # Handoff: measure arcs (polyline bulges) on tray runs
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-22
 - Status: VERIFIED in the cloud (tests, clippy, real Tauri window on Linux). Windows NOT RUN. Real AutoCAD LT drawings: BLOCKED (no authorised sample).
 - Objective: a traced route through a curved tray span was left unresolved; measure it exactly from geometry.

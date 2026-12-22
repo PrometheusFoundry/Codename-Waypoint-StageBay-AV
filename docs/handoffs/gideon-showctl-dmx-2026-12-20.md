@@ -1,6 +1,6 @@
 # GIDEON handoff: Show Control network output (slice 4)
 
-Owner: GIDEON (thread "Plan Flashback and Media Server in StageBay"). Date: 2026-12-20. No sub-agents invoked.
+Owner: GIDEON. Date: 2026-12-20. No sub-agents invoked.
 
 ## Scope
 Send the Show Control lighting frames as Art-Net or sACN over UDP from the desktop shell.

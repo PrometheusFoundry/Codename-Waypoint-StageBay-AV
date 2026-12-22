@@ -110,6 +110,7 @@ pub fn App() -> impl IntoView {
             Signal::derive(move || plan.with(Option::is_some)),
         ),
         close_project: (Callback::new(|()| {}), Signal::stored(false)),
+        save_scratch: (Callback::new(|()| {}), Signal::stored(false)),
         busy: Signal::stored(false),
     }));
     let on_finish = Callback::new(move |()| {
@@ -201,8 +202,8 @@ pub fn App() -> impl IntoView {
 ///
 /// With a project open (`ws_create` / `ws_open`) every action goes through
 /// the `ws_*` commands, each returning the whole saved-project state. With no
-/// project open the earlier in-memory commands keep working (synthetic demo,
-/// loose DXF).
+/// named project open the same commands work on the scratch project; the earlier
+/// in-memory commands only serve when that one cannot be opened.
 #[cfg(feature = "tauri")]
 #[component]
 pub fn App() -> impl IntoView {
@@ -242,6 +243,8 @@ pub fn App() -> impl IntoView {
     let signal_flow: RwSignal<cablepath_app_dto::SignalFlowDto> = RwSignal::new(Default::default());
     let led_project: RwSignal<Option<String>> = RwSignal::new(None);
     let led_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_error: RwSignal<Option<String>> = RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
@@ -307,6 +310,7 @@ pub fn App() -> impl IntoView {
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());
         led_project.set(st.led_project.clone());
+        gear.set(st.gear.clone());
         led_import_notes.set(st.led_import_notes.clone());
         show.set(st.show.clone());
         cue_list.set(st.cue_list.clone());
@@ -416,23 +420,35 @@ pub fn App() -> impl IntoView {
     };
     leptos::task::spawn_local(async move {
         if let Ok(Some(st)) = crate::api::ws_state().await {
-            active.set(Some(st.project_path.clone()));
+            active.set((!st.scratch).then(|| st.project_path.clone()));
             apply_ws.run(st);
-        } else if let Ok(Some(text)) = crate::api::load_last_project().await
-            && let Some(last) = crate::last_project::from_text(&text)
-        {
-            // Reopen the last project; if it no longer opens, say so and
-            // start on the sample (the saved path is kept).
-            match crate::api::ws_command("ws_open", crate::api::ws_path_args(&last)).await {
-                Ok(st) => {
-                    path.set(last.clone());
-                    active.set(Some(last));
-                    apply_ws.run(st);
+        } else {
+            let last = match crate::api::load_last_project().await {
+                Ok(Some(text)) => crate::last_project::from_text(&text),
+                _ => None,
+            };
+            let mut reopened = false;
+            if let Some(last) = last {
+                // Reopen the last project; if it no longer opens, say so and
+                // start without a project (the saved path is kept).
+                match crate::api::ws_command("ws_open", crate::api::ws_path_args(&last)).await {
+                    Ok(st) => {
+                        path.set(last.clone());
+                        active.set(Some(last));
+                        apply_ws.run(st);
+                        reopened = true;
+                    }
+                    Err(e) => toolbar_error.set(Some(format!(
+                        "{} ({last}) : {e}",
+                        tr("Le dernier projet n'a pas pu \u{ea}tre rouvert")
+                    ))),
                 }
-                Err(e) => toolbar_error.set(Some(format!(
-                    "{} ({last}) : {e}",
-                    tr("Le dernier projet n'a pas pu \u{ea}tre rouvert")
-                ))),
+            }
+            if !reopened {
+                match crate::api::ws_command("ws_open_scratch", serde_json::json!({})).await {
+                    Ok(st) => apply_ws.run(st),
+                    Err(e) => toolbar_error.set(Some(e)),
+                }
             }
         }
         let loaded = crate::api::project_snapshot()
@@ -779,8 +795,68 @@ pub fn App() -> impl IntoView {
             }
         });
     });
-    let on_close_project = Callback::new(move |()| {
+    // The work done without a project becomes a named project.
+    let on_save_scratch = Callback::new(move |()| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
         leptos::task::spawn_local(async move {
+            match crate::api::pick_path("new-project").await {
+                Ok(Some(p)) => {
+                    let args = crate::api::ws_path_args(&p);
+                    match crate::api::ws_command("ws_save_scratch_as", args).await {
+                        Ok(st) => {
+                            toolbar_error.set(None);
+                            ws_error.set(None);
+                            // The core may complete the name typed.
+                            let saved = st.project_path.clone();
+                            if let Err(e) =
+                                crate::api::save_last_project(&crate::last_project::to_text(&saved))
+                                    .await
+                            {
+                                leptos::logging::warn!("last project not saved: {e}");
+                            }
+                            path.set(saved.clone());
+                            active.set(Some(saved));
+                            apply_ws.run(st);
+                        }
+                        Err(e) => {
+                            toolbar_error.set(Some(e.clone()));
+                            ws_error.set(Some(e));
+                        }
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => toolbar_error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+    });
+    let on_close_project = Callback::new(move |()| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            // Work goes on without a project, so no page is left closed.
+            match crate::api::ws_command("ws_open_scratch", serde_json::json!({})).await {
+                Ok(st) => {
+                    active.set(None);
+                    led_export.set(None);
+                    pull_export.set(None);
+                    annot_export.set(None);
+                    labels_export.set(None);
+                    review_open.set(None);
+                    review_error.set(None);
+                    reset_view();
+                    apply_ws.run(st);
+                    busy.set(false);
+                    return;
+                }
+                Err(e) => ws_error.set(Some(e)),
+            }
+            busy.set(false);
             match crate::api::ws_close().await {
                 Ok(()) => {
                     wst.set(None);
@@ -790,6 +866,7 @@ pub fn App() -> impl IntoView {
                     slack.set(Vec::new());
                     signal_flow.set(Default::default());
                     led_project.set(None);
+                    gear.set(None);
                     led_export.set(None);
                     led_import_notes.set(Vec::new());
                     show.set(Default::default());
@@ -1281,6 +1358,16 @@ pub fn App() -> impl IntoView {
         signal_error,
         led_project,
         led_error,
+        gear,
+        gear_error,
+        on_set_gear: Callback::new(move |g: Option<String>| {
+            invoke_ws(
+                "ws_set_gear",
+                crate::api::ws_gear_args(g.as_deref()),
+                gear_error,
+                true,
+            )
+        }),
         led_export,
         led_import_notes,
         on_import_ledwall: Callback::new(move |(path, replace): (String, bool)| {
@@ -1511,6 +1598,7 @@ pub fn App() -> impl IntoView {
     let plan_open = Signal::derive(move || plan_state.with(Option::is_some));
     let can_undo = Signal::derive(move || plan_view().is_some_and(|p| !p.traced.is_empty()));
     ws.edit_undo.set(Some((on_undo, can_undo)));
+    let scratch = Signal::derive(move || wst.with(|w| w.as_ref().is_some_and(|w| w.scratch)));
     ws.file_menu.set(Some(crate::workspace_state::FileMenu {
         open_drawing: on_import,
         replace_drawing: replace,
@@ -1520,8 +1608,9 @@ pub fn App() -> impl IntoView {
         ),
         close_project: (
             on_close_project,
-            Signal::derive(move || wst.with(Option::is_some)),
+            Signal::derive(move || wst.with(|w| w.as_ref().is_some_and(|w| !w.scratch))),
         ),
+        save_scratch: (on_save_scratch, scratch),
         busy: busy.into(),
     }));
     let traced = Signal::derive(move || plan_view().map(|p| p.traced).unwrap_or_default());
@@ -1542,6 +1631,7 @@ pub fn App() -> impl IntoView {
                 available=true
                 path=path
                 active_path=active.into()
+                scratch=scratch
                 error=toolbar_error.into()
                 busy=busy.into()
                 on_action=on_action
@@ -1549,7 +1639,8 @@ pub fn App() -> impl IntoView {
             {move || if wst.with(Option::is_some) {
                 view! {
                     <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into() can_undo=can_undo
-                        on_pick=on_import on_replace=Some(replace) on_import=on_import_drawing on_undo=on_undo on_close=on_close_project />
+                        on_pick=on_import on_replace=Some(replace) on_import=on_import_drawing on_undo=on_undo on_close=on_close_project
+                        scratch=scratch on_save_scratch=on_save_scratch />
                     <WorkspaceNotices ctl=project_ctl />
                 }
                 .into_any()
@@ -1628,7 +1719,11 @@ pub fn App() -> impl IntoView {
                     .as_ref()
                     .map(|l| crate::components::badges_from(&l.entries))
                     .unwrap_or_default();
-                let project = w.project_path.clone();
+                let project = if w.scratch {
+                    tr("Sans projet").to_string()
+                } else {
+                    w.project_path.clone()
+                };
                 let drawing = w.drawing_name.clone();
                 let parts = w.plan.as_ref().map(|p| plan_parts(p, badges));
                 match (loaded, parts, drawing) {

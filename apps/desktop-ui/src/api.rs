@@ -169,6 +169,11 @@ pub fn ws_led_project_args(project: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "project": project })
 }
 
+/// Arguments of `ws_set_gear`: the equipment document as JSON text, or null to remove it.
+pub fn ws_gear_args(gear: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "gear": gear })
+}
+
 /// Arguments of `ws_import_ledwall`.
 pub fn ws_import_ledwall_args(path: &str, replace: bool) -> serde_json::Value {
     serde_json::json!({ "path": path, "replace": replace })

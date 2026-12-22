@@ -32,7 +32,7 @@ Updated 2026-12-22 for ADR-0012: Flashback's own screens and engine run inside S
 | 20 | Script cue | IN, NOT RUN; off by default, as in Flashback | |
 | 21 | Outputs: several windows, full screen on a chosen display, test patterns, identify | Window placement VERIFIED (W); full screen and a second display NOT RUN. Shows made in Flashback name displays differently: choose the display again in Settings | Windows |
 | 22 | Unplugged display: hide, then restore | Rule VERIFIED (T); real unplugging NOT RUN | Windows |
-| 23 | New, open, recent, save, save as | Save VERIFIED (C); open VERIFIED (T) | |
+| 23 | New, open, recent, save, save as | VERIFIED (C, T, W). Shows are saved as `.stagebay-media`; `.showplayer` shows open and keep their own file until "Save as". Double-click from the file manager VERIFIED (W, by command line); the Windows registration by the installer NOT RUN | Windows |
 | 24 | Autosave, crash-recovery copy, versions, templates | Host part VERIFIED (T); screens NOT RUN | |
 | 25 | Relink missing media, collect and package | Host part VERIFIED (T); screens NOT RUN | |
 | 26 | Pre-show check | IN, NOT RUN | |

@@ -1,6 +1,6 @@
 # Handoff: GIDEON, VS Code workspace and project-store wiring (M1.2 increment 2)
 
-- **Owner:** GIDEON (orchestrator, PC session), working directly with no sub-agents
+- **Owner:** GIDEON (orchestrator), working directly with no sub-agents
 - **Date:** 2026-11-17
 - **Requested by:** Mubeen ("continue and use the gideon architecture and software to start creating the vscode and the program")
 - **Branches:**

@@ -1,6 +1,6 @@
 # Handoff: pull list from the gear inventory ("liste de sortie")
 
-- Owner: GIDEON (cloud session, thread "Generate cable lists from gear inventory")
+- Owner: GIDEON
 - Date: 2026-12-01
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, fmt, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: Mubeen uploaded the full TKNL inventory again (ProductList.csv) so CablePath can "generate the list of cables from my inventory". This is stage 1 of 2: the cables to pull per inventory product, with a check against `Owned`.

@@ -1,6 +1,6 @@
 # Handoff: project length format everywhere (revamp stage 4)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-11-22
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux). Windows NOT RUN.
 - Objective: spec 7A, project precision/rounding/style settings apply to every displayed length.

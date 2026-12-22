@@ -1,6 +1,6 @@
 # Reference software research (spec sections 24 to 26)
 
-Status: PROPOSED, docs only, no code changes. Owner of this index: GIDEON, research thread "assembly". Date: 2026-12-20.
+Status: PROPOSED, docs only, no code changes. Owner of this index: GIDEON, research assembly. Date: 2026-12-20.
 Source: Mubeen's master spec, section 21 to 26 (17 reference applications), message of 2026-12-20.
 
 Section 26 asks for a reverse-engineering study before development. This folder holds the result. It does **not** claim that any third-party application was recreated, and it does not claim hands-on testing that was not done.

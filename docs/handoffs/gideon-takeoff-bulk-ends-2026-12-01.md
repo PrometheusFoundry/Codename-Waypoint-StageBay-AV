@@ -1,6 +1,6 @@
 # Handoff: bulk De/À editing from the takeoff (revamp stage 10c, spec §10)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-01
 - Status: VERIFIED in the cloud (tests, clippy, wasm32, real Tauri window on Linux, synthetic data). Windows NOT RUN.
 - Objective: spec §10 "Bulk source/destination editing", on top of 10a (bulk type, selection export) and 10b (grouping, inline type/notes).

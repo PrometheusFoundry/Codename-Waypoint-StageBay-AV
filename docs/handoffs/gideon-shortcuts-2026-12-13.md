@@ -1,6 +1,6 @@
 # Handoff: configurable keyboard shortcuts (revamp stage 11b, spec §11)
 
-- Owner: GIDEON (cloud session)
+- Owner: GIDEON
 - Date: 2026-12-13
 - Status: PARTIALLY VERIFIED. Unit, render and lint checks pass; the real Tauri window was NOT RUN. Merged as PR #51 (ffd8927).
 - Objective: spec §11 configurable shortcuts with a conflict check, saved per computer.

@@ -1,9 +1,9 @@
 # Software audit: MadMapper (GarageCube)
 
-- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
+- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research group B.
 - **Class (spec section 23):** the spec asks for a **native Mapping Designer** (category A) informed by MadMapper. StageBay can also exchange data with MadMapper over OSC, Art-Net and Spout, Syphon or NDI (category B). Neither claim means StageBay recreates MadMapper.
 - **Feature rows:** `docs/research/feature-matrix/madmapper.csv` (55 rows).
-- **Overlap to avoid:** the Resolume audit covers edge blending and Advanced Output; the LED wall thread owns LED data. Share one geometry and blend model across them (spec 26.8: one routing model).
+- **Overlap to avoid:** the Resolume audit covers edge blending and Advanced Output; the LED wall work owns LED data. Share one geometry and blend model across them (spec 26.8: one routing model).
 
 ## Verification labels
 Documentation verified = read on `madmapper.com` or `docs.madmapper.com` (vendor manual, MadMapper 6 pages, read 2026-12-20). Not yet verified = named but not read. Source-code verified, Behaviour observed, Hands-on tested: **none**. MadMapper is closed source, and this container has no GPU, display or licence.
@@ -108,7 +108,7 @@ All items below are **Documentation verified** against the vendor manual for Mad
 
 **OSC.** Every parameter has a predefined address, and MadMapper supports OSC Query so tools such as Chataigne can browse the address tree. Documented groups: `/application/*` (view, preview mode, media add and remove, MadLight recorder), `/master/*` (levels, engine speed, Global BPM with Ableton Link switch and tap, freeze engine and outputs, test pattern), `/media/*` (select, restart, assign, per-parameter paths), `/modules/*`, `/outputs/*` (video, laser and DMX output enable, NDI, Spout/Syphon publish, snapshots) and `/timelines/Bank-N/*` (conductor transport, markers, columns, cue grid cells with fade time and position). Argument types: bool, float, int, string, nil. The page says the usual incoming port is 8000 and that predefined addresses bypass input and output range and filtering; ports are set in Preferences, so treat 8000 as a default to confirm. The page also lists `/application/exit`, `shutdown_computer` and `restart_computer`; a StageBay control surface must gate these behind confirmation. The `/show/<bank>/tasks/...` addresses from section 3 do not appear on this page, so that naming should be re-checked against the Tasks manual page.
 
-**DMX fixtures.** Fixture types are fixture, line, circle and Bezier. Sampling filters are None, Box and Anamorphic. Definitions are `.mmfl` files, importable and exportable, with pixel grid size, size mode (fixed, LED strip, matrix), pixel type (RGB, RGBW, custom), pixel size, 16 addressing patterns, per-channel type, label and bit depth, and an option to skip channels 511 and 512. This maps well onto the LED wall thread's pixel-map data; interchange with `.mmfl` would need the byte layout, which is not published.
+**DMX fixtures.** Fixture types are fixture, line, circle and Bezier. Sampling filters are None, Box and Anamorphic. Definitions are `.mmfl` files, importable and exportable, with pixel grid size, size mode (fixed, LED strip, matrix), pixel type (RGB, RGBW, custom), pixel size, 16 addressing patterns, per-channel type, label and bit depth, and an option to skip channels 511 and 512. This maps well onto the LED wall work's pixel-map data; interchange with `.mmfl` would need the byte layout, which is not published.
 
 **Soft edge.** Applies to quads only. The manual recommends 10 to 20 percent overlap, an Auto Setup button for selected quads, width and power (gamma) per edge, and mask feathering for non-straight overlaps. Stacking uses 100 percent overlap. This gives the Mapping Designer concrete defaults and a gap: curved overlaps need mask-based blending.
 

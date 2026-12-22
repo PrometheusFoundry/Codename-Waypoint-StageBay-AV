@@ -1,6 +1,6 @@
 # Handoff: reference software research, group C, part 1 (Mixing Station, Companion, OBS Studio)
 
-- Owner: GIDEON research thread for group C (Claude Sonnet 5.5 cloud session)
+- Owner: GIDEON, research group C (Claude Sonnet 5.5)
 - Date: 2026-12-20
 - Status: PROPOSED. Docs only, awaiting Mubeen's review. Nothing built or run.
 - Objective: master spec sections 21 to 26, deliver per-application audits and feature matrices for Mixing Station, Bitfocus Companion and OBS Studio.

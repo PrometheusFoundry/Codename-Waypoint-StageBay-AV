@@ -1,6 +1,6 @@
 # Handoff: Flashback inside StageBay, slice 1 (2026-12-22)
 
-- Owner: GIDEON, thread "Integrate all of Flashback into StageBay". No subagents.
+- Owner: GIDEON. No subagents.
 - Scope: ADR-0012, first working slice. Status: PARTIALLY VERIFIED (Linux only).
 
 ## Files
@@ -76,3 +76,12 @@ Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: re
 - Next: the Windows test of slices 3, 4 and 5.
 
 Skills used: superpowers:using-superpowers, anthropic-skills:verify (verdict: ready for review on Linux, Windows not run).
+
+## Slice 6 (same day): StageBay's own show file and names
+- Asked by Mubeen: the save window said "Flashback Player show".
+- New type "StageBay Media show", `.stagebay-media`, registered by the installer (`tauri.conf.json`). A double-click opens the show in a new or a running StageBay. An unsaved show on offer after a crash is answered first.
+- `.showplayer` shows open as before. A plain save stays in the old file; "Save as" makes a new one.
+- The words "Flashback Player" are gone from the screens, output window titles and dialogs. Converted media goes in "StageBay Converted"; the old folder names are still recognised. The README of the Help menu says it is Flashback's manual.
+- A test fails when an update of Flashback brings a new visible "Flashback Player".
+- Checks: 58 showplayer tests, all desktop-ui tests, `player-browser.js` PASS, the real Linux window (start with a show, second start with an old show), clippy clean for Linux and the Windows target.
+- NOT RUN: the save window and the double-click on Windows, the installer, macOS.

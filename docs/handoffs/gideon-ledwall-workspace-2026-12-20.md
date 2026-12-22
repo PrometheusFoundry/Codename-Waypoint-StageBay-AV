@@ -1,6 +1,6 @@
 # Handoff: LED wall persistence and Video & LED workspace (slice 5a and 5b)
 
-- Owner: GIDEON thread "Integrate ledwalltool into StageBay" (served by Sonnet 5.5, not the Opus 5.5 pin; no named specialist agent was invoked)
+- Owner: GIDEON (served by Sonnet 5.5, not the Opus 5.5 pin; no named specialist agent was invoked)
 - Date: 2026-12-20
 - Branch: `claude/ledwall-5-workspace` (PR 139), based on main after slices 1 to 4 merged
 

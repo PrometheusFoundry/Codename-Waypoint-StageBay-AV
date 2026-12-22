@@ -1,6 +1,6 @@
 # Handoff: wall inspector, processor settings and CSV exports (slices 5c and 6a)
 
-- Owner: GIDEON thread "Integrate ledwalltool into StageBay" (Sonnet 5.5, not the Opus 5.5 pin; no named specialist agent invoked)
+- Owner: GIDEON (Sonnet 5.5, not the Opus 5.5 pin; no named specialist agent invoked)
 - Date: 2026-12-21
 - Branch: `claude/ledwall-6-inspector`, based on main after PR 148
 

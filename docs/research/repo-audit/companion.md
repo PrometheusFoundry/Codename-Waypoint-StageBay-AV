@@ -1,6 +1,6 @@
 # companion (Bitfocus Companion)
 
-Owner: GIDEON audit thread. Date: 2026-12-22. Status: PROPOSED. Docs only.
+Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED. Docs only.
 Upstream: `bitfocus/companion`, audited at `edc6545` (2026-12-21), version 5.2.0, Node >= 26.15. Read-only shallow clone; nothing run.
 Depth: structural survey plus reading the HTTP API docs, route list, satellite protocol README. Earlier audit: `docs/research/software-audits/companion.md`. Labels: **VERIFIED** / **UNVERIFIED**.
 

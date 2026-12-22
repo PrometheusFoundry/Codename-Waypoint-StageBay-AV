@@ -1,7 +1,7 @@
 # GIDEON handoff: measurement core, revamp stage 1 (2026-11-22)
 
 - **Task ID:** REV-01 (revamp spec + 7A, stage 1)
-- **Owner:** GIDEON (lead orchestrator, cloud session)
+- **Owner:** GIDEON (lead orchestrator)
 - **Date:** 2026-11-22
 - **Branch / PR:** `claude/project-thread-e5eyjq`, draft PR (base `main`)
 - **Status:** PARTIALLY VERIFIED (engine + tests VERIFIED in the cloud;
@@ -37,7 +37,7 @@ both systems (7A), after assessing the existing app.
   VERIFIED clean (workspace minus the Tauri crate, which needs GTK system
   libraries not installed in this container: NOT RUN).
 - WASM (`trunk build`) of the UI: NOT RUN (wasm32 target not installed here).
-- Windows build and app run: NOT RUN (PC thread owns PC runs).
+- Windows build and app run: NOT RUN (PC runs are separate).
 - No UI screen changed in this PR, so no screenshots.
 
 ## Decisions

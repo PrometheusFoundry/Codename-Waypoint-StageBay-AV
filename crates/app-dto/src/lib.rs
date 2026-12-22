@@ -773,6 +773,9 @@ pub struct DrawingDto {
 pub struct WorkspaceStateDto {
     pub project_name: String,
     pub project_path: String,
+    /// The unnamed project used while no project is open.
+    #[serde(default)]
+    pub scratch: bool,
     /// Registered drawing (source id and file name), when one is imported.
     pub drawing_source_id: Option<String>,
     pub drawing_name: Option<String>,
@@ -840,6 +843,9 @@ pub struct WorkspaceStateDto {
     /// The LED wall project as one JSON document (the planner's own format); `None` = none yet.
     #[serde(default)]
     pub led_project: Option<String>,
+    /// Equipment, modules and patches as one JSON document (`cablepath-gear`); `None` = none yet.
+    #[serde(default)]
+    pub gear: Option<String>,
     /// What the last `.ledwall` import left out or could not map (this session only).
     #[serde(default)]
     pub led_import_notes: Vec<String>,

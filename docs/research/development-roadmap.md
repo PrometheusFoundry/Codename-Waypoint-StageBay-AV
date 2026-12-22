@@ -50,7 +50,7 @@ Evidence labels: Source-code verified, Documentation verified, Behaviour observe
 | Protocol tests | Fake OSC, WebSocket, HTTP and MIDI endpoints; byte-level checks of what StageBay sends | None of the vendor products |
 | Persistence tests | Migration upgrade from every released schema; backup and restore | None |
 | Soak and crash tests | Cue engine under a fake clock; reopen after kill | None |
-| Window and walkthrough checks | UI on Windows (macOS by hand) | A PC session |
+| Window and walkthrough checks | UI on Windows (macOS by hand) | A PC run |
 | Hands-on product sessions | Run each reference product, record behaviour with screenshots where permitted, upgrade labels to Hands-on tested | Product installed; table below |
 
 Hands-on sessions needed to turn research into evidence (all NOT RUN):

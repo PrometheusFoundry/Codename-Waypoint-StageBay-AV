@@ -1,6 +1,6 @@
 # Software audit: PlaybackPro and PlaybackPro Plus X (DT Videolabs)
 
-- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research thread, group B.
+- **Status:** PROPOSED. Docs only. Date 2026-12-20. Author: research group B.
 - **Class (spec section 23):** A for the ideas (Preview/Program playback model, run list). B only if StageBay ever controls a PlaybackPro Plus X machine over TCP or UDP; the command set is now documented from the Plus X guide (section 13) but is untested.
 - **Feature rows:** `docs/research/feature-matrix/playbackpro.csv` (33 rows).
 - **Relationship to Flashback Player:** both are nonlinear playlist/cue players for live events. Flashback is the product StageBay actually integrates (ADR-0009); PlaybackPro is a reference for operator ergonomics. See `docs/research/software-audits/flashback-player.md`.

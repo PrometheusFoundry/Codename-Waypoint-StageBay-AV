@@ -3,7 +3,7 @@
 - Status: **Accepted** (both choices made by Mubeen; this ADR records the rules).
   Slack as a percentage with a min/max per cable type: decision card, 2026-11-18.
   "Join the fewest cables" for runs longer than the longest stock cable:
-  decision recorded by the project coordinator, 2026-11-19/20.
+  decision recorded by the project owner, 2026-11-19/20.
 - Date: 2026-11-20
 - Deciders: Mubeen (product owner); GIDEON (rule text and tests)
 
