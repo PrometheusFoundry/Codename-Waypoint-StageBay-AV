@@ -277,9 +277,15 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .menu-note { margin: 0; padding: 4px var(--s3); color: var(--text-2); }
 .menu-note.err { color: var(--err-text); }
 .menu-backdrop { position: fixed; inset: 0; z-index: 0; }
-/* Right-click menu of a cable row (fixed at the pointer). */
-.ctx-backdrop { position: fixed; inset: 0; z-index: var(--z-tip); }
-.ctx-menu { position: fixed; z-index: calc(var(--z-tip) + 1); min-width: 12rem; }
+/* StageBay's right-click menu (fixed at the pointer, src/ctx_menu.rs). */
+.ctx-backdrop { position: fixed; inset: 0; z-index: calc(var(--z-tip) + 2); }
+.ctx-menu { position: fixed; z-index: calc(var(--z-tip) + 3); min-width: 13rem; max-width: 24rem; max-height: calc(100vh - 8px); overflow-y: auto; outline: none; }
+.ctx-title { margin: 0 0 4px; padding: 2px var(--s3) 6px; border-bottom: 1px solid var(--bg-3); color: var(--text-2); font-size: var(--fs-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ctx-label > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-check { display: flex; }
+.ctx-menu .menu-item.ask { background: var(--err-fill, #a3262b); color: #fff; }
+.ctx-on { outline: 1px solid var(--accent); outline-offset: -1px; }
 
 /* Top bar */
 .topbar { grid-area: top; position: relative; z-index: calc(var(--z-tip) + 1); display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: stretch; gap: var(--s4); padding: 0 6px 0 2px; background: var(--head); min-width: 0; }

@@ -31,6 +31,9 @@ cablepath-inventory = { path = "../../crates/inventory", optional = true }
 # The DXF reader depends on uuid, which needs a randomness source on wasm.
 uuid = { version = "1.29.0", features = ["js"], optional = true }
 leptos = { version = "=0.8.22", features = ["csr"] }
+# Already in the tree through leptos: only turns on the DOM bindings the
+# right-click menu needs (lists of elements, positions, events).
+web-sys = { version = "=0.3.106", features = ["DomRect", "EventInit", "NodeList", "Selection"] }
 serde = "1.0.229"
 serde_json = "1.0.154"
 wasm-bindgen = { version = "=0.2.129", optional = true }

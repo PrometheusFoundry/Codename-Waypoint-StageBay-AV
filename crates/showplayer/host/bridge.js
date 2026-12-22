@@ -273,6 +273,8 @@
     const it = keys.get(`ctrl+${e.shiftKey ? 'shift+' : ''}${k}`.toLowerCase());
     if (it) { e.preventDefault(); if (it.enabled) menuClick(it.id); }
   });
+  // Flashback's own right-click menus stay; the browser's (Back, Reload, Print) never shows.
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('error', (e) => tell('log:write', 'ERROR', `${role}: ${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno})`));
   window.addEventListener('unhandledrejection', (e) => tell('log:write', 'ERROR', `${role}: ${(e.reason && e.reason.message) || e.reason}`));
 })();
