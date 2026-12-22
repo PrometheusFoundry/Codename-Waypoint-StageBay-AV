@@ -46,6 +46,8 @@ pub enum Section {
     /// Workspaces of the master UI prompt (System Design has the signal-flow
     /// editor; the others are labelled concept layouts).
     SystemDesign,
+    /// Equipment, modules and patch lists (System Designer).
+    Gear,
     VideoLed,
     MediaServer,
     Audio,
@@ -89,7 +91,7 @@ impl Space {
     pub fn sections(self) -> &'static [Section] {
         match self {
             Space::Project => &[Section::Projects, Section::Validation, Section::Production],
-            Space::SystemDesign => &[Section::SystemDesign],
+            Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed],
             Space::MediaServer => &[Section::MediaServer],

@@ -90,7 +90,7 @@ impl Strip {
             n,
             name: kind.default_name(n),
             fader: 0.0,
-            on: false,
+            on: true,
             pan: 0.5,
         }
     }
