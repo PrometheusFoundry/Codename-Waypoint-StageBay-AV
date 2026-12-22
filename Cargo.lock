@@ -568,6 +568,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-equipment"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gdtf",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "cablepath-export"
 version = "0.1.0"
 dependencies = [
@@ -624,8 +634,11 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-domain",
+ "cablepath-equipment",
+ "cablepath-gdtf",
  "cablepath-showfile",
  "rusqlite",
+ "serde_json",
  "sha2",
  "zip 9.10.0",
 ]

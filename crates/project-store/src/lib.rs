@@ -902,6 +902,58 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         ('lighting',   3, 'Éclairage',   'Lighting',   '#b180ff');
     ",
     ),
+    (
+        27,
+        "equipment library and staged imports: append-only type revisions, import batches with per-row decisions (ADR-0013)",
+        "
+    CREATE TABLE equipment_types (
+        id              TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+        manufacturer    TEXT NOT NULL,
+        name            TEXT NOT NULL,
+        fixture_type_id TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE equipment_type_revisions (
+        type_id       TEXT NOT NULL REFERENCES equipment_types (id),
+        revision      INTEGER NOT NULL CHECK (revision >= 1),
+        source_kind   TEXT NOT NULL,
+        source_sha256 TEXT NOT NULL,
+        batch_id      TEXT NOT NULL,
+        applied_at    TEXT NOT NULL,
+        data_json     TEXT NOT NULL CHECK (json_valid(data_json)),
+        PRIMARY KEY (type_id, revision)
+    ) STRICT;
+    CREATE TRIGGER equipment_type_revisions_no_update
+        BEFORE UPDATE ON equipment_type_revisions
+        BEGIN SELECT RAISE(ABORT, 'equipment_type_revisions is append-only'); END;
+    CREATE TRIGGER equipment_type_revisions_no_delete
+        BEFORE DELETE ON equipment_type_revisions
+        BEGIN SELECT RAISE(ABORT, 'equipment_type_revisions is append-only'); END;
+    CREATE TABLE import_batches (
+        id            TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+        kind          TEXT NOT NULL,
+        source_name   TEXT NOT NULL,
+        source_sha256 TEXT NOT NULL,
+        status        TEXT NOT NULL CHECK (status IN ('staged', 'applied', 'discarded')),
+        created_at    TEXT NOT NULL,
+        closed_at     TEXT
+    ) STRICT;
+    CREATE TABLE import_staged_rows (
+        batch_id      TEXT NOT NULL REFERENCES import_batches (id),
+        position      INTEGER NOT NULL,
+        op            TEXT NOT NULL CHECK (op IN ('add', 'changed', 'unchanged')),
+        type_id       TEXT NOT NULL,
+        manufacturer  TEXT NOT NULL,
+        name          TEXT NOT NULL,
+        fixture_type_id TEXT NOT NULL,
+        source_sha256 TEXT NOT NULL,
+        base_revision INTEGER,
+        payload_json  TEXT NOT NULL CHECK (json_valid(payload_json)),
+        diff_json     TEXT NOT NULL CHECK (json_valid(diff_json)),
+        decision      TEXT NOT NULL DEFAULT 'pending' CHECK (decision IN ('pending', 'accept', 'skip')),
+        PRIMARY KEY (batch_id, position)
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1014,6 +1066,7 @@ mod changes;
 mod cuelist;
 mod deps;
 mod drawings;
+mod equipment;
 mod ledwall;
 mod measurement;
 mod package_file;
@@ -1036,6 +1089,9 @@ pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use drawings::{Clash, OverlayItem};
+pub use equipment::{
+    ApplySummary, EquipmentError, EquipmentRecord, ImportBatch, StagedRow, StagedStatus,
+};
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use permissions::GrantRecord;
 pub use show::ShowRecord;

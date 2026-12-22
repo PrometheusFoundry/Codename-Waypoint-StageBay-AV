@@ -19,3 +19,9 @@
 
 ## Rejected
 Wrapping Python (offline and install weight); using `gdtf` from crates.io unvetted; embedding BlenderDMX (GPL-3.0); bulk-copying fixture libraries.
+
+## Update 2026-12-22: staged import and equipment library (slice 3)
+- `crates/equipment`: GDTF fixture type to the stored shape. Weight in whole grams, sizes in whole millimetres, each by one named function (`kg_to_g`, `m_to_mm`) that rounds to nearest and refuses negative, non-finite or absurd values. Raw `PhysicalDescriptions/Properties` stay verbatim. `diff` marks each incoming type `add`, `changed` or `unchanged` against stored ones, and never mentions stored types missing from the import (nothing is deleted).
+- Migration 27 (main had 26 and no open PR used 27): `equipment_types`, append-only `equipment_type_revisions` (SQL triggers refuse update and delete), `import_batches`, `import_staged_rows`.
+- Flow: stage (writes nothing to the library) then accept or skip each row, then apply in one transaction. Apply refuses while any row is undecided, and refuses with nothing written if the library moved since staging (`Stale`). A change adds a new revision; the old one stays. Discard writes nothing.
+- Not done: app-core commands, UI, MVR joins (matching items to types), units for MVR positions.
