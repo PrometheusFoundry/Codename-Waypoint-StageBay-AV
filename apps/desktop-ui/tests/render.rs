@@ -2309,3 +2309,16 @@ fn a_big_drawing_is_drawn_with_few_nodes() {
     assert_eq!(html.matches("<polyline class=\"plan-path").count(), 0);
     assert!(html.matches("<path class=\"plan-path").count() <= 5);
 }
+
+#[test]
+fn lighting_page_asks_for_a_project_and_sits_in_show_control() {
+    let html = section_html(Section::Lighting, None);
+    assert!(
+        html.contains("data-testid=\"lighting-no-project\""),
+        "{html}"
+    );
+    assert_eq!(
+        cablepath_desktop_ui::workspace_state::Space::of(Section::Lighting),
+        Some(cablepath_desktop_ui::workspace_state::Space::ShowControl)
+    );
+}

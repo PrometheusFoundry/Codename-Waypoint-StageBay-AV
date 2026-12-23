@@ -32,6 +32,7 @@ pub mod layout_prefs;
 pub mod ledwall_label_editor;
 pub mod ledwall_ui;
 pub mod library_ui;
+pub mod lighting_ui;
 pub mod live_ui;
 pub mod menu_nav;
 pub mod menu_ui;

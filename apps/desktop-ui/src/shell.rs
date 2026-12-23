@@ -153,6 +153,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Validation => tr("Validation"),
         Section::Cues => tr("Cues"),
         Section::Live => tr("En direct"),
+        Section::Lighting => tr("\u{c9}clairage"),
         Section::Settings => tr("R\u{e9}glages"),
         Section::SystemDesign => tr("Conception du syst\u{e8}me"),
         Section::Gear => tr("\u{c9}quipement et patch"),
@@ -1041,6 +1042,7 @@ pub fn AppView(
             }
         }
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
+        Section::Lighting => view! { <crate::lighting_ui::LightingSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),

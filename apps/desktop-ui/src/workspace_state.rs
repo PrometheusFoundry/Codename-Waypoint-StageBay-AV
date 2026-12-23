@@ -44,6 +44,8 @@ pub enum Section {
     Validation,
     /// Show Control cues: cue list, lighting patch, GO (ADR-0009).
     Cues,
+    /// Lighting: the patch as universes, with clashes.
+    Lighting,
     /// Live Mode: clock and cue countdown for the show.
     Live,
     Settings,
@@ -106,7 +108,7 @@ impl Space {
             Space::VideoLed => &[Section::VideoLed],
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
-            Space::ShowControl => &[Section::Cues, Section::Live],
+            Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],
             Space::Network => &[Section::Network],
             Space::Documentation => &[Section::Documentation],
             Space::Deliver => &[Section::Reports],
