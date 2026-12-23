@@ -265,7 +265,7 @@
     async open() {
       const app = this.app;
       if (!this.available) {
-        app.toast(/Mac/i.test(navigator.platform) ? 'Media Tools needs FFmpeg: install it with Homebrew (brew install ffmpeg), then restart Flashback Player.' : 'FFmpeg is missing from native/ffmpeg — Media Tools unavailable.', 'error');
+        app.toast(/Mac/i.test(navigator.platform) ? 'Media Tools needs FFmpeg: install it with Homebrew (brew install ffmpeg), then restart StageBay Media Server.' : 'FFmpeg is missing from native/ffmpeg — Media Tools unavailable.', 'error');
         return;
       }
       const s = app.show.settings;
@@ -290,7 +290,7 @@
           h('button', { class: 'pbtn', onclick: () => this.mediaCues().forEach(c => { const as = this.assess(c, this.info.get(c.file)); if (!as.ok && !as.unreadable && !as.alphaPending) this.enqueue(c, false); }) }, 'Convert unsupported ', this.countEls.conv),
           h('button', { class: 'sbtn', onclick: () => this.mediaCues().forEach(c => { const as = this.assess(c, this.info.get(c.file)); if ((as.sr || !as.ok) && !as.unreadable) this.enqueue(c, true); }) }, 'Conform sample rate ', this.countEls.sr),
           h('button', { class: 'sbtn', onclick: async () => { this.info.clear(); await this.scanAll(); } }, Icon.label('refresh', 'Re-check')),
-          h('span', { class: 'dim' }, 'Also fixes interlaced (deinterlace), HDR (→ SDR) and variable-frame-rate video. Converted files go in a "Flashback Player Converted" folder next to the originals; originals are never changed.')),
+          h('span', { class: 'dim' }, 'Also fixes interlaced (deinterlace), HDR (→ SDR) and variable-frame-rate video. Converted files go in a "StageBay Converted" folder next to the originals; originals are never changed.')),
         this.table = h('div', { class: 'mt-table' }));
       app.openModal('Media Tools', body);
       await this.scanAll();
