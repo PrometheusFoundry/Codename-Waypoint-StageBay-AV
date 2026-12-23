@@ -164,8 +164,6 @@ fn tab_label(s: Section) -> &'static str {
         Section::VideoLed => tr("Vid\u{e9}o et LED"),
         Section::MediaServer => tr("Serveur m\u{e9}dia"),
         Section::Audio => tr("Audio"),
-        Section::Network => tr("R\u{e9}seau"),
-        Section::Documentation => tr("Documentation"),
         Section::Production => tr("Production"),
     }
 }
@@ -1057,9 +1055,6 @@ pub fn AppView(
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::MediaServer => view! { <crate::flashback_ui::FlashbackWorkspace /> }.into_any(),
         Section::Audio => view! { <crate::audio_ui::AudioWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
-        Section::Network | Section::Documentation => {
-            view! { <crate::concept_ui::ConceptWorkspace section=section.get() /> }.into_any()
-        }
         Section::Production => {
             let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
             view! { <crate::production_ui::ProductionSection open=open /> }.into_any()

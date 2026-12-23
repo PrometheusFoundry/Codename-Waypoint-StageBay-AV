@@ -43,7 +43,12 @@ fn it_shows_cases_the_merged_list_spares_and_findings() {
     assert!(html.contains("Rechange"), "{html}");
     // SW is in no case, and the case has no stated weight.
     assert!(html.contains("aucune caisse"), "{html}");
-    assert!(html.contains("sans poids"), "{html}");
+    assert!(html.contains("1 caisse sans poids"), "{html}");
+    // No stated weight at all: no total, and never "0 kg".
+    assert!(!html.contains("gearlist-weight"), "{html}");
+    // The list names the case, and gives lengths in metres.
+    assert!(html.contains("<td>Caisse vidéo</td>"), "{html}");
+    assert!(html.contains("rouge \u{b7} 10 m"), "{html}");
 }
 
 #[test]

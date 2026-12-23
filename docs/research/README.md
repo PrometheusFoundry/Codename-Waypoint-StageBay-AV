@@ -21,7 +21,7 @@ docs/research/
 
 Each thread adds only its own `software-audits/` and `feature-matrix/` files. The assembly step builds the workbook from the CSVs, so no two pull requests touch the same file.
 
-File names for the 17 applications: `davinci-resolve`, `gearconnect`, `qlab`, `resolume`, `mixing-station`, `playbackpro`, `madmapper`, `touchdesigner`, `autocad`, `vectorworks`, `companion`, `obs`, `dante-controller`, `ableton-live`, `waypoint`, `ledwalltool`, `flashback-player`.
+File names for the 17 applications: `officeav`, `i-miss-my-cue`, `davinci-resolve`, `gearconnect`, `qlab`, `resolume`, `mixing-station`, `playbackpro`, `madmapper`, `touchdesigner`, `autocad`, `vectorworks`, `companion`, `obs`, `dante-controller`, `ableton-live`, `waypoint`, `ledwalltool`.
 
 ## CSV columns (section 26.5, in this order)
 
@@ -55,7 +55,7 @@ Where a StageBay status comes from `docs/roadmap/master-spec-2026-12-20.md` or a
 
 ## Applications and audits
 
-All 17 audits and CSVs are on main: DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Waypoint (assembly thread); QLab, Resolume Arena, PlaybackPro, MadMapper, Ableton Live, Flashback Player (group B); Mixing Station, TouchDesigner, Companion, OBS Studio, Dante Controller, LED Wall Tool (group C). The LED Wall Tool and Flashback Player audits link to the parity matrices kept by their own threads.
+The reference set includes OfficeAV and I Miss My Cue, alongside DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, QLab, Resolume Arena, PlaybackPro, MadMapper, Ableton Live, Mixing Station, TouchDesigner, Companion, OBS Studio, Dante Controller and LED Wall Tool. Research entries must distinguish documented facts from unverified assumptions; no hands-on testing is implied unless explicitly recorded.
 
 ## Rebuilding the workbook
 

@@ -90,7 +90,7 @@ pub struct Row {
     pub part: Part,
     pub name: String,
     pub qty: u32,
-    /// Case id, or empty.
+    /// Case name, or empty.
     pub case: String,
     pub note: String,
 }
@@ -490,7 +490,7 @@ impl GearList {
                 if !note.is_empty() {
                     note.push_str(" \u{b7} ");
                 }
-                note.push_str(&format!("{} mm", l));
+                note.push_str(&format!("{} m", f64::from(l) / 1000.0));
             }
             rows.push(Row {
                 part: Part::Bundles,
@@ -508,6 +508,12 @@ impl GearList {
                     case: String::new(),
                     note: format!("{} %", self.spare_percent),
                 });
+            }
+        }
+        // People know a case by its name; the id stays inside the document.
+        for r in &mut rows {
+            if let Some(c) = self.case(&r.case) {
+                r.case = c.name.clone();
             }
         }
         rows
