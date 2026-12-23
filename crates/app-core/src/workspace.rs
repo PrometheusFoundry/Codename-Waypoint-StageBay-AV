@@ -1127,6 +1127,26 @@ impl ProjectWorkspace {
         Ok(cablepath_rigging::project::analyze(&doc))
     }
 
+    /// Replace the rack document. The text must parse as `cablepath_rack::Racks`; the stored
+    /// form is the canonical re-serialisation. Placements of unknown items are kept (the
+    /// rack check reports them), never dropped. `None` removes the document.
+    pub fn set_racks(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = canonical_doc::<cablepath_rack::Racks>(json, "baies")?;
+        self.store
+            .save_racks(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
+    /// Replace the IP plan document (`cablepath_ipplan::IpPlan`). `None` removes it.
+    pub fn set_ip_plan(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = canonical_doc::<cablepath_ipplan::IpPlan>(json, "plan IP")?;
+        self.store
+            .save_ip_plan(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
     fn signal_flow_dto(&self) -> Result<SignalFlowDto, AppError> {
         let r = self.store.load_signal_flow().map_err(store_err)?;
         Ok(SignalFlowDto {
@@ -1259,6 +1279,8 @@ impl ProjectWorkspace {
             cue_problems: Vec::new(),
             led_project: self.store.load_led_project().map_err(store_err)?,
             gear: self.store.load_gear().map_err(store_err)?,
+            racks: self.store.load_racks().map_err(store_err)?,
+            ip_plan: self.store.load_ip_plan().map_err(store_err)?,
             rigging: self.store.load_rigging().map_err(store_err)?,
             led_import_notes: self.led_import_notes.clone(),
         };
@@ -3669,6 +3691,23 @@ pub fn large_drawing_notice(name: &str, bytes: u64) -> Option<String> {
             ""
         }
     ))
+}
+
+/// Parse a JSON document as `T` and return its canonical text, or a French refusal.
+fn canonical_doc<T: serde::Serialize + serde::de::DeserializeOwned>(
+    json: Option<&str>,
+    what: &str,
+) -> Result<Option<String>, AppError> {
+    match json {
+        None => Ok(None),
+        Some(j) => {
+            let v: T = serde_json::from_str(j)
+                .map_err(|e| AppError::Rules(format!("{what} refus\u{e9} : {e}")))?;
+            serde_json::to_string(&v)
+                .map(Some)
+                .map_err(|e| AppError::Rules(format!("{what} : {e}")))
+        }
+    }
 }
 
 #[cfg(test)]

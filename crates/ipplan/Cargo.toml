@@ -1,0 +1,13 @@
+[package]
+name = "cablepath-ipplan"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline IP plan: networks, per-device and per-port addresses read from the equipment model, duplicate and range findings"
+publish = false
+
+[dependencies]
+cablepath-gear = { path = "../gear" }
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.154"
