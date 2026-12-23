@@ -299,3 +299,26 @@ fn fixture_group_and_plot_position_round_trip_and_default_to_none() {
     assert_eq!(back.fixtures[0].plot_x_mm, None);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn media_cues_round_trip_and_an_unknown_kind_is_still_refused() {
+    let root = tmp();
+    let mut store = ProjectStore::create(&root.join("p")).unwrap();
+    let r = CueListRecord {
+        cues: vec![CueRecord {
+            id: 1,
+            number: "1".into(),
+            kind: "media".into(),
+            duration_ms: 12_000,
+            payload: r#"{"kind":"video","file":"intro.mp4","output":"main"}"#.into(),
+            armed: true,
+            ..CueRecord::default()
+        }],
+        ..CueListRecord::default()
+    };
+    store.save_cue_list(&r).unwrap();
+    assert_eq!(store.load_cue_list().unwrap(), r);
+    let mut bad = r.clone();
+    bad.cues[0].kind = "movie".into();
+    assert!(store.save_cue_list(&bad).is_err());
+}

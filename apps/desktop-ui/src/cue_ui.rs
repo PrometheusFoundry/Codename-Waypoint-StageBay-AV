@@ -105,6 +105,9 @@ pub fn target_text(c: &CueDto) -> String {
             Err(_) => String::new(),
         },
         "goto" => sc::goto_target(&c.payload).unwrap_or_default(),
+        "media" => sc::media_cue(&c.payload)
+            .map(|m| format!("{} {}", m.kind.text(), m.file))
+            .unwrap_or_default(),
         "countdown" => match sc::countdown_to(&c.payload) {
             Ok(cablepath_showctl::cues::CountdownTo::At(ms)) => {
                 format!("@{:02}:{:02}", ms / 3_600_000, ms / 60_000 % 60)
@@ -218,6 +221,7 @@ fn kind_label(k: &str) -> &'static str {
         "server" => tr("Serveur"),
         "goto" => tr("Aller \u{e0}"),
         "countdown" => tr("Compte \u{e0} rebours"),
+        "media" => tr("M\u{e9}dia"),
         _ => tr("Inconnu"),
     }
 }
@@ -269,11 +273,40 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let add_cue = move |_| {
         let mut l = list.get_untracked();
         let kind = kind.get_untracked();
-        let c = add_to(&mut l, &kind);
+        // Audio, video and image are one stored kind, `media`.
+        let media_kind = cablepath_showctl::media::MediaKind::parse(&kind);
+        let c = add_to(&mut l, if media_kind.is_some() { "media" } else { &kind });
         c.name = name.get_untracked().trim().to_string();
         let ms = |s: &str| cablepath_timing::parse_duration(s);
         match kind.as_str() {
             SECTION => {}
+            "audio" | "video" | "image" => {
+                let mk = media_kind.unwrap_or(cablepath_showctl::media::MediaKind::Audio);
+                let m = cablepath_showctl::media::MediaCue::new(mk, &address.get_untracked());
+                if let Some(why) = m.problem() {
+                    form_error.set(Some(format!("{} {why}", tr("Cue m\u{e9}dia :"))));
+                    return;
+                }
+                match ms(&length.get_untracked())
+                    .or_else(|| length.get_untracked().trim().is_empty().then_some(0))
+                {
+                    Some(v) => c.duration_ms = v,
+                    None => {
+                        form_error.set(Some(
+                            tr("Dur\u{e9}e invalide : saisissez 30 (minutes), 12:30 ou 1:02:03.")
+                                .into(),
+                        ));
+                        return;
+                    }
+                }
+                if c.name.is_empty() {
+                    c.name = std::path::Path::new(&m.file)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                }
+                c.payload = cablepath_app_dto::showcontrol::media_payload(&m);
+            }
             "wait" | "memo" => match ms(&length.get_untracked())
                 .or_else(|| length.get_untracked().trim().is_empty().then_some(0))
             {
@@ -501,6 +534,9 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                                 <option value="wait">{tr("Attente")}</option>
                                 <option value="light">{tr("Lumi\u{e8}re")}</option>
                                 <option value="osc">{tr("OSC")}</option>
+                                <option value="audio">{tr("Audio")}</option>
+                                <option value="video">{tr("Vid\u{e9}o")}</option>
+                                <option value="image">{tr("Image")}</option>
                                 <option value="goto">{tr("Aller \u{e0}")}</option>
                                 <option value="countdown">{tr("Compte \u{e0} rebours")}</option>
                                 <option value=SECTION>{tr("Section")}</option>
@@ -510,6 +546,9 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             // What the cue acts on: channels for light, an address for OSC.
                             <td>{move || if is("goto") {
                                 view! { <input class="field mono" type="text" data-testid="cue-goto" aria-label=tr("Cue cible") placeholder=tr("N\u{b0} de la cue cible")
+                                    prop:value=move || address.get() on:input=move |ev| address.set(event_target_value(&ev)) /> }.into_any()
+                            } else if is("audio") || is("video") || is("image") {
+                                view! { <input class="field mono" type="text" data-testid="cue-media-file" aria-label=tr("Fichier m\u{e9}dia") placeholder=tr("Chemin du fichier")
                                     prop:value=move || address.get() on:input=move |ev| address.set(event_target_value(&ev)) /> }.into_any()
                             } else if is("osc") {
                                 view! { <input class="field mono" type="text" data-testid="cue-address" aria-label=tr("Adresse OSC") placeholder="/cue/12/start"
