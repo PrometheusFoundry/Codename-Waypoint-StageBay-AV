@@ -20,7 +20,7 @@ pub struct CueSheetMeta {
     pub french: bool,
 }
 
-fn t(m: &CueSheetMeta, fr: &'static str, en: &'static str) -> &'static str {
+fn pick(m: &CueSheetMeta, fr: &'static str, en: &'static str) -> &'static str {
     if m.french { fr } else { en }
 }
 
@@ -145,9 +145,9 @@ fn page_frame(m: &CueSheetMeta, n: usize, of: usize) -> String {
     let right = format!(
         "{} - {} {} - {} {}/{}",
         m.date,
-        t(m, "r\u{e9}v.", "rev."),
+        pick(m, "r\u{e9}v.", "rev."),
         m.revision,
-        t(m, "page", "page"),
+        pick(m, "page", "page"),
         n,
         of
     );
@@ -166,10 +166,10 @@ fn page_frame(m: &CueSheetMeta, n: usize, of: usize) -> String {
 fn columns(m: &CueSheetMeta) -> [(i32, i32, &'static str); 6] {
     [
         (M, 36, "#"),
-        (M + 36, 120, t(m, "Nom", "Name")),
-        (M + 156, 190, t(m, "Action", "Action")),
-        (M + 346, 40, t(m, "Pr\u{e9}", "Pre")),
-        (M + 386, 50, t(m, "Suite", "Next")),
+        (M + 36, 120, pick(m, "Nom", "Name")),
+        (M + 156, 190, pick(m, "Action", "Action")),
+        (M + 346, 40, pick(m, "Pr\u{e9}", "Pre")),
+        (M + 386, 50, pick(m, "Suite", "Next")),
         (M + 436, W - 2 * M - 436, "Notes"),
     ]
 }
@@ -201,7 +201,7 @@ pub fn cue_sheet_pdf(list: &CueListDto, m: &CueSheetMeta) -> Vec<u8> {
         let mut c = String::new();
         let mut top = H - M - 30;
         if pages.is_empty() && !list.servers.is_empty() {
-            text(&mut c, true, 8, M, top - 8, t(m, "Serveurs", "Servers"));
+            text(&mut c, true, 8, M, top - 8, pick(m, "Serveurs", "Servers"));
             top -= 14;
             for s in &list.servers {
                 let line = format!(
@@ -250,7 +250,7 @@ pub fn cue_sheet_pdf(list: &CueListDto, m: &CueSheetMeta) -> Vec<u8> {
                     6,
                     M + 3,
                     y + 3,
-                    t(m, "d\u{e9}sarm\u{e9}e", "disarmed"),
+                    pick(m, "d\u{e9}sarm\u{e9}e", "disarmed"),
                 );
             }
             c.push_str(&format!("0.25 w {M} {y} m {} {y} l S\n", W - M));
