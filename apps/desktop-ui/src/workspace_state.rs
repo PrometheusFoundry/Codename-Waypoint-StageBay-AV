@@ -52,6 +52,10 @@ pub enum Section {
     SystemDesign,
     /// Equipment, modules and patch lists (System Designer).
     Gear,
+    /// Rack planner (AV OFFICE parity, slice D).
+    Racks,
+    /// IP list by network (slice D).
+    IpList,
     VideoLed,
     MediaServer,
     Audio,
@@ -107,8 +111,8 @@ impl Space {
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::Cues, Section::Live],
-            Space::Network => &[Section::Network],
-            Space::Documentation => &[Section::Documentation],
+            Space::Network => &[Section::Network, Section::IpList],
+            Space::Documentation => &[Section::Documentation, Section::Racks],
             Space::Deliver => &[Section::Reports],
         }
     }

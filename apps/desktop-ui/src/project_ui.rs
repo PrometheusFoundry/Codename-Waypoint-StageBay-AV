@@ -72,6 +72,13 @@ pub struct ProjectCtl {
     pub gear: RwSignal<Option<String>>,
     pub gear_error: RwSignal<Option<String>>,
     pub on_set_gear: Callback<Option<String>>,
+    /// Rack planner document (`cablepath_rack::Racks`) and IP plan (`cablepath_ipplan::IpPlan`).
+    pub racks: RwSignal<Option<String>>,
+    pub racks_error: RwSignal<Option<String>>,
+    pub on_set_racks: Callback<Option<String>>,
+    pub ip_plan: RwSignal<Option<String>>,
+    pub ip_plan_error: RwSignal<Option<String>>,
+    pub on_set_ip_plan: Callback<Option<String>>,
     pub on_set_led_project: Callback<Option<String>>,
     /// Result of the last LED CSV export and the export itself (`"cables"`, `"parts"` or `"labels"`).
     /// Imports a ledwalltool `.ledwall` file: (path, replace existing LED data). Notes list what was not carried over.
@@ -197,6 +204,12 @@ impl ProjectCtl {
             gear: RwSignal::new(None),
             gear_error: RwSignal::new(None),
             on_set_gear: Callback::new(|_: Option<String>| {}),
+            racks: RwSignal::new(None),
+            racks_error: RwSignal::new(None),
+            on_set_racks: Callback::new(|_: Option<String>| {}),
+            ip_plan: RwSignal::new(None),
+            ip_plan_error: RwSignal::new(None),
+            on_set_ip_plan: Callback::new(|_: Option<String>| {}),
             on_set_led_project: Callback::new(|_: Option<String>| {}),
             on_import_ledwall: Callback::new(|_: (String, bool)| {}),
             led_import_notes: RwSignal::new(Vec::new()),
