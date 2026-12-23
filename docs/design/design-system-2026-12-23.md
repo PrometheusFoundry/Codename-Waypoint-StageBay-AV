@@ -50,7 +50,7 @@ Each step is one small pull request with before and after pictures from the real
 | 3 | Equipment and patch | Patch list as a real table with an export button instead of a text box; add row under the table | Done |
 | 4 | Video and LED | One start page; the wall, 3D view, composition, canvas and labels are large views; lists and tables on the shared parts | Done |
 | 5 | Audio | Strips with meter, scale beside the fader and colours by group | PR 223, console link |
-| 6 | Media server | StageBay's surfaces, type and colours over the player's own layout. Same functions, same places. Green stays for GO and running | The player thread; needs its tests run again |
+| 6 | Media server | StageBay's surfaces, type and colours over the player's own layout. Same functions, same places. Green stays for GO and running | Done |
 | 7 | Network and Documentation | The IP list is the Network page. Racks (drawn front and rear) and the gear list are the Documentation pages. The two pages of things to come are gone | Done |
 | 8 | Delivery, Library, Production, Validation, Settings | Small differences: long explanations become help on demand, one table style | Done |
 | 9 | Whole app | English texts, 1180 px width, text-size setting, keyboard focus, Windows check | Steps 1 to 8 |
