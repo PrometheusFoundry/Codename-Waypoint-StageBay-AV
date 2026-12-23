@@ -428,3 +428,31 @@ fn rig_columns_text_round_trips_and_rejects_bad_numbers() {
     it.columns = RigItem::parse_columns("1, 16", 16).unwrap();
     assert_eq!(it.columns_text(), "1, 16");
 }
+
+#[test]
+fn comp_svg_draws_every_wall_and_grows_to_hold_a_wall_placed_outside() {
+    let mut p = comp_project();
+    p.walls[0].name = "Main <A>".into();
+    let rep = analyze(&p);
+    let svg = comp::comp_svg(&p, &rep);
+    assert!(svg.contains("viewBox=\"0 0 3840 2160\""), "{svg}");
+    assert!(svg.contains("Main &lt;A&gt; 3072\u{d7}1536"), "{svg}");
+    assert!(
+        svg.contains("x=\"3072\" y=\"1152\" width=\"768\" height=\"768\""),
+        "{svg}"
+    );
+    // A hand-placed wall past the comp edge widens the view; a hidden wall is not drawn.
+    p.walls[2].comp = Some(CompPlacement {
+        x: 5000,
+        y: 0,
+        hidden: false,
+    });
+    p.walls[1].comp = Some(CompPlacement {
+        x: 0,
+        y: 0,
+        hidden: true,
+    });
+    let svg = comp::comp_svg(&p, &analyze(&p));
+    assert!(svg.contains("viewBox=\"0 0 5768 2160\""), "{svg}");
+    assert!(!svg.contains("Header"), "{svg}");
+}

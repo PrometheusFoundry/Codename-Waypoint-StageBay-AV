@@ -2281,6 +2281,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Ajouter une pi\u{e8}ce de gr\u{e9}ement",
         "Add a rigging item",
     ),
+    ("Composition", "Composition"),
+    ("Auto", "Auto"),
+    ("Taille de la composition (px)", "Composition size (px)"),
+    ("Largeur", "Width"),
+    ("Hauteur", "Height"),
+    (
+        "Des murs d\u{e9}passent la composition :",
+        "Walls extend past the composition:",
+    ),
+    ("Masqu\u{e9}", "Hidden"),
+    ("Tranche", "Slice"),
+    ("Bureau", "Desktop"),
     ("Angles par charni\u{e8}re", "Angle per hinge"),
     (
         "Angle apr\u{e8}s chaque colonne et apr\u{e8}s chaque rang\u{e9}e, en degr\u{e9}s (positif : concave, vers le public).",

@@ -7,12 +7,13 @@ use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::catalog;
+use cablepath_ledwall::comp;
 use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
-use cablepath_ledwall::{Cell, LedProject, PatternPreset, Processor, RigItem, Wall};
+use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +23,7 @@ enum Tab {
     Power,
     Cables,
     Labels,
+    Comp,
     Parts,
 }
 
@@ -726,6 +728,65 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     .collect_view();
                 view! { <table class="table" data-testid="led-cables"><thead><tr><th>{tr("Mur")}</th><th>{tr("Circuit")}</th><th>{tr("Type")}</th><th>{tr("De")}</th><th>{tr("\u{c0}")}</th><th>{tr("Longueur")}</th><th>{tr("Note")}</th></tr></thead><tbody>{rows}</tbody></table> }.into_any()
             }
+            Tab::Comp => {
+                let svg = comp::comp_svg(&p, &rep);
+                let rects = comp::rects(&p, &rep);
+                let (cw, ch) = (p.comp.width, p.comp.height);
+                let (fw, fh) = comp::fit(&rects);
+                let over = fw > i64::from(cw) || fh > i64::from(ch);
+                let rows = p
+                    .walls
+                    .iter()
+                    .enumerate()
+                    .map(|(i, w)| {
+                        let r = rects.iter().find(|r| r.wall == i).cloned();
+                        let (x, y) = r.as_ref().map_or((0, 0), |r| (r.x, r.y));
+                        let (hidden, placed) = (w.comp.is_some_and(|c| c.hidden), w.comp.is_some());
+                        let name = w.name.clone();
+                        let set = move |f: Box<dyn Fn(&mut CompPlacement)>| {
+                            edit(ctl, parsed, |p| {
+                                let auto = analyze(p);
+                                let pos = comp::rects(p, &auto).iter().find(|r| r.wall == i).map_or((0, 0), |r| (r.x, r.y));
+                                if let Some(w) = p.walls.get_mut(i) {
+                                    let mut c = w.comp.unwrap_or(CompPlacement { x: pos.0, y: pos.1, hidden: false });
+                                    f(&mut c);
+                                    w.comp = Some(c);
+                                }
+                            });
+                        };
+                        view! { <tr data-testid=format!("led-comp-row-{i}")>
+                            <td>{name}</td>
+                            <td><input class="field" inputmode="numeric" data-testid=format!("led-comp-{i}-x") prop:value=x.to_string() disabled=hidden
+                                on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<i64>() { set(Box::new(move |c| c.x = n)); } } /></td>
+                            <td><input class="field" inputmode="numeric" data-testid=format!("led-comp-{i}-y") prop:value=y.to_string() disabled=hidden
+                                on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<i64>() { set(Box::new(move |c| c.y = n)); } } /></td>
+                            <td><input type="checkbox" data-testid=format!("led-comp-{i}-hidden") prop:checked=hidden
+                                on:change=move |e| { let on = event_target_checked(&e); set(Box::new(move |c| c.hidden = on)); } /></td>
+                            <td><button type="button" class="btn" data-testid=format!("led-comp-{i}-auto") disabled=!placed
+                                on:click=move |_| edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(i) { w.comp = None; })>{tr("Auto")}</button></td>
+                        </tr> }
+                    })
+                    .collect_view();
+                let slice_rows = comp::slices(&p, &rep)
+                    .into_iter()
+                    .map(|s| view! { <tr><td>{p.walls.get(s.wall).map(|w| w.name.clone()).unwrap_or_default()}</td><td class="mono">{s.tag.clone()}</td><td class="mono">{format!("{},{}", s.comp_x, s.comp_y)}</td><td class="mono">{format!("{}\u{d7}{}", s.w, s.h)}</td><td class="mono">{s.output.map(|o| o.to_string()).unwrap_or_else(|| "\u{2014}".into())}</td><td class="mono">{match (s.desktop_x, s.desktop_y) { (Some(x), Some(y)) => format!("{x},{y}"), _ => "\u{2014}".into() }}</td></tr> })
+                    .collect_view();
+                view! {
+                    <div class="led-comp-wrap" data-testid="led-comp">
+                        <div class="led-canvas-view" data-testid="led-comp-svg" inner_html=svg></div>
+                        <div>
+                            <div class="concept-row"><span class="grow">{tr("Taille de la composition (px)")}</span>
+                                <input class="field" inputmode="numeric" data-testid="led-comp-w" aria-label=tr("Largeur") prop:value=cw.to_string()
+                                    on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| p.comp.width = n.clamp(1, 65_536)); } } />
+                                <input class="field" inputmode="numeric" data-testid="led-comp-h" aria-label=tr("Hauteur") prop:value=ch.to_string()
+                                    on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| p.comp.height = n.clamp(1, 65_536)); } } /></div>
+                            {over.then(|| view! { <p role="alert" class="blockers" data-testid="led-comp-over">{format!("{} {fw}\u{d7}{fh} px.", tr("Des murs d\u{e9}passent la composition :"))}</p> })}
+                            <table class="table"><thead><tr><th>{tr("Mur")}</th><th>"X"</th><th>"Y"</th><th>{tr("Masqu\u{e9}")}</th><th></th></tr></thead><tbody>{rows}</tbody></table>
+                            <table class="table" data-testid="led-comp-slices"><thead><tr><th>{tr("Mur")}</th><th>{tr("Tranche")}</th><th>{tr("Position")}</th><th>{tr("Taille")}</th><th>{tr("Sortie")}</th><th>{tr("Bureau")}</th></tr></thead><tbody>{slice_rows}</tbody></table>
+                        </div>
+                    </div>
+                }.into_any()
+            }
             Tab::Labels => {
                 let f = labels::Filter::default();
                 let recs = labels::records(&p, &rep, &f, lang);
@@ -795,6 +856,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         (Tab::Power, tr("Alimentation")),
         (Tab::Cables, tr("C\u{e2}bles")),
         (Tab::Labels, tr("\u{c9}tiquettes")),
+        (Tab::Comp, tr("Composition")),
         (Tab::Parts, tr("Nomenclature")),
     ]
     .into_iter()
