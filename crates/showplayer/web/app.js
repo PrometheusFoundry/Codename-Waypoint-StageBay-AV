@@ -1,4 +1,4 @@
-// Flashback Player UI controller: cue list, selection, playhead, files, settings, OSC, hotkeys.
+// StageBay Media Server UI controller: cue list, selection, playhead, files, settings, OSC, hotkeys.
 (function () {
   const M = Model;
   const IS_MAC = /Mac/i.test(navigator.platform);
@@ -19,7 +19,7 @@
 
   function newShow() {
     return {
-      app: 'Flashback Player', version: 1, name: 'Untitled Show',
+      app: 'StageBay Media Server', version: 1, name: 'Untitled Show',
       settings: {
         outputs: [{ id: 'main', name: 'Main Output', mode: 'window', displayId: '' }],
         defaultDevice: '', panicTime: 1, goLockout: 0.3, warnAt: 10,
@@ -310,21 +310,21 @@
       this.startupShown = true;
       const last = (this.prefs.recent || [])[0];
       const exists = last ? (await sp.filesExist([last]))[0] : false;
-      const name = last ? last.split(/[\\/]/).pop().replace(/\.showplayer$/i, '') : '';
+      const name = last ? last.split(/[\\/]/).pop().replace(/\.(showplayer|stagebay-media)$/i, '') : '';
       const big = (icon, title, sub, fn, disabled, cls = '') => h('button', { class: 'start-btn ' + cls, disabled, onclick: () => { this.closeModal(); fn(); } },
         h('span', { class: 'start-ico' }, icon), h('span', { class: 'start-txt' }, h('b', {}, title), h('small', {}, sub)));
       // The last session didn't end cleanly (crash, power cut, killed): offer its recovery copy first.
       const rec = await sp.recoveryGet();
       if (this.adopted) return; // the show was adopted while we were reading
       const body = h('div', { class: 'mbody start' },
-        rec && rec.data ? big(Icon('lifebuoy', 22), 'Recover unsaved show', `"${rec.meta.name || 'Untitled'}" — changes from ${new Date(rec.meta.at).toLocaleString()} that were never saved (Flashback Player didn't close normally)`,
+        rec && rec.data ? big(Icon('lifebuoy', 22), 'Recover unsaved show', `"${rec.meta.name || 'Untitled'}" — changes from ${new Date(rec.meta.at).toLocaleString()} that were never saved (StageBay Media Server didn't close normally)`,
           () => this.recover(rec), false, 'recover') : null,
         big(Icon('history', 22), 'Load last saved session', exists ? `${name} — ${last}` : (last ? `Not found: ${last}` : 'No saved session yet'), () => this.open(last), !exists),
-        big(Icon('folder', 22), 'Load a session…', 'Choose a .showplayer file', () => this.open()),
+        big(Icon('folder', 22), 'Load a session…', 'Choose a StageBay Media show', () => this.open()),
         big(Icon('filePlus', 22), 'New session', 'Start with an empty show', () => { if (rec) this.clearRecovery(); }));
-      this.openModal('Welcome to Flashback Player', body);
+      this.openModal('Welcome to StageBay Media Server', body);
     }
-    updateTitle() { const t = `Flashback Player — ${this.file ? this.file.split(/[\\/]/).pop() : this.show.name}${this.dirty ? ' •' : ''}`; sp.setTitle(t); if (window.TitleBar) TitleBar.setTitle(t); }
+    updateTitle() { const t = `StageBay Media Server — ${this.file ? this.file.split(/[\\/]/).pop() : this.show.name}${this.dirty ? ' •' : ''}`; sp.setTitle(t); if (window.TitleBar) TitleBar.setTitle(t); }
     // ---------- undo / redo ----------
     // Two kinds of steps share one stack, in the order they happened:
     //   struct — adding / deleting / moving cues, cart squares: a copy of cues + carts
@@ -672,7 +672,7 @@
       // Child documents are same-origin about:blank pages; copy our stylesheet rules into them.
       const css = [...document.styleSheets].map(s => { try { return [...s.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
       win.document.open();
-      win.document.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${location.href}"><title>Flashback Player – Cart</title><style>${css}</style></head><body class="popout"><div id="popRoot"></div></body></html>`);
+      win.document.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${location.href}"><title>StageBay Media Server – Cart</title><style>${css}</style></head><body class="popout"><div id="popRoot"></div></body></html>`);
       win.document.close();
       win.addEventListener('keydown', (e) => this.onKeyDown(e, pv));
       pv = new CartView(this, win.document.getElementById('popRoot'), { popout: true });
@@ -919,7 +919,7 @@
       const r = await sp.packageShow({ data: this.serialize(), name: this.show.name || 'Show' });
       if (!r) return;
       const mb = (r.bytes / 1048576).toFixed(r.bytes > 1e9 ? 0 : 1);
-      this.toast(`Packaged ${r.count} file(s), ${mb} MB → ${r.file}${r.missing.length ? ` (${r.missing.length} missing, not copied)` : ''}. Open that .showplayer on any computer.`, 'ok');
+      this.toast(`Packaged ${r.count} file(s), ${mb} MB → ${r.file}${r.missing.length ? ` (${r.missing.length} missing, not copied)` : ''}. Open that .stagebay-media show in StageBay on any computer.`, 'ok');
     }
     packageProgress(p) {
       let t = this.pkgToast;
@@ -1711,7 +1711,7 @@
     }
 
     // ---------- files ----------
-    serialize() { return JSON.parse(JSON.stringify({ ...this.show, app: 'Flashback Player', version: 1 })); }
+    serialize() { return JSON.parse(JSON.stringify({ ...this.show, app: 'StageBay Media Server', version: 1 })); }
     async confirmDiscard() {
       if (!this.dirty) return true;
       const r = await sp.confirm({ message: 'Save changes to this show?', detail: 'Your changes will be lost if you don\'t save them.', buttons: ['Save', 'Don\'t Save', 'Cancel'] });
@@ -2004,7 +2004,7 @@
           ['Ctrl+C / X / V', 'Copy / cut / paste cues'], ['Ctrl+D', 'Duplicate'], ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
           ['Ctrl+S / Ctrl+O', 'Save / open show'], ['Ctrl+I', 'Add media files'], ['Ctrl+,', 'Settings']]),
         h('h3', {}, `OSC commands (UDP port ${this.oscStatus.port || 53100})`),
-        h('p', {}, 'All addresses may optionally be prefixed with /showplayer (or /flashback). Feedback is still sent on /showplayer/… so existing Companion setups keep working. Cue numbers can be sent in the address or as the first argument.'),
+        h('p', {}, 'All addresses may optionally be prefixed with /showplayer (legacy /flashback). Feedback is still sent on /showplayer/… so existing Companion setups keep working. Cue numbers can be sent in the address or as the first argument.'),
         rows([['/go', 'GO'], ['/go <number>', 'Jump playhead to cue and GO'], ['/stop', 'Stop all'], ['/panic', 'Panic fade (twice = hard stop)'],
           ['/hardstop', 'Stop everything immediately'], ['/pause  /resume  /togglepause', 'Pause / resume everything'],
           ['/next  /prev', 'Move playhead down / up'], ['/select <number>', 'Put playhead on cue'],

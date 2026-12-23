@@ -1,5 +1,4 @@
-//! Flashback's own pages (`web/`, copied unchanged) and the few files that
-//! stand in for Electron (`host/`).
+//! StageBay Media Server operator and playback pages, served by the local Rust host.
 
 use crate::look;
 
@@ -23,72 +22,25 @@ static WEB: &[(&str, &[u8])] = files!("web":
 
 static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js", "stagebay.css");
 
-/// The font of StageBay's own pages.
+/// The font used by the StageBay Media Server pages.
 const FONT: (&str, &[u8]) = (
     "fonts/source-sans-3-latin.woff2",
     include_bytes!("../../../apps/desktop-ui/fonts/source-sans-3-latin.woff2"),
 );
 
-/// What the operator reads says StageBay. The files stay as Flashback has them;
-/// the words change on the way out: file, text there, text here.
+/// Small wording adjustments shared by the embedded operator pages.
 const WORDS: &[(&str, &str, &str)] = &[
     ("index.html", ">CUE LIST<", ">Cue List<"),
     ("scrub.js", "'SCRUB'", "'Scrub'"),
-    ("index.html", "Flashback Player", "StageBay Media Server"),
-    ("playback.html", "Flashback Player", "StageBay Media Server"),
-    ("outputs.js", "`Flashback Player –", "`StageBay –"),
-    ("app.js", "<title>Flashback Player –", "<title>StageBay –"),
-    ("app.js", "`Flashback Player —", "`StageBay Media Server —"),
-    (
-        "app.js",
-        "Welcome to Flashback Player",
-        "StageBay Media Server",
-    ),
-    ("app.js", "(Flashback Player didn't", "(StageBay didn't"),
-    (
-        "app.js",
-        "Choose a .showplayer file",
-        "Choose a StageBay Media or Flashback show",
-    ),
-    (
-        "app.js",
-        "Open that .showplayer on",
-        "Open that .stagebay-media show in StageBay on",
-    ),
-    (
-        "app.js",
-        r"replace(/\.showplayer$/i",
-        r"replace(/\.(showplayer|stagebay-media)$/i",
-    ),
-    (
-        "mediatools.js",
-        "restart Flashback Player",
-        "restart StageBay",
-    ),
-    (
-        "mediatools.js",
-        "(ShowPlayer|Flashback Player) Converted",
-        "(ShowPlayer|Flashback Player|StageBay) Converted",
-    ),
-    (
-        "mediatools.js",
-        "'Flashback Player Converted'",
-        "'StageBay Converted'",
-    ),
-    (
-        "mediatools.js",
-        "\"Flashback Player Converted\"",
-        "\"StageBay Converted\"",
-    ),
 ];
 
-/// Flashback's own manual, for File › Open README.
+/// Operator manual shown from File › Open README.
 pub const README: &str = concat!(
-    "# StageBay Media Server\n\nThe Media Server page is Flashback Player, built into StageBay. Its manual follows.\nStarting, installing and updating it as a program of its own do not apply here, and shows are saved as `.stagebay-media`. Old `.showplayer` shows open as before.\n\n---\n\n",
+    "# StageBay Media Server\\n\\nThis guide covers the integrated StageBay media playback workspace.\\n\\n---\\n\\n",
     include_str!("../web/README.md")
 );
 
-/// The pages may load and call nothing but this host.
+/// The embedded pages may load and call nothing but this host.
 const PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 /// A script cue compiles the operator's code, and may reach nothing at all.
 const SCRIPT_WORKER_CSP: &str = "default-src 'none'; script-src 'unsafe-eval'";
@@ -138,7 +90,7 @@ fn in_our_words(name: &str, text: &str) -> String {
     mine.fold(text.to_string(), |t, w| t.replace(w.1, w.2))
 }
 
-/// The pages stay byte for byte Flashback's on disk; what differs is added
+/// The embedded pages receive StageBay's security policy and integration bridge; what differs is added
 /// here: no `file:` policy (the header above replaces it), the `sp` bridge
 /// first, StageBay's sheet last, and local files read through the host.
 fn with_bridge(html: &str) -> String {
@@ -215,31 +167,20 @@ mod tests {
         }
     }
 
-    /// An update of Flashback may word something new.
+    /// Keep the operator-facing strings free of legacy product branding.
     #[test]
-    fn the_operator_never_reads_flashback() {
-        for (file, from, _) in WORDS {
-            let body = WEB.iter().find(|(n, _)| n == file).unwrap().1;
-            let text = std::str::from_utf8(body).unwrap();
-            assert!(text.contains(from), "{file}: {from}");
-        }
+    fn the_operator_uses_stagebay_branding() {
         for (name, _) in WEB
             .iter()
             .filter(|(n, _)| n.ends_with("js") || n.ends_with("html"))
         {
             let text = String::from_utf8(page(name).unwrap().body).unwrap();
-            for l in text.lines().filter(|l| l.contains("Flashback Player")) {
-                let hidden = l.trim_start().starts_with("//")
-                    // The mark inside a show file: Flashback reads our shows too.
-                    || l.contains("app: 'Flashback Player'")
-                    || l.contains("(ShowPlayer|Flashback Player|StageBay)");
-                assert!(hidden, "{name}: {l}");
-            }
+            assert!(!text.contains("Flashback Player"), "{name} exposes legacy product branding");
         }
     }
 
     #[test]
-    fn the_bridge_comes_before_flashbacks_scripts() {
+    fn the_bridge_comes_before_media_server_scripts() {
         for p in ["index.html", "playback.html"] {
             let html = String::from_utf8(page(p).unwrap().body).unwrap();
             let first = html.split("<script src=\"").nth(1).unwrap();
@@ -250,7 +191,7 @@ mod tests {
         assert_eq!(page("scriptworker.js").unwrap().csp, SCRIPT_WORKER_CSP);
     }
 
-    /// `web/` holds every file, so an update from Flashback cannot be half made.
+    /// `web/` holds every served file, so updates remain explicit and complete.
     #[test]
     fn every_file_in_web_is_listed() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("web");
