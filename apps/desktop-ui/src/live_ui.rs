@@ -232,7 +232,7 @@ pub fn Desk(
 /// Space is GO on the live view, except while typing or while the keyboard
 /// focus is on a control, which Space then presses as usual.
 #[cfg(target_arch = "wasm32")]
-fn space_is_go(ctl: ProjectCtl) {
+pub(crate) fn space_is_go(ctl: ProjectCtl) {
     use leptos::wasm_bindgen::JsCast;
     // The tab that opened this page may still hold the focus.
     let drop_focus = || {
