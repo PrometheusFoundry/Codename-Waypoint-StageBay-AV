@@ -1044,7 +1044,7 @@ pub fn AppView(
             }
         }
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
-        Section::Lighting => view! { <crate::lighting_ui::LightingSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
+        Section::Lighting => view! { <crate::lighting_ui::LightingSection ctl=project_ctl.filter(|_| led_open.get()) units=units_signal /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),

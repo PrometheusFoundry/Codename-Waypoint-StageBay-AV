@@ -670,7 +670,12 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
             ],
         ),
         Section::Lighting => {
-            v = press_btns(&["lt-tab-universes", "lt-tab-plot", "lt-mvr-pick", "lt-apply"])
+            v = press_btns(&[
+                "lt-tab-universes",
+                "lt-tab-plot",
+                "lt-mvr-pick",
+                "lt-unplace",
+            ])
         }
         Section::Live => {
             fields(&mut v, vec![type_in(tr("Nouvelle cue"), "live-name")]);

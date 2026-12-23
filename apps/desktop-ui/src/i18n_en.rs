@@ -2611,10 +2611,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("d\u{e9}plac\u{e9}", "moved"),
     ("refus\u{e9}", "refused"),
     ("Sc\u{e8}ne MVR en attente", "MVR scene waiting"),
-    (
-        " \u{b7} rien n\u{2019}est \u{e9}crit dans le patch avant \u{ab} Appliquer \u{bb}.",
-        " \u{b7} nothing is written to the patch before \u{201c}Apply\u{201d}.",
-    ),
     ("Verdict", "Outcome"),
     (
         " objet(s) qui ne sont pas des projecteurs (non import\u{e9}s)",
@@ -2852,28 +2848,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("U", "U"),
     ("Serveurs", "Servers"),
     ("Plan de feu", "Lighting plot"),
-    ("Position X (mm)", "Position X (mm)"),
-    ("Position Y (mm)", "Position Y (mm)"),
-    (
-        "Position illisible : X et Y en millim\u{e8}tres entiers, ou les deux vides.",
-        "Position unreadable: X and Y in whole millimetres, or both empty.",
-    ),
     (
         "position hors limites (1 km au plus)",
         "position out of range (1 km at most)",
     ),
     ("projecteur inconnu", "unknown fixture"),
     ("choisissez un groupe", "choose a group"),
-    (
-        "Choisissez d\u{2019}abord un projecteur dans la liste.",
-        "Choose a fixture in the list first.",
-    ),
-    (
-        "D\u{e9}calage illisible (millim\u{e8}tres entiers).",
-        "Shift unreadable (whole millimetres).",
-    ),
-    ("D\u{e9}calage X (mm)", "Shift X (mm)"),
-    ("D\u{e9}calage Y (mm)", "Shift Y (mm)"),
     ("D\u{e9}caler le groupe", "Shift the group"),
     ("Retirer du plan", "Remove from plan"),
     (
@@ -3049,4 +3029,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Nouveau groupe suspendu", "New hung group"),
     ("Nouveau palan", "New hoist"),
     ("Nouvelle charge", "New load"),
+    ("D\u{e9}caler", "Move"),
+    (
+        "Rien n\u{2019}est \u{e9}crit dans le patch avant \u{ab} Appliquer \u{bb}.",
+        "Nothing is written to the patch before \u{201c}Apply\u{201d}.",
+    ),
+    (
+        "Il faut X et Y pour placer le projecteur.",
+        "Both X and Y are needed to place the fixture.",
+    ),
+    ("Place sur le plan de feu", "Place on the plot"),
+    (
+        "X va vers la droite, Y vers le haut, depuis l\u{2019}origine du plan. Videz les deux pour retirer le projecteur du plan.",
+        "X goes to the right and Y goes up, from the origin of the plot. Clear both to take the fixture off the plot.",
+    ),
 ];
