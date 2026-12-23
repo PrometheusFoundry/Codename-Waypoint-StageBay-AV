@@ -20,34 +20,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Attribuer le type de c\u{e2}ble", "Assign the cable type"),
     ("Attribuer le d\u{e9}partement", "Assign the department"),
-    (
-        "Base",
-        "Basics",
-    ),
-    (
-        "Niveaux et fondus",
-        "Levels and fades",
-    ),
-    (
-        "Lecteur",
-        "Player",
-    ),
-    (
-        "Ajouter une cue",
-        "Add a cue",
-    ),
-    (
-        "Pr\u{e9}-attente",
-        "Pre-wait",
-    ),
-    (
-        "Post-attente",
-        "Post-wait",
-    ),
-    (
-        "d\u{e9}sarm\u{e9}e",
-        "disarmed",
-    ),
+    ("Base", "Basics"),
+    ("Niveaux et fondus", "Levels and fades"),
+    ("Lecteur", "Player"),
+    ("Ajouter une cue", "Add a cue"),
+    ("Pr\u{e9}-attente", "Pre-wait"),
+    ("Post-attente", "Post-wait"),
+    ("d\u{e9}sarm\u{e9}e", "disarmed"),
     (
         "Aucune cue : ajoutez-en une avec la barre ci-dessus.",
         "No cues: add one with the bar above.",
@@ -56,22 +35,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "S\u{e9}lectionnez une cue pour la r\u{e9}gler.",
         "Select a cue to edit it.",
     ),
-    (
-        "Q",
-        "Q",
-    ),
-    (
-        "Num\u{e9}ro",
-        "Number",
-    ),
-    (
-        "Cible :",
-        "Target:",
-    ),
-    (
-        "Fondu",
-        "Fade",
-    ),
+    ("Q", "Q"),
+    ("Num\u{e9}ro", "Number"),
+    ("Cible :", "Target:"),
+    ("Fondu", "Fade"),
     (
         "Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.",
         "No traced cable to take back.",
