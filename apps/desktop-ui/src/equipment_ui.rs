@@ -140,7 +140,7 @@ pub fn EquipmentView(
             <div class="split">
             <section class="split-main" aria-label=tr("Biblioth\u{e8}que d'\u{e9}quipements")>
                 {move || (!open.get()).then(|| view! { <p class="muted" data-testid="equip-closed">{tr("Ouvrez un projet enregistr\u{e9} pour g\u{e9}rer ses \u{e9}quipements.")}</p> })}
-                {move || (open.get() && library.with(Vec::is_empty)).then(|| view! { <p class="muted small" data-testid="equip-empty">{tr("Aucun \u{e9}quipement pour l'instant. Importez un fichier .gdtf.")}</p> })}
+                {move || (open.get() && library.with(Vec::is_empty)).then(|| view! { <p class="muted gear-note" data-testid="equip-empty">{tr("Aucun \u{e9}quipement pour l'instant. Importez un fichier .gdtf.")}</p> })}
                 <table class="table" data-testid="equip-table">
                     <thead><tr><th>{tr("Fabricant")}</th><th>{tr("Mod\u{e8}le")}</th><th>{tr("Poids")}</th><th>{tr("Modes")}</th><th>{tr("R\u{e9}v.")}</th></tr></thead>
                     <tbody>{rows}</tbody>
@@ -149,7 +149,7 @@ pub fn EquipmentView(
             <aside class="split-side">
                 <section class="card" aria-label=tr("Importer un fichier GDTF")>
                     <h3>{tr("Importer un fichier GDTF")}</h3>
-                    <p class="muted small">{tr("Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}.")}</p>
+                    <crate::components::Help text=tr("Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}.") />
                     {move || error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="equip-error">{e}</p> })}
                     {move || done.get().map(|d| view! {
                         <p class="chip ok" role="status" data-testid="equip-done">

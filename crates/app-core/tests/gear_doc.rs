@@ -37,3 +37,31 @@ fn gear_is_validated_stored_and_reloaded() {
     let mut ws = ws;
     assert_eq!(ws.set_gear(None).unwrap().gear, None);
 }
+
+#[test]
+fn the_patch_list_is_exported_and_an_empty_one_is_refused() {
+    use cablepath_gear::{Dir, End, Gear, numbered_ports};
+    let mut ws = ProjectWorkspace::create(&project_path()).unwrap();
+    assert!(ws.export_gear_patch("2026-12-23T10:00:00Z").is_err());
+    let mut g = Gear::default();
+    for (id, dir, p) in [("SB", Dir::Out, "OUT"), ("CON", Dir::In, "IN")] {
+        g.add_item(id, id).unwrap();
+        g.add_module(id, "M", numbered_ports(p, 2, "SDI", dir, "BNC").unwrap())
+            .unwrap();
+    }
+    let end = |item: &str, port: &str| End {
+        item: item.into(),
+        port: port.into(),
+    };
+    g.add_patch(end("SB", "OUT1"), end("CON", "IN2"), "C-007")
+        .unwrap();
+    ws.set_gear(Some(&serde_json::to_string(&g).unwrap()))
+        .unwrap();
+    let out = ws.export_gear_patch("2026-12-23T10:00:00Z").unwrap();
+    assert_eq!(out.route_count, 1);
+    let csv = std::fs::read_to_string(&out.path).unwrap();
+    assert_eq!(csv, cablepath_gear::patch_list_csv(&g.patch_list()));
+    // A second export never replaces the first file.
+    let again = ws.export_gear_patch("2026-12-23T10:00:00Z").unwrap();
+    assert_ne!(again.path, out.path);
+}
