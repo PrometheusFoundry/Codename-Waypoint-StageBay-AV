@@ -33,6 +33,13 @@
     pages.ui.postMessage(info, '*', [port1]);
     pages.pb.postMessage(info, '*', [port2]);
   });
+  // The Cues page starts and stops media cues here. False when the player has not been started yet
+  // (its page is first shown on the Media Server page), so the Cues page can say so instead of staying silent.
+  window.stagebayMedia = (msg) => {
+    if (!engine || !engine.contentWindow || !pages.pb) return false;
+    engine.contentWindow.postMessage({ stagebayMedia: msg }, '*');
+    return true;
+  };
   // A show opened from the file manager (player.rs): its page comes to the front, which also starts the player.
   window.stagebayShowPlayer = () => {
     const tab = document.querySelector('[data-testid=tab-mediaserver]');

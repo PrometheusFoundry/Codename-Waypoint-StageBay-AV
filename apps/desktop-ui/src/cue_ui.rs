@@ -91,6 +91,11 @@ pub fn parse_countdown(text: &str) -> Option<cablepath_showctl::cues::CountdownT
     }
 }
 
+/// The message the media player takes to start this cue (see `cue-link.js`).
+pub fn media_message(cue_id: u32, m: &cablepath_showctl::media::MediaCue) -> serde_json::Value {
+    serde_json::json!({ "op": "run", "id": cue_id, "cue": m.player_cue("") })
+}
+
 /// What the cue acts on, in one line for the list.
 pub fn target_text(c: &CueDto) -> String {
     use cablepath_app_dto::showcontrol as sc;
@@ -564,6 +569,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 </section>
                 <aside class="split-side">
                     <crate::servers_ui::ServersPanel ctl=ctl />
+                    <crate::media_cue_ui::MediaSettings ctl=ctl />
                     <section>
                         <h3>{tr("Niveaux")}</h3>
                         <div data-testid="light-dashboard">{dashboard}</div>

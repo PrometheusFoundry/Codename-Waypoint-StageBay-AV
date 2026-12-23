@@ -21,7 +21,7 @@ static WEB: &[(&str, &[u8])] = files!("web":
     "fonts/jetbrains-mono-latin-ext-wght-normal.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
 );
 
-static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js", "stagebay.css");
+static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js", "stagebay.css", "cue-link.js");
 
 /// The font of StageBay's own pages.
 const FONT: (&str, &[u8]) = (
@@ -112,6 +112,9 @@ fn with_bridge(html: &str) -> String {
         if line.contains("<title>") {
             out.push_str("  <script src=\"/bridge.js\"></script>\n");
         }
+        if line.contains("src=\"playback.js\"") {
+            out.push_str("  <script src=\"/cue-link.js\"></script>\n");
+        }
         if line.contains("src=\"model.js\"") {
             out.push_str("  <script src=\"/model-patch.js\"></script>\n");
         }
@@ -200,6 +203,15 @@ mod tests {
         }
         assert!(page("/../Cargo.toml").is_none());
         assert_eq!(page("scriptworker.js").unwrap().csp, SCRIPT_WORKER_CSP);
+    }
+
+    #[test]
+    fn only_the_playback_page_carries_the_cue_link() {
+        let pb = String::from_utf8(page("playback.html").unwrap().body).unwrap();
+        let ui = String::from_utf8(page("index.html").unwrap().body).unwrap();
+        assert!(pb.find("playback.js").unwrap() < pb.find("cue-link.js").unwrap());
+        assert!(!ui.contains("cue-link.js"));
+        assert!(page("cue-link.js").is_some());
     }
 
     /// `web/` holds every file, so an media engine update cannot be half made.

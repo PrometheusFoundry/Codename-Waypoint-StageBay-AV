@@ -1,0 +1,34 @@
+// StageBay's cue list starts media here. The Cues page sends { stagebayMedia: { op, id, cue } } to this page (through
+// media-server-slot.js); the playback engine then plays it like a cue of its own list. The cue is put in the replica
+// under a stable id (`sb-<id>`), so a second start replaces the first and the operator page's own list is untouched.
+(function () {
+  'use strict';
+  const idOf = (id) => `sb-${id}`;
+  const app = () => window.playback;
+
+  function run(id, props) {
+    const pb = app(), M = window.Model;
+    if (!pb || !M) return false;
+    const cid = idOf(id), list = pb.show.cues;
+    const old = list.findIndex((c) => c.id === cid);
+    if (old >= 0) { pb.pbc.exec({ op: 'stop', args: { id: cid } }); list.splice(old, 1); }
+    const cue = M.createCue(props.type, { ...props.props, id: cid, name: props.props.name || `StageBay ${id}` });
+    list.push(cue);
+    return pb.pbc.exec({ op: 'fire', args: { id: cid, opts: { restart: true } } }) !== false;
+  }
+
+  function stop(id) {
+    const pb = app();
+    if (pb) pb.pbc.exec({ op: 'stop', args: { id: idOf(id), fade: 0 } });
+  }
+
+  window.addEventListener('message', (e) => {
+    const m = e.data && e.data.stagebayMedia;
+    if (!m || e.source !== parent) return;
+    try {
+      if (m.op === 'run') run(m.id, m.cue);
+      else if (m.op === 'stop') stop(m.id);
+      else if (m.op === 'stopAll' && app()) app().pbc.exec({ op: 'panic' });
+    } catch (err) { console.error('stagebay cue link:', err); }
+  });
+})();
