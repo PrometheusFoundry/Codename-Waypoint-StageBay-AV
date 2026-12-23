@@ -544,9 +544,43 @@ fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
     assert_eq!(back.len(), 3 * 2048);
     assert!(back.chunks(4).all(|s| s == 0.25f32.to_le_bytes()));
 
+    // The same over the link, which the window's own thread has no part in.
+    let link = call(&h, "vst:link", json!([]));
+    #[allow(clippy::result_large_err)] // the library's type
+    let connect = |path: String, origin: &'static str| {
+        use tungstenite::client::IntoClientRequest;
+        let mut r = path.into_client_request().unwrap();
+        r.headers_mut().insert(
+            "Origin",
+            tungstenite::http::HeaderValue::from_static(origin),
+        );
+        let s = std::net::TcpStream::connect(r.uri().authority().unwrap().as_str()).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        tungstenite::client(r, s).map(|c| c.0)
+    };
+    let (link, page) = (link.as_str().unwrap(), "http://flashback-engine.localhost");
+    let port = call(&h, "vst:open-port", json!(["cue-1"]));
+    assert!(connect(format!("{link}{port}"), "https://example.com").is_err());
+    assert!(connect(format!("{link}999"), page).is_ok_and(|mut c| c.read().is_err()));
+    let door = link.rsplitn(3, '/').last().unwrap();
+    assert!(
+        connect(format!("{door}/0123/{port}"), page).is_err(),
+        "no key"
+    );
+    let mut c = connect(format!("{link}{port}"), page).unwrap();
+    let mut back = Vec::new();
+    for _ in 0..3 {
+        let b: Vec<u8> = (0..512).flat_map(|_| 0.5f32.to_le_bytes()).collect();
+        c.send(tungstenite::Message::binary(b)).unwrap();
+        back.extend(c.read().unwrap().into_data());
+    }
+    assert_eq!(back.len(), 3 * 2048);
+    assert!(back.chunks(4).all(|s| s == 0.25f32.to_le_bytes()));
+
     let r = call(&h, "vst:cmd", json!([{ "cmd": "crash" }]));
     assert_eq!(r["error"], "VST host exited");
     assert_eq!(sound(1).status, 404, "the page falls back to dry sound");
+    assert!(c.read().is_err(), "the link ends with the helper");
     let ev = json!(["vst:event", [{ "ev": "host-exit", "reason": "(exit code 3)" }]]);
     std::thread::sleep(Duration::from_millis(200));
     for role in [Role::Ui, Role::Playback] {

@@ -19,7 +19,7 @@ static WEB: &[(&str, &[u8])] = files!("web":
     "fonts/jetbrains-mono-latin-ext-wght-normal.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
 );
 
-static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js");
+static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js");
 
 /// What the operator reads says StageBay. The files stay as Flashback has them;
 /// the words change on the way out: file, text there, text here.
@@ -82,6 +82,8 @@ pub const README: &str = concat!(
 const PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 /// A script cue compiles the operator's code, and may reach nothing at all.
 const SCRIPT_WORKER_CSP: &str = "default-src 'none'; script-src 'unsafe-eval'";
+/// The sound link (`link.rs`) has a port number of its own at every start.
+const LINK_CSP: &str = "default-src 'none'; connect-src 'self' ws://127.0.0.1:*";
 
 pub struct Page {
     pub mime: &'static str,
@@ -102,10 +104,10 @@ pub fn page(path: &str) -> Option<Page> {
     } else {
         body.to_vec()
     };
-    let csp = if name == "scriptworker.js" {
-        SCRIPT_WORKER_CSP
-    } else {
-        PAGE_CSP
+    let csp = match name {
+        "scriptworker.js" => SCRIPT_WORKER_CSP,
+        "vst-link.js" => LINK_CSP,
+        _ => PAGE_CSP,
     };
     Some(Page {
         mime: mime(name),

@@ -55,12 +55,8 @@ pub struct ProjectCtl {
     /// Signal flow (devices, links, limits) as saved, and the last refusal.
     pub signal_flow: RwSignal<cablepath_app_dto::SignalFlowDto>,
     pub signal_error: RwSignal<Option<String>>,
-    /// Run of show as saved, its last refusal, and the save of the whole list.
-    pub show: RwSignal<cablepath_app_dto::ShowDto>,
-    /// Start time (HH:MM) of the run of show, shared by Conduite and Live Mode.
-    pub show_start: RwSignal<String>,
-    pub show_error: RwSignal<Option<String>>,
-    pub on_set_show: Callback<cablepath_app_dto::ShowDto>,
+    /// The running show, shared by the Cues page and the live view.
+    pub runner: crate::show_run::ShowRunner,
     /// Show control cue list and patch as saved, their problems, the last refusal and the save.
     pub cue_list: RwSignal<cablepath_app_dto::CueListDto>,
     pub cue_problems: RwSignal<Vec<cablepath_app_dto::CueProblemDto>>,
@@ -189,10 +185,7 @@ impl ProjectCtl {
             slack_error: RwSignal::new(None),
             signal_flow: RwSignal::new(Default::default()),
             signal_error: RwSignal::new(None),
-            show: RwSignal::new(Default::default()),
-            show_start: RwSignal::new("09:00".to_string()),
-            show_error: RwSignal::new(None),
-            on_set_show: Callback::new(|_: cablepath_app_dto::ShowDto| {}),
+            runner: crate::show_run::ShowRunner::new(),
             cue_list: RwSignal::new(Default::default()),
             cue_problems: RwSignal::new(Vec::new()),
             cue_error: RwSignal::new(None),

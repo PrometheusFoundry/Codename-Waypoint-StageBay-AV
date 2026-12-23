@@ -1045,6 +1045,70 @@ fn osc_send(
         .map_err(AppError::Network)
 }
 
+/// The console link (Behringer X32/M32 over OSC). Off at every start.
+struct AudioLink(std::sync::Mutex<Option<cablepath_app_core::audiolink::Link>>);
+
+/// Connect to a console on the local network. Only IPv4 literals on a private
+/// range are accepted; a second call replaces the first link.
+#[tauri::command]
+fn audio_connect(
+    host: String,
+    port: Option<u16>,
+    link: State<'_, AudioLink>,
+) -> Result<cablepath_app_dto::AudioLinkDto, AppError> {
+    let new = cablepath_app_core::audiolink::Link::connect(
+        &host,
+        port.unwrap_or(cablepath_app_core::audiolink::X32_PORT),
+    )
+    .map_err(AppError::Network)?;
+    let mut g = link
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Liaison console verrouill\u{e9}e.".into()))?;
+    *g = None; // stop the old link before the new one speaks
+    let snap = new.snapshot();
+    *g = Some(new);
+    Ok(snap)
+}
+
+#[tauri::command]
+fn audio_disconnect(link: State<'_, AudioLink>) -> Result<(), AppError> {
+    let mut g = link
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Liaison console verrouill\u{e9}e.".into()))?;
+    *g = None;
+    Ok(())
+}
+
+/// The strips as last heard from the console; `connected: false` when off.
+#[tauri::command]
+fn audio_snapshot(link: State<'_, AudioLink>) -> Result<cablepath_app_dto::AudioLinkDto, AppError> {
+    let g = link
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Liaison console verrouill\u{e9}e.".into()))?;
+    Ok(g.as_ref().map(|l| l.snapshot()).unwrap_or_default())
+}
+
+#[tauri::command]
+fn audio_set(
+    kind: String,
+    n: usize,
+    what: String,
+    value: f32,
+    link: State<'_, AudioLink>,
+) -> Result<(), AppError> {
+    let g = link
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("Liaison console verrouill\u{e9}e.".into()))?;
+    g.as_ref()
+        .ok_or_else(|| AppError::Network("Console non connect\u{e9}e.".into()))?
+        .set(&kind, n, &what, value)
+        .map_err(AppError::Network)
+}
+
 /// Media server control (ADR-0014). Every server is off at every start; the
 /// screen switches one on, and nothing is sent to one that is off.
 struct ServerNetState(std::sync::Mutex<cablepath_app_core::servernet::ServerNet>);
@@ -1608,6 +1672,7 @@ pub fn run() {
         .manage(source)
         .manage(DmxSender::new(lighting.clone()))
         .manage(OscOut(std::sync::Mutex::new(None)))
+        .manage(AudioLink(std::sync::Mutex::new(None)))
         .manage(ServerNetState(std::sync::Mutex::new(
             cablepath_app_core::servernet::ServerNet::new(),
         )))
@@ -1706,6 +1771,10 @@ pub fn run() {
             ws_set_cue_list,
             dmx_send,
             osc_send,
+            audio_connect,
+            audio_disconnect,
+            audio_snapshot,
+            audio_set,
             server_set_on,
             server_status,
             server_browse,

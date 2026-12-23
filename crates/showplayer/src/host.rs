@@ -1430,6 +1430,14 @@ impl Host {
                     Value::Null
                 }
             },
+            "vst:link" => {
+                let link = self.vst.link();
+                if link.is_none() {
+                    self.log
+                        .write("WARN", "No direct sound link: plug-in sound may have gaps");
+                }
+                json!(link)
+            }
             "vst:close-port" => {
                 self.vst
                     .close_port(a.as_u64().and_then(|n| n.try_into().ok()).unwrap_or(0));

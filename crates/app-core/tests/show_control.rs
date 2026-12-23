@@ -69,6 +69,7 @@ fn cue_list_saves_whole_feeds_live_mode_and_reopens() {
             light(2, "\"Front Wash\"=full", 2000),
         ],
         fixtures: vec![fx()],
+        start_ms: Some(32_400_000),
         ..CueListDto::default()
     };
     let st = ws.set_cue_list(&list).unwrap();
@@ -254,4 +255,23 @@ fn the_stored_list_drives_the_engine_and_the_lights() {
     assert_eq!(lights.tick(1000)[0].data, vec![128, 0]);
     // Auto-follow starts the next cue when the fade ends.
     assert_eq!(engine.tick(1000)[0].cue_id, 2);
+}
+
+#[test]
+fn deleting_the_last_cue_does_not_bring_the_old_run_of_show_back() {
+    let root = tmp("old");
+    let mut ws = ProjectWorkspace::create(&root.join("S.cablepath")).unwrap();
+    ws.set_show(&ShowDto {
+        cues: vec![ShowCueDto {
+            name: "Old".into(),
+            duration_ms: 1000,
+        }],
+    })
+    .unwrap();
+    let mut l = ws.state().unwrap().cue_list;
+    assert_eq!(l.cues[0].name, "Old");
+    l.cues.clear();
+    let st = ws.set_cue_list(&l).unwrap();
+    assert!(st.cue_list.cues.is_empty());
+    let _ = std::fs::remove_dir_all(root);
 }

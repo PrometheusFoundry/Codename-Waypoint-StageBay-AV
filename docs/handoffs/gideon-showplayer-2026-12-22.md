@@ -141,3 +141,25 @@ Owner: GIDEON. Status: VERIFIED in Chromium on Linux; Windows NOT RUN for this s
 - Checks: 32 of 32 functions, `player-browser.js` PASS, 59 crate tests.
 - NOT RUN: Windows, macOS, real MIDI devices, listening to the sound, waveform editing by mouse.
 - Next: the same functions on Windows with the current version, then the plug-in sound while the window moves.
+
+## Slice 8, Windows (b2fa756, 2026-12-23)
+
+Status: VERIFIED for the functions below, WebView2 159, synthetic media, test build of its own.
+
+- Light and Script buttons, versions, templates, 12 groups of cue types, carts, hotkeys, wall clock, native H.264 and HEVC, the full sound chain, pre-show check, package and reopen: all work.
+- MIDI: the PC has no port. Preview at 960x540: about 20% of one core (was 45%), no output frame lost; the PC was busy, so PARTIALLY VERIFIED.
+- Plug-in sound (AGain, 60 s): 1 gap at rest, 3 while the window moves. Every gap follows a slow sound request (18 to 85 ms; half of them take 3 ms).
+- One crash, not reproduced: after about 55 minutes, during a plug-in test at rest, the playback page stopped answering and WebView2 ended (0x80000003 in `msedge.dll`). StageBay itself stayed alive. Cause UNKNOWN.
+- NOT RUN: Explorer drag by hand, physical keyboard, MIDI out, 1080p preview, blackout key, installer, macOS, lamps, listening.
+
+## Slice 9 (2026-12-23): plug-in sound on a link of its own
+
+Owner: GIDEON. Status: PARTIALLY VERIFIED (Linux only).
+
+- `link.rs`: a WebSocket on 127.0.0.1, with a random key and an origin check. `host/vst-link.js`: a worker in the playback page takes the sound from the audio thread, so neither the page's own thread nor the window's is on the way. If the link does not open, the same worker uses the old requests and the log says so.
+- `player.rs`: Chromium's question before a page may reach this computer is off for the player.
+- New dependency: `docs/third-party/tungstenite.md`.
+- Checks: 59 crate tests (stranger, wrong key, closed port, end of the helper), `player-browser.js` PASS over both ways with 0 gaps, `player-functions.js` 32 of 32, clippy on Linux and for the Windows target.
+- NOT RUN: Windows, a real plug-in over the link.
+- Next: on Windows, count the gaps at rest and while the window moves, check that no question appears, and run for more than an hour to look for the crash.
+- Skills: verify. SpannerCG is not available here; the source was read directly.
