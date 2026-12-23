@@ -5,7 +5,6 @@
 
 use crate::format::{UnitMode, format_length};
 use crate::i18n::tr;
-use crate::icons;
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{PullListDto, PullOutsideDto};
 use leptos::prelude::*;
@@ -120,8 +119,13 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
     };
     view! {
         <section class="card" aria-label=tr("Liste de sortie") data-testid="pull-list">
-            <h3>{icons::download()}{tr("Liste de sortie")}</h3>
-            <p class="muted small">{tr("Les c\u{e2}bles \u{e0} sortir de l'entrep\u{f4}t pour ce takeoff, par produit de l'inventaire. Chaque morceau d'un c\u{e2}ble joint compte. \u{ab} Poss\u{e9}d\u{e9} \u{bb} vient de l'export d'inventaire ; rien n'est r\u{e9}serv\u{e9}.")}</p>
+            <div class="card-head">
+                <h3>{tr("Liste de sortie")}</h3>
+                <button type="button" class="btn" data-testid="pull-export-csv"
+                    disabled=move || ctl.busy.get() || empty()
+                    on:click=move |_| ctl.on_export_pull.run(())>{tr("Exporter la liste (CSV)")}</button>
+            </div>
+            <crate::components::Help text=tr("Les c\u{e2}bles \u{e0} sortir de l'entrep\u{f4}t pour ce takeoff, par produit de l'inventaire. Chaque morceau d'un c\u{e2}ble joint compte. \u{ab} Poss\u{e9}d\u{e9} \u{bb} vient de l'export d'inventaire ; rien n'est r\u{e9}serv\u{e9}.") />
             <div class="plan-bar" data-testid="pull-summary">
                 {move || {
                     let (inv, pieces, lines, short, unresolved) = summary();
@@ -133,8 +137,10 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
                     }
                 }}
             </div>
-            {move || if empty() {
-                view! { <p class="muted small" data-testid="pull-empty">{tr("Aucun c\u{e2}ble r\u{e9}solu : assignez un type de c\u{e2}ble aux parcours trac\u{e9}s.")}</p> }.into_any()
+            {move || if list.with(|l| l.lines.is_empty() && !l.outside.is_empty()) {
+                ().into_any()
+            } else if empty() {
+                view! { <p class="muted" data-testid="pull-empty">{tr("Aucun c\u{e2}ble r\u{e9}solu : assignez un type de c\u{e2}ble aux parcours trac\u{e9}s.")}</p> }.into_any()
             } else {
                 view! {
                     <div class="table-page">
@@ -146,11 +152,6 @@ pub fn PullListCard(ctl: ProjectCtl, units: Signal<UnitMode>) -> impl IntoView {
                 }.into_any()
             }}
             {outside}
-            <div class="plan-bar">
-                <button type="button" class="btn" data-testid="pull-export-csv"
-                    disabled=move || ctl.busy.get() || empty()
-                    on:click=move |_| ctl.on_export_pull.run(())>{tr("Exporter la liste (CSV)")}</button>
-            </div>
             {result}
         </section>
     }

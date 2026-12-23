@@ -296,7 +296,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("\u{c9}v\u{e9}nement", "Event"),
     ("Importer", "Import"),
     ("Grouper par", "Group by"),
-    ("Takeoff", "Takeoff"),
     (
         "Cliquez un c\u{e2}ble pour l'ouvrir sur le plan.",
         "Click a cable to open it on the drawing.",
@@ -923,15 +922,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Retirer le type", "Remove the type"),
     (
-        "Attribuer \u{e0} la s\u{e9}lection",
-        "Assign to the selection",
-    ),
-    (
         "Afficher les probl\u{e8}mes de validation des c\u{e2}bles coch\u{e9}s",
         "Show the validation problems of the ticked cables",
     ),
     ("Valider la s\u{e9}lection", "Validate the selection"),
-    ("Exporter la s\u{e9}lection", "Export the selection"),
     (
         "Aucun probl\u{e8}me de validation sur les",
         "No validation problem on the",
@@ -1314,8 +1308,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("\u{c9}tiquettes de c\u{e2}ble (PDF)", "Cable labels (PDF)"),
     (
-        "Une \u{e9}tiquette par c\u{e2}ble : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur. Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai.",
-        "One label per cable: cable, from \u{2192} to, length and type. An unresolved cable carries a ? instead of a length. The sheet dimensions are not yet verified on paper: print a test page.",
+        "Une \u{e9}tiquette par c\u{e2}ble : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur.",
+        "One label per cable: cable, from \u{2192} to, length and type. An unresolved cable carries a ? instead of a length.",
+    ),
+    (
+        "Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai.",
+        "The sheet dimensions are not yet verified on paper: print a test page.",
     ),
     (
         "Exporter les \u{e9}tiquettes (PDF)",
@@ -2473,4 +2471,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Sous-sch\u{e9}mas", "Sub-diagrams"),
     ("Se connecter", "Connect"),
     ("Se d\u{e9}connecter", "Disconnect"),
+    ("Attribuer", "Assign"),
+    ("Mesures et mou", "Units and slack"),
+    ("Sauvegardes", "Backups"),
 ];

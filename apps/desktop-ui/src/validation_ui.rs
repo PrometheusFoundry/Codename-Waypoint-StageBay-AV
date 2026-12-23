@@ -361,11 +361,6 @@ pub fn ValidationSection(
     };
     view! {
         <div class="page" data-testid="section-validation">
-            <div class="page-head">
-                <h2>{tr("Validation")}</h2>
-                <span class="muted" data-testid="validation-summary">{summary}</span>
-            </div>
-            <p class="muted small">{tr("Calcul\u{e9}e \u{e0} chaque enregistrement \u{e0} partir des donn\u{e9}es du projet : plan, parcours, r\u{e9}sultats du moteur, feuille de tirage et fichiers d'origine. Un avertissement peut \u{ea}tre accept\u{e9} par un r\u{e9}viseur, avec une raison ; une erreur se corrige.")}</p>
             <div class="tk-tools">
                 <div class="seg-control" role="group" aria-label=tr("Gravit\u{e9}") data-testid="validation-filter">
                     {filter_button(SeverityFilter::All, tr("Tous"))}
@@ -373,6 +368,8 @@ pub fn ValidationSection(
                     {filter_button(SeverityFilter::Warnings, tr("Avertissements"))}
                     {filter_button(SeverityFilter::Info, tr("Infos"))}
                 </div>
+                <span class="muted" data-testid="validation-summary">{summary}</span>
+                <crate::components::Help text=tr("Calcul\u{e9}e \u{e0} chaque enregistrement \u{e0} partir des donn\u{e9}es du projet : plan, parcours, r\u{e9}sultats du moteur, feuille de tirage et fichiers d'origine. Un avertissement peut \u{ea}tre accept\u{e9} par un r\u{e9}viseur, avec une raison ; une erreur se corrige.") />
             </div>
             {move || review.and_then(|r| r.error.get()).map(|e| view! { <p class="blockers" role="alert" data-testid="validation-error">{e}</p> })}
             <ul class="v-list" data-testid="validation-list">{rows}</ul>

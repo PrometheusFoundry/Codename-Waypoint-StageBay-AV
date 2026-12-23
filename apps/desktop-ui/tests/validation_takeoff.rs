@@ -94,6 +94,18 @@ fn the_bulk_bar_offers_to_validate_the_selection() {
 }
 
 #[test]
+fn the_bulk_bar_is_hidden_until_a_cable_is_ticked() {
+    let bar = |ticked: Vec<String>| {
+        let html = view! { <BulkBar entries=vec![entry("C-1")] selection=RwSignal::new(ticked)
+        ctl=TakeoffCtl::inert() types=Vec::new() /> }
+        .to_html();
+        html[..html.find('>').unwrap()].to_string()
+    };
+    assert!(bar(Vec::new()).contains("bulk-bar hidden"));
+    assert!(!bar(vec!["C-1".into()]).contains("hidden"));
+}
+
+#[test]
 fn errors_need_a_go_ahead_before_export_and_warnings_do_not() {
     let ctl = ProjectCtl::inert(true, true);
     ctl.validation.set(sample());
