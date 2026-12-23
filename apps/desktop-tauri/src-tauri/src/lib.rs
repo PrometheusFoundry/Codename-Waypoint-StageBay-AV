@@ -985,6 +985,50 @@ fn osc_send(
         .map_err(AppError::Network)
 }
 
+/// Media server control (ADR-0014). Every server is off at every start; the
+/// screen switches one on, and nothing is sent to one that is off.
+struct ServerNetState(std::sync::Mutex<cablepath_app_core::servernet::ServerNet>);
+
+fn with_net<T>(
+    st: &State<'_, ServerNetState>,
+    f: impl FnOnce(&mut cablepath_app_core::servernet::ServerNet) -> T,
+) -> Result<T, AppError> {
+    let mut g =
+        st.0.lock()
+            .map_err(|_| AppError::Network("Contr\u{f4}le des serveurs verrouill\u{e9}.".into()))?;
+    Ok(f(&mut g))
+}
+
+#[tauri::command]
+fn server_set_on(id: String, on: bool, st: State<'_, ServerNetState>) -> Result<(), AppError> {
+    with_net(&st, |n| n.set_on(&id, on))
+}
+
+#[tauri::command]
+fn server_status(
+    server: cablepath_app_dto::ServerDto,
+    st: State<'_, ServerNetState>,
+) -> Result<cablepath_app_dto::ServerStatusDto, AppError> {
+    with_net(&st, |n| n.status(&server))
+}
+
+#[tauri::command]
+fn server_browse(
+    server: cablepath_app_dto::ServerDto,
+    st: State<'_, ServerNetState>,
+) -> Result<Vec<cablepath_app_dto::BrowseElementDto>, AppError> {
+    with_net(&st, |n| n.browse(&server))?.map_err(AppError::Network)
+}
+
+#[tauri::command]
+fn server_run(
+    servers: Vec<cablepath_app_dto::ServerDto>,
+    items: Vec<cablepath_showctl::servers::Item>,
+    st: State<'_, ServerNetState>,
+) -> Result<Vec<cablepath_app_dto::ItemOutcomeDto>, AppError> {
+    with_net(&st, |n| n.run(&servers, &items))
+}
+
 /// The lazily opened OSC output.
 struct OscOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::OscSender>>);
 
@@ -1504,6 +1548,9 @@ pub fn run() {
         .manage(source)
         .manage(DmxSender::new(lighting.clone()))
         .manage(OscOut(std::sync::Mutex::new(None)))
+        .manage(ServerNetState(std::sync::Mutex::new(
+            cablepath_app_core::servernet::ServerNet::new(),
+        )))
         .manage::<OpenPlan>(Mutex::new(None))
         .manage::<Stock>(Mutex::new(InventoryState::new()))
         .manage::<Workspace>(Mutex::new(None))
@@ -1593,6 +1640,10 @@ pub fn run() {
             ws_set_cue_list,
             dmx_send,
             osc_send,
+            server_set_on,
+            server_status,
+            server_browse,
+            server_run,
             sf_state,
             sf_create_master,
             sf_update_info,

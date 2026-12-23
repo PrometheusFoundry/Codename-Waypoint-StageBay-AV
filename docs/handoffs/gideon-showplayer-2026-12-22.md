@@ -118,3 +118,14 @@ Checks: 59 crate tests, `scripts/e2e/player-browser.js` PASS (file name after a 
 Known: sound through plug-ins passes the window's thread, so moving the window can break it.
 Next: retest the preview, the first drop and the name on Windows; blackout key on a free display.
 Skills: systematic-debugging, verify.
+
+## Slice 7, Windows retest (86a7b75, same day)
+
+Status: VERIFIED, within the limits below.
+
+- First dropped file: 6 fresh starts and 5 drops in a warm app (accents, Japanese), no crash, full paths. Before: 5 crashes of 5. The drags are simulated; a real Explorer drag is NOT RUN.
+- Preview: moving picture, no trace of a program lying on the output, complete when the output is partly off screen. 976x579 output: 23 to 37 ms a picture, processor use from 52% to 97% of one core. Output page: no lost video frame of 968, three gaps of up to 29 ms in 30 s (none without the preview).
+- Because of that cost the preview now rests three times as long as a picture took (`bridge.js`). The effect on Windows and larger outputs are NOT RUN.
+- Operator page ended: cue goes on, page back after 1.2 s with the file name and the unsaved edit; Ctrl+S saves to the same file; no message box.
+- Save as: one type, "StageBay Media show", no "Flashback" in the window.
+- Still NOT RUN: blackout key on Windows, real Explorer drag, installer, macOS, lamps.

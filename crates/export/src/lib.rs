@@ -20,6 +20,7 @@
 mod csv;
 pub mod texts;
 use texts::t;
+pub mod cue_sheet;
 mod labels;
 pub mod led_pdf;
 mod pdf;

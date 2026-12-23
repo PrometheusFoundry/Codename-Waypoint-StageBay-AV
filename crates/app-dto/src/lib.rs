@@ -902,6 +902,45 @@ pub struct ServerDto {
     pub elements: String,
 }
 
+/// What a server answered when asked whether it is there.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerStatusDto {
+    pub id: String,
+    /// `Some(true)` green, `Some(false)` red, `None` when the server cannot be
+    /// asked (Art-Net, OSC) or is switched off.
+    pub online: Option<bool>,
+    pub message: String,
+}
+
+/// One element of a server for the browser, with the length when it is known.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BrowseElementDto {
+    pub element: cablepath_showctl::servers::ElementRef,
+    pub duration_s: Option<f64>,
+}
+
+/// What came of one action of a server cue.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ItemOutcomeDto {
+    /// Position in the cue's list of actions.
+    pub index: usize,
+    /// `sent`, `simulated`, `off` (server switched off), `not_found` or `error`.
+    pub status: String,
+    pub message: String,
+    /// The element under its new name or place, when the cue should follow it.
+    pub followed: Option<cablepath_showctl::servers::ElementRef>,
+    /// Art-Net channel orders for the screen to send through the one lighting
+    /// sender (channel 1 to 512, level 0 to 255).
+    pub dmx: Vec<DmxOrderDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DmxOrderDto {
+    pub server: String,
+    pub channel: u16,
+    pub value: u8,
+}
+
 /// A named lighting fixture of the patch.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureDto {
