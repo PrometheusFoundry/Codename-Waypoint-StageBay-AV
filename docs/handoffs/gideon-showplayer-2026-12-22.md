@@ -129,3 +129,15 @@ Status: VERIFIED, within the limits below.
 - Operator page ended: cue goes on, page back after 1.2 s with the file name and the unsaved edit; Ctrl+S saves to the same file; no message box.
 - Save as: one type, "StageBay Media show", no "Flashback" in the window.
 - Still NOT RUN: blackout key on Windows, real Explorer drag, installer, macOS, lamps.
+
+## Slice 8 (2026-12-23): every function tried
+
+Owner: GIDEON. Status: VERIFIED in Chromium on Linux; Windows NOT RUN for this slice.
+
+- New `scripts/e2e/player-functions.js`: 32 checks over the functions nobody had tried inside StageBay (all cue types, fades, continue modes, groups, carts and the cart window, triggers, MIDI, scripts, versions, templates, relink, package, pre-show check, settings, outputs). One failure does not stop the rest; an argument runs only the checks whose name holds it. MIDI ports, windows and dialogs are pretend.
+- Defects found, all three also in Flashback's own source, fixed in `host/bridge.js`:
+  - Save Version, Versions, Save as Template and Insert Template did nothing: `versionsui.js` calls a helper `h` that no file shares.
+  - No button or menu adds a Light cue or a Script cue. The toolbar now has both.
+- Checks: 32 of 32 functions, `player-browser.js` PASS, 59 crate tests.
+- NOT RUN: Windows, macOS, real MIDI devices, listening to the sound, waveform editing by mouse.
+- Next: the same functions on Windows with the current version, then the plug-in sound while the window moves.
