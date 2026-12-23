@@ -17,7 +17,7 @@ HANDOFF
 | 3 | Structure, git, config | VERIFIED | See `docs/repository-inventory.md`. Config: `.claude/settings.json` (`model: claude-opus-5-5`), `.claude/agents/` (2 workers) |
 | 4 | Stack and tests | VERIFIED | Rust spike only. `unshare -rn cargo test --offline` in `spikes/cad-ingest-spike`: 7 passed. No app code, CI, or lint config yet |
 | 5 | Claude Code capabilities | VERIFIED | CLI `2.1.310`; subagents with per-agent `model`; Opus 5.5, Sonnet 5.5, Haiku 5.5 invoked successfully (see `docs/model-registry.md`) |
-| 5b | NVIDIA models | BLOCKED | No NVIDIA identifiers, endpoints, keys, or MCP servers in the cloud environment; Windows desktop reports no local MCP servers |
+| 5b | NVIDIA models | BLOCKED | No external provider configuration in the cloud environment; Windows desktop reports no local MCP servers |
 | 6 | Obsidian vault | UNVERIFIED | No `.obsidian` folder in the cloud container; no Obsidian MCP/integration. Windows home folder names show no obvious vault at top level (it may be inside `Documents`, `OneDrive`, or `Dropbox`); vault list lives in `%APPDATA%\obsidian\obsidian.json`, not inspected |
 | 7 | Graphify | UNVERIFIED | Not installed in cloud (no binary, pip/npm package, skill, or MCP server). No local MCP server on Windows. Unknown whether installed there another way |
 | 8 | Docs / tasks / logs / handoffs | VERIFIED | ADRs in `docs/decisions/`, handoffs in `docs/handoffs/`, format matrix, inventory. No `TASKS.md`/`CHANGELOG.md`; the thread checklist and handoffs cover this for now |
