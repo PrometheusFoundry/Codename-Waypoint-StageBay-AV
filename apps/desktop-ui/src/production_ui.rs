@@ -426,7 +426,7 @@ fn changes_tab(
                 .collect();
             view! {
                 <section data-testid=format!("prod-change-{}", c.id)>
-                    <h3>{format!("{} \u{b7} r\u{e9}v. {} \u{b7} {}", c.record_id, c.revision, fields)}</h3>
+                    <h3>{format!("{} \u{b7} {} {} \u{b7} {}", c.record_id, tr("r\u{e9}v."), c.revision, fields)}</h3>
                     <p class="muted">{format!("{} \u{b7} {} \u{b7} {}", dept_label(st, &c.owner_dept), c.changed_by, c.created_at)}</p>
                     <table class="table">
                         <thead><tr>

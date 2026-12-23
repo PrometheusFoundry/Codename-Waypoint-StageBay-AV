@@ -893,8 +893,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             <dl class="led-totals" data-testid="led-totals" aria-label=tr("Totaux")>
                 <div><dt>{tr("Panneaux")}</dt><dd>{t.panels}</dd></div>
                 <div><dt>{tr("Pixels")}</dt><dd>{grouped(t.pixels)}</dd></div>
-                <div><dt>{tr("Poids")}</dt><dd>{format!("{:.1} kg", t.grams as f64 / 1000.0)}</dd></div>
-                <div><dt>{tr("Puissance max")}</dt><dd>{format!("{:.2} kW", t.w_max as f64 / 1000.0)}</dd></div>
+                <div><dt>{tr("Poids")}</dt><dd>{crate::i18n::decimal(format!("{:.1} kg", t.grams as f64 / 1000.0))}</dd></div>
+                <div><dt>{tr("Puissance max")}</dt><dd>{crate::i18n::decimal(format!("{:.2} kW", t.w_max as f64 / 1000.0))}</dd></div>
                 <div><dt>{tr("Circuits")}</dt><dd>{t.circuits}</dd></div>
                 <div><dt>{tr("Circuits de donn\u{e9}es")}</dt><dd>{t.data_runs}</dd></div>
                 {rep.findings.is_empty().then(|| view! { <span class="chip ok" data-testid="led-no-findings">{tr("Aucun probl\u{e8}me d\u{e9}tect\u{e9}.")}</span> })}
@@ -921,7 +921,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                         let slots = r.slots.len();
                         r.ports.iter().map(move |(port, l)| {
                             let load = (l.pixels * 1000).checked_div(cap).unwrap_or(0);
-                            view! { <tr><td>{name.clone()}</td><td class="mono">{*port + 1}</td><td class="mono">{l.panels}</td><td class="mono">{l.pixels}</td><td class="mono">{cap}</td><td class="mono">{format!("{:.1} %", load as f64 / 10.0)}</td><td class="mono">{slots}</td></tr> }
+                            view! { <tr><td>{name.clone()}</td><td class="mono">{*port + 1}</td><td class="mono">{l.panels}</td><td class="mono">{l.pixels}</td><td class="mono">{cap}</td><td class="mono">{crate::i18n::decimal(format!("{:.1} %", load as f64 / 10.0))}</td><td class="mono">{slots}</td></tr> }
                         })
                     })
                     .collect_view();
@@ -936,7 +936,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     .flat_map(|(i, w)| {
                         let name = p.walls.get(i).map(|w| w.name.clone()).unwrap_or_default();
                         w.data_runs.iter().map(move |d| {
-                            view! { <tr><td>{name.clone()}</td><td class="mono">{d.label.clone()}</td><td class="mono">{d.cells.len()}</td><td class="mono">{d.pixels}</td><td class="mono">{format!("{:.1} %", d.load_permille as f64 / 10.0)}</td></tr> }
+                            view! { <tr><td>{name.clone()}</td><td class="mono">{d.label.clone()}</td><td class="mono">{d.cells.len()}</td><td class="mono">{d.pixels}</td><td class="mono">{crate::i18n::decimal(format!("{:.1} %", d.load_permille as f64 / 10.0))}</td></tr> }
                         })
                     })
                     .collect_view();
@@ -949,7 +949,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     .flat_map(|(i, w)| {
                         let name = p.walls.get(i).map(|w| w.name.clone()).unwrap_or_default();
                         w.power_runs.iter().map(move |r| {
-                            view! { <tr><td>{name.clone()}</td><td class="mono">{r.label.clone()}</td><td class="mono">{r.phase.clone().unwrap_or_default()}</td><td class="mono">{r.cells.len()}</td><td class="mono">{format!("{:.1} A", r.milliamps as f64 / 1000.0)}</td></tr> }
+                            view! { <tr><td>{name.clone()}</td><td class="mono">{r.label.clone()}</td><td class="mono">{r.phase.clone().unwrap_or_default()}</td><td class="mono">{r.cells.len()}</td><td class="mono">{crate::i18n::decimal(format!("{:.1} A", r.milliamps as f64 / 1000.0))}</td></tr> }
                         })
                     })
                     .collect_view();

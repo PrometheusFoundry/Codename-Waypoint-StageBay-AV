@@ -99,6 +99,15 @@ pub fn tr(fr: &'static str) -> &'static str {
     }
 }
 
+/// A number with the decimal sign of the current language: "142,5 kg" in
+/// French, "142.5 kg" in English. `text` holds one number and no thousands.
+pub fn decimal(text: String) -> String {
+    match current() {
+        Lang::Fr => text.replace('.', ","),
+        Lang::En => text.replace(',', "."),
+    }
+}
+
 /// Reads this computer's saved language when the app starts (desktop app
 /// only) and applies it. Await it BEFORE mounting: setting the language
 /// after the mount rebuilds the whole app and disposes the signals that the

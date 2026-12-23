@@ -175,3 +175,14 @@ fn the_typography_card_offers_three_sizes_and_follows_the_choice() {
     assert_eq!(typography::signal().get_untracked().code(), "large");
     typography::set(TextSize::Standard);
 }
+
+/// One number, one decimal sign per language.
+#[test]
+fn decimals_follow_the_language() {
+    use cablepath_desktop_ui::i18n::{Lang, decimal, set};
+    set(Lang::Fr);
+    assert_eq!(decimal("142.5 kg".into()), "142,5 kg");
+    set(Lang::En);
+    assert_eq!(decimal("142,5 kg".into()), "142.5 kg");
+    set(Lang::Fr);
+}

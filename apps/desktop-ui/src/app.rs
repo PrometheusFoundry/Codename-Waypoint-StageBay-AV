@@ -18,7 +18,7 @@ pub fn App() -> impl IntoView {
     let traced: RwSignal<Vec<cablepath_cad::TracedRoute>> = RwSignal::new(Vec::new());
     let picks = RwSignal::new(Vec::<String>::new());
     let ws = Workspace::new();
-    let section = RwSignal::new(Section::default());
+    let section = RwSignal::new(crate::workspace_state::first_section());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
     // Stock inventory: staged import, applied in memory only. The family of
@@ -226,7 +226,7 @@ pub fn App() -> impl IntoView {
     provide_context(ws);
     crate::shortcuts_ui::load(ws);
     crate::layout_prefs::install(ws);
-    let section = RwSignal::new(Section::default());
+    let section = RwSignal::new(crate::workspace_state::first_section());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);
     let plan_error: RwSignal<Option<String>> = RwSignal::new(None);
     let inv_status: RwSignal<Option<cablepath_app_dto::InventoryStatusDto>> = RwSignal::new(None);
@@ -266,8 +266,7 @@ pub fn App() -> impl IntoView {
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let signal_error: RwSignal<Option<String>> = RwSignal::new(None);
-    let runner = crate::show_run::ShowRunner::new();
-    runner.start();
+    let runner = crate::show_run::ShowRunner::of_window();
     let cue_list: RwSignal<cablepath_app_dto::CueListDto> = RwSignal::new(Default::default());
     let cue_problems: RwSignal<Vec<cablepath_app_dto::CueProblemDto>> = RwSignal::new(Vec::new());
     let cue_error: RwSignal<Option<String>> = RwSignal::new(None);

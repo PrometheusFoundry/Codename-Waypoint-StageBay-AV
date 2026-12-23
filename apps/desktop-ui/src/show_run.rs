@@ -112,6 +112,20 @@ impl ShowRunner {
     }
 
     /// Start the clock. Called once, by the window.
+    /// The runner of this window. It lives outside the page tree: changing the
+    /// language rebuilds every page, and a running show must not stop for that.
+    pub fn of_window() -> Self {
+        thread_local! {
+            static RUNNER: (Owner, ShowRunner) = {
+                let owner = Owner::new_root(None);
+                let runner = owner.with(ShowRunner::new);
+                runner.start();
+                (owner, runner)
+            };
+        }
+        RUNNER.with(|r| r.1)
+    }
+
     pub fn start(self) {
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         set_interval(move || self.step(), std::time::Duration::from_millis(100));

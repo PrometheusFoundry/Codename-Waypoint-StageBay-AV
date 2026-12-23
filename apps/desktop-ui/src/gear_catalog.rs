@@ -167,7 +167,7 @@ pub fn GearCatalog(
                             let add = e.clone();
                             view! {
                                 <li class="row" data-testid="gear-cat-row">
-                                    <span class="grow">{label}<span class="muted small">{" \u{b7} "}{kind_label(e.kind)}{" \u{b7} "}{ports}</span></span>
+                                    <span class="grow">{label}<span class="muted small">{kind_label(e.kind)}{" \u{b7} "}{ports}</span></span>
                                     <button type="button" class="btn compact" data-testid="gear-cat-add"
                                         on:click=move |_| on_add.run(add.clone())>{tr("Ajouter")}</button>
                                 </li>

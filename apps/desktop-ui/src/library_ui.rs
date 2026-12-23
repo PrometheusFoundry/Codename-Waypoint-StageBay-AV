@@ -86,7 +86,7 @@ pub fn lengths_text(t: &CableTypeDto, units: UnitMode) -> String {
 pub fn slack_text(name: &str, slack: &[SlackPolicyDto], units: UnitMode) -> Option<String> {
     let own = slack.iter().find(|p| p.family.as_deref() == Some(name));
     let p = own.or_else(|| slack.iter().find(|p| p.family.is_none()))?;
-    let pct = format!("{}", p.percent_bp as f64 / 100.0).replace('.', ",");
+    let pct = crate::i18n::decimal(format!("{}", p.percent_bp as f64 / 100.0));
     let mode = units.compact();
     let text = format!(
         "{pct} % ({} \u{2013} {})",

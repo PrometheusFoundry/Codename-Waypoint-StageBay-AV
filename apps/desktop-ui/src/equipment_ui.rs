@@ -11,7 +11,7 @@ use leptos::prelude::*;
 /// "4,2 kg" from whole grams; `None` is "inconnu" (never filled in).
 pub fn weight_label(g: Option<i64>) -> String {
     match g {
-        Some(g) => format!("{:.1} kg", g as f64 / 1000.0).replace('.', ","),
+        Some(g) => crate::i18n::decimal(format!("{:.1} kg", g as f64 / 1000.0)),
         None => tr("inconnu").to_string(),
     }
 }

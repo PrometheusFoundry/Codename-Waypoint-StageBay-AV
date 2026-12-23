@@ -147,7 +147,7 @@ pub fn PatchDiagram(
                 let g = gear.get();
                 let subs = with_master(&gear_link::wires(&g));
                 if subs.is_empty() {
-                    return view! { <p class="muted" data-testid="diagram-empty">{tr("Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.")}</p> }.into_any();
+                    return view! { <p class="muted cw-note" data-testid="diagram-empty">{tr("Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.")}</p> }.into_any();
                 }
                 let names: BTreeMap<String, String> = g.items.iter().map(|i| (i.id.clone(), i.name.clone())).collect();
                 let cur = chosen.get().filter(|c| subs.iter().any(|s| s.diagram == *c)).unwrap_or(subs[0].diagram);

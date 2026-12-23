@@ -16,7 +16,7 @@ const W: f64 = 1000.0;
 pub fn kg_up(g: i64) -> String {
     let tenths = g.unsigned_abs().div_ceil(100);
     let sign = if g < 0 { "\u{2212}" } else { "" };
-    format!("{sign}{},{} kg", tenths / 10, tenths % 10)
+    crate::i18n::decimal(format!("{sign}{},{} kg", tenths / 10, tenths % 10))
 }
 
 /// Grams as typed: every digit kept, no trailing zero.
@@ -25,7 +25,7 @@ pub fn kg_exact(g: i64) -> String {
     if rest == 0 {
         return kg.to_string();
     }
-    format!("{kg},{rest:03}").trim_end_matches('0').to_string()
+    crate::i18n::decimal(format!("{kg},{rest:03}").trim_end_matches('0').to_string())
 }
 
 /// Text keeps its size while the drawing scales, so it lies over the SVG.
