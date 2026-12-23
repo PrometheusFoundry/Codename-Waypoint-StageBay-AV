@@ -334,6 +334,19 @@ fn cable_items(d: Deps, id: &str) -> Vec<Item> {
     out
 }
 
+/// The select button of a projector, camera or hung-group row of the Rigging
+/// page: its Delete button acts on the selected row.
+fn rigging_row(row: &Element) -> Option<HtmlElement> {
+    row.closest("ul[data-testid^=\"rigging-\"]")
+        .ok()
+        .flatten()?;
+    row.query_selector("button.nav-row")
+        .ok()
+        .flatten()?
+        .dyn_into()
+        .ok()
+}
+
 /// Ticks the right-clicked takeoff row the way a file list does: a row that
 /// is not ticked becomes the only ticked one; a ticked row keeps the whole
 /// selection. Returns how many rows are ticked afterwards.
@@ -822,6 +835,24 @@ fn build(d: Deps, el: &Element) -> (Option<String>, Vec<Item>, Option<Element>) 
                 item(tr("Supprimer le mur"), move || {
                     b.click();
                     after(|| click_tid("led-del-wall"));
+                })
+                .ask(),
+            );
+        } else if let Some(b) = rigging_row(&r) {
+            // The delete button of the page acts on the selected row.
+            title = r
+                .query_selector(".nav-row span")
+                .ok()
+                .flatten()
+                .and_then(|n| n.text_content());
+            items.push(item(tr("S\u{e9}lectionner"), {
+                let b = b.clone();
+                move || b.click()
+            }));
+            items.push(
+                item(tr("Supprimer"), move || {
+                    b.click();
+                    after(|| click_tid("rig-remove"));
                 })
                 .ask(),
             );
