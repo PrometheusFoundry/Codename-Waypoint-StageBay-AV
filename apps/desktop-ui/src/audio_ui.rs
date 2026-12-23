@@ -131,10 +131,10 @@ pub fn AudioWorkspace() -> impl IntoView {
                     </label>
                     <label class="field">
                         <span>{tr("Liaison r\u{e9}seau (r\u{e9}seau local)")}</span>
-                        <button class="cw-tab" data-testid="audio-link-toggle"
+                        <button type="button" class="btn" data-testid="audio-link-toggle"
                             aria-pressed=move || linked.get().to_string()
                             on:click=toggle>
-                            {move || if linked.get() { tr("Connect\u{e9}") } else { tr("Hors ligne") }}
+                            {move || if linked.get() { tr("Se d\u{e9}connecter") } else { tr("Se connecter") }}
                         </button>
                     </label>
                     <p class="muted" data-testid="audio-link-state">
