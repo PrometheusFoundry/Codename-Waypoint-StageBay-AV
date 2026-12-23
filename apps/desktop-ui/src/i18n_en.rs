@@ -8,12 +8,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
         " network(s): range read as /24 from the prefix, please check",
     ),
     (
-        " emplacement(s) de baie non plac\u{e9}(s) : not\u{e9}s dans la baie, \u{e0} placer \u{e0} la main",
-        " rack slot(s) not placed: noted in the rack, place them by hand",
+        " appareil(s) plac\u{e9}(s) en baie (rang compt\u{e9} depuis le haut) \u{b7} ",
+        " device(s) placed in racks (row counted from the top) \u{b7} ",
     ),
+    (" non plac\u{e9}(s)", " not placed"),
     (
-        "\u{c9}crans LED trouv\u{e9}s, non import\u{e9}s : les tuiles (pixels, poids, puissance) ne sont pas dans le fichier.",
-        "LED screens found, not imported: the tiles (pixels, weight, power) are not in the file.",
+        "Tuiles retir\u{e9}es non appliqu\u{e9}es : l'origine des cases du fichier n'est pas v\u{e9}rifi\u{e9}e, \u{e0} retirer \u{e0} la main. Panneaux = valeurs de catalogue \u{e0} v\u{e9}rifier.",
+        "Removed tiles are not applied: the file's cell origin is unverified, remove them by hand. Panels are catalog values, to be verified.",
     ),
     ("manquant", "missing"),
     ("invalide", "invalid"),

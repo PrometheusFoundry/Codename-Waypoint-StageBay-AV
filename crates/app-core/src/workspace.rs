@@ -1166,6 +1166,18 @@ impl ProjectWorkspace {
         }
     }
 
+    /// The stored LED wall project, or an empty one named like the imported project.
+    fn stored_led_project(&self, name: &str) -> Result<cablepath_ledwall::LedProject, AppError> {
+        match self.store.load_led_project().map_err(store_err)? {
+            None => Ok(cablepath_ledwall::LedProject {
+                name: name.to_string(),
+                ..Default::default()
+            }),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("projet mur LED illisible : {e}"))),
+        }
+    }
+
     /// Stage an `.avoffice` file against the stored Gear. Reads the file, writes nothing.
     pub fn avoffice_preview(
         &self,
@@ -1175,10 +1187,14 @@ impl ProjectWorkspace {
         let project = Self::read_avoffice(path)?;
         let gear = self.stored_gear()?;
         let pv = crate::avoffice_import::preview(&project, &gear);
+        let mut gear_after = gear.clone();
+        crate::avoffice_import::apply(&pv, &mut gear_after);
         let ex = crate::avoffice_import::preview_extra(
             &project,
             &self.stored_racks()?,
             &self.stored_ip_plan()?,
+            &gear_after,
+            &self.stored_led_project(&project.info.name)?,
         );
         Ok(AvofficePreviewDto {
             project_name: project.info.name.clone(),
@@ -1216,6 +1232,18 @@ impl ProjectWorkspace {
                     ports: usize::from(r.units),
                 })
                 .collect(),
+            walls: ex
+                .new_walls
+                .iter()
+                .map(|w| AvofficeItemDto {
+                    id: w.id.clone(),
+                    name: format!(
+                        "{} \u{b7} {}\u{d7}{} \u{b7} {}",
+                        w.wall.name, w.wall.cols, w.wall.rows, w.panel.name
+                    ),
+                    ports: w.removed_tiles_not_applied,
+                })
+                .collect(),
             networks: ex
                 .new_networks
                 .iter()
@@ -1230,25 +1258,18 @@ impl ProjectWorkspace {
                 .racks_present
                 .iter()
                 .chain(ex.networks_present.iter())
+                .chain(ex.walls_present.iter())
                 .cloned()
                 .collect(),
             extra_rejected: ex
                 .racks_rejected
                 .iter()
                 .chain(ex.networks_rejected.iter())
+                .chain(ex.screens_rejected.iter())
                 .cloned()
                 .collect(),
-            slots_not_placed: ex.slots_not_placed,
-            screens: ex
-                .screens
-                .iter()
-                .map(|s| {
-                    format!(
-                        "{} \u{b7} {}\u{d7}{} \u{b7} tuile {} \u{b7} {} retir\u{e9}e(s)",
-                        s.name, s.cols, s.rows, s.tile_id, s.removed_tiles
-                    )
-                })
-                .collect(),
+            slots_placed: ex.slots_placed,
+            slots_unplaced: ex.slots_unplaced.clone(),
         })
     }
 
@@ -1268,8 +1289,9 @@ impl ProjectWorkspace {
         crate::avoffice_import::apply(&pv, &mut gear);
         let mut racks = self.stored_racks()?;
         let mut plan = self.stored_ip_plan()?;
-        let ex = crate::avoffice_import::preview_extra(&project, &racks, &plan);
-        crate::avoffice_import::apply_extra(&ex, skip, &mut racks, &mut plan);
+        let mut led = self.stored_led_project(&project.info.name)?;
+        let ex = crate::avoffice_import::preview_extra(&project, &racks, &plan, &gear, &led);
+        crate::avoffice_import::apply_extra(&ex, skip, &mut racks, &mut plan, &mut led);
         let json = serde_json::to_string(&gear)
             .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?;
         self.set_gear(Some(&json))?;
@@ -1282,6 +1304,11 @@ impl ProjectWorkspace {
             let j = serde_json::to_string(&plan)
                 .map_err(|e| AppError::Rules(format!("plan IP : {e}")))?;
             self.set_ip_plan(Some(&j))?;
+        }
+        if !ex.new_walls.is_empty() {
+            let j = serde_json::to_string(&led)
+                .map_err(|e| AppError::Rules(format!("mur LED : {e}")))?;
+            self.set_led_project(Some(&j))?;
         }
         self.state()
     }
