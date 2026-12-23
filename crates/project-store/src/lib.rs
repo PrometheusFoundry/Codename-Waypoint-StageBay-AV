@@ -1039,6 +1039,36 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (
         32,
+        "rigging: projector, camera and hoist-load setups as one JSON document (slice R)",
+        "
+    CREATE TABLE rigging_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
+    (
+        33,
+        "racks: rack planner (placements refer to gear item ids) as one JSON document",
+        "
+    CREATE TABLE rack_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
+    (
+        34,
+        "ip plan: networks, extra addresses and accepted findings as one JSON document (item addresses stay in gear)",
+        "
+    CREATE TABLE ip_plan_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
+    (
+        35,
         "run of show: the planned start time of day",
         "
     CREATE TABLE show_plan (
@@ -1166,6 +1196,7 @@ mod measurement;
 mod package_file;
 mod permissions;
 mod reports;
+mod rigging;
 mod show;
 mod showfile;
 mod signal;

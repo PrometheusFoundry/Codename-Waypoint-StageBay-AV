@@ -11,7 +11,7 @@ One desk for running a show, used by both Cues and Live: the current segment wit
 ## Decisions
 - `ShowRunner` (`show_run.rs`) belongs to the window, not to a page. The show keeps running while another page is open. Cues edits the list and Live operates it, on the same engine. Light and OSC outputs are off at every start and for every new project.
 - Times come from the computer's clock. A cue without a length shows no length and no end; nothing is guessed.
-- The planned start is stored in `show_plan` (migration **32**; 31 is the stock store). It is held from the first GO, so midnight does not move it.
+- The planned start is stored in `show_plan` (migration **35**). It is held from the first GO, so midnight does not move it.
 - A section title is a disarmed memo of zero length, so the cue format does not change.
 - An edit while the show runs keeps what was played. Panic asks nothing; Stop asks once.
 - The old `show_ui.rs` card is gone. A cue list saved again clears the old run of show, so deleted cues do not come back.

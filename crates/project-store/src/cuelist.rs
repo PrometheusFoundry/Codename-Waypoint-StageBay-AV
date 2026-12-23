@@ -71,7 +71,7 @@ pub struct CueListRecord {
     pub cues: Vec<CueRecord>,
     pub fixtures: Vec<FixtureRecord>,
     pub servers: Vec<ServerRecord>,
-    /// Planned start of the show, ms since midnight (migration 32); `None` = not set.
+    /// Planned start of the show, ms since midnight (migration 35); `None` = not set.
     pub start_ms: Option<i64>,
 }
 
