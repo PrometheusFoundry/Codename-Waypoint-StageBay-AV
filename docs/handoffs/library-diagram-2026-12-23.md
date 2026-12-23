@@ -39,3 +39,13 @@ same `Layout`, MASTER canvas, power load percent (A16), port-level labels on lin
   NOT RUN: wasm32 (drag handlers), real window, Windows, macOS.
 - Left: Socapex circuits and 120/208 V per output, LED wall power into the same table, power draws in
   library models (need a datasheet source per figure), per-port IP and resolution notes (A11).
+
+## Storage & Cleanup Report
+Cloud session, measured with `df` and `du` (this session's disk is a shared allowance, so figures are approximate).
+- Disk space before session: first reading late in the session, 27 GB free of 252 GB (61% used); the volume had reached 0 free three times earlier, which caused linker "Bus error" failures until cleaned.
+- Disk space after session: 33 GB free (53% used).
+- Storage recovered: about 6 GB at the final cleanup (target 33 GB to 27 GB); earlier cleanups freed up to about 38 GB each time.
+- Build artifacts removed: test executables over 20 MB under `target/debug/deps` and `target/debug/incremental`. Dependency rlibs kept. One earlier broad glob delete forced a full rebuild.
+- Remaining oversized directories: `target` is 27 GB (over the 10 GB flag); `target/debug` holds nearly all of it.
+- Cleanup intentionally skipped: no `cargo clean` (not justified, rebuilds take 5 to 10 minutes here); sources, manifests, lockfiles and git state untouched.
+- Recommended: run `cargo clean -p` for the large UI test binaries at the start of the next session, build with `CARGO_INCREMENTAL=0 -j2` to avoid disk and memory exhaustion.
