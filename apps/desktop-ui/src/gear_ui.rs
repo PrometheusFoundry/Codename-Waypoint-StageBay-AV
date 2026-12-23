@@ -486,7 +486,13 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <div class="pane-head"><h2>{tr("Sch\u{e9}ma de patch")}</h2>
                         <button type="button" class="btn" data-testid="gear-export-diagrams" disabled=move || ctl.busy.get()
                             on:click=move |_| ctl.on_export_diagrams.run(())>{tr("Exporter (SVG)")}</button></div>
-                    <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear) />
+                    <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear)
+                        on_move=Callback::new(move |(d, id, x, y): (String, String, i32, i32)| {
+                            apply(&|g| g.set_diagram_pos(&d, &id, x, y));
+                        })
+                        on_reset=Callback::new(move |d: String| {
+                            apply(&|g| { g.clear_diagram_pos(&d); Ok(()) });
+                        }) />
                 </div>
             </div>
             <div class="cw-pane cw-right split-side">{right}</div>
