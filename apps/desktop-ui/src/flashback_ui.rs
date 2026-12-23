@@ -5,6 +5,6 @@ use leptos::prelude::*;
 use crate::i18n::tr;
 
 #[component]
-pub fn MediaServerWorkspace() -> impl IntoView {
-    view! { <stagebay-media-slot data-testid="section-mediaserver" data-loading=tr("Chargement du serveur média...")></stagebay-media-slot> }
+pub fn FlashbackWorkspace() -> impl IntoView {
+    view! { <flashback-slot data-testid="section-mediaserver" data-loading=tr("Chargement du serveur média...")></flashback-slot> }
 }
