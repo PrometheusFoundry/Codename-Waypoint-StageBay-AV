@@ -374,3 +374,43 @@ fn bom_counts_match_the_runs() {
         .sum();
     assert_eq!(find(&|i| *i == BomItem::PowerJumper).qty, 128 - legs);
 }
+
+#[test]
+fn per_hinge_angles_edit_one_hinge_and_keep_the_rest() {
+    let mut p = starter();
+    let w = &mut p.walls[0];
+    w.set_col_angle(3, 10_000);
+    w.set_col_angle(5, -4_500);
+    assert_eq!(w.col_angles, vec![0, 0, 0, 10_000, 0, -4_500]);
+    assert_eq!(
+        (w.col_angle(3), w.col_angle(4), w.col_angle(99)),
+        (10_000, 0, 0)
+    );
+    // Clearing the last hinge drops the trailing zeros; the last column has no hinge after it.
+    w.set_col_angle(5, 0);
+    assert_eq!(w.col_angles, vec![0, 0, 0, 10_000]);
+    let n = w.cols as usize;
+    w.set_col_angle(n - 1, 5_000);
+    assert_eq!(w.col_angles.len(), 4);
+    // Clamped to +/- 90 degrees.
+    w.set_row_angle(0, 200_000);
+    assert_eq!(w.row_angles, vec![Wall::MAX_HINGE_MDEG]);
+    let r = w.rows as usize;
+    w.set_row_angle(r - 1, 1_000);
+    assert_eq!(w.row_angles.len(), 1);
+    // Shrinking the wall drops hinges that no longer exist.
+    w.resize(2, 2);
+    assert_eq!(w.col_angles, vec![0]);
+    assert_eq!(w.row_angles, vec![Wall::MAX_HINGE_MDEG]);
+}
+
+#[test]
+fn a_row_hinge_tilts_the_rows_above_it() {
+    let mut p = starter();
+    p.walls[0].set_row_angle(0, 90_000);
+    let g = geometry::compute(&p)[0].clone().unwrap();
+    // Row 1 starts one panel (0.5 m) up; the rows above lean toward the audience (+Z).
+    assert_eq!(to_um(g.row_frames[1].origin())[1], 500_000);
+    let top = to_um(g.panel(0, 2).origin());
+    assert_eq!(top[2], 500_000);
+}
