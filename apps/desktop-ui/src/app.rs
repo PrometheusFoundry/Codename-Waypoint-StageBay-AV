@@ -248,6 +248,8 @@ pub fn App() -> impl IntoView {
     let gear_error: RwSignal<Option<String>> = RwSignal::new(None);
     let rigging: RwSignal<Option<String>> = RwSignal::new(None);
     let rigging_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let audio_strips: RwSignal<Option<String>> = RwSignal::new(None);
+    let audio_strips_error: RwSignal<Option<String>> = RwSignal::new(None);
     let racks: RwSignal<Option<String>> = RwSignal::new(None);
     let racks_error: RwSignal<Option<String>> = RwSignal::new(None);
     let ip_plan: RwSignal<Option<String>> = RwSignal::new(None);
@@ -327,6 +329,7 @@ pub fn App() -> impl IntoView {
         led_project.set(st.led_project.clone());
         gear.set(st.gear.clone());
         rigging.set(st.rigging.clone());
+        audio_strips.set(st.audio_strips.clone());
         racks.set(st.racks.clone());
         ip_plan.set(st.ip_plan.clone());
         gear_list.set(st.gear_list.clone());
@@ -1403,6 +1406,16 @@ pub fn App() -> impl IntoView {
                 busy.set(false);
             });
         }),
+        audio_strips,
+        audio_strips_error,
+        on_set_audio_strips: Callback::new(move |r: Option<String>| {
+            invoke_ws(
+                "ws_set_audio_strips",
+                crate::api::ws_audio_strips_args(r.as_deref()),
+                audio_strips_error,
+                true,
+            )
+        }),
         rigging,
         rigging_error,
         on_set_rigging: Callback::new(move |r: Option<String>| {
@@ -1820,6 +1833,7 @@ pub fn App() -> impl IntoView {
                 racks: None,
                 ip_plan: None,
                 gear_list: None,
+                audio_strips: None,
                 cue_list: Default::default(),
                 cue_problems: Vec::new(),
                 validation: Vec::new(),

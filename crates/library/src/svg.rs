@@ -23,6 +23,7 @@ fn esc(s: &str) -> String {
 
 fn colour(d: Diagram) -> &'static str {
     match d {
+        Diagram::Master => "#333333",
         Diagram::Video => "#1f6fb7",
         Diagram::Network => "#1c7f56",
         Diagram::Sync => "#a87510",
@@ -45,7 +46,7 @@ fn block(diagram: Diagram, title: &str, layout: &Layout, y: i32) -> (String, i32
         s.push_str(&format!(
             "<path d=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1.5\"/>\n<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#444444\">{}</text>\n",
             e.path,
-            colour(diagram),
+            colour(e.family.diagram()),
             e.label_at.0,
             e.label_at.1,
             esc(&format!("{} \u{b7} {}", e.family.label(), e.wires.join(", ")))

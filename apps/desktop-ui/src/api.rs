@@ -189,6 +189,11 @@ pub fn ws_gear_args(gear: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "gear": gear })
 }
 
+/// Arguments of `ws_set_audio_strips`: the strips document as JSON text, or null to remove it.
+pub fn ws_audio_strips_args(strips: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "strips": strips })
+}
+
 /// Arguments of `ws_set_rigging`: the rigging document as JSON text, or null to remove it.
 pub fn ws_rigging_args(rigging: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "rigging": rigging })

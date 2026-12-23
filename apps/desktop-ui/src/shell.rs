@@ -1054,7 +1054,7 @@ pub fn AppView(
         Section::IpList => view! { <crate::ip_ui::IpSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::MediaServer => view! { <crate::flashback_ui::FlashbackWorkspace /> }.into_any(),
-        Section::Audio => view! { <crate::audio_ui::AudioWorkspace /> }.into_any(),
+        Section::Audio => view! { <crate::audio_ui::AudioWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::Production => {
             let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
             view! { <crate::production_ui::ProductionSection open=open /> }.into_any()
