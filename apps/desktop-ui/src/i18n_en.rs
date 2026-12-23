@@ -2260,6 +2260,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Rotation (\u{b0}) : lacet, tangage, roulis",
         "Rotation (\u{b0}): yaw, pitch, roll",
     ),
+    ("Angles par charni\u{e8}re", "Angle per hinge"),
+    (
+        "Angle apr\u{e8}s chaque colonne et apr\u{e8}s chaque rang\u{e9}e, en degr\u{e9}s (positif : concave, vers le public).",
+        "Angle after each column and each row, in degrees (positive: concave, toward the audience).",
+    ),
     (
         "Courbe : angle entre colonnes (\u{b0}, valeurs mixtes)",
         "Curve: angle between columns (\u{b0}, mixed values)",

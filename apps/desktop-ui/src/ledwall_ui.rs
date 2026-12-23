@@ -489,6 +489,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             let (cx, cy, flown) = (w.canvas_x, w.canvas_y, w.flown);
             let (pos, ang) = (w.position, [w.yaw_mdeg, w.pitch_mdeg, w.roll_mdeg]);
             let hinge = w.col_angles.first().copied().unwrap_or(0);
+            let (col_ang, row_ang) = (w.col_angles.clone(), w.row_angles.clone());
             let hinge_mixed = w.col_angles.iter().any(|a| *a != hinge);
             let (wc, wr, ptype, xg, hex) = (w.cols, w.rows, w.panel_type, w.extra_grams_per_panel, w.color_hex.clone());
             let ptype_opts = p
@@ -559,6 +560,20 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <label class="concept-row"><span class="grow">{if hinge_mixed { tr("Courbe : angle entre colonnes (\u{b0}, valeurs mixtes)") } else { tr("Courbe : angle entre colonnes (\u{b0})") }}</span>
                         <input class="field" inputmode="decimal" data-testid="led-i-hinge" prop:value=fmt_deg(hinge)
                             on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { let m = (v.clamp(-45.0, 45.0) * 1000.0).round() as i32; edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.col_angles = if m == 0 { Vec::new() } else { vec![m; w.cols.saturating_sub(1) as usize] }; }); } } /></label>
+                    <details class="concept-row" data-testid="led-hinges">
+                        <summary>{tr("Angles par charni\u{e8}re")}</summary>
+                        <p class="muted small">{tr("Angle apr\u{e8}s chaque colonne et apr\u{e8}s chaque rang\u{e9}e, en degr\u{e9}s (positif : concave, vers le public).")}</p>
+                        {(0..wc.saturating_sub(1) as usize).map(|i| { let a = col_ang.get(i).copied().unwrap_or(0); view! {
+                            <label class="concept-row"><span class="grow">{format!("{} {}\u{2013}{}", tr("Colonnes"), i + 1, i + 2)}</span>
+                                <input class="field" inputmode="decimal" data-testid=format!("led-i-colhinge-{i}") prop:value=fmt_deg(a)
+                                    on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { let m = (v.clamp(-90.0, 90.0) * 1000.0).round() as i32; edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.set_col_angle(i, m); }); } } /></label>
+                        } }).collect_view()}
+                        {(0..wr.saturating_sub(1) as usize).map(|i| { let a = row_ang.get(i).copied().unwrap_or(0); view! {
+                            <label class="concept-row"><span class="grow">{format!("{} {}\u{2013}{}", tr("Rang\u{e9}es"), i + 1, i + 2)}</span>
+                                <input class="field" inputmode="decimal" data-testid=format!("led-i-rowhinge-{i}") prop:value=fmt_deg(a)
+                                    on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { let m = (v.clamp(-90.0, 90.0) * 1000.0).round() as i32; edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.set_row_angle(i, m); }); } } /></label>
+                        } }).collect_view()}
+                    </details>
                     <label class="concept-row"><span class="grow">{tr("Mur suspendu")}</span>
                         <input type="checkbox" data-testid="led-i-flown" prop:checked=flown
                             on:change=move |e| { let on = event_target_checked(&e); edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.flown = on; }); } /></label>

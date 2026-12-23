@@ -341,6 +341,8 @@ impl Wall {
         self.rows = rows;
         let inside = |c: &Cell| c.c < cols && c.r < rows;
         self.disabled.retain(inside);
+        self.col_angles.truncate(cols.saturating_sub(1) as usize);
+        self.row_angles.truncate(rows.saturating_sub(1) as usize);
         for z in &mut self.zones {
             z.cells.retain(inside);
         }
@@ -354,6 +356,45 @@ impl Wall {
             }
         }
         cleared
+    }
+
+    /// Largest hinge angle the editor accepts, thousandths of a degree.
+    pub const MAX_HINGE_MDEG: i32 = 90_000;
+
+    /// Sets the hinge after column `i` (0-based; there are `cols - 1` hinges). Out-of-range hinges are
+    /// ignored and the angle is clamped to +/- [`Self::MAX_HINGE_MDEG`]. Trailing zeros are dropped so a
+    /// flat wall keeps an empty list.
+    pub fn set_col_angle(&mut self, i: usize, mdeg: i32) {
+        if i + 1 < self.cols as usize {
+            Self::set_angle(&mut self.col_angles, i, mdeg);
+        }
+    }
+
+    /// Sets the hinge after row `i` (0-based; there are `rows - 1` hinges). See [`Self::set_col_angle`].
+    pub fn set_row_angle(&mut self, i: usize, mdeg: i32) {
+        if i + 1 < self.rows as usize {
+            Self::set_angle(&mut self.row_angles, i, mdeg);
+        }
+    }
+
+    fn set_angle(v: &mut Vec<i32>, i: usize, mdeg: i32) {
+        if v.len() <= i {
+            v.resize(i + 1, 0);
+        }
+        v[i] = mdeg.clamp(-Self::MAX_HINGE_MDEG, Self::MAX_HINGE_MDEG);
+        while v.last() == Some(&0) {
+            v.pop();
+        }
+    }
+
+    /// Hinge after column `i`, thousandths of a degree (0 when unset).
+    pub fn col_angle(&self, i: usize) -> i32 {
+        self.col_angles.get(i).copied().unwrap_or(0)
+    }
+
+    /// Hinge after row `i`, thousandths of a degree (0 when unset).
+    pub fn row_angle(&self, i: usize) -> i32 {
+        self.row_angles.get(i).copied().unwrap_or(0)
     }
 
     pub fn new(name: &str, panel_type: usize, cols: u32, rows: u32) -> Wall {
