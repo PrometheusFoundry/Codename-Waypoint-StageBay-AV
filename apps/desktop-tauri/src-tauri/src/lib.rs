@@ -1465,6 +1465,13 @@ fn ws_export_pull_list(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppE
     with_all_measured(&ws, |w| w.export_pull_list(&at))
 }
 
+/// Write the printable cue sheet (PDF) of the project's cue list.
+#[tauri::command(async)]
+fn ws_export_cue_sheet(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_cue_sheet(&at))
+}
+
 /// Export the equipment patch list as CSV.
 #[tauri::command(async)]
 fn ws_export_gear_patch(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
@@ -1865,6 +1872,7 @@ pub fn run() {
             ws_export,
             ws_export_selection,
             ws_export_pull_list,
+            ws_export_cue_sheet,
             ws_export_gear_patch,
             ws_export_annotated_dxf,
             ws_export_labels,

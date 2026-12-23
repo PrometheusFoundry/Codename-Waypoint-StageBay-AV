@@ -159,3 +159,128 @@ pub fn remove_server(l: &mut CueListDto, id: &str) {
         c.kind != "server" || sc::server_items(&c.payload).is_ok_and(|i| !i.is_empty())
     });
 }
+
+/// The Art-Net trigger orders of a server answer as lighting levels per
+/// universe, for the one lighting sender. Orders of a server that is gone, or
+/// whose address does not make a valid universe, are dropped.
+pub fn dmx_levels(
+    servers: &[ServerDto],
+    out: &[ItemOutcomeDto],
+) -> Vec<(
+    cablepath_showctl::patch::UniverseSpec,
+    cablepath_showctl::Levels,
+)> {
+    let mut res: Vec<(
+        cablepath_showctl::patch::UniverseSpec,
+        cablepath_showctl::Levels,
+    )> = Vec::new();
+    for o in out {
+        for d in &o.dmx {
+            let Some(s) = servers.iter().find(|s| s.id == d.server) else {
+                continue;
+            };
+            let Some(spec) = sc::spec("artnet", s.universe, s.host.trim()) else {
+                continue;
+            };
+            if !spec.valid() || !(1..=512).contains(&d.channel) {
+                continue;
+            }
+            match res.iter_mut().find(|(sp, _)| *sp == spec) {
+                Some((_, l)) => {
+                    l.insert(d.channel, d.value);
+                }
+                None => res.push((spec, [(d.channel, d.value)].into())),
+            }
+        }
+    }
+    res
+}
+
+/// What the desk says about an answer: only what did not go through. A
+/// switched-off server is said once, since nothing was sent.
+pub fn outcome_notes(cue: &str, out: &[ItemOutcomeDto]) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for o in out {
+        let text = match o.status.as_str() {
+            "sent" | "simulated" => continue,
+            "off" => crate::i18n::tr("Serveur coup\u{e9} : rien n\u{2019}a \u{e9}t\u{e9} envoy\u{e9}.")
+                .to_string(),
+            "not_found" => format!("{} {}", crate::i18n::tr("Introuvable :"), o.message),
+            _ => o.message.clone(),
+        };
+        let line = format!("{cue}\u{a0}: {text}");
+        if !v.contains(&line) {
+            v.push(line);
+        }
+    }
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn outcome(status: &str, msg: &str, dmx: Vec<(&str, u16, u8)>) -> ItemOutcomeDto {
+        ItemOutcomeDto {
+            index: 0,
+            status: status.into(),
+            message: msg.into(),
+            followed: None,
+            dmx: dmx
+                .into_iter()
+                .map(|(server, channel, value)| cablepath_app_dto::DmxOrderDto {
+                    server: server.into(),
+                    channel,
+                    value,
+                })
+                .collect(),
+        }
+    }
+
+    fn art(l: &CueListDto) -> ServerDto {
+        let mut s = new_server(l, ServerKind::ArtNet);
+        s.universe = 2;
+        s.host = "192.168.1.50".into();
+        s
+    }
+
+    #[test]
+    fn art_net_orders_become_levels_per_universe() {
+        let mut l = CueListDto::default();
+        let s = art(&l);
+        l.servers.push(s.clone());
+        let out = [outcome("sent", "", vec![(&s.id, 5, 255), (&s.id, 6, 0)])];
+        let r = dmx_levels(&l.servers, &out);
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].0.universe, 2);
+        assert_eq!(r[0].1.get(&5), Some(&255));
+        assert_eq!(r[0].1.get(&6), Some(&0));
+    }
+
+    #[test]
+    fn orders_of_unknown_servers_or_bad_channels_are_dropped() {
+        let mut l = CueListDto::default();
+        let s = art(&l);
+        l.servers.push(s.clone());
+        let out = [outcome(
+            "sent",
+            "",
+            vec![("srv-99", 1, 255), (&s.id, 0, 255), (&s.id, 513, 255)],
+        )];
+        assert!(dmx_levels(&l.servers, &out).is_empty());
+    }
+
+    #[test]
+    fn notes_say_only_what_failed_and_not_twice() {
+        let out = [
+            outcome("sent", "", vec![]),
+            outcome("off", "", vec![]),
+            outcome("off", "", vec![]),
+            outcome("error", "HTTP 500", vec![]),
+        ];
+        let n = outcome_notes("12", &out);
+        assert_eq!(n.len(), 2);
+        assert!(n[0].starts_with("12\u{a0}: "));
+        assert!(n[1].ends_with("HTTP 500"));
+    }
+}
