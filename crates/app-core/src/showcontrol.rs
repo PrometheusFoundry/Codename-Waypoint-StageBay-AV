@@ -3,8 +3,8 @@
 //! Pure: no clock, no I/O.
 
 use crate::AppError;
-use cablepath_app_dto::{CueDto, CueListDto, CueProblemDto, FixtureDto};
-use cablepath_project_store::{CueListRecord, CueRecord, FixtureRecord};
+use cablepath_app_dto::{CueDto, CueListDto, CueProblemDto, FixtureDto, ServerDto};
+use cablepath_project_store::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 use cablepath_showctl::{Cue, ProblemLevel};
 
 /// How long a stored cue runs once started: a light lasts its fade, memo and
@@ -12,7 +12,11 @@ use cablepath_showctl::{Cue, ProblemLevel};
 pub fn run_ms(c: &CueRecord) -> i64 {
     match c.kind.as_str() {
         "light" => c.fade_ms.max(0),
-        "memo" | "wait" => c.duration_ms.max(0),
+        "memo" | "wait" | "server" => c.duration_ms.max(0),
+        "countdown" => match cablepath_app_dto::showcontrol::countdown_to(&c.payload) {
+            Ok(cablepath_showctl::cues::CountdownTo::After(ms)) => ms.max(0),
+            _ => 0,
+        },
         _ => 0,
     }
 }
@@ -44,6 +48,7 @@ pub fn to_dto(r: &CueListRecord) -> CueListDto {
                 } else {
                     c.osc_args.split('\n').map(String::from).collect()
                 },
+                payload: c.payload.clone(),
             })
             .collect(),
         fixtures: r
@@ -57,6 +62,20 @@ pub fn to_dto(r: &CueListRecord) -> CueListDto {
                 host: f.host.clone(),
                 address: f.address,
                 attrs: f.attrs.clone(),
+            })
+            .collect(),
+        servers: r
+            .servers
+            .iter()
+            .map(|v| ServerDto {
+                id: v.id.clone(),
+                kind: v.kind.clone(),
+                name: v.name.clone(),
+                host: v.host.clone(),
+                port: v.port,
+                osc_port: v.osc_port,
+                universe: v.universe,
+                elements: v.elements.clone(),
             })
             .collect(),
     }
@@ -95,6 +114,7 @@ pub fn to_record(l: &CueListDto) -> Result<CueListRecord, AppError> {
                 fade_ms: c.fade_ms,
                 osc_address: c.osc_address.clone(),
                 osc_args: c.osc_args.join("\n"),
+                payload: c.payload.clone(),
             })
             .collect(),
         fixtures: l
@@ -108,6 +128,24 @@ pub fn to_record(l: &CueListDto) -> Result<CueListRecord, AppError> {
                 host: f.host.clone(),
                 address: f.address,
                 attrs: f.attrs.clone(),
+            })
+            .collect(),
+        servers: l
+            .servers
+            .iter()
+            .map(|v| ServerRecord {
+                id: v.id.clone(),
+                kind: v.kind.clone(),
+                name: v.name.clone(),
+                host: v.host.clone(),
+                port: v.port,
+                osc_port: v.osc_port,
+                universe: v.universe,
+                elements: if v.elements.trim().is_empty() {
+                    "[]".into()
+                } else {
+                    v.elements.clone()
+                },
             })
             .collect(),
     })
@@ -177,6 +215,39 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                 bad("l\u{2019}adresse OSC doit commencer par /".into())
             }
             "memo" | "wait" | "osc" => {}
+            "server" => match cablepath_app_dto::showcontrol::server_items(&c.payload) {
+                Err(e) => bad(e),
+                Ok(items) if items.is_empty() => bad("aucune action serveur".into()),
+                Ok(items) => {
+                    for it in items {
+                        if !l.servers.iter().any(|v| v.id == it.server) {
+                            bad(format!(
+                                "le serveur de \u{ab}\u{a0}{}\u{a0}\u{bb} n\u{2019}existe plus",
+                                it.element.label
+                            ));
+                        }
+                    }
+                }
+            },
+            "goto" => match cablepath_app_dto::showcontrol::goto_target(&c.payload) {
+                Err(e) => bad(e),
+                Ok(t)
+                    if !l
+                        .cues
+                        .iter()
+                        .any(|o| o.number.trim().eq_ignore_ascii_case(t.trim())) =>
+                {
+                    bad(format!(
+                        "GO TO : aucune cue num\u{e9}rot\u{e9}e \u{ab}\u{a0}{t}\u{a0}\u{bb}"
+                    ))
+                }
+                Ok(_) => {}
+            },
+            "countdown" => {
+                if let Err(e) = cablepath_app_dto::showcontrol::countdown_to(&c.payload) {
+                    bad(e);
+                }
+            }
             k => bad(format!("type inconnu \u{ab}\u{a0}{k}\u{a0}\u{bb}")),
         }
     }

@@ -127,6 +127,9 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "ledwall" => dialog
             .add_filter("LED Wall Tool", &["ledwall"])
             .blocking_pick_file(),
+        "gdtf" => dialog
+            .add_filter("GDTF", &["gdtf", "GDTF"])
+            .blocking_pick_file(),
         "project" => dialog.blocking_pick_folder(),
         "new-project" => dialog
             .set_file_name("Projet.cablepath")
@@ -837,6 +840,63 @@ fn ws_import_ledwall(
     with_ws(&ws, |w| w.import_ledwall(Path::new(path.trim()), replace))
 }
 
+/// The project's equipment library (current revision of each type).
+#[tauri::command]
+fn ws_equipment_library(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::equipment::EquipmentTypeDto>, AppError> {
+    with_ws(&ws, |w| w.equipment_library())
+}
+
+/// Read a `.gdtf` file and stage it against the library. Nothing is written to the library.
+#[tauri::command]
+fn ws_equipment_stage(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.stage_gdtf(Path::new(path.trim()), &at))
+}
+
+/// The staged import still waiting for a decision, if any.
+#[tauri::command]
+fn ws_equipment_pending(
+    ws: State<'_, Workspace>,
+) -> Result<Option<cablepath_app_dto::equipment::StagedEquipmentImportDto>, AppError> {
+    with_ws(&ws, |w| w.pending_equipment_import())
+}
+
+/// Accept or skip one staged row, or every row when `position` is `None`.
+#[tauri::command]
+fn ws_equipment_decide(
+    batch: String,
+    position: Option<i64>,
+    accept: bool,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, AppError> {
+    with_ws(&ws, |w| match position {
+        Some(p) => w.decide_equipment_row(&batch, p, accept),
+        None => w.decide_equipment_all(&batch, accept),
+    })
+}
+
+/// Write the accepted rows in one transaction.
+#[tauri::command]
+fn ws_equipment_apply(
+    batch: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::EquipmentApplyDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.apply_equipment_import(&batch, &at))
+}
+
+/// Close a staged import without writing anything to the library.
+#[tauri::command]
+fn ws_equipment_discard(batch: String, ws: State<'_, Workspace>) -> Result<(), AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.discard_equipment_import(&batch, &at))
+}
+
 #[tauri::command]
 fn ws_set_gear(
     gear: Option<String>,
@@ -1505,6 +1565,12 @@ pub fn run() {
             ws_set_gear,
             ws_export_led,
             ws_import_ledwall,
+            ws_equipment_library,
+            ws_equipment_stage,
+            ws_equipment_pending,
+            ws_equipment_decide,
+            ws_equipment_apply,
+            ws_equipment_discard,
             ws_set_show,
             ws_set_cue_list,
             dmx_send,

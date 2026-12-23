@@ -888,6 +888,7 @@ impl ProjectWorkspace {
             .save_cue_list(&cablepath_project_store::CueListRecord {
                 cues: Vec::new(),
                 fixtures: cur.fixtures,
+                servers: cur.servers,
                 start_ms: cur.start_ms,
             })
             .map_err(store_err)?;

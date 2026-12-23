@@ -14,12 +14,12 @@ pub struct CueRecord {
     pub id: i64,
     pub number: String,
     pub name: String,
-    /// `memo`, `wait`, `light` or `osc`.
+    /// `memo`, `wait`, `light`, `osc`, `server`, `goto` or `countdown`.
     pub kind: String,
     pub duration_ms: i64,
     pub pre_wait_ms: i64,
     pub post_wait_ms: i64,
-    /// `none`, `continue` or `follow`.
+    /// `none`, `continue`, `follow` or `link`.
     pub cont: String,
     pub armed: bool,
     /// `sacn`, `artnet`, or empty for cues that are not lights.
@@ -31,6 +31,9 @@ pub struct CueRecord {
     pub osc_address: String,
     /// One argument per line.
     pub osc_args: String,
+    /// JSON for the kinds that need more than the columns above (`server`,
+    /// `goto`, `countdown`); empty otherwise.
+    pub payload: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,11 +47,31 @@ pub struct FixtureRecord {
     pub attrs: Vec<String>,
 }
 
+/// A media server of the show: where it is and what was typed in for it.
+/// Whether it is switched on is never stored: every start is OFF.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerRecord {
+    pub id: String,
+    /// `smode`, `smode_osc`, `resolume`, `artnet`, `osc` or `simulation`.
+    pub kind: String,
+    pub name: String,
+    pub host: String,
+    /// HTTP port (Resolume, Smode) or the OSC port of an OSC server; 0 = the default.
+    pub port: i64,
+    /// Resolume's OSC backup port; 0 = none.
+    pub osc_port: i64,
+    /// Art-Net universe.
+    pub universe: i64,
+    /// JSON list of the elements typed in by hand.
+    pub elements: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CueListRecord {
     pub cues: Vec<CueRecord>,
     pub fixtures: Vec<FixtureRecord>,
-    /// Planned start of the show, ms since midnight (migration 29); `None` = not set.
+    pub servers: Vec<ServerRecord>,
+    /// Planned start of the show, ms since midnight (migration 31); `None` = not set.
     pub start_ms: Option<i64>,
 }
 
@@ -66,18 +89,19 @@ impl ProjectStore {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM cues", [])?;
         tx.execute("DELETE FROM light_fixtures", [])?;
+        tx.execute("DELETE FROM show_servers", [])?;
         tx.execute("DELETE FROM show_plan", [])?;
         if let Some(ms) = r.start_ms {
             tx.execute("INSERT INTO show_plan (id, start_ms) VALUES (1, ?1)", [ms])?;
         }
         for (i, c) in r.cues.iter().enumerate() {
             tx.execute(
-                "INSERT INTO cues (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args) \
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+                "INSERT INTO cues (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
                 params![
                     c.id, i as i64, c.number, c.name, c.kind, c.duration_ms, c.pre_wait_ms, c.post_wait_ms,
                     c.cont, c.armed as i64, c.protocol, c.universe, c.host, c.channels, c.fade_ms,
-                    c.osc_address, c.osc_args
+                    c.osc_address, c.osc_args, c.payload
                 ],
             )?;
         }
@@ -85,6 +109,12 @@ impl ProjectStore {
             tx.execute(
                 "INSERT INTO light_fixtures (id, position, name, protocol, universe, host, address, attrs) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
                 params![f.id, i as i64, f.name, f.protocol, f.universe, f.host, f.address, f.attrs.join(&ATTR_SEP.to_string())],
+            )?;
+        }
+        for (i, sv) in r.servers.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO show_servers (id, position, kind, name, host, port, osc_port, universe, elements) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                params![sv.id, i as i64, sv.kind, sv.name, sv.host, sv.port, sv.osc_port, sv.universe, sv.elements],
             )?;
         }
         tx.commit()?;
@@ -97,7 +127,7 @@ impl ProjectStore {
         let mut cues: Vec<CueRecord> = self
             .conn
             .prepare(
-                "SELECT id, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args FROM cues ORDER BY position",
+                "SELECT id, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload FROM cues ORDER BY position",
             )?
             .query_map([], |r| {
                 Ok(CueRecord {
@@ -117,6 +147,7 @@ impl ProjectStore {
                     fade_ms: r.get(13)?,
                     osc_address: r.get(14)?,
                     osc_args: r.get(15)?,
+                    payload: r.get(16)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -154,6 +185,22 @@ impl ProjectStore {
                 })
             })?
             .collect::<Result<_, _>>()?;
+        let servers = self
+            .conn
+            .prepare("SELECT id, kind, name, host, port, osc_port, universe, elements FROM show_servers ORDER BY position")?
+            .query_map([], |r| {
+                Ok(ServerRecord {
+                    id: r.get(0)?,
+                    kind: r.get(1)?,
+                    name: r.get(2)?,
+                    host: r.get(3)?,
+                    port: r.get(4)?,
+                    osc_port: r.get(5)?,
+                    universe: r.get(6)?,
+                    elements: r.get(7)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
         let start_ms = self
             .conn
             .query_row("SELECT start_ms FROM show_plan WHERE id = 1", [], |r| {
@@ -163,6 +210,7 @@ impl ProjectStore {
         Ok(CueListRecord {
             cues,
             fixtures,
+            servers,
             start_ms,
         })
     }

@@ -171,6 +171,8 @@ impl ShowRunner {
     fn fired(self, fired: &[Fired]) {
         let mut refused = None;
         self.show.update_value(|s| {
+            // What the engine could not do by itself is said the same way.
+            refused = s.engine.take_notices().pop();
             for f in fired {
                 if let Err(e) = apply_fired(&mut s.lights, f, &s.patch) {
                     refused = Some(e);
@@ -187,7 +189,7 @@ impl ShowRunner {
 
     /// Everything that is due by now: chained cues, the timed start, fades.
     pub fn step(self) {
-        let Some((now, _)) = clock() else { return };
+        let Some((now, day)) = clock() else { return };
         let timed = self.timed_start.get_untracked();
         let (fired, began) = self
             .show
@@ -197,6 +199,7 @@ impl ShowRunner {
                     && s.planned
                         .is_some_and(|p| s.last.is_some_and(|l| l < p) && p <= now);
                 s.last = Some(now);
+                s.engine.set_wall(now, day);
                 let mut f = s.engine.tick(now);
                 if due {
                     f.extend(s.engine.go(now));
@@ -219,10 +222,13 @@ impl ShowRunner {
     }
 
     fn act(self, f: impl FnOnce(&mut Engine, i64) -> Vec<Fired>) {
-        let Some((now, _)) = clock() else { return };
+        let Some((now, day)) = clock() else { return };
         let fired = self
             .show
-            .try_update_value(|s| f(&mut s.engine, now))
+            .try_update_value(|s| {
+                s.engine.set_wall(now, day);
+                f(&mut s.engine, now)
+            })
             .unwrap_or_default();
         self.fired(&fired);
         self.step();
@@ -253,21 +259,15 @@ impl ShowRunner {
         });
     }
 
-    /// Stop everything and drop every lighting level.
+    /// Stop everything, pause the servers' timelines and drop every lighting level.
     pub fn panic(self) {
-        self.show.update_value(|s| {
-            s.engine.panic();
-            s.lights.clear();
-        });
-        self.refresh();
+        self.show.update_value(|s| s.lights.clear());
+        self.act(|e, now| e.panic_pause(now));
     }
 
     /// Back to the first cue, nothing played.
     pub fn rewind(self) {
-        self.act(|e, _| {
-            e.rewind();
-            Vec::new()
-        });
+        self.act(|e, now| e.stop_all(now));
     }
 
     pub fn adjust(self, delta_ms: i64) {

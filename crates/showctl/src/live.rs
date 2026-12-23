@@ -149,11 +149,16 @@ pub fn view(e: &Engine, planned_ms: Option<i64>, now_ms: i64) -> LiveView {
                 return Row {
                     state: RowState::Running,
                     start_ms: Some(start),
-                    end_ms: Some(end),
+                    // A clip of unknown length ends when its server says so.
+                    end_ms: (!r.open).then_some(end),
                     length_ms,
                     permille: {
                         let all = is_seg.map_or(length_ms, |s| s.length_ms);
-                        permille(all - r.remaining_ms, all)
+                        if r.open {
+                            0
+                        } else {
+                            permille(all - r.remaining_ms, all)
+                        }
                     },
                 };
             }

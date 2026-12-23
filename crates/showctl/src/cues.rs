@@ -2,6 +2,7 @@
 //! engine returns what to do (`Fired`) and never sends anything itself.
 
 use crate::patch::UniverseSpec;
+use crate::servers::{Action, ElementKind, Item};
 
 /// What happens when this cue ends or starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,9 +13,22 @@ pub enum Continue {
     AutoContinue,
     /// Start the next cue when this one ends.
     AutoFollow,
+    /// Start the next cue when the server reports that this cue's clip or
+    /// timeline ended (I MISS CUE's chain). Without a known length the cue
+    /// waits for [`Engine::notify_ended`].
+    Link,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// When a countdown cue lets the next cue start, once GO has armed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountdownTo {
+    /// This long after GO.
+    After(i64),
+    /// The next time the wall clock shows this time of day (ms since midnight).
+    At(i64),
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum CueKind {
     /// A note. Instant.
     Memo,
@@ -29,9 +43,18 @@ pub enum CueKind {
     },
     /// An OSC message for the bridge (ADR-0009 slice 5), for example Flashback's `/cue/12/start`.
     Osc { address: String, args: Vec<String> },
+    /// Actions on media server elements (Resolume, Smode, Art-Net triggers, OSC
+    /// commands). `duration_ms` is the known length of the clip or timeline.
+    Server { items: Vec<Item> },
+    /// Moves NEXT to the cue with this number and restores the state as if the
+    /// cues before it had played. With a follow or continue it also starts it,
+    /// which makes a loop.
+    GoTo { target: String },
+    /// Waits, then starts the next cue. GO arms it.
+    Countdown { to: CountdownTo },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Cue {
     /// Stable id, never reused.
     pub id: u32,
@@ -66,13 +89,21 @@ impl Cue {
         match &self.kind {
             CueKind::Light { fade_ms, .. } => (*fade_ms).max(0),
             CueKind::Wait | CueKind::Memo => self.duration_ms.max(0),
-            CueKind::Osc { .. } => 0,
+            CueKind::Osc { .. } | CueKind::GoTo { .. } => 0,
+            CueKind::Server { .. } => self.duration_ms.max(0),
+            CueKind::Countdown {
+                to: CountdownTo::After(ms),
+            } => (*ms).max(0),
+            // A clock countdown gets its length when it starts.
+            CueKind::Countdown {
+                to: CountdownTo::At(_),
+            } => 0,
         }
     }
 }
 
 /// A cue that started: do this now.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Fired {
     pub cue_id: u32,
     /// The moment it started, which may be before `now` when ticks are late.
@@ -84,8 +115,14 @@ pub struct Fired {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunView {
     pub cue_id: u32,
+    /// Time left, 0 when `open`.
     pub remaining_ms: i64,
+    /// Runs until the server says it ended (no known length).
+    pub open: bool,
 }
+
+/// End time of a run with no known length.
+const OPEN: i64 = i64::MAX;
 
 /// The segment the show is in: the last note or wait that started, or the last
 /// other cue when no note or wait is running.
@@ -122,6 +159,23 @@ struct Lead {
     end: i64,
 }
 
+const DAY_MS: i64 = 86_400_000;
+
+/// Keys of what a cue leaves behind, for restoring state on a jump.
+fn is_state(k: ElementKind) -> bool {
+    matches!(
+        k,
+        ElementKind::Clip
+            | ElementKind::Column
+            | ElementKind::Layer
+            | ElementKind::Timeline
+            | ElementKind::Scene
+            | ElementKind::Parameter
+            | ElementKind::State
+            | ElementKind::Trigger
+    )
+}
+
 /// The engine keeps its own time, which stands still during a pause: `offset`
 /// is how long the show has been paused in all. Every time that goes in or
 /// comes out is the caller's.
@@ -137,6 +191,15 @@ pub struct Engine {
     paused_at: Option<i64>,
     offset: i64,
     auto_next: bool,
+    /// Cues the operator started with GO, oldest first, for BACK.
+    history: Vec<usize>,
+    /// The four emergency macros (cue ids).
+    macros: [Option<u32>; 4],
+    /// Timelines that were started and not stopped: what PANIC pauses.
+    live: Vec<Item>,
+    /// (monotonic ms, ms of day) at one moment, to turn clock countdowns into lengths.
+    wall: Option<(i64, i64)>,
+    notices: Vec<String>,
 }
 
 impl Engine {
@@ -187,7 +250,7 @@ impl Engine {
                     follow: if cont == old[r.idx].cont {
                         r.follow
                     } else {
-                        cont == Continue::AutoFollow
+                        matches!(cont, Continue::AutoFollow | Continue::Link)
                     },
                     ..r
                 })
@@ -199,6 +262,10 @@ impl Engine {
                 ..l
             })
         });
+        self.history = std::mem::take(&mut self.history)
+            .into_iter()
+            .filter_map(|i| at(&old, i))
+            .collect();
         self.played
             .retain(|p| cues.iter().any(|c| c.id == p.cue_id));
         self.cues = cues;
@@ -288,51 +355,187 @@ impl Engine {
         if self.is_hold(i) {
             let (over, keep): (Vec<Run>, Vec<Run>) = std::mem::take(&mut self.running)
                 .into_iter()
-                .partition(|r| matches!(self.cues[r.idx].kind, CueKind::Memo | CueKind::Wait));
+                .partition(|r| self.is_note(r.idx));
             self.running = keep;
             for r in over {
                 self.ended(r.idx, now);
             }
         }
+        self.history.push(i);
         self.schedule(i, now);
         out.extend(self.tick(now_ms));
         out
     }
 
-    fn is_hold(&self, i: usize) -> bool {
-        matches!(self.cues[i].kind, CueKind::Memo | CueKind::Wait) && self.cues[i].run_ms() > 0
+    /// Tell the engine what the wall clock shows now (ms since midnight), so
+    /// that clock countdowns know their length. Never guessed: without it, a
+    /// clock countdown does not start its follow-on and says so in a notice.
+    pub fn set_wall(&mut self, now_ms: i64, day_ms: i64) {
+        self.wall = Some((now_ms, day_ms.rem_euclid(DAY_MS)));
     }
 
-    /// Stop everything that runs or waits. Lighting levels stay (like a desk);
-    /// the caller decides about fades in progress. The next GO goes on from
-    /// the standby cue.
-    pub fn panic(&mut self) {
-        self.scheduled.clear();
-        self.running.clear();
-        self.lead = None;
-        self.paused_at = None;
-        self.offset = 0;
+    /// Messages for the operator, oldest first, emptied by the call.
+    pub fn take_notices(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.notices)
     }
 
-    /// Clear the played marks.
-    pub fn reset(&mut self) {
-        self.played.clear();
+    /// The cue with this number (as typed in the list).
+    pub fn find_number(&self, number: &str) -> Option<u32> {
+        let n = number.trim();
+        if n.is_empty() {
+            return None;
+        }
+        self.cues
+            .iter()
+            .find(|c| c.number.trim().eq_ignore_ascii_case(n))
+            .map(|c| c.id)
     }
 
-    /// Stop, forget what was played and stand by on the first cue.
-    pub fn rewind(&mut self) {
+    /// Jump: make this cue NEXT and restore the state as if the cues before it
+    /// had played. Returns what to send to restore it. Nothing starts.
+    pub fn jump(&mut self, cue_id: u32, now_ms: i64) -> Vec<Fired> {
+        let Some(i) = self.cues.iter().position(|c| c.id == cue_id) else {
+            return Vec::new();
+        };
         self.panic();
-        self.reset();
+        self.standby = self.armed_from(i);
+        let mut out = Vec::new();
+        self.restore_before(i, now_ms, &mut out);
+        out
+    }
+
+    /// BACK: the cue played last becomes NEXT again, and the state before it
+    /// is restored. Does nothing when no cue was started with GO.
+    ///
+    /// ASSUMPTION (not checked against I MISS CUE, which cannot be run here):
+    /// BACK does not replay the cue; GO does.
+    pub fn back(&mut self, now_ms: i64) -> Vec<Fired> {
+        let Some(i) = self.history.pop() else {
+            return Vec::new();
+        };
+        self.panic();
+        self.standby = self.armed_from(i);
+        self.played.retain(|p| {
+            self.cues
+                .iter()
+                .position(|c| c.id == p.cue_id)
+                .is_some_and(|k| k < i)
+        });
+        let mut out = Vec::new();
+        self.restore_before(i, now_ms, &mut out);
+        out
+    }
+
+    /// Emergency macro `n` (1 to 4): start its cue now, ignoring pre-wait, and
+    /// leave NEXT where it is.
+    pub fn fire_macro(&mut self, n: usize, now_ms: i64) -> Vec<Fired> {
+        let Some(id) = n
+            .checked_sub(1)
+            .and_then(|k| self.macros.get(k))
+            .copied()
+            .flatten()
+        else {
+            return Vec::new();
+        };
+        let Some(i) = self.cues.iter().position(|c| c.id == id) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        // The show stays where it is: the macro is not its current cue.
+        let lead = self.lead.take();
+        self.start(i, self.inner(now_ms), &mut out);
+        self.lead = lead;
+        out.extend(self.tick(now_ms));
+        out
+    }
+
+    /// Put a cue on macro `n` (1 to 4), or take it off with `None`.
+    pub fn set_macro(&mut self, n: usize, cue_id: Option<u32>) -> bool {
+        match n.checked_sub(1).and_then(|k| self.macros.get_mut(k)) {
+            Some(slot) => {
+                *slot = cue_id;
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn macro_id(&self, n: usize) -> Option<u32> {
+        n.checked_sub(1)
+            .and_then(|k| self.macros.get(k))
+            .copied()
+            .flatten()
+    }
+
+    /// The server says the clip or timeline of this cue ended: a linked cue
+    /// starts what follows.
+    pub fn notify_ended(&mut self, cue_id: u32, now_ms: i64) -> Vec<Fired> {
+        if let Some(k) = self
+            .running
+            .iter()
+            .position(|r| self.cues[r.idx].id == cue_id)
+        {
+            self.running[k].end = self.inner(now_ms);
+        }
+        self.tick(now_ms)
+    }
+
+    /// Linked cues running with no known length: they cannot start what
+    /// follows until [`Engine::notify_ended`].
+    pub fn link_waiting(&self) -> Vec<u32> {
+        self.running
+            .iter()
+            .filter(|r| r.end == OPEN)
+            .map(|r| self.cues[r.idx].id)
+            .collect()
+    }
+
+    /// PANIC: pause the live timelines and stop automatic follow-ons. Clips
+    /// that are on stay on. GO continues the list.
+    pub fn panic_pause(&mut self, now_ms: i64) -> Vec<Fired> {
+        self.panic();
+        self.live_to_fired(Action::Pause, now_ms)
+    }
+
+    /// STOP ALL: stop the timelines and go back before the first cue. Clips,
+    /// Resolume and DMX do not change.
+    pub fn stop_all(&mut self, now_ms: i64) -> Vec<Fired> {
+        self.panic();
+        let out = self.live_to_fired(Action::Reset, now_ms);
+        self.live.clear();
+        self.played.clear();
+        self.history.clear();
         self.standby = self.armed_from(0);
+        out
+    }
+
+    /// A cue that has a length to count down on the live view, and that can
+    /// run over it: notes, waits, countdowns and clips of a known length.
+    fn is_hold(&self, i: usize) -> bool {
+        match self.cues[i].kind {
+            CueKind::Memo | CueKind::Wait | CueKind::Server { .. } => self.cues[i].run_ms() > 0,
+            CueKind::Countdown { .. } => true,
+            _ => false,
+        }
+    }
+
+    /// The operator's own time: it is over when GO starts the next one, and
+    /// minutes can be added to it. A clip has the length it has.
+    fn is_note(&self, i: usize) -> bool {
+        matches!(
+            self.cues[i].kind,
+            CueKind::Memo | CueKind::Wait | CueKind::Countdown { .. }
+        ) && self.is_hold(i)
     }
 
     /// Give the current segment more or less time. It never ends before now;
     /// a segment that ran over gets the extra time from now on.
     pub fn adjust(&mut self, delta_ms: i64, now_ms: i64) {
         let now = self.inner(now_ms);
+        let note = self.lead.as_ref().is_some_and(|l| self.is_note(l.idx));
         let Some(l) = &mut self.lead else { return };
         let idx = l.idx;
-        if !matches!(self.cues[idx].kind, CueKind::Memo | CueKind::Wait) {
+        if !note {
             return;
         }
         l.end = (l.end.max(now) + delta_ms).max(now);
@@ -355,6 +558,120 @@ impl Engine {
             }
             None => {}
         }
+    }
+
+    fn live_to_fired(&mut self, action: Action, now_ms: i64) -> Vec<Fired> {
+        if self.live.is_empty() {
+            return Vec::new();
+        }
+        let items: Vec<Item> = self
+            .live
+            .iter()
+            .map(|i| Item {
+                action: action.clone(),
+                ..i.clone()
+            })
+            .collect();
+        if action == Action::Pause {
+            self.live.clear();
+        }
+        vec![Fired {
+            cue_id: 0,
+            at_ms: now_ms,
+            kind: CueKind::Server { items },
+        }]
+    }
+
+    /// What it takes to be in the state left by cues `0..idx`: the last action
+    /// on each element, and the lights as they ended.
+    fn restore_before(&mut self, idx: usize, now_ms: i64, out: &mut Vec<Fired>) {
+        let mut items: Vec<Item> = Vec::new();
+        let mut lights: Vec<(UniverseSpec, Vec<String>)> = Vec::new();
+        for c in self.cues[..idx].iter().filter(|c| c.armed) {
+            match &c.kind {
+                CueKind::Server { items: its } => {
+                    for it in its.iter().filter(|it| is_state(it.element.kind)) {
+                        items.retain(|o| {
+                            !(o.server == it.server
+                                && o.element.kind == it.element.kind
+                                && o.element.uuid == it.element.uuid)
+                        });
+                        items.push(it.clone());
+                    }
+                }
+                CueKind::Light { spec, channels, .. } => {
+                    match lights.iter_mut().find(|(sp, _)| sp == spec) {
+                        Some((_, v)) => v.push(channels.clone()),
+                        None => lights.push((spec.clone(), vec![channels.clone()])),
+                    }
+                }
+                _ => {}
+            }
+        }
+        let id = self.cues.get(idx).map_or(0, |c| c.id);
+        for (spec, v) in lights {
+            out.push(Fired {
+                cue_id: id,
+                at_ms: now_ms,
+                kind: CueKind::Light {
+                    spec,
+                    channels: v.join(" "),
+                    fade_ms: 0,
+                },
+            });
+        }
+        if !items.is_empty() {
+            self.live.clear();
+            self.live.extend(
+                items
+                    .iter()
+                    .filter(|i| i.element.kind == ElementKind::Timeline && i.action == Action::On)
+                    .cloned(),
+            );
+            out.push(Fired {
+                cue_id: id,
+                at_ms: now_ms,
+                kind: CueKind::Server { items },
+            });
+        }
+    }
+
+    fn track_live(&mut self, kind: &CueKind) {
+        let CueKind::Server { items } = kind else {
+            return;
+        };
+        for it in items
+            .iter()
+            .filter(|i| i.element.kind == ElementKind::Timeline)
+        {
+            self.live
+                .retain(|l| !(l.server == it.server && l.element.uuid == it.element.uuid));
+            if it.action == Action::On {
+                self.live.push(it.clone());
+            }
+        }
+    }
+
+    /// Ms of day shown by the wall clock at `now_ms`, when it was set.
+    fn wall_at(&self, now_ms: i64) -> Option<i64> {
+        self.wall
+            .map(|(t0, d0)| (d0 + (now_ms - t0)).rem_euclid(DAY_MS))
+    }
+
+    /// Stop everything that runs or waits. Lighting levels stay (like a desk);
+    /// the caller decides about fades in progress. The next GO goes on from
+    /// the standby cue.
+    pub fn panic(&mut self) {
+        self.scheduled.clear();
+        self.running.clear();
+        self.lead = None;
+        self.paused_at = None;
+        self.offset = 0;
+    }
+
+    /// Clear the played marks.
+    pub fn reset(&mut self) {
+        self.played.clear();
     }
 
     fn schedule(&mut self, idx: usize, at: i64) {
@@ -421,7 +738,7 @@ impl Engine {
         let next = if follow {
             self.armed_from(idx + 1)
         } else if self.auto_next
-            && self.is_hold(idx)
+            && self.is_note(idx)
             && self.cues[idx].cont == Continue::None
             && self.lead.as_ref().is_some_and(|l| l.idx == idx)
         {
@@ -434,14 +751,67 @@ impl Engine {
         }
     }
 
+    /// Whether the next cue starts when this one ends.
+    fn follows_end(&self, idx: usize) -> bool {
+        let c = &self.cues[idx];
+        matches!(c.kind, CueKind::Countdown { .. })
+            || matches!(c.cont, Continue::AutoFollow | Continue::Link)
+    }
+
     fn start(&mut self, idx: usize, at: i64, out: &mut Vec<Fired>) {
         let c = self.cues[idx].clone();
-        let run = c.run_ms();
+        let real = at + self.offset;
+        out.push(Fired {
+            cue_id: c.id,
+            at_ms: real,
+            kind: c.kind.clone(),
+        });
+        self.track_live(&c.kind);
+        let mut run = c.run_ms();
+        let mut follows = self.follows_end(idx);
+        match &c.kind {
+            CueKind::GoTo { target } => match self.find_number(target) {
+                Some(id) => {
+                    if let Some(t) = self.cues.iter().position(|k| k.id == id) {
+                        self.standby = self.armed_from(t);
+                        self.restore_before(t, real, out);
+                        if matches!(c.cont, Continue::AutoFollow | Continue::AutoContinue) {
+                            self.schedule(t, at);
+                        }
+                    }
+                    // GO TO moves; it does not chain on its own list position.
+                    follows = false;
+                }
+                None => {
+                    self.notices.push(format!(
+                        "cue {} : GO TO \u{ab}\u{a0}{target}\u{a0}\u{bb} introuvable, rien n\u{2019}a boug\u{e9}",
+                        c.id
+                    ));
+                    follows = false;
+                }
+            },
+            CueKind::Countdown {
+                to: CountdownTo::At(day_ms),
+            } => match self.wall_at(real) {
+                Some(w) => {
+                    let wait = (day_ms - w).rem_euclid(DAY_MS);
+                    run = wait;
+                }
+                None => {
+                    self.notices.push(format!(
+                        "cue {} : compte \u{e0} rebours \u{e0} l\u{2019}heure sans horloge r\u{e9}gl\u{e9}e, la suite ne d\u{e9}marre pas",
+                        c.id
+                    ));
+                    follows = false;
+                }
+            },
+            _ => {}
+        }
         self.played.retain(|p| p.cue_id != c.id);
         self.played.push(Played {
             cue_id: c.id,
-            start_ms: at + self.offset,
-            end_ms: (run == 0).then_some(at + self.offset),
+            start_ms: real,
+            end_ms: (run == 0 && c.cont != Continue::Link).then_some(real),
         });
         // A light or a message in the middle of a note does not take its place.
         let held = self
@@ -459,22 +829,28 @@ impl Engine {
                 end: at + run,
             });
         }
-        out.push(Fired {
-            cue_id: c.id,
-            at_ms: at + self.offset,
-            kind: c.kind.clone(),
-        });
-        let follow = c.cont == Continue::AutoFollow;
-        if run > 0 {
+        if c.cont == Continue::Link && run == 0 {
+            // No known length: wait for the server to say it ended.
+            self.running.push(Run {
+                idx,
+                end: OPEN,
+                follow: true,
+            });
+            self.notices.push(format!(
+                "cue {} : encha\u{ee}nement sans dur\u{e9}e connue, la suite attend la fin annonc\u{e9}e par le serveur",
+                c.id
+            ));
+        } else if run > 0 {
             self.running.push(Run {
                 idx,
                 end: at + run,
-                follow,
+                follow: follows,
             });
-        } else if follow {
+        } else if follows {
             self.after(idx, true, at);
         }
         if c.cont == Continue::AutoContinue
+            && !matches!(c.kind, CueKind::GoTo { .. })
             && let Some(n) = self.armed_from(idx + 1)
         {
             self.schedule(
@@ -495,7 +871,12 @@ impl Engine {
                     r.idx,
                     RunView {
                         cue_id: self.cues[r.idx].id,
-                        remaining_ms: (r.end - now).max(0),
+                        remaining_ms: if r.end == OPEN {
+                            0
+                        } else {
+                            (r.end - now).max(0)
+                        },
+                        open: r.end == OPEN,
                     },
                 )
             })
@@ -672,6 +1053,284 @@ mod tests {
         assert!(!e.has_played(2));
     }
 
+    use crate::servers::{Action, ElementKind, ElementRef, Item};
+
+    fn srv(id: u32, kind: ElementKind, uuid: &str, action: Action) -> Cue {
+        let mut c = Cue::new(
+            id,
+            &format!("s{id}"),
+            CueKind::Server {
+                items: vec![Item {
+                    server: "r".into(),
+                    element: ElementRef {
+                        kind,
+                        uuid: uuid.into(),
+                        label: uuid.into(),
+                        parent: String::new(),
+                    },
+                    action,
+                }],
+            },
+        );
+        c.number = id.to_string();
+        c
+    }
+
+    fn items_of(f: &Fired) -> Vec<(String, String)> {
+        match &f.kind {
+            CueKind::Server { items } => items
+                .iter()
+                .map(|i| (i.element.uuid.clone(), i.action.to_text()))
+                .collect(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn server_cue_fires_its_items() {
+        let mut e = Engine::new(vec![srv(1, ElementKind::Clip, "a", Action::On)]);
+        let f = e.go(0);
+        assert_eq!(items_of(&f[0]), vec![("a".into(), "on".into())]);
+    }
+
+    #[test]
+    fn goto_moves_next_without_starting_and_restores_state() {
+        let mut g = Cue::new(4, "loop", CueKind::GoTo { target: "2".into() });
+        g.number = "4".into();
+        let mut e = Engine::new(vec![
+            srv(1, ElementKind::Clip, "a", Action::On),
+            srv(2, ElementKind::Clip, "b", Action::On),
+            srv(3, ElementKind::Clip, "a", Action::Off),
+            g,
+        ]);
+        for t in 0..3 {
+            e.go(t);
+        }
+        let f = e.go(10);
+        // GO TO itself, then the restore for the state before cue 2: clip a on.
+        assert_eq!(f[0].cue_id, 4);
+        assert_eq!(f.len(), 2);
+        assert_eq!(items_of(&f[1]), vec![("a".into(), "on".into())]);
+        assert_eq!(e.standby_id(), Some(2), "NEXT is the target, not started");
+        assert_eq!(e.go(11)[0].cue_id, 2);
+    }
+
+    #[test]
+    fn goto_with_follow_starts_the_target_and_loops() {
+        let mut g = Cue::new(2, "loop", CueKind::GoTo { target: "1".into() });
+        g.cont = Continue::AutoFollow;
+        g.number = "2".into();
+        let mut a = wait(1, 1000);
+        a.number = "1".into();
+        a.cont = Continue::AutoFollow;
+        let mut e = Engine::new(vec![a, g]);
+        assert_eq!(ids(&e.go(0)), vec![1]);
+        assert_eq!(ids(&e.tick(1000)), vec![2, 1], "GO TO then cue 1 again");
+        assert_eq!(ids(&e.tick(2000)), vec![2, 1]);
+    }
+
+    #[test]
+    fn goto_to_a_missing_number_moves_nothing_and_says_so() {
+        let mut e = Engine::new(vec![Cue::new(
+            1,
+            "x",
+            CueKind::GoTo {
+                target: "99".into(),
+            },
+        )]);
+        e.go(0);
+        assert_eq!(e.take_notices().len(), 1);
+        assert!(e.take_notices().is_empty());
+    }
+
+    #[test]
+    fn countdown_waits_after_go_then_starts_the_next_cue() {
+        let c = Cue::new(
+            1,
+            "wait for it",
+            CueKind::Countdown {
+                to: CountdownTo::After(5000),
+            },
+        );
+        let mut e = Engine::new(vec![c, memo(2)]);
+        assert_eq!(ids(&e.go(0)), vec![1]);
+        assert_eq!(e.running(1000)[0].remaining_ms, 4000);
+        assert!(e.tick(4999).is_empty());
+        assert_eq!(ids(&e.tick(5000)), vec![2]);
+    }
+
+    #[test]
+    fn clock_countdown_uses_the_wall_clock_and_never_guesses() {
+        let at = |h: i64, m: i64| (h * 60 + m) * 60_000;
+        let mk = || {
+            Engine::new(vec![
+                Cue::new(
+                    1,
+                    "at 20:00",
+                    CueKind::Countdown {
+                        to: CountdownTo::At(at(20, 0)),
+                    },
+                ),
+                memo(2),
+            ])
+        };
+        let mut e = mk();
+        e.set_wall(1000, at(19, 59));
+        e.go(1000);
+        assert_eq!(e.running(1000)[0].remaining_ms, 60_000);
+        assert!(e.tick(60_999).is_empty());
+        assert_eq!(ids(&e.tick(61_000)), vec![2]);
+        // Past 20:00 already: it waits for tomorrow, not for zero.
+        let mut late = mk();
+        late.set_wall(0, at(20, 1));
+        late.go(0);
+        assert_eq!(late.running(0)[0].remaining_ms, DAY_MS - 60_000);
+        // No clock set: no follow-on, and a notice.
+        let mut none = mk();
+        none.go(0);
+        assert!(none.tick(10 * DAY_MS).is_empty());
+        assert_eq!(none.take_notices().len(), 1);
+    }
+
+    #[test]
+    fn link_starts_the_next_cue_when_the_server_says_it_ended() {
+        let mut a = srv(1, ElementKind::Timeline, "tl", Action::On);
+        a.cont = Continue::Link;
+        let mut e = Engine::new(vec![a, memo(2)]);
+        e.go(0);
+        assert!(e.tick(60_000).is_empty(), "no known length: it waits");
+        assert_eq!(e.link_waiting(), vec![1]);
+        assert!(e.running(0)[0].open);
+        assert_eq!(ids(&e.notify_ended(1, 75_000)), vec![2]);
+        assert!(e.link_waiting().is_empty());
+    }
+
+    #[test]
+    fn link_with_a_known_length_follows_by_itself() {
+        let mut a = srv(1, ElementKind::Clip, "c", Action::On);
+        a.cont = Continue::Link;
+        a.duration_ms = 3000;
+        let mut e = Engine::new(vec![a, memo(2)]);
+        e.go(0);
+        assert_eq!(e.running(1000)[0].remaining_ms, 2000);
+        assert_eq!(ids(&e.tick(3000)), vec![2]);
+    }
+
+    #[test]
+    fn macros_fire_at_once_and_leave_next_alone() {
+        let mut m = memo(9);
+        m.pre_wait_ms = 5000;
+        let mut e = Engine::new(vec![memo(1), memo(2), m]);
+        assert!(e.set_macro(1, Some(9)));
+        assert!(!e.set_macro(5, Some(9)));
+        assert!(!e.set_macro(0, Some(9)));
+        assert_eq!(e.macro_id(1), Some(9));
+        assert_eq!(ids(&e.fire_macro(1, 100)), vec![9], "pre-wait ignored");
+        assert_eq!(e.standby_id(), Some(1));
+        assert!(e.fire_macro(2, 100).is_empty());
+        assert!(e.fire_macro(0, 100).is_empty());
+    }
+
+    #[test]
+    fn jump_restores_the_last_action_of_every_element_and_the_lights() {
+        let spec = UniverseSpec {
+            protocol: Protocol::Sacn,
+            universe: 1,
+            host: String::new(),
+        };
+        let l = |id, ch: &str| {
+            Cue::new(
+                id,
+                "l",
+                CueKind::Light {
+                    spec: spec.clone(),
+                    channels: ch.into(),
+                    fade_ms: 2000,
+                },
+            )
+        };
+        let mut e = Engine::new(vec![
+            srv(1, ElementKind::Clip, "a", Action::On),
+            l(2, "1=full"),
+            srv(3, ElementKind::Clip, "a", Action::Off),
+            srv(4, ElementKind::Scene, "s", Action::On),
+            l(5, "1=0 2=full"),
+            srv(6, ElementKind::Marker, "m", Action::On),
+            memo(7),
+        ]);
+        let f = e.jump(7, 50);
+        assert_eq!(e.standby_id(), Some(7));
+        assert_eq!(f.len(), 2);
+        match &f[0].kind {
+            CueKind::Light {
+                channels, fade_ms, ..
+            } => assert_eq!((channels.as_str(), *fade_ms), ("1=full 1=0 2=full", 0)),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            items_of(&f[1]),
+            vec![("a".into(), "off".into()), ("s".into(), "on".into())],
+            "markers are triggers, not state"
+        );
+        assert!(e.jump(99, 0).is_empty());
+    }
+
+    #[test]
+    fn disarmed_cues_leave_no_state() {
+        let mut off = srv(1, ElementKind::Clip, "a", Action::On);
+        off.armed = false;
+        let mut e = Engine::new(vec![off, memo(2)]);
+        assert!(e.jump(2, 0).is_empty());
+    }
+
+    #[test]
+    fn back_makes_the_last_cue_next_again_with_the_state_before_it() {
+        let mut e = Engine::new(vec![
+            srv(1, ElementKind::Clip, "a", Action::On),
+            srv(2, ElementKind::Clip, "b", Action::On),
+        ]);
+        e.go(0);
+        e.go(10);
+        assert!(e.has_played(2));
+        let f = e.back(20);
+        assert_eq!(e.standby_id(), Some(2));
+        assert!(!e.has_played(2) && e.has_played(1));
+        assert_eq!(items_of(&f[0]), vec![("a".into(), "on".into())]);
+        let g = e.back(30);
+        assert_eq!(e.standby_id(), Some(1));
+        assert!(g.is_empty(), "nothing before cue 1");
+        assert!(e.back(40).is_empty(), "history is empty");
+    }
+
+    #[test]
+    fn panic_pauses_live_timelines_and_stop_all_rewinds() {
+        let mut a = srv(1, ElementKind::Timeline, "tl", Action::On);
+        a.cont = Continue::Link;
+        let mut e = Engine::new(vec![a, memo(2)]);
+        e.go(0);
+        let p = e.panic_pause(5);
+        assert_eq!(items_of(&p[0]), vec![("tl".into(), "pause".into())]);
+        assert!(e.is_idle(), "follow-ons stopped");
+        assert!(e.panic_pause(6).is_empty(), "already paused");
+        // Start again, then STOP ALL.
+        e.set_standby(1);
+        e.go(10);
+        let s = e.stop_all(11);
+        assert_eq!(items_of(&s[0]), vec![("tl".into(), "reset".into())]);
+        assert_eq!(e.standby_id(), Some(1));
+        assert!(!e.has_played(1));
+    }
+
+    #[test]
+    fn find_number_trims_and_ignores_case() {
+        let mut c = memo(1);
+        c.number = " 1A ".into();
+        let e = Engine::new(vec![c]);
+        assert_eq!(e.find_number("1a"), Some(1));
+        assert_eq!(e.find_number(""), None);
+        assert_eq!(e.find_number("2"), None);
+    }
+
     #[test]
     fn go_ends_the_running_note_and_its_follow_does_not_fire_twice() {
         let mut a = wait(1, 10_000);
@@ -736,7 +1395,7 @@ mod tests {
         assert_eq!((ids(&f), f[0].at_ms), (vec![2], 5600));
         // GO during a pause starts the next cue and ends the pause.
         e.pause(5700);
-        e.rewind();
+        e.stop_all(5800);
         e.go(6000);
         e.pause(6100);
         assert_eq!(ids(&e.go(7000)), vec![2]);

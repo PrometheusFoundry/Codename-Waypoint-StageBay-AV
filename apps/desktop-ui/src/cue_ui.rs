@@ -48,7 +48,12 @@ pub fn is_section(c: &CueDto) -> bool {
 pub fn length(c: &CueDto) -> i64 {
     match c.kind.as_str() {
         "light" => c.fade_ms,
-        "osc" => 0,
+        "osc" | "goto" => 0,
+        "countdown" => match cablepath_app_dto::showcontrol::countdown_to(&c.payload) {
+            Ok(cablepath_showctl::cues::CountdownTo::After(ms)) => ms,
+            // To a time of day: the length is known when it starts.
+            _ => 0,
+        },
         _ => c.duration_ms,
     }
 }

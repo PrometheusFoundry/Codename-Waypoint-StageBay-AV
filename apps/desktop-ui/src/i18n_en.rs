@@ -3,6 +3,41 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Types d'\u{e9}quipement", "Equipment types"),
+    ("inconnu", "unknown"),
+    ("identique", "unchanged"),
+    ("Accepter", "Accept"),
+    ("Ignorer", "Skip"),
+    ("Import en attente", "Pending import"),
+    (
+        " \u{b7} rien n'est \u{e9}crit dans la biblioth\u{e8}que avant \u{ab} Appliquer \u{bb}.",
+        " \u{b7} nothing is written to the library before \u{201c}Apply\u{201d}.",
+    ),
+    (" ligne(s) \u{e0} d\u{e9}cider", " row(s) to decide"),
+    ("Tout accepter", "Accept all"),
+    ("Abandonner", "Discard"),
+    ("Biblioth\u{e8}que d'\u{e9}quipements", "Equipment library"),
+    (
+        "Ouvrez un projet enregistr\u{e9} pour g\u{e9}rer ses \u{e9}quipements.",
+        "Open a saved project to manage its equipment.",
+    ),
+    (
+        "Aucun \u{e9}quipement pour l'instant. Importez un fichier .gdtf.",
+        "No equipment yet. Import a .gdtf file.",
+    ),
+    ("Modes", "Modes"),
+    ("Importer un fichier GDTF", "Import a GDTF file"),
+    (
+        "Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}.",
+        "The file is read as data (nothing is executed), copied unchanged into the project, then compared with the library. A missing weight stays unknown: it is never made up.",
+    ),
+    (" ajout\u{e9}(s), ", " added, "),
+    (" r\u{e9}vis\u{e9}(s), ", " revised, "),
+    (" ignor\u{e9}(s).", " skipped."),
+    (
+        "Choisir un fichier .gdtf\u{2026}",
+        "Choose a .gdtf file\u{2026}",
+    ),
     ("Langue", "Language"),
     ("Typographie", "Typography"),
     ("Explorateur", "Explorer"),
