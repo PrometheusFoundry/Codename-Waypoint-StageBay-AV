@@ -9,6 +9,7 @@ use cablepath_library::Diagram;
 use cablepath_library::diagram::{SubDiagram, with_master};
 use cablepath_library::gear_link;
 use cablepath_library::layout::{NODE_H, NODE_W, layout_with};
+use cablepath_library::power;
 use leptos::prelude::*;
 use std::collections::BTreeMap;
 
@@ -175,5 +176,38 @@ pub fn PatchDiagram(
                 }.into_any()
             }}
         </div>
+    }
+}
+
+/// Electrical load of every source that has a capacity (see `cablepath_library::power`).
+#[component]
+pub fn PowerLoads(gear: Signal<Gear>) -> impl IntoView {
+    view! {
+        {move || {
+            let g = gear.get();
+            let rows = power::loads(&g);
+            if rows.is_empty() {
+                return ().into_any();
+            }
+            let body = rows.into_iter().map(|l| {
+                let name = g.item(&l.source).map(|i| i.name.clone()).unwrap_or_else(|| l.source.clone());
+                let (load, class) = match (l.total_w, l.permille) {
+                    (Some(w), Some(pm)) => (
+                        format!("{} W / {} W \u{b7} {}.{} %", w, l.capacity_w, pm / 10, pm % 10),
+                        if l.over() { "chip bad" } else { "chip ok" },
+                    ),
+                    _ => (
+                        format!("{} : {}", tr("Inconnue"), l.unknown.join(", ")),
+                        "chip bad",
+                    ),
+                };
+                view! { <tr data-testid=format!("power-load-{}", l.source)><td>{name}</td><td><span class=class>{load}</span></td></tr> }
+            }).collect_view();
+            view! {
+                <div class="pane-head"><h2>{tr("Charge \u{e9}lectrique")}</h2></div>
+                <table class="table" data-testid="power-loads"><tbody>{body}</tbody></table>
+                <p class="muted">{tr("Estimation \u{e0} partir des puissances saisies, \u{e0} faire valider par une personne qualifi\u{e9}e. Un appareil sans puissance rend la charge inconnue.")}</p>
+            }.into_any()
+        }}
     }
 }

@@ -1,5 +1,5 @@
 //! The one place lighting leaves StageBay: one socket, one sACN source id and
-//! one sequence per universe, for the Cues page and for Flashback's light cues.
+//! one sequence per universe, for the Cues page and for MediaServer's light cues.
 //!
 //! Two parts that drive the same universe are merged here, the highest level
 //! winning channel by channel. Sent apart under one source id, their frames
@@ -19,7 +19,7 @@ const SILENT: Duration = Duration::from_millis(2500);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
     Cues,
-    Flashback,
+    MediaServer,
 }
 
 /// One frame, already checked: 1 to 512 levels for a universe in range.
@@ -149,7 +149,7 @@ mod tests {
     fn two_parts_on_one_universe_are_one_source() {
         let (mut w, t) = (Wire::default(), Instant::now());
         let a = w.packet(Part::Cues, &frame(&[10, 200], 100), t);
-        let b = w.packet(Part::Flashback, &frame(&[90, 20, 30], 100), t);
+        let b = w.packet(Part::MediaServer, &frame(&[90, 20, 30], 100), t);
         assert_eq!(&b[126..], [90, 200, 30], "the highest level wins");
         assert_eq!(a[22..38], b[22..38], "one source id");
         assert_eq!((a[111], b[111]), (1, 2), "one count");
@@ -160,17 +160,17 @@ mod tests {
         let (mut w, t) = (Wire::default(), Instant::now());
         w.packet(Part::Cues, &frame(&[10, 200], 100), t);
         let later = t + Duration::from_secs(1);
-        let b = w.packet(Part::Flashback, &frame(&[5, 5], 100), later);
+        let b = w.packet(Part::MediaServer, &frame(&[5, 5], 100), later);
         assert_eq!(&b[126..], [10, 200]);
         let later = t + SILENT;
-        let b = w.packet(Part::Flashback, &frame(&[5, 5], 100), later);
+        let b = w.packet(Part::MediaServer, &frame(&[5, 5], 100), later);
         assert_eq!(&b[126..], [5, 5]);
     }
 
     #[test]
     fn the_higher_priority_owns_the_universe() {
         let (mut w, t) = (Wire::default(), Instant::now());
-        w.packet(Part::Flashback, &frame(&[1, 1], 150), t);
+        w.packet(Part::MediaServer, &frame(&[1, 1], 150), t);
         let b = w.packet(Part::Cues, &frame(&[255, 255], 100), t);
         assert_eq!((b[108], &b[126..]), (150, &[1, 1][..]));
     }
@@ -189,8 +189,8 @@ mod tests {
         w.packet(Part::Cues, &frame(&[255, 255], 100), t);
         let mut f = frame(&[1, 2], 100);
         f.to = "10.0.0.9:5568".parse().unwrap();
-        assert_eq!(&w.packet(Part::Flashback, &f, t)[126..], [1, 2]);
+        assert_eq!(&w.packet(Part::MediaServer, &f, t)[126..], [1, 2]);
         f.universe = 2;
-        assert_eq!(&w.packet(Part::Flashback, &f, t)[126..], [1, 2]);
+        assert_eq!(&w.packet(Part::MediaServer, &f, t)[126..], [1, 2]);
     }
 }

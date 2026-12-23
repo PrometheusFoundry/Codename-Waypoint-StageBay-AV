@@ -72,14 +72,69 @@ This section specializes it for StageBay and does not repeat it.
   drafted only in `docs/skills-proposals/`, never in any `.claude/skills/`
   directory (file tools are denied there by `.claude/settings.json`);
   **only the user can approve a skill.**
-- **Knowledge:** Obsidian vault `C:\Users\m.ahmed\Documents\Obsidian Vault`,
-  project folder `StageBay` (renamed 2026-12-19; backup `Waypoint - CablePath AV.bak-20261219`) (PC-local; remote environments cannot reach it, so record there from the PC). Graphify 0.9.77 is on the PC
-  (`/graphify` skill, `graphify query`); no graph exists for this repo yet.
-- **NVIDIA:** reached only from the PC, by GIDEON running
-  `the configured NVIDIA helper <light|general|strong> <prompt-file>`. Text only.
-  Never send client drawings or data; log each call in the model registry.
-- **GitHub:** allowed since 2026-10-25 (the earlier no-GitHub decision was
-  lifted by the user). Remote:
-  https://github.com/ahmedibnmubeen-ops/Codename-Waypoint---StageBay-AV (renamed 2026-12-19; the old URL redirects).
-  Work on branches and open draft PRs; never force-push. The PC working copy
-  is `C:\Users\m.ahmed\StageBay` (the old path `CablePath-AV` is a junction to it). Real client files never go in git.
+- **Knowledge:** Project notes and research belong in repository documentation. Personal knowledge bases and local workstation paths are intentionally not recorded here.
+- **GitHub:** Work on branches and open draft PRs; never force-push. Remote: https://github.com/PrometheusFoundry/Codename-Waypoint-StageBay-AV. Keep local paths machine-neutral. Real client files never go in git.
+
+## Development cleanup policy
+
+Project maintenance policy, 2026-12-23. Applies to this repository only; another
+StageBay repository follows it only if its own instructions say so. It adds to
+the handoff rule above and does not replace it.
+
+Core principle: **clean generated development waste, not development
+infrastructure.** Cleanup must be safe, measurable, and transparent. Protect
+the project first, recover storage second. Never claim a cleanup succeeded
+without verifying it.
+
+**1. End-of-session cleanup.** Before handing off work:
+1. Inspect the project for newly generated files and temporary artifacts.
+2. Identify oversized build directories: `target/debug`, `target/release`,
+   `target/tmp`, Rust incremental compilation caches, temporary test binaries,
+   disposable profiling and benchmark output, and temporary installer and
+   packaging artifacts.
+3. Remove unnecessary temporary files.
+4. Remove obsolete test outputs and generated files that can safely be recreated.
+5. Check for duplicate build artifacts and unnecessary copies.
+6. Report remaining disk usage where measurable.
+
+**2. Rust build management.**
+- Never automatically delete an entire `target` directory after every session.
+- Prefer targeted cleanup of obsolete artifacts.
+- Use `cargo clean` only when the build directory is demonstrably oversized or
+  a full rebuild is justified.
+- Preserve useful dependency caches whenever possible.
+- Never remove source files, Cargo manifests, lockfiles or configuration files.
+- Do not sacrifice significant future compilation time for insignificant
+  storage savings.
+
+**3. Project protection.** NEVER automatically delete: source code; Git
+repositories or history; uncommitted changes; user-created assets; fixtures and
+test data; documentation; project configuration; databases or persistent
+application data; release builds needed for distribution; signing certificates
+or application credentials; files whose purpose is uncertain. If uncertain,
+leave the file untouched and report it.
+
+**4. Storage monitoring.** At the beginning and end of each session: check
+available disk space, monitor project directory sizes, identify unexpected
+storage growth, flag unusually large generated directories, and report
+significant increases. Flag any individual generated directory over 5 GB and
+total project build artifacts over 10 GB.
+
+**5. Cleanup verification.** After cleanup: verify the relevant directories
+were cleaned, confirm source files and Git working-tree changes remain intact,
+check available disk space again, and report the actual storage recovered.
+
+**6. Session handoff.** Every handoff in `docs/handoffs/` includes a
+`## Storage & Cleanup Report` section with:
+- Disk space before session.
+- Disk space after session.
+- Storage recovered.
+- Build artifacts removed.
+- Remaining oversized directories.
+- Any cleanup actions intentionally skipped.
+- Recommended maintenance actions.
+
+Where a measurement is impossible (for example a cloud session with no build),
+write NOT RUN or UNVERIFIED with the reason instead of leaving it out.
+Destructive cleanup beyond this policy (deleting anything in section 3, or
+`cargo clean` without the justification in section 2) needs the user's approval.

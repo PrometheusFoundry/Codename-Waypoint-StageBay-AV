@@ -1,8 +1,8 @@
-// <flashback-slot>: the place on the Media Server page where Flashback shows.
+// <stagebay-media-slot>: the place on the Media Server page where StageBay Media Server shows.
 // StageBay rebuilds its pages when a project opens or the language changes, and a removed iframe stops
 // everything it plays. So there is ONE iframe, on the body, that is never removed: it is laid over the slot
 // while the page shows and only made invisible (still running) otherwise.
-// Beside it runs the playback page, at an address of its own: the browser then gives it its own process, as Flashback
+// Beside it runs the playback page, at an address of its own: the browser then gives it its own process, as StageBay Media Server
 // did, so a busy or crashed operator screen never stops a running cue. This file links the two.
 (function () {
   'use strict';
@@ -13,11 +13,11 @@
     if (engine) engine.remove();
     pages.pb = null;
     engine = document.createElement('iframe');
-    engine.id = 'flashback-engine';
+    engine.id = 'stagebay-media-engine';
     engine.title = 'StageBay Media Server playback';
     engine.tabIndex = -1;
     engine.allow = 'autoplay; microphone; speaker-selection; midi';
-    engine.src = `${at('flashback-engine')}playback.html`;
+    engine.src = `${at('stagebay-media-engine')}playback.html`;
     // Tiny, but in view and not hidden: the browser slows down a page it thinks nobody sees.
     Object.assign(engine.style, { position: 'fixed', left: '0', bottom: '0', width: '1px', height: '1px', border: '0', opacity: '0', pointerEvents: 'none' });
     document.body.appendChild(engine);
@@ -45,12 +45,12 @@
   };
   function start() {
     // After a crash of this whole page the player must come back by itself: outputs are waiting under black covers.
-    try { sessionStorage.setItem('flashback', '1'); } catch { /* it then starts with its page */ }
+    try { sessionStorage.setItem('stagebay-media', '1'); } catch { /* it then starts with its page */ }
     frame = document.createElement('iframe');
-    frame.id = 'flashback-frame';
+    frame.id = 'stagebay-media-frame';
     frame.title = 'StageBay Media Server';
     frame.allow = 'autoplay; fullscreen; microphone; speaker-selection; midi; display-capture; clipboard-read; clipboard-write';
-    frame.src = at('flashback');
+    frame.src = at('stagebay-media');
     // Below StageBay's own menus, palette and dialogs.
     Object.assign(frame.style, { position: 'fixed', zIndex: '1', border: '0', margin: '0', background: '#090b0e' });
     ready = false;
@@ -78,7 +78,7 @@
     frame.style.pointerEvents = on ? 'auto' : 'none';
     if (on) Object.assign(frame.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   }
-  customElements.define('flashback-slot', class extends HTMLElement {
+  customElements.define('stagebay-media-slot', class extends HTMLElement {
     connectedCallback() {
       Object.assign(this.style, { display: 'block', flex: '1 1 0', minHeight: '0', minWidth: '0' });
       // StageBay's own framework keeps nodes of its own in here: they are left alone.
@@ -105,7 +105,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (window.stagebayOpened) window.stagebayShowPlayer();
     let ran = false;
-    try { ran = !!sessionStorage.getItem('flashback'); } catch { /* same */ }
+    try { ran = !!sessionStorage.getItem('stagebay-media'); } catch { /* same */ }
     if (ran && !frame) { start(); startEngine(); place(); }
   });
 })();

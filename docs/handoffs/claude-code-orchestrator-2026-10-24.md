@@ -17,7 +17,7 @@
   - CAD input for Phase 1–2 = DXF R2000+ via Rust `dxf` 0.6.2 (MIT), behind an
     adapter. Direct DWG deferred to a separate spike (ACadSharp first) because
     every DWG path has licensing or fidelity risk and no sample exists.
-  - ODA File Converter is not usable for TKNL without ODA membership
+  - ODA File Converter is not usable for venue operations without ODA membership
     (non-commercial only for non-members).
   - Windows 10/11 first, Tauri 2 + React/TS + Rust. Based on the only visible
     device being Windows; not confirmed.

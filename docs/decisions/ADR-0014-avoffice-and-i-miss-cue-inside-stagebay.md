@@ -1,10 +1,10 @@
 # ADR-0014: AV OFFICE and I MISS CUE inside StageBay
 
-Status: PROPOSED (awaiting Mubeen's confirmation of scope; his reply so far: "everything").
+Status: PROPOSED (awaiting the project owner's confirmation of scope; the recorded scope: "everything").
 Date: 2026-12-22. Evidence: `docs/research/av-office-and-i-miss-cue-analysis.md`.
 
 ## Context
-Mubeen's own apps AV OFFICE (documentation: diagram, racks, LED, rigging CAD, gear list,
+the project owner's own apps AV OFFICE (documentation: diagram, racks, LED, rigging CAD, gear list,
 IP list) and I MISS CUE (cue list controlling Smode, Resolume, Art-Net, OSC) overlap
 StageBay's departments. He wants every function of both available in StageBay.
 
@@ -26,12 +26,12 @@ StageBay's departments. He wants every function of both available in StageBay.
 
 ## Consequences
 Large scope, split into independent slices (parity matrix, column "Slice"). Order is
-Mubeen's call; default is Documentation first, show control second.
+the project owner's call; default is Documentation first, show control second.
 
 ## Open
 Source ownership of both apps, a sample I MISS CUE show file, Smode edition, rigging scope.
 
-## Scope conflict found in Mubeen's later paste (2026-12-22, secondhand chatbot prompt)
+## Scope conflict found in the project owner's later paste (2026-12-22, follow-up scope note)
 The prompt he pasted after "everything" says StageBay must NOT be an AV OFFICE clone, has
 NO logistics module (no deliveries, case dispatch, shipping), and NO CAD authoring
 (CADcraft is the drawing tool; StageBay consumes drawings through a versioned interchange
@@ -47,7 +47,7 @@ sync through domain services and events, never UI-to-UI state; reusable assembli
 revision, date, language and stale/unapproved status. Claims in the paste come from a
 chatbot reading the website and manual and are checked only against the manuals read here.
 
-## Decision on the scope conflict (Mubeen, 2026-12-22, card): data only
+## Decision on the scope conflict (the project owner, 2026-12-22, card): data only
 No rigging drawing editor and no delivery or case-dispatch logistics. Kept: lens cone and
 throw calculations, load/weight estimates as calculations on equipment data (with the
 engineer-approval notice), per-case equipment requirements as data, spare percentages.

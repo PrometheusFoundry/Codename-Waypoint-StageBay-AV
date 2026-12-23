@@ -187,3 +187,48 @@ fn a_hand_placed_device_shows_the_reset_button_and_moves_the_canvas() {
     assert!(pinned.contains("diagram-reset"), "{pinned}");
     assert!(pinned.contains("viewBox=\"0 0 1066"), "{pinned}");
 }
+
+#[test]
+fn the_electrical_load_is_shown_and_unknown_is_not_zero() {
+    use cablepath_gear::{Dir as D, Port, PowerSpec};
+    let mut g = Gear::default();
+    g.add_item("DIST", "Distro").unwrap();
+    g.add_item("LED", "LED wall").unwrap();
+    let p = |id: &str, dir| Port {
+        id: id.into(),
+        label: id.into(),
+        signal: "Alimentation".into(),
+        dir,
+        connector: "IEC".into(),
+    };
+    g.add_module("DIST", "P", vec![p("OUT", D::Out)]).unwrap();
+    g.add_module("LED", "P", vec![p("IN", D::In)]).unwrap();
+    g.add_patch(
+        End {
+            item: "DIST".into(),
+            port: "OUT".into(),
+        },
+        End {
+            item: "LED".into(),
+            port: "IN".into(),
+        },
+        "",
+    )
+    .unwrap();
+    let spec = |d, c| PowerSpec {
+        draw_w: d,
+        capacity_w: c,
+        source: "synthetic".into(),
+    };
+    g.items[0].power = Some(spec(None, Some(1000)));
+    let unknown = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(unknown.contains("power-load-DIST"), "{unknown}");
+    assert!(
+        unknown.contains("Inconnue") && unknown.contains("LED"),
+        "{unknown}"
+    );
+    g.items[1].power = Some(spec(Some(250), None));
+    let known = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(known.contains("250 W / 1000 W"), "{known}");
+    assert!(known.contains("25.0 %"), "{known}");
+}

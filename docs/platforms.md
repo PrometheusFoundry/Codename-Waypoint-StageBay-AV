@@ -19,7 +19,7 @@ Status labels: VERIFIED, NOT RUN, PROPOSED.
 - `tauri.macos.conf.json` overrides bundle targets to app and dmg (min macOS 11).
 - `.github/workflows/ci.yml` (manual trigger only since 2026-12-19: GitHub-hosted minutes are not paid for): check (fmt on Linux, clippy, wasm clippy, tests, `--locked`) on ubuntu/windows/macos; bundle jobs on windows/macos upload unsigned installers.
 
-## Follow-ups (need Mubeen's approval)
+## Follow-ups (need the project owner's approval)
 - Code signing and notarization (outward-facing, paid accounts).
 - Pin actions by SHA.
 - Some tests use unix paths (`/tmp`, `/home`); the first Windows CI run will show them.

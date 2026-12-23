@@ -1,4 +1,4 @@
-//! Flashback Player inside StageBay (ADR-0012): gives `cablepath-showplayer`
+//! StageBay Media Server host (ADR-0012): gives `cablepath-showplayer`
 //! its private address, its output windows, displays and native dialogs.
 
 mod covers;
@@ -21,11 +21,11 @@ use tauri_plugin_dialog::{
     DialogExt, FilePath, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
 };
 
-/// `http://flashback.localhost/` on Windows, `flashback://localhost/` elsewhere.
-pub const SCHEME: &str = "flashback";
+/// `http://stagebay-media.localhost/` on Windows, `stagebay-media://localhost/` elsewhere.
+pub const SCHEME: &str = "stagebay-media";
 /// The playback page answers at an address of its own, so that the web view
-/// runs it in its own process, as Flashback did.
-pub const ENGINE_SCHEME: &str = "flashback-engine";
+/// runs it in its own process, as required for isolated playback.
+pub const ENGINE_SCHEME: &str = "stagebay-media-engine";
 
 const BLACKOUT_KEY: &str = "CommandOrControl+Shift+F12";
 
@@ -75,6 +75,7 @@ pub fn started_again(main: &WebviewWindow, args: Vec<String>, cwd: &str) {
 /// `wire` is the lighting output, shared with the Cues page.
 pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    // Keep the established app-data directory so existing StageBay shows and settings remain available.
     let dir = app.path().app_config_dir()?.join("flashback");
     let standalone = app
         .path()
@@ -196,7 +197,7 @@ fn lost(part: Part, reason: String) {
     });
 }
 
-/// StageBay's own copies of the helper programs, then the ones Flashback
+/// StageBay's own copies of the helper programs, then the ones installed by a previous StageBay version
 /// Player installed.
 fn tools(app: &tauri::App) -> Tools {
     let mut t = Tools::default();

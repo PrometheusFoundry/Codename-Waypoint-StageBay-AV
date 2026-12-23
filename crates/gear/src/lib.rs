@@ -66,7 +66,24 @@ pub struct Item {
     /// Set when the item was placed from the device library (model, cards, lens).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<LibraryRef>,
+    /// Electrical data typed by the user or taken from a datasheet. Never guessed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power: Option<PowerSpec>,
     pub modules: Vec<Module>,
+}
+
+/// Power the device draws and, for a distro, UPS or generator, what it can supply.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PowerSpec {
+    /// Power drawn, in watts. `None` means not known: it is never read as zero.
+    #[serde(default)]
+    pub draw_w: Option<u32>,
+    /// Power the device can supply to downstream devices, in watts.
+    #[serde(default)]
+    pub capacity_w: Option<u32>,
+    /// Where the figures come from (datasheet, nameplate, measurement).
+    #[serde(default)]
+    pub source: String,
 }
 
 /// Which library model an item was placed from, with its chosen cards and lens.

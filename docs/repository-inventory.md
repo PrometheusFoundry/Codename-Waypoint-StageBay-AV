@@ -13,10 +13,9 @@ Inputs available at the start:
 
 | Item | Where | Notes |
 |---|---|---|
-| Starter brief | `docs/cablepath-av-claude-code-starter-brief.md` | Copied verbatim from the user's upload |
-| Implementation plan | `docs/av-cable-calculator-implementation-plan.md` | Copied verbatim from the user's upload |
+| Starter brief | `docs/cablepath-av-claude-code-starter-brief.md` | Project source document |
+| Implementation plan | `docs/av-cable-calculator-implementation-plan.md` | Project source document |
 | Project shared folder `2026-10-23/` | outside the repo | Contains only the same two documents. No drawings, pull sheets, or cable lists |
-| User's Windows device (`C:\Users\m.ahmed\paddock`) | outside the repo | Listed but **not opened**. Access needs the user's go-ahead |
 
 **No representative inputs (DWG, PDF, CSV/XLSX pull sheets, historical cable
 lists) were available.** All evidence in this milestone comes from synthetic
