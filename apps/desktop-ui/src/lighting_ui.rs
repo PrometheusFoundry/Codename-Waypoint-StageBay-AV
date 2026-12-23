@@ -36,6 +36,71 @@ fn current(l: &CueListDto) -> Option<usize> {
         .or((!l.fixtures.is_empty()).then_some(0))
 }
 
+/// A patch fixture for one mode of a library fixture type, at the first free address of
+/// universe 1 (sACN). The library keeps the channel count of a mode but not the name of
+/// each channel, so the channels are named `Ch1`, `Ch2`, ... until they are renamed.
+/// Refused when the mode has no channels or no gap fits.
+pub fn fixture_from_mode(
+    l: &CueListDto,
+    type_name: &str,
+    channels: u32,
+) -> Result<cablepath_app_dto::FixtureDto, String> {
+    use cablepath_showctl::patch::{Protocol, UniverseSpec, next_free};
+    let width = u16::try_from(channels)
+        .ok()
+        .filter(|w| (1..=512).contains(w))
+        .ok_or_else(|| tr("Ce mode n\u{2019}a aucun canal utilisable.").to_string())?;
+    let spec = UniverseSpec {
+        protocol: Protocol::Sacn,
+        universe: 1,
+        host: String::new(),
+    };
+    let patch = cablepath_app_dto::showcontrol::fixtures(l);
+    let address = next_free(&patch, &spec, width)
+        .ok_or_else(|| tr("Plus de place dans l\u{2019}univers 1.").to_string())?;
+    let base: String = type_name
+        .chars()
+        .map(|c| {
+            if matches!(c, '"' | '=' | ',' | '.') {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .to_string();
+    let base = if base.is_empty() {
+        "Fixture".to_string()
+    } else {
+        base
+    };
+    let taken = |n: &str| {
+        l.fixtures
+            .iter()
+            .any(|f| f.name.trim().eq_ignore_ascii_case(n))
+    };
+    let mut name = base.clone();
+    let mut k = 2;
+    while taken(&name) {
+        name = format!("{base} {k}");
+        k += 1;
+    }
+    let id = (1..)
+        .map(|n| format!("fx{n}"))
+        .find(|id| l.fixtures.iter().all(|f| &f.id != id))
+        .expect("an unused id exists");
+    Ok(cablepath_app_dto::FixtureDto {
+        id,
+        name,
+        protocol: "sacn".into(),
+        universe: 1,
+        host: String::new(),
+        address: i64::from(address),
+        attrs: (1..=width).map(|n| format!("Ch{n}")).collect(),
+    })
+}
+
 #[component]
 pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let Some(ctl) = ctl else {
@@ -53,6 +118,40 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let addr = RwSignal::new(String::new());
     let uni = RwSignal::new(String::new());
     let err: RwSignal<Option<String>> = RwSignal::new(None);
+    let library: RwSignal<Vec<cablepath_app_dto::equipment::EquipmentTypeDto>> =
+        RwSignal::new(Vec::new());
+    let lib_pick = RwSignal::new(String::new());
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    leptos::task::spawn_local(async move {
+        if let Ok(l) = crate::api::ws_equipment_library().await {
+            library.set(l);
+        }
+    });
+    let add_from_library = move |_| {
+        let v = lib_pick.get_untracked();
+        let Some((tid, mode)) = v.split_once('|') else {
+            return;
+        };
+        let lib = library.get_untracked();
+        let Some((t, n)) = lib.iter().find(|t| t.id == tid).and_then(|t| {
+            t.modes
+                .iter()
+                .find(|(m, _)| m == mode)
+                .map(|(_, n)| (t.clone(), *n))
+        }) else {
+            return;
+        };
+        let mut l = list.get_untracked();
+        match fixture_from_mode(&l, &t.name, n) {
+            Ok(f) => {
+                select(&f.id);
+                l.fixtures.push(f);
+                err.set(None);
+                save(l);
+            }
+            Err(e) => err.set(Some(e)),
+        }
+    };
 
     let rows = move || {
         pick.track();
@@ -193,6 +292,22 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         <div class="concept-ws lighting-ws" data-testid="section-lighting">
             <div class="cw-pane cw-left">
                 <div class="pane-head">{tr("Projecteurs")}</div>
+                {move || {
+                    let lib = library.get();
+                    (!lib.is_empty()).then(|| view! {
+                        <div class="concept-rows">
+                            <label class="field">{tr("Ajouter depuis la biblioth\u{e8}que")}
+                                <select data-testid="lt-lib" on:change=move |e| lib_pick.set(event_target_value(&e))>
+                                    <option value="">{"\u{2014}"}</option>
+                                    {lib.iter().flat_map(|t| t.modes.iter().map(move |(m, n)| {
+                                        view! { <option value=format!("{}|{}", t.id, m)>{format!("{} \u{b7} {} ({n})", t.name, m)}</option> }
+                                    })).collect_view()}
+                                </select>
+                            </label>
+                            <button type="button" class="btn" data-testid="lt-lib-add" disabled=move || ctl.busy.get() on:click=add_from_library>{tr("Ajouter au patch")}</button>
+                        </div>
+                    })
+                }}
                 <table class="table" data-testid="lt-list">
                     <thead><tr><th>{tr("Nom")}</th><th>{tr("Univers")}</th><th>{tr("Adresse")}</th><th>{tr("Canaux")}</th></tr></thead>
                     <tbody>{rows}</tbody>
