@@ -26,7 +26,7 @@ pub struct Coverage {
     pub height: Length,
 }
 
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cone {
     /// Widest framing (shortest focal length).

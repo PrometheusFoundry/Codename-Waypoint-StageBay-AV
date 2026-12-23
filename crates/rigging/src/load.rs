@@ -91,7 +91,7 @@ pub struct Reaction {
     pub uplift: bool,
 }
 
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadEstimate {
     pub group: String,
