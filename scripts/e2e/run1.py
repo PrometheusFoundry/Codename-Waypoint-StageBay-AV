@@ -2,7 +2,7 @@ from flow import *
 d=connect()
 try:
     nav(d,"Projets")
-    typ(tid(d,"project-path"),PROJ); btn(d,"Nouveau projet").click(); time.sleep(1.5)
+    d.find_element(By.CSS_SELECTOR,".project-file .by-path > summary").click(); typ(tid(d,"project-path"),PROJ); tid(d,"project-path-new").click(); time.sleep(1.5)
     log("after create", alerts(d), tid(d,"active-project").text); shot(d,"project-created")
     # The path field is on the project page, under "Par chemin".
     d.execute_script("document.querySelector('[data-testid=dxf-path]').closest('details').open = true")

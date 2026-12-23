@@ -2,7 +2,7 @@ from flow import *
 d=connect()
 try:
     nav(d,"Projets")
-    typ(tid(d,"project-path"),PROJ); btn(d,"Ouvrir").click(); time.sleep(2.5)
+    d.find_element(By.CSS_SELECTOR,".project-file .by-path > summary").click(); typ(tid(d,"project-path"),PROJ); tid(d,"project-path-open").click(); time.sleep(2.5)
     nav(d,"Plans"); time.sleep(1)
     log("reopened rows", rows(d), alerts(d))
     body=d.find_element(By.TAG_NAME,"body").text
