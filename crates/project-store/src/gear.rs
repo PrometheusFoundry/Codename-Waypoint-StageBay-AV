@@ -45,7 +45,14 @@ impl ProjectStore {
         self.load_doc("ip_plan_project")
     }
 
-    // `table` is one of the two literals above, never user text.
+    pub fn save_gear_list(&mut self, json: Option<&str>) -> Result<(), StoreError> {
+        self.save_doc("gear_list_project", json)
+    }
+    pub fn load_gear_list(&self) -> Result<Option<String>, StoreError> {
+        self.load_doc("gear_list_project")
+    }
+
+    // `table` is one of the literals above, never user text.
     fn save_doc(&mut self, table: &str, json: Option<&str>) -> Result<(), StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(&format!("DELETE FROM {table}"), [])?;

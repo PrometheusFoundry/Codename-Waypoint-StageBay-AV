@@ -316,7 +316,7 @@ fn a_version_18_project_with_departments_gains_history_at_migration_19() {
     }
     // Undo the ADR-0011 migration (22) too: it is not a show-file table.
     conn.execute_batch(
-        "DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE show_servers; DROP TABLE rigging_project; DROP TABLE gear_project; DROP TABLE import_staged_rows; DROP TABLE import_batches;
+        "DROP TABLE gear_list_project; DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE show_servers; DROP TABLE rigging_project; DROP TABLE gear_project; DROP TABLE import_staged_rows; DROP TABLE import_batches;
          DROP TABLE equipment_type_revisions; DROP TABLE equipment_types;
          DROP TABLE workspace_drawings;
          ALTER TABLE traced_routes DROP COLUMN drawing_source_id;

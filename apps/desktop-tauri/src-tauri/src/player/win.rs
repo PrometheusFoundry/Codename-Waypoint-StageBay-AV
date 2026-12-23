@@ -43,28 +43,51 @@ fn is_page(source: &str, scheme: &str) -> bool {
         .any(|p| source.starts_with(&format!("{p}://{scheme}.localhost/")))
 }
 
-/// Flashback's pages, and only they, use sound devices and MIDI without a
-/// question, as they did in Flashback.
+/// `http://name` of an address.
+fn origin(address: &str) -> &str {
+    let start = address.find("://").map_or(0, |i| i + 3);
+    let end = address[start..]
+        .find('/')
+        .map_or(address.len(), |i| start + i);
+    &address[..end]
+}
+
+/// The player uses sound devices and MIDI without a question, as Flashback
+/// did. WebView2 names the player's page or StageBay's own page around it as
+/// the one that asks. MIDI without system exclusive has no kind of its own.
+/// The log tells of anything else that still asks.
 pub fn allow_devices(w: &PlatformWebview) -> windows_core::Result<()> {
     let mut token = 0;
     // SAFETY: plain COM calls on the window's own thread, as Tauri makes them.
     unsafe {
         w.controller().CoreWebView2()?.add_PermissionRequested(
-            &PermissionRequestedEventHandler::create(Box::new(|_, args| {
+            &PermissionRequestedEventHandler::create(Box::new(|web, args| {
                 let Some(args) = args else { return Ok(()) };
                 let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
                 args.PermissionKind(&mut kind)?;
                 let mut s = PWSTR::null();
                 args.Uri(&mut s)?;
                 let from = take_pwstr(s);
-                if (is_page(&from, SCHEME) || is_page(&from, ENGINE_SCHEME))
+                let mut s = PWSTR::null();
+                if let Some(web) = web {
+                    web.Source(&mut s)?;
+                }
+                let stagebay = take_pwstr(s);
+                let ours = is_page(&from, SCHEME)
+                    || is_page(&from, ENGINE_SCHEME)
+                    || !stagebay.is_empty() && origin(&from) == origin(&stagebay);
+                if ours
                     && matches!(
                         kind,
                         COREWEBVIEW2_PERMISSION_KIND_MICROPHONE
                             | COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES
+                            | COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION
                     )
                 {
                     args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                } else if let Some(h) = super::HOST.get() {
+                    let what = format!("The web view may ask: permission {} for {from}", kind.0);
+                    h.log("WARN", &what);
                 }
                 Ok(())
             })),

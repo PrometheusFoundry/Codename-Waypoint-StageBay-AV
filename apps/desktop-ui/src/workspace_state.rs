@@ -44,6 +44,8 @@ pub enum Section {
     Validation,
     /// Show Control cues: cue list, lighting patch, GO (ADR-0009).
     Cues,
+    /// Lighting: the patch as universes, with clashes.
+    Lighting,
     /// Live Mode: clock and cue countdown for the show.
     Live,
     Settings,
@@ -52,6 +54,12 @@ pub enum Section {
     SystemDesign,
     /// Equipment, modules and patch lists (System Designer).
     Gear,
+    /// Rack planner (AV OFFICE parity, slice D).
+    Racks,
+    /// IP list by network (slice D).
+    IpList,
+    /// Merged gear list: cases, bundles, spares (slice D).
+    GearList,
     VideoLed,
     MediaServer,
     Audio,
@@ -106,9 +114,9 @@ impl Space {
             Space::VideoLed => &[Section::VideoLed],
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
-            Space::ShowControl => &[Section::Cues, Section::Live],
-            Space::Network => &[Section::Network],
-            Space::Documentation => &[Section::Documentation],
+            Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],
+            Space::Network => &[Section::Network, Section::IpList],
+            Space::Documentation => &[Section::Documentation, Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
         }
     }

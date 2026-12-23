@@ -1155,6 +1155,15 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Replace the gear list document (`cablepath_gearlist::GearList`). `None` removes it.
+    pub fn set_gear_list(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = canonical_doc::<cablepath_gearlist::GearList>(json, "liste mat\u{e9}riel")?;
+        self.store
+            .save_gear_list(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
     fn signal_flow_dto(&self) -> Result<SignalFlowDto, AppError> {
         let r = self.store.load_signal_flow().map_err(store_err)?;
         Ok(SignalFlowDto {
@@ -1289,6 +1298,7 @@ impl ProjectWorkspace {
             gear: self.store.load_gear().map_err(store_err)?,
             racks: self.store.load_racks().map_err(store_err)?,
             ip_plan: self.store.load_ip_plan().map_err(store_err)?,
+            gear_list: self.store.load_gear_list().map_err(store_err)?,
             rigging: self.store.load_rigging().map_err(store_err)?,
             led_import_notes: self.led_import_notes.clone(),
         };
