@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 const SLOT: &str = include_str!("../../../apps/desktop-ui/flashback-slot.js");
 const STAGEBAY: &str = "<!doctype html><title>StageBay</title><style>html,body{margin:0;height:100%}flashback-slot{height:100%}</style>
 <script>window.__TAURI_INTERNALS__ = { convertFileSrc: (_, s) => `http://${s}.localhost:${location.port}/` };</script>
-<script>SLOT</script><body><flashback-slot></flashback-slot>";
+<script>SLOT</script><body><flashback-slot data-loading='Loading'></flashback-slot>";
 
 struct Pretend;
 impl Platform for Pretend {

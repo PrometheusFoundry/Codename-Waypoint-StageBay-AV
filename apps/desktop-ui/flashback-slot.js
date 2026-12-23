@@ -6,7 +6,7 @@
 // did, so a busy or crashed operator screen never stops a running cue. This file links the two.
 (function () {
   'use strict';
-  let frame = null, engine = null, slot = null, watch = null, epoch = 0;
+  let frame = null, engine = null, slot = null, watch = null, epoch = 0, ready = false, late = 0;
   const pages = { ui: null, pb: null };
   const at = (scheme) => window.__TAURI_INTERNALS__.convertFileSrc('', scheme);
   function startEngine() {
@@ -27,6 +27,7 @@
     const role = e.data && e.data.stagebayLoaded;
     if (role === 'pb' ? !engine || e.source !== engine.contentWindow : role !== 'ui' || !frame || e.source !== frame.contentWindow.frames[0]) return;
     pages[role] = e.source;
+    if (role === 'ui') show();
     if (!pages.ui || !pages.pb) return;
     const { port1, port2 } = new MessageChannel(), info = { stagebayPort: { epoch: ++epoch } };
     pages.ui.postMessage(info, '*', [port1]);
@@ -52,12 +53,26 @@
     frame.src = at('flashback');
     // Below StageBay's own menus, palette and dialogs.
     Object.assign(frame.style, { position: 'fixed', zIndex: '1', border: '0', margin: '0', background: '#090b0e' });
+    ready = false;
+    clearTimeout(late); late = setTimeout(show, 20000); // a page that never says it is there may show why
     document.body.appendChild(frame);
   }
+  // The player's page takes a moment to load, and is only black until then: the slot says so in its place.
+  function show() {
+    clearTimeout(late);
+    ready = true; place();
+    if (slot) focus();
+  }
+  function focus() {
+    // Space must be GO as soon as the page shows.
+    frame.focus();
+    frame.contentWindow.postMessage('stagebay:focus', '*');
+  }
   function place() {
+    if (slot) slot.firstChild.hidden = ready;
     if (!frame) return;
     const r = slot && slot.getBoundingClientRect();
-    const on = !!r && r.width > 0 && r.height > 0;
+    const on = ready && !!r && r.width > 0 && r.height > 0;
     // Not display:none: the browser would slow down the fades of a running show.
     frame.style.visibility = on ? 'visible' : 'hidden';
     frame.style.pointerEvents = on ? 'auto' : 'none';
@@ -66,15 +81,17 @@
   customElements.define('flashback-slot', class extends HTMLElement {
     connectedCallback() {
       Object.assign(this.style, { display: 'block', flex: '1 1 0', minHeight: '0', minWidth: '0' });
+      if (!this.firstChild) this.appendChild(document.createElement('p'));
+      this.firstChild.className = 'muted';
+      this.firstChild.textContent = this.dataset.loading || '';
+      this.firstChild.style.padding = '12px';
       slot = this;
       if (!frame) { start(); startEngine(); }
       if (watch) watch.disconnect();
       watch = new ResizeObserver(place);
       watch.observe(this); watch.observe(document.body);
       place();
-      // Space must be GO as soon as the page shows.
-      frame.focus();
-      frame.contentWindow.postMessage('stagebay:focus', '*');
+      if (ready) focus();
     }
     disconnectedCallback() {
       if (slot !== this) return;

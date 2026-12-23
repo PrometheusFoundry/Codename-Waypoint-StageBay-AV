@@ -3,6 +3,11 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Sch\u{e9}ma de patch", "Patch diagram"),
+    (
+        "Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.",
+        "No patch between library ports: the diagram is drawn as soon as one exists.",
+    ),
     ("ensemble", "package"),
     (
         "quantit\u{e9} n\u{e9}gative dans le fichier",
@@ -1153,6 +1158,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Chargement des c\u{e2}bles...", "Loading cables..."),
     (
+        "Chargement du serveur m\u{e9}dia...",
+        "Loading the media server...",
+    ),
+    (
         "Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s",
         "Database, copied originals, exports and SHA-256 manifest, re-read before being accepted",
     ),
@@ -2030,6 +2039,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Address or universe unreadable.",
     ),
     ("Adresse de d\u{e9}part", "Start address"),
+    (
+        "Ce mode n\u{2019}a aucun canal utilisable.",
+        "This mode has no usable channel.",
+    ),
+    (
+        "Plus de place dans l\u{2019}univers 1.",
+        "No room left in universe 1.",
+    ),
+    (
+        "Ajouter depuis la biblioth\u{e8}que",
+        "Add from the library",
+    ),
     ("Mute", "Mute"),
     (
         "Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).",
