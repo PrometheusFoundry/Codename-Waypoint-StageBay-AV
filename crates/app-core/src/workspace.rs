@@ -3408,6 +3408,41 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Write every sub-diagram of the equipment patch (VIDEO, NETWORK, ...) as one SVG sheet to
+    /// `<project>/exports/schemas-de-patch-<stamp>.svg`. Refused when no patch joins library
+    /// ports; never replaces a file. `route_count` is the number of sub-diagrams.
+    pub fn export_patch_diagrams(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        use cablepath_library::{diagram, gear_link, layout, svg};
+        let gear: cablepath_gear::Gear = match self.store.load_gear().map_err(store_err)? {
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Export(format!("\u{e9}quipement illisible : {e}")))?,
+            None => Default::default(),
+        };
+        let names: std::collections::BTreeMap<String, String> = gear
+            .items
+            .iter()
+            .map(|i| (i.id.clone(), i.name.clone()))
+            .collect();
+        let subs = diagram::all_sub_diagrams(&gear_link::wires(&gear));
+        if subs.is_empty() {
+            return Err(AppError::Export(
+                "aucun sch\u{e9}ma : aucun patch entre ports de la biblioth\u{e8}que".into(),
+            ));
+        }
+        let laid: Vec<_> = subs
+            .iter()
+            .map(|s| (s.diagram, layout::layout(s, &names)))
+            .collect();
+        let bytes = svg::sheet(&self.name(), &laid).into_bytes();
+        let path = self.write_export("schemas-de-patch", "svg", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: laid.len() as u32,
+            unresolved_count: 0,
+        })
+    }
+
     /// Write a copy of the imported drawing with every traced cable drawn on
     /// the `STAGEBAY-ROUTES` layer, to
     /// `<project>/exports/<name>-annotations-<stamp>.dxf` (spec §14). Each

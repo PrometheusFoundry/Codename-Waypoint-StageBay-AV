@@ -482,7 +482,9 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     {move || ctl.gear_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
                 </div>
                 <div class="cw-pane">{patches}
-                    <div class="pane-head"><h2>{tr("Sch\u{e9}ma de patch")}</h2></div>
+                    <div class="pane-head"><h2>{tr("Sch\u{e9}ma de patch")}</h2>
+                        <button type="button" class="btn" data-testid="gear-export-diagrams" disabled=move || ctl.busy.get()
+                            on:click=move |_| ctl.on_export_diagrams.run(())>{tr("Exporter (SVG)")}</button></div>
                     <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear) />
                 </div>
             </div>

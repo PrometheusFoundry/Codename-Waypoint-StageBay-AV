@@ -74,6 +74,7 @@ pub struct ProjectCtl {
     /// Last export of the equipment patch list.
     pub gear_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_gear: Callback<()>,
+    pub on_export_diagrams: Callback<()>,
     pub on_set_gear: Callback<Option<String>>,
     /// Rack planner document (`cablepath_rack::Racks`) and IP plan (`cablepath_ipplan::IpPlan`).
     pub racks: RwSignal<Option<String>>,
@@ -212,6 +213,7 @@ impl ProjectCtl {
             gear_error: RwSignal::new(None),
             gear_export: RwSignal::new(None),
             on_export_gear: Callback::new(|_: ()| {}),
+            on_export_diagrams: Callback::new(|_: ()| {}),
             on_set_gear: Callback::new(|_: Option<String>| {}),
             racks: RwSignal::new(None),
             racks_error: RwSignal::new(None),
