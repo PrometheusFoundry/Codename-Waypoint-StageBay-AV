@@ -538,6 +538,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
+ "cablepath-showctl",
  "cablepath-showplayer",
  "cablepath-view",
  "serde_json",

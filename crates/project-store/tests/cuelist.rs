@@ -75,6 +75,7 @@ fn cue_list_and_patch_round_trip_in_order() {
             },
         ],
         fixtures: vec![fixture()],
+        start_ms: Some(32_400_000),
         ..CueListRecord::default()
     };
     store.save_cue_list(&r).unwrap();
@@ -116,6 +117,12 @@ fn bad_saves_roll_back_and_leave_the_old_list() {
     assert!(
         store.save_cue_list(&nl).is_err(),
         "line break in attribute refused"
+    );
+    let mut late = good.clone();
+    late.start_ms = Some(86_400_000);
+    assert!(
+        store.save_cue_list(&late).is_err(),
+        "a start after midnight refused"
     );
     assert_eq!(store.load_cue_list().unwrap(), good);
     let _ = std::fs::remove_dir_all(root);
@@ -240,7 +247,7 @@ fn a_project_saved_before_the_new_kinds_keeps_its_cues_on_upgrade() {
     let db = dir.join("data").join("project.sqlite");
     let conn = Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DROP TABLE IF EXISTS rigging_project; DELETE FROM schema_migrations WHERE version > 28;",
+        "DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DROP TABLE IF EXISTS rigging_project; DELETE FROM schema_migrations WHERE version > 28;",
     )
     .unwrap();
     conn.execute_batch(
