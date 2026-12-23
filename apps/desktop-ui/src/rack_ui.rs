@@ -10,6 +10,9 @@ use cablepath_rack::{Content, Face, MAX_UNITS, Placement, Racks, Severity, rack_
 use leptos::prelude::*;
 
 thread_local! {
+    /// The placement being dragged (id), read by the drop. Kept here because the drag data
+    /// of the browser is not needed and is not readable while dragging.
+    static DRAGGING: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
     /// The chosen rack survives the page being rebuilt (it is not saved in the project).
     static SELECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
@@ -47,6 +50,29 @@ fn next_placement_id(racks: &Racks) -> String {
         .max()
         .unwrap_or(0);
     format!("p{}", n + 1)
+}
+
+/// Move a placement so its lowest unit is `ru`, dropped on the front or rear column. A
+/// full-depth placement keeps both faces; width slot is kept. All or nothing: an overlap or
+/// out-of-range drop is refused with the crate's message and nothing changes.
+pub fn drop_move(
+    racks: &mut Racks,
+    rack: &str,
+    id: &str,
+    ru: u16,
+    front_col: bool,
+) -> Result<(), String> {
+    let p = racks
+        .rack(rack)
+        .and_then(|r| r.placements.iter().find(|p| p.id == id))
+        .cloned()
+        .ok_or("Placement introuvable.")?;
+    let face = match p.face {
+        Face::Both => Face::Both,
+        _ if front_col => Face::Front,
+        _ => Face::Rear,
+    };
+    racks.move_to(rack, id, rack, ru, face, p.slot)
 }
 
 fn num<T: std::str::FromStr>(s: &str) -> Option<T> {
@@ -231,8 +257,10 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             return view! { <p class="muted" data-testid="rack-empty">{tr("Aucune baie. Ajoutez-en une \u{e0} gauche.")}</p> }.into_any();
         };
         // One row per rack unit, top first. A placement shows on each unit it covers.
-        let cell = |ru: u16, front: bool| -> String {
-            k.placements
+        let cell = |ru: u16, front: bool| {
+            let rack_id = k.id.clone();
+            let items = k
+                .placements
                 .iter()
                 .filter(|p| p.ru <= ru && ru <= p.top())
                 .filter(|p| match p.face {
@@ -246,14 +274,31 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     } else {
                         String::new()
                     };
-                    format!("{}{w}", content_label(&p.content, &g))
+                    let (pid, pid2) = (p.id.clone(), p.id.clone());
+                    view! {
+                        <span draggable="true" data-testid=format!("rack-drag-{pid}")
+                            on:dragstart=move |_| DRAGGING.with(|d| *d.borrow_mut() = pid.clone())
+                            on:click=move |_| mv_id.set(pid2.clone())>
+                            {format!("{}{w} ", content_label(&p.content, &g))}</span>
+                    }
                 })
-                .collect::<Vec<_>>()
-                .join(" | ")
+                .collect_view();
+            view! {
+                <td data-testid=format!("rack-drop-{ru}-{}", if front { "front" } else { "rear" })
+                    on:dragover=move |e| e.prevent_default()
+                    on:drop=move |e| {
+                        e.prevent_default();
+                        let id = DRAGGING.with(|d| std::mem::take(&mut *d.borrow_mut()));
+                        if !id.is_empty() {
+                            let rack = rack_id.clone();
+                            apply(&|r, _| drop_move(r, &rack, &id, ru, front));
+                        }
+                    }>{items}</td>
+            }
         };
         let units = (1..=k.units)
             .rev()
-            .map(|ru| view! { <tr><td class="mono">{format!("U{ru}")}</td><td>{cell(ru, true)}</td><td>{cell(ru, false)}</td></tr> })
+            .map(|ru| view! { <tr><td class="mono">{format!("U{ru}")}</td>{cell(ru, true)}{cell(ru, false)}</tr> })
             .collect_view();
         let used = k.used_units();
         let list = k
