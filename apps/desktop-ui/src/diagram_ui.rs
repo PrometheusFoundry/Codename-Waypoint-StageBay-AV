@@ -6,7 +6,7 @@
 use crate::i18n::tr;
 use cablepath_gear::Gear;
 use cablepath_library::Diagram;
-use cablepath_library::diagram::{SubDiagram, all_sub_diagrams};
+use cablepath_library::diagram::{SubDiagram, with_master};
 use cablepath_library::gear_link;
 use cablepath_library::layout::{NODE_H, NODE_W, layout_with};
 use leptos::prelude::*;
@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 fn stroke(d: Diagram) -> &'static str {
     match d {
+        Diagram::Master => "var(--text-2)",
         Diagram::Video => "var(--accent-2)",
         Diagram::Network => "var(--ok)",
         Diagram::Sync => "var(--warn)",
@@ -48,7 +49,6 @@ fn draw(
     on_move: Callback<(String, String, i32, i32)>,
 ) -> AnyView {
     let l = layout_with(sub, names, pins);
-    let colour = stroke(sub.diagram);
     let diagram = sub.diagram;
     let edges = l
         .edges
@@ -56,7 +56,7 @@ fn draw(
         .map(|e| {
             let label = format!("{} \u{b7} {}", e.family.label(), e.wires.join(", "));
             view! {
-                <path d=e.path.clone() fill="none" stroke=colour stroke-width="1.5" />
+                <path d=e.path.clone() fill="none" stroke=stroke(e.family.diagram()) stroke-width="1.5" />
                 <text x=e.label_at.0 y=e.label_at.1 text-anchor="middle" font-size="11" fill="var(--text-2)">{label}</text>
             }
         })
@@ -144,7 +144,7 @@ pub fn PatchDiagram(
         <div data-testid="patch-diagram">
             {move || {
                 let g = gear.get();
-                let subs = all_sub_diagrams(&gear_link::wires(&g));
+                let subs = with_master(&gear_link::wires(&g));
                 if subs.is_empty() {
                     return view! { <p class="muted" data-testid="diagram-empty">{tr("Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.")}</p> }.into_any();
                 }

@@ -90,6 +90,8 @@ impl Family {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Diagram {
+    /// Every wire of every family on one drawing. Not part of [`Diagram::ALL`].
+    Master,
     Video,
     Network,
     Sync,
@@ -109,6 +111,7 @@ impl Diagram {
     ];
     pub fn label(self) -> &'static str {
         match self {
+            Diagram::Master => "MASTER",
             Diagram::Video => "VIDEO",
             Diagram::Network => "NETWORK",
             Diagram::Sync => "SYNCHRO",
