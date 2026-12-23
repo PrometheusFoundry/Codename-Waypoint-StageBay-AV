@@ -103,6 +103,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Takeoff => tr("Takeoff c\u{e2}bles"),
         Section::Library => tr("Biblioth\u{e8}que"),
         Section::Equipment => tr("Types d'\u{e9}quipement"),
+        Section::Stock => tr("Inventaire"),
         Section::Reports => tr("Rapports"),
         Section::Validation => tr("Validation"),
         Section::Cues => tr("Cues"),
@@ -972,6 +973,10 @@ pub fn AppView(
         Section::Library => {
             let ctl = project_ctl.map(|c| c.library).filter(|c| c.open.get());
             view! { <crate::library_ui::LibrarySection ctl=ctl /> }.into_any()
+        }
+        Section::Stock => {
+            let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
+            view! { <crate::stock_ui::StockSection open=open /> }.into_any()
         }
         Section::Equipment => {
             let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
