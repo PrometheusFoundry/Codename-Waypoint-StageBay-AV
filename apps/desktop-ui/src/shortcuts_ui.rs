@@ -100,7 +100,9 @@ pub fn ShortcutsCard(ws: Workspace) -> impl IntoView {
             return;
         }
         let ctrl = ev.ctrl_key() || ev.meta_key();
-        let Some(chord) = Chord::from_event(&ev.key(), ctrl, ev.alt_key(), ev.shift_key()) else {
+        let Some(chord) =
+            Chord::from_key_event(&ev.key(), &ev.code(), ctrl, ev.alt_key(), ev.shift_key())
+        else {
             // A modifier alone: keep waiting for the key.
             return;
         };

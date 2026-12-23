@@ -277,7 +277,10 @@ pub fn WorkspaceTools(
         use leptos::web_sys::{Element, HtmlElement};
         let key_handle = window_event_listener(leptos::ev::keydown, move |ev| {
             use crate::keymap::{Chord, Scope, dispatch};
-            if ws.key_capture.get_untracked() || ws.palette_open.get_untracked() {
+            if ws.key_capture.get_untracked()
+                || ws.palette_open.get_untracked()
+                || ws.help_open.get_untracked()
+            {
                 return;
             }
             // Escape below reads `default_prevented` itself; any other key
@@ -328,7 +331,8 @@ pub fn WorkspaceTools(
                 }
             }
             // Rebindable plan keys, from the keymap.
-            let Some(chord) = Chord::from_event(&ev.key(), ctrl, ev.alt_key(), ev.shift_key())
+            let Some(chord) =
+                Chord::from_key_event(&ev.key(), &ev.code(), ctrl, ev.alt_key(), ev.shift_key())
             else {
                 return;
             };
@@ -349,6 +353,13 @@ pub fn WorkspaceTools(
                     set_tool(ws, picks, Tool::Calibrate)
                 }
                 Action::Command(CommandId::FitDrawing) => reset_view(),
+                Action::Command(CommandId::UndoRoute) => {
+                    // Same as Edition, "Retirer le dernier câble tracé".
+                    match ws.edit_undo.get_untracked() {
+                        Some((undo, can)) if can.get_untracked() => undo.run(()),
+                        _ => return,
+                    }
+                }
                 _ => return,
             }
             ev.prevent_default();

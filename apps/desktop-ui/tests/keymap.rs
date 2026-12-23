@@ -24,7 +24,11 @@ fn defaults_match_the_keys_of_stage_11a() {
     assert_eq!(r("["), Some(Action::ToggleSidebar));
     assert_eq!(km.resolve(&Chord::ctrl("k")), Some(Action::Palette));
     assert_eq!(km.labels(Action::ZoomIn), "+ / =");
-    assert_eq!(km.label(Action::Command(CommandId::OpenTakeoff)), None);
+    assert_eq!(
+        km.label(Action::Command(CommandId::OpenTakeoff)).as_deref(),
+        Some("Alt+3")
+    );
+    assert_eq!(km.label(Action::Command(CommandId::Measure)), None);
     // No default key is used twice.
     let mut seen = Vec::new();
     for a in Action::all() {
@@ -128,8 +132,19 @@ fn a_taken_key_is_a_conflict_until_replaced() {
 fn the_palette_always_keeps_a_key() {
     let mut km = Keymap::default();
     assert!(km.clear(Action::Palette).is_err());
-    assert!(km.bind_replacing(Action::Select, Chord::ctrl("k")).is_err());
-    assert_eq!(km.resolve(&Chord::ctrl("k")), Some(Action::Palette));
+    // Ctrl+P and Ctrl+Shift+F also open it, so Ctrl+K can be given away...
+    assert_eq!(km.resolve(&Chord::ctrl("p")), Some(Action::Palette));
+    assert!(km.bind_replacing(Action::Select, Chord::ctrl("k")).is_ok());
+    assert_eq!(km.resolve(&Chord::ctrl("k")), Some(Action::Select));
+    // ...but never its last key.
+    let mut km = Keymap::default();
+    km.bind(Action::Palette, ev("p", true, false, true))
+        .unwrap();
+    assert!(
+        km.bind_replacing(Action::Select, ev("p", true, false, true))
+            .is_err()
+    );
+    let mut km = Keymap::default();
     km.bind(Action::Palette, ev("p", true, false, true))
         .unwrap();
     km.bind(Action::Select, Chord::ctrl("k")).unwrap();
@@ -226,7 +241,6 @@ fn every_action_has_a_stable_unique_id_label_and_scope() {
         CommandId::DuplicateRoute,
         CommandId::SplitRoute,
         CommandId::MergeRoutes,
-        CommandId::SaveProject,
     ] {
         assert!(!all.contains(&Action::Command(c)), "{c:?}");
     }
@@ -429,4 +443,165 @@ mod platform {
         let mut win = Keymap::default();
         assert!(win.bind(a, ev("l", false, true, false)).is_ok());
     }
+}
+
+fn alt_digit(code: &str, key: &str) -> Chord {
+    Chord::from_key_event(key, code, false, true, false).expect("a key")
+}
+
+#[test]
+fn workspace_keys_use_the_physical_digit_on_any_keyboard() {
+    let km = Keymap::default();
+    // QWERTY, Option+digit on a Mac (types another character), AZERTY.
+    for (code, key) in [
+        ("Digit2", "2"),
+        ("Digit2", "\u{2122}"),
+        ("Digit2", "\u{e9}"),
+    ] {
+        assert_eq!(
+            km.resolve(&alt_digit(code, key)),
+            Some(Action::Command(CommandId::OpenPlans)),
+            "{key}"
+        );
+    }
+    // The eight workspaces, Alt+1 to Alt+8, and nothing on Alt+9 or Alt+0.
+    let want = [
+        CommandId::OpenOverview,
+        CommandId::OpenPlans,
+        CommandId::OpenTakeoff,
+        CommandId::OpenEquipment,
+        CommandId::OpenSignalFlow,
+        CommandId::OpenVideoLed,
+        CommandId::OpenNetwork,
+        CommandId::OpenDocumentation,
+    ];
+    for (i, id) in want.iter().enumerate() {
+        let d = (i + 1).to_string();
+        assert_eq!(
+            km.resolve(&alt_digit(&format!("Digit{d}"), &d)),
+            Some(Action::Command(*id))
+        );
+    }
+    assert_eq!(km.resolve(&alt_digit("Digit9", "9")), None);
+    assert_eq!(km.resolve(&alt_digit("Digit0", "0")), None);
+    // Ctrl+Alt (AltGr) is not Alt+digit.
+    let altgr = Chord::from_key_event("2", "Digit2", true, true, false).unwrap();
+    assert_eq!(km.resolve(&altgr), None);
+}
+
+#[test]
+fn the_requested_shortcuts_are_bound_and_global_ones_are_not_plan_only() {
+    let km = Keymap::default();
+    let c = |key: &str, ctrl: bool, shift: bool| ev(key, ctrl, false, shift);
+    let cmd = |id| Some(Action::Command(id));
+    assert_eq!(km.resolve(&c("k", true, false)), Some(Action::Palette));
+    assert_eq!(km.resolve(&c("p", true, false)), Some(Action::Palette));
+    assert_eq!(km.resolve(&c("f", true, true)), Some(Action::Palette));
+    assert_eq!(
+        km.resolve(&c("s", true, false)),
+        cmd(CommandId::SaveProject)
+    );
+    assert_eq!(
+        km.resolve(&c("o", true, false)),
+        cmd(CommandId::OpenProjects)
+    );
+    assert_eq!(
+        km.resolve(&c("n", true, false)),
+        cmd(CommandId::OpenProjects)
+    );
+    assert_eq!(
+        km.resolve(&c(",", true, false)),
+        cmd(CommandId::OpenSettings)
+    );
+    assert_eq!(km.resolve(&c("f", true, false)), cmd(CommandId::FindCable));
+    assert_eq!(
+        km.resolve(&c("e", true, true)),
+        cmd(CommandId::ExportSchedule)
+    );
+    assert_eq!(
+        km.resolve(&c("i", true, true)),
+        cmd(CommandId::ImportDrawing)
+    );
+    assert_eq!(
+        km.resolve(&c("?", false, true)),
+        cmd(CommandId::ShowShortcuts)
+    );
+    assert_eq!(
+        km.resolve(&Chord::plain("F1")),
+        cmd(CommandId::ShowShortcuts)
+    );
+    assert_eq!(km.resolve(&c("Tab", true, false)), Some(Action::NextSpace));
+    assert_eq!(km.resolve(&c("Tab", true, true)), Some(Action::PrevSpace));
+    assert_eq!(km.resolve(&c("z", true, false)), cmd(CommandId::UndoRoute));
+    assert_eq!(km.resolve(&Chord::plain("l")), cmd(CommandId::NewRoute));
+    assert_eq!(km.resolve(&Chord::plain("r")), cmd(CommandId::NewRoute));
+    assert_eq!(km.resolve(&c("0", true, false)), cmd(CommandId::FitDrawing));
+    for a in [
+        Action::NextSpace,
+        Action::Command(CommandId::SaveProject),
+        Action::Command(CommandId::OpenPlans),
+        Action::Command(CommandId::ShowShortcuts),
+    ] {
+        assert_eq!(a.scope(), Scope::Global, "{a:?}");
+    }
+    assert_eq!(Action::Command(CommandId::UndoRoute).scope(), Scope::Plan);
+    // Ctrl+Tab survives the saved file (Tab alone never does).
+    let mut km2 = Keymap::default();
+    km2.bind(Action::NextSpace, c("Tab", true, false)).unwrap();
+    assert!(Keymap::from_text(&km2.to_text()).0 == km2);
+    assert!(Chord::parse("Tab").is_none());
+    assert_eq!(Chord::parse("Ctrl+Tab"), Some(c("Tab", true, false)));
+}
+
+#[test]
+fn text_fields_keep_clipboard_and_undo_but_not_other_chords() {
+    let km = Keymap::default();
+    let undo = ev("z", true, false, false);
+    // On the plan, not typing: Ctrl+Z takes the last trace back.
+    assert_eq!(
+        dispatch(&km, &undo, false, true, false),
+        Some(Action::Command(CommandId::UndoRoute))
+    );
+    // Typing: the field keeps it.
+    assert_eq!(dispatch(&km, &undo, true, true, false), None);
+    // Other Ctrl chords still work from a field (Ctrl+K, Ctrl+,).
+    assert_eq!(
+        dispatch(&km, &Chord::ctrl("k"), true, true, false),
+        Some(Action::Palette)
+    );
+    assert!(dispatch(&km, &Chord::ctrl(","), true, false, false).is_some());
+    // Plain keys never fire from a field: L, ?, F1 are typed or ignored.
+    for k in ["l", "?", "F1", "f"] {
+        assert_eq!(
+            dispatch(&km, &Chord::plain(k), true, true, false),
+            None,
+            "{k}"
+        );
+    }
+    // Plan keys do nothing off the plan; global ones still work.
+    assert_eq!(dispatch(&km, &Chord::plain("l"), false, false, false), None);
+    assert!(dispatch(&km, &Chord::plain("?"), false, false, false).is_some());
+    // An open palette takes every key.
+    assert_eq!(dispatch(&km, &Chord::ctrl(","), false, true, true), None);
+}
+
+#[test]
+fn mac_shows_command_and_option_for_the_new_keys() {
+    let km = Keymap::default_for(true);
+    assert_eq!(
+        km.label(Action::Command(CommandId::ExportSchedule))
+            .as_deref(),
+        Some("\u{21e7}\u{2318}E")
+    );
+    assert_eq!(
+        km.label(Action::Command(CommandId::OpenPlans)).as_deref(),
+        Some("\u{2325}2")
+    );
+    assert_eq!(km.label(Action::NextSpace).as_deref(), Some("\u{2318}Tab"));
+    let pc = Keymap::default();
+    assert_eq!(
+        pc.label(Action::Command(CommandId::ExportSchedule))
+            .as_deref(),
+        Some("Ctrl+Maj+E")
+    );
 }

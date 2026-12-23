@@ -14,6 +14,8 @@ Source of truth: `docs/project-starter-brief.md`, then
 
 - The active Create Project completion task is specified in `docs/implementation/CREATE_PROJECT_IMPLEMENTATION_BRIEF.md`. Read it when working on project creation, workspace lifecycle, or startup restoration. It is an acceptance brief, not evidence that the workflow has already been fixed; reproduce and verify behavior before claiming completion.
 
+- Keyboard shortcuts: one registry in `apps/desktop-ui/src/keymap.rs` (see `docs/keyboard-shortcuts.md`). Add an `Action` or palette command; never a new window `keydown` listener for shortcuts.
+
 ## Non-negotiable rules
 - The shipped app runs locally/offline. Development assistants and model providers are not runtime dependencies.
   Add no hosted AI, cloud service, paid API, telemetry, or required network call.

@@ -690,6 +690,7 @@ pub fn AppView(
         selected_route: selected.get(),
         ticked: ws.takeoff_selection.with(Vec::len),
         can_import: on_import.is_some(),
+        can_undo: ws.edit_undo.get().is_some_and(|(_, can)| can.get()),
     });
     let palette_cables = Signal::stored(all.with_value(|v| {
         v.iter()
@@ -761,6 +762,21 @@ pub fn AppView(
                     section.set(Section::Settings);
                 }
                 C::OpenProjects => section.set(Section::Projects),
+                C::OpenOverview => section.set(Space::Project.sections()[0]),
+                C::OpenEquipment => section.set(Section::Equipment),
+                C::OpenSignalFlow => section.set(Section::SystemDesign),
+                C::OpenVideoLed => section.set(Section::VideoLed),
+                C::OpenNetwork => section.set(Section::IpList),
+                C::OpenDocumentation => section.set(Space::Documentation.sections()[0]),
+                C::ShowShortcuts => ws.help_open.set(true),
+                C::UndoRoute => {
+                    if let Some((undo, can)) = ws.edit_undo.get_untracked()
+                        && can.get_untracked()
+                    {
+                        section.set(Section::Drawings);
+                        undo.run(());
+                    }
+                }
                 C::ValidateProject => section.set(Section::Validation),
                 C::ImportDrawing => {
                     section.set(Section::Drawings);
@@ -798,6 +814,10 @@ pub fn AppView(
             if ws.key_capture.get_untracked() || ev.default_prevented() {
                 return;
             }
+            // The shortcut list has its own keys (search box, Escape).
+            if ws.help_open.get_untracked() {
+                return;
+            }
             let open = ws.palette_open.get_untracked();
             if !open && ev.key() == "Escape" && view_open.get_untracked() {
                 // Consumed: the workspace handler must not also deselect.
@@ -806,7 +826,8 @@ pub fn AppView(
                 return;
             }
             let ctrl = ev.ctrl_key() || ev.meta_key();
-            let Some(chord) = Chord::from_event(&ev.key(), ctrl, ev.alt_key(), ev.shift_key())
+            let Some(chord) =
+                Chord::from_key_event(&ev.key(), &ev.code(), ctrl, ev.alt_key(), ev.shift_key())
             else {
                 return;
             };
@@ -825,6 +846,18 @@ pub fn AppView(
                     ws.palette_open.update(|o| *o = !*o);
                 }
                 Action::ToggleSidebar => ws.sidebar_collapsed.update(|c| *c = !*c),
+                Action::NextSpace | Action::PrevSpace => {
+                    let step = if action == Action::NextSpace {
+                        1
+                    } else {
+                        Space::ALL.len() - 1
+                    };
+                    let at = Space::of(section.get_untracked())
+                        .and_then(|sp| Space::ALL.iter().position(|x| *x == sp));
+                    let to = at.map_or(0, |i| (i + step) % Space::ALL.len());
+                    ws.view_open.set(false);
+                    section.set(Space::ALL[to].sections()[0]);
+                }
                 Action::Command(id) => match availability(id, &palette_ctx.get_untracked()) {
                     Ok(()) => {
                         ws.palette_recent
@@ -1087,6 +1120,11 @@ pub fn AppView(
             {main}
             {pages}
             {palette}
+            <crate::shortcut_help::ShortcutHelp open=ws.help_open keymap=Signal::from(ws.keymap)
+                cx=Signal::derive(move || crate::shortcut_help::HelpContext {
+                    on_plan: section.get() == Section::Drawings,
+                    palette: palette_ctx.get(),
+                }) />
             <crate::ctx_menu::ContextMenu ws=ws section=section ctl=project_ctl focus=focus cables=all />
         </div>
     }

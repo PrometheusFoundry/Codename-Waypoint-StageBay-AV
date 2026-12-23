@@ -65,6 +65,7 @@ pub mod sections;
 pub mod server_ui;
 pub mod servers_ui;
 pub mod shell;
+pub mod shortcut_help;
 pub mod shortcuts_ui;
 pub mod show_run;
 pub mod sidebar_objects;

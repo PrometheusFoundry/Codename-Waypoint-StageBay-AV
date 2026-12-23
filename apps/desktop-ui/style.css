@@ -1220,6 +1220,17 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .pal-keys ul { margin: var(--s2) 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--s3); }
 .pal-foot { margin: 0; padding: 4px var(--s4) var(--s2); }
 
+/* Shortcut reference */
+.help { width: min(720px, calc(100vw - 32px)); }
+.help-list { padding: 4px 6px 6px; overflow-y: auto; flex: 1; }
+.help-group { margin: var(--s3) var(--s3) 2px; font-size: var(--fs-sec); font-weight: 400; color: var(--text-2); }
+.help-row { display: grid; grid-template-columns: 1fr 72px auto; gap: var(--s2); align-items: center; min-height: 28px; padding: 1px var(--s3); border-radius: var(--r2); }
+.help-row:hover { background: var(--bg-2); }
+.help-row.off .help-label, .help-row.off .help-keys { opacity: 0.5; }
+.help-keys { display: flex; gap: 4px; justify-content: flex-end; }
+.help-note { grid-column: 1 / -1; margin-top: -4px; }
+.help-note:empty { display: none; }
+
 /* Shortcuts */
 .sc-table td { vertical-align: middle; }
 .sc-actions { display: flex; gap: var(--s1); justify-content: flex-end; }

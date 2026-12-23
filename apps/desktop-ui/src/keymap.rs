@@ -33,11 +33,15 @@ pub enum Action {
     Pan,
     ZoomIn,
     ZoomOut,
+    /// Next / previous workspace of the bottom bar (Ctrl+Tab).
+    NextSpace,
+    PrevSpace,
     Command(CommandId),
 }
 
 /// Palette commands that run on the plan (tools and view).
 const PLAN_COMMANDS: &[CommandId] = &[
+    CommandId::UndoRoute,
     CommandId::NewRoute,
     CommandId::Calibrate,
     CommandId::FitDrawing,
@@ -63,6 +67,15 @@ const BINDABLE_COMMANDS: &[CommandId] = &[
     CommandId::ImportPullSheet,
     CommandId::ExportSchedule,
     CommandId::ValidateProject,
+    CommandId::SaveProject,
+    CommandId::UndoRoute,
+    CommandId::OpenOverview,
+    CommandId::OpenEquipment,
+    CommandId::OpenSignalFlow,
+    CommandId::OpenVideoLed,
+    CommandId::OpenNetwork,
+    CommandId::OpenDocumentation,
+    CommandId::ShowShortcuts,
 ];
 
 impl Action {
@@ -75,6 +88,8 @@ impl Action {
             Action::Pan,
             Action::ZoomIn,
             Action::ZoomOut,
+            Action::NextSpace,
+            Action::PrevSpace,
         ];
         v.extend(BINDABLE_COMMANDS.iter().map(|c| Action::Command(*c)));
         v
@@ -82,7 +97,9 @@ impl Action {
 
     pub fn scope(self) -> Scope {
         match self {
-            Action::Palette | Action::ToggleSidebar => Scope::Global,
+            Action::Palette | Action::ToggleSidebar | Action::NextSpace | Action::PrevSpace => {
+                Scope::Global
+            }
             Action::Select | Action::Pan | Action::ZoomIn | Action::ZoomOut => Scope::Plan,
             Action::Command(c) if PLAN_COMMANDS.contains(&c) => Scope::Plan,
             Action::Command(_) => Scope::Global,
@@ -98,6 +115,8 @@ impl Action {
             Action::Pan => "plan.pan".into(),
             Action::ZoomIn => "plan.zoom_in".into(),
             Action::ZoomOut => "plan.zoom_out".into(),
+            Action::NextSpace => "space.next".into(),
+            Action::PrevSpace => "space.prev".into(),
             Action::Command(c) => format!("cmd.{}", c.as_str()),
         }
     }
@@ -114,6 +133,8 @@ impl Action {
             Action::Pan => tr("Outil Panoramique"),
             Action::ZoomIn => tr("Zoom avant"),
             Action::ZoomOut => tr("Zoom arri\u{e8}re"),
+            Action::NextSpace => tr("Espace de travail suivant"),
+            Action::PrevSpace => tr("Espace de travail pr\u{e9}c\u{e9}dent"),
             Action::Command(c) => tr(c.command().label),
         }
     }
@@ -121,6 +142,7 @@ impl Action {
     pub fn group(self) -> &'static str {
         match self {
             Action::Palette | Action::ToggleSidebar => tr("G\u{e9}n\u{e9}ral"),
+            Action::NextSpace | Action::PrevSpace => tr("Aller \u{e0}"),
             _ if self.scope() == Scope::Plan => tr("Plan"),
             Action::Command(c) => tr(c.command().group),
             _ => tr("G\u{e9}n\u{e9}ral"),
@@ -210,6 +232,25 @@ impl Chord {
         })
     }
 
+    /// As `from_event`, with the physical key for Alt+digit: Option+1 types
+    /// another character on a Mac and a French keyboard needs Shift for
+    /// digits, so `code` (`Digit1`) says which digit was meant.
+    pub fn from_key_event(
+        key: &str,
+        code: &str,
+        ctrl: bool,
+        alt: bool,
+        shift: bool,
+    ) -> Option<Chord> {
+        if alt
+            && !ctrl
+            && let Some(d) = code.strip_prefix("Digit").filter(|d| d.len() == 1)
+        {
+            return Chord::from_event(d, false, true, false);
+        }
+        Chord::from_event(key, ctrl, alt, shift)
+    }
+
     pub fn plain(key: &str) -> Chord {
         Chord::from_event(key, false, false, false).expect("a valid key")
     }
@@ -240,7 +281,7 @@ impl Chord {
                 shown.clone()
             ));
         }
-        if FIXED_KEYS.contains(&self.key.as_str()) {
+        if FIXED_KEYS.contains(&self.key.as_str()) && !(self.key == "Tab" && self.ctrl) {
             return Some(format!(
                 "{} n'est pas un raccourci possible : choisissez une lettre, un chiffre ou une touche F.",
                 shown.clone()
@@ -344,7 +385,7 @@ impl Chord {
             }
         }
         let key = if rest == "Plus" { "+" } else { rest };
-        if FIXED_KEYS.contains(&key) {
+        if FIXED_KEYS.contains(&key) && !(key == "Tab" && ctrl) {
             return None;
         }
         let c = Chord::from_event(key, ctrl, alt, shift)?;
@@ -432,15 +473,63 @@ impl BindError {
 /// The chords an action has out of the box (the keys of stage 11a).
 pub fn default_chords(a: Action) -> Vec<Chord> {
     match a {
-        Action::Palette => vec![Chord::ctrl("k")],
+        // Ctrl+P (quick navigation) and Ctrl+Shift+F (project search) open
+        // the same box: it searches commands, pages and every cable.
+        Action::Palette => vec![
+            Chord::ctrl("k"),
+            Chord::ctrl("p"),
+            Chord::from_event("f", true, false, true).expect("a valid key"),
+        ],
+        Action::NextSpace => vec![Chord::ctrl("Tab"), Chord::ctrl("PageDown")],
+        Action::PrevSpace => vec![
+            Chord::from_event("Tab", true, false, true).expect("a valid key"),
+            Chord::ctrl("PageUp"),
+        ],
         Action::ToggleSidebar => vec![Chord::plain("[")],
         Action::Select => vec![Chord::plain("v")],
         Action::Pan => vec![Chord::plain("h")],
         Action::ZoomIn => vec![Chord::plain("+"), Chord::plain("=")],
         Action::ZoomOut => vec![Chord::plain("-"), Chord::plain("_")],
-        Action::Command(CommandId::NewRoute) => vec![Chord::plain("r")],
+        // R stays for existing operators; L is the standard "line" key.
+        Action::Command(CommandId::NewRoute) => vec![Chord::plain("l"), Chord::plain("r")],
         Action::Command(CommandId::Calibrate) => vec![Chord::plain("e")],
-        Action::Command(CommandId::FitDrawing) => vec![Chord::plain("f")],
+        Action::Command(CommandId::FitDrawing) => vec![Chord::plain("f"), Chord::ctrl("0")],
+        Action::Command(CommandId::UndoRoute) => vec![Chord::ctrl("z")],
+        Action::Command(CommandId::SaveProject) => vec![Chord::ctrl("s")],
+        Action::Command(CommandId::OpenSettings) => vec![Chord::ctrl(",")],
+        Action::Command(CommandId::OpenProjects) => vec![Chord::ctrl("o"), Chord::ctrl("n")],
+        Action::Command(CommandId::FindCable) => vec![Chord::ctrl("f")],
+        Action::Command(CommandId::ExportSchedule) => {
+            vec![Chord::from_event("e", true, false, true).expect("a valid key")]
+        }
+        Action::Command(CommandId::ImportDrawing) => {
+            vec![Chord::from_event("i", true, false, true).expect("a valid key")]
+        }
+        Action::Command(CommandId::ShowShortcuts) => vec![Chord::plain("?"), Chord::plain("F1")],
+        Action::Command(CommandId::OpenOverview) => {
+            vec![Chord::from_event("1", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenPlans) => {
+            vec![Chord::from_event("2", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenTakeoff) => {
+            vec![Chord::from_event("3", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenEquipment) => {
+            vec![Chord::from_event("4", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenSignalFlow) => {
+            vec![Chord::from_event("5", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenVideoLed) => {
+            vec![Chord::from_event("6", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenNetwork) => {
+            vec![Chord::from_event("7", false, true, false).unwrap()]
+        }
+        Action::Command(CommandId::OpenDocumentation) => {
+            vec![Chord::from_event("8", false, true, false).unwrap()]
+        }
         Action::Command(_) => vec![],
     }
 }
@@ -752,6 +841,10 @@ pub fn dispatch(
 ) -> Option<Action> {
     let a = km.resolve(chord)?;
     if palette_open && a != Action::Palette {
+        return None;
+    }
+    // Clipboard and undo chords belong to a text field while it has focus.
+    if typing && chord.ctrl && chord.refusal().is_some() {
         return None;
     }
     if typing && !(chord.ctrl || chord.alt) {
