@@ -109,7 +109,7 @@ fn show_percent(v: Option<u32>) -> String {
 }
 
 fn ratio(milli: u32) -> String {
-    format!("{:.2}:1", f64::from(milli) / 1000.0).replace('.', ",")
+    crate::i18n::decimal(format!("{:.2}:1", f64::from(milli) / 1000.0))
 }
 
 /// The sentence of the engine, for a case the page has no words for.
@@ -694,7 +694,7 @@ pub fn RiggingSection(
             Some(r) => {
                 let used = r.utilisation_milli.map_or_else(
                     || tr("CMU inconnue").to_string(),
-                    |u| format!("{},{} %", u / 10, u % 10),
+                    |u| crate::i18n::decimal(format!("{},{} %", u / 10, u % 10)),
                 );
                 let class = if over || uplift {
                     "chip bad"

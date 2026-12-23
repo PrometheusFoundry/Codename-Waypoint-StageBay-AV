@@ -59,7 +59,7 @@ pub fn LabelSheetForm(opts: RwSignal<LabelOpts>, count: Signal<usize>) -> impl I
                     {rects}
                 </svg>
                 <p class="muted small" data-testid="labels-summary">
-                    {format!("{labels} \u{e9}tiquette(s) \u{b7} {pages} page(s) \u{b7} {} par page", sheet.per_page())}
+                    {format!("{labels}{} \u{b7} {pages}{} \u{b7} {}{}", tr(" \u{e9}tiquette(s)"), tr(" page(s)"), sheet.per_page(), tr(" par page"))}
                 </p>
             </div>
         })

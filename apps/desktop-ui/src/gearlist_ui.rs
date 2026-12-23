@@ -52,7 +52,7 @@ fn grams(text: &str) -> Result<Option<u32>, ()> {
 }
 
 fn kg(g: u32) -> String {
-    (f64::from(g) / 1000.0).to_string()
+    crate::i18n::decimal((f64::from(g) / 1000.0).to_string())
 }
 
 #[component]

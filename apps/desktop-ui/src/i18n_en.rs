@@ -306,8 +306,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Interface text size. The four roles change together; the choice is saved on this computer (desktop app).",
     ),
     (
-        "Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les nombres, les identifiants et les longueurs ne changent jamais.",
-        "Interface language. Saved on this computer; French is the default. Numbers, identifiers and lengths never change.",
+        "Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les identifiants et les longueurs ne changent jamais.",
+        "Interface language. Saved on this computer; French is the default. Identifiers and lengths never change.",
     ),
     ("Langue non enregistr\u{e9}e", "Language not saved"),
     ("Tableau de bord", "Dashboard"),
@@ -1164,6 +1164,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Suppr", "Del"),
     ("Inser", "Ins"),
     ("D\u{e9}but", "Home"),
+    ("D\u{e9}part", "Start"),
     ("Fin", "End"),
     ("Pg pr\u{e9}c.", "PgUp"),
     ("Pg suiv.", "PgDn"),
@@ -3043,4 +3044,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "X va vers la droite, Y vers le haut, depuis l\u{2019}origine du plan. Videz les deux pour retirer le projecteur du plan.",
         "X goes to the right and Y goes up, from the origin of the plot. Clear both to take the fixture off the plot.",
     ),
+    (" \u{e9}tiquette(s)", " label(s)"),
+    (" page(s)", " page(s)"),
+    (" par page", " per page"),
 ];

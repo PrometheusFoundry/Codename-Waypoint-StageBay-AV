@@ -313,7 +313,7 @@ pub fn LightingSection(
                         let clash = b.who.len() > 1;
                         let name = b.who.iter().map(|i| patch[*i].name.clone()).collect::<Vec<_>>().join(" + ");
                         let last = b.from + b.len - 1;
-                        let span = if b.len == 1 { b.from.to_string() } else { format!("{} \u{e0} {last}", b.from) };
+                        let span = if b.len == 1 { b.from.to_string() } else { format!("{}\u{2013}{last}", b.from) };
                         let id = patch[i].id.clone();
                         // The list is the way in by keyboard: a block a second time would only add stops.
                         view! {

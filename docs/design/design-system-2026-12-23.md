@@ -52,11 +52,11 @@ Each step is one small pull request with before and after pictures from the real
 | 5 | Audio | Rebuilt as a console: mixer and processing views, own file `audio.css` | Done |
 | 5b | Rigging and AV OFFICE import | Each projector, camera and hung group is drawn to scale over its figures; what is missing is named. The import is one list to tick | Done |
 | 5c | Lighting | A universe is 16 lines of 32 channels with one named block per fixture; plot and MVR import on the shared parts | Done |
-| 5d | Cues | One cue screen for cues and media | Separate work, still open |
+| 5d | Cues | Show desk and list repaired at every width. Groups, fades and text cues are separate work | Layout done |
 | 6 | Media server | StageBay's surfaces, type and colours over the player's own layout. Same functions, same places. Green stays for GO and running | Done |
 | 7 | Network and Documentation | The IP list is the Network page. Racks (drawn front and rear) and the gear list are the Documentation pages. The two pages of things to come are gone | Done |
 | 8 | Delivery, Library, Production, Validation, Settings | Small differences: long explanations become help on demand, one table style | Done |
-| 9 | Whole app | English texts, 1180 px width, text-size setting, keyboard focus, Windows check | Steps 1 to 8 |
+| 9 | Whole app | English texts, 1180 px width, text-size setting, keyboard focus | Done on Linux; Windows check NOT RUN |
 
 ## Open point
 The media server page is the player's own interface, asked for as is. The plan recolours it and leaves its layout and functions alone.

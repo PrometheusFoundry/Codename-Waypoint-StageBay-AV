@@ -12,7 +12,7 @@ use leptos::prelude::*;
 pub fn size_label(bytes: u64) -> String {
     match bytes {
         b if b >= 1_000_000 => {
-            format!("{:.1} {}", b as f64 / 1_000_000.0, tr("Mo")).replace('.', ",")
+            crate::i18n::decimal(format!("{:.1} {}", b as f64 / 1_000_000.0, tr("Mo")))
         }
         b if b >= 1_000 => format!("{:.0} {}", b as f64 / 1_000.0, tr("ko")),
         b => format!("{b} {}", tr("o")),

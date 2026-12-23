@@ -291,7 +291,7 @@ pub fn format_percent_bp(bp: u32) -> String {
     let (w, f) = (bp / 100, bp % 100);
     match f {
         0 => format!("{w} %"),
-        f if f % 10 == 0 => format!("{w},{} %", f / 10),
-        f => format!("{w},{f:02} %"),
+        f if f % 10 == 0 => crate::i18n::decimal(format!("{w},{} %", f / 10)),
+        f => crate::i18n::decimal(format!("{w},{f:02} %")),
     }
 }

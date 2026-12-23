@@ -178,6 +178,9 @@ fn name_of(e: &HtmlElement) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// The switches of a console strip: mute, solo, +48 V, phase, gate, EQ, compressor.
+const STRIP_SWITCHES: &str = ".au-mute, .au-solo, .au-flag";
+
 /// The entry that presses an existing button or check box.
 fn press(e: HtmlElement) -> Option<Item> {
     let label = name_of(&e)?;
@@ -188,7 +191,7 @@ fn press(e: HtmlElement) -> Option<Item> {
         .or_else(|| {
             e.get_attribute("aria-pressed")
                 .map(|v| v == "true")
-                .filter(|_| e.class_list().contains("mx-mute"))
+                .filter(|_| e.matches(STRIP_SWITCHES).unwrap_or(false))
         });
     let ask = destructive(&label, e.get_attribute("data-testid").as_deref());
     let mut it = item(label, move || e.click()).off_if(off);
@@ -537,30 +540,54 @@ fn set_slider(e: &HtmlElement, value: u32) {
     }
 }
 
+/// Presses a key on a control, as the operator would.
+fn press_key(e: &HtmlElement, key: &str) {
+    let init = leptos::web_sys::KeyboardEventInit::new();
+    init.set_bubbles(true);
+    init.set_key(key);
+    if let Ok(ev) =
+        leptos::web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init)
+    {
+        let _ = e.dispatch_event(&ev);
+    }
+}
+
 fn strip_items(strip: &Element) -> Vec<Item> {
     let Ok(strip) = strip.clone().dyn_into::<HtmlElement>() else {
         return Vec::new();
     };
-    let mut out: Vec<Item> = all(&strip, ".mx-mute")
+    let mut out: Vec<Item> = all(&strip, STRIP_SWITCHES)
         .into_iter()
-        .filter_map(press)
+        .filter_map(|e| {
+            // A flag shows one letter; its title says what it is.
+            let full = e.get_attribute("title").filter(|t| !t.is_empty());
+            let mut it = press(e)?;
+            if let Some(t) = full {
+                it.label = t;
+            }
+            Some(it)
+        })
         .collect();
-    for (css, label, v) in [
-        (
-            "input.fader",
-            tr("Fader \u{e0} 0 dB"),
-            crate::audio_ui::to_slider(cablepath_audio::fader::db_to_level(0.0)),
-        ),
-        ("input.fader", tr("Fader au minimum"), 0),
-        ("input.pan", tr("Pan au centre"), 500),
-    ] {
-        if let Some(e) = all(&strip, css).into_iter().next() {
-            out.push(item(label, move || set_slider(&e, v)));
+    // The fader is not an input: it answers to Home (0 dB) and End (minimum).
+    if let Some(f) = all(&strip, ".au-throw").into_iter().next() {
+        for (key, label, group) in [
+            ("Home", tr("Fader \u{e0} 0 dB"), true),
+            ("End", tr("Fader au minimum"), false),
+        ] {
+            let f = f.clone();
+            let mut it = item(label, move || press_key(&f, key));
+            it.group = group;
+            out.push(it);
         }
     }
-    let s = strip.clone();
+    if let Some(e) = all(&strip, ".au-pan").into_iter().next() {
+        out.push(item(tr("Pan au centre"), move || set_slider(&e, 500)));
+    }
+    // The right click already chose the strip; its name is in the Processing view.
     let mut rename = item(tr("Renommer"), move || {
-        s.click();
+        if let Some(b) = by_tid("audio-view-processing") {
+            b.click();
+        }
         after(|| {
             if let Some(e) = by_tid("audio-name") {
                 let _ = e.focus();
@@ -814,8 +841,12 @@ fn build(d: Deps, el: &Element) -> (Option<String>, Vec<Item>, Option<Element>) 
         let (t, list) = point_items(d, el, &id);
         title = Some(t);
         items = list;
-    } else if let Some(s) = near(".mx-strip") {
-        title = row_title(&s);
+    } else if let Some(s) = near(".au-strip") {
+        title = s
+            .query_selector(".au-name")
+            .ok()
+            .flatten()
+            .and_then(|n| n.text_content());
         items = strip_items(&s);
         mark = Some(s);
     } else if let Some(r) = near("tbody tr, tfoot tr, li, .dtab, .led-map, .server") {

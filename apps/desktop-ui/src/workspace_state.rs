@@ -5,6 +5,7 @@
 //! cable lengths.
 
 use leptos::prelude::*;
+use std::cell::Cell;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tool {
@@ -275,6 +276,20 @@ pub struct Workspace {
     pub settings_tab: RwSignal<usize>,
     /// Problems reading or saving the shortcuts file, shown in Réglages.
     pub keymap_notes: RwSignal<Vec<String>>,
+}
+
+thread_local! {
+    static REOPEN: Cell<Option<Section>> = const { Cell::new(None) };
+}
+
+/// The page to show after the app is rebuilt (a language change).
+pub fn reopen_at(section: Section) {
+    REOPEN.with(|r| r.set(Some(section)));
+}
+
+/// The page to open on: the one asked for by `reopen_at`, once, or the default.
+pub fn first_section() -> Section {
+    REOPEN.with(Cell::take).unwrap_or_default()
 }
 
 impl Workspace {

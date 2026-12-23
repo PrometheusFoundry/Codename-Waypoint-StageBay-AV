@@ -134,7 +134,7 @@ pub fn MediaSettings(ctl: ProjectCtl) -> impl IntoView {
         view! {
             <div class="side-form" data-testid="media-settings-row">
                 <strong class="wide">{title}</strong>
-                {field(Field::Start, tr("D\u{e9}but"), "media-start")}
+                {field(Field::Start, tr("D\u{e9}part"), "media-start")}
                 {field(Field::End, tr("Fin"), "media-end")}
                 {field(Field::Loops, tr("Boucles"), "media-loops")}
                 {field(Field::FadeIn, tr("Fondu d'entr\u{e9}e"), "media-fade-in")}

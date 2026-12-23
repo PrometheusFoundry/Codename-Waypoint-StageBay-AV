@@ -1,6 +1,7 @@
 //! Réglages card "Langue": Français / English, saved on this computer.
 
 use crate::i18n::{self, Lang, tr};
+use crate::workspace_state::Section;
 use cablepath_app_dto::i18n_msg::ExportLang;
 use leptos::prelude::*;
 
@@ -12,6 +13,8 @@ pub fn LanguageCard() -> impl IntoView {
             <button type="button" data-testid=format!("lang-{}", l.code())
                 aria-pressed=if i18n::current() == l { "true" } else { "false" }
                 on:click=move |_| {
+                    // The app is rebuilt: come back to this page, not the first one.
+                    crate::workspace_state::reopen_at(Section::Settings);
                     i18n::set(l);
                     leptos::task::spawn_local(async move {
                         if let Err(e) = i18n::save(l).await {
@@ -53,8 +56,8 @@ pub fn LanguageCard() -> impl IntoView {
     };
     view! {
         <section class="card" aria-label=tr("Langue") data-testid="language-card">
-            <h3>{tr("Langue")}" / Language"</h3>
-            <p class="muted small">{tr("Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les nombres, les identifiants et les longueurs ne changent jamais.")}</p>
+            <h3>{if i18n::current() == Lang::En { "Language / Langue" } else { "Langue / Language" }}</h3>
+            <p class="muted small">{tr("Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les identifiants et les longueurs ne changent jamais.")}</p>
             <div class="seg-control" role="group" aria-label=tr("Langue")>
                 {Lang::ALL.map(button).collect_view()}
             </div>

@@ -394,7 +394,7 @@ pub fn LiveSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             <div class="split-main ro-list">
                 <table class="table ro-table" data-testid="live-list">
                     <thead><tr>
-                        <th class="num">{tr("N\u{b0}")}</th><th>{tr("Titre")}</th><th class="num">{tr("D\u{e9}but")}</th><th class="num">{tr("Fin")}</th>
+                        <th class="num">{tr("N\u{b0}")}</th><th>{tr("Titre")}</th><th class="num">{tr("D\u{e9}part")}</th><th class="num">{tr("Fin")}</th>
                         <th class="num">{tr("Dur\u{e9}e")}</th><th>{tr("\u{c9}tat")}</th>
                     </tr></thead>
                     <tbody>{rows}</tbody>
