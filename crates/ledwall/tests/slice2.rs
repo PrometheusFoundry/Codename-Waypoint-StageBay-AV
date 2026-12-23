@@ -456,3 +456,28 @@ fn comp_svg_draws_every_wall_and_grows_to_hold_a_wall_placed_outside() {
     assert!(svg.contains("viewBox=\"0 0 5768 2160\""), "{svg}");
     assert!(!svg.contains("Header"), "{svg}");
 }
+
+#[test]
+fn label_templates_duplicate_reorder_and_colour_kinds_round_trip() {
+    use cablepath_ledwall::labels::{self, LabelColor, LabelTemplate};
+    let src = labels::cable_flag();
+    assert!(src.is_built_in());
+    let mut c = src.duplicate("custom-1", "Mine");
+    assert!(!c.is_built_in());
+    assert_eq!(c.elements, src.elements);
+    assert_eq!(LabelTemplate::next_custom_id(&[c.clone()]), "custom-2");
+    let n = c.elements.len();
+    let top = c.move_element(0, true);
+    assert_eq!(top, 1);
+    assert_eq!(c.elements[1], src.elements[0]);
+    assert_eq!(c.move_element(n - 1, true), n - 1, "already in front");
+    assert_eq!(c.move_element(0, false), 0, "already at the back");
+    for i in 0..LabelColor::KIND_NAMES.len() {
+        assert_eq!(LabelColor::from_kind(i, "ff8800").kind_index(), i);
+    }
+    assert_eq!(
+        LabelColor::from_kind(1, "#ff8800"),
+        LabelColor::Fixed("FF8800".into())
+    );
+    assert_eq!(LabelColor::from_kind(1, "zz"), LabelColor::black());
+}

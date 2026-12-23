@@ -134,3 +134,32 @@ fn rigging_items_are_listed_with_their_attach_count() {
     assert!(html.contains("8 \u{d7}"), "{html}");
     assert!(!html.contains("led-rig-1"), "{html}");
 }
+
+fn editor_html(tpl: usize, p: &cablepath_ledwall::LedProject) -> String {
+    use cablepath_desktop_ui::ledwall_label_editor::LabelEditor;
+    let ctl = ProjectCtl::inert(true, true);
+    let parsed = Memo::new({
+        let p = p.clone();
+        move |_| Some(Ok::<_, String>(p.clone()))
+    });
+    let tpl = RwSignal::new(tpl);
+    let el = RwSignal::new(0usize);
+    view! { <LabelEditor ctl=ctl parsed=parsed tpl=tpl el=el /> }.to_html()
+}
+
+#[test]
+fn a_built_in_label_template_is_copied_before_editing_and_a_copy_is_editable() {
+    let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+    let html = editor_html(0, &p);
+    assert!(html.contains("led-label-dup"), "{html}");
+    assert!(!html.contains("led-label-editor"), "{html}");
+    let nb = cablepath_ledwall::labels::built_ins().len();
+    p.label_templates
+        .push(cablepath_ledwall::labels::cable_flag().duplicate("custom-1", "Mine"));
+    let html = editor_html(nb, &p);
+    assert!(html.contains("led-label-editor"), "{html}");
+    assert!(html.contains("led-lt-name"), "{html}");
+    assert!(html.contains("led-lel-0"), "{html}");
+    assert!(html.contains("led-label-element"), "{html}");
+    assert!(!html.contains("led-label-dup"), "{html}");
+}

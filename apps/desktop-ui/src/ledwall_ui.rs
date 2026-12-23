@@ -73,7 +73,7 @@ fn new_processor(id: u32, model: &str) -> Processor {
 }
 
 /// Edit the saved project and save it back. Does nothing when the saved text does not parse.
-fn edit(
+pub(crate) fn edit(
     ctl: ProjectCtl,
     parsed: Memo<Option<Result<LedProject, String>>>,
     f: impl FnOnce(&mut LedProject),
@@ -170,6 +170,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let size_note = RwSignal::new(None::<String>);
     let rig_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
+    let label_el = RwSignal::new(0usize);
     let nw_name = RwSignal::new(String::new());
     let nw_cols = RwSignal::new("8".to_string());
     let nw_rows = RwSignal::new("4".to_string());
@@ -791,7 +792,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 let f = labels::Filter::default();
                 let recs = labels::records(&p, &rep, &f, lang);
                 let n = recs.len();
-                let templates = labels::built_ins();
+                let mut templates = labels::built_ins();
+                templates.extend(p.label_templates.iter().cloned());
                 let t = templates
                     .get(label_tpl.get())
                     .cloned()
@@ -829,6 +831,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                             on:change=move |e| label_tpl.set(event_target_value(&e).parse().unwrap_or(0))>{opts}</select>
                     </div>
                     <div class="led-label-preview" data-testid="led-label-preview" inner_html=svg></div>
+                    <crate::ledwall_label_editor::LabelEditor ctl=ctl parsed=parsed tpl=label_tpl el=label_el />
                     <p class="muted small" data-testid="led-labels-count">{format!("{} {}", n, tr("\u{e9}tiquettes (aper\u{e7}u des 60 premi\u{e8}res)"))}</p>
                     <table class="table" data-testid="led-labels"><thead><tr><th>{tr("C\u{e2}ble")}</th><th>{tr("\u{c9}tiquette")}</th></tr></thead><tbody>{rows}</tbody></table>
                 }.into_any()
