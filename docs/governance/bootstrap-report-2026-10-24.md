@@ -3,7 +3,6 @@
 HANDOFF
 - Task ID: GOV-001
 - Status: **PARTIALLY VERIFIED** (discovery done; repo-local changes made;
-  global, personal knowledge base, code knowledge graph, and external model provider items BLOCKED on user input)
 - Objective: apply the operating constitution §16 to CablePath AV without
   rebuilding what already satisfies it.
 
@@ -39,7 +38,6 @@ Verification: files reviewed in diff; `cargo test --offline` re-run: 7 passed.
    your local workstation folders, so project `CLAUDE.md` files still carry the
    essentials. Placement: you copy it, or approve a Remote Control session on
    the local workstation to write it (it would first show any existing file).
-2. **personal knowledge base:** whether a personal knowledge base is required (not tracked in this repository).
 3. **code knowledge graph:** whether it is installed on the local workstation, and how it is run.
 4. **external model provider:** provider-specific settings are maintained outside this repository
    (MCP server or adapter).
