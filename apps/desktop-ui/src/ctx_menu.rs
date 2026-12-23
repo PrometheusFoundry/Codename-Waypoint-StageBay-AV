@@ -190,14 +190,47 @@ fn press(e: HtmlElement) -> Option<Item> {
                 .map(|v| v == "true")
                 .filter(|_| e.class_list().contains("mx-mute"))
         });
+    let ask = destructive(&label, e.get_attribute("data-testid").as_deref());
     let mut it = item(label, move || e.click()).off_if(off);
     it.checked = checked;
+    it.ask = ask;
     Some(it)
+}
+
+/// Whether a page control removes or resets something: the menu asks once
+/// more before it runs. Judged by the control's label and its test id.
+pub fn destructive(label: &str, tid: Option<&str>) -> bool {
+    const WORDS: [&str; 7] = [
+        "Supprimer",
+        "Retirer",
+        "Effacer",
+        "R\u{e9}initialiser",
+        "Remove",
+        "Delete",
+        "Reset",
+    ];
+    const TIDS: [&str; 5] = ["-del", "remove", "discard", "reset", "-clear-all"];
+    WORDS.iter().any(|w| label.starts_with(w))
+        || tid.is_some_and(|t| TIDS.iter().any(|k| t.contains(k)))
 }
 
 fn press_tids(ids: &[&str]) -> Vec<Item> {
     ids.iter()
         .filter_map(|id| by_tid(id))
+        .filter_map(press)
+        .collect()
+}
+
+/// Like `press_tids`, for plain buttons and check boxes only: a field or a
+/// list with the same test id never becomes an entry.
+fn press_btns(ids: &[&str]) -> Vec<Item> {
+    ids.iter()
+        .filter_map(|id| by_tid(id))
+        .filter(|e| {
+            e.tag_name() == "BUTTON"
+                || e.dyn_ref::<HtmlInputElement>()
+                    .is_some_and(|i| i.type_() == "checkbox")
+        })
         .filter_map(press)
         .collect()
 }
@@ -297,6 +330,72 @@ fn cable_items(d: Deps, id: &str) -> Vec<Item> {
         }
     } else {
         out.push(copy);
+    }
+    out
+}
+
+/// Ticks the right-clicked takeoff row the way a file list does: a row that
+/// is not ticked becomes the only ticked one; a ticked row keeps the whole
+/// selection. Returns how many rows are ticked afterwards.
+fn takeoff_select(row: &Element) -> usize {
+    let Some(root) = document().document_element() else {
+        return 0;
+    };
+    let boxes = all(&root, "[data-testid=\"tk-row-check\"]");
+    let mine = all(row, "[data-testid=\"tk-row-check\"]")
+        .into_iter()
+        .next();
+    let Some(mine) = mine.and_then(|m| m.dyn_into::<HtmlInputElement>().ok()) else {
+        return 0;
+    };
+    if mine.disabled() {
+        return 0;
+    }
+    let on = |b: &HtmlElement| {
+        b.dyn_ref::<HtmlInputElement>()
+            .is_some_and(HtmlInputElement::checked)
+    };
+    if !mine.checked() {
+        for b in boxes.iter().filter(|b| on(b)) {
+            b.click();
+        }
+        mine.click();
+    }
+    all(&root, "[data-testid=\"tk-row-check\"]")
+        .iter()
+        .filter(|b| on(b))
+        .count()
+}
+
+/// The bulk bar of the takeoff, as entries (several cables ticked).
+fn takeoff_bulk_items() -> Vec<Item> {
+    let ids: Vec<String> = all(
+        &document().document_element().expect("document element"),
+        "[data-testid=\"tk-row-check\"]",
+    )
+    .iter()
+    .filter(|b| {
+        b.dyn_ref::<HtmlInputElement>()
+            .is_some_and(HtmlInputElement::checked)
+    })
+    .filter_map(|b| attr_above(b, "data-route-row"))
+    .collect();
+    let mut out = press_btns(&[
+        "tk-bulk-assign",
+        "tk-bulk-department-assign",
+        "tk-validate",
+        "tk-export-sel-csv",
+        "tk-export-sel-xlsx",
+        "tk-export-sel-pdf",
+    ]);
+    let joined = ids.join("\n");
+    out.push({
+        let mut c = item(tr("Copier les identifiants"), move || copy_text(&joined));
+        c.group = true;
+        c
+    });
+    if let Some(clear) = press_btns(&["tk-clear"]).pop() {
+        out.push(clear);
     }
     out
 }
@@ -512,39 +611,112 @@ fn replace_drawing(ws: Workspace) -> Option<Item> {
     Some(item(tr("Remplacer le plan ouvert"), move || run.run(())).off_if(m.busy.get_untracked()))
 }
 
-/// What the page itself offers, whatever is under the pointer.
+/// What the page itself offers, whatever is under the pointer. Every entry
+/// presses a control the page already shows (same command, same disabled
+/// state) or puts the cursor where the new thing is typed; a control that the
+/// page does not show is simply absent.
 fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
+    let mut v: Vec<Item> = Vec::new();
+    let fields = |v: &mut Vec<Item>, list: Vec<Option<Item>>| v.extend(list.into_iter().flatten());
     match s {
         Section::Drawings => {
-            let mut v = press_tids(&["start-trace", "tool-calibrate", "zoom-fit", "drawing-add"]);
+            v = press_tids(&["start-trace", "tool-calibrate", "zoom-fit", "drawing-add"]);
             v.extend(replace_drawing(ws));
-            v
         }
-        Section::Library => press_tids(&["lib-new"]),
-        Section::Cues => [
-            type_in(tr("Nouvelle cue"), "cue-name"),
-            type_in(tr("Nouveau projecteur"), "fx-name"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(),
+        Section::Takeoff => v = press_btns(&["takeoff-export", "takeoff-collapse", "tk-check-all"]),
+        Section::Library => {
+            v = press_btns(&["lib-new", "lib-export", "lib-show-archived"]);
+            fields(
+                &mut v,
+                vec![type_in(
+                    tr("Rechercher dans la biblioth\u{e8}que"),
+                    "lib-search",
+                )],
+            );
+        }
+        Section::Equipment => {
+            v = press_btns(&[
+                "equip-pick",
+                "equip-accept-all",
+                "equip-apply",
+                "equip-discard",
+            ])
+        }
+        Section::Stock => {
+            v = press_btns(&[
+                "stock-pick",
+                "stock-accept-all",
+                "stock-apply",
+                "stock-discard",
+            ]);
+            fields(
+                &mut v,
+                vec![type_in(tr("Rechercher dans le stock"), "stock-search")],
+            );
+        }
+        Section::Reports => {
+            v = press_btns(&[
+                "export-dxf",
+                "export-labels",
+                "pull-export-csv",
+                "takeoff-export",
+            ])
+        }
+        Section::Cues => fields(
+            &mut v,
+            vec![
+                type_in(tr("Nouvelle cue"), "cue-name"),
+                type_in(tr("Nouveau projecteur"), "fx-name"),
+            ],
+        ),
+        Section::Lighting => {
+            v = press_btns(&["lt-tab-universes", "lt-tab-plot", "lt-mvr-pick", "lt-apply"])
+        }
         Section::Live => {
-            let mut v: Vec<Item> = type_in(tr("Nouvelle cue"), "live-name")
-                .into_iter()
-                .collect();
-            v.extend(press_tids(&["live-rewind"]));
-            v
+            fields(&mut v, vec![type_in(tr("Nouvelle cue"), "live-name")]);
+            v.extend(press_btns(&["live-rewind"]));
         }
-        Section::SystemDesign => [
-            type_in(tr("Nouvel appareil"), "sf-dev-id"),
-            type_in(tr("Nouvelle liaison"), "sf-link-cable"),
-            type_in(tr("Nouvelle limite"), "sf-lim-signal"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(),
+        Section::SystemDesign => fields(
+            &mut v,
+            vec![
+                type_in(tr("Nouvel appareil"), "sf-dev-id"),
+                type_in(tr("Nouvelle liaison"), "sf-link-cable"),
+                type_in(tr("Nouvelle limite"), "sf-lim-signal"),
+            ],
+        ),
+        Section::Gear => {
+            fields(
+                &mut v,
+                vec![
+                    type_in(tr("Nouvel \u{e9}l\u{e9}ment"), "gear-ni-name"),
+                    type_in(tr("Nouveau module"), "gear-nm-name"),
+                ],
+            );
+            v.extend(press_btns(&["gear-export", "gear-export-diagrams"]));
+        }
+        Section::Racks => {
+            v = press_btns(&["rack-new"]);
+            fields(&mut v, vec![type_in(tr("Nouvelle baie"), "rack-nr-name")]);
+        }
+        Section::IpList => fields(
+            &mut v,
+            vec![
+                type_in(tr("Nouveau r\u{e9}seau"), "ip-nn-name"),
+                type_in(tr("Nouvelle entr\u{e9}e"), "ip-ne-label"),
+            ],
+        ),
+        Section::GearList => {
+            fields(
+                &mut v,
+                vec![
+                    type_in(tr("Nouvelle caisse"), "case-nc-name"),
+                    type_in(tr("Nouveau lot"), "bundle-name"),
+                ],
+            );
+            v.extend(press_btns(&["docs-export", "docs-publish"]));
+        }
         Section::VideoLed => {
-            let mut v = press_tids(&["led-create"]);
+            v = press_tids(&["led-create"]);
             v.extend(type_in(tr("Nouveau mur"), "led-nw-name"));
             if by_tid("led-import-browse").is_some() {
                 v.push(item(tr("Importer un fichier .ledwall"), || {
@@ -552,16 +724,38 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
                 }));
             }
             v.extend(press_tids(&["led-export-pixelmap", "led-export-drawings"]));
-            v
         }
-        Section::Projects => press_tids(&[
-            "pick-drawing",
-            "replace-drawing",
-            "save-scratch",
-            "close-project",
-        ]),
-        _ => Vec::new(),
+        Section::Audio => {
+            v = press_btns(&[
+                "audio-view-mixer",
+                "audio-view-processing",
+                "audio-link-toggle",
+            ])
+        }
+        Section::Production => {
+            v = press_btns(&["prod-refresh"]);
+            fields(&mut v, vec![type_in(tr("Nouveau spectacle"), "prod-name")]);
+        }
+        Section::Projects => {
+            v = press_tids(&[
+                "pick-drawing",
+                "replace-drawing",
+                "save-scratch",
+                "close-project",
+            ]);
+            v.extend(press_btns(&["backup-create", "archive-create"]));
+            fields(
+                &mut v,
+                vec![type_in(tr("Nouveau d\u{e9}partement"), "dept-new-name")],
+            );
+        }
+        Section::Settings => v = press_btns(&["sc-reset-all", "backup-create", "archive-create"]),
+        // Validation lists its issues as rows (each has its own commands); the
+        // Media Server page is the player's own window, with its own menus;
+        // Rigging is being rebuilt by another thread and gets its menu with it.
+        Section::Validation | Section::MediaServer | Section::Rigging => {}
     }
+    v
 }
 
 /// Title and entries for the element under the pointer, and what to mark.
@@ -573,9 +767,19 @@ fn build(d: Deps, el: &Element) -> (Option<String>, Vec<Item>, Option<Element>) 
     if let Some(f) = text_field(el) {
         items = text_items(&f);
     } else if let Some(id) = cable_at(el) {
-        items = cable_items(d, &id);
+        let ticked = near("[data-route-row]").map_or(0, |r| takeoff_select(&r));
+        if ticked > 1 {
+            // Several cables ticked: what the bulk bar offers, for all of them.
+            items = takeoff_bulk_items();
+            title = Some(format!(
+                "{ticked} {}",
+                tr("c\u{e2}bles s\u{e9}lectionn\u{e9}s")
+            ));
+        } else {
+            items = cable_items(d, &id);
+            title = Some(id);
+        }
         mark = near("[data-route-row], [data-track], [data-cable]");
-        title = Some(id);
     } else if let Some(id) = point_at(el) {
         let (t, list) = point_items(d, el, &id);
         title = Some(t);
@@ -584,7 +788,7 @@ fn build(d: Deps, el: &Element) -> (Option<String>, Vec<Item>, Option<Element>) 
         title = row_title(&s);
         items = strip_items(&s);
         mark = Some(s);
-    } else if let Some(r) = near("tbody tr, tfoot tr, li, .dtab, .led-map") {
+    } else if let Some(r) = near("tbody tr, tfoot tr, li, .dtab, .led-map, .server") {
         let wall = r
             .query_selector("[data-testid^=\"led-wall-\"]")
             .ok()
@@ -617,8 +821,17 @@ fn build(d: Deps, el: &Element) -> (Option<String>, Vec<Item>, Option<Element>) 
             items.extend(press_tids(&["drawing-add"]));
         } else {
             items = row_items(&r);
-            if !items.is_empty() {
-                title = row_title(&r);
+            if let Some(t) = row_title(&r) {
+                // Every row can be copied, so no row gives a bare menu.
+                let text = r
+                    .dyn_ref::<HtmlElement>()
+                    .map(|h| h.inner_text().trim().to_string())
+                    .unwrap_or_default();
+                group(
+                    &mut items,
+                    vec![item(tr("Copier la ligne"), move || copy_text(&text))],
+                );
+                title = Some(t);
             }
         }
         if !items.is_empty() {
@@ -878,6 +1091,46 @@ mod tests {
         assert_eq!(place([950.0, 700.0], [200.0, 300.0], w), [750.0, 400.0]);
         // Taller than the space on either side: held at the edge.
         assert_eq!(place([10.0, 300.0], [200.0, 700.0], w)[1], EDGE);
+    }
+
+    #[test]
+    fn removing_and_resetting_controls_ask_first() {
+        assert!(destructive("Supprimer le c\u{e2}ble", None));
+        assert!(destructive("Retirer", None));
+        assert!(destructive("\u{d7}", Some("rack-remove")));
+        assert!(destructive("x", Some("equip-discard")));
+        assert!(destructive("Tout", Some("sc-reset-all")));
+        assert!(!destructive("Dupliquer", Some("lib-duplicate")));
+        assert!(!destructive("Exporter", Some("takeoff-export")));
+    }
+
+    /// Every control the page menu presses or focuses is still on a page: a
+    /// renamed test id would otherwise silently drop its entry.
+    #[test]
+    fn page_menu_test_ids_exist_in_the_sources() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut text = String::new();
+        for f in std::fs::read_dir(dir).unwrap().flatten() {
+            if f.path().extension().is_some_and(|e| e == "rs") && f.file_name() != "ctx_menu.rs" {
+                text += &std::fs::read_to_string(f.path()).unwrap();
+            }
+        }
+        let me = include_str!("ctx_menu.rs");
+        let body = &me[me.find("fn page_items").unwrap()..me.find("fn build(").unwrap()];
+        let mut checked = 0;
+        for part in body.split('"').skip(1).step_by(2) {
+            let id_like = part.len() > 3
+                && part.contains('-')
+                && part.chars().all(|c| c.is_ascii_lowercase() || c == '-');
+            if id_like {
+                assert!(
+                    text.contains(&format!("data-testid=\"{part}\"")),
+                    "test id {part} is not on any page"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 40, "only {checked} ids found");
     }
 
     #[test]
