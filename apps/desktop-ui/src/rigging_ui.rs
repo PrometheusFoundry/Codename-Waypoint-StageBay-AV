@@ -45,7 +45,7 @@ type SaveCell = Box<dyn Fn(&mut Group, &str) -> Result<(), String>>;
 const ZERO: Length = Length::from_um(0);
 
 /// A length in any unit, with its sign. The rounding mark of a shown value is dropped.
-fn signed_um(s: &str) -> Result<i64, String> {
+pub(crate) fn signed_um(s: &str) -> Result<i64, String> {
     let t = s
         .trim()
         .trim_end_matches(['\u{2191}', '\u{2193}', '\u{2248}']);

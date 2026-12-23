@@ -125,13 +125,9 @@ fn the_plot_draws_placed_fixtures_and_lists_the_others() {
         "{html}"
     );
     assert!(
-        html.contains("lt-shift-group") && html.contains("lt-pcell"),
+        html.contains("lt-shift-group") && html.contains("lt-surface"),
         "{html}"
     );
-    // 20 x 12 cells at least.
-    assert!(
-        html.matches("lt-pcell").count() >= 240,
-        "{}",
-        html.matches("lt-pcell").count()
-    );
+    // 20 x 12 cells at least, all on one surface.
+    assert!(html.contains("data-cells=\"20x12\""), "{html}");
 }

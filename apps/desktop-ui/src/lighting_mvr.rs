@@ -92,24 +92,25 @@ pub fn MvrReview(
                 };
                 view! {
                     <tr data-testid="mvr-row" data-verdict=format!("{:?}", pl.verdict).to_lowercase()>
-                        <td>{r.name.clone()}<div class="muted small mono">{r.gdtf_mode.clone()}</div></td>
-                        <td class="num mono">{at}</td>
-                        <td class="num mono">{r.slot_names.len()}</td>
+                        <td>{r.name.clone()}<div class="muted">{r.gdtf_mode.clone()}</div></td>
+                        <td class="num">{at}</td>
+                        <td class="num">{r.slot_names.len()}</td>
                         <td>
-                            {verdict_label(pl.verdict)}
-                            {pl.reason.map(|w| view! { <div class="bad-text small">{why_label(w)}</div> })}
-                            {r.notes.iter().map(|n| view! { <div class="muted small">{n.clone()}</div> }).collect_view()}
+                            <span class=match pl.verdict { Verdict::New => "chip ok", Verdict::Moved => "chip warn", Verdict::Refused => "chip bad", Verdict::Same => "muted" }>
+                                {verdict_label(pl.verdict)}{pl.reason.map(|w| format!(", {}", why_label(w)))}
+                            </span>
+                            {r.notes.iter().map(|n| view! { <div class="muted">{n.clone()}</div> }).collect_view()}
                         </td>
-                        <td>
+                        <td class="act"><div class="lt-tools">
                             {can.then(|| view! {
-                                <button type="button" class="btn compact" data-testid="mvr-accept"
+                                <button type="button" class="btn" data-testid="mvr-accept"
                                     aria-pressed=(dec == Some(true)).to_string() disabled=move || busy.get()
                                     on:click=move |_| set(true)>{tr("Accepter")}</button>
-                                <button type="button" class="btn compact" data-testid="mvr-skip"
+                                <button type="button" class="btn" data-testid="mvr-skip"
                                     aria-pressed=(dec == Some(false)).to_string() disabled=move || busy.get()
                                     on:click=move |_| set(false)>{tr("Ignorer")}</button>
                             })}
-                        </td>
+                        </div></td>
                     </tr>
                 }
             })
@@ -129,27 +130,24 @@ pub fn MvrReview(
         };
         Some(view! {
             <div class="lt-mvr" data-testid="mvr-review">
-                <h4>{tr("Sc\u{e8}ne MVR en attente")}</h4>
-                <p class="muted small">
-                    <span class="mono">{p.source_name.clone()}</span>" \u{b7} SHA-256 "
-                    <span class="mono" title=p.source_sha256.clone()>{p.source_sha256.chars().take(12).collect::<String>()}</span>
-                    {tr(" \u{b7} rien n\u{2019}est \u{e9}crit dans le patch avant \u{ab} Appliquer \u{bb}.")}
-                </p>
+                <h3>{tr("Sc\u{e8}ne MVR en attente")}
+                    <span class="muted" title=format!("SHA-256 {}", p.source_sha256)>{p.source_name.clone()}</span>
+                    <span class="muted" data-testid="mvr-waiting">{waiting}{tr(" ligne(s) \u{e0} d\u{e9}cider")}</span></h3>
                 <table class="table">
-                    <thead><tr><th>{tr("Nom")}</th><th>{tr("Adresse")}</th><th>{tr("Canaux")}</th><th>{tr("Verdict")}</th><th></th></tr></thead>
+                    <thead><tr><th>{tr("Nom")}</th><th class="num">{tr("Adresse")}</th><th class="num">{tr("Canaux")}</th><th>{tr("Verdict")}</th><th></th></tr></thead>
                     <tbody>{rows}</tbody>
                 </table>
-                {(p.other_items > 0).then(|| view! { <p class="muted small" data-testid="mvr-other">{p.other_items}{tr(" objet(s) qui ne sont pas des projecteurs (non import\u{e9}s)")}</p> })}
-                <ul class="list-plain">{p.warnings.iter().map(|w| view! { <li class="muted small">{w.clone()}</li> }).collect_view()}</ul>
-                <p class="muted small" data-testid="mvr-waiting">{waiting}{tr(" ligne(s) \u{e0} d\u{e9}cider")}</p>
-                {move || error.get().map(|e| view! { <p class="bad-text small" data-testid="mvr-error">{e}</p> })}
-                <div class="row">
-                    <button type="button" class="btn compact" data-testid="mvr-accept-all" disabled=move || busy.get() on:click=move |_| all(true)>{tr("Tout accepter")}</button>
-                    <button type="button" class="btn compact" data-testid="mvr-skip-all" disabled=move || busy.get() on:click=move |_| all(false)>{tr("Tout ignorer")}</button>
+                {(p.other_items > 0).then(|| view! { <p class="muted" data-testid="mvr-other">{p.other_items}{tr(" objet(s) qui ne sont pas des projecteurs (non import\u{e9}s)")}</p> })}
+                {p.warnings.iter().map(|w| view! { <p class="chip warn">{w.clone()}</p> }).collect_view()}
+                {move || error.get().map(|e| view! { <p class="blockers foot" role="alert" data-testid="mvr-error">{e}</p> })}
+                <div class="lt-tools">
                     <button type="button" class="btn primary" data-testid="mvr-apply"
                         disabled=move || busy.get() || blocked
                         on:click=move |_| on_apply.run(())>{tr("Appliquer")}</button>
-                    <button type="button" class="btn compact" data-testid="mvr-discard" disabled=move || busy.get() on:click=move |_| on_discard.run(())>{tr("Abandonner")}</button>
+                    <button type="button" class="btn" data-testid="mvr-accept-all" disabled=move || busy.get() on:click=move |_| all(true)>{tr("Tout accepter")}</button>
+                    <button type="button" class="btn" data-testid="mvr-skip-all" disabled=move || busy.get() on:click=move |_| all(false)>{tr("Tout ignorer")}</button>
+                    <button type="button" class="btn" data-testid="mvr-discard" disabled=move || busy.get() on:click=move |_| on_discard.run(())>{tr("Abandonner")}</button>
+                    <span class="muted">{tr("Rien n\u{2019}est \u{e9}crit dans le patch avant \u{ab} Appliquer \u{bb}.")}</span>
                 </div>
             </div>
         })

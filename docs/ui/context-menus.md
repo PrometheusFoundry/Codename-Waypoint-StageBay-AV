@@ -36,7 +36,7 @@ the new thing is typed. A control the page does not show is absent.
 | Equipment / Stock | pick file, accept all, apply, discard (stock: search) |
 | Reports | export DXF, labels, pull list CSV, takeoff |
 | Cues | new cue, new fixture |
-| Lighting | universes, plot, MVR import, apply |
+| Lighting | universes, plot, MVR import, take off the plot |
 | Live | new cue, rewind |
 | System design | new device, link, limit |
 | Gear | new item, new module, export, export diagrams |

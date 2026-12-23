@@ -3,15 +3,19 @@
 //! The patch is the one of the Cues page (`CueListDto.fixtures`); the slot map and
 //! its clash rule are `cablepath_showctl::patch::universe_map`. Nothing is sent here.
 
+use crate::format::{UnitMode, format_length};
 use crate::i18n::tr;
+use crate::keep_focus::restore;
 use crate::project_ui::ProjectCtl;
-use cablepath_app_dto::CueListDto;
+use cablepath_app_dto::{CueListDto, FixtureDto};
 use cablepath_showctl::patch::universe_map;
 use leptos::prelude::*;
 
 thread_local! {
     /// The chosen fixture id survives the page being rebuilt (it is not saved).
     static SELECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    /// The view shown last: the universes, or the plot.
+    static PLOT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub(crate) fn selected() -> String {
@@ -22,13 +26,51 @@ pub(crate) fn select(id: &str) {
     SELECTED.with(|s| *s.borrow_mut() = id.to_string());
 }
 
-/// Cell colour of fixture number `i`: hues spread apart so neighbours differ.
+/// A length in any unit, with its sign, as the whole millimetres the plot stores.
+pub(crate) fn whole_mm(t: &str) -> Result<i64, String> {
+    crate::rigging_ui::signed_um(t).map(|um| (um + um.signum() * 500) / 1000)
+}
+
+/// Colour of fixture number `i`: hues spread apart so neighbours differ. Red is left out: it
+/// means a clash.
 pub fn hue(i: usize) -> u32 {
-    (i as u32 * 47) % 360
+    30 + (i as u32 * 47) % 300
+}
+
+/// Writes one field of the chosen fixture.
+type SetField = Box<dyn Fn(&mut FixtureDto, &str) -> Result<(), String>>;
+
+/// Channels drawn on one line of a universe.
+pub const LINE: usize = 32;
+
+/// One block of a universe: the same fixtures on neighbouring channels of one line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Block {
+    /// First channel, 1 to 512.
+    pub from: usize,
+    pub len: usize,
+    /// Fixtures on it; two or more is a clash.
+    pub who: Vec<usize>,
+}
+
+/// The used channels of a universe as blocks, cut at the end of each line.
+pub fn blocks(slots: &[Vec<usize>]) -> Vec<Block> {
+    let mut out: Vec<Block> = Vec::new();
+    for (n, who) in slots.iter().enumerate().filter(|(_, w)| !w.is_empty()) {
+        match out.last_mut() {
+            Some(b) if b.from + b.len == n + 1 && n % LINE != 0 && b.who == *who => b.len += 1,
+            _ => out.push(Block {
+                from: n + 1,
+                len: 1,
+                who: who.clone(),
+            }),
+        }
+    }
+    out
 }
 
 /// The chosen fixture, or the first one.
-fn current(l: &CueListDto) -> Option<usize> {
+pub(crate) fn current(l: &CueListDto) -> Option<usize> {
     let id = selected();
     l.fixtures
         .iter()
@@ -114,11 +156,13 @@ pub fn fixture_from_mode(
 }
 
 #[component]
-pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
+pub fn LightingSection(
+    ctl: Option<ProjectCtl>,
+    #[prop(optional, into)] units: Signal<UnitMode>,
+) -> impl IntoView {
     let Some(ctl) = ctl else {
         return view! {
             <div class="page" data-testid="section-lighting">
-                <div class="page-head"><h2>{tr("\u{c9}clairage")}</h2></div>
                 <crate::components::NeedProject text=tr("Ouvrez un projet pour voir son patch lumi\u{e8}re.") testid="lighting-no-project" />
             </div>
         }
@@ -127,13 +171,12 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let list = ctl.cue_list;
     let save = move |l: CueListDto| ctl.on_set_cue_list.run(l);
     let pick = RwSignal::new(0u32); // bumps to redraw after a selection
-    let tab = RwSignal::new(false); // false = universes, true = plan
+    let tab = RwSignal::new(PLOT.get()); // false = universes, true = plan
+    let set_tab = move |plot: bool| {
+        PLOT.set(plot);
+        tab.set(plot);
+    };
     let gfilter = RwSignal::new(String::new());
-    let grp = RwSignal::new(String::new());
-    let px = RwSignal::new(String::new());
-    let py = RwSignal::new(String::new());
-    let addr = RwSignal::new(String::new());
-    let uni = RwSignal::new(String::new());
     let err: RwSignal<Option<String>> = RwSignal::new(None);
     let library: RwSignal<Vec<cablepath_app_dto::equipment::EquipmentTypeDto>> =
         RwSignal::new(Vec::new());
@@ -220,6 +263,11 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         mvr_err.set(None);
     });
 
+    let choose = move |id: &str| {
+        select(id);
+        err.set(None);
+        pick.update(|n| *n += 1);
+    };
     let rows = move || {
         pick.track();
         let l = list.get();
@@ -232,14 +280,11 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .map(|(i, f)| {
                 let id = f.id.clone();
                 view! {
-                    <tr class:mx-selected=move || cur == Some(i) data-testid="lt-fixture"
-                        on:click=move |_| { select(&id); pick.update(|n| *n += 1); err.set(None); }>
-                        <td><span class="lt-sw" style:background=format!("hsl({}, 55%, 45%)", hue(i))></span>{f.name.clone()}</td>
-                        <td class="muted">{f.group.clone()}</td>
-                        <td class="num mono">{f.universe}</td>
-                        <td class="num mono">{f.address}</td>
-                        <td class="num mono">{f.attrs.len()}</td>
-                    </tr>
+                    <li><button type="button" class="nav-row" data-testid="lt-fixture" title=f.group.clone()
+                        aria-current=(cur == Some(i)).then_some("true") on:click=move |_| choose(&id)>
+                        <span><i class="lt-sw" style:--h=hue(i).to_string()></i>{f.name.clone()}</span>
+                        <span class="muted">{format!("{}.{}", f.universe, f.address)}</span>
+                    </button></li>
                 }
             })
             .collect_view()
@@ -254,203 +299,228 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .into_iter()
             .map(|m| {
                 let clashes = m.clashes();
-                let used = m.used();
                 let proto = match m.spec.protocol {
                     cablepath_showctl::patch::Protocol::ArtNet => "Art-Net",
                     cablepath_showctl::patch::Protocol::Sacn => "sACN",
                 };
-                let cells = m
-                    .slots
-                    .iter()
-                    .enumerate()
-                    .map(|(n, who)| {
-                        let first = who.first().copied();
-                        let clash = who.len() > 1;
-                        let bg = match (clash, first) {
-                            (false, Some(i)) => Some(format!("hsl({}, 55%, 45%)", hue(i))),
-                            _ => None,
-                        };
-                        let title = who
-                            .iter()
-                            .map(|i| patch[*i].name.clone())
-                            .collect::<Vec<_>>()
-                            .join(" + ");
-                        let id = first.map(|i| patch[i].id.clone());
-                        let on = first.is_some_and(|i| cur == Some(i));
+                let marks = (0..512 / LINE)
+                    .map(|r| view! { <span class="lt-no" style:--r=(r + 1).to_string()>{r * LINE + 1}</span> })
+                    .collect_view();
+                let cells = blocks(&m.slots)
+                    .into_iter()
+                    .map(|b| {
+                        let i = b.who[0];
+                        let clash = b.who.len() > 1;
+                        let name = b.who.iter().map(|i| patch[*i].name.clone()).collect::<Vec<_>>().join(" + ");
+                        let last = b.from + b.len - 1;
+                        let span = if b.len == 1 { b.from.to_string() } else { format!("{} \u{e0} {last}", b.from) };
+                        let id = patch[i].id.clone();
+                        // The list is the way in by keyboard: a block a second time would only add stops.
                         view! {
-                            <button type="button" class="lt-cell" class:lt-clash=clash class:lt-used=first.is_some() class:lt-on=on
-                                style:background=bg
-                                title=format!("{}: {}", n + 1, title)
-                                on:click=move |_| { if let Some(id) = &id { select(id); pick.update(|n| *n += 1); err.set(None); } }>
-                            </button>
+                            <button type="button" tabindex="-1" class="lt-block" class:lt-clash=clash
+                                class:lt-on=cur.is_some_and(|c| b.who.contains(&c))
+                                style:--h=hue(i).to_string() style:--c=((b.from - 1) % LINE + 2).to_string()
+                                style:--n=b.len.to_string() style:--r=((b.from - 1) / LINE + 1).to_string()
+                                title=format!("{name}, {span}") on:click=move |_| choose(&id)>{name.clone()}</button>
                         }
                     })
                     .collect_view();
                 view! {
-                    <div class="lt-univ" data-testid="lt-universe">
-                        <div class="lt-head">
-                            {format!("{proto} {}", m.spec.universe)}
-                            {(!m.spec.host.is_empty()).then(|| format!(" \u{b7} {}", m.spec.host))}
-                            <span class="muted">{format!(" \u{b7} {used}/512")}</span>
+                    <section class="lt-univ" data-testid="lt-universe">
+                        <h3>{format!("{proto} {}", m.spec.universe)}
+                            {(!m.spec.host.is_empty()).then(|| view! { <span class="muted">{m.spec.host.clone()}</span> })}
+                            <span class="muted">{format!("{} / 512", m.used())}</span>
                             {(!clashes.is_empty()).then(|| view! {
-                                <span class="bad-text" data-testid="lt-clashes">
-                                    {format!(" \u{b7} {} {}", tr("conflit aux canaux"),
-                                        clashes.iter().take(6).map(|c| c.to_string()).collect::<Vec<_>>().join(", "))}
+                                <span class="chip bad" data-testid="lt-clashes">
+                                    {format!("{} {}{}", tr("conflit aux canaux"),
+                                        clashes.iter().take(6).map(|c| c.to_string()).collect::<Vec<_>>().join(", "),
+                                        if clashes.len() > 6 { "\u{2026}" } else { "" })}
                                 </span>
                             })}
-                        </div>
-                        <div class="lt-grid">{cells}</div>
-                    </div>
+                        </h3>
+                        <div class="lt-grid">{marks}{cells}</div>
+                    </section>
                 }
             })
             .collect_view()
     };
 
+    // Changes the chosen fixture and saves the patch; a refused change says why.
+    let edit = move |f: &dyn Fn(&mut FixtureDto) -> Result<(), String>| -> bool {
+        let mut l = list.get_untracked();
+        let Some(i) = current(&l) else { return false };
+        match f(&mut l.fixtures[i]) {
+            Ok(()) => {
+                err.set(None);
+                save(l);
+                true
+            }
+            Err(e) => {
+                err.set(Some(e));
+                false
+            }
+        }
+    };
+    let whole = |t: &str| {
+        t.trim()
+            .parse::<i64>()
+            .map_err(|_| tr("Adresse ou univers illisible.").to_string())
+    };
+    let field = move |label: &'static str, testid: &'static str, value: String, f: SetField| {
+        let saved = value.clone();
+        view! {
+            <label>{label}<input class="field" data-testid=testid prop:value=value
+                on:change=move |e| { let t = event_target_value(&e); if !edit(&|x| f(x, &t)) { restore(&e, &saved); } } /></label>
+        }
+    };
+    // Half a position is no position: X waits for Y, and Y for X.
+    let px = RwSignal::new(String::new());
+    let py = RwSignal::new(String::new());
+    let place_at = move |_| {
+        let (x, y) = (px.get_untracked(), py.get_untracked());
+        let at = match (x.trim(), y.trim()) {
+            ("", "") => None,
+            ("", _) | (_, "") => {
+                err.set(Some(tr("Il faut X et Y pour placer le projecteur.").into()));
+                return;
+            }
+            (x, y) => match (whole_mm(x), whole_mm(y)) {
+                (Ok(x), Ok(y)) => Some((x, y)),
+                (Err(e), _) | (_, Err(e)) => return err.set(Some(e)),
+            },
+        };
+        let mut l = list.get_untracked();
+        let Some(id) = current(&l).map(|i| l.fixtures[i].id.clone()) else {
+            return;
+        };
+        match cablepath_app_dto::plot::place(&mut l, &id, at) {
+            Ok(()) => {
+                err.set(None);
+                save(l);
+            }
+            Err(m) => err.set(Some(crate::lighting_plot::why(m).into())),
+        }
+    };
+
     let inspector = move || {
+        crate::keep_focus::keep_focus();
         pick.track();
         let l = list.get();
         let Some(i) = current(&l) else {
             return view! { <p class="muted" data-testid="lt-empty">{tr("Aucun projecteur : ajoutez-en dans la page Cues.")}</p> }.into_any();
         };
         let f = l.fixtures[i].clone();
-        addr.set(f.address.to_string());
-        uni.set(f.universe.to_string());
-        grp.set(f.group.clone());
-        px.set(f.plot_x_mm.map(|v| v.to_string()).unwrap_or_default());
-        py.set(f.plot_y_mm.map(|v| v.to_string()).unwrap_or_default());
-        let probs: Vec<String> = ctl
+        let mm = |v: Option<i64>| {
+            v.map(|v| format_length(v * 1000, units.get().compact()))
+                .unwrap_or_default()
+        };
+        px.set(mm(f.plot_x_mm));
+        py.set(mm(f.plot_y_mm));
+        let probs = ctl
             .cue_problems
             .get()
-            .iter()
+            .into_iter()
             .filter(|p| p.fixture_id.as_deref() == Some(f.id.as_str()))
-            .map(|p| p.text.clone())
-            .collect();
+            .map(|p| view! { <li>{p.text}</li> })
+            .collect::<Vec<_>>();
         let end = f.address + f.attrs.len().max(1) as i64 - 1;
-        let apply = move |_| {
-            let (Ok(a), Ok(u)) = (
-                addr.get_untracked().trim().parse::<i64>(),
-                uni.get_untracked().trim().parse::<i64>(),
-            ) else {
-                err.set(Some(tr("Adresse ou univers illisible.").into()));
-                return;
-            };
-            let at = match (px.get_untracked().trim(), py.get_untracked().trim()) {
-                ("", "") => None,
-                (x, y) => match (x.parse::<i64>(), y.parse::<i64>()) {
-                    (Ok(x), Ok(y)) => Some((x, y)),
-                    _ => {
-                        err.set(Some(tr("Position illisible : X et Y en millim\u{e8}tres entiers, ou les deux vides.").into()));
-                        return;
-                    }
-                },
-            };
-            let mut l = list.get_untracked();
-            let id = l.fixtures.get(i).map(|x| x.id.clone()).unwrap_or_default();
-            if let Err(m) = cablepath_app_dto::plot::place(&mut l, &id, at) {
-                err.set(Some(match m {
-                    "position hors limites (1 km au plus)" => {
-                        tr("position hors limites (1 km au plus)").into()
-                    }
-                    _ => tr("projecteur inconnu").into(),
-                }));
-                return;
-            }
-            if let Some(x) = l.fixtures.get_mut(i) {
-                x.address = a;
-                x.universe = u;
-                x.group = cablepath_app_dto::plot::clean_group(&grp.get_untracked());
-            }
-            err.set(None);
-            save(l);
-        };
+        let channels = f
+            .attrs
+            .iter()
+            .enumerate()
+            .map(|(n, a)| view! { <li><span class="muted">{f.address + n as i64}</span><span>{a.clone()}</span></li> })
+            .collect_view();
         view! {
-            <div class="concept-rows">
-                <div class="field"><b>{f.name.clone()}</b></div>
-                <p class="muted small">{f.attrs.join(", ")}</p>
-                <p class="mono small" data-testid="lt-span">{format!("{} \u{2192} {}", f.address, end)}</p>
-                {(!probs.is_empty()).then(|| view! { <p class="bad-text small">{probs.join(" \u{b7} ")}</p> })}
-                <label class="field">{tr("Univers")}
-                    <input data-testid="lt-universe-in" prop:value=move || uni.get() on:input=move |e| uni.set(event_target_value(&e)) />
-                </label>
-                <label class="field">{tr("Adresse de d\u{e9}part")}
-                    <input data-testid="lt-address-in" prop:value=move || addr.get() on:input=move |e| addr.set(event_target_value(&e)) />
-                </label>
-                <label class="field">{tr("Groupe")}
-                    <input data-testid="lt-group-in" list="lt-groups" prop:value=move || grp.get() on:input=move |e| grp.set(event_target_value(&e)) />
-                </label>
-                <datalist id="lt-groups">
-                    {cablepath_app_dto::plot::groups(&l).into_iter().map(|g| view! { <option value=g></option> }).collect_view()}
-                </datalist>
-                <label class="field">{tr("Position X (mm)")}
-                    <input data-testid="lt-x-in" prop:value=move || px.get() on:input=move |e| px.set(event_target_value(&e)) />
-                </label>
-                <label class="field">{tr("Position Y (mm)")}
-                    <input data-testid="lt-y-in" prop:value=move || py.get() on:input=move |e| py.set(event_target_value(&e)) />
-                </label>
-                <button type="button" class="btn" data-testid="lt-apply" disabled=move || ctl.busy.get() on:click=apply>{tr("Appliquer")}</button>
-                {move || err.get().map(|e| view! { <p class="bad-text small" data-testid="lt-error">{e}</p> })}
-            </div>
+            <section>
+                <h3>{f.name.clone()}</h3>
+                {(!probs.is_empty()).then(|| view! { <ul class="blockers">{probs}</ul> })}
+                <div class="side-form">
+                    {field(tr("Univers"), "lt-universe-in", f.universe.to_string(), Box::new(move |x, t| { x.universe = whole(t)?; Ok(()) }))}
+                    {field(tr("Adresse de d\u{e9}part"), "lt-address-in", f.address.to_string(), Box::new(move |x, t| { x.address = whole(t)?; Ok(()) }))}
+                    <label class="wide">{tr("Groupe")}<input class="field" data-testid="lt-group-in" list="lt-groups" prop:value=f.group.clone()
+                        on:change=move |e| { let t = event_target_value(&e); edit(&|x| { x.group = cablepath_app_dto::plot::clean_group(&t); Ok(()) }); } /></label>
+                    <datalist id="lt-groups">
+                        {cablepath_app_dto::plot::groups(&l).into_iter().map(|g| view! { <option value=g></option> }).collect_view()}
+                    </datalist>
+                </div>
+            </section>
+            <section>
+                <h3>{tr("Place sur le plan de feu")}</h3>
+                <crate::components::Help text=tr("X va vers la droite, Y vers le haut, depuis l\u{2019}origine du plan. Videz les deux pour retirer le projecteur du plan.") />
+                <div class="side-form">
+                    <label>"X"<input class="field" data-testid="lt-x-in" prop:value=move || px.get()
+                        on:input=move |e| px.set(event_target_value(&e)) on:change=place_at /></label>
+                    <label>"Y"<input class="field" data-testid="lt-y-in" prop:value=move || py.get()
+                        on:input=move |e| py.set(event_target_value(&e)) on:change=place_at /></label>
+                </div>
+            </section>
+            <section>
+                <h3>{tr("Canaux")}<span class="muted" data-testid="lt-span">{format!("{} \u{2192} {}", f.address, end)}</span></h3>
+                <ul class="lt-channels">{channels}</ul>
+            </section>
         }
         .into_any()
     };
 
     view! {
-        <div class="concept-ws lighting-ws" data-testid="section-lighting">
+        <div class="concept-ws doc-ws lighting-ws" data-testid="section-lighting">
             <div class="cw-pane cw-left">
-                <div class="pane-head">{tr("Projecteurs")}</div>
+                <div class="pane-head"><h2>{tr("Projecteurs")}</h2></div>
                 {move || {
-                    let lib = library.get();
-                    (!lib.is_empty()).then(|| view! {
-                        <div class="concept-rows">
-                            <label class="field">{tr("Ajouter depuis la biblioth\u{e8}que")}
-                                <select data-testid="lt-lib" on:change=move |e| lib_pick.set(event_target_value(&e))>
-                                    <option value="">{"\u{2014}"}</option>
-                                    {lib.iter().flat_map(|t| t.modes.iter().map(move |(m, n)| {
-                                        view! { <option value=format!("{}|{}", t.id, m)>{format!("{} \u{b7} {} ({n})", t.name, m)}</option> }
-                                    })).collect_view()}
+                    let names = cablepath_app_dto::plot::groups(&list.get());
+                    (!names.is_empty()).then(|| view! {
+                        <div class="side-form">
+                            <label class="wide">{tr("Groupe")}
+                                <select class="field" data-testid="lt-group-filter" on:change=move |e| gfilter.set(event_target_value(&e))>
+                                    <option value="">{tr("Tous")}</option>
+                                    {names.into_iter().map(|g| view! { <option value=g.clone() selected=gfilter.get_untracked() == g>{g.clone()}</option> }).collect_view()}
                                 </select>
                             </label>
-                            <button type="button" class="btn" data-testid="lt-lib-add" disabled=move || ctl.busy.get() on:click=add_from_library>{tr("Ajouter au patch")}</button>
                         </div>
                     })
                 }}
-                <div class="concept-rows">
+                <ul class="gear-items" data-testid="lt-list">{rows}</ul>
+                <div class="side-form">
                     {move || {
-                        let names = cablepath_app_dto::plot::groups(&list.get());
-                        (!names.is_empty()).then(|| view! {
-                            <label class="field">{tr("Groupe")}
-                                <select data-testid="lt-group-filter" on:change=move |e| { gfilter.set(event_target_value(&e)); }>
-                                    <option value="">{tr("Tous")}</option>
-                                    {names.into_iter().map(|g| view! { <option value=g.clone()>{g.clone()}</option> }).collect_view()}
+                        let lib = library.get();
+                        (!lib.is_empty()).then(|| view! {
+                            <label class="wide">{tr("Ajouter depuis la biblioth\u{e8}que")}
+                                <select class="field" data-testid="lt-lib" on:change=move |e| lib_pick.set(event_target_value(&e))>
+                                    <option value="">{"\u{2014}"}</option>
+                                    {lib.iter().flat_map(|t| t.modes.iter().map(move |(m, n)| {
+                                        view! { <option value=format!("{}|{}", t.id, m)>{format!("{}, {} ({n})", t.name, m)}</option> }
+                                    })).collect_view()}
                                 </select>
                             </label>
+                            <button type="button" class="btn wide" data-testid="lt-lib-add" disabled=move || ctl.busy.get() || lib_pick.with(String::is_empty)
+                                on:click=add_from_library>{tr("Ajouter au patch")}</button>
                         })
                     }}
-                    <button type="button" class="btn" data-testid="lt-mvr-pick" disabled=move || ctl.busy.get() on:click=on_mvr_pick>{tr("Importer une sc\u{e8}ne MVR\u{2026}")}</button>
-                    {move || mvr.with(Option::is_none).then(|| mvr_err.get().map(|e| view! { <p class="bad-text small" data-testid="mvr-error">{e}</p> }))}
-                </div>
-                <table class="table" data-testid="lt-list">
-                    <thead><tr><th>{tr("Nom")}</th><th>{tr("Groupe")}</th><th>{tr("Univers")}</th><th>{tr("Adresse")}</th><th>{tr("Canaux")}</th></tr></thead>
-                    <tbody>{rows}</tbody>
-                </table>
-            </div>
-            <div class="cw-pane lt-centre">
-                <div class="pane-head">{tr("Univers")}</div>
-                <div class="tabs" role="tablist">
-                    <button type="button" role="tab" data-testid="lt-tab-universes" aria-selected=move || (!tab.get()).to_string() on:click=move |_| tab.set(false)>{tr("Univers")}</button>
-                    <button type="button" role="tab" data-testid="lt-tab-plot" aria-selected=move || tab.get().to_string() on:click=move |_| tab.set(true)>{tr("Plan de feu")}</button>
-                </div>
-                <div class="lt-scroll">
-                    {move || tab.get().then(|| view! { <crate::lighting_plot::PlotView list=list pick=pick on_save=Callback::new(save) busy=ctl.busy /> })}
-                    <crate::lighting_mvr::MvrReview preview=mvr decisions=decisions list=list error=mvr_err
-                        busy=ctl.busy on_apply=on_mvr_apply on_discard=on_mvr_discard />
-                    {move || (!tab.get()).then(&grids)}
+                    <button type="button" class="btn wide" data-testid="lt-mvr-pick" disabled=move || ctl.busy.get() on:click=on_mvr_pick>{tr("Importer une sc\u{e8}ne MVR\u{2026}")}</button>
                 </div>
             </div>
-            <div class="cw-pane cw-right">
-                <div class="pane-head">{tr("Inspecteur")}</div>
-                {inspector}
+            <div class="cw-pane">
+                <div class="pane-head">
+                    <div class="tabs" role="tablist">
+                        <button type="button" role="tab" data-testid="lt-tab-universes" aria-selected=move || (!tab.get()).to_string() on:click=move |_| set_tab(false)>{tr("Univers")}</button>
+                        <button type="button" role="tab" data-testid="lt-tab-plot" aria-selected=move || tab.get().to_string() on:click=move |_| set_tab(true)>{tr("Plan de feu")}</button>
+                    </div>
+                </div>
+                <div class="table-page lt-page">
+                    // A scene waiting for a decision takes the place of the page: it changes what is under it.
+                    {move || match (mvr.with(Option::is_some), tab.get()) {
+                        (true, _) => view! {
+                            <crate::lighting_mvr::MvrReview preview=mvr decisions=decisions list=list error=mvr_err
+                                busy=ctl.busy on_apply=on_mvr_apply on_discard=on_mvr_discard />
+                        }.into_any(),
+                        (_, true) => view! { <crate::lighting_plot::PlotView list=list pick=pick on_save=Callback::new(save) busy=ctl.busy units=units /> }.into_any(),
+                        _ => grids().into_any(),
+                    }}
+                </div>
+                {move || err.get().map(|e| view! { <p class="blockers foot" role="alert" data-testid="lt-error">{e}</p> })}
+                {move || mvr.with(Option::is_none).then(|| mvr_err.get().map(|e| view! { <p class="blockers foot" role="alert" data-testid="mvr-error">{e}</p> }))}
             </div>
+            <div class="cw-pane cw-right split-side">{inspector}</div>
         </div>
     }
     .into_any()
@@ -463,6 +533,36 @@ mod tests {
     #[test]
     fn neighbouring_fixtures_get_different_hues() {
         assert_ne!(hue(0), hue(1));
-        assert!(hue(1000) < 360);
+        assert!((0..1000).all(|i| (30..330).contains(&hue(i))));
+    }
+
+    #[test]
+    fn a_fixture_is_one_block_per_line_and_a_clash_is_its_own() {
+        let mut slots = vec![Vec::new(); 512];
+        (29..37).for_each(|n| slots[n].push(0)); // channels 30 to 37: over the end of line 1
+        slots[36].push(1); // channel 37: two fixtures
+        slots[37].push(1);
+        let b: Vec<_> = blocks(&slots)
+            .into_iter()
+            .map(|b| (b.from, b.len, b.who))
+            .collect();
+        assert_eq!(
+            b,
+            [
+                (30, 3, vec![0]),
+                (33, 4, vec![0]),
+                (37, 1, vec![0, 1]),
+                (38, 1, vec![1])
+            ]
+        );
+    }
+
+    #[test]
+    fn a_position_is_whole_millimetres_whatever_the_unit() {
+        assert_eq!(whole_mm("10'"), Ok(3048));
+        assert_eq!(whole_mm("-2.5 m"), Ok(-2500));
+        assert_eq!(whole_mm("0"), Ok(0));
+        assert_eq!(whole_mm("10' 6\""), Ok(3200)); // 3200.4 mm
+        assert!(whole_mm("12").is_err() && whole_mm("abc").is_err());
     }
 }
