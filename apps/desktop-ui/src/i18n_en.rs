@@ -2260,6 +2260,27 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Rotation (\u{b0}) : lacet, tangage, roulis",
         "Rotation (\u{b0}): yaw, pitch, roll",
     ),
+    ("Gr\u{e9}ement", "Rigging"),
+    (
+        "Quincaillerie de la structure : un point d\u{2019}attache tous les N colonnes (ou colonnes choisies), avec poids ajout\u{e9} au mur et \u{e0} la liste de mat\u{e9}riel.",
+        "Structure hardware: one attach point every N columns (or chosen columns); its weight is added to the wall and the parts list.",
+    ),
+    ("Un point tous les N colonnes", "One point every N columns"),
+    ("Pi\u{e8}ces par point", "Pieces per point"),
+    ("Poids unitaire (g)", "Unit weight (g)"),
+    (
+        "Colonnes choisies (vide = automatique)",
+        "Chosen columns (empty = automatic)",
+    ),
+    (
+        "Num\u{e9}ros de colonne invalides : utilisez des nombres entre 1 et le nombre de colonnes.",
+        "Invalid column numbers: use numbers from 1 to the number of columns.",
+    ),
+    ("Barre de suspension", "Flying bar"),
+    (
+        "Ajouter une pi\u{e8}ce de gr\u{e9}ement",
+        "Add a rigging item",
+    ),
     ("Angles par charni\u{e8}re", "Angle per hinge"),
     (
         "Angle apr\u{e8}s chaque colonne et apr\u{e8}s chaque rang\u{e9}e, en degr\u{e9}s (positif : concave, vers le public).",

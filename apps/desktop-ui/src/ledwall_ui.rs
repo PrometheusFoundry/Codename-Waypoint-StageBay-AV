@@ -12,7 +12,7 @@ use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
-use cablepath_ledwall::{Cell, LedProject, PatternPreset, Processor, Wall};
+use cablepath_ledwall::{Cell, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,6 +166,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let label_tpl = RwSignal::new(0usize);
     let proc_view = RwSignal::new(0u32);
     let size_note = RwSignal::new(None::<String>);
+    let rig_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
     let nw_name = RwSignal::new(String::new());
     let nw_cols = RwSignal::new("8".to_string());
@@ -489,6 +490,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             let (cx, cy, flown) = (w.canvas_x, w.canvas_y, w.flown);
             let (pos, ang) = (w.position, [w.yaw_mdeg, w.pitch_mdeg, w.roll_mdeg]);
             let hinge = w.col_angles.first().copied().unwrap_or(0);
+            let rig = w.rig.clone();
+            let wall_for_rig = w.clone();
             let (col_ang, row_ang) = (w.col_angles.clone(), w.row_angles.clone());
             let hinge_mixed = w.col_angles.iter().any(|a| *a != hinge);
             let (wc, wr, ptype, xg, hex) = (w.cols, w.rows, w.panel_type, w.extra_grams_per_panel, w.color_hex.clone());
@@ -573,6 +576,43 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                                 <input class="field" inputmode="decimal" data-testid=format!("led-i-rowhinge-{i}") prop:value=fmt_deg(a)
                                     on:change=move |e| { if let Ok(v) = event_target_value(&e).trim().parse::<f64>() { let m = (v.clamp(-90.0, 90.0) * 1000.0).round() as i32; edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.set_row_angle(i, m); }); } } /></label>
                         } }).collect_view()}
+                    </details>
+                    <details class="concept-row" data-testid="led-rig">
+                        <summary>{format!("{} ({})", tr("Gr\u{e9}ement"), rig.len())}</summary>
+                        <p class="muted small">{tr("Quincaillerie de la structure : un point d\u{2019}attache tous les N colonnes (ou colonnes choisies), avec poids ajout\u{e9} au mur et \u{e0} la liste de mat\u{e9}riel.")}</p>
+                        {rig.iter().cloned().enumerate().map(|(i, it)| {
+                            let qty = it.quantity(&wall_for_rig);
+                            let cols_text = it.columns_text();
+                            view! {
+                                <div class="concept-rows" data-testid=format!("led-rig-{i}")>
+                                    <label class="concept-row"><span class="grow">{tr("Nom")}</span>
+                                        <input class="field" data-testid=format!("led-rig-{i}-name") prop:value=it.name.clone()
+                                            on:change=move |e| { let v = event_target_value(&e); edit(ctl, parsed, |p| if let Some(r) = p.walls.get_mut(at).and_then(|w| w.rig.get_mut(i)) { r.name = v.trim().to_string(); }); } /></label>
+                                    <label class="concept-row"><span class="grow">{tr("Un point tous les N colonnes")}</span>
+                                        <input class="field" inputmode="numeric" data-testid=format!("led-rig-{i}-every") prop:value=it.every.to_string()
+                                            on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| if let Some(r) = p.walls.get_mut(at).and_then(|w| w.rig.get_mut(i)) { r.every = n.max(1); }); } } /></label>
+                                    <label class="concept-row"><span class="grow">{tr("Pi\u{e8}ces par point")}</span>
+                                        <input class="field" inputmode="numeric" data-testid=format!("led-rig-{i}-per") prop:value=it.per_point.to_string()
+                                            on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| if let Some(r) = p.walls.get_mut(at).and_then(|w| w.rig.get_mut(i)) { r.per_point = n.max(1); }); } } /></label>
+                                    <label class="concept-row"><span class="grow">{tr("Poids unitaire (g)")}</span>
+                                        <input class="field" inputmode="numeric" data-testid=format!("led-rig-{i}-grams") prop:value=it.grams.to_string()
+                                            on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| if let Some(r) = p.walls.get_mut(at).and_then(|w| w.rig.get_mut(i)) { r.grams = n; }); } } /></label>
+                                    <label class="concept-row"><span class="grow">{tr("Colonnes choisies (vide = automatique)")}</span>
+                                        <input class="field mono" data-testid=format!("led-rig-{i}-cols") prop:value=cols_text
+                                            on:change=move |e| { let t = event_target_value(&e); let cols = wc;
+                                                match RigItem::parse_columns(&t, cols) {
+                                                    Ok(c) => { rig_note.set(None); edit(ctl, parsed, |p| if let Some(r) = p.walls.get_mut(at).and_then(|w| w.rig.get_mut(i)) { r.columns = c; }); }
+                                                    Err(_) => rig_note.set(Some(tr("Num\u{e9}ros de colonne invalides : utilisez des nombres entre 1 et le nombre de colonnes.").to_string())),
+                                                } } /></label>
+                                    <div class="concept-row"><span class="grow mono" data-testid=format!("led-rig-{i}-qty")>{format!("{} \u{d7}", qty)}</span>
+                                        <button class="btn" data-testid=format!("led-rig-{i}-del")
+                                            on:click=move |_| edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) && i < w.rig.len() { w.rig.remove(i); })>{tr("Retirer")}</button></div>
+                                </div>
+                            }
+                        }).collect_view()}
+                        {move || rig_note.get().map(|n| view! { <p class="muted small" data-testid="led-rig-note">{n}</p> })}
+                        <button class="btn" data-testid="led-rig-add"
+                            on:click=move |_| edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.rig.push(RigItem::new(&format!("{} {}", tr("Barre de suspension"), w.rig.len() + 1))); })>{tr("Ajouter une pi\u{e8}ce de gr\u{e9}ement")}</button>
                     </details>
                     <label class="concept-row"><span class="grow">{tr("Mur suspendu")}</span>
                         <input type="checkbox" data-testid="led-i-flown" prop:checked=flown

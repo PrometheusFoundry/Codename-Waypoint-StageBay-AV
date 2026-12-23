@@ -115,3 +115,21 @@ fn the_inspector_and_processor_settings_show_for_a_saved_wall() {
             && !html.contains("n\u{2019}a pas de processeur")
     );
 }
+
+#[test]
+fn rigging_items_are_listed_with_their_attach_count() {
+    let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+    p.walls[0].rig = vec![cablepath_ledwall::RigItem {
+        name: "Bumper".into(),
+        every: 5,
+        per_point: 2,
+        grams: 12_000,
+        columns: None,
+    }];
+    let html = render(true, Some(serde_json::to_string(&p).unwrap()));
+    assert!(html.contains("led-rig-add"), "{html}");
+    assert!(html.contains("led-rig-0-name"), "{html}");
+    // 16 columns, every 5 from the first, plus the last: columns 1, 6, 11, 16 = 4 points x 2 pieces.
+    assert!(html.contains("8 \u{d7}"), "{html}");
+    assert!(!html.contains("led-rig-1"), "{html}");
+}

@@ -408,3 +408,23 @@ fn slices_follow_the_media_server_mosaic() {
         (0, 0, 3072, 1536)
     );
 }
+
+#[test]
+fn rig_columns_text_round_trips_and_rejects_bad_numbers() {
+    use cablepath_ledwall::RigItem;
+    assert_eq!(RigItem::parse_columns("", 16), Ok(None));
+    assert_eq!(
+        RigItem::parse_columns("9, 1;5 5", 16),
+        Ok(Some(vec![0, 4, 8]))
+    );
+    assert!(RigItem::parse_columns("0", 16).is_err());
+    assert!(RigItem::parse_columns("17", 16).is_err());
+    assert!(RigItem::parse_columns("a", 16).is_err());
+    let mut it = RigItem::new("Bumper");
+    assert_eq!(
+        (it.every, it.per_point, it.columns_text()),
+        (4, 1, String::new())
+    );
+    it.columns = RigItem::parse_columns("1, 16", 16).unwrap();
+    assert_eq!(it.columns_text(), "1, 16");
+}
