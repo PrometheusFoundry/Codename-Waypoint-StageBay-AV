@@ -34,9 +34,9 @@ An AV production is not a collection of unrelated spreadsheets. It is a system o
 
 A drawing describes physical routes. A pull sheet describes equipment requirements. An inventory describes what is available. A signal plan describes how devices connect. A schedule describes when the system is used. Changes in one place can affect several others.
 
-StageBay is being built around that reality.
+StageBay is being built around that reality. It brings the major disciplines of AV production engineering into one connected desktop environment, from project setup and drawing review to system design, show preparation, validation, production records and delivery.
 
-Its foundation is **CablePath**, a drawing-based cable takeoff workflow. From there, the application is expanding into a connected production engineering environment: project setup, drawing review, cable libraries, stock reconciliation, signal flow, LED-wall planning, show timing, cue control, production records and delivery.
+Cable routing and takeoff are important capabilities within StageBay, alongside signal flow, video and LED planning, audio, network, inventory, show timing and operational workflows. They are part of the wider platform, not the definition of the product.
 
 The ambition is straightforward:
 
@@ -181,15 +181,15 @@ The intended workflow includes:
 - Work across multiple drawings within a project as the workflow matures.
 - Export supported annotated drawing information.
 
-The established route workflow is DXF-based. DWG support and the larger drawing viewer are still under validation. PDF drawing import is not currently an established capability.
+The established drawing-based cable-routing workflow is DXF-based. DWG support and the larger drawing viewer are still under validation. PDF drawing import is not currently an established capability.
 
 **Status:** DXF ingestion and synthetic-fixture route tracing are the established foundation. Broader CAD compatibility, block transformations, complex entities and real-world drawing acceptance remain active engineering work.
 
-### 3. Cable Path and measured takeoff
+### 3. Cable routing and measured takeoff
 
 <img src="assets/animations/cable-path.svg" width="100%" alt="Cable Path animated workflow">
 
-Cable Path is the central StageBay workflow. It turns physical routes into explicit cable requirements.
+Cable Path is StageBay's drawing-based cable-routing and takeoff workspace. It turns physical routes into explicit cable requirements and connects those requirements to the wider project.
 
 A route can carry information such as:
 
@@ -501,7 +501,7 @@ The intended end-to-end production journey looks like this:
 |---|---|---|
 | **01 · Establish** | Create the project, identify the event and organise source information. | Projects |
 | **02 · Understand** | Open drawings, inspect geometry, confirm units and establish scale. | Drawings |
-| **03 · Measure** | Trace cable paths, assign cable types and build the takeoff. | Cable Path / Takeoff |
+| **03 · Measure** | Trace cable paths, assign cable types and build the takeoff. | Cable Routing / Takeoff |
 | **04 · Reconcile** | Compare traced requirements with pull sheets and available stock. | Pull Sheets / Inventory |
 | **05 · Design** | Develop signal-flow, video, LED and other system information. | Signal Flow / Video & LED / Audio / Network |
 | **06 · Verify** | Review warnings, unresolved values, mismatches and project decisions. | Validation |
@@ -639,7 +639,7 @@ StageBay/
 
 ## Project status
 
-**Active development.** Cable Path and the project engineering foundations are the centre of the platform. Other workspaces are being connected incrementally.
+**Active development.** StageBay is being developed as an integrated AV production engineering environment. Its project model and specialised workspaces are being connected and validated incrementally.
 
 ### Status legend
 
