@@ -1130,6 +1130,9 @@ fn other_sections_are_real_or_labelled_concepts() {
     // With an owner, as in the app, the page can offer the way to a project.
     let reports = Owner::new().with(|| section_html(Section::Reports, s.clone()));
     assert!(reports.contains("data-testid=\"report-preview\"") && reports.contains("R-001"));
+    // An unresolved length is never shown as an ordinary number.
+    let red = reports.matches("class=\"mono num unresolved\"").count();
+    assert!(red > 0 && red < reports.matches("class=\"mono num").count());
     // Without a project there is nothing to export: the page says where to go.
     assert!(reports.contains("data-testid=\"reports-no-project\""));
     assert!(reports.contains("data-testid=\"need-project-go\""));
@@ -1143,6 +1146,12 @@ fn other_sections_are_real_or_labelled_concepts() {
         last = at;
     }
     assert!(!settings.contains("Concept \u{b7} non construit"));
+    // One group at a time: without a project only the groups with something
+    // in them are offered, and the first one is shown.
+    assert!(settings.contains("data-testid=\"set-tab-0\" aria-current=\"true\""));
+    assert!(settings.contains("data-testid=\"set-tab-4\""));
+    assert!(!settings.contains("data-testid=\"set-tab-3\""));
+    assert_eq!(settings.matches("class=\"set-group hidden\"").count(), 4);
 }
 
 #[test]

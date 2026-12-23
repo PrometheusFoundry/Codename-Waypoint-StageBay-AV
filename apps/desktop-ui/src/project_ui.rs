@@ -4,6 +4,7 @@
 //! page never computes a length. The only conversion is the operator's typed
 //! feet-inches text into exact micrometres (`format::parse_feet_inches`).
 
+use crate::components::Help;
 use crate::format::{
     UnitMode, feet_inches_exact, format_feet_inches, format_length, format_percent_bp, format_um,
     parse_feet_inches, parse_percent_bp,
@@ -930,7 +931,7 @@ pub fn SlackCard(
                         on:input=move |ev| date.set(event_target_value(&ev)) />
                 </label>
                 <div class="slack-actions">
-                    <button type="submit" class="btn primary" data-testid="slack-save" disabled=move || ctl.busy.get()>{tr("Enregistrer la r\u{e8}gle")}</button>
+                    <button type="submit" class="btn" data-testid="slack-save" disabled=move || ctl.busy.get()>{tr("Enregistrer la r\u{e8}gle")}</button>
                 </div>
             </form>
         }
@@ -938,7 +939,7 @@ pub fn SlackCard(
     };
     view! {
         <section class="card" aria-label=tr("Mou de tirage") data-testid="slack-card">
-            <h3>{icons::sliders()}{tr("Mou de tirage")}</h3>
+            <h3>{tr("Mou de tirage")}</h3>
             <p class="muted small">{tr("Mou en % du parcours mesur\u{e9}, arrondi au-dessus, born\u{e9} entre un minimum et un maximum. Une r\u{e8}gle par famille de c\u{e2}ble, plus la r\u{e8}gle par d\u{e9}faut. Une r\u{e8}gle sans approbation est exclue du calcul.")}</p>
             {move || revision().map(|r| view! { <p class="small mono" data-testid="slack-revision">{r}</p> })}
             {rows}
@@ -1096,12 +1097,13 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
     view! {
         <section class="card" aria-label=tr("Exporter le takeoff") data-testid="export-card">
             <h3>{tr("Exporter le takeoff")}</h3>
-            <p class="muted small">{tr("Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide.")}</p>
+            <Help text=tr("Le fichier est \u{e9}crit dans le dossier du projet, hors ligne. Les longueurs viennent du moteur : un c\u{e2}ble non r\u{e9}solu garde une longueur vide.") />
             <ExportBody ctl=ctl />
         </section>
         <section class="card" aria-label=tr("\u{c9}tiquettes de c\u{e2}ble (PDF)")>
             <h3>{tr("\u{c9}tiquettes de c\u{e2}ble (PDF)")}</h3>
-            <p class="muted small">{tr("Une \u{e9}tiquette par c\u{e2}ble : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur. Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai.")}</p>
+            <Help text=tr("Une \u{e9}tiquette par c\u{e2}ble : c\u{e2}ble, de \u{2192} \u{e0}, longueur et type. Un c\u{e2}ble non r\u{e9}solu porte un ? au lieu d'une longueur.") />
+            <p class="muted small">{tr("Les dimensions de la planche ne sont pas encore v\u{e9}rifi\u{e9}es sur papier : imprimez une page d'essai.")}</p>
             <crate::label_ui::LabelSheetForm opts=ctl.label_opts count=ctl.label_count />
             <div class="plan-bar">
                 <button type="button" class="btn" data-testid="export-labels"
@@ -1120,7 +1122,7 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
         </section>
         <section class="card" aria-label=tr("Plan annot\u{e9} (DXF)")>
             <h3>{tr("Plan annot\u{e9} (DXF)")}</h3>
-            <p class="muted small">{tr("Une copie du dessin import\u{e9} avec chaque c\u{e2}ble trac\u{e9} sur le calque STAGEBAY-ROUTES (parcours, num\u{e9}ro, type, longueur). L'original n'est jamais modifi\u{e9}.")}</p>
+            <Help text=tr("Une copie du dessin import\u{e9} avec chaque c\u{e2}ble trac\u{e9} sur le calque STAGEBAY-ROUTES (parcours, num\u{e9}ro, type, longueur). L'original n'est jamais modifi\u{e9}.") />
             <div class="plan-bar">
                 <button type="button" class="btn" data-testid="export-dxf"
                     disabled=move || ctl.busy.get() || !ctl.export_ready.get()
@@ -1772,7 +1774,7 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
     ];
     view! {
         <section class="card" aria-label=tr("Mesures du projet") data-testid="measurement-card">
-            <h3>{icons::sliders()}{tr("Mesures du projet")}</h3>
+            <h3>{tr("Mesures du projet")}</h3>
             <p class="muted small">{tr("Enregistr\u{e9} dans le projet. Affichage et saisie seulement : les longueurs restent des entiers exacts (\u{b5}m) et ne changent jamais quand on passe du m\u{e9}trique \u{e0} l'imp\u{e9}rial.")}</p>
             {move || {
                 let d = current();

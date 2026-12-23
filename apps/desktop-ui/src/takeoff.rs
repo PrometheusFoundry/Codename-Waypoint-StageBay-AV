@@ -1219,7 +1219,8 @@ pub fn BulkBar(
         })
     };
     view! {
-        <section class="bulk-bar" aria-label=tr("Actions sur la s\u{e9}lection") data-testid="tk-bulk">
+        <section class="bulk-bar" class:hidden=move || count() == 0 && ctl.exported.with(Option::is_none) && ctl.error.with(Option::is_none)
+            aria-label=tr("Actions sur la s\u{e9}lection") data-testid="tk-bulk">
             <div class="bulk-row">
                 <strong data-testid="tk-selected-count">{move || match count() {
                     0 => tr("Aucun c\u{e2}ble s\u{e9}lectionn\u{e9}").to_string(),
@@ -1240,8 +1241,8 @@ pub fn BulkBar(
                         {options}
                     </select>
                 </label>
-                <button type="button" class="btn primary" data-testid="tk-bulk-assign"
-                    disabled=blocked on:click=assign>{tr("Attribuer \u{e0} la s\u{e9}lection")}</button>
+                <button type="button" class="btn" data-testid="tk-bulk-assign"
+                    disabled=blocked on:click=assign>{tr("Attribuer")}</button>
                 <label class="bulk-field">
                     <span>{tr("D\u{e9}partement")}</span>
                     <select data-testid="tk-bulk-department" aria-label=tr("D\u{e9}partement \u{e0} attribuer")
@@ -1253,15 +1254,15 @@ pub fn BulkBar(
                         {dept_options}
                     </select>
                 </label>
-                <button type="button" class="btn primary" data-testid="tk-bulk-department-assign"
-                    disabled=dept_blocked on:click=assign_dept>{tr("Attribuer \u{e0} la s\u{e9}lection")}</button>
+                <button type="button" class="btn" data-testid="tk-bulk-department-assign"
+                    disabled=dept_blocked on:click=assign_dept>{tr("Attribuer")}</button>
                 <button type="button" class="btn" data-testid="tk-validate"
                     aria-pressed=move || checked.get().to_string()
                     disabled=move || count() == 0
                     title=tr("Afficher les probl\u{e8}mes de validation des c\u{e2}bles coch\u{e9}s")
                     on:click=move |_| checked.update(|c| *c = !*c)>{tr("Valider la s\u{e9}lection")}</button>
                 <span class="sep" aria-hidden="true"></span>
-                <span class="eyebrow">{tr("Exporter la s\u{e9}lection")}</span>
+                <span class="eyebrow">{tr("Exporter")}</span>
                 {export_button("csv", "CSV")}
                 {export_button("xlsx", "Excel")}
                 {export_button("pdf", "PDF")}
@@ -1325,7 +1326,7 @@ pub fn BulkBar(
                             aria-label=tr("Nouvelle valeur") placeholder=tr("ex. RACK-02")
                             prop:value=move || end_value.get()
                             on:input=move |ev| end_value.set(event_target_value(&ev)) />
-                        <button type="button" class="btn primary" data-testid="tk-bulk-end-apply"
+                        <button type="button" class="btn" data-testid="tk-bulk-end-apply"
                             disabled=move || ends_blocked() || end_value.with(|v| v.trim().is_empty())
                             on:click=move |_| ctl.on_edit_ends.run((ids(), end_field.get_untracked(), Some(end_value.get_untracked())))>
                             {tr("Appliquer aux lignes")}</button>

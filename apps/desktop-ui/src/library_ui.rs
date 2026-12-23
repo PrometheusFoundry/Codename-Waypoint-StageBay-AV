@@ -146,7 +146,7 @@ fn FilesCard(ctl: LibraryCtl) -> impl IntoView {
                     on:click=move |_| ctl.on_export.run(None)>{tr("Exporter (dossier du projet)")}</button>
             </div>
             {exported}
-            <p class="muted small">{tr("Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais.")}</p>
+            <crate::components::Help text=tr("Un mod\u{e8}le d'entreprise est un fichier de biblioth\u{e8}que (.csv) gard\u{e9} hors du projet : enregistrez-le ici, chargez-le dans un autre projet. Un import est v\u{e9}rifi\u{e9} et montr\u{e9} avant d'\u{ea}tre appliqu\u{e9} ; il ajoute ou met \u{e0} jour des types (par nom), il n'en supprime jamais.") />
             <p class="muted small">{tr("Enregistr\u{e9}e dans le projet. Le type choisi pour un c\u{e2}ble fixe ses longueurs standard ; chaque modification cr\u{e9}e une r\u{e9}vision, not\u{e9}e dans le r\u{e9}sultat du c\u{e2}ble.")}</p>
         </section>
     }
@@ -488,7 +488,7 @@ pub fn LibrarySection(
                 <label class="check-inline"><input type="checkbox" data-testid="lib-show-archived"
                     prop:checked=move || show_archived.get()
                     on:change=move |ev| show_archived.set(event_target_checked(&ev)) />{tr(" Afficher les archiv\u{e9}s")}</label>
-                <button type="button" class="btn primary" data-testid="lib-new" disabled=move || ctl.busy.get()
+                <button type="button" class="btn" data-testid="lib-new" disabled=move || ctl.busy.get()
                     on:click=move |_| { ctl.error.set(None); ctl.form.set(Some(None)); }>{icons::plus()}{tr("Nouveau type")}</button>
             </div>
             {move || (ctl.form.get().is_none()).then(|| ctl.error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> }))}

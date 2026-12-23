@@ -83,7 +83,7 @@ pub fn BackupsCard(
             {move || (!open.get()).then(|| view! { <p class="muted" data-testid="backups-closed">{tr("Ouvrez un projet enregistr\u{e9} pour le sauvegarder.")}</p> })}
             {move || error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="backup-error">{e}</p> })}
             <div class="row">
-                <button type="button" class="btn primary" data-testid="backup-create"
+                <button type="button" class="btn" data-testid="backup-create"
                     disabled=move || !open.get() || busy.get()
                     on:click=move |_| on_backup.run(())>{tr("Sauvegarder maintenant")}</button>
             </div>

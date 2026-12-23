@@ -707,7 +707,11 @@ pub fn AppView(
                 C::OpenTakeoff => section.set(Section::Takeoff),
                 C::OpenLibrary => section.set(Section::Library),
                 C::OpenReports | C::ExportSchedule => section.set(Section::Reports),
-                C::OpenSettings | C::ImportPullSheet => section.set(Section::Settings),
+                C::OpenSettings => section.set(Section::Settings),
+                C::ImportPullSheet => {
+                    ws.settings_tab.set(2);
+                    section.set(Section::Settings);
+                }
                 C::OpenProjects => section.set(Section::Projects),
                 C::ValidateProject => section.set(Section::Validation),
                 C::ImportDrawing => {
