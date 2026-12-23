@@ -1033,7 +1033,7 @@ fn bottom_bar_has_ten_labelled_workspaces_and_marks_the_active_one() {
 }
 
 #[test]
-fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
+fn workspaces_open_on_real_pages() {
     // Show Control has two pages (Cues, En direct), so it has a page strip.
     let live = section_html(Section::Live, None);
     assert!(live.contains("class=\"subtabs\""));
@@ -1045,14 +1045,14 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     let led = section_html(Section::VideoLed, None);
     assert!(led.contains("data-testid=\"section-videoled\""), "{led}");
     assert!(led.contains("data-testid=\"led-no-project\""), "{led}");
+    // Network and Documentation open on their real pages; nothing in the app is a mock-up.
     for (section, id) in [
-        (Section::Network, "section-network"),
-        (Section::Documentation, "section-documentation"),
+        (Section::IpList, "ip-no-project"),
+        (Section::Racks, "racks-no-project"),
     ] {
         let html = section_html(section, None);
-        assert!(html.contains(&format!("data-testid=\"{id}\"")), "{id}");
-        assert!(html.contains("Concept \u{b7} non construit"), "{id}");
-        assert!(html.contains("\u{e0} venir"), "{id}");
+        assert!(html.contains(&format!("data-testid=\"{id}\"")), "{html}");
+        assert!(!html.contains("\u{e0} venir"), "{id}");
     }
     // Flashback itself shows here; a browser build has no player and says so.
     let media = section_html(Section::MediaServer, None);
@@ -1070,8 +1070,8 @@ fn audio_workspace_shows_console_strips_and_says_it_is_offline() {
     let a = section_html(Section::Audio, None);
     assert!(a.contains("data-testid=\"section-audio\""), "{a}");
     assert!(!a.contains("Concept \u{b7} non construit"));
-    // 32 input channels by default, each with a fader and a mute button.
-    assert!(a.contains("data-testid=\"fader-ch-32\""));
+    // The first layer: channels 1 to 16, each with a fader and a mute button.
+    assert!(a.contains("data-testid=\"fader-ch-16\""));
     assert!(a.contains("data-testid=\"mute-ch-1\""));
     assert!(a.contains("data-testid=\"audio-host\""));
     assert!(a.contains("Hors ligne"));
@@ -2226,8 +2226,9 @@ fn english_mode_shows_no_french_leftovers_on_any_page() {
         Section::VideoLed,
         Section::MediaServer,
         Section::Audio,
-        Section::Network,
-        Section::Documentation,
+        Section::IpList,
+        Section::Racks,
+        Section::GearList,
     ] {
         for t in texts_of(&section_html(section, None)) {
             if has_french(&t) {

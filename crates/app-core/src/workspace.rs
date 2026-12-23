@@ -3631,6 +3631,53 @@ impl ProjectWorkspace {
         })
     }
 
+    /// CSV of one list page: `racks`, `ip` or `gearlist`, to `<project>/exports/`. Refused
+    /// when the list is empty or the kind is unknown; an existing file is never replaced.
+    pub fn export_list(&self, kind: &str, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        fn read<T: serde::de::DeserializeOwned + Default>(
+            what: &str,
+            doc: Result<Option<String>, cablepath_project_store::StoreError>,
+        ) -> Result<T, AppError> {
+            match doc.map_err(store_err)? {
+                Some(j) => serde_json::from_str(&j)
+                    .map_err(|e| AppError::Export(format!("{what} illisible : {e}"))),
+                None => Ok(T::default()),
+            }
+        }
+        let gear: cablepath_gear::Gear = read("\u{e9}quipement", self.store.load_gear())?;
+        let (name, rows, csv) = match kind {
+            "racks" => {
+                let r: cablepath_rack::Racks = read("baies", self.store.load_racks())?;
+                let n = r.racks.iter().map(|k| k.placements.len()).sum::<usize>();
+                ("baies", n, cablepath_rack::rack_list_csv(&r, &gear))
+            }
+            "ip" => {
+                let p: cablepath_ipplan::IpPlan = read("plan IP", self.store.load_ip_plan())?;
+                let rows = cablepath_ipplan::sorted(p.list(&gear));
+                let csv = cablepath_ipplan::ip_list_csv(&p, &rows);
+                ("liste-ip", rows.len(), csv)
+            }
+            "gearlist" => {
+                let l: cablepath_gearlist::GearList =
+                    read("liste de mat\u{e9}riel", self.store.load_gear_list())?;
+                let rows = l.merged(&gear);
+                let csv = cablepath_gearlist::gear_list_csv(&rows);
+                ("liste-materiel", rows.len(), csv)
+            }
+            other => return Err(AppError::Export(format!("liste inconnue : {other}"))),
+        };
+        if rows == 0 {
+            return Err(AppError::Export("liste vide : rien \u{e0} exporter".into()));
+        }
+        let path = self.write_export(name, "csv", generated_at, csv.as_bytes())?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: csv.len() as u64,
+            route_count: rows as u32,
+            unresolved_count: 0,
+        })
+    }
+
     /// Write every sub-diagram of the equipment patch (VIDEO, NETWORK, ...) as one SVG sheet to
     /// `<project>/exports/schemas-de-patch-<stamp>.svg`. Refused when no patch joins library
     /// ports; never replaces a file. `route_count` is the number of sub-diagrams.

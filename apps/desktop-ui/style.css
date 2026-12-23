@@ -1317,3 +1317,65 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .gear-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .gear-list:empty { display: none; }
 .gear-list li > span { display: block; overflow-wrap: anywhere; }
+
+/* Racks, IP list and gear list: list left, the work in the middle, facts right. */
+.doc-ws .pane-head { align-items: center; padding-right: var(--s3); }
+.doc-ws .pane-head > .btn { margin-left: auto; }
+.doc-ws .cw-left > p { padding: var(--s1) var(--s3) var(--s3); margin: 0; }
+.doc-ws .side-form > .wide.btn { justify-self: stretch; }
+.doc-ws .cw-left > .side-form { padding: var(--s2) var(--s3) var(--s3); }
+.doc-ws .split-side > section { position: relative; }
+.doc-ws .split-side > section:last-child { border-bottom: 0; }
+.doc-ws .split-side p { margin: 0; }
+.doc-ws .gear-items.flush { margin-inline: calc(-1 * var(--s3)); padding: 0; }
+.doc-ws .gear-list li { display: grid; gap: 4px; justify-items: start; padding-bottom: var(--s2); }
+.doc-ws .gear-list li > .field { width: 100%; }
+/* A refusal, under the work so nothing moves when it shows. */
+.blockers.foot { flex: none; margin: 0; }
+/* A rack as it stands: front, unit numbers, rear. One row per rack unit. */
+.rack-scroll { flex: 1; min-height: 0; overflow: auto; background: var(--bg-0); padding: var(--s3); }
+.rack-elev { --ru: 22px; display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); row-gap: var(--s1); max-width: 68rem; margin-inline: auto; }
+.rack-elev > span { color: var(--text-2); font-size: var(--fs-sec); }
+.ru-face { display: grid; grid-template-rows: repeat(var(--units), var(--ru)); grid-template-columns: repeat(60, minmax(0, 1fr)); background: var(--void); border: solid var(--bg-3); border-width: 2px 5px; }
+.ru { grid-column: 1 / -1; box-shadow: inset 0 -1px 0 var(--bg-1); cursor: pointer; }
+.ru:hover { background: var(--bg-1); }
+.ru.target { background: var(--accent-soft); }
+.ru-block { z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); min-width: 0; padding: 2px var(--s2); overflow: hidden; background: var(--bg-3); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 var(--void); color: var(--bright); cursor: grab; }
+.ru-block > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ru-block > .muted { flex: none; font-size: var(--fs-sec); }
+.ru-block.accessory { background: var(--bg-2); color: var(--text); }
+.ru-block:hover { background: var(--hover); }
+.ru-block[aria-pressed="true"] { background: var(--accent-fill); }
+.ru-block[aria-pressed="true"] > .muted { color: inherit; }
+.ru-rail { display: grid; grid-auto-rows: var(--ru); padding-block: 2px; color: var(--text-2); font-size: var(--fs-micro); font-variant-numeric: tabular-nums; }
+.ru-rail > span { display: grid; place-items: center; }
+/* IP list */
+.ip-nets { margin: 0; padding: var(--s1) 0; list-style: none; }
+.ip-nets li { display: flex; align-items: center; gap: var(--s2); padding: 4px var(--s2) 4px var(--s3); }
+.ip-nets li + li { border-top: 1px solid var(--bg-2); }
+.ip-nets .grow { min-width: 0; overflow-wrap: anywhere; }
+.ip-nets small { display: block; color: var(--text-2); font-size: var(--fs-sec); }
+.ip-nets .muted { flex: none; text-align: right; font-size: var(--fs-sec); }
+.doc-ws .table tbody .field { width: 9.5rem; margin-left: -9px; background: transparent; border-color: transparent; }
+.doc-ws .table tbody tr:hover .field, .doc-ws .table tbody .field:focus { background: var(--bg-0); }
+.doc-ws .table tbody tr:is(.bad, .warn) > td:first-child { box-shadow: inset 2px 0 0 var(--err); }
+.doc-ws .table tbody tr.warn > td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
+.doc-ws .table :is(th, td):first-child { padding-left: var(--s3); }
+.ip-missing { display: grid; gap: 4px; }
+.ip-missing > label { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem; align-items: center; gap: var(--s2); }
+.ip-missing span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ip-missing .field { width: 100%; }
+/* Gear list */
+.doc-ws [hidden] { display: none; }
+.doc-ws .cw-left > .side-form + .side-form { padding-top: 0; }
+.doc-ws .ip-nets.flush { padding: 0; }
+.doc-ws .ip-nets.flush li { padding-inline: 0; }
+.doc-ws .pane-head { gap: var(--s2); }
+.doc-ws .pane-head > .muted, .doc-ws .pane-head > .chip { align-self: center; }
+.case-facts { flex: none; padding-bottom: var(--s3); }
+.case-entry { display: flex; gap: var(--s2); }
+.case-entry > .field { flex: 1 1 0; width: 0; min-width: 0; }
+.doc-ws .table .num { width: 6rem; text-align: right; }
+.doc-ws .table .num .field { width: 4rem; min-width: 0; text-align: right; }
+.doc-ws .table tr.part:not(:first-child) > td { border-top: 1px solid var(--bg-3); }
+.doc-ws .gear-main { grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }

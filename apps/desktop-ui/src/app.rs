@@ -261,6 +261,7 @@ pub fn App() -> impl IntoView {
     let docs_publish: RwSignal<Option<Result<String, String>>> = RwSignal::new(None);
     let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
+    let list_export = RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
@@ -887,6 +888,7 @@ pub fn App() -> impl IntoView {
                     gear.set(None);
                     rigging.set(None);
                     racks.set(None);
+                    list_export.set(None);
                     ip_plan.set(None);
                     gear_list.set(None);
                     led_export.set(None);
@@ -1443,6 +1445,18 @@ pub fn App() -> impl IntoView {
                 busy.set(false);
             });
         }),
+        list_export,
+        on_export_list: Callback::new(move |kind: &'static str| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                let r = crate::api::ws_export_list(kind).await;
+                list_export.set(Some((kind, r)));
+                busy.set(false);
+            });
+        }),
         on_export_diagrams: Callback::new(move |()| {
             if busy.get_untracked() {
                 return;
@@ -1807,7 +1821,7 @@ pub fn App() -> impl IntoView {
             .map(|(i, _)| i)
             .unwrap_or_default(),
     };
-    // What the whole screen is built from. The LED, gear and cue documents are left out: their pages follow
+    // What the whole screen is built from. The LED, gear, rack, IP, gear list and cue documents are left out: their pages follow
     // them through `project_ctl`, and rebuilding the screen on each of their edits closed the tab,
     // the selection and the field the user was in.
     let project_body = Memo::new(move |_| {
@@ -1816,6 +1830,9 @@ pub fn App() -> impl IntoView {
                 led_project: None,
                 led_import_notes: Vec::new(),
                 gear: None,
+                racks: None,
+                ip_plan: None,
+                gear_list: None,
                 audio_strips: None,
                 cue_list: Default::default(),
                 cue_problems: Vec::new(),
