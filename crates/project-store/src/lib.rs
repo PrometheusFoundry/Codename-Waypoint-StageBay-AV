@@ -964,6 +964,79 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        29,
+        "show control: server, go to, countdown cue kinds, link follow, cue payload (ADR-0014 slice S)",
+        "
+    CREATE TABLE cues_v38 (
+        id           INTEGER PRIMARY KEY,
+        position     INTEGER NOT NULL UNIQUE,
+        number       TEXT NOT NULL DEFAULT '',
+        name         TEXT NOT NULL DEFAULT '',
+        kind         TEXT NOT NULL CHECK (kind IN ('memo','wait','light','osc','server','goto','countdown')),
+        duration_ms  INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        pre_wait_ms  INTEGER NOT NULL DEFAULT 0 CHECK (pre_wait_ms >= 0),
+        post_wait_ms INTEGER NOT NULL DEFAULT 0 CHECK (post_wait_ms >= 0),
+        cont         TEXT NOT NULL DEFAULT 'none' CHECK (cont IN ('none','continue','follow','link')),
+        armed        INTEGER NOT NULL DEFAULT 1 CHECK (armed IN (0,1)),
+        protocol     TEXT NOT NULL DEFAULT '' CHECK (protocol IN ('','sacn','artnet')),
+        universe     INTEGER NOT NULL DEFAULT 0 CHECK (universe BETWEEN 0 AND 63999),
+        host         TEXT NOT NULL DEFAULT '',
+        channels     TEXT NOT NULL DEFAULT '',
+        fade_ms      INTEGER NOT NULL DEFAULT 0 CHECK (fade_ms >= 0),
+        osc_address  TEXT NOT NULL DEFAULT '',
+        osc_args     TEXT NOT NULL DEFAULT '',
+        payload      TEXT NOT NULL DEFAULT '' CHECK (payload = '' OR json_valid(payload))
+    ) STRICT;
+    INSERT INTO cues_v38 (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args)
+        SELECT id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args FROM cues;
+    DROP TABLE cues;
+    ALTER TABLE cues_v38 RENAME TO cues;
+    ",
+    ),
+    (
+        30,
+        "show control: media servers and their typed-in elements (ADR-0014 slice S)",
+        "
+    CREATE TABLE show_servers (
+        id       TEXT PRIMARY KEY,
+        position INTEGER NOT NULL UNIQUE,
+        kind     TEXT NOT NULL CHECK (kind IN ('smode','smode_osc','resolume','artnet','osc','simulation')),
+        name     TEXT NOT NULL,
+        host     TEXT NOT NULL DEFAULT '',
+        port     INTEGER NOT NULL DEFAULT 0 CHECK (port BETWEEN 0 AND 65535),
+        osc_port INTEGER NOT NULL DEFAULT 0 CHECK (osc_port BETWEEN 0 AND 65535),
+        universe INTEGER NOT NULL DEFAULT 0 CHECK (universe BETWEEN 0 AND 63999),
+        elements TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(elements))
+    ) STRICT;
+    ",
+    ),
+    (
+        31,
+        "stock catalogue: append-only stock item revisions from the product export (staged through import_batches)",
+        "
+    CREATE TABLE stock_items (
+        id         TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+        product_id TEXT NOT NULL UNIQUE,
+        name       TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE stock_item_revisions (
+        item_id       TEXT NOT NULL REFERENCES stock_items (id),
+        revision      INTEGER NOT NULL CHECK (revision >= 1),
+        source_sha256 TEXT NOT NULL,
+        batch_id      TEXT NOT NULL,
+        applied_at    TEXT NOT NULL,
+        data_json     TEXT NOT NULL CHECK (json_valid(data_json)),
+        PRIMARY KEY (item_id, revision)
+    ) STRICT;
+    CREATE TRIGGER stock_item_revisions_no_update
+        BEFORE UPDATE ON stock_item_revisions
+        BEGIN SELECT RAISE(ABORT, 'stock_item_revisions is append-only'); END;
+    CREATE TRIGGER stock_item_revisions_no_delete
+        BEFORE DELETE ON stock_item_revisions
+        BEGIN SELECT RAISE(ABORT, 'stock_item_revisions is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1087,6 +1160,7 @@ mod show;
 mod showfile;
 mod signal;
 mod sources;
+mod stock;
 mod sync;
 mod validation;
 mod workspace;
@@ -1097,7 +1171,7 @@ pub use backups::{
 };
 pub use cable_departments::CableDepartmentRecord;
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
-pub use cuelist::{CueListRecord, CueRecord, FixtureRecord};
+pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use drawings::{Clash, OverlayItem};
 pub use equipment::{
@@ -1112,6 +1186,7 @@ pub use showfile::{
 };
 pub use signal::SignalFlowRecord;
 pub use sources::{Registration, SourceCheck, SourceFile, SourcePolicy, sha256_file};
+pub use stock::StockRecord;
 pub use sync::{ConflictRecord, PreviewItem, Resolution, SyncLogRecord, SyncReport};
 pub use validation::{DispositionHistoryRecord, DispositionRecord};
 pub use workspace::{

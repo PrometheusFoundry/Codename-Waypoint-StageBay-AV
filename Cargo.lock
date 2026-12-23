@@ -487,6 +487,7 @@ dependencies = [
  "cablepath-inventory",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-library",
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-showctl",
@@ -535,6 +536,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-app-core",
  "cablepath-app-dto",
+ "cablepath-showctl",
  "cablepath-showplayer",
  "cablepath-view",
  "serde_json",
@@ -599,6 +601,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-showctl",
  "cablepath-showfile",
  "rust_xlsxwriter",
  "zip 9.10.0",
@@ -626,6 +629,8 @@ name = "cablepath-inventory"
 version = "0.1.0"
 dependencies = [
  "cablepath-domain",
+ "serde",
+ "serde_json",
  "sha2",
 ]
 
@@ -693,6 +698,10 @@ dependencies = [
 [[package]]
 name = "cablepath-showctl"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cablepath-showfile"

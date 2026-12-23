@@ -2009,6 +2009,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Network link (local network)",
     ),
     ("Connect\u{e9}", "Connected"),
+    ("Hors ligne", "Offline"),
     (
         "Connect\u{e9} \u{e0} la console. Messages re\u{e7}us :",
         "Connected to the console. Messages received:",

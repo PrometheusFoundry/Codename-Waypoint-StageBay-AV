@@ -19,7 +19,9 @@
 //! The family table is versioned in code ([`FAMILY_RULES_VERSION`]); a rule
 //! change is a new version, never a silent edit.
 
+mod catalog;
 mod pull;
+pub use catalog::*;
 pub use pull::*;
 
 use cablepath_domain::{Length, StockCatalog};

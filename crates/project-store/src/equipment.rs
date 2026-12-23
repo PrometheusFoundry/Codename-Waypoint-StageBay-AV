@@ -382,7 +382,7 @@ impl ProjectStore {
         Ok(self
             .conn
             .query_row(
-                "SELECT id FROM import_batches WHERE status = 'staged' ORDER BY created_at DESC, id DESC LIMIT 1",
+                "SELECT id FROM import_batches WHERE status = 'staged' AND kind = 'gdtf' ORDER BY created_at DESC, id DESC LIMIT 1",
                 [],
                 |r| r.get(0),
             )

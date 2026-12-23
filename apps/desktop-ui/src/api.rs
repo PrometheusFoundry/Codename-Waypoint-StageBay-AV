@@ -564,6 +564,40 @@ mod tauri_ipc {
         Ok(json.trim_matches('"').to_string())
     }
 
+    /// Switch a media server on or off. Every server is off at every start.
+    pub async fn server_set_on(id: &str, on: bool) -> Result<(), String> {
+        invoke_json("server_set_on", serde_json::json!({ "id": id, "on": on }))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn server_status(
+        server: &cablepath_app_dto::ServerDto,
+    ) -> Result<cablepath_app_dto::ServerStatusDto, String> {
+        let json = invoke_json("server_status", serde_json::json!({ "server": server })).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    pub async fn server_browse(
+        server: &cablepath_app_dto::ServerDto,
+    ) -> Result<Vec<cablepath_app_dto::BrowseElementDto>, String> {
+        let json = invoke_json("server_browse", serde_json::json!({ "server": server })).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    /// Run the actions of one server cue; one outcome per action.
+    pub async fn server_run(
+        servers: &[cablepath_app_dto::ServerDto],
+        items: &[cablepath_showctl::servers::Item],
+    ) -> Result<Vec<cablepath_app_dto::ItemOutcomeDto>, String> {
+        let json = invoke_json(
+            "server_run",
+            serde_json::json!({ "servers": servers, "items": items }),
+        )
+        .await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
     /// The open project's state, or `None` (the backend returns `null`).
     pub async fn ws_state() -> Result<Option<WorkspaceStateDto>, String> {
         let json = invoke_json("ws_state", serde_json::json!({})).await?;
@@ -909,11 +943,12 @@ pub use tauri_ipc::{
     cancel_inventory, close_plan, dmx_send, inventory_status, list_routes, load_export_language,
     load_language, load_last_project, load_layout, load_shortcuts, now_iso, osc_send, pick_path,
     plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory, project_command,
-    project_snapshot, save_language, save_last_project, save_layout, save_shortcuts,
-    set_export_language, sf_call, today_iso, ws_cancel_inventory, ws_cancel_library,
-    ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
-    ws_equipment_apply, ws_equipment_decide, ws_equipment_discard, ws_equipment_library,
-    ws_equipment_pending, ws_equipment_stage, ws_export, ws_export_annotated_dxf, ws_export_labels,
-    ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
-    ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
+    project_snapshot, save_language, save_last_project, save_layout, save_shortcuts, server_browse,
+    server_run, server_set_on, server_status, set_export_language, sf_call, today_iso,
+    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
+    ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
+    ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
+    ws_export, ws_export_annotated_dxf, ws_export_labels, ws_export_led, ws_export_library,
+    ws_export_pull_list, ws_export_selection, ws_list_backups, ws_preview_inventory,
+    ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
 };
