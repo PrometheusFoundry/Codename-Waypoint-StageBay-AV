@@ -174,3 +174,13 @@ Owner: GIDEON. Status: PARTIALLY VERIFIED (Linux; the questions are Windows only
   - The page was black while the player loaded. The slot now says "Loading the media server..." until the player is there, at most 20 s.
 - Long playback on Windows: the operator screen's process grew by about 22 MB a minute over 41 minutes (60 to 874 MB); its JavaScript memory stayed at 4 MB, every other process was flat. It may be the cause of the crash after 55 minutes, not proven. Chromium on Linux does not show it: 14 minutes with a plug-in, without one and idle, 10 with the page hidden or a debugger attached, and 6 with the preview on all stay flat. OPEN, to be narrowed down on Windows.
 - Checks: `player-browser.js` PASS with the loading text, the i18n tests, clippy for Linux and the Windows target.
+
+## Slice 11 (2026-12-23): the page stayed blank after slice 10
+
+Owner: GIDEON. Status: VERIFIED in the real StageBay window on Linux; Windows NOT RUN.
+
+- #246 broke the Media Server page: the player did not start. StageBay's framework keeps a comment node inside `<flashback-slot>`; the loading text was looked for in the first child and so in that comment. The browser test has a slot of its own without such a node, so it passed. Found on Windows.
+- The slot now keeps its own element. The test page has the comment node too.
+- Rule from this: a change to `flashback-slot.js` or `flashback_ui.rs` is run in a real StageBay window before its pull request, not only in `player-browser.js`.
+- Checks: real window with the built UI: loading text at 13 ms, player in place at 244 ms, both pages ready, no script error, Space goes to the player; `player-browser.js` PASS.
+- The microphone and MIDI questions named `http://tauri.localhost`, StageBay's own page, as slice 10 assumed. Its fix on Windows is still NOT RUN.
