@@ -580,6 +580,7 @@ dependencies = [
  "cablepath-ledwall",
  "cablepath-library",
  "cablepath-rack",
+ "cablepath-rigging",
  "cablepath-showctl",
  "cablepath-signalflow",
  "cablepath-timing",

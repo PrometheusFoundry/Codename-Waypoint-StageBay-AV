@@ -1135,6 +1135,79 @@ impl ProjectWorkspace {
         Ok(cablepath_rigging::project::analyze(&doc))
     }
 
+    fn read_avoffice(path: &std::path::Path) -> Result<cablepath_avoffice::Project, AppError> {
+        let bytes = std::fs::read(path)
+            .map_err(|e| AppError::Rules(format!("AV OFFICE : lecture impossible ({e})")))?;
+        cablepath_avoffice::parse(&bytes)
+            .map_err(|e| AppError::Rules(format!("AV OFFICE : fichier refus\u{e9} ({e})")))
+    }
+
+    fn stored_gear(&self) -> Result<cablepath_gear::Gear, AppError> {
+        match self.store.load_gear().map_err(store_err)? {
+            None => Ok(cablepath_gear::Gear::default()),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("\u{e9}quipement illisible : {e}"))),
+        }
+    }
+
+    /// Stage an `.avoffice` file against the stored Gear. Reads the file, writes nothing.
+    pub fn avoffice_preview(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<cablepath_app_dto::AvofficePreviewDto, AppError> {
+        use cablepath_app_dto::{AvofficeItemDto, AvofficePatchDto, AvofficePreviewDto};
+        let project = Self::read_avoffice(path)?;
+        let gear = self.stored_gear()?;
+        let pv = crate::avoffice_import::preview(&project, &gear);
+        Ok(AvofficePreviewDto {
+            project_name: project.info.name.clone(),
+            new_items: pv
+                .new_items
+                .iter()
+                .map(|i| AvofficeItemDto {
+                    id: i.id.clone(),
+                    name: i.name.clone(),
+                    ports: i.ports().count(),
+                })
+                .collect(),
+            already_present: pv.already_present.clone(),
+            patches: pv
+                .patches
+                .iter()
+                .map(|p| AvofficePatchDto {
+                    from: format!("{}:{}", p.from.item, p.from.port),
+                    to: format!("{}:{}", p.to.item, p.to.port),
+                })
+                .collect(),
+            rejected: pv.rejected.clone(),
+            ports_without_signal: pv.ports_without_signal,
+            warnings: pv
+                .reader_warnings
+                .iter()
+                .map(|w| format!("{w:?}"))
+                .collect(),
+        })
+    }
+
+    /// Apply the import again from the file, leaving out the devices in `skip` (and every
+    /// cable that touches one). Repeatable: devices already present are never added twice.
+    pub fn avoffice_apply(
+        &mut self,
+        path: &std::path::Path,
+        skip: &[String],
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let project = Self::read_avoffice(path)?;
+        let mut gear = self.stored_gear()?;
+        let mut pv = crate::avoffice_import::preview(&project, &gear);
+        pv.new_items.retain(|i| !skip.contains(&i.id));
+        pv.patches
+            .retain(|p| !skip.contains(&p.from.item) && !skip.contains(&p.to.item));
+        crate::avoffice_import::apply(&pv, &mut gear);
+        let json = serde_json::to_string(&gear)
+            .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?;
+        self.set_gear(Some(&json))
+    }
+
     /// Replace the rack document. The text must parse as `cablepath_rack::Racks`; the stored
     /// form is the canonical re-serialisation. Placements of unknown items are kept (the
     /// rack check reports them), never dropped. `None` removes the document.

@@ -53,7 +53,7 @@ fn a_library_mode_lands_on_the_first_free_channels_with_a_fresh_name_and_id() {
         fixtures: vec![fx("fx1", "Mac 700", 1, 1, 20), fx("fx3", "Bar", 1, 25, 4)],
         ..CueListDto::default()
     };
-    let f = fixture_from_mode(&l, "Mac 700", 16).unwrap();
+    let f = fixture_from_mode(&l, "Mac 700", 16, &[]).unwrap();
     assert_eq!((f.address, f.universe), (29, 1));
     assert_eq!(f.name, "Mac 700 2");
     assert_eq!(f.id, "fx2");
@@ -61,10 +61,21 @@ fn a_library_mode_lands_on_the_first_free_channels_with_a_fresh_name_and_id() {
     assert_eq!(f.attrs[0], "Ch1");
     // A name with a forbidden character is made valid, not refused.
     assert_eq!(
-        fixture_from_mode(&l, "Aura X.B", 4).unwrap().name,
+        fixture_from_mode(&l, "Aura X.B", 4, &[]).unwrap().name,
         "Aura X-B"
     );
-    assert!(fixture_from_mode(&l, "X", 0).is_err());
-    assert!(fixture_from_mode(&l, "X", 600).is_err());
-    assert!(fixture_from_mode(&l, "X", 500).is_err());
+    assert!(fixture_from_mode(&l, "X", 0, &[]).is_err());
+    assert!(fixture_from_mode(&l, "X", 600, &[]).is_err());
+    assert!(fixture_from_mode(&l, "X", 500, &[]).is_err());
+}
+
+#[test]
+fn library_slot_names_name_the_channels_and_set_the_width() {
+    use cablepath_desktop_ui::lighting_ui::fixture_from_mode;
+    let l = CueListDto::default();
+    let slots: Vec<String> = ["Pan", "PanFine", "Dimmer"].map(String::from).to_vec();
+    // The slot list wins over the channel count the type reports.
+    let f = fixture_from_mode(&l, "Spot", 9, &slots).unwrap();
+    assert_eq!(f.attrs, slots);
+    assert_eq!(f.address, 1);
 }

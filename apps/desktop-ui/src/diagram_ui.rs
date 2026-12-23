@@ -82,7 +82,7 @@ pub fn PatchDiagram(gear: Signal<Gear>) -> impl IntoView {
                 let sub = subs.iter().find(|s| s.diagram == cur).unwrap();
                 view! {
                     <div class="tabs" role="tablist">{tabs}</div>
-                    <div style="overflow:auto">{draw(sub, &names)}</div>
+                    <div class="table-page">{draw(sub, &names)}</div>
                 }.into_any()
             }}
         </div>

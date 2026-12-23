@@ -120,6 +120,7 @@ pub fn LabelEditor(
     el: RwSignal<usize>,
 ) -> impl IntoView {
     move || {
+        crate::keep_focus::keep_focus();
         let Some(Ok(p)) = parsed.get() else {
             return ().into_any();
         };
@@ -163,7 +164,7 @@ pub fn LabelEditor(
             .enumerate()
             .map(|(i, e)| {
                 let label = format!("{}. {} {}", i + 1, shape_name(e.shape), e.text.chars().take(24).collect::<String>());
-                view! { <button type="button" class="cw-tab" data-testid=format!("led-lel-{i}") aria-pressed=(i == ei).to_string()
+                view! { <button type="button" class="nav-row" data-testid=format!("led-lel-{i}") aria-current=(i == ei).then_some("true")
                     on:click=move |_| el.set(i)>{label}</button> }
             })
             .collect_view();
@@ -255,7 +256,7 @@ pub fn LabelEditor(
                     <input class="field" inputmode="numeric" data-testid="led-lt-copies" prop:value=copies.to_string()
                         on:change=move |ev| { if let Ok(n) = event_target_value(&ev).trim().parse::<u32>() { upd(ctl, parsed, ti, |t| t.copies = n.clamp(1, 20)); } } /></label>
                 {color_ctl(tr("Fond").to_string(), "led-lt-bg".into(), bg, move |c| upd(ctl, parsed, ti, |t| t.background = c))}
-                <div class="cw-tabs" data-testid="led-lel-list">{list}</div>
+                <div class="led-els" data-testid="led-lel-list">{list}</div>
                 <div class="concept-row">
                     <button type="button" class="btn" data-testid="led-le-add-text" on:click=add(LabelShape::Text)>{tr("+ Texte")}</button>
                     <button type="button" class="btn" data-testid="led-le-add-rect" on:click=add(LabelShape::Rect)>{tr("+ Rectangle")}</button>

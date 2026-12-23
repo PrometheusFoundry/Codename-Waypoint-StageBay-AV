@@ -452,6 +452,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .collect();
         let no_subs = subs.is_empty();
         view! {
+            <section><crate::avoffice_ui::AvofficeImport ctl=ctl /></section>
             <section>
                 <h3>{tr("Patch en bloc")}</h3>
                 <crate::components::Help text=tr("Patch en bloc : module \u{e0} module, port par port.") />

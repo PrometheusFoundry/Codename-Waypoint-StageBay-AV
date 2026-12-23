@@ -189,6 +189,16 @@ pub fn ws_gear_args(gear: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "gear": gear })
 }
 
+/// Arguments of `ws_set_rigging`: the rigging document as JSON text, or null to remove it.
+pub fn ws_rigging_args(rigging: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "rigging": rigging })
+}
+
+/// Arguments of `ws_avoffice_apply`: the file and the device ids to leave out.
+pub fn ws_avoffice_apply_args(path: &str, skip: &[String]) -> serde_json::Value {
+    serde_json::json!({ "path": path, "skip": skip })
+}
+
 /// Arguments of `ws_import_ledwall`.
 pub fn ws_import_ledwall_args(path: &str, replace: bool) -> serde_json::Value {
     serde_json::json!({ "path": path, "replace": replace })
@@ -758,6 +768,16 @@ mod tauri_ipc {
             .map_err(|e| e.to_string())
     }
 
+    /// Stage an `.avoffice` file against the project's equipment. Writes nothing.
+    pub async fn ws_avoffice_preview(
+        path: &str,
+    ) -> Result<cablepath_app_dto::AvofficePreviewDto, String> {
+        serde_json::from_str(
+            &invoke_json("ws_avoffice_preview", serde_json::json!({ "path": path })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
     pub async fn ws_stock_pending()
     -> Result<Option<cablepath_app_dto::stock::StagedStockImportDto>, String> {
         serde_json::from_str(&invoke_json("ws_stock_pending", serde_json::json!({})).await?)
@@ -1025,8 +1045,8 @@ pub use tauri_ipc::{
     plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory, project_command,
     project_snapshot, save_language, save_last_project, save_layout, save_shortcuts, server_browse,
     server_run, server_set_on, server_status, set_export_language, sf_call, today_iso,
-    ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command,
-    ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
+    ws_avoffice_preview, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close,
+    ws_command, ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
     ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
     ws_export, ws_export_annotated_dxf, ws_export_documentation, ws_export_gear_patch,
     ws_export_labels, ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection,

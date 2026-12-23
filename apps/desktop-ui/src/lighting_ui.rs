@@ -37,14 +37,21 @@ fn current(l: &CueListDto) -> Option<usize> {
 }
 
 /// A patch fixture for one mode of a library fixture type, at the first free address of
-/// universe 1 (sACN). The library keeps the channel count of a mode but not the name of
-/// each channel, so the channels are named `Ch1`, `Ch2`, ... until they are renamed.
-/// Refused when the mode has no channels or no gap fits.
+/// universe 1 (sACN). `slots` are the slot names the library kept from the GDTF file: when
+/// there are some, they name the channels and set the width. A type stored before names were
+/// kept has none, so its channels are named `Ch1`, `Ch2`, ... from `channels` until they are
+/// renamed. Refused when the mode has no channels or no gap fits.
 pub fn fixture_from_mode(
     l: &CueListDto,
     type_name: &str,
     channels: u32,
+    slots: &[String],
 ) -> Result<cablepath_app_dto::FixtureDto, String> {
+    let channels = if slots.is_empty() {
+        channels
+    } else {
+        slots.len() as u32
+    };
     use cablepath_showctl::patch::{Protocol, UniverseSpec, next_free};
     let width = u16::try_from(channels)
         .ok()
@@ -97,7 +104,11 @@ pub fn fixture_from_mode(
         universe: 1,
         host: String::new(),
         address: i64::from(address),
-        attrs: (1..=width).map(|n| format!("Ch{n}")).collect(),
+        attrs: if slots.is_empty() {
+            (1..=width).map(|n| format!("Ch{n}")).collect()
+        } else {
+            slots.to_vec()
+        },
     })
 }
 
@@ -141,8 +152,14 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         }) else {
             return;
         };
+        let slots = t
+            .mode_slots
+            .iter()
+            .find(|(m, _)| m == mode)
+            .map(|(_, s)| s.clone())
+            .unwrap_or_default();
         let mut l = list.get_untracked();
-        match fixture_from_mode(&l, &t.name, n) {
+        match fixture_from_mode(&l, &t.name, n, &slots) {
             Ok(f) => {
                 select(&f.id);
                 l.fixtures.push(f);
