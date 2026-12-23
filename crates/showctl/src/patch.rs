@@ -107,6 +107,32 @@ pub fn universe_map(list: &[Fixture]) -> Vec<UniverseMap> {
         .collect()
 }
 
+/// First start address (1 to 512) of `width` free channels in `spec`'s universe, or `None`
+/// when no gap fits. Only fixtures of the same universe count; invalid ones are ignored.
+pub fn next_free(list: &[Fixture], spec: &UniverseSpec, width: u16) -> Option<u16> {
+    if width == 0 || width > 512 {
+        return None;
+    }
+    let mut taken = [false; 513];
+    for f in list
+        .iter()
+        .filter(|f| &f.spec == spec && (1..=512).contains(&f.address))
+    {
+        let (a, b) = span(f);
+        for n in a..=b.min(512) {
+            taken[n as usize] = true;
+        }
+    }
+    let mut run = 0u16;
+    for n in 1..=512u16 {
+        run = if taken[n as usize] { 0 } else { run + 1 };
+        if run == width {
+            return Some(n + 1 - width);
+        }
+    }
+    None
+}
+
 /// Problems in a patch, in fixture order.
 pub fn validate(list: &[Fixture]) -> Vec<Problem> {
     let mut out = Vec::new();
@@ -369,6 +395,21 @@ mod tests {
             address: addr,
             attrs: attrs.iter().map(|s| s.to_string()).collect(),
         }
+    }
+
+    #[test]
+    fn next_free_finds_the_first_gap_that_fits() {
+        let list = vec![
+            fx("a", "A", 1, 1, &["x"; 10]),
+            fx("b", "B", 1, 15, &["x"; 4]),
+        ];
+        let u = spec(1);
+        assert_eq!(next_free(&list, &u, 4), Some(11));
+        assert_eq!(next_free(&list, &u, 5), Some(19));
+        assert_eq!(next_free(&list, &spec(2), 512), Some(1));
+        assert_eq!(next_free(&list, &u, 495), None);
+        assert_eq!(next_free(&list, &u, 0), None);
+        assert_eq!(next_free(&[], &u, 513), None);
     }
 
     #[test]
