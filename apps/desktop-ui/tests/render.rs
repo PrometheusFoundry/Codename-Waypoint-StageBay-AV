@@ -1070,8 +1070,8 @@ fn audio_workspace_shows_console_strips_and_says_it_is_offline() {
     let a = section_html(Section::Audio, None);
     assert!(a.contains("data-testid=\"section-audio\""), "{a}");
     assert!(!a.contains("Concept \u{b7} non construit"));
-    // 32 input channels by default, each with a fader and a mute button.
-    assert!(a.contains("data-testid=\"fader-ch-32\""));
+    // The first layer: channels 1 to 16, each with a fader and a mute button.
+    assert!(a.contains("data-testid=\"fader-ch-16\""));
     assert!(a.contains("data-testid=\"mute-ch-1\""));
     assert!(a.contains("data-testid=\"audio-host\""));
     assert!(a.contains("Hors ligne"));

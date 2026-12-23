@@ -19,6 +19,7 @@
 - A total weight is not shown when no case states one.
 - Edits of racks, IP plan and gear list no longer rebuild the whole screen.
 - `tests/live_ui.rs` failed on main since the servers panel: an effect needs an executor in tests. `any_spawner` (MIT, already in the tree through leptos) is now a dev-dependency for that; it is not in the app.
+- `tests/render.rs` still looked for channel 32 on the Audio page and two texts had no English entry; the test follows the 16 channels per layer now.
 
 ## Decisions
 - Lists whose rows hold a field are keyed (`<For>`). An unkeyed list reuses its fields: after one address was saved, the next device showed it as its own.
@@ -27,7 +28,7 @@
 ## Checks
 | Check | Result |
 |---|---|
-| Tests of desktop-ui, gearlist, export, app-core | VERIFIED, 0 failures of these pages. One test fails on main too since PR 262: `audio_workspace_shows_console_strips_and_says_it_is_offline` looks for channel 32, which the new Audio page does not show at once |
+| Tests of desktop-ui, gearlist, export, app-core | VERIFIED, 0 failed after the merge of main (app-core: its gear and documentation tests again after the merge, all 263 before it) |
 | Tests of the other crates | NOT RUN: not changed here |
 | clippy on the changed crates, fmt | VERIFIED, except two `collapsible_if` in `rigging_ui.rs` that are on main |
 | Real window on Linux at 1600 and 1180 px: racks, IP list and gear list filled, refusals, keyboard moves, exports | VERIFIED. Drag and drop was driven with DOM events, not a real mouse |

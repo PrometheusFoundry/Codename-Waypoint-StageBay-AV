@@ -351,8 +351,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Le dernier projet n'a pas pu \u{ea}tre rouvert",
         "The last project could not be reopened",
     ),
-    ("Console", "Console"),
-    ("Tranches de console", "Channel strips"),
     ("Bus", "Buses"),
     ("Indicateurs", "Meters"),
     ("Adresse IP", "IP address"),
