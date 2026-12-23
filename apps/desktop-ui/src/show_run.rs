@@ -206,6 +206,34 @@ impl ShowRunner {
             crate::cue_ui::send_osc(fired, self.net_error);
         }
         self.run_servers(fired);
+        self.run_media(fired);
+    }
+
+    /// Hand the media cues that just started to the media player, which plays
+    /// them like cues of its own list. Says so when the player is not running.
+    #[allow(unused_variables)]
+    fn run_media(self, fired: &[Fired]) {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        for f in fired {
+            let cablepath_showctl::CueKind::Media { media } = &f.kind else {
+                continue;
+            };
+            let msg = crate::cue_ui::media_message(f.cue_id, media);
+            match crate::api::media_send(&msg) {
+                Ok(true) => {}
+                Ok(false) => self.net_error.set(Some(
+                    crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
+                )),
+                Err(e) => self.net_error.set(Some(e)),
+            }
+        }
+    }
+
+    /// Stop everything the media player runs for this list.
+    #[allow(dead_code)]
+    fn stop_media(self) {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        let _ = crate::api::media_send(&serde_json::json!({ "op": "stopAll" }));
     }
 
     /// Hand the server cues that just started to the desktop shell. A server
@@ -398,12 +426,14 @@ impl ShowRunner {
     /// Stop everything, pause the servers' timelines and drop every lighting level.
     pub fn panic(self) {
         self.show.update_value(|s| s.lights.clear());
+        self.stop_media();
         self.act(|e, now| e.panic_pause(now));
     }
 
     /// Back to the first cue, nothing played.
     pub fn rewind(self) {
         self.server_notes.set(Vec::new());
+        self.stop_media();
         self.act(|e, now| e.stop_all(now));
     }
 

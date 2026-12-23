@@ -37,3 +37,35 @@ U1b: in `show_run.rs`, handle `CueKind::Media` in `Fired` like `run_servers`, se
 - Disk before/after: NOT RUN (cloud container, `df` shows 56G free after builds).
 - Build artifacts: `target/` about 3.9 GB, kept (below the 5 GB flag).
 - Removed: nothing. Skipped: cargo clean (cache is useful). Recommended: none.
+
+
+---
+# Slice U1b: media cues reach the player, settings block (same owner, same day)
+
+## Files
+- `crates/showplayer/host/cue-link.js` (new), `src/web.rs`: playback page takes `{stagebayMedia:{op,id,cue}}` from its parent and plays the cue under id `sb-<id>` (a second start replaces the first; the player's own list is untouched). Only `playback.html` carries it.
+- `apps/desktop-ui/media-server-slot.js`: `window.stagebayMedia(msg)`; returns false when the player has not been started (its page is first shown on the Media Server page).
+- `apps/desktop-ui/src/{api,show_run,cue_ui}.rs`: fired `Media` cues are sent; PANIC and Rewind send stop all; a clear French/English note when the player is not running.
+- `apps/desktop-ui/src/media_cue_ui.rs` (new): settings block (start, end, loops, fades, volume, output, layer, opacity), saved when a field is left; refused values change nothing.
+- `crates/showctl/src/media.rs`: `player_cue` maps to the player's property names (seconds).
+- `scripts/e2e/player-cue-link.js` (new): Chromium run of the link.
+
+## Checks
+- showctl, showplayer, desktop-ui tests incl. i18n: pass (VERIFIED). New: player mapping, settings apply/refuse, web.rs page wiring.
+- `scripts/e2e/player-cue-link.js`: 3 of 3 pass in Chromium against the example server (VERIFIED, synthetic audio).
+- `cargo check -p cablepath-desktop-ui --target wasm32-unknown-unknown --features tauri`: pass (VERIFIED).
+- clippy: fails on `rigging_ui.rs` collapsible-if and `web.rs` line 32 doc comment, both already on main; new code is clean.
+- NOT RUN: Windows run in the real app (cue from the Cues page through slot, port, WebView2), video output windows from a list cue, Tauri crate build (no gtk here), macOS.
+
+## Known issues and limits
+- The player must have been opened once (Media Server page) in the session; otherwise the Cues page says so.
+- Duration of a media cue is typed (or from start/end); it is not read from the file, so a cue without a length does not hold the list timing.
+- Image cues stay up until stopped.
+- Volume, fades, output follow player fields; not checked against its audio on Windows.
+
+## Next step
+Windows run on the PC: Cues page, add a Video cue with a real file, GO, check picture on the output and PANIC. Then U2 (group, fade, start/stop, text, timer).
+
+## Storage & Cleanup Report
+- Disk: NOT RUN before/after (cloud). `target/` about 6 GB after wasm and examples: above the 5 GB flag, kept to avoid a rebuild; nothing removed.
+- Recommended: delete `target/debug/deps` test executables over 20 MB if the disk fills.
