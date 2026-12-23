@@ -216,6 +216,7 @@ pub fn App() -> impl IntoView {
     let path = RwSignal::new(String::new());
     let active: RwSignal<Option<String>> = RwSignal::new(None);
     let toolbar_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let recent: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let busy = RwSignal::new(true);
     let plan_state: RwSignal<Option<PlanStateDto>> = RwSignal::new(None);
     let dxf_path = RwSignal::new(String::new());
@@ -245,6 +246,8 @@ pub fn App() -> impl IntoView {
     let led_error: RwSignal<Option<String>> = RwSignal::new(None);
     let gear: RwSignal<Option<String>> = RwSignal::new(None);
     let gear_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
@@ -424,7 +427,10 @@ pub fn App() -> impl IntoView {
             apply_ws.run(st);
         } else {
             let last = match crate::api::load_last_project().await {
-                Ok(Some(text)) => crate::last_project::from_text(&text),
+                Ok(Some(text)) => {
+                    recent.set(crate::last_project::recents(&text));
+                    crate::last_project::from_text(&text)
+                }
                 _ => None,
             };
             let mut reopened = false;
@@ -588,13 +594,7 @@ pub fn App() -> impl IntoView {
                             // The core may complete the name typed (`.cablepath`):
                             // what it opened is what is shown and remembered.
                             let opened = st.project_path.clone();
-                            if let Err(e) = crate::api::save_last_project(
-                                &crate::last_project::to_text(&opened),
-                            )
-                            .await
-                            {
-                                leptos::logging::warn!("last project not saved: {e}");
-                            }
+                            remember_project(recent, &opened).await;
                             path.set(opened.clone());
                             active.set(Some(opened));
                             apply_ws.run(st);
@@ -816,12 +816,7 @@ pub fn App() -> impl IntoView {
                             ws_error.set(None);
                             // The core may complete the name typed.
                             let saved = st.project_path.clone();
-                            if let Err(e) =
-                                crate::api::save_last_project(&crate::last_project::to_text(&saved))
-                                    .await
-                            {
-                                leptos::logging::warn!("last project not saved: {e}");
-                            }
+                            remember_project(recent, &saved).await;
                             path.set(saved.clone());
                             active.set(Some(saved));
                             apply_ws.run(st);
@@ -1365,6 +1360,17 @@ pub fn App() -> impl IntoView {
         led_error,
         gear,
         gear_error,
+        gear_export,
+        on_export_gear: Callback::new(move |()| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                gear_export.set(Some(crate::api::ws_export_gear_patch().await));
+                busy.set(false);
+            });
+        }),
         on_set_gear: Callback::new(move |g: Option<String>| {
             invoke_ws(
                 "ws_set_gear",
@@ -1626,16 +1632,20 @@ pub fn App() -> impl IntoView {
                 available=true
                 path=path
                 active_path=active.into()
+                recent=recent.into()
                 scratch=scratch
                 error=toolbar_error.into()
                 busy=busy.into()
                 on_action=on_action
-            />
+            >
+                {move || wst.with(Option::is_some).then(|| view! {
+                    <ProjectEndButton busy=busy.into() scratch=scratch on_close=on_close_project on_save_scratch=on_save_scratch />
+                })}
+            </ProjectToolbar>
             {move || if wst.with(Option::is_some) {
                 view! {
-                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into() can_undo=can_undo
-                        on_pick=on_import on_replace=Some(replace) on_import=on_import_drawing on_undo=on_undo on_close=on_close_project
-                        scratch=scratch on_save_scratch=on_save_scratch />
+                    <DrawingImportBar path=dxf_path copy=dxf_copy busy=busy.into() reading=reading.into()
+                        on_pick=on_import on_replace=Some(replace) on_import=on_import_drawing />
                     <WorkspaceNotices ctl=project_ctl />
                 }
                 .into_any()
@@ -1793,4 +1803,14 @@ pub fn App() -> impl IntoView {
 #[component]
 pub fn App() -> impl IntoView {
     view! { <AppView entries=Vec::new() synthetic=false error=Some(tr("Aucune source de donn\u{e9}es compil\u{e9}e (activer la fonctionnalit\u{e9} `demo` ou `tauri`).").to_string()) /> }
+}
+
+/// Puts an opened project first in the recent list and saves the list.
+#[cfg(feature = "tauri")]
+async fn remember_project(recent: RwSignal<Vec<String>>, path: &str) {
+    recent.update(|r| *r = crate::last_project::with_opened(r, path));
+    let text = crate::last_project::list_to_text(&recent.get_untracked());
+    if let Err(e) = crate::api::save_last_project(&text).await {
+        leptos::logging::warn!("last project not saved: {e}");
+    }
 }

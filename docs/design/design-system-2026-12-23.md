@@ -45,9 +45,9 @@ Each step is one small pull request with before and after pictures from the real
 
 | Step | Page | What changes | Waits for |
 |---|---|---|---|
-| 1 | Project | Three rows of buttons and paths become one start panel: recent projects, new, open, and the drawing. Totals move to the right panel | The new project page of the create-project work |
+| 1 | Project | Three rows of buttons and paths become one start panel: recent projects, new, open, and the drawing. Totals move to the right panel | Done |
 | 2 | Cable takeoff | The three stacked bars become one bar; actions on a selection show only when something is selected | Done |
-| 3 | Equipment and patch | Patch list as a real table with an export button instead of a text box; add row under the table | The library and rack pages |
+| 3 | Equipment and patch | Patch list as a real table with an export button instead of a text box; add row under the table | Done |
 | 4 | Video and LED | Empty page, processor list and tables on the shared parts | The ledwalltool work |
 | 5 | Audio | Strips with meter, scale beside the fader and colours by group | PR 223, console link |
 | 6 | Media server | StageBay's surfaces, type and colours over the player's own layout. Same functions, same places. Green stays for GO and running | The player thread; needs its tests run again |

@@ -27,7 +27,8 @@ pub fn ProjectsSection(
     view! {
         <div class="page" data-testid="section-projects">
             <KpiRibbon summary=summary units=units />
-            <section class="card" aria-label=tr("Projet actif")>
+            // With the start panel, the name, folder and drawing are there.
+            {(!has_toolbar).then(|| view! { <section class="card" aria-label=tr("Projet actif")>
                 <dl class="facts">
                     <dt>{tr("Nom")}</dt><dd data-testid="dash-project">{crate::format::project_folder_name(&project).to_string()}</dd>
                     <dt>{tr("Dossier")}</dt>
@@ -35,7 +36,7 @@ pub fn ProjectsSection(
                     <dt>{tr("Dessin ouvert")}</dt>
                     <dd data-testid="dash-drawing">{drawing.unwrap_or_else(|| tr("Aucun dessin ouvert").into())}</dd>
                 </dl>
-            </section>
+            </section> })}
             {(!has_toolbar).then(|| view! { <p class="muted" data-testid="projects-demo-note">{tr("Cette version navigateur (d\u{e9}mo) n'a pas de magasin de projets : on ne peut ni cr\u{e9}er, ni ouvrir, ni enregistrer un projet. L'application de bureau (Tauri) ajoute ces commandes.")}</p> })}
             {(!has_summary).then(|| view! { <p class="muted">{tr("Aucun total du moteur : aucun projet charg\u{e9}.")}</p> })}
         </div>

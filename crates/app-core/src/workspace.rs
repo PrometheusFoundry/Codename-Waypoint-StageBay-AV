@@ -3373,6 +3373,31 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Write the equipment patch list as CSV to
+    /// `<project>/exports/liste-de-patch-<stamp>.csv`. Refused when nothing is
+    /// patched; never replaces a file. `route_count` is the number of patches.
+    pub fn export_gear_patch(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        let gear: cablepath_gear::Gear = match self.store.load_gear().map_err(store_err)? {
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Export(format!("\u{e9}quipement illisible : {e}")))?,
+            None => Default::default(),
+        };
+        let rows = gear.patch_list();
+        if rows.is_empty() {
+            return Err(AppError::Export(
+                "liste de patch vide : aucun port patch\u{e9}".into(),
+            ));
+        }
+        let bytes = cablepath_gear::patch_list_csv(&rows).into_bytes();
+        let path = self.write_export("liste-de-patch", "csv", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: rows.len() as u32,
+            unresolved_count: 0,
+        })
+    }
+
     /// Write a copy of the imported drawing with every traced cable drawn on
     /// the `STAGEBAY-ROUTES` layer, to
     /// `<project>/exports/<name>-annotations-<stamp>.dxf` (spec §14). Each

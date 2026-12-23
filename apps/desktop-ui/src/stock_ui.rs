@@ -139,7 +139,7 @@ pub fn StockView(
                     <span class="muted small" data-testid="stock-count">{shown}" / "{total}</span>
                 </div>
                 {move || (!open.get()).then(|| view! { <p class="muted" data-testid="stock-closed">{tr("Ouvrez un projet enregistr\u{e9} pour g\u{e9}rer son inventaire.")}</p> })}
-                {move || (open.get() && items.with(Vec::is_empty)).then(|| view! { <p class="muted small" data-testid="stock-empty">{tr("Inventaire vide. Importez l'export de produits (.csv).")}</p> })}
+                {move || (open.get() && items.with(Vec::is_empty)).then(|| view! { <p class="muted gear-note" data-testid="stock-empty">{tr("Inventaire vide. Importez l'export de produits (.csv).")}</p> })}
                 <table class="table" data-testid="stock-table">
                     <thead><tr><th>{tr("Produit")}</th><th>{tr("Fabricant")}</th><th>{tr("Poss\u{e9}d\u{e9}")}</th><th>{tr("Poids")}</th><th>{tr("Bac")}</th></tr></thead>
                     <tbody>{rows}</tbody>
@@ -148,7 +148,7 @@ pub fn StockView(
             <aside class="split-side">
                 <section class="card" aria-label=tr("Importer l'inventaire")>
                     <h3>{tr("Importer l'inventaire")}</h3>
-                    <p class="muted small">{tr("Le fichier est lu comme des donn\u{e9}es, copi\u{e9} tel quel dans le projet, puis compar\u{e9} au catalogue. Un poids de 0 reste inconnu, une quantit\u{e9} n\u{e9}gative est signal\u{e9}e mais jamais corrig\u{e9}e, et les produits absents du fichier sont conserv\u{e9}s.")}</p>
+                    <crate::components::Help text=tr("Le fichier est lu comme des donn\u{e9}es, copi\u{e9} tel quel dans le projet, puis compar\u{e9} au catalogue. Un poids de 0 reste inconnu, une quantit\u{e9} n\u{e9}gative est signal\u{e9}e mais jamais corrig\u{e9}e, et les produits absents du fichier sont conserv\u{e9}s.") />
                     {move || error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="stock-error">{e}</p> })}
                     {move || done.get().map(|d| view! {
                         <p class="chip ok" role="status" data-testid="stock-done">
