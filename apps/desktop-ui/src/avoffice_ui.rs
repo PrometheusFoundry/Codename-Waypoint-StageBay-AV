@@ -86,14 +86,14 @@ pub fn AvofficeImport(ctl: ProjectCtl) -> impl IntoView {
             let assumed_note = (!assumed.is_empty()).then(|| view! {
                 <p class="chip warn" data-testid="avo-assumed24">{assumed.len()}{tr(" r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier")}</p>
             });
-            let slots_note = (pv.slots_not_placed > 0).then(|| view! {
-                <p class="muted small" data-testid="avo-slots">{pv.slots_not_placed}{tr(" emplacement(s) de baie non plac\u{e9}(s) : not\u{e9}s dans la baie, \u{e0} placer \u{e0} la main")}</p>
+            let walls = skippable(&pv.walls, "avo-wall", None);
+            let walls_note = pv.walls.iter().any(|w| w.ports > 0).then(|| view! {
+                <p class="chip warn" data-testid="avo-wall-removed">{tr("Tuiles retir\u{e9}es non appliqu\u{e9}es : l'origine des cases du fichier n'est pas v\u{e9}rifi\u{e9}e, \u{e0} retirer \u{e0} la main. Panneaux = valeurs de catalogue \u{e0} v\u{e9}rifier.")}</p>
             });
-            let screens = pv.screens.iter().map(|t| view! { <li class="muted small" data-testid="avo-screen">{t.clone()}</li> }).collect_view();
-            let screens_block = (!pv.screens.is_empty()).then(|| view! {
-                <p class="muted small">{tr("\u{c9}crans LED trouv\u{e9}s, non import\u{e9}s : les tuiles (pixels, poids, puissance) ne sont pas dans le fichier.")}</p>
-                <ul class="list-plain">{screens}</ul>
+            let slots_note = (pv.slots_placed > 0 || !pv.slots_unplaced.is_empty()).then(|| view! {
+                <p class="muted small" data-testid="avo-slots">{pv.slots_placed}{tr(" appareil(s) plac\u{e9}(s) en baie (rang compt\u{e9} depuis le haut) \u{b7} ")}{pv.slots_unplaced.len()}{tr(" non plac\u{e9}(s)")}</p>
             });
+            let unplaced = pv.slots_unplaced.iter().map(|t| view! { <li class="chip warn" data-testid="avo-unplaced">{t.clone()}</li> }).collect_view();
             let extra_rejected = pv.extra_rejected.iter().map(|(id, why)| view! { <li class="chip warn" data-testid="avo-rejected">{format!("{id} : {why}")}</li> }).collect_view();
             let patches = pv
                 .patches
@@ -122,10 +122,12 @@ pub fn AvofficeImport(ctl: ProjectCtl) -> impl IntoView {
                     <ul class="list-plain">{items}</ul>
                     <ul class="list-plain" data-testid="avo-racks">{racks}</ul>
                     {slots_note}
+                    <ul class="list-plain">{unplaced}</ul>
                     <ul class="list-plain" data-testid="avo-networks">{networks}</ul>
                     {assumed_note}
                     <ul class="list-plain">{extra_rejected}</ul>
-                    {screens_block}
+                    <ul class="list-plain" data-testid="avo-walls">{walls}</ul>
+                    {walls_note}
                     <ul class="list-plain" data-testid="avo-patches">{patches}</ul>
                     {more.map(|m| view! { <p class="muted small">{m}</p> })}
                     <ul class="list-plain">{rejected}</ul>
