@@ -254,6 +254,9 @@ pub fn App() -> impl IntoView {
     let ip_plan_error: RwSignal<Option<String>> = RwSignal::new(None);
     let gear_list: RwSignal<Option<String>> = RwSignal::new(None);
     let gear_list_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let docs_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
+    let docs_publish: RwSignal<Option<Result<String, String>>> = RwSignal::new(None);
     let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
@@ -1376,6 +1379,28 @@ pub fn App() -> impl IntoView {
         led_error,
         gear,
         gear_error,
+        docs_export,
+        on_export_docs: Callback::new(move |()| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                docs_export.set(Some(crate::api::ws_export_documentation().await));
+                busy.set(false);
+            });
+        }),
+        docs_publish,
+        on_publish_docs: Callback::new(move |actor: String| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                docs_publish.set(Some(crate::api::ws_publish_documentation(&actor).await));
+                busy.set(false);
+            });
+        }),
         rigging,
         rigging_error,
         on_set_rigging: Callback::new(move |r: Option<String>| {

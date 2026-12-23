@@ -55,26 +55,46 @@ pub fn AvofficeImport(ctl: ProjectCtl) -> impl IntoView {
 
     let review = move || {
         preview.get().map(|pv| {
-            let items = pv
-                .new_items
-                .iter()
-                .map(|i| {
-                    let id = StoredValue::new(i.id.clone());
-                    let skipped = move || skip.with(|s| s.contains(&id.get_value()));
-                    view! {
-                        <li class="chip" data-testid="avo-item" class:muted=skipped>
-                            <span class="grow"><strong>{i.name.clone()}</strong>" \u{b7} "{i.ports}" "{tr("ports")}</span>
-                            <button type="button" class="btn compact" data-testid="avo-skip" aria-pressed=move || skipped().to_string()
-                                on:click=move |_| skip.update(|s| {
-                                    let id = id.get_value();
-                                    if let Some(k) = s.iter().position(|x| *x == id) { s.remove(k); } else { s.push(id); }
-                                })>
-                                {move || if skipped() { tr("Inclure") } else { tr("Ignorer") }}
-                            </button>
-                        </li>
-                    }
-                })
-                .collect_view();
+            let skippable = |list: &[cablepath_app_dto::AvofficeItemDto], testid: &'static str, unit: Option<&'static str>| {
+                list.iter()
+                    .map(|i| {
+                        let id = StoredValue::new(i.id.clone());
+                        let skipped = move || skip.with(|s| s.contains(&id.get_value()));
+                        let detail = match unit {
+                            Some(u) => format!(" \u{b7} {} {}", i.ports, u),
+                            None => String::new(),
+                        };
+                        view! {
+                            <li class="chip" data-testid=testid class:muted=skipped>
+                                <span class="grow"><strong>{i.name.clone()}</strong>{detail}</span>
+                                <button type="button" class="btn compact" data-testid="avo-skip" aria-pressed=move || skipped().to_string()
+                                    on:click=move |_| skip.update(|s| {
+                                        let id = id.get_value();
+                                        if let Some(k) = s.iter().position(|x| *x == id) { s.remove(k); } else { s.push(id); }
+                                    })>
+                                    {move || if skipped() { tr("Inclure") } else { tr("Ignorer") }}
+                                </button>
+                            </li>
+                        }
+                    })
+                    .collect_view()
+            };
+            let items = skippable(&pv.new_items, "avo-item", Some(tr("ports")));
+            let racks = skippable(&pv.racks, "avo-rack", Some(tr("U")));
+            let networks = skippable(&pv.networks, "avo-network", None);
+            let assumed = pv.networks_assumed_24.clone();
+            let assumed_note = (!assumed.is_empty()).then(|| view! {
+                <p class="chip warn" data-testid="avo-assumed24">{assumed.len()}{tr(" r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier")}</p>
+            });
+            let slots_note = (pv.slots_not_placed > 0).then(|| view! {
+                <p class="muted small" data-testid="avo-slots">{pv.slots_not_placed}{tr(" emplacement(s) de baie non plac\u{e9}(s) : not\u{e9}s dans la baie, \u{e0} placer \u{e0} la main")}</p>
+            });
+            let screens = pv.screens.iter().map(|t| view! { <li class="muted small" data-testid="avo-screen">{t.clone()}</li> }).collect_view();
+            let screens_block = (!pv.screens.is_empty()).then(|| view! {
+                <p class="muted small">{tr("\u{c9}crans LED trouv\u{e9}s, non import\u{e9}s : les tuiles (pixels, poids, puissance) ne sont pas dans le fichier.")}</p>
+                <ul class="list-plain">{screens}</ul>
+            });
+            let extra_rejected = pv.extra_rejected.iter().map(|(id, why)| view! { <li class="chip warn" data-testid="avo-rejected">{format!("{id} : {why}")}</li> }).collect_view();
             let patches = pv
                 .patches
                 .iter()
@@ -100,6 +120,12 @@ pub fn AvofficeImport(ctl: ProjectCtl) -> impl IntoView {
                     </p>
                     <p class="muted small" data-testid="avo-nosignal">{pv.ports_without_signal}{tr(" port(s) sans signal dans le fichier")}</p>
                     <ul class="list-plain">{items}</ul>
+                    <ul class="list-plain" data-testid="avo-racks">{racks}</ul>
+                    {slots_note}
+                    <ul class="list-plain" data-testid="avo-networks">{networks}</ul>
+                    {assumed_note}
+                    <ul class="list-plain">{extra_rejected}</ul>
+                    {screens_block}
                     <ul class="list-plain" data-testid="avo-patches">{patches}</ul>
                     {more.map(|m| view! { <p class="muted small">{m}</p> })}
                     <ul class="list-plain">{rejected}</ul>
