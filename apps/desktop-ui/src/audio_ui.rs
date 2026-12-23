@@ -9,6 +9,8 @@
 use crate::audio_curves as curves;
 use crate::audio_fader::Fader;
 use crate::i18n::tr;
+use crate::project_ui::ProjectCtl;
+use cablepath_audio::scene::Scene;
 use cablepath_audio::{Bank, Kind, Strip, fader};
 use leptos::prelude::*;
 
@@ -197,6 +199,8 @@ pub struct Ctx {
     pub send_to: RwSignal<Option<usize>>,
     pub linked: RwSignal<bool>,
     pub link_err: RwSignal<Option<String>>,
+    /// Bumped by every edit the user makes (not by what the console reports): the project save follows it.
+    pub dirty: RwSignal<u64>,
 }
 
 impl Ctx {
@@ -212,6 +216,11 @@ impl Ctx {
                 .and_then(|s| s.proc.get(what))
                 .unwrap_or(0.0)
         })
+    }
+
+    /// Note a user edit: the strips are saved with the project shortly after.
+    pub fn touch(&self) {
+        self.dirty.update(|d| *d += 1);
     }
 
     pub fn flag(&self, k: Kind, n: usize, what: &str) -> bool {
@@ -237,6 +246,7 @@ impl Ctx {
             b.set_fader(k, n, v);
         });
         self.send(k, n, "fader", v);
+        self.touch();
     }
 
     pub fn set_pan(&self, k: Kind, n: usize, v: f32) {
@@ -244,6 +254,7 @@ impl Ctx {
             b.set_pan(k, n, v);
         });
         self.send(k, n, "pan", v);
+        self.touch();
     }
 
     pub fn set_muted(&self, k: Kind, n: usize, m: bool) {
@@ -251,6 +262,7 @@ impl Ctx {
             b.set_muted(k, n, m);
         });
         self.send(k, n, "on", if m { 0.0 } else { 1.0 });
+        self.touch();
     }
 
     /// Processing value (see `cablepath_audio::Proc`); phantom and solo stay local.
@@ -262,6 +274,10 @@ impl Ctx {
             // Send what was kept, not what was asked: clamped like the console will.
             let kept = self.param(k, n, what);
             self.send(k, n, what, kept);
+            // Solo is a live state, not part of the saved strips.
+            if what != "solo" {
+                self.touch();
+            }
         }
     }
 
@@ -470,7 +486,7 @@ fn Mixer(ctx: Ctx) -> impl IntoView {
 }
 
 #[component]
-pub fn AudioWorkspace() -> impl IntoView {
+pub fn AudioWorkspace(#[prop(into, default = None)] ctl: Option<ProjectCtl>) -> impl IntoView {
     let kept = KEPT.with(|k| k.borrow().clone()).unwrap_or(Kept {
         bank: Bank::x32(),
         sel: (Kind::Ch, 1),
@@ -495,6 +511,7 @@ pub fn AudioWorkspace() -> impl IntoView {
         // The link is a switch, OFF at every start; nothing leaves the machine until it is on.
         linked: RwSignal::new(false),
         link_err: RwSignal::new(None),
+        dirty: RwSignal::new(0),
     };
     on_cleanup(move || {
         let now = Kept {
@@ -510,6 +527,60 @@ pub fn AudioWorkspace() -> impl IntoView {
         };
         KEPT.with(|k| *k.borrow_mut() = Some(now));
     });
+    // Saved with the project: what the project holds is loaded into the strips, and what the
+    // user edits is written back a moment after the last edit.
+    let last = StoredValue::new(None::<String>);
+    let save = move || {
+        if let Some(ctl) = ctl {
+            let scene = ctx.bank.with(|b| b.scene());
+            let json = (!scene.is_empty()).then(|| scene.to_json());
+            last.set_value(json.clone());
+            ctl.on_set_audio_strips.run(json);
+        }
+    };
+    if let Some(ctl) = ctl {
+        Effect::new(move |_| {
+            let doc = ctl.audio_strips.get();
+            if doc == last.get_value() {
+                return;
+            }
+            last.set_value(doc.clone());
+            match doc.as_deref().map(Scene::parse) {
+                Some(Ok(s)) => ctx.bank.set(Bank::from_scene(&s)),
+                Some(Err(e)) => ctx.link_err.set(Some(e)),
+                None => ctx.bank.set(Bank::x32()),
+            }
+        });
+        let pending = StoredValue::new(false);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let generation = StoredValue::new(0u64);
+            Effect::new(move |first: Option<()>| {
+                ctx.dirty.track();
+                if first.is_none() {
+                    return;
+                }
+                pending.set_value(true);
+                generation.update_value(|g| *g += 1);
+                let mine = generation.get_value();
+                set_timeout(
+                    move || {
+                        if generation.try_get_value() == Some(mine) && pending.get_value() {
+                            pending.set_value(false);
+                            save();
+                        }
+                    },
+                    std::time::Duration::from_millis(500),
+                );
+            });
+        }
+        // Leaving the page inside the wait must not lose the last edit.
+        on_cleanup(move || {
+            if pending.try_get_value() == Some(true) {
+                save();
+            }
+        });
+    }
     let heard = RwSignal::new(0u64);
     let (linked, link_err, bank) = (ctx.linked, ctx.link_err, ctx.bank);
     let toggle = move |_| {
@@ -624,6 +695,7 @@ pub fn AudioWorkspace() -> impl IntoView {
                     </button>
                 </span>
             </div>
+            {move || ctl.and_then(|c| c.audio_strips_error.get()).map(|e| view! { <p role="alert" class="blockers" data-testid="audio-save-error">{e}</p> })}
             {move || link_err.get().map(|e| view! { <p role="alert" class="blockers" data-testid="audio-link-error">{e}</p> })}
             {move || match ctx.view.get() {
                 View::Mixer => view! { <Mixer ctx=ctx /> }.into_any(),

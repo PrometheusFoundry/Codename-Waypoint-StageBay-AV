@@ -18,6 +18,7 @@ fn ctx(sel: (Kind, usize), tab: ProcTab, edit: impl FnOnce(&mut Bank)) -> Ctx {
         send_to: RwSignal::new(None),
         linked: RwSignal::new(false),
         link_err: RwSignal::new(None),
+        dirty: RwSignal::new(0),
     }
 }
 

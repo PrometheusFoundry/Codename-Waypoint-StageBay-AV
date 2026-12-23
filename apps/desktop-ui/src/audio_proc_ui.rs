@@ -240,7 +240,8 @@ fn Header(ctx: Ctx, k: Kind, n: usize) -> impl IntoView {
                 title=move || if ctx.linked.get() { tr("Le nom vient de la console.") } else { "" }
                 prop:value=name
                 on:input=move |e| { let v = event_target_value(&e);
-                    ctx.bank.update(|b| { if let Some(s) = b.strips.iter_mut().find(|s| s.kind == k && s.n == n) { s.name = v; } }); } />
+                    ctx.bank.update(|b| { if let Some(s) = b.strips.iter_mut().find(|s| s.kind == k && s.n == n) { s.name = v; } });
+                    ctx.touch(); } />
             <span class="au-swatches" role="group" aria-label=tr("Couleur")>
                 {(0u8..8).map(|c| view! {
                     <button type="button" class="au-sw" data-c=c.to_string() data-testid=format!("color-{c}")
