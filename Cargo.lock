@@ -477,6 +477,7 @@ version = "0.1.0"
 dependencies = [
  "acadrust",
  "cablepath-app-dto",
+ "cablepath-avoffice",
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-equipment",

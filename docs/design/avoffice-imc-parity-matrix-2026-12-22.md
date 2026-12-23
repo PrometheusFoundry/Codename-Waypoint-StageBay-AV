@@ -81,8 +81,10 @@ Own ADR or note if it changes data. Synthetic fixtures only. Handoff file. Windo
 and macOS result stated separately. No claim past demonstrated fixtures.
 
 ## Slice ownership, files and migration numbers (reserved to avoid collisions)
-Latest migration on main at 839215a is 28 (`gear_project`). Reserve these ranges; a slice
-that needs more asks the coordinator and edits this table in its PR.
+CORRECTION (coordinator, 2026-12-22): reserved ranges do not work. Take the NEXT FREE
+migration number when the PR is ready and renumber on rebase; add new tables to the upgrade
+fixture tests that DROP later tables (`changes.rs`, `showfile.rs`, `showfile_departments.rs`).
+The ranges below are only a rough order, not a reservation.
 
 | Slice | Thread scope | New crates / main files | Migrations |
 |---|---|---|---|
