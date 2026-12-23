@@ -4,6 +4,58 @@
 
 pub const ENTRIES: &[(&str, &str)] = &[
     (
+        "Base",
+        "Basics",
+    ),
+    (
+        "Niveaux et fondus",
+        "Levels and fades",
+    ),
+    (
+        "Lecteur",
+        "Player",
+    ),
+    (
+        "Ajouter une cue",
+        "Add a cue",
+    ),
+    (
+        "Pr\u{e9}-attente",
+        "Pre-wait",
+    ),
+    (
+        "Post-attente",
+        "Post-wait",
+    ),
+    (
+        "d\u{e9}sarm\u{e9}e",
+        "disarmed",
+    ),
+    (
+        "Aucune cue : ajoutez-en une avec la barre ci-dessus.",
+        "No cues: add one with the bar above.",
+    ),
+    (
+        "S\u{e9}lectionnez une cue pour la r\u{e9}gler.",
+        "Select a cue to edit it.",
+    ),
+    (
+        "Q",
+        "Q",
+    ),
+    (
+        "Num\u{e9}ro",
+        "Number",
+    ),
+    (
+        "Cible :",
+        "Target:",
+    ),
+    (
+        "Fondu",
+        "Fade",
+    ),
+    (
         "Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.",
         "No traced cable to take back.",
     ),

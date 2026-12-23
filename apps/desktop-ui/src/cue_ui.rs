@@ -217,7 +217,7 @@ pub(crate) fn send_osc(fired: &[Fired], error: RwSignal<Option<String>>) {
     }
 }
 
-fn kind_label(k: &str) -> &'static str {
+pub(crate) fn kind_label(k: &str) -> &'static str {
     match k {
         "memo" => tr("Note"),
         "wait" => tr("Attente"),
