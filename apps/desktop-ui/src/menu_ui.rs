@@ -155,7 +155,13 @@ fn menus(ws: Workspace, section: RwSignal<Section>) -> Vec<(&'static str, Vec<It
         (tr("Espace de travail"), workspaces),
         (
             tr("Aide"),
-            vec![item(tr("Raccourcis clavier"), go(Section::Settings))],
+            vec![item(tr("Raccourcis clavier"), {
+                let open = go(Section::Settings);
+                move || {
+                    ws.settings_tab.set(4);
+                    open();
+                }
+            })],
         ),
     ]
 }

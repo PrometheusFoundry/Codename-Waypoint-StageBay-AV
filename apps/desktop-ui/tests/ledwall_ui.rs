@@ -55,6 +55,8 @@ fn a_saved_wall_shows_its_map_totals_and_a_missing_processor() {
     assert!(html.contains("led-tab-procs"), "processors tab: {html}");
     assert!(html.contains("led-disclaimer"), "{html}");
     assert!(html.contains("led-tab-labels"), "{html}");
+    assert!(html.contains("led-tab-comp"), "{html}");
+    assert!(html.contains("led-tab-view3d"), "{html}");
     // One hinge input per gap: 15 between 16 columns, 7 between 8 rows.
     assert!(html.contains("led-i-colhinge-14"), "{html}");
     assert!(!html.contains("led-i-colhinge-15"), "{html}");
@@ -114,4 +116,51 @@ fn the_inspector_and_processor_settings_show_for_a_saved_wall() {
         !html.contains("The wall has no processor")
             && !html.contains("n\u{2019}a pas de processeur")
     );
+}
+
+#[test]
+fn rigging_items_are_listed_with_their_attach_count() {
+    let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+    p.walls[0].rig = vec![cablepath_ledwall::RigItem {
+        name: "Bumper".into(),
+        every: 5,
+        per_point: 2,
+        grams: 12_000,
+        columns: None,
+    }];
+    let html = render(true, Some(serde_json::to_string(&p).unwrap()));
+    assert!(html.contains("led-rig-add"), "{html}");
+    assert!(html.contains("led-rig-0-name"), "{html}");
+    // 16 columns, every 5 from the first, plus the last: columns 1, 6, 11, 16 = 4 points x 2 pieces.
+    assert!(html.contains("8 \u{d7}"), "{html}");
+    assert!(!html.contains("led-rig-1"), "{html}");
+}
+
+fn editor_html(tpl: usize, p: &cablepath_ledwall::LedProject) -> String {
+    use cablepath_desktop_ui::ledwall_label_editor::LabelEditor;
+    let ctl = ProjectCtl::inert(true, true);
+    let parsed = Memo::new({
+        let p = p.clone();
+        move |_| Some(Ok::<_, String>(p.clone()))
+    });
+    let tpl = RwSignal::new(tpl);
+    let el = RwSignal::new(0usize);
+    view! { <LabelEditor ctl=ctl parsed=parsed tpl=tpl el=el /> }.to_html()
+}
+
+#[test]
+fn a_built_in_label_template_is_copied_before_editing_and_a_copy_is_editable() {
+    let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+    let html = editor_html(0, &p);
+    assert!(html.contains("led-label-dup"), "{html}");
+    assert!(!html.contains("led-label-editor"), "{html}");
+    let nb = cablepath_ledwall::labels::built_ins().len();
+    p.label_templates
+        .push(cablepath_ledwall::labels::cable_flag().duplicate("custom-1", "Mine"));
+    let html = editor_html(nb, &p);
+    assert!(html.contains("led-label-editor"), "{html}");
+    assert!(html.contains("led-lt-name"), "{html}");
+    assert!(html.contains("led-lel-0"), "{html}");
+    assert!(html.contains("led-label-element"), "{html}");
+    assert!(!html.contains("led-label-dup"), "{html}");
 }

@@ -21,20 +21,20 @@ Status words: **DONE** (code and golden test in this repo), **PLANNED n** (slice
 | 14 | Socapex grouping and positions | `analyze` | DONE (breakout BOM PLANNED 3) |
 | 15 | Three-phase balancing, line amps | `analyze` | DONE (feeder size PLANNED 5, with the UI) |
 | 16 | Wall split across processors / inside one canvas / painted zones | feeds | DONE (slice 2) |
-| 17 | Rigging hardware, attach columns, weights | `Wall`, `RigItem` | DONE (tag drawing PLANNED 5) |
+| 17 | Rigging hardware, attach columns, weights | `Wall`, `RigItem` | DONE (inspector adds, edits and removes rig items, hand-set attach columns; tag drawing PLANNED 5) |
 | 18 | Fiber to CVT10, optical outputs, converter labels, port limits | `analyze` | DONE (backup-fiber cable lines PLANNED 3) |
-| 19 | Curves, hinges, headers, corner wings (geometry) | `geometry` | DONE (slice 3); inspector edits position, yaw/pitch/roll and a uniform column curve (per-hinge and row angles still JSON-only) |
+| 19 | Curves, hinges, headers, corner wings (geometry) | `geometry` | DONE (slice 3); inspector edits position, yaw/pitch/roll and a uniform column curve per-hinge column and row angles in the inspector, 2026-12-23) |
 | 20 | Inputs: media server, computer, switcher, SDI; mosaic and checks | `MediaServer`, `mosaic` | DONE |
-| 21 | Comp: stage layout, hand placement, slices | `comp` | DONE (mask and template images PLANNED 6) |
+| 21 | Comp: stage layout, hand placement, slices | `comp` | DONE (Comp tab: SVG of walls and slices, hand placement, hide, comp size, slice table; mask and template images PLANNED 6) |
 | 22 | Equipment placement (processors, distros, converters, power distros), default spots | `equipment` | DONE (dragging is UI, PLANNED 5) |
 | 23 | Cable lengths (route + slack + service loop, stock rounding, override) | Cable Manager, `Length` | DONE (slice 3): route, slack, loops, stock rounding, override, imperial default |
 | 24 | Cable schedule and BOM (cables, fibers, trunks, backfeed, Socapex, fers, jumpers, spares) | `schedule` | DONE (CSV export of cables and parts: 6a; PDF PLANNED 6) |
-| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `labels.rs` | DONE (engine: 10 sheet presets, 5 built-in templates, fields, colours, CSV; designer UI PLANNED 5) |
-| 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PARTIAL (5b: Video & LED page with wall list, panel map, processors, totals, findings, tabs Data/Power/Cables/Labels/Parts; Processors tab with per-port load: 7; Comp view PLANNED; label preview with template picker: 9 (editing elements PLANNED)) |
+| 25 | Cable labels: templates, Avery sheets, colours by screen/port/distro/phase/core, designer | `labels.rs` | DONE (engine: 10 sheet presets, 5 built-in templates, fields, colours, CSV; template editor in the Labels tab: duplicate a built-in, size, background, add/remove/reorder elements, text, font, colours; image elements and sheet PDF PLANNED) |
+| 26 | Map, Resources, Processor Map, Comp, Labels, Inspector screens | Leptos workspace | PARTIAL (5b: Video & LED page with wall list, panel map, processors, totals, findings, tabs Data/Power/Cables/Labels/Parts; Processors tab with per-port load: 7; Comp view PLANNED; label preview with template picker: 9; Comp tab and label element editor: 2026-12-23) |
 | 27 | Drawing set PDF (title block, revisions, audience/rear views), pixel maps | `crates/export/src/led_pdf.rs` | PARTIAL (summary, data/power/rear maps per wall, cable schedule, BOM, pixel map per processor, title block; revisions table and tag drawings PLANNED; sheet count checked against upstream demo set only) |
 | 28 | `.ledwall` file open/import | read-only adapter `import.rs` | DONE (6b: all 5 upstream samples open and match their own totals; unmapped sections are listed; label templates and room model not converted) |
 | 29 | Demo projects (4 sets) | synthetic fixtures | PARTIAL (5b: editable starting point; 4 demo sets PLANNED 6) |
-| 30 | 3D view with run paths and cable routes | canvas/WebGL view | PLANNED after 6 |
+| 30 | 3D view with run paths and cable routes | canvas/WebGL view | DONE as an SVG orbit view (`view3d`: panels incl. curves and angles, gear boxes, data/power runs; drag, azimuth, elevation, zoom). Not WebGL, no per-panel picking |
 | 31 | Units: feet/pounds everywhere, panel sizes in mm | UI formatting, `Length` | DONE in core (integer units); UI PLANNED 5 |
 | 32 | Check for updates (GitHub API), About, What's New | none | DROPPED (network call; StageBay is offline) |
 | 33 | Disclaimer on first launch and on sheets | About, exports | PLANNED 5 (notice file DONE) |

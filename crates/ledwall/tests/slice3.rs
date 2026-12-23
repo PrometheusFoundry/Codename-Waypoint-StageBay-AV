@@ -414,3 +414,117 @@ fn a_row_hinge_tilts_the_rows_above_it() {
     let top = to_um(g.panel(0, 2).origin());
     assert_eq!(top[2], 500_000);
 }
+
+fn xs(svg: &str) -> (f64, f64) {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for tok in svg.split("points=\"").skip(1) {
+        let pts = tok.split('"').next().unwrap();
+        for pair in pts.split(' ') {
+            let x: f64 = pair.split(',').next().unwrap().parse().unwrap();
+            lo = lo.min(x);
+            hi = hi.max(x);
+        }
+    }
+    (lo, hi)
+}
+
+#[test]
+fn view3d_front_is_wide_and_a_side_view_is_edge_on() {
+    use cablepath_ledwall::view3d::{Camera, Layers};
+    let mut p = starter();
+    p.walls[0].processor = None;
+    let rep = analyze(&p);
+    let layers = Layers {
+        gear: false,
+        data: false,
+        power: false,
+    };
+    let front = view3d::scene_svg(
+        &p,
+        &rep,
+        Camera {
+            azimuth_mdeg: 0,
+            elevation_mdeg: 0,
+            zoom_permille: 1000,
+        },
+        layers,
+    );
+    let side = view3d::scene_svg(
+        &p,
+        &rep,
+        Camera {
+            azimuth_mdeg: 90_000,
+            elevation_mdeg: 0,
+            zoom_permille: 1000,
+        },
+        layers,
+    );
+    let (fl, fh) = xs(&front);
+    let (sl, sh) = xs(&side);
+    assert_eq!(
+        front.matches("<polygon").count(),
+        16 * 8,
+        "one quad per panel"
+    );
+    assert!(fh - fl > 400.0, "front fills the view: {fl}..{fh}");
+    assert!(sh - sl < 60.0, "side view is edge-on: {sl}..{sh}");
+}
+
+#[test]
+fn view3d_draws_runs_and_gear_only_when_asked_and_curves_wrap() {
+    use cablepath_ledwall::view3d::{Camera, Layers};
+    let mut p = starter();
+    let rep = analyze(&p);
+    let cam = Camera::default();
+    let off = view3d::scene_svg(
+        &p,
+        &rep,
+        cam,
+        Layers {
+            gear: false,
+            data: false,
+            power: false,
+        },
+    );
+    assert!(!off.contains("<polyline"));
+    let on = view3d::scene_svg(
+        &p,
+        &rep,
+        cam,
+        Layers {
+            gear: true,
+            data: true,
+            power: true,
+        },
+    );
+    assert!(on.contains("<polyline"));
+    assert!(
+        on.matches("<polygon").count() > off.matches("<polygon").count(),
+        "gear adds boxes"
+    );
+    // A curve changes the picture; disabled panels are not drawn.
+    p.walls[0].set_col_angle(3, 20_000);
+    let curved = view3d::scene_svg(
+        &p,
+        &analyze(&p),
+        cam,
+        Layers {
+            gear: false,
+            data: false,
+            power: false,
+        },
+    );
+    assert_ne!(curved, off);
+    p.walls[0].disabled.insert(Cell::new(0, 0));
+    let hole = view3d::scene_svg(
+        &p,
+        &analyze(&p),
+        cam,
+        Layers {
+            gear: false,
+            data: false,
+            power: false,
+        },
+    );
+    assert_eq!(hole.matches("<polygon").count(), 16 * 8 - 1);
+}

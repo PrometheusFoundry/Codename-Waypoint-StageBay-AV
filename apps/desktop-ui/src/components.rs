@@ -294,3 +294,14 @@ pub use crate::project_ui::*;
 pub use crate::pull_ui::*;
 pub use crate::shell::*;
 pub use crate::takeoff::*;
+
+/// The long explanation of a panel, behind a question mark in its corner.
+#[component]
+pub fn Help(text: &'static str) -> impl IntoView {
+    view! {
+        <details class="help" data-testid="help">
+            <summary aria-label=tr("Aide") title=tr("Aide")>"?"</summary>
+            <p>{text}</p>
+        </details>
+    }
+}

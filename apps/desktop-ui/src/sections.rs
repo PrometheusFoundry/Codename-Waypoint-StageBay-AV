@@ -5,7 +5,6 @@
 use crate::components::*;
 use crate::format::{UnitMode, UnitView, format_length};
 use crate::i18n::{fr, tr};
-use crate::icons;
 use crate::takeoff::{BulkBar, GroupBy, RowEdit, TakeoffGrouping, TakeoffTable};
 use crate::workspace_state::TakeoffFilter;
 use cablepath_app_dto::TakeoffSummaryDto;
@@ -119,8 +118,6 @@ pub fn TakeoffSection(
     };
     view! {
         <div class="page" data-testid="section-takeoff">
-            <div class="page-head"><h2>{tr("Takeoff")}</h2><span class="muted">{format!("{n} {}", tr("c\u{e2}ble(s)"))}</span></div>
-            {project.map(|ctl| view! { <ReconciliationPanel findings=ctl.reconciliation ids=ids on_select=on_select /> })}
             <div class="tk-tools">
                 <label class="search">
                     {crate::icons::search()}
@@ -135,9 +132,10 @@ pub fn TakeoffSection(
                     {filter_button(TakeoffFilter::Unresolved, fr!("Non r\u{e9}solus"))}
                 </div>
                 {group_select}
-                <span class="muted small">{tr("Cliquez un c\u{e2}ble pour l'ouvrir sur le plan.")}</span>
+                <span class="spacer"></span>
+                <span class="muted" title=tr("Cliquez un c\u{e2}ble pour l'ouvrir sur le plan.")>{format!("{n} {}", tr("c\u{e2}ble(s)"))}</span>
             </div>
-            {bulk}
+            {project.map(|ctl| view! { <ReconciliationPanel findings=ctl.reconciliation ids=ids on_select=on_select /> })}
             <div class="table-page" data-testid="takeoff-full">
                 {match (selection, grouping, edit) {
                     (Some(sel), Some(gr), Some(ed)) => view! { <TakeoffTable entries=entries units=units on_select=on_select selected=selected
@@ -149,6 +147,7 @@ pub fn TakeoffSection(
                         filter=Signal::from(filter) query=Signal::from(search) /> }.into_any(),
                 }}
             </div>
+            {bulk}
         </div>
     }
 }
@@ -225,12 +224,13 @@ pub fn ReconciliationPanel(
     };
     let count = move || findings.with(Vec::len);
     view! {
-        <section class="card recon" data-testid="recon" aria-label=tr("Rapprochement feuille de tirage")>
-            <h3>{icons::alert_triangle()}{tr("Rapprochement feuille de tirage")}
-                <span class="chip mini" data-testid="recon-count">{count}</span></h3>
-            <p class="muted small">{tr("Compare la feuille appliqu\u{e9}e aux parcours. Rien n'est modifi\u{e9} automatiquement.")}</p>
-            {body}
-        </section>
+        <details class="recon" data-testid="recon" class:clean=move || count() == 0>
+            <summary title=tr("Compare la feuille appliqu\u{e9}e aux parcours. Rien n'est modifi\u{e9} automatiquement.")>
+                {tr("Rapprochement feuille de tirage")}
+                <span class=move || if count() == 0 { "chip ok" } else { "chip warn" } data-testid="recon-count">{count}</span>
+            </summary>
+            <div class="recon-body">{body}</div>
+        </details>
     }
 }
 
@@ -253,7 +253,7 @@ pub fn ReportsSection(
                 <tr>
                     <td class="mono">{e.route_id.clone()}</td>
                     <td>{e.label.clone()}</td>
-                    <td class="mono num">{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => unresolved().to_string() }}</td>
+                    <td class="mono num" class:unresolved=!ok>{move || match (ok, required) { (true, Some(v)) => format_length(v, units.get()), _ => unresolved().to_string() }}</td>
                     <td>{if ok { view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any() } else { unresolved_badge().into_any() }}</td>
                 </tr>
             }
@@ -321,22 +321,71 @@ pub fn SettingsSection(
         }
         names
     });
+    // One group at a time, chosen on the left; a group with nothing in it is
+    // not offered. The choice outlives the page, which is rebuilt on each save.
+    let tab = keys.map_or_else(|| RwSignal::new(0), |ws| ws.settings_tab);
+    let here = [
+        true,
+        project.is_some(),
+        stock.is_some() || project.is_some(),
+        project.is_some(),
+        keys.is_some(),
+    ];
+    let shown = move || {
+        let t = tab.get();
+        if here.get(t).copied().unwrap_or(false) {
+            t
+        } else {
+            0
+        }
+    };
+    let hide = move |i: usize| move || shown() != i;
+    let nav = [
+        tr("Affichage"),
+        tr("Mesures et mou"),
+        tr("Fichiers"),
+        tr("Sauvegardes"),
+        tr("Raccourcis clavier"),
+    ]
+    .into_iter()
+    .enumerate()
+    .filter(|(i, _)| here[*i])
+    .map(|(i, name)| {
+        view! {
+            <button type="button" class="nav-row" data-testid=format!("set-tab-{i}")
+                aria-current=move || (shown() == i).then_some("true")
+                on:click=move |_| tab.set(i)>{name}</button>
+        }
+    })
+    .collect_view();
     view! {
         <div class="page sheet" data-testid="section-settings">
-            <div class="page-head"><h2>{tr("R\u{e9}glages")}</h2></div>
+            <nav class="set-nav" aria-label=tr("R\u{e9}glages")>{nav}</nav>
+            <div class="set-page">
+            <div class="set-group" class:hidden=hide(0)>
             <section class="card" aria-label=tr("Unit\u{e9}s")>
-                <h3>{icons::sliders()}{tr("Unit\u{e9}s d'affichage")}</h3>
+                <h3>{tr("Unit\u{e9}s d'affichage")}</h3>
                 <p class="muted small">{tr("Affichage seulement : chaque mode montre le m\u{ea}me entier exact du moteur (\u{b5}m). Le pieds-pouces est arrondi au 1/16 de pouce sup\u{e9}rieur.")}</p>
                 <UnitControl units=units />
             </section>
             <crate::language_ui::LanguageCard />
             <crate::typography::TypographyCard />
-            {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) saved=project.is_some() /> })}
+            </div>
+            <div class="set-group" class:hidden=hide(1)>
             {project.map(|ctl| view! { <crate::project_ui::MeasurementCard ctl=ctl /> })}
-            {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
             {project.map(|ctl| view! { <SlackCard ctl=ctl families=families units=Signal::from(units) /> })}
+            </div>
+            <div class="set-group" class:hidden=hide(2)>
+            {stock.map(|ctl| view! { <InventoryCard ctl=ctl units=Signal::from(units) saved=project.is_some() /> })}
+            {project.map(|ctl| view! { <PullSheetCard ctl=ctl /> })}
+            </div>
+            <div class="set-group" class:hidden=hide(3)>
             {project.map(|ctl| view! { <crate::backups_ui::BackupsSection open=ctl.open /> })}
+            </div>
+            <div class="set-group" class:hidden=hide(4)>
             {keys.map(|ws| view! { <crate::shortcuts_ui::ShortcutsCard ws=ws /> })}
+            </div>
+            </div>
         </div>
     }
 }

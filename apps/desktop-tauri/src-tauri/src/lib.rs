@@ -134,7 +134,10 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
         "project" => dialog.blocking_pick_folder(),
+        // The filter makes Windows add `.cablepath` to a typed name; the core
+        // completes it anyway (`complete_new_project_path`).
         "new-project" => dialog
+            .add_filter("Projet StageBay", &["cablepath"])
             .set_file_name("Projet.cablepath")
             .blocking_save_file(),
         other => {

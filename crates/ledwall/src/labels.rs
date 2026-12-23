@@ -46,6 +46,48 @@ pub enum LabelColor {
 }
 
 impl LabelColor {
+    /// The kinds an editor offers, in menu order. `Fixed` carries its own hex; `FiberCore` its core.
+    pub const KIND_NAMES: [&'static str; 9] = [
+        "none", "fixed", "screen", "screen2", "port", "source", "phase", "fiber", "contrast",
+    ];
+
+    /// Index into [`Self::KIND_NAMES`].
+    pub fn kind_index(&self) -> usize {
+        match self {
+            LabelColor::None => 0,
+            LabelColor::Fixed(_) => 1,
+            LabelColor::Screen => 2,
+            LabelColor::Screen2 => 3,
+            LabelColor::Port => 4,
+            LabelColor::Source => 5,
+            LabelColor::Phase => 6,
+            LabelColor::FiberCore(_) => 7,
+            LabelColor::Contrast => 8,
+        }
+    }
+
+    /// Builds the kind at `idx`. `Fixed` keeps `hex` (six hex digits, else black); `FiberCore` is core 0.
+    pub fn from_kind(idx: usize, hex: &str) -> LabelColor {
+        match idx {
+            1 => {
+                let h = hex.trim().trim_start_matches('#');
+                if h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit()) {
+                    LabelColor::Fixed(h.to_uppercase())
+                } else {
+                    LabelColor::black()
+                }
+            }
+            2 => LabelColor::Screen,
+            3 => LabelColor::Screen2,
+            4 => LabelColor::Port,
+            5 => LabelColor::Source,
+            6 => LabelColor::Phase,
+            7 => LabelColor::FiberCore(0),
+            8 => LabelColor::Contrast,
+            _ => LabelColor::None,
+        }
+    }
+
     pub fn black() -> LabelColor {
         LabelColor::Fixed("000000".into())
     }
@@ -168,6 +210,34 @@ impl LabelTemplate {
     }
     pub fn is_built_in(&self) -> bool {
         self.id.starts_with("builtin-")
+    }
+
+    /// An editable copy: a new id and name, elements and settings kept (the sheet link is kept too).
+    pub fn duplicate(&self, id: &str, name: &str) -> LabelTemplate {
+        LabelTemplate {
+            id: id.into(),
+            name: name.into(),
+            ..self.clone()
+        }
+    }
+
+    /// An id not used by `existing` custom templates ("custom-1", "custom-2", ...).
+    pub fn next_custom_id(existing: &[LabelTemplate]) -> String {
+        (1u32..)
+            .map(|n| format!("custom-{n}"))
+            .find(|id| !existing.iter().any(|t| &t.id == id))
+            .unwrap_or_default()
+    }
+
+    /// Moves element `i` one step toward the front (`up`) or the back; returns its new index.
+    pub fn move_element(&mut self, i: usize, up: bool) -> usize {
+        let j = if up { i + 1 } else { i.wrapping_sub(1) };
+        if i < self.elements.len() && j < self.elements.len() {
+            self.elements.swap(i, j);
+            j
+        } else {
+            i
+        }
     }
 }
 
