@@ -1604,3 +1604,35 @@ pub struct AudioLinkDto {
     pub heard: u64,
     pub strips: Vec<AudioStripDto>,
 }
+
+/// One device the AV OFFICE import would add to Gear.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvofficeItemDto {
+    pub id: String,
+    pub name: String,
+    pub ports: usize,
+}
+
+/// One cable the AV OFFICE import would add as a patch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvofficePatchDto {
+    /// `device:port` of the source end.
+    pub from: String,
+    /// `device:port` of the target end.
+    pub to: String,
+}
+
+/// What importing an `.avoffice` file would change. Nothing is written until it is applied.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvofficePreviewDto {
+    pub project_name: String,
+    pub new_items: Vec<AvofficeItemDto>,
+    /// Device ids already in the project, left untouched.
+    pub already_present: Vec<String>,
+    pub patches: Vec<AvofficePatchDto>,
+    /// Cables that could not be staged: (cable id, reason).
+    pub rejected: Vec<(String, String)>,
+    pub ports_without_signal: usize,
+    /// What the reader could not interpret (shown as is).
+    pub warnings: Vec<String>,
+}
