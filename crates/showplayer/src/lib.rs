@@ -1,9 +1,10 @@
-//! StageBay media playback engine (ADR-0009).
+//! StageBay Media Server inside the desktop application (ADR-0012).
 //!
-//! The web operator interface and playback engine run in a dedicated page.
-//! This crate provides the local Rust host for filesystem access, dialogs,
-//! output windows, OSC, lighting, menus and media services. Requests use a
-//! local protocol so the desktop shell and tests can communicate with the host.
+//! `web/` is the media operator screen and playback engine.
+//! It needs a Chromium page and, underneath, what its Electron main process
+//! did: files, dialogs, output windows, OSC, lighting, menus. [`Host`] is that
+//! process in Rust. It answers plain requests, so the Tauri shell can put it
+//! behind a private address and the tests can put it behind a local socket.
 
 mod events;
 mod health;
@@ -29,7 +30,7 @@ pub(crate) mod testing {
     /// A fresh, empty folder for one test.
     pub fn temp(name: &str) -> std::path::PathBuf {
         let d =
-            std::env::temp_dir().join(format!("stagebay-media-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("stagebay-showplayer-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

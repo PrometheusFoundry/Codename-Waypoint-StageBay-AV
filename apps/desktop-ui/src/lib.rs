@@ -19,7 +19,7 @@ pub mod diagram_ui;
 pub mod drawing_tabs;
 pub mod equipment_ui;
 pub mod findings;
-pub mod flashback_ui;
+pub mod media_server_ui;
 pub mod format;
 pub mod gear_catalog;
 pub mod gear_ui;

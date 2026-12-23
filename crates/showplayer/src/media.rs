@@ -1,5 +1,5 @@
 //! FFmpeg: what a file holds, conversion, still pictures and waveforms,
-//! ported from Flashback `lib/media.js`. FFmpeg is a separate program; without
+//! implemented for the StageBay media engine. FFmpeg is a separate program; without
 //! it these calls say so and the page falls back to the browser's decoder.
 
 use serde_json::{Value, json};

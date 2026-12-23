@@ -1,6 +1,6 @@
 //! `.showplayer` files: open, save, collect and package, relink. Ported from
-//! Flashback `main.js`; the file format is unchanged, so a show moves freely
-//! between StageBay and Flashback Player.
+//! the original show-file implementation; the file format is unchanged, so a show moves freely
+//! between supported StageBay installations.
 
 use crate::store::write_atomic;
 use serde_json::{Map, Value, json};

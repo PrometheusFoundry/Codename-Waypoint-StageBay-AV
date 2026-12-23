@@ -1,4 +1,4 @@
-// Stands in for Flashback's preload.js: the same `window.sp` API, answered by StageBay's Rust host instead of
+// Stands in for StageBay Media Server's preload.js: the same `window.sp` API, answered by StageBay's Rust host instead of
 // Electron. Loaded before every other script of index.html and playback.html. The channel names are the ones
 // main.js used, so the Rust side reads like the original.
 (function () {
@@ -137,8 +137,8 @@
     on,
   };
 
-  // A page never learns where a dropped file is on disk, and Flashback asks for the path at once. So the drop is held
-  // back, StageBay's window looks the paths up (player/win.rs), and then the same drop is given to Flashback.
+  // A page never learns where a dropped file is on disk, and StageBay Media Server asks for the path at once. So the drop is held
+  // back, StageBay's window looks the paths up (player/win.rs), and then the same drop is given to StageBay Media Server.
   const dropped = new Map(), fileKey = (f) => [f.name, f.size, f.lastModified].join('|');
   function holdDrops(w) {
     w.addEventListener('drop', async (e) => {
@@ -150,7 +150,7 @@
       parent.stagebayDrop(id, files);
       const paths = await call('drop:paths', id).catch(() => []);
       dropped.clear();
-      // Folders have no File entry of their own kind: Flashback skips what is not media.
+      // Folders have no File entry of their own kind: StageBay Media Server skips what is not media.
       files.forEach((f, i) => { if (paths[i]) dropped.set(fileKey(f), paths[i]); });
       target.dispatchEvent(new w.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: again, clientX, clientY, ctrlKey, shiftKey, altKey }));
     }, true);
@@ -162,14 +162,14 @@
     if (window.app && app.toast) app.toast('StageBay could not find where that file is on disk: use Media… (Ctrl+I).', 'error');
   }
 
-  // The link between the two pages comes from StageBay's window (flashback-slot.js). Flashback only accepts a port from
+  // The link between the two pages comes from StageBay's window (media-server-slot.js). StageBay Media Server only accepts a port from
   // its own window, so it is handed on as such.
   window.addEventListener('message', (e) => {
     if (e.source !== window.top || !e.data || !e.data.stagebayPort || !e.ports[0]) return;
     window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: e.data.stagebayPort }, ports: [e.ports[0]], source: window }));
   });
   window.addEventListener('load', () => { if (role === 'ui' && window.app) { keepFile(); addButtons(); } window.top.postMessage({ stagebayLoaded: role }, '*'); });
-  // Flashback's toolbar has no button for these two, and there is no other way to add them.
+  // StageBay Media Server's toolbar has no button for these two, and there is no other way to add them.
   function addButtons() {
     const after = document.querySelector('#toolbar [title="Add Network cue"]');
     for (const t of ['script', 'light']) {
@@ -249,7 +249,7 @@
   };
 
   // Local files come from the host, not from file:// addresses.
-  // Flashback forgot two tabs in its list of all tabs, so a Light or Script cue could not be edited at all.
+  // StageBay Media Server forgot two tabs in its list of all tabs, so a Light or Script cue could not be edited at all.
   window.stagebayPatchModel = () => {
     Model.fileUrl = mediaUrl;
     for (const t of ['light', 'script']) if (!Model.ALL_TABS.includes(t)) Model.ALL_TABS.push(t);
@@ -303,7 +303,7 @@
     const it = keys.get(`ctrl+${e.shiftKey ? 'shift+' : ''}${k}`.toLowerCase());
     if (it) { e.preventDefault(); if (it.enabled) menuClick(it.id); }
   });
-  // Flashback's own right-click menus stay; the browser's (Back, Reload, Print) never shows.
+  // StageBay Media Server's own right-click menus stay; the browser's (Back, Reload, Print) never shows.
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('error', (e) => tell('log:write', 'ERROR', `${role}: ${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno})`));
   window.addEventListener('unhandledrejection', (e) => tell('log:write', 'ERROR', `${role}: ${(e.reason && e.reason.message) || e.reason}`));
