@@ -2737,6 +2737,33 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Ils apparaissent avec les premiers patchs.",
         "They appear with the first patches.",
     ),
+    ("d\u{e9}j\u{e0} au patch", "already in the patch"),
+    ("d\u{e9}plac\u{e9}", "moved"),
+    ("refus\u{e9}", "refused"),
+    ("Sc\u{e8}ne MVR en attente", "MVR scene waiting"),
+    (
+        " \u{b7} rien n\u{2019}est \u{e9}crit dans le patch avant \u{ab} Appliquer \u{bb}.",
+        " \u{b7} nothing is written to the patch before \u{201c}Apply\u{201d}.",
+    ),
+    ("Verdict", "Outcome"),
+    (
+        " objet(s) qui ne sont pas des projecteurs (non import\u{e9}s)",
+        " object(s) that are not fixtures (not imported)",
+    ),
+    (
+        "Importer une sc\u{e8}ne MVR\u{2026}",
+        "Import an MVR scene\u{2026}",
+    ),
+    ("pas d\u{2019}adresse DMX valide", "no valid DMX address"),
+    (
+        "canaux inconnus (GDTF absent de l\u{2019}archive)",
+        "channels unknown (GDTF not in the archive)",
+    ),
+    (
+        "d\u{e9}passe l\u{2019}univers (512 canaux)",
+        "does not fit the universe (512 channels)",
+    ),
+    ("chevauche un autre projecteur", "overlaps another fixture"),
     ("Liste matériel", "Gear list"),
     (
         "Ouvrez un projet pour préparer sa liste de matériel.",
@@ -2869,4 +2896,37 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Enter your name to publish.",
     ),
     ("Publier dans le fichier show", "Publish into the show file"),
+    ("Plan de feu", "Lighting plot"),
+    ("Position X (mm)", "Position X (mm)"),
+    ("Position Y (mm)", "Position Y (mm)"),
+    (
+        "Position illisible : X et Y en millim\u{e8}tres entiers, ou les deux vides.",
+        "Position unreadable: X and Y in whole millimetres, or both empty.",
+    ),
+    (
+        "position hors limites (1 km au plus)",
+        "position out of range (1 km at most)",
+    ),
+    ("projecteur inconnu", "unknown fixture"),
+    ("choisissez un groupe", "choose a group"),
+    (
+        "Choisissez d\u{2019}abord un projecteur dans la liste.",
+        "Choose a fixture in the list first.",
+    ),
+    (
+        "D\u{e9}calage illisible (millim\u{e8}tres entiers).",
+        "Shift unreadable (whole millimetres).",
+    ),
+    ("D\u{e9}calage X (mm)", "Shift X (mm)"),
+    ("D\u{e9}calage Y (mm)", "Shift Y (mm)"),
+    ("D\u{e9}caler le groupe", "Shift the group"),
+    ("Retirer du plan", "Remove from plan"),
+    (
+        "1 case = 1 m. X vers la droite, Y vers le haut. Choisissez un projecteur, puis cliquez une case.",
+        "1 cell = 1 m. X to the right, Y up. Choose a fixture, then click a cell.",
+    ),
+    (
+        " projecteur(s) pas encore plac\u{e9}(s) :",
+        " fixture(s) not placed yet:",
+    ),
 ];

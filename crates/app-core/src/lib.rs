@@ -17,6 +17,7 @@ pub mod grouping;
 pub mod inventory;
 pub mod library;
 pub mod library_csv;
+pub mod mvr_import;
 pub mod plan;
 pub mod prefs;
 pub mod reconcile;

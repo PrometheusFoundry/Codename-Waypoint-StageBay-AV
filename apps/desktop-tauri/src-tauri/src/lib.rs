@@ -130,6 +130,9 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "gdtf" => dialog
             .add_filter("GDTF", &["gdtf", "GDTF"])
             .blocking_pick_file(),
+        "mvr" => dialog
+            .add_filter("MVR", &["mvr", "MVR"])
+            .blocking_pick_file(),
         "avoffice" => dialog
             .add_filter("AV OFFICE", &["avoffice", "AVOFFICE"])
             .blocking_pick_file(),
@@ -865,6 +868,16 @@ fn ws_equipment_stage(
 ) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, AppError> {
     let at = utc_now()?;
     with_ws(&ws, |w| w.stage_gdtf(Path::new(path.trim()), &at))
+}
+
+/// Read an `.mvr` scene into patch rows. The original is copied into the project; the patch is
+/// not touched (the screen plans and applies the accepted rows).
+#[tauri::command]
+fn ws_mvr_read(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::mvr::MvrPreviewDto, AppError> {
+    with_ws(&ws, |w| w.read_mvr_scene(Path::new(path.trim())))
 }
 
 /// The staged import still waiting for a decision, if any.
@@ -1855,6 +1868,7 @@ pub fn run() {
             ws_import_ledwall,
             ws_equipment_library,
             ws_equipment_stage,
+            ws_mvr_read,
             ws_equipment_pending,
             ws_equipment_decide,
             ws_equipment_apply,

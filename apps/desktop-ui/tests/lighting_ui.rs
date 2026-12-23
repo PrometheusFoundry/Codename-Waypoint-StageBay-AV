@@ -79,3 +79,59 @@ fn library_slot_names_name_the_channels_and_set_the_width() {
     assert_eq!(f.attrs, slots);
     assert_eq!(f.address, 1);
 }
+
+fn placed_fx(id: &str, name: &str, group: &str, at: Option<(i64, i64)>) -> FixtureDto {
+    FixtureDto {
+        group: group.into(),
+        plot_x_mm: at.map(|p| p.0),
+        plot_y_mm: at.map(|p| p.1),
+        ..fx(id, name, 1, 1, 1)
+    }
+}
+
+#[test]
+fn the_group_shows_in_the_list_and_the_inspector_and_a_filter_appears() {
+    let html = page(vec![
+        placed_fx("a", "Wash", "Front", None),
+        placed_fx("b", "Bar", "", None),
+    ]);
+    assert!(html.contains("lt-group-filter"), "{html}");
+    assert!(
+        html.contains("lt-group-in") && html.contains("lt-x-in") && html.contains("lt-y-in"),
+        "{html}"
+    );
+    assert!(html.contains("Front"), "{html}");
+    // No group anywhere: no filter.
+    assert!(!page(vec![placed_fx("a", "Wash", "", None)]).contains("lt-group-filter"));
+}
+
+#[test]
+fn the_plot_draws_placed_fixtures_and_lists_the_others() {
+    use cablepath_desktop_ui::lighting_plot::PlotView;
+    let ctl = ProjectCtl::inert(true, true);
+    let list = RwSignal::new(CueListDto {
+        fixtures: vec![
+            placed_fx("a", "Wash", "Front", Some((1500, 2500))),
+            placed_fx("b", "Bar", "Front", Some((-3000, 0))),
+            placed_fx("c", "Floating", "", None),
+        ],
+        ..CueListDto::default()
+    });
+    let html = view! { <PlotView list=list pick=RwSignal::new(0) on_save=Callback::new(|_| {}) busy=ctl.busy /> }.to_html();
+    assert_eq!(html.matches("data-testid=\"lt-dot\"").count(), 2, "{html}");
+    assert_eq!(
+        html.matches("data-testid=\"lt-unplaced\"").count(),
+        1,
+        "{html}"
+    );
+    assert!(
+        html.contains("lt-shift-group") && html.contains("lt-pcell"),
+        "{html}"
+    );
+    // 20 x 12 cells at least.
+    assert!(
+        html.matches("lt-pcell").count() >= 240,
+        "{}",
+        html.matches("lt-pcell").count()
+    );
+}

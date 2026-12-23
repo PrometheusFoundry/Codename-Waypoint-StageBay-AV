@@ -6,7 +6,9 @@
 
 pub mod equipment;
 pub mod i18n_msg;
+pub mod mvr;
 pub mod picks;
+pub mod plot;
 pub mod showfile;
 pub mod stock;
 pub mod units;
@@ -958,6 +960,14 @@ pub struct FixtureDto {
     pub host: String,
     pub address: i64,
     pub attrs: Vec<String>,
+    /// Free group name; empty = none.
+    #[serde(default)]
+    pub group: String,
+    /// Place on the lighting plot, whole millimetres. Both or neither.
+    #[serde(default)]
+    pub plot_x_mm: Option<i64>,
+    #[serde(default)]
+    pub plot_y_mm: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
