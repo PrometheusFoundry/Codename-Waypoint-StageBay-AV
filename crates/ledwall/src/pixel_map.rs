@@ -92,6 +92,7 @@ pub fn canvas_svg(
     let mut out = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"360\" class=\"led-canvas\" role=\"img\">\n<rect width=\"{w}\" height=\"{h}\" fill=\"#111\" stroke=\"#888\" stroke-width=\"6\"/>\n"
     );
+    let size = i64::from((h / 24).max(24));
     for sl in &r.slots {
         let hue = (sl.wall as u32 * 47) % 360;
         let _ = writeln!(
@@ -111,8 +112,8 @@ pub fn canvas_svg(
             out,
             "<text x=\"{}\" y=\"{}\" fill=\"#fff\" font-family=\"sans-serif\" font-size=\"{}\">{label}</text>",
             sl.x + 12,
-            sl.y + 48,
-            (h / 24).max(24)
+            sl.y + size + 8,
+            size
         );
     }
     out.push_str("</svg>\n");

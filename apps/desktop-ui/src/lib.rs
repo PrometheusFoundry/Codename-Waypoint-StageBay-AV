@@ -26,6 +26,7 @@ pub mod icons;
 pub mod inspector;
 pub mod inventory;
 pub mod ip_ui;
+pub mod keep_focus;
 pub mod keymap;
 pub mod label_ui;
 pub mod language_ui;
