@@ -18,6 +18,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Les zones d\u{2019}un mur partag\u{e9} sont tir\u{e9}es en pointill\u{e9}s.",
         "The zones of a split wall are outlined with dashes.",
     ),
+    ("Attribuer le type de c\u{e2}ble", "Assign the cable type"),
+    ("Attribuer le d\u{e9}partement", "Assign the department"),
     (
         "Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.",
         "No traced cable to take back.",
