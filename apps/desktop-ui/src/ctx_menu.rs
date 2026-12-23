@@ -188,7 +188,7 @@ fn press(e: HtmlElement) -> Option<Item> {
         .or_else(|| {
             e.get_attribute("aria-pressed")
                 .map(|v| v == "true")
-                .filter(|_| e.class_list().contains("strip-mute"))
+                .filter(|_| e.class_list().contains("mx-mute"))
         });
     let mut it = item(label, move || e.click()).off_if(off);
     it.checked = checked;
@@ -429,7 +429,7 @@ fn strip_items(strip: &Element) -> Vec<Item> {
     let Ok(strip) = strip.clone().dyn_into::<HtmlElement>() else {
         return Vec::new();
     };
-    let mut out: Vec<Item> = all(&strip, ".strip-mute")
+    let mut out: Vec<Item> = all(&strip, ".mx-mute")
         .into_iter()
         .filter_map(press)
         .collect();
@@ -528,6 +528,13 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
         .into_iter()
         .flatten()
         .collect(),
+        Section::Live => {
+            let mut v: Vec<Item> = type_in(tr("Nouvelle cue"), "live-name")
+                .into_iter()
+                .collect();
+            v.extend(press_tids(&["live-rewind"]));
+            v
+        }
         Section::SystemDesign => [
             type_in(tr("Nouvel appareil"), "sf-dev-id"),
             type_in(tr("Nouvelle liaison"), "sf-link-cable"),
@@ -573,7 +580,7 @@ fn build(d: Deps, el: &Element) -> (Option<String>, Vec<Item>, Option<Element>) 
         let (t, list) = point_items(d, el, &id);
         title = Some(t);
         items = list;
-    } else if let Some(s) = near(".strip") {
+    } else if let Some(s) = near(".mx-strip") {
         title = row_title(&s);
         items = strip_items(&s);
         mark = Some(s);

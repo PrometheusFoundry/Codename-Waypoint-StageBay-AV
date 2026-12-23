@@ -1067,6 +1067,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        35,
+        "run of show: the planned start time of day",
+        "
+    CREATE TABLE show_plan (
+        id       INTEGER PRIMARY KEY CHECK (id = 1),
+        start_ms INTEGER NOT NULL CHECK (start_ms BETWEEN 0 AND 86399999)
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

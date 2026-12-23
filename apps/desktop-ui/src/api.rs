@@ -179,11 +179,6 @@ pub fn ws_import_ledwall_args(path: &str, replace: bool) -> serde_json::Value {
     serde_json::json!({ "path": path, "replace": replace })
 }
 
-/// Arguments of `ws_set_show`.
-pub fn ws_show_args(show: &cablepath_app_dto::ShowDto) -> serde_json::Value {
-    serde_json::json!({ "show": show })
-}
-
 /// Arguments of `ws_set_measurement`.
 pub fn ws_measurement_args(m: &cablepath_app_dto::MeasurementSettingsDto) -> serde_json::Value {
     serde_json::json!({ "settings": m })

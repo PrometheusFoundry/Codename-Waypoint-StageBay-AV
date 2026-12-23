@@ -17,6 +17,7 @@ cablepath-app-core = { path = "../../../crates/app-core" }
 serde_json = "1.0.154"
 cablepath-app-dto = { path = "../../../crates/app-dto" }
 cablepath-view = { path = "../../../crates/view", features = ["build"] }
+cablepath-showctl = { path = "../../../crates/showctl" }
 cablepath-showplayer = { path = "../../../crates/showplayer" }
 cablepath-showctl = { path = "../../../crates/showctl" }
 tauri = { version = "=2.12.4", features = [] }
