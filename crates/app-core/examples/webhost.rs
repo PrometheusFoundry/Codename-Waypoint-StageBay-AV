@@ -80,6 +80,30 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
                 .map_err(|e| e.to_string())?;
             serde_json::to_value(r).map_err(|e| e.to_string())
         }
+        // Lighting page: the patch is part of the cue list; the MVR path comes from the
+        // environment (there is no file window in a browser).
+        "ws_set_cue_list" => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            let l: cablepath_app_dto::CueListDto =
+                serde_json::from_value(a.get("cueList").cloned().unwrap_or(Value::Null))
+                    .map_err(|e| e.to_string())?;
+            ser(w.set_cue_list(&l))
+        }
+        "ws_equipment_library" => {
+            let w = ws.as_ref().ok_or("aucun projet ouvert")?;
+            serde_json::to_value(w.equipment_library().map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())
+        }
+        "pick_path" => Ok(std::env::var("HARNESS_PICK_PATH")
+            .map(Value::String)
+            .unwrap_or(Value::Null)),
+        "ws_mvr_read" => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            let p = w
+                .read_mvr_scene(Path::new(s("path").trim()))
+                .map_err(|e| e.to_string())?;
+            serde_json::to_value(p).map_err(|e| e.to_string())
+        }
         other => Err(format!("not in harness: {other}")),
     }
 }
