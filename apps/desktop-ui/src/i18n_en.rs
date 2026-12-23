@@ -3,6 +3,18 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Copier la ligne", "Copy the row"),
+    ("Copier les identifiants", "Copy the IDs"),
+    ("Nouvelle baie", "New rack"),
+    ("Nouveau r\u{e9}seau", "New network"),
+    ("Nouvelle entr\u{e9}e", "New entry"),
+    ("Nouvelle caisse", "New case"),
+    ("Nouveau lot", "New bundle"),
+    ("Nouvel \u{e9}l\u{e9}ment", "New item"),
+    ("Nouveau module", "New module"),
+    ("Nouveau spectacle", "New show"),
+    ("Rechercher dans la biblioth\u{e8}que", "Search the library"),
+    ("Rechercher dans le stock", "Search the stock"),
     (
         " r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier",
         " network(s): range read as /24 from the prefix, please check",
