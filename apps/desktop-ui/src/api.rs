@@ -678,6 +678,13 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export_pull_list", serde_json::json!({})).await?)
     }
 
+    /// CSV of a list page: "racks", "ip" or "gearlist".
+    pub async fn ws_export_list(kind: &str) -> Result<ExportResultDto, String> {
+        parse_export_result(
+            &invoke_json("ws_export_list", serde_json::json!({ "kind": kind })).await?,
+        )
+    }
+
     pub async fn ws_export_documentation() -> Result<ExportResultDto, String> {
         parse_export_result(&invoke_json("ws_export_documentation", serde_json::json!({})).await?)
     }
@@ -1065,7 +1072,7 @@ pub use tauri_ipc::{
     ws_command, ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
     ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
     ws_export, ws_export_annotated_dxf, ws_export_cue_sheet, ws_export_documentation,
-    ws_export_gear_patch, ws_export_labels, ws_export_led, ws_export_library,
+    ws_export_gear_patch, ws_export_labels, ws_export_led, ws_export_library, ws_export_list,
     ws_export_patch_diagrams, ws_export_pull_list, ws_export_selection, ws_list_backups,
     ws_mvr_read, ws_preview_inventory, ws_preview_library, ws_preview_pullsheet,
     ws_publish_documentation, ws_restore_backup, ws_state, ws_stock_apply, ws_stock_catalogue,

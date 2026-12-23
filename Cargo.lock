@@ -576,6 +576,7 @@ dependencies = [
 name = "cablepath-desktop-ui"
 version = "0.1.0"
 dependencies = [
+ "any_spawner",
  "cablepath-app-dto",
  "cablepath-audio",
  "cablepath-cad",

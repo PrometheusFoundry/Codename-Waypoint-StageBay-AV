@@ -49,3 +49,5 @@ js-sys = { version = "=0.3.106", optional = true }
 cablepath-cad = { path = "../../crates/cad" }
 # Native tests render components to HTML strings through SSR.
 leptos = { version = "=0.8.22", features = ["csr", "ssr"] }
+# Already in the tree through leptos: views with effects or keyed lists need an executor in tests.
+any_spawner = { version = "=0.3.0", features = ["futures-executor"] }
