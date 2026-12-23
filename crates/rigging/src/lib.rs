@@ -13,6 +13,8 @@
 
 pub mod camera;
 pub mod load;
+#[cfg(feature = "serde")]
+pub mod project;
 pub mod projector;
 
 /// Bumped whenever a rule or rounding changes.
