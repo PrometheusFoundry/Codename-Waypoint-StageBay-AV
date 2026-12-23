@@ -79,6 +79,42 @@ pub fn add_to<'a>(l: &'a mut CueListDto, kind: &str) -> &'a mut CueDto {
     &mut l.cues[i]
 }
 
+/// A countdown typed as a length ("12:30") or, after an at sign, a time of day ("@20:30").
+pub fn parse_countdown(text: &str) -> Option<cablepath_showctl::cues::CountdownTo> {
+    use cablepath_showctl::cues::CountdownTo;
+    let t = text.trim();
+    match t.strip_prefix('@') {
+        Some(at) => cablepath_timing::parse_time_of_day(at).map(CountdownTo::At),
+        None => cablepath_timing::parse_duration(t)
+            .filter(|ms| *ms > 0)
+            .map(CountdownTo::After),
+    }
+}
+
+/// What the cue acts on, in one line for the list.
+pub fn target_text(c: &CueDto) -> String {
+    use cablepath_app_dto::showcontrol as sc;
+    match c.kind.as_str() {
+        "light" => c.channels.clone(),
+        "server" => match sc::server_items(&c.payload) {
+            Ok(items) => items
+                .iter()
+                .map(|i| format!("{} {}", i.action.to_text(), i.element.label))
+                .collect::<Vec<_>>()
+                .join(", "),
+            Err(_) => String::new(),
+        },
+        "goto" => sc::goto_target(&c.payload).unwrap_or_default(),
+        "countdown" => match sc::countdown_to(&c.payload) {
+            Ok(cablepath_showctl::cues::CountdownTo::At(ms)) => {
+                format!("@{:02}:{:02}", ms / 3_600_000, ms / 60_000 % 60)
+            }
+            _ => String::new(),
+        },
+        _ => c.osc_address.clone(),
+    }
+}
+
 /// Move cue `i` by `delta` places (never off the list). Returns whether it moved.
 pub fn move_cue(l: &mut CueListDto, i: usize, delta: isize) -> bool {
     let j = i as isize + delta;
@@ -179,6 +215,9 @@ fn kind_label(k: &str) -> &'static str {
         "wait" => tr("Attente"),
         "light" => tr("Lumi\u{e8}re"),
         "osc" => tr("OSC"),
+        "server" => tr("Serveur"),
+        "goto" => tr("Aller \u{e0}"),
+        "countdown" => tr("Compte \u{e0} rebours"),
         _ => tr("Inconnu"),
     }
 }
@@ -187,6 +226,7 @@ fn cont_label(c: &str) -> &'static str {
     match c {
         "continue" => tr("Encha\u{ee}ner"),
         "follow" => tr("Suivre"),
+        "link" => tr("Li\u{e9}e"),
         _ => tr("Aucun"),
     }
 }
@@ -261,6 +301,23 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     }
                 }
             }
+            "goto" => {
+                let t = address.get_untracked().trim().to_string();
+                if t.is_empty() {
+                    form_error.set(Some(tr("Indiquez le num\u{e9}ro de la cue cible.").into()));
+                    return;
+                }
+                c.payload = cablepath_app_dto::showcontrol::goto_payload(&t);
+            }
+            "countdown" => match parse_countdown(&length.get_untracked()) {
+                Some(to) => c.payload = cablepath_app_dto::showcontrol::countdown_payload(to),
+                None => {
+                    form_error.set(Some(
+                        tr("Compte \u{e0} rebours : saisissez une dur\u{e9}e (12:30) ou une heure (@20:30).").into(),
+                    ));
+                    return;
+                }
+            },
             _ => c.osc_address = address.get_untracked().trim().to_string(),
         }
         form_error.set(None);
@@ -292,6 +349,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             host: String::new(),
             address: a,
             attrs: parse_attrs(&fx_attrs.get_untracked()),
+            ..FixtureDto::default()
         });
         fx_name.set(String::new());
         save(l);
@@ -321,7 +379,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             {(!probs.is_empty()).then(|| view! { <div class="bad-text small" data-testid="cue-problem">{probs.join(" \u{b7} ")}</div> })}</td>
                         <td>{if section { tr("Section") } else { kind_label(&c.kind) }}</td>
                         <td class="mono">{(length > 0).then(|| cablepath_timing::format_length(length))}</td>
-                        <td class="mono">{if c.kind == "light" { c.channels.clone() } else { c.osc_address.clone() }}</td>
+                        <td class="mono">{target_text(c)}</td>
                         <td>{(!section).then(|| view! {
                             <select class="cell-select" data-testid="cue-cont" aria-label=tr("Suite") disabled=move || ctl.busy.get()
                                 on:change=move |ev| {
@@ -329,7 +387,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                                     if let Some(c) = l.cues.get_mut(i) { c.cont = event_target_value(&ev); }
                                     save(l);
                                 }>
-                                {["none", "continue", "follow"].map(|v| view! { <option value=v selected=cont == v>{cont_label(v)}</option> })}
+                                {["none", "continue", "follow", "link"].map(|v| view! { <option value=v selected=cont == v>{cont_label(v)}</option> })}
                             </select> })}</td>
                         <td class="ro-state">{move || state_label(row.get().state)}</td>
                         <td>{(!section).then(|| view! { <input type="checkbox" data-testid="cue-armed" aria-label=tr("Arm\u{e9}e") prop:checked=armed disabled=move || ctl.busy.get()
@@ -402,10 +460,29 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .collect_view()
             .into_any()
     };
+    // The printable cue sheet (PDF), written to the project's exports.
+    let sheet: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
+    let print_sheet = move |_| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            sheet.set(Some(crate::api::ws_export_cue_sheet().await));
+        });
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        sheet.set(Some(Err(tr(
+            "Disponible dans l'application de bureau seulement.",
+        )
+        .into())));
+    };
     let is = move |k: &'static str| kind.with(|v| v == k);
     view! {
         <div class="page flush cues" data-testid="section-cues">
-            <div class="page-head"><h2>{tr("Cues")}</h2></div>
+            <div class="page-head"><h2>{tr("Cues")}</h2>
+                <button type="button" class="btn" data-testid="cue-sheet" disabled=move || list.with(|l| l.cues.is_empty()) on:click=print_sheet>{tr("Feuille de cues (PDF)")}</button></div>
+            {move || sheet.get().map(|r| match r {
+                Ok(o) => view! { <p class="muted small" data-testid="cue-sheet-done">{format!("{} {}", tr("Feuille \u{e9}crite :"), o.path)}</p> }.into_any(),
+                Err(e) => view! { <p role="alert" class="blockers" data-testid="cue-sheet-error">{e}</p> }.into_any(),
+            })}
             <crate::live_ui::Desk ctl=ctl />
             <div class="split">
                 <section class="split-main" aria-label=tr("Cues")>
@@ -424,12 +501,17 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                                 <option value="wait">{tr("Attente")}</option>
                                 <option value="light">{tr("Lumi\u{e8}re")}</option>
                                 <option value="osc">{tr("OSC")}</option>
+                                <option value="goto">{tr("Aller \u{e0}")}</option>
+                                <option value="countdown">{tr("Compte \u{e0} rebours")}</option>
                                 <option value=SECTION>{tr("Section")}</option>
                             </select></td>
-                            <td><input class="field mono" type="text" data-testid="cue-len" aria-label=tr("Dur\u{e9}e ou fondu") title=tr("Dur\u{e9}e ou fondu (30 ou 12:30)") placeholder="12:30" disabled=move || is("osc") || is(SECTION)
+                            <td><input class="field mono" type="text" data-testid="cue-len" aria-label=tr("Dur\u{e9}e ou fondu") title=tr("Dur\u{e9}e ou fondu (30 ou 12:30)") placeholder="12:30" disabled=move || is("osc") || is("goto") || is(SECTION)
                                 prop:value=move || length.get() on:input=move |ev| length.set(event_target_value(&ev)) /></td>
                             // What the cue acts on: channels for light, an address for OSC.
-                            <td>{move || if is("osc") {
+                            <td>{move || if is("goto") {
+                                view! { <input class="field mono" type="text" data-testid="cue-goto" aria-label=tr("Cue cible") placeholder=tr("N\u{b0} de la cue cible")
+                                    prop:value=move || address.get() on:input=move |ev| address.set(event_target_value(&ev)) /> }.into_any()
+                            } else if is("osc") {
                                 view! { <input class="field mono" type="text" data-testid="cue-address" aria-label=tr("Adresse OSC") placeholder="/cue/12/start"
                                     prop:value=move || address.get() on:input=move |ev| address.set(event_target_value(&ev)) /> }.into_any()
                             } else if is("light") {
@@ -442,6 +524,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     {move || form_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="cue-error">{e}</p> })}
                 </section>
                 <aside class="split-side">
+                    <crate::servers_ui::ServersPanel ctl=ctl />
                     <section>
                         <h3>{tr("Niveaux")}</h3>
                         <div data-testid="light-dashboard">{dashboard}</div>
@@ -480,4 +563,30 @@ pub fn patch(l: &CueListDto) -> Vec<Fixture> {
 /// Cues for the engine.
 pub fn engine_cues(l: &CueListDto) -> Result<Vec<cablepath_showctl::Cue>, String> {
     cablepath_app_dto::showcontrol::engine_cues(l)
+}
+
+#[cfg(test)]
+mod show_control_tests {
+    use super::*;
+    use cablepath_showctl::cues::CountdownTo;
+
+    #[test]
+    fn countdown_text_is_a_length_or_a_time_of_day() {
+        assert_eq!(parse_countdown("12:30"), Some(CountdownTo::After(750_000)));
+        assert_eq!(parse_countdown("@20:30"), Some(CountdownTo::At(73_800_000)));
+        assert_eq!(parse_countdown(""), None);
+        assert_eq!(parse_countdown("0"), None);
+        assert_eq!(parse_countdown("@25:00"), None);
+    }
+
+    #[test]
+    fn goto_and_countdown_show_their_target() {
+        let mut l = CueListDto::default();
+        let c = add_to(&mut l, "goto");
+        c.payload = cablepath_app_dto::showcontrol::goto_payload(" 3 ");
+        assert_eq!(target_text(c), "3");
+        let c = add_to(&mut l, "countdown");
+        c.payload = cablepath_app_dto::showcontrol::countdown_payload(CountdownTo::At(73_800_000));
+        assert_eq!(target_text(c), "@20:30");
+    }
 }

@@ -66,6 +66,11 @@ fn type_dto(rec: &EquipmentRecord) -> Result<EquipmentTypeDto, AppError> {
             .iter()
             .map(|m| (m.name.clone(), m.channel_count))
             .collect(),
+        mode_slots: t
+            .modes
+            .iter()
+            .map(|m| (m.name.clone(), m.slot_names.clone()))
+            .collect(),
         warnings: t.warnings,
     })
 }

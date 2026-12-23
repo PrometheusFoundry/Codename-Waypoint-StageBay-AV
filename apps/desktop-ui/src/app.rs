@@ -246,6 +246,17 @@ pub fn App() -> impl IntoView {
     let led_error: RwSignal<Option<String>> = RwSignal::new(None);
     let gear: RwSignal<Option<String>> = RwSignal::new(None);
     let gear_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let rigging: RwSignal<Option<String>> = RwSignal::new(None);
+    let rigging_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let racks: RwSignal<Option<String>> = RwSignal::new(None);
+    let racks_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let ip_plan: RwSignal<Option<String>> = RwSignal::new(None);
+    let ip_plan_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_list: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_list_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let docs_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
+        RwSignal::new(None);
+    let docs_publish: RwSignal<Option<Result<String, String>>> = RwSignal::new(None);
     let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
@@ -314,6 +325,10 @@ pub fn App() -> impl IntoView {
         signal_flow.set(st.signal_flow.clone());
         led_project.set(st.led_project.clone());
         gear.set(st.gear.clone());
+        rigging.set(st.rigging.clone());
+        racks.set(st.racks.clone());
+        ip_plan.set(st.ip_plan.clone());
+        gear_list.set(st.gear_list.clone());
         led_import_notes.set(st.led_import_notes.clone());
         cue_list.set(st.cue_list.clone());
         runner.load(&st.project_path, &st.cue_list);
@@ -867,6 +882,10 @@ pub fn App() -> impl IntoView {
                     signal_flow.set(Default::default());
                     led_project.set(None);
                     gear.set(None);
+                    rigging.set(None);
+                    racks.set(None);
+                    ip_plan.set(None);
+                    gear_list.set(None);
                     led_export.set(None);
                     led_import_notes.set(Vec::new());
                     cue_list.set(Default::default());
@@ -1360,6 +1379,46 @@ pub fn App() -> impl IntoView {
         led_error,
         gear,
         gear_error,
+        docs_export,
+        on_export_docs: Callback::new(move |()| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                docs_export.set(Some(crate::api::ws_export_documentation().await));
+                busy.set(false);
+            });
+        }),
+        docs_publish,
+        on_publish_docs: Callback::new(move |actor: String| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                docs_publish.set(Some(crate::api::ws_publish_documentation(&actor).await));
+                busy.set(false);
+            });
+        }),
+        rigging,
+        rigging_error,
+        on_set_rigging: Callback::new(move |r: Option<String>| {
+            invoke_ws(
+                "ws_set_rigging",
+                crate::api::ws_rigging_args(r.as_deref()),
+                rigging_error,
+                true,
+            )
+        }),
+        on_avoffice_apply: Callback::new(move |(path, skip): (String, Vec<String>)| {
+            invoke_ws(
+                "ws_avoffice_apply",
+                crate::api::ws_avoffice_apply_args(&path, &skip),
+                gear_error,
+                true,
+            )
+        }),
         gear_export,
         on_export_gear: Callback::new(move |()| {
             if busy.get_untracked() {
@@ -1371,11 +1430,51 @@ pub fn App() -> impl IntoView {
                 busy.set(false);
             });
         }),
+        on_export_diagrams: Callback::new(move |()| {
+            if busy.get_untracked() {
+                return;
+            }
+            busy.set(true);
+            leptos::task::spawn_local(async move {
+                gear_export.set(Some(crate::api::ws_export_patch_diagrams().await));
+                busy.set(false);
+            });
+        }),
         on_set_gear: Callback::new(move |g: Option<String>| {
             invoke_ws(
                 "ws_set_gear",
                 crate::api::ws_gear_args(g.as_deref()),
                 gear_error,
+                true,
+            )
+        }),
+        racks,
+        racks_error,
+        on_set_racks: Callback::new(move |r: Option<String>| {
+            invoke_ws(
+                "ws_set_racks",
+                crate::api::ws_racks_args(r.as_deref()),
+                racks_error,
+                true,
+            )
+        }),
+        ip_plan,
+        ip_plan_error,
+        on_set_ip_plan: Callback::new(move |p: Option<String>| {
+            invoke_ws(
+                "ws_set_ip_plan",
+                crate::api::ws_ip_plan_args(p.as_deref()),
+                ip_plan_error,
+                true,
+            )
+        }),
+        gear_list,
+        gear_list_error,
+        on_set_gear_list: Callback::new(move |l: Option<String>| {
+            invoke_ws(
+                "ws_set_gear_list",
+                crate::api::ws_gear_list_args(l.as_deref()),
+                gear_list_error,
                 true,
             )
         }),
@@ -1695,6 +1794,26 @@ pub fn App() -> impl IntoView {
             .map(|(i, _)| i)
             .unwrap_or_default(),
     };
+    // What the whole screen is built from. The LED, gear and cue documents are left out: their pages follow
+    // them through `project_ctl`, and rebuilding the screen on each of their edits closed the tab,
+    // the selection and the field the user was in.
+    let project_body = Memo::new(move |_| {
+        wst.with(|w| {
+            w.as_ref().map(|w| WorkspaceStateDto {
+                led_project: None,
+                led_import_notes: Vec::new(),
+                gear: None,
+                cue_list: Default::default(),
+                cue_problems: Vec::new(),
+                validation: Vec::new(),
+                ..w.clone()
+            })
+        })
+    });
+    let shown = move || match project_body.get() {
+        Some(w) => (Some(w), None, None),
+        None => (None, plan_state.get(), state.get()),
+    };
     view! {
         // A large DWG takes tens of seconds: say so over the whole window, not
         // only in the toolbar strip (which can be scrolled or hidden).
@@ -1707,7 +1826,7 @@ pub fn App() -> impl IntoView {
                 </div>
             </div>
         </Show>
-        {move || match (wst.get(), plan_state.get(), state.get()) {
+        {move || match shown() {
             (Some(w), _, _) => {
                 let loaded = loaded_from_snapshot(w.cable_list.clone());
                 // A selected cable stays selected; otherwise never land on one

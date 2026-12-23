@@ -1037,8 +1037,10 @@ fn single_page_workspaces_have_no_page_strip_and_concepts_say_so() {
     // Show Control has two pages (Cues, En direct), so it has a page strip.
     let live = section_html(Section::Live, None);
     assert!(live.contains("class=\"subtabs\""));
+    // Video & LED has two pages (LED wall, Rigging and optics), so it has a page strip too.
     let vl = section_html(Section::VideoLed, None);
-    assert!(!vl.contains("class=\"subtabs\""));
+    assert!(vl.contains("class=\"subtabs\""));
+    assert!(vl.contains("data-testid=\"subtab-rigging\""), "{vl}");
     // Video & LED has a real planner: without a project it says so instead of showing a concept.
     let led = section_html(Section::VideoLed, None);
     assert!(led.contains("data-testid=\"section-videoled\""), "{led}");
@@ -2308,4 +2310,17 @@ fn a_big_drawing_is_drawn_with_few_nodes() {
     assert_eq!(html.matches("data-snap=").count(), 0);
     assert_eq!(html.matches("<polyline class=\"plan-path").count(), 0);
     assert!(html.matches("<path class=\"plan-path").count() <= 5);
+}
+
+#[test]
+fn lighting_page_asks_for_a_project_and_sits_in_show_control() {
+    let html = section_html(Section::Lighting, None);
+    assert!(
+        html.contains("data-testid=\"lighting-no-project\""),
+        "{html}"
+    );
+    assert_eq!(
+        cablepath_desktop_ui::workspace_state::Space::of(Section::Lighting),
+        Some(cablepath_desktop_ui::workspace_state::Space::ShowControl)
+    );
 }

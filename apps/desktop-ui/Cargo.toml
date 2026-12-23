@@ -9,7 +9,7 @@ publish = false
 # `demo` (default, browser/trunk build): compiles the synthetic fixtures in and
 # shows a "SYNTHETIC SAMPLE DATA" banner.
 default = ["demo"]
-demo = ["dep:cablepath-cad", "dep:cablepath-domain", "dep:cablepath-inventory", "dep:uuid"]
+demo = ["dep:cablepath-cad", "dep:cablepath-inventory", "dep:uuid"]
 # `tauri`: real `invoke` calls to the Rust backend; fixtures are NOT compiled in
 # (build with `--no-default-features --features tauri`).
 tauri = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
@@ -23,10 +23,14 @@ cablepath-ledwall = { path = "../../crates/ledwall", features = ["serde", "impor
 cablepath-showctl = { path = "../../crates/showctl" }
 cablepath-audio = { path = "../../crates/audio" }
 cablepath-gear = { path = "../../crates/gear" }
+cablepath-rack = { path = "../../crates/rack" }
+cablepath-ipplan = { path = "../../crates/ipplan" }
+cablepath-gearlist = { path = "../../crates/gearlist" }
 cablepath-library = { path = "../../crates/library" }
+cablepath-rigging = { path = "../../crates/rigging", features = ["serde"] }
+cablepath-domain = { path = "../../crates/domain", features = ["serde"] }
 # Demo build only: read and trace the SYNTHETIC venue drawing in the page.
 cablepath-cad = { path = "../../crates/cad", optional = true }
-cablepath-domain = { path = "../../crates/domain", optional = true }
 # Demo build only: reads the embedded SYNTHETIC inventory CSV in the page.
 cablepath-inventory = { path = "../../crates/inventory", optional = true }
 # The DXF reader depends on uuid, which needs a randomness source on wasm.

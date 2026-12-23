@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 pub mod builtin;
 pub mod diagram;
 pub mod gear_link;
+pub mod layout;
+pub mod svg;
 
 /// Cable family: what must match from one end to the other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

@@ -197,3 +197,88 @@ fn model_round_trips_through_json() {
     let s = serde_json::to_string(&sw).unwrap();
     assert_eq!(serde_json::from_str::<DeviceModel>(&s).unwrap(), sw);
 }
+
+#[test]
+fn layout_puts_sources_left_and_is_deterministic() {
+    use crate::layout::*;
+    let wires = vec![
+        wire("V1", "CAM", "SW", Family::Sdi),
+        wire("V2", "SW", "PRJ", Family::Sdi),
+        wire("V3", "SW", "REC", Family::Sdi),
+        wire("E1", "SW", "PRJ", Family::Ethernet),
+    ];
+    let sub = sub_diagram(Diagram::Video, &wires);
+    let names: std::collections::BTreeMap<String, String> =
+        [("SW".to_string(), "Switcher".to_string())].into();
+    let l = layout(&sub, &names);
+    let x = |id: &str| l.nodes.iter().find(|n| n.id == id).unwrap().x;
+    assert!(x("CAM") < x("SW") && x("SW") < x("PRJ") && x("SW") < x("REC"));
+    assert_eq!(
+        l.nodes.iter().find(|n| n.id == "SW").unwrap().label,
+        "Switcher"
+    );
+    assert_eq!(l.nodes.iter().find(|n| n.id == "CAM").unwrap().label, "CAM");
+    assert_eq!(l.edges.len(), 3);
+    // No two devices overlap and all stay inside the canvas.
+    for a in &l.nodes {
+        assert!(a.x >= 0 && a.y >= 0 && a.x + NODE_W <= l.width && a.y + NODE_H <= l.height);
+        for b in l.nodes.iter().filter(|b| b.id != a.id) {
+            let apart = a.x + NODE_W <= b.x
+                || b.x + NODE_W <= a.x
+                || a.y + NODE_H <= b.y
+                || b.y + NODE_H <= a.y;
+            assert!(apart, "{} overlaps {}", a.id, b.id);
+        }
+    }
+    assert_eq!(l, layout(&sub, &names));
+}
+
+#[test]
+fn layout_survives_cycles_and_self_loops() {
+    use crate::layout::*;
+    let wires = vec![
+        wire("A", "X", "Y", Family::Sdi),
+        wire("B", "Y", "X", Family::Sdi),
+        wire("C", "X", "X", Family::Sdi),
+    ];
+    let l = layout(&sub_diagram(Diagram::Video, &wires), &Default::default());
+    assert_eq!(l.nodes.len(), 2);
+    assert_eq!(l.edges.len(), 3);
+    assert!(l.edges.iter().all(|e| e.path.starts_with('M')));
+    let empty = layout(&sub_diagram(Diagram::Video, &[]), &Default::default());
+    assert!(empty.nodes.is_empty() && empty.width > 0);
+}
+
+#[test]
+fn svg_export_escapes_user_text_and_lists_every_device() {
+    use crate::{layout::layout, svg::to_svg};
+    let wires = vec![wire("V<1>", "A&B", "C", Family::Sdi)];
+    let sub = sub_diagram(Diagram::Video, &wires);
+    let names = [("C".to_string(), "\"Cam\" </text><script>".to_string())].into();
+    let l = layout(&sub, &names);
+    let s = to_svg(Diagram::Video, "Show & <tell>", &l);
+    assert!(s.starts_with("<?xml") && s.trim_end().ends_with("</svg>"));
+    assert!(!s.contains("<script>") && !s.contains("<tell>"));
+    assert!(s.contains("A&amp;B") && s.contains("V&lt;1&gt;") && s.contains("VIDEO"));
+    assert_eq!(s.matches("<rect").count(), 1 + l.nodes.len());
+}
+
+#[test]
+fn pinned_devices_keep_their_place_and_the_canvas_grows() {
+    use crate::layout::*;
+    let wires = vec![wire("V1", "A", "B", Family::Sdi)];
+    let sub = sub_diagram(Diagram::Video, &wires);
+    let auto = layout(&sub, &Default::default());
+    let pins = [("B".to_string(), (500, 300)), ("ZZ".to_string(), (1, 1))].into();
+    let l = layout_with(&sub, &Default::default(), &pins);
+    let b = l.nodes.iter().find(|n| n.id == "B").unwrap();
+    assert_eq!((b.x, b.y), (500, 300));
+    assert!(l.width >= 500 + NODE_W && l.height >= 300 + NODE_H);
+    // The unpinned device and the unknown pin do not move or appear.
+    let a = |l: &Layout| l.nodes.iter().find(|n| n.id == "A").map(|n| (n.x, n.y));
+    assert_eq!(a(&l), a(&auto));
+    assert_eq!(l.nodes.len(), 2);
+    // The link follows the moved device.
+    assert!(l.edges[0].path.contains("500"));
+    assert_ne!(l.edges[0].path, auto.edges[0].path);
+}

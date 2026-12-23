@@ -130,6 +130,12 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "gdtf" => dialog
             .add_filter("GDTF", &["gdtf", "GDTF"])
             .blocking_pick_file(),
+        "mvr" => dialog
+            .add_filter("MVR", &["mvr", "MVR"])
+            .blocking_pick_file(),
+        "avoffice" => dialog
+            .add_filter("AV OFFICE", &["avoffice", "AVOFFICE"])
+            .blocking_pick_file(),
         "stockcsv" => dialog
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
@@ -864,6 +870,16 @@ fn ws_equipment_stage(
     with_ws(&ws, |w| w.stage_gdtf(Path::new(path.trim()), &at))
 }
 
+/// Read an `.mvr` scene into patch rows. The original is copied into the project; the patch is
+/// not touched (the screen plans and applies the accepted rows).
+#[tauri::command]
+fn ws_mvr_read(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::mvr::MvrPreviewDto, AppError> {
+    with_ws(&ws, |w| w.read_mvr_scene(Path::new(path.trim())))
+}
+
 /// The staged import still waiting for a decision, if any.
 #[tauri::command]
 fn ws_equipment_pending(
@@ -969,11 +985,55 @@ fn ws_stock_discard(batch: String, ws: State<'_, Workspace>) -> Result<(), AppEr
 }
 
 #[tauri::command]
+fn ws_set_rigging(
+    rigging: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_rigging(rigging.as_deref()))
+}
+
+/// Run every stored rigging setup and return the report as JSON text.
+#[tauri::command]
+fn ws_rigging_report(ws: State<'_, Workspace>) -> Result<String, AppError> {
+    with_ws(&ws, |w| {
+        let r = w.rigging_report()?;
+        serde_json::to_string(&r).map_err(|e| AppError::Rules(format!("rigging : {e}")))
+    })
+}
+
+/// Stage an `.avoffice` file against the project's equipment. Writes nothing.
+#[tauri::command]
+fn ws_avoffice_preview(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::AvofficePreviewDto, AppError> {
+    with_ws(&ws, |w| w.avoffice_preview(Path::new(path.trim())))
+}
+
+/// Add the staged devices and cables to the equipment, except the devices in `skip`.
+#[tauri::command]
+fn ws_avoffice_apply(
+    path: String,
+    skip: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.avoffice_apply(Path::new(path.trim()), &skip))
+}
+
+#[tauri::command]
 fn ws_set_racks(
     racks: Option<String>,
     ws: State<'_, Workspace>,
 ) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| w.set_racks(racks.as_deref()))
+}
+
+#[tauri::command]
+fn ws_set_gear_list(
+    list: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_gear_list(list.as_deref()))
 }
 
 #[tauri::command]
@@ -1418,11 +1478,45 @@ fn ws_export_pull_list(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppE
     with_all_measured(&ws, |w| w.export_pull_list(&at))
 }
 
+/// Write the printable cue sheet (PDF) of the project's cue list.
+#[tauri::command(async)]
+fn ws_export_cue_sheet(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_cue_sheet(&at))
+}
+
 /// Export the equipment patch list as CSV.
 #[tauri::command(async)]
 fn ws_export_gear_patch(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
     let at = utc_now()?;
     with_ws(&ws, |w| w.export_gear_patch(&at))
+}
+
+/// Export racks, IP list and gear list as one PDF.
+#[tauri::command(async)]
+fn ws_export_documentation(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_documentation(&at))
+}
+
+/// Publish racks, IP networks and gear list cases as index records of the show file.
+/// Returns a one-line French summary.
+#[tauri::command]
+fn ws_publish_documentation(actor: String, ws: State<'_, Workspace>) -> Result<String, AppError> {
+    with_ws(&ws, |w| {
+        let r = w.sf_publish_documentation(None, &actor)?;
+        Ok(format!(
+            "{} ajout\u{e9}(s), {} modifi\u{e9}(s), {} inchang\u{e9}(s), {} retir\u{e9}(s)",
+            r.added, r.updated, r.unchanged, r.removed
+        ))
+    })
+}
+
+/// Export the patch sub-diagrams as one SVG sheet.
+#[tauri::command(async)]
+fn ws_export_patch_diagrams(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_patch_diagrams(&at))
 }
 
 /// Write cable labels as a PDF on an Avery sheet (`route_ids` empty = all cables).
@@ -1761,12 +1855,20 @@ pub fn run() {
             ws_set_signal_flow,
             ws_set_led_project,
             ws_set_gear,
+            ws_set_rigging,
+            ws_rigging_report,
+            ws_avoffice_preview,
+            ws_avoffice_apply,
             ws_set_racks,
             ws_set_ip_plan,
+            ws_set_gear_list,
+            ws_export_documentation,
+            ws_publish_documentation,
             ws_export_led,
             ws_import_ledwall,
             ws_equipment_library,
             ws_equipment_stage,
+            ws_mvr_read,
             ws_equipment_pending,
             ws_equipment_decide,
             ws_equipment_apply,
@@ -1813,7 +1915,9 @@ pub fn run() {
             ws_export,
             ws_export_selection,
             ws_export_pull_list,
+            ws_export_cue_sheet,
             ws_export_gear_patch,
+            ws_export_patch_diagrams,
             ws_export_annotated_dxf,
             ws_export_labels,
             ws_trace_planned,

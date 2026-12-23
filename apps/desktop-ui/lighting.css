@@ -1,0 +1,22 @@
+/* Lighting workspace: universes as 512-channel grids. Own file so the shared
+   style.css stays with the UI thread. */
+.lighting-ws { grid-template-rows: minmax(0, 1fr); }
+.lighting-ws .lt-centre { display: flex; flex-direction: column; min-width: 0; }
+.lighting-ws .lt-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--s2); background: var(--bg-0); }
+.lighting-ws .lt-univ { margin-bottom: var(--s3); }
+.lighting-ws .lt-head { font-size: var(--fs-micro); color: var(--text); padding: 2px 0; }
+.lighting-ws .lt-grid { display: grid; grid-template-columns: repeat(32, 14px); gap: 1px; }
+.lighting-ws .lt-cell { width: 14px; height: 14px; padding: 0; border: 0; background: var(--bg-1); cursor: pointer; }
+.lighting-ws .lt-cell.lt-clash { background: #b3261e; }
+.lighting-ws .lt-cell.lt-on { outline: 1px solid var(--accent-2); outline-offset: -1px; }
+.lighting-ws .lt-sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
+.lighting-ws tbody tr { cursor: pointer; }
+.lighting-ws .lt-mvr { padding: var(--s2); margin-bottom: var(--s3); border: 1px solid var(--line); background: var(--bg-1); }
+.lighting-ws .lt-plot-svg { width: 100%; height: auto; display: block; background: var(--bg-0); }
+.lighting-ws .lt-pcell { fill: var(--bg-1); stroke: var(--line); stroke-width: 1; cursor: crosshair; }
+.lighting-ws .lt-pcell:hover { fill: var(--line); }
+.lighting-ws .lt-axis { stroke: var(--accent-2); stroke-width: 1; pointer-events: none; }
+.lighting-ws .lt-dot { cursor: pointer; }
+.lighting-ws .lt-dot text { fill: var(--text); font-size: 11px; pointer-events: none; }
+.lighting-ws .lt-dot-on circle { stroke: var(--accent-2); stroke-width: 3; }
+.lighting-ws .lt-unplaced-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-top: var(--s2); }

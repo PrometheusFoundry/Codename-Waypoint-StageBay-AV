@@ -57,6 +57,8 @@ fn a_saved_wall_shows_its_map_totals_and_a_missing_processor() {
     assert!(html.contains("led-tab-labels"), "{html}");
     assert!(html.contains("led-tab-comp"), "{html}");
     assert!(html.contains("led-tab-view3d"), "{html}");
+    assert!(html.contains("led-tab-canvas"), "{html}");
+    assert!(html.contains("led-totals"), "{html}");
     // One hinge input per gap: 15 between 16 columns, 7 between 8 rows.
     assert!(html.contains("led-i-colhinge-14"), "{html}");
     assert!(!html.contains("led-i-colhinge-15"), "{html}");

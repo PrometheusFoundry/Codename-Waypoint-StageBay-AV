@@ -1077,6 +1077,25 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        36,
+        "gear list: cases with their equipment, cable bundles and the spare percentage as one JSON document",
+        "
+    CREATE TABLE gear_list_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
+    (
+        37,
+        "lighting patch: fixture group and plot position (millimetres on the plan)",
+        "
+    ALTER TABLE light_fixtures ADD COLUMN grp TEXT NOT NULL DEFAULT '';
+    ALTER TABLE light_fixtures ADD COLUMN plot_x_mm INTEGER;
+    ALTER TABLE light_fixtures ADD COLUMN plot_y_mm INTEGER;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

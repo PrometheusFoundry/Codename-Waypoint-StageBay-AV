@@ -62,6 +62,77 @@ fn span(f: &Fixture) -> (u16, u16) {
     (f.address, f.address + (f.attrs.len().max(1) as u16) - 1)
 }
 
+/// One universe of a patch, slot by slot: which fixtures sit on each of the 512 channels.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UniverseMap {
+    pub spec: UniverseSpec,
+    /// Index into the patch of every fixture on slot `n + 1`, in patch order. Two or
+    /// more entries mean a clash.
+    pub slots: Vec<Vec<usize>>,
+}
+
+impl UniverseMap {
+    /// Slots (1 to 512) where two or more fixtures overlap.
+    pub fn clashes(&self) -> Vec<u16> {
+        (0..512usize)
+            .filter(|i| self.slots[*i].len() > 1)
+            .map(|i| i as u16 + 1)
+            .collect()
+    }
+    /// Slots used by at least one fixture.
+    pub fn used(&self) -> usize {
+        self.slots.iter().filter(|s| !s.is_empty()).count()
+    }
+}
+
+/// The slot map of every universe a patch uses, ordered by protocol, universe and host.
+/// Fixtures with an invalid universe or an address outside 1 to 512 are left out (they
+/// are reported by [`validate`]); a footprint running past 512 is cut at slot 512.
+pub fn universe_map(list: &[Fixture]) -> Vec<UniverseMap> {
+    let mut by: BTreeMap<UniverseSpec, Vec<Vec<usize>>> = BTreeMap::new();
+    for (i, f) in list.iter().enumerate() {
+        if !f.spec.valid() || !(1..=512).contains(&f.address) {
+            continue;
+        }
+        let slots = by
+            .entry(f.spec.clone())
+            .or_insert_with(|| vec![Vec::new(); 512]);
+        let (a, b) = span(f);
+        for n in a..=b.min(512) {
+            slots[n as usize - 1].push(i);
+        }
+    }
+    by.into_iter()
+        .map(|(spec, slots)| UniverseMap { spec, slots })
+        .collect()
+}
+
+/// First start address (1 to 512) of `width` free channels in `spec`'s universe, or `None`
+/// when no gap fits. Only fixtures of the same universe count; invalid ones are ignored.
+pub fn next_free(list: &[Fixture], spec: &UniverseSpec, width: u16) -> Option<u16> {
+    if width == 0 || width > 512 {
+        return None;
+    }
+    let mut taken = [false; 513];
+    for f in list
+        .iter()
+        .filter(|f| &f.spec == spec && (1..=512).contains(&f.address))
+    {
+        let (a, b) = span(f);
+        for n in a..=b.min(512) {
+            taken[n as usize] = true;
+        }
+    }
+    let mut run = 0u16;
+    for n in 1..=512u16 {
+        run = if taken[n as usize] { 0 } else { run + 1 };
+        if run == width {
+            return Some(n + 1 - width);
+        }
+    }
+    None
+}
+
 /// Problems in a patch, in fixture order.
 pub fn validate(list: &[Fixture]) -> Vec<Problem> {
     let mut out = Vec::new();
@@ -324,6 +395,42 @@ mod tests {
             address: addr,
             attrs: attrs.iter().map(|s| s.to_string()).collect(),
         }
+    }
+
+    #[test]
+    fn next_free_finds_the_first_gap_that_fits() {
+        let list = vec![
+            fx("a", "A", 1, 1, &["x"; 10]),
+            fx("b", "B", 1, 15, &["x"; 4]),
+        ];
+        let u = spec(1);
+        assert_eq!(next_free(&list, &u, 4), Some(11));
+        assert_eq!(next_free(&list, &u, 5), Some(19));
+        assert_eq!(next_free(&list, &spec(2), 512), Some(1));
+        assert_eq!(next_free(&list, &u, 495), None);
+        assert_eq!(next_free(&list, &u, 0), None);
+        assert_eq!(next_free(&[], &u, 513), None);
+    }
+
+    #[test]
+    fn the_map_shows_footprints_and_clashes_per_universe() {
+        let list = vec![
+            fx("a", "Wash", 1, 1, &["R", "G", "B"]),
+            fx("b", "Spot", 1, 3, &["Dimmer", "Pan"]),
+            fx("c", "Bar", 2, 510, &["R", "G", "B", "W"]),
+            fx("d", "Bad", 64000, 1, &["Dimmer"]),
+            fx("e", "Zero", 1, 0, &["Dimmer"]),
+        ];
+        let maps = universe_map(&list);
+        assert_eq!(maps.len(), 2);
+        assert_eq!(maps[0].spec.universe, 1);
+        assert_eq!(maps[0].clashes(), vec![3]);
+        assert_eq!(maps[0].used(), 4);
+        assert_eq!(maps[0].slots[2], vec![0, 1]);
+        // A footprint past 512 is cut, not wrapped into the next universe.
+        assert_eq!(maps[1].used(), 3);
+        assert!(maps[1].clashes().is_empty());
+        assert!(universe_map(&[]).is_empty());
     }
     fn patch() -> Vec<Fixture> {
         vec![

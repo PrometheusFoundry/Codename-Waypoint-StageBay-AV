@@ -1135,6 +1135,184 @@ impl ProjectWorkspace {
         Ok(cablepath_rigging::project::analyze(&doc))
     }
 
+    fn read_avoffice(path: &std::path::Path) -> Result<cablepath_avoffice::Project, AppError> {
+        let bytes = std::fs::read(path)
+            .map_err(|e| AppError::Rules(format!("AV OFFICE : lecture impossible ({e})")))?;
+        cablepath_avoffice::parse(&bytes)
+            .map_err(|e| AppError::Rules(format!("AV OFFICE : fichier refus\u{e9} ({e})")))
+    }
+
+    fn stored_gear(&self) -> Result<cablepath_gear::Gear, AppError> {
+        match self.store.load_gear().map_err(store_err)? {
+            None => Ok(cablepath_gear::Gear::default()),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("\u{e9}quipement illisible : {e}"))),
+        }
+    }
+
+    fn stored_racks(&self) -> Result<cablepath_rack::Racks, AppError> {
+        match self.store.load_racks().map_err(store_err)? {
+            None => Ok(cablepath_rack::Racks::default()),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("baies illisibles : {e}"))),
+        }
+    }
+
+    fn stored_ip_plan(&self) -> Result<cablepath_ipplan::IpPlan, AppError> {
+        match self.store.load_ip_plan().map_err(store_err)? {
+            None => Ok(cablepath_ipplan::IpPlan::default()),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("plan IP illisible : {e}"))),
+        }
+    }
+
+    /// The stored LED wall project, or an empty one named like the imported project.
+    fn stored_led_project(&self, name: &str) -> Result<cablepath_ledwall::LedProject, AppError> {
+        match self.store.load_led_project().map_err(store_err)? {
+            None => Ok(cablepath_ledwall::LedProject {
+                name: name.to_string(),
+                ..Default::default()
+            }),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("projet mur LED illisible : {e}"))),
+        }
+    }
+
+    /// Stage an `.avoffice` file against the stored Gear. Reads the file, writes nothing.
+    pub fn avoffice_preview(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<cablepath_app_dto::AvofficePreviewDto, AppError> {
+        use cablepath_app_dto::{AvofficeItemDto, AvofficePatchDto, AvofficePreviewDto};
+        let project = Self::read_avoffice(path)?;
+        let gear = self.stored_gear()?;
+        let pv = crate::avoffice_import::preview(&project, &gear);
+        let mut gear_after = gear.clone();
+        crate::avoffice_import::apply(&pv, &mut gear_after);
+        let ex = crate::avoffice_import::preview_extra(
+            &project,
+            &self.stored_racks()?,
+            &self.stored_ip_plan()?,
+            &gear_after,
+            &self.stored_led_project(&project.info.name)?,
+        );
+        Ok(AvofficePreviewDto {
+            project_name: project.info.name.clone(),
+            new_items: pv
+                .new_items
+                .iter()
+                .map(|i| AvofficeItemDto {
+                    id: i.id.clone(),
+                    name: i.name.clone(),
+                    ports: i.ports().count(),
+                })
+                .collect(),
+            already_present: pv.already_present.clone(),
+            patches: pv
+                .patches
+                .iter()
+                .map(|p| AvofficePatchDto {
+                    from: format!("{}:{}", p.from.item, p.from.port),
+                    to: format!("{}:{}", p.to.item, p.to.port),
+                })
+                .collect(),
+            rejected: pv.rejected.clone(),
+            ports_without_signal: pv.ports_without_signal,
+            warnings: pv
+                .reader_warnings
+                .iter()
+                .map(|w| format!("{w:?}"))
+                .collect(),
+            racks: ex
+                .new_racks
+                .iter()
+                .map(|r| AvofficeItemDto {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                    ports: usize::from(r.units),
+                })
+                .collect(),
+            walls: ex
+                .new_walls
+                .iter()
+                .map(|w| AvofficeItemDto {
+                    id: w.id.clone(),
+                    name: format!(
+                        "{} \u{b7} {}\u{d7}{} \u{b7} {}",
+                        w.wall.name, w.wall.cols, w.wall.rows, w.panel.name
+                    ),
+                    ports: w.removed_tiles_not_applied,
+                })
+                .collect(),
+            networks: ex
+                .new_networks
+                .iter()
+                .map(|n| AvofficeItemDto {
+                    id: n.id.clone(),
+                    name: format!("{} \u{b7} {}", n.name, n.cidr),
+                    ports: 0,
+                })
+                .collect(),
+            networks_assumed_24: ex.networks_assumed_24.clone(),
+            extra_present: ex
+                .racks_present
+                .iter()
+                .chain(ex.networks_present.iter())
+                .chain(ex.walls_present.iter())
+                .cloned()
+                .collect(),
+            extra_rejected: ex
+                .racks_rejected
+                .iter()
+                .chain(ex.networks_rejected.iter())
+                .chain(ex.screens_rejected.iter())
+                .cloned()
+                .collect(),
+            slots_placed: ex.slots_placed,
+            slots_unplaced: ex.slots_unplaced.clone(),
+        })
+    }
+
+    /// Apply the import again from the file, leaving out the devices in `skip` (and every
+    /// cable that touches one). Repeatable: devices already present are never added twice.
+    pub fn avoffice_apply(
+        &mut self,
+        path: &std::path::Path,
+        skip: &[String],
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let project = Self::read_avoffice(path)?;
+        let mut gear = self.stored_gear()?;
+        let mut pv = crate::avoffice_import::preview(&project, &gear);
+        pv.new_items.retain(|i| !skip.contains(&i.id));
+        pv.patches
+            .retain(|p| !skip.contains(&p.from.item) && !skip.contains(&p.to.item));
+        crate::avoffice_import::apply(&pv, &mut gear);
+        let mut racks = self.stored_racks()?;
+        let mut plan = self.stored_ip_plan()?;
+        let mut led = self.stored_led_project(&project.info.name)?;
+        let ex = crate::avoffice_import::preview_extra(&project, &racks, &plan, &gear, &led);
+        crate::avoffice_import::apply_extra(&ex, skip, &mut racks, &mut plan, &mut led);
+        let json = serde_json::to_string(&gear)
+            .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?;
+        self.set_gear(Some(&json))?;
+        if !ex.new_racks.is_empty() {
+            let j = serde_json::to_string(&racks)
+                .map_err(|e| AppError::Rules(format!("baies : {e}")))?;
+            self.set_racks(Some(&j))?;
+        }
+        if !ex.new_networks.is_empty() {
+            let j = serde_json::to_string(&plan)
+                .map_err(|e| AppError::Rules(format!("plan IP : {e}")))?;
+            self.set_ip_plan(Some(&j))?;
+        }
+        if !ex.new_walls.is_empty() {
+            let j = serde_json::to_string(&led)
+                .map_err(|e| AppError::Rules(format!("mur LED : {e}")))?;
+            self.set_led_project(Some(&j))?;
+        }
+        self.state()
+    }
+
     /// Replace the rack document. The text must parse as `cablepath_rack::Racks`; the stored
     /// form is the canonical re-serialisation. Placements of unknown items are kept (the
     /// rack check reports them), never dropped. `None` removes the document.
@@ -1151,6 +1329,15 @@ impl ProjectWorkspace {
         let canonical = canonical_doc::<cablepath_ipplan::IpPlan>(json, "plan IP")?;
         self.store
             .save_ip_plan(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
+    /// Replace the gear list document (`cablepath_gearlist::GearList`). `None` removes it.
+    pub fn set_gear_list(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = canonical_doc::<cablepath_gearlist::GearList>(json, "liste mat\u{e9}riel")?;
+        self.store
+            .save_gear_list(canonical.as_deref())
             .map_err(store_err)?;
         self.state()
     }
@@ -1289,6 +1476,7 @@ impl ProjectWorkspace {
             gear: self.store.load_gear().map_err(store_err)?,
             racks: self.store.load_racks().map_err(store_err)?,
             ip_plan: self.store.load_ip_plan().map_err(store_err)?,
+            gear_list: self.store.load_gear_list().map_err(store_err)?,
             rigging: self.store.load_rigging().map_err(store_err)?,
             led_import_notes: self.led_import_notes.clone(),
         };
@@ -3373,6 +3561,32 @@ impl ProjectWorkspace {
         })
     }
 
+    /// The printable cue sheet (PDF) of the project's cue list, written to the
+    /// project's exports. An empty list is refused rather than printing a blank page.
+    pub fn export_cue_sheet(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        let rec = self.store.load_cue_list().map_err(store_err)?;
+        if rec.cues.is_empty() {
+            return Err(AppError::Export(
+                "feuille de cues vide : ajoutez des cues d'abord".into(),
+            ));
+        }
+        let list = crate::showcontrol::to_dto(&rec);
+        let meta = cablepath_export::cue_sheet::CueSheetMeta {
+            title: self.name(),
+            date: generated_at.chars().take(10).collect(),
+            revision: String::new(),
+            french: self.export_lang == cablepath_app_dto::i18n_msg::ExportLang::Fr,
+        };
+        let bytes = cablepath_export::cue_sheet::cue_sheet_pdf(&list, &meta);
+        let path = self.write_export("feuille-de-cues", "pdf", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: 0,
+            unresolved_count: 0,
+        })
+    }
+
     /// Write the equipment patch list as CSV to
     /// `<project>/exports/liste-de-patch-<stamp>.csv`. Refused when nothing is
     /// patched; never replaces a file. `route_count` is the number of patches.
@@ -3394,6 +3608,48 @@ impl ProjectWorkspace {
             path: path.to_string_lossy().into_owned(),
             size_bytes: bytes.len() as u64,
             route_count: rows.len() as u32,
+            unresolved_count: 0,
+        })
+    }
+
+    /// Write every sub-diagram of the equipment patch (VIDEO, NETWORK, ...) as one SVG sheet to
+    /// `<project>/exports/schemas-de-patch-<stamp>.svg`. Refused when no patch joins library
+    /// ports; never replaces a file. `route_count` is the number of sub-diagrams.
+    pub fn export_patch_diagrams(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        use cablepath_library::{diagram, gear_link, layout, svg};
+        let gear: cablepath_gear::Gear = match self.store.load_gear().map_err(store_err)? {
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Export(format!("\u{e9}quipement illisible : {e}")))?,
+            None => Default::default(),
+        };
+        let names: std::collections::BTreeMap<String, String> = gear
+            .items
+            .iter()
+            .map(|i| (i.id.clone(), i.name.clone()))
+            .collect();
+        let subs = diagram::all_sub_diagrams(&gear_link::wires(&gear));
+        if subs.is_empty() {
+            return Err(AppError::Export(
+                "aucun sch\u{e9}ma : aucun patch entre ports de la biblioth\u{e8}que".into(),
+            ));
+        }
+        let laid: Vec<_> = subs
+            .iter()
+            .map(|s| {
+                let pins = gear
+                    .diagram_pos
+                    .get(s.diagram.label())
+                    .cloned()
+                    .unwrap_or_default();
+                (s.diagram, layout::layout_with(s, &names, &pins))
+            })
+            .collect();
+        let bytes = svg::sheet(&self.name(), &laid).into_bytes();
+        let path = self.write_export("schemas-de-patch", "svg", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: laid.len() as u32,
             unresolved_count: 0,
         })
     }

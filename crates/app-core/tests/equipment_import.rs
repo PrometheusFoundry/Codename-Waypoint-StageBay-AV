@@ -59,6 +59,15 @@ fn stage_review_apply_and_restage() {
     let lib = ws.equipment_library().unwrap();
     assert_eq!(lib.len(), 1);
     assert_eq!(lib[0].revision, 1);
+    // The slot names of each mode come from the file, not from Ch1..ChN.
+    let slots = &lib[0].mode_slots;
+    assert_eq!(slots.len(), lib[0].modes.len());
+    assert!(
+        slots
+            .iter()
+            .any(|(_, names)| !names.is_empty() && names.iter().any(|n| !n.starts_with("Ch"))),
+        "{slots:?}"
+    );
     assert!(ws.pending_equipment_import().unwrap().is_none());
 
     // Importing the same file again: unchanged, nothing to accept.
