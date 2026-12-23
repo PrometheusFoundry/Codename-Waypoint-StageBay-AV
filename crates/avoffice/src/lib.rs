@@ -94,8 +94,16 @@ pub struct Edge {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Slot {
+    /// The device in the slot; empty for an accessory (then `library_id` names it).
     pub node_id: String,
+    /// Built-in library id of an accessory slot (for example `acc-drawer3`); empty otherwise.
+    pub library_id: String,
+    /// 0-based from the TOP of the rack (verified against the app's own drawing code).
     pub row: i64,
+    /// Side-by-side bay of a multi-bay rack, 0 when absent.
+    pub bay: i64,
+    /// `left` or `right` for a half-width device, empty for a full-width one.
+    pub half: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -274,7 +282,7 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
         };
         for sl in arr(r, "slots") {
             let node_id = s(sl.get("nodeId"));
-            if !ids.contains(&node_id) {
+            if !node_id.is_empty() && !ids.contains(&node_id) {
                 p.warnings.push(Warning::DanglingRackSlot {
                     rack: rack.name.clone(),
                     node: node_id.clone(),
@@ -282,7 +290,10 @@ pub fn parse(bytes: &[u8]) -> Result<Project, AvOfficeError> {
             }
             rack.slots.push(Slot {
                 node_id,
+                library_id: s(sl.get("libraryId")),
                 row: sl.get("row").and_then(Value::as_i64).unwrap_or(0),
+                bay: sl.get("bay").and_then(Value::as_i64).unwrap_or(0),
+                half: s(sl.get("half")),
             });
         }
         p.racks.push(rack);
