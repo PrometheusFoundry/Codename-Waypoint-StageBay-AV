@@ -601,7 +601,6 @@ StageBay/
 │   ├── timing/              Run-of-show timing
 │   ├── showctl/             Cue engine and local show-control foundations
 │   ├── audio/               Offline audio-console model and OSC codec
-│   ├── showplayer/          Flashback Player host (Rust) and its unchanged web UI (`web/`)
 │   ├── showfile/            Unified production show-file rules
 │   ├── gdtf/                GDTF reader
 │   └── mvr/                 MVR reader
@@ -664,7 +663,6 @@ StageBay/
 - Network topology, addressing and media-server workflows remain planned or partial.
 - GDTF and MVR readers are experimental and need real-world interoperability testing.
 - Windows is the primary target. A complete current Windows acceptance pass is still required; macOS has not been validated. The CI workflow is manual-only, so no automated Windows or macOS run backs the main branch.
-- The Flashback host (`crates/showplayer`) is built in slices and has not been accepted on real show hardware.
 
 See the [format support matrix](docs/format-support-matrix.md) for format-level evidence and the [platform notes](docs/platforms.md) for platform validation.
 
@@ -744,7 +742,6 @@ This describes the architecture direction; it is not a claim that every module o
 - [Project archive decision](docs/decisions/ADR-0007-project-archive.md)
 - [Format support matrix](docs/format-support-matrix.md)
 - [Platform validation notes](docs/platforms.md)
-- [Flashback inside StageBay decision](docs/decisions/ADR-0012-flashback-inside-stagebay.md)
 - [GDTF and MVR import decision](docs/decisions/ADR-0013-gdtf-mvr-import.md)
 - [Third-party notices](docs/third-party/)
 
@@ -759,7 +756,6 @@ A repository-wide project licence has not yet been added. Until one is, StageBay
 | [ledwalltool](https://github.com/samandrsn/ledwalltool) by Sam Anderson | MIT | Five demo `.ledwall` files used as unchanged test fixtures; cable-label and planning-check ideas. See [LICENSE](docs/third-party/ledwalltool-LICENSE.txt) and [notes](docs/third-party/ledwalltool-samples.md). |
 | pygdtf / python-mvr | MIT | Behaviour reference for the Rust GDTF and MVR readers. See [notice](docs/third-party/pygdtf-NOTICE.md). |
 | Source Sans 3, Inter, JetBrains Mono | SIL OFL 1.1 | Bundled fonts; licence texts sit beside the font files. |
-| Flashback Player | Author's own code | Hosted in `crates/showplayer/web`. |
 
 StageBay's product and interface research draws on established AV, media, show-control, CAD, audio, lighting and production tools, including OfficeAV, I Miss My Cue, QLab, Resolume, PlaybackPro, DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Companion, OBS Studio, Dante Controller, Ableton Live, Mixing Station, MadMapper, TouchDesigner and LED Wall Tool. These products are independent references; StageBay does not claim affiliation, endorsement, compatibility or copied implementation.
 
