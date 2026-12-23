@@ -79,6 +79,7 @@ pub struct ProjectCtl {
     pub on_export_docs: Callback<()>,
     pub docs_publish: RwSignal<Option<Result<String, String>>>,
     pub on_publish_docs: Callback<String>,
+    pub on_export_diagrams: Callback<()>,
     pub on_set_gear: Callback<Option<String>>,
     /// Rigging document (JSON of `cablepath_rigging::project::RiggingProject`), its last refusal and the save.
     pub rigging: RwSignal<Option<String>>,
@@ -227,6 +228,7 @@ impl ProjectCtl {
             on_export_docs: Callback::new(|_: ()| {}),
             docs_publish: RwSignal::new(None),
             on_publish_docs: Callback::new(|_: String| {}),
+            on_export_diagrams: Callback::new(|_: ()| {}),
             on_set_gear: Callback::new(|_: Option<String>| {}),
             rigging: RwSignal::new(None),
             rigging_error: RwSignal::new(None),

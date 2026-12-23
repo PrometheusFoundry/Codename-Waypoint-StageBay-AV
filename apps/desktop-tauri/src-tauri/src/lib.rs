@@ -1499,6 +1499,13 @@ fn ws_publish_documentation(actor: String, ws: State<'_, Workspace>) -> Result<S
     })
 }
 
+/// Export the patch sub-diagrams as one SVG sheet.
+#[tauri::command(async)]
+fn ws_export_patch_diagrams(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_patch_diagrams(&at))
+}
+
 /// Write cable labels as a PDF on an Avery sheet (`route_ids` empty = all cables).
 #[tauri::command(async)]
 fn ws_export_labels(
@@ -1896,6 +1903,7 @@ pub fn run() {
             ws_export_pull_list,
             ws_export_cue_sheet,
             ws_export_gear_patch,
+            ws_export_patch_diagrams,
             ws_export_annotated_dxf,
             ws_export_labels,
             ws_trace_planned,

@@ -500,6 +500,7 @@ dependencies = [
  "cablepath-ipplan",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-library",
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-rack",
