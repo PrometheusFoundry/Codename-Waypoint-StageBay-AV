@@ -1153,6 +1153,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Chargement des c\u{e2}bles...", "Loading cables..."),
     (
+        "Chargement du serveur m\u{e9}dia...",
+        "Loading the media server...",
+    ),
+    (
         "Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s",
         "Database, copied originals, exports and SHA-256 manifest, re-read before being accepted",
     ),
@@ -2014,13 +2018,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Matrices", "Matrices"),
     ("Principal", "Main"),
     ("DCA", "DCA"),
-    ("vide", "empty"),
-    ("Objectif", "Target"),
-    ("Objectif…", "Target…"),
-    ("Modèle…", "Model…"),
-    ("Ajouter depuis la bibliothèque", "Add from the library"),
-    ("Adaptateurs à prévoir", "Adapters to plan"),
-    ("Sous-schémas", "Sub-schematics"),
     ("Mute", "Mute"),
     (
         "Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).",

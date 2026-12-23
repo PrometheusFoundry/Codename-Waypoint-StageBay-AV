@@ -163,3 +163,15 @@ Owner: GIDEON. Status: PARTIALLY VERIFIED (Linux only).
 - NOT RUN: Windows, a real plug-in over the link.
 - Next: on Windows, count the gaps at rest and while the window moves, check that no question appears, and run for more than an hour to look for the crash.
 - Skills: verify. SpannerCG is not available here; the source was read directly.
+
+## Slice 10 (2026-12-23): first opening of the page
+
+Owner: GIDEON. Status: PARTIALLY VERIFIED (Linux; the questions are Windows only and NOT RUN).
+
+- Plug-in sound of slice 9 on Windows (7a0878a, AGain): VERIFIED. No gap in 2 x 60 s at rest nor in 2 x 60 s while the window moves (before: 1, 1 and 3), no sound request through the window, the old way works when the link is refused, a helper that ends leaves the cue dry and comes back with the next cue.
+- A Windows walkthrough of main found two defects:
+  - The microphone and then the MIDI question of the web view stayed over StageBay. `player/win.rs` answers them now for StageBay's own page too, which the web view may name instead of the player's page (likely cause, not proven), and for the MIDI question without a kind. Any other question goes in the player's log.
+  - The page was black while the player loaded. The slot now says "Loading the media server..." until the player is there, at most 20 s.
+- Long playback on Windows: the operator screen's process grew by about 22 MB a minute over 41 minutes (60 to 874 MB); its JavaScript memory stayed at 4 MB, every other process was flat. It may be the cause of the crash after 55 minutes, not proven. Chromium on Linux does not show it so far. OPEN.
+- `i18n_en.rs`: seven texts stood twice since #239 and #240, which failed the test on main. The entries that did not count are gone; no text on screen changes.
+- Checks: `player-browser.js` PASS with the loading text, the i18n tests, clippy for Linux and the Windows target.
