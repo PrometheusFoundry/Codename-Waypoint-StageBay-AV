@@ -1,0 +1,54 @@
+// The Cues page starts media in the player: cue-link.js takes { stagebayMedia: { op, id, cue } } from the page
+// around the playback page and plays it. Same set-up as player-functions.js (synthetic media, pretend windows).
+//   cargo build -p cablepath-showplayer --examples && node scripts/e2e/player-cue-link.js
+'use strict';
+const { chromium } = require('playwright');
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const root = path.join(__dirname, '..', '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'player-link-')), port = 4713;
+const at = (n) => path.join(dir, n), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await fn()) return; await sleep(60); } throw new Error(`never happened: ${what}`); };
+
+(async () => {
+  const ff = (...a) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', ...a]);
+  const tone = at('Tone.wav'); ff('-i', 'sine=440:d=6', '-ac', '2', tone);
+  const srv = spawn(path.join(root, 'target/debug/examples/serve'), [String(port), at('data')], { env: { ...process.env, PICK: tone, SAVE: at('s.stagebay-media'), FOLDER: at('found') } });
+  let said = ''; srv.stdout.on('data', (d) => { said += d; });
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--site-per-process'] });
+  let failed = 0;
+  const check = async (name, fn) => { try { await fn(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}: ${e.message.split('\n')[0]}`); } };
+  try {
+    await wait('server', () => /ready/.test(said));
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`);
+    const frame = (re) => page.frames().find((f) => re.test(f.url()));
+    await wait('the pages', () => frame(/index\.html/) && frame(/playback\.html/));
+    const pb = frame(/playback\.html/);
+    // What media-server-slot.js does: post to the engine frame from the page around it.
+    const send = (msg) => pb.parentFrame().evaluate((m) => { const f = [...document.querySelectorAll('iframe')].find((x) => /playback\.html/.test(x.src) || x.contentWindow === window.frames[1]); const w = f ? f.contentWindow : window.frames[window.frames.length - 1]; w.postMessage({ stagebayMedia: m }, '*'); }, msg);
+    const runs = () => pb.evaluate(() => [...playback.engine.runs.keys()]);
+
+    await check('the link script is only in the playback page', async () => {
+      assert.ok(await pb.evaluate(() => [...document.scripts].some((s) => /cue-link\.js/.test(s.src))));
+      assert.ok(!(await frame(/index\.html/).evaluate(() => [...document.scripts].some((s) => /cue-link\.js/.test(s.src)))));
+    });
+    await check('an audio cue from the list plays and is replaced, not doubled', async () => {
+      const cue = { type: 'audio', props: { file: tone, start: 0, end: 0, loops: 1, volume: -6 } };
+      await send({ op: 'run', id: 7, cue });
+      await wait('it runs', async () => (await runs()).includes('sb-7'));
+      await send({ op: 'run', id: 7, cue });
+      await sleep(300);
+      assert.equal((await pb.evaluate(() => playback.show.cues.filter((c) => c.id === 'sb-7').length)), 1);
+      assert.equal(await pb.evaluate(() => playback.show.cues.find((c) => c.id === 'sb-7').volume), -6);
+    });
+    await check('stop all ends it', async () => {
+      await send({ op: 'stopAll' });
+      await wait('silence', async () => !(await runs()).length);
+    });
+    assert.deepEqual(errors, [], 'page errors');
+  } finally { await browser.close(); srv.kill(); }
+  console.log(failed ? `${failed} failed` : 'all passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -122,6 +122,31 @@ impl MediaCue {
         None
     }
 
+    /// The cue as the media player's own list holds it (`model.js` property names;
+    /// its times are seconds). `props` are merged over the player's defaults.
+    pub fn player_cue(&self, name: &str) -> serde_json::Value {
+        let secs = |ms: i64| ms as f64 / 1000.0;
+        let mut props = serde_json::json!({
+            "name": name,
+            "file": self.file,
+            "start": secs(self.start_ms),
+            "end": secs(self.end_ms),
+            "loops": self.loops,
+            "fadeIn": secs(self.fade_in_ms),
+            "fadeOut": secs(self.fade_out_ms),
+        });
+        let extra = props.as_object_mut().expect("object");
+        if self.kind != MediaKind::Image {
+            extra.insert("volume".into(), self.volume_db.into());
+        }
+        if self.kind != MediaKind::Audio {
+            extra.insert("output".into(), self.output.clone().into());
+            extra.insert("layer".into(), self.layer.into());
+            extra.insert("opacity".into(), self.opacity.into());
+        }
+        serde_json::json!({ "type": self.kind.text(), "props": props })
+    }
+
     /// A length the file alone gives, when the cue is bounded by its own times.
     /// Unknown (0) when the cue plays to the end of a file whose length is not
     /// known here: the cue's `duration_ms` carries it.
@@ -159,6 +184,23 @@ mod tests {
         assert_eq!(m.bounded_ms(), 4000);
         m.opacity = 2.0;
         assert!(m.problem().is_some());
+    }
+
+    #[test]
+    fn the_player_gets_seconds_and_only_the_fields_of_its_type() {
+        let mut m = MediaCue::new(MediaKind::Video, "a.mp4");
+        m.start_ms = 1500;
+        m.volume_db = -6.0;
+        let v = m.player_cue("Intro");
+        assert_eq!(v["type"], "video");
+        assert_eq!(v["props"]["start"], 1.5);
+        assert_eq!(v["props"]["volume"], -6.0);
+        assert_eq!(v["props"]["output"], "main");
+        let a = MediaCue::new(MediaKind::Audio, "a.wav").player_cue("A");
+        assert!(a["props"].get("output").is_none());
+        let i = MediaCue::new(MediaKind::Image, "a.png").player_cue("I");
+        assert!(i["props"].get("volume").is_none());
+        assert_eq!(i["props"]["layer"], 1);
     }
 
     #[test]
