@@ -5,7 +5,7 @@
 
 use crate::i18n::tr;
 use cablepath_app_dto::CueListDto;
-use cablepath_app_dto::mvr::{MvrPreviewDto, Verdict, Why, acceptable, plan};
+use cablepath_app_dto::mvr::{MvrPreviewDto, RowPlan, Verdict, Why, acceptable, plan_with};
 use leptos::prelude::*;
 
 /// A row's decision: `None` while undecided.
@@ -29,9 +29,15 @@ pub fn why_label(w: Why) -> &'static str {
     }
 }
 
+/// Plan with the accepted rows counted as placed for the rows after them.
+fn planned(p: &MvrPreviewDto, list: &CueListDto, d: &Decisions) -> Vec<RowPlan> {
+    let flags: Vec<bool> = d.iter().map(|x| *x == Some(true)).collect();
+    plan_with(list, &p.rows, &flags)
+}
+
 /// How many rows still wait for a decision.
 pub fn undecided(p: &MvrPreviewDto, list: &CueListDto, d: &Decisions) -> usize {
-    plan(list, &p.rows)
+    planned(p, list, d)
         .iter()
         .zip(d.iter())
         .filter(|(pl, dec)| acceptable(pl) && dec.is_none())
@@ -40,7 +46,7 @@ pub fn undecided(p: &MvrPreviewDto, list: &CueListDto, d: &Decisions) -> usize {
 
 /// The accepted flags `cablepath_app_dto::mvr::apply` takes.
 pub fn accepted(list: &CueListDto, p: &MvrPreviewDto, d: &Decisions) -> Vec<bool> {
-    plan(list, &p.rows)
+    planned(p, list, d)
         .iter()
         .zip(d.iter())
         .map(|(pl, dec)| acceptable(pl) && *dec == Some(true))
@@ -61,7 +67,7 @@ pub fn MvrReview(
         let p = preview.get()?;
         let l = list.get();
         let d = decisions.get();
-        let plans = plan(&l, &p.rows);
+        let plans = planned(&p, &l, &d);
         let waiting = undecided(&p, &l, &d);
         let take = accepted(&l, &p, &d).iter().filter(|a| **a).count();
         let blocked = waiting > 0 || take == 0;
@@ -109,17 +115,17 @@ pub fn MvrReview(
             })
             .collect_view();
         let all = move |v: bool| {
-            let pl = plan(
-                &list.get_untracked(),
-                &preview.get_untracked().map(|p| p.rows).unwrap_or_default(),
-            );
-            decisions.update(|d| {
-                for (x, p) in d.iter_mut().zip(pl.iter()) {
-                    if acceptable(p) {
-                        *x = Some(v);
-                    }
+            let (Some(p), l) = (preview.get_untracked(), list.get_untracked()) else {
+                return;
+            };
+            // One row at a time: an accepted row can refuse the ones after it.
+            let mut d = decisions.get_untracked();
+            for i in 0..d.len() {
+                if acceptable(&planned(&p, &l, &d)[i]) {
+                    d[i] = Some(v);
                 }
-            });
+            }
+            decisions.set(d);
         };
         Some(view! {
             <div class="lt-mvr" data-testid="mvr-review">

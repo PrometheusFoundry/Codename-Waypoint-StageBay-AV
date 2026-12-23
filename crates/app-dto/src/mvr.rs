@@ -157,15 +157,27 @@ fn name_taken(list: &[FixtureDto], n: &str) -> bool {
         .any(|f| f.name.trim().eq_ignore_ascii_case(n.trim()))
 }
 
-/// Plan every row against the current patch, one by one (rows do not see each other here;
-/// `apply` checks them in order).
+/// Plan every row against the current patch, with no row accepted yet.
 pub fn plan(list: &CueListDto, rows: &[MvrRowDto]) -> Vec<RowPlan> {
+    plan_with(list, rows, &[])
+}
+
+/// Plan every row in file order. A row marked in `accepted` (same order as `rows`; missing means
+/// not accepted) counts as already placed for the rows after it, so a later row that would
+/// overlap it is refused here instead of failing at Apply.
+pub fn plan_with(list: &CueListDto, rows: &[MvrRowDto], accepted: &[bool]) -> Vec<RowPlan> {
+    let mut placed: Vec<FixtureDto> = Vec::new();
     rows.iter()
-        .map(|r| {
+        .enumerate()
+        .map(|(i, r)| {
             let id = fixture_id(&r.uuid);
             let existing = list.fixtures.iter().find(|f| f.id == id);
             let name = existing.map_or_else(
-                || fresh_name(&r.name, |n| name_taken(&list.fixtures, n)),
+                || {
+                    fresh_name(&r.name, |n| {
+                        name_taken(&list.fixtures, n) || name_taken(&placed, n)
+                    })
+                },
                 |e| e.name.clone(),
             );
             let f = match fixture_of(r, name) {
@@ -182,11 +194,13 @@ pub fn plan(list: &CueListDto, rows: &[MvrRowDto]) -> Vec<RowPlan> {
                     };
                 }
             };
-            if list
+            let clash = list
                 .fixtures
                 .iter()
-                .any(|o| o.id != f.id && overlaps(o, &f))
-            {
+                .filter(|o| !placed.iter().any(|p| p.id == o.id))
+                .chain(placed.iter())
+                .any(|o| o.id != f.id && overlaps(o, &f));
+            if clash {
                 return RowPlan {
                     verdict: Verdict::Refused,
                     reason: Some(Why::Clash),
@@ -197,6 +211,9 @@ pub fn plan(list: &CueListDto, rows: &[MvrRowDto]) -> Vec<RowPlan> {
                 Some(e) if e == &f => Verdict::Same,
                 Some(_) => Verdict::Moved,
             };
+            if accepted.get(i) == Some(&true) && matches!(verdict, Verdict::New | Verdict::Moved) {
+                placed.push(f);
+            }
             RowPlan {
                 verdict,
                 reason: None,
@@ -317,6 +334,23 @@ mod tests {
         assert_eq!(p[2].reason, Some(Why::NoAddress));
         assert_eq!(p[3].reason, Some(Why::NoFit));
         assert!(p.iter().all(|x| !acceptable(x)));
+    }
+
+    #[test]
+    fn an_accepted_row_refuses_a_later_row_that_overlaps_it_and_skipping_frees_it() {
+        let rows = vec![
+            row("u1", "A", 1, 1, 4),
+            row("u2", "B", 1, 3, 4),
+            row("u3", "C", 1, 20, 2),
+        ];
+        let l = CueListDto::default();
+        // Alone, both overlapping rows look fine.
+        assert!(plan(&l, &rows).iter().all(|p| acceptable(p)));
+        let p = plan_with(&l, &rows, &[true, false, false]);
+        assert_eq!(p[1].reason, Some(Why::Clash));
+        assert!(acceptable(&p[0]) && acceptable(&p[2]));
+        // Skipping the first leaves the second importable.
+        assert!(acceptable(&plan_with(&l, &rows, &[false, true, true])[1]));
     }
 
     #[test]
