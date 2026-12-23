@@ -32,7 +32,7 @@ Le plan et la revue des licences des dépôts de référence sont dans [`docs/de
 [![Windows · macOS prévu](https://img.shields.io/badge/plateforme-Windows_·_macOS_prévu-0078D6?style=for-the-badge&logo=windows&logoColor=white)](../decisions/ADR-0002-desktop-stack.md)
 [![Statut](https://img.shields.io/badge/statut-prototype_·_données_synthétiques-F59E0B?style=for-the-badge)](#-où-on-en-est)
 
-<sub>Conçu par un directeur technique AV au Palais des congrès de Montréal, pour les équipes qui veulent une raison derrière chaque chiffre.</sub>
+<sub>Conçu pour les équipes techniques AV qui veulent une raison derrière chaque chiffre.</sub>
 
 </div>
 
@@ -307,7 +307,7 @@ Ensuite, par ordre de dépendance :
 1. **Révisions et approbation :** révisions de métré immuables, une révision gelée qu'une personne approuve, et l'export de la sortie approuvée.
 2. **Historique des éditions dans l'UI :** montrer la piste des dérogations que le stockage conserve déjà.
 3. **Métré en direct** (spéc. de refonte §10) et les jalons restants.
-4. **Modules de plateforme :** terminer le schéma de signal (ports, baie, canevas) et la conduite (déclenchement de cues), puis le mur DEL, et l'échange avec Flashback Player une fois sa portée confirmée. L'ordre de phases proposé (A à J) est dans [`docs/roadmap/master-spec-2026-12-20.md`](../roadmap/master-spec-2026-12-20.md) ; il attend la révision de Mubeen.
+4. **Modules de plateforme :** terminer le schéma de signal (ports, baie, canevas) et la conduite (déclenchement de cues), puis le mur DEL, et l'échange avec Flashback Player une fois sa portée confirmée. L'ordre de phases proposé (A à J) est dans [`docs/roadmap/master-spec-2026-12-20.md`](../roadmap/master-spec-2026-12-20.md) ; il reste à réviser.
 5. **Plus tard :** dessins PDF, DWG direct (seulement après la décision de licence), comparaison avec listes historiques, une exécution Windows des dernières étapes, une vérification macOS à la main, et l'acceptation sur de vrais échantillons.
 
 Le plan jalon par jalon, avec dépendances, preuves et blocages, est dans
