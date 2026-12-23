@@ -9,6 +9,7 @@
 mod events;
 mod health;
 mod host;
+mod link;
 mod media;
 mod menu;
 mod net;
