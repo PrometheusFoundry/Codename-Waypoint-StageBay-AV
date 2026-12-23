@@ -115,7 +115,7 @@ StageBay is organised around a project and a set of specialised workspaces. The 
 | **Reports & Delivery** | Produce supported exports and operational lists from project data. |
 | **Signal Flow** | Model devices, connections, signal types and cable-length constraints. |
 | **Video & LED** | Plan LED walls, processors, canvases and related video infrastructure. |
-| **Media Server** | Hosts Flashback Player's operator screen and playback engine inside StageBay (ADR-0012, proposed and built in slices). Real-hardware acceptance is not complete. |
+| **Media Server** | Provides a dedicated workspace for media playback, playback preparation and show-media workflows as those capabilities are developed and validated. |
 | **Audio** | Audio-system planning and console-control foundations, with the extent of the current UI clearly separated from future work. |
 | **Network** | A home for network devices, switches, interfaces, addressing and topology planning. |
 | **Documentation** | A destination for project documents, data sheets, previews and templates; not all document workflows are wired yet. |
@@ -432,11 +432,9 @@ This is an important future connection between system design and deployment docu
 
 ### 14. Media-server planning
 
-The Media Server workspace hosts **Flashback Player**, the author's own show-playback application, inside StageBay. Per [ADR-0012](docs/decisions/ADR-0012-flashback-inside-stagebay.md), Flashback's operator screen and playback engine run unchanged from `crates/showplayer/web`, and its former Electron main process is replaced by a Rust host (`crates/showplayer`) covering files, dialogs, output windows, OSC, lighting, menus and VST3 helper handling.
+The Media Server workspace is intended to support media playback and show-media preparation as part of the wider production workflow. Its architecture, supported formats, operator workflow and hardware integrations remain subject to design review and validation.
 
-Shows stay `.showplayer` files. Linking them to the project database is a later step, so StageBay's own Cues page and Flashback's cue list are still separate lists.
-
-**Status:** implemented in stages; ADR-0012 is still PROPOSED. Playback, lighting, network cues and VST3 behaviour have not completed acceptance on real target equipment. It is not a certified playback system.
+**Status:** planned / partial. No production-ready playback or hardware-control capability is claimed.
 
 ### 15. Documentation and production records
 
@@ -763,7 +761,7 @@ A repository-wide project licence has not yet been added. Until one is, StageBay
 | Source Sans 3, Inter, JetBrains Mono | SIL OFL 1.1 | Bundled fonts; licence texts sit beside the font files. |
 | Flashback Player | Author's own code | Hosted in `crates/showplayer/web`. |
 
-Other products named in `docs/research/` (for example QLab, Resolume, GearConnect) were studied from public documentation only; no code, assets or data were copied from them.
+StageBay's product and interface research draws on established AV, media, show-control, CAD, audio, lighting and production tools, including OfficeAV, I Miss My Cue, QLab, Resolume, PlaybackPro, DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Companion, OBS Studio, Dante Controller, Ableton Live, Mixing Station, MadMapper, TouchDesigner and LED Wall Tool. These products are independent references; StageBay does not claim affiliation, endorsement, compatibility or copied implementation.
 
 ---
 
