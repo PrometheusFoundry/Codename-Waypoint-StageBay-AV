@@ -49,9 +49,10 @@ fn windows() -> std::sync::MutexGuard<'static, Windows> {
 }
 
 /// Keeps cues and fades at full speed behind other windows. The first two are
-/// the defaults these arguments replace.
+/// the defaults these arguments replace. The last two would ask the operator
+/// before the plug-in sound may use its link on this computer.
 #[cfg(windows)]
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,ThrottleUnimportantFrameTimers,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes,LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
 /// The show among these arguments goes to the player, once its page is up.
 fn open_show(args: impl Iterator<Item = std::ffi::OsString>, cwd: &Path) -> bool {

@@ -13,7 +13,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Sender, SyncSender};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 #[cfg(windows)]
@@ -38,6 +38,16 @@ struct Port {
     chain: u32,
     back: Mutex<Back>,
     came: Condvar,
+    /// Straight to the page, once it has connected (`link.rs`).
+    live: Mutex<Option<SyncSender<Vec<u8>>>>,
+}
+
+impl Port {
+    fn close(&self) {
+        lock(&self.back).closed = true;
+        *lock(&self.live) = None;
+        self.came.notify_all();
+    }
 }
 
 #[derive(Default)]
@@ -73,6 +83,7 @@ pub struct Vst {
     places: Vec<PathBuf>,
     state: Mutex<State>,
     on_event: OnEvent,
+    link: OnceLock<Option<String>>,
 }
 
 fn frame(kind: u8, parts: &[&[u8]]) -> Vec<u8> {
@@ -108,6 +119,7 @@ impl Vst {
             places,
             state: Mutex::default(),
             on_event,
+            link: OnceLock::new(),
         })
     }
 
@@ -212,6 +224,11 @@ impl Vst {
         let Some(p) = lock(&self.state).ports.get(&port).cloned() else {
             return;
         };
+        if let Some(page) = lock(&p.live).as_ref() {
+            // Full: the page no longer listens. Its end closes the port.
+            let _ = page.try_send(sound.to_vec());
+            return;
+        }
         let mut b = lock(&p.back);
         b.bytes.extend(sound);
         b.due = b.due.saturating_sub(1);
@@ -226,8 +243,7 @@ impl Vst {
         s.run = None;
         s.waiting.clear();
         for (_, p) in s.ports.drain() {
-            lock(&p.back).closed = true;
-            p.came.notify_all();
+            p.close();
         }
         drop(s);
         let reason = match code {
@@ -296,13 +312,34 @@ impl Vst {
 
     pub fn close_port(&self, id: u32) {
         if let Some(p) = lock(&self.state).ports.remove(&id) {
-            lock(&p.back).closed = true;
-            p.came.notify_all();
+            p.close();
         }
     }
 
-    /// Sound in, processed sound out. `None`: the port is closed.
-    pub fn exchange(&self, id: u32, sound: &[u8]) -> Option<Vec<u8>> {
+    /// Where the playback page connects for the sound of its ports; the port's
+    /// number follows. `None`: only `exchange` is left.
+    pub fn link(&self) -> Option<&str> {
+        self.link
+            .get_or_init(|| crate::link::open(self.me.clone()).ok())
+            .as_deref()
+    }
+
+    /// The page connected: processed sound goes there from now on.
+    pub(crate) fn attach(&self, id: u32, page: SyncSender<Vec<u8>>) -> bool {
+        let s = lock(&self.state);
+        let Some(p) = s.ports.get(&id) else {
+            return false;
+        };
+        *lock(&p.live) = Some(page);
+        true
+    }
+
+    /// Sound for the plug-ins. `false`: the port is closed.
+    pub(crate) fn sound_in(&self, id: u32, sound: &[u8]) -> bool {
+        self.put(id, sound).is_some()
+    }
+
+    fn put(&self, id: u32, sound: &[u8]) -> Option<Arc<Port>> {
         let (port, to) = {
             let s = lock(&self.state);
             (s.ports.get(&id)?.clone(), s.run.as_ref()?.to.clone())
@@ -314,6 +351,12 @@ impl Vst {
                 lock(&port.back).due -= 1;
             }
         }
+        Some(port)
+    }
+
+    /// Sound in, processed sound out. `None`: the port is closed.
+    pub fn exchange(&self, id: u32, sound: &[u8]) -> Option<Vec<u8>> {
+        let port = self.put(id, sound)?;
         let end = Instant::now() + LATE;
         let mut b = lock(&port.back);
         while b.due > 0 && !b.closed {

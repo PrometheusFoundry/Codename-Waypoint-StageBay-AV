@@ -28,6 +28,7 @@ pub mod pixel_map;
 pub mod routing;
 pub mod schedule;
 pub mod text;
+pub mod view3d;
 
 pub use analysis::{
     CanvasSlot, CapacityBasis, DataRun, Finding, FindingKind, Level, MosaicCell, PortLoad,
@@ -231,6 +232,46 @@ pub struct RigItem {
 }
 
 impl RigItem {
+    /// A new bumper: an attach point every 4 columns, one per point, weight not yet entered.
+    pub fn new(name: &str) -> RigItem {
+        RigItem {
+            name: name.to_string(),
+            every: 4,
+            per_point: 1,
+            grams: 0,
+            columns: None,
+        }
+    }
+
+    /// Hand-set attach columns as 1-based text ("1, 5, 9"); empty when spaced automatically.
+    pub fn columns_text(&self) -> String {
+        self.columns
+            .as_ref()
+            .map(|c| {
+                c.iter()
+                    .map(|n| (n + 1).to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .unwrap_or_default()
+    }
+
+    /// Reads 1-based column numbers separated by commas, spaces or semicolons. Empty text = spaced
+    /// automatically (`None`). A number outside `1..=cols` is an error, never silently dropped.
+    pub fn parse_columns(text: &str, cols: u32) -> Result<Option<Vec<u32>>, String> {
+        let mut out = BTreeSet::new();
+        for tok in text.split([',', ';', ' ']).filter(|t| !t.is_empty()) {
+            let n: u32 = tok
+                .parse()
+                .map_err(|_| format!("not a column number: {tok}"))?;
+            if n == 0 || n > cols {
+                return Err(format!("column {n} is outside 1..{cols}"));
+            }
+            out.insert(n - 1);
+        }
+        Ok((!out.is_empty()).then(|| out.into_iter().collect()))
+    }
+
     pub fn attach_columns(&self, wall: &Wall) -> Vec<u32> {
         let used: Vec<u32> = (0..wall.cols)
             .filter(|&c| (0..wall.rows).any(|r| wall.is_enabled(Cell::new(c, r))))

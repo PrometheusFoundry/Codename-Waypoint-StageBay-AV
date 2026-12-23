@@ -67,6 +67,8 @@ pub fn save_scratch_as(
             "un projet nomm\u{e9} est d\u{e9}j\u{e0} ouvert".into(),
         ));
     }
+    let dest = crate::complete_new_project_path(dest);
+    let dest = dest.as_path();
     crate::check_project_path(dest)?;
     let backup = ws.create_backup(generated_at)?;
     ws.restore_backup(&backup.file_name, dest)?;

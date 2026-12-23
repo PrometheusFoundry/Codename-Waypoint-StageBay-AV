@@ -585,13 +585,18 @@ pub fn App() -> impl IntoView {
                         Ok(st) => {
                             toolbar_error.set(None);
                             reset_view();
-                            if let Err(e) =
-                                crate::api::save_last_project(&crate::last_project::to_text(&typed))
-                                    .await
+                            // The core may complete the name typed (`.cablepath`):
+                            // what it opened is what is shown and remembered.
+                            let opened = st.project_path.clone();
+                            if let Err(e) = crate::api::save_last_project(
+                                &crate::last_project::to_text(&opened),
+                            )
+                            .await
                             {
                                 leptos::logging::warn!("last project not saved: {e}");
                             }
-                            active.set(Some(typed));
+                            path.set(opened.clone());
+                            active.set(Some(opened));
                             apply_ws.run(st);
                         }
                         Err(e) => toolbar_error.set(Some(e)),
