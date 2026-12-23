@@ -3,6 +3,8 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Attribuer le type de c\u{e2}ble", "Assign the cable type"),
+    ("Attribuer le d\u{e9}partement", "Assign the department"),
     (
         "Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.",
         "No traced cable to take back.",

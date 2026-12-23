@@ -200,6 +200,15 @@ fn press(e: HtmlElement) -> Option<Item> {
     Some(it)
 }
 
+/// The confirmation row: French puts a space before `:` and `?`, English none.
+pub fn ask_text(confirm: &str, label: &str, english: bool) -> String {
+    if english {
+        format!("{confirm}: {label}?")
+    } else {
+        format!("{confirm} : {label} ?")
+    }
+}
+
 /// Whether a page control removes or resets something: the menu asks once
 /// more before it runs. Judged by the control's label and its test id.
 pub fn destructive(label: &str, tid: Option<&str>) -> bool {
@@ -396,14 +405,27 @@ fn takeoff_bulk_items() -> Vec<Item> {
     })
     .filter_map(|b| attr_above(b, "data-route-row"))
     .collect();
-    let mut out = press_btns(&[
-        "tk-bulk-assign",
-        "tk-bulk-department-assign",
+    // The two buttons are both just "Attribuer" on the page, next to their
+    // lists; in a menu each needs its own name.
+    let mut out: Vec<Item> = Vec::new();
+    for (tid, label) in [
+        ("tk-bulk-assign", tr("Attribuer le type de c\u{e2}ble")),
+        (
+            "tk-bulk-department-assign",
+            tr("Attribuer le d\u{e9}partement"),
+        ),
+    ] {
+        if let Some(mut it) = press_btns(&[tid]).pop() {
+            it.label = label.to_string();
+            out.push(it);
+        }
+    }
+    out.extend(press_btns(&[
         "tk-validate",
         "tk-export-sel-csv",
         "tk-export-sel-xlsx",
         "tk-export-sel-pdf",
-    ]);
+    ]));
     let joined = ids.join("\n");
     out.push({
         let mut c = item(tr("Copier les identifiants"), move || copy_text(&joined));
@@ -1117,7 +1139,7 @@ pub fn ContextMenu(
                     let role = if checked.is_some() { "menuitemcheckbox" } else { "menuitem" };
                     let text = move || {
                         if asking.get() == Some(i) {
-                            format!("{} : {label} ?", tr("Confirmer"))
+                            ask_text(tr("Confirmer"), &label, crate::i18n::current() == crate::i18n::Lang::En)
                         } else {
                             label.clone()
                         }
@@ -1211,6 +1233,15 @@ mod tests {
             }
         }
         assert!(checked > 40, "only {checked} ids found");
+    }
+
+    #[test]
+    fn the_confirmation_row_follows_the_language() {
+        assert_eq!(
+            ask_text("Confirmer", "Supprimer", false),
+            "Confirmer : Supprimer ?"
+        );
+        assert_eq!(ask_text("Confirm", "Delete", true), "Confirm: Delete?");
     }
 
     #[test]
