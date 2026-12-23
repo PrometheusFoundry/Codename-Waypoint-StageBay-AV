@@ -25,7 +25,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     const page = await ctx.newPage(); page.setDefaultTimeout(5000);
     await ctx.route('**/app.js', async (r) => { await new Promise((d) => setTimeout(d, 1500)); await r.continue(); });
     await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`, { waitUntil: 'commit' });
-    const seen = () => page.evaluate(() => [document.querySelector('flashback-slot p').checkVisibility(), document.getElementById('flashback-frame').style.visibility]);
+    const seen = () => page.evaluate(() => [document.querySelector('stagebay-media-slot p').checkVisibility(), document.getElementById('stagebay-media-frame').style.visibility]);
     await wait('the page to say that the player loads', async () => (await seen().catch(() => '')).toString() === 'true,hidden');
     await wait('the player in its place', async () => (await seen()).toString() === 'false,visible');
     await ctx.unroute('**/app.js');
@@ -46,7 +46,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await wait('OSC panic', async () => /Nothing playing/.test(await ui.locator('#activeList').innerText()));
     // A dropped file: the test stands in for WebView2, which looks the path up.
     await ui.evaluate(() => {
-      parent.window.chrome = { webview: { postMessageWithAdditionalObjects: (m) => fetch(`/__test/dropped/${m.replace('flashback-drop:', '')}`) } };
+      parent.window.chrome = { webview: { postMessageWithAdditionalObjects: (m) => fetch(`/__test/dropped/${m.replace('stagebay-media-drop:', '')}`) } };
       const dt = new DataTransfer(); dt.items.add(new File(['x'], 'Opener one.webm'));
       const e = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }); e.stagebayTest = true;
       document.getElementById('cueTable').dispatchEvent(e);
@@ -149,7 +149,7 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     wire.close();
 
     // A frozen operator screen must not hold up the show: the playback page's timers keep their pace, on any page of StageBay.
-    const pace = (hidden) => page.evaluate((h) => { document.getElementById('flashback-frame').style.visibility = h ? 'hidden' : 'visible'; }, hidden)
+    const pace = (hidden) => page.evaluate((h) => { document.getElementById('stagebay-media-frame').style.visibility = h ? 'hidden' : 'visible'; }, hidden)
       .then(() => engine().evaluate(() => new Promise((done) => { let last = performance.now(), worst = 0, n = 0; const t = setInterval(() => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (++n === 60) { clearInterval(t); done(worst); } }, 33); })));
     const hang = ui.evaluate(() => { const t = Date.now(); while (Date.now() - t < 3000); });
     const worst = await pace(true); await hang; await pace(false);

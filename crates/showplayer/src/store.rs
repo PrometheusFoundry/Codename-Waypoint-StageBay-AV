@@ -227,7 +227,10 @@ pub struct Import {
 pub fn import_settings(file: &Value, current: &Value) -> Import {
     let mut r = Import::default();
     let s = &file["settings"];
-    if (file["app"] != SETTINGS_APP && file["app"] != LEGACY_SETTINGS_APP) || file["version"] != 1 || !s.is_object() {
+    if (file["app"] != SETTINGS_APP && file["app"] != LEGACY_SETTINGS_APP)
+        || file["version"] != 1
+        || !s.is_object()
+    {
         r.skipped.push("not a StageBay Media settings file".into());
         return r;
     }

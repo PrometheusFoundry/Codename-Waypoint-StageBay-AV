@@ -137,7 +137,7 @@ fn take_drop(args: &ICoreWebView2WebMessageReceivedEventArgs) -> windows_core::R
             return Ok(());
         }
         let text = take_pwstr(s);
-        let Some(id) = text.strip_prefix("flashback-drop:") else {
+        let Some(id) = text.strip_prefix("stagebay-media-drop:") else {
             return Ok(());
         };
         let files = args

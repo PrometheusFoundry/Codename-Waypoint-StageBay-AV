@@ -9,10 +9,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 
-const SLOT: &str = include_str!("../../../apps/desktop-ui/flashback-slot.js");
-const STAGEBAY: &str = "<!doctype html><title>StageBay</title><style>html,body{margin:0;height:100%}flashback-slot{height:100%}</style>
+const SLOT: &str = include_str!("../../../apps/desktop-ui/media-server-slot.js");
+const STAGEBAY: &str = "<!doctype html><title>StageBay</title><style>html,body{margin:0;height:100%}stagebay-media-slot{height:100%}</style>
 <script>window.__TAURI_INTERNALS__ = { convertFileSrc: (_, s) => `http://${s}.localhost:${location.port}/` };</script>
-<script>SLOT</script><body><flashback-slot data-loading='Loading'><!--StageBay's framework puts this here--></flashback-slot>";
+<script>SLOT</script><body><stagebay-media-slot data-loading='Loading'><!--StageBay's framework puts this here--></stagebay-media-slot>";
 
 struct Pretend;
 impl Platform for Pretend {
