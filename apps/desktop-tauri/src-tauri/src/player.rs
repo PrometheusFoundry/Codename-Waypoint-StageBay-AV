@@ -75,7 +75,8 @@ pub fn started_again(main: &WebviewWindow, args: Vec<String>, cwd: &str) {
 /// `wire` is the lighting output, shared with the Cues page.
 pub fn set_up(app: &tauri::App, wire: Shared) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
-    let dir = app.path().app_config_dir()?.join("media-server");
+    // Keep the established app-data directory so existing StageBay shows and settings remain available.
+    let dir = app.path().app_config_dir()?.join("flashback");
     let standalone = app
         .path()
         .config_dir()
