@@ -23,7 +23,12 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await wait('server', () => /ready/.test(said));
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 }, permissions: ['midi', 'midi-sysex', 'microphone'] });
     const page = await ctx.newPage(); page.setDefaultTimeout(5000);
-    await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`);
+    await ctx.route('**/app.js', async (r) => { await new Promise((d) => setTimeout(d, 1500)); await r.continue(); });
+    await page.goto(`http://stagebay.localhost:${port}/__test/stagebay`, { waitUntil: 'commit' });
+    const seen = () => page.evaluate(() => [document.querySelector('flashback-slot p').checkVisibility(), document.getElementById('flashback-frame').style.visibility]);
+    await wait('the page to say that the player loads', async () => (await seen().catch(() => '')).toString() === 'true,hidden');
+    await wait('the player in its place', async () => (await seen()).toString() === 'false,visible');
+    await ctx.unroute('**/app.js');
     await wait('operator page', () => page.frames().some((f) => /index\.html/.test(f.url())));
     const ui = page.frames().find((f) => /index\.html/.test(f.url()));
     assert.doesNotMatch(await ui.locator('body').innerText(), /Flashback Player/);

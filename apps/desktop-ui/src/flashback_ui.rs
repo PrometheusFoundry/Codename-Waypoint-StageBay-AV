@@ -8,7 +8,7 @@ use leptos::prelude::*;
 #[component]
 pub fn FlashbackWorkspace() -> impl IntoView {
     if cfg!(feature = "tauri") {
-        view! { <flashback-slot data-testid="section-mediaserver"></flashback-slot> }.into_any()
+        view! { <flashback-slot data-testid="section-mediaserver" data-loading=tr("Chargement du serveur m\u{e9}dia...")></flashback-slot> }.into_any()
     } else {
         view! {
             <section class="cw-pane cw-centre" data-testid="section-mediaserver" aria-label=tr("Serveur m\u{e9}dia")>

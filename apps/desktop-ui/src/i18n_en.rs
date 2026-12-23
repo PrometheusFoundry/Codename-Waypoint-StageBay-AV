@@ -1153,6 +1153,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Chargement des c\u{e2}bles...", "Loading cables..."),
     (
+        "Chargement du serveur m\u{e9}dia...",
+        "Loading the media server...",
+    ),
+    (
         "Base de donn\u{e9}es, originaux copi\u{e9}s, exports et manifeste SHA-256, relus avant d'\u{ea}tre accept\u{e9}s",
         "Database, copied originals, exports and SHA-256 manifest, re-read before being accepted",
     ),
