@@ -63,7 +63,21 @@ pub struct Item {
     pub ip: String,
     #[serde(default)]
     pub notes: String,
+    /// Set when the item was placed from the device library (model, cards, lens).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<LibraryRef>,
     pub modules: Vec<Module>,
+}
+
+/// Which library model an item was placed from, with its chosen cards and lens.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryRef {
+    pub model: String,
+    /// slot id to card id.
+    #[serde(default)]
+    pub cards: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub lens: Option<String>,
 }
 
 /// One side of a patch.
@@ -80,6 +94,9 @@ pub struct Patch {
     /// Optional cable id of the takeoff, so the patch list joins the cable list.
     #[serde(default)]
     pub cable: String,
+    /// Adapter the gear list must carry for this patch (empty when none).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub adapter: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -276,6 +293,7 @@ impl Gear {
             from,
             to,
             cable: cable.trim().into(),
+            adapter: String::new(),
         });
         Ok(())
     }
@@ -319,6 +337,7 @@ impl Gear {
                         from: a.clone(),
                         to: b,
                         cable: String::new(),
+                        adapter: String::new(),
                     });
                     made += 1;
                     break;

@@ -9,6 +9,7 @@ publish = false
 cablepath-app-dto = { path = "../app-dto" }
 cablepath-labels = { path = "../labels" }
 cablepath-ledwall = { path = "../ledwall" }
+cablepath-showctl = { path = "../showctl" }
 cablepath-showfile = { path = "../showfile" }
 rust_xlsxwriter = { version = "=0.94.0", default-features = false }
 
