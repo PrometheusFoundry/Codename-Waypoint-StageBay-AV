@@ -85,20 +85,31 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
       const c = app.show.cues[0]; c.vst = c.vst || { bypass: false, slots: [] };
       await app.vst.addPlugin(c, app.vst.plugins[0]); return c.id;
     });
-    await ui.locator('#cueBody tr').first().click();
-    await page.keyboard.press('Space');
-    await wait('the plug-in in the sound path', () => engine().evaluate((id) => [...playback.engine.runs.values()].some((r) => r.cue.id === id && r.vst), cue));
-    await new Promise((r) => setTimeout(r, 500));
-    const vstSound = await engine().evaluate(async (id) => {
-      const r = [...playback.engine.runs.values()].find((x) => x.cue.id === id && x.vst), ctx = r.g.ctx;
-      const tap = (n) => { const a = ctx.createAnalyser(); a.fftSize = 8192; n.connect(a); return a; }, a = tap(r.g.makeup), b = tap(r.vst.node);
-      let breaks = 0; r.vst.node.port.onmessage = (e) => { if (e.data.type === 'underrun') breaks++; };
-      await new Promise((d) => setTimeout(d, 3000));
-      const rms = (x) => { const v = new Float32Array(8192); x.getFloatTimeDomainData(v); return Math.sqrt(v.reduce((s, y) => s + y * y, 0) / v.length); };
-      return { ratio: rms(b) / rms(a), breaks };
-    }, cue);
-    assert.ok(Math.abs(vstSound.ratio - 0.5) < 0.03, `the plug-in's sound is wrong: ${JSON.stringify(vstSound)}`);
-    assert.equal(vstSound.breaks, 0, 'breaks in the sound');
+    // First as requests to the host, as when the sound link does not open; then over the link, without any.
+    let requests = 0; ctx.on('request', (r) => { if (/__vst\?/.test(r.url())) requests++; });
+    await engine().evaluate(() => { const real = fetch; window.fetch = (u, o) => (!window.linked && /vst:link/.test(u) ? Promise.reject(new Error('test')) : real(u, o)); });
+    for (const linked of [false, true]) {
+      if (linked) {
+        await engine().evaluate(() => { window.linked = true; playback.engine.stopAll(); });
+        await wait('the cue at an end', () => engine().evaluate(() => !playback.engine.runs.size));
+        await new Promise((r) => setTimeout(r, 600)); requests = 0;
+      }
+      await ui.locator('#cueBody tr').first().click();
+      await page.keyboard.press('Space');
+      await wait('the plug-in in the sound path', () => engine().evaluate((id) => [...playback.engine.runs.values()].some((r) => r.cue.id === id && r.vst), cue));
+      await new Promise((r) => setTimeout(r, 500));
+      const vstSound = await engine().evaluate(async (id) => {
+        const r = [...playback.engine.runs.values()].find((x) => x.cue.id === id && x.vst), ctx = r.g.ctx;
+        const tap = (n) => { const a = ctx.createAnalyser(); a.fftSize = 8192; n.connect(a); return a; }, a = tap(r.g.makeup), b = tap(r.vst.node);
+        let breaks = 0; r.vst.node.port.onmessage = (e) => { if (e.data.type === 'underrun') breaks++; };
+        await new Promise((d) => setTimeout(d, 3000));
+        const rms = (x) => { const v = new Float32Array(8192); x.getFloatTimeDomainData(v); return Math.sqrt(v.reduce((s, y) => s + y * y, 0) / v.length); };
+        return { ratio: rms(b) / rms(a), in: rms(a), out: rms(b), state: ctx.state, breaks };
+      }, cue);
+      assert.ok(Math.abs(vstSound.ratio - 0.5) < 0.03, `the plug-in's sound is wrong: linked ${linked} ${JSON.stringify(vstSound)}`);
+      assert.equal(vstSound.breaks, 0, 'breaks in the sound');
+      assert.equal(requests === 0, linked, `${requests} sound requests`);
+    }
     await ui.evaluate(() => sp.vstCmd({ cmd: 'crash' }));
     await wait('dry sound after the helper crashed', () => engine().evaluate((id) => [...playback.engine.runs.values()].some((r) => r.cue.id === id && !r.vst), cue));
 
