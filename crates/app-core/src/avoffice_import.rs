@@ -146,6 +146,7 @@ pub fn preview(p: &Project, existing: &Gear) -> Preview {
                 from,
                 to,
                 cable: String::new(),
+                adapter: String::new(),
             }),
             Err(why) => out.rejected.push((e.id.clone(), why)),
         }
