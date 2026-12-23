@@ -1,33 +1,42 @@
 # StageBay Media Server
 
-The Media Server provides cue-based playback for video, audio, still images and text, with multiple display outputs and external show-control integration.
+The Media Server is StageBay's integrated workspace for cue-driven audio and video playback, output management, and media preparation.
 
-## Start and operate
+It is hosted by the StageBay desktop application and operates locally. The workspace is designed for live production environments where playback continuity, predictable control, and recovery behaviour matter.
 
-Open the **Media Server** workspace from the StageBay desktop application. Use the cue list to organise media and show-control actions. The standby marker identifies the next cue; **GO** fires it. Use the operator controls for pause, stop and panic actions.
+## Capabilities
 
-## Shows and media
+- Cue-based playback with standby, GO, stop, pause, resume, waits, and sequence behaviour.
+- Audio and video playback with multiple output windows.
+- Media preparation and conversion through FFmpeg, with source files preserved.
+- Output placement and display management.
+- OSC and MIDI control where enabled by the operator.
+- Audio processing and optional VST3 hosting.
+- Show-file save, recovery, and version history.
+- Playback/operator separation so ordinary workspace navigation does not interrupt an active show.
 
-StageBay show files store cue configuration and media references. Media is referenced by path and may be collected alongside a show when preparing a portable production folder. Missing media is reported to the operator and must be relinked explicitly. Original media files are not modified by playback.
+## Running inside StageBay
 
-## Outputs
+The Media Server is started by the StageBay desktop shell. Its playback surface remains alive while the operator navigates to other StageBay workspaces. Output windows are created and managed by the desktop host.
 
-Video outputs can be opened on available displays in windowed or fullscreen mode. Output routing and display behaviour depend on the host operating system and available hardware. Verify the target machine, displays and audio devices before a production.
+The browser-only demonstration does not provide the native playback host, hardware access, or full output-window behaviour.
 
-## Control and integration
+## Data and compatibility
 
-The media engine supports local show-control integration, including OSC and lighting workflows configured by the operator. Network outputs are subject to StageBay's local-network and opt-in safety rules. Confirm ports and feedback destinations before connecting external control systems.
+Show data and media remain on the local workstation or production storage selected by the operator. Conversion creates derived files and does not overwrite source media.
 
-## Media tools
+The application retains compatibility handling for supported existing show files and settings. Compatibility behaviour is covered by the StageBay integration tests.
 
-Supported media formats depend on the installed decoding and conversion tools. When conversion is required, StageBay works on derived media and leaves the source file intact. Optional helper tools are discovered at runtime and are not assumed to be bundled with every installation.
+## Safety and production use
 
-## Audio and plug-ins
+- Test shows, outputs, and control mappings before using them in a live production.
+- Confirm display assignments and audio devices before GO.
+- Verify external-control network settings before enabling remote control.
+- Keep an independent emergency blackout path available for lighting.
+- Run the packaged desktop application for hardware verification; browser tests alone are insufficient.
 
-Audio routing, effects and optional plug-in hosting depend on the installed audio devices and helper components. Test the complete signal path on the production machine. A successful software test does not establish compatibility with every device or plug-in.
+## Development
 
-## Recovery and verification
+The playback engine is hosted by the Rust desktop layer. The web operator interface is located alongside the engine's web assets. StageBay owns the application shell, project integration, show-control and lighting boundaries.
 
-The operator interface and playback runtime are isolated so a failure in one does not automatically imply failure in the other. Recovery behaviour, output capture, MIDI, plug-ins, real projectors and lighting hardware require platform-specific validation.
-
-Consult the StageBay release notes and verification records for the capabilities tested in a given release. Do not treat planned or partially verified functionality as production-certified.
+Build and test instructions are maintained in the repository's root development documentation.

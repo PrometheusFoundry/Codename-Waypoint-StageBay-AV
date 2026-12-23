@@ -1,8 +1,8 @@
-//! OSC 1.0 message encoding for the Flashback bridge (ADR-0009: StageBay drives
-//! Flashback over local OSC, default UDP 53100). Pure; no sockets here.
+//! OSC 1.0 message encoding for the StageBay Media Server bridge (ADR-0009: StageBay drives
+//! the media server over local OSC, default UDP 53100). Pure; no sockets here.
 
-/// Flashback's default OSC input port.
-pub const FLASHBACK_PORT: u16 = 53100;
+/// The StageBay Media Server's default OSC input port.
+pub const MEDIA_SERVER_OSC_PORT: u16 = 53100;
 
 fn pad(b: &mut Vec<u8>) {
     b.push(0);

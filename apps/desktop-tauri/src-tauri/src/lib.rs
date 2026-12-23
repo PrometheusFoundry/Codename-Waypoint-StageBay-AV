@@ -1086,8 +1086,8 @@ fn dmx_send(
     out.send(&frames).map_err(AppError::Network)
 }
 
-/// Send one OSC message to Flashback (this machine by default, UDP 53100).
-/// The screen only calls this while its "Piloter Flashback (OSC)" switch is on.
+/// Send one OSC message to the StageBay Media Server (this machine by default, UDP 53100).
+/// The screen only calls this while its "Piloter le serveur média (OSC)" switch is on.
 #[tauri::command]
 fn osc_send(
     address: String,
@@ -1108,7 +1108,7 @@ fn osc_send(
         .expect("sender was just created")
         .send(
             host.as_deref().unwrap_or(""),
-            port.unwrap_or(cablepath_app_core::dmxout::FLASHBACK_PORT),
+            port.unwrap_or(cablepath_app_core::dmxout::MEDIA_SERVER_OSC_PORT),
             &address,
             &args,
         )

@@ -1,4 +1,5 @@
-//! StageBay Media Server operator and playback pages, served by the local Rust host.
+//! StageBay Media Server pages (`web/`, copied unchanged) and the few files that
+//! stand in for Electron (`host/`).
 
 use crate::look;
 
@@ -22,25 +23,26 @@ static WEB: &[(&str, &[u8])] = files!("web":
 
 static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js", "stagebay.css");
 
-/// The font used by the StageBay Media Server pages.
+/// The font of StageBay's own pages.
 const FONT: (&str, &[u8]) = (
     "fonts/source-sans-3-latin.woff2",
     include_bytes!("../../../apps/desktop-ui/fonts/source-sans-3-latin.woff2"),
 );
 
-/// Small wording adjustments shared by the embedded operator pages.
+/// The embedded operator pages use StageBay Media Server terminology.
+
 const WORDS: &[(&str, &str, &str)] = &[
     ("index.html", ">CUE LIST<", ">Cue List<"),
     ("scrub.js", "'SCRUB'", "'Scrub'"),
 ];
 
-/// Operator manual shown from File › Open README.
+/// StageBay Media Server manual, for File › Open README.
 pub const README: &str = concat!(
-    "# StageBay Media Server\\n\\nThis guide covers the integrated StageBay media playback workspace.\\n\\n---\\n\\n",
+    "# StageBay Media Server\n\nThe Media Server is StageBay's integrated playback workspace. Its manual follows.\nStarting, installing and updating it as a program of its own do not apply here, and shows are saved as `.stagebay-media`. Old `.showplayer` shows open as before.\n\n---\n\n",
     include_str!("../web/README.md")
 );
 
-/// The embedded pages may load and call nothing but this host.
+/// The pages may load and call nothing but this host.
 const PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 /// A script cue compiles the operator's code, and may reach nothing at all.
 const SCRIPT_WORKER_CSP: &str = "default-src 'none'; script-src 'unsafe-eval'";
@@ -90,7 +92,7 @@ fn in_our_words(name: &str, text: &str) -> String {
     mine.fold(text.to_string(), |t, w| t.replace(w.1, w.2))
 }
 
-/// The embedded pages receive StageBay's security policy and integration bridge; what differs is added
+/// The pages are served from the StageBay media engine assets; what differs is added
 /// here: no `file:` policy (the header above replaces it), the `sp` bridge
 /// first, StageBay's sheet last, and local files read through the host.
 fn with_bridge(html: &str) -> String {
@@ -167,20 +169,28 @@ mod tests {
         }
     }
 
-    /// Keep the operator-facing strings free of legacy product branding.
+    /// Operator-facing pages must remain free of legacy product branding.
     #[test]
-    fn the_operator_uses_stagebay_branding() {
+    fn the_operator_sees_stagebay_branding() {
+        for (file, from, _) in WORDS {
+            let body = WEB.iter().find(|(n, _)| n == file).unwrap().1;
+            let text = std::str::from_utf8(body).unwrap();
+            assert!(text.contains(from), "{file}: {from}");
+        }
         for (name, _) in WEB
             .iter()
             .filter(|(n, _)| n.ends_with("js") || n.ends_with("html"))
         {
             let text = String::from_utf8(page(name).unwrap().body).unwrap();
-            assert!(!text.contains("Flashback Player"), "{name} exposes legacy product branding");
+            for l in text.lines().filter(|l| l.contains("Flashback Player")) {
+                let hidden = name == "mediatools.js" && l.contains("(ShowPlayer|Flashback Player)");
+                assert!(hidden, "{name}: {l}");
+            }
         }
     }
 
     #[test]
-    fn the_bridge_comes_before_media_server_scripts() {
+    fn the_bridge_comes_before_media_scripts() {
         for p in ["index.html", "playback.html"] {
             let html = String::from_utf8(page(p).unwrap().body).unwrap();
             let first = html.split("<script src=\"").nth(1).unwrap();
@@ -191,7 +201,7 @@ mod tests {
         assert_eq!(page("scriptworker.js").unwrap().csp, SCRIPT_WORKER_CSP);
     }
 
-    /// `web/` holds every served file, so updates remain explicit and complete.
+    /// `web/` holds every file, so an media engine update cannot be half made.
     #[test]
     fn every_file_in_web_is_listed() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("web");

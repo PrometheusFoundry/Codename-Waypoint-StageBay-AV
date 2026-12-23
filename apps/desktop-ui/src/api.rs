@@ -579,7 +579,7 @@ mod tauri_ipc {
         .map(|_| ())
     }
 
-    /// Send one OSC message to Flashback; returns where it went.
+    /// Send one OSC message to the StageBay Media Server; returns where it went.
     pub async fn osc_send(address: &str, args: &[String]) -> Result<String, String> {
         let json = invoke_json(
             "osc_send",

@@ -2,12 +2,13 @@
 name = "cablepath-showplayer"
 version = "0.1.0"
 edition = "2024"
-description = "StageBay media playback engine and Rust host for cue-based audio, video, image, text, lighting and show control"
+description = "StageBay Media Server playback engine and Rust desktop host"
 publish = false
 
 [dependencies]
 cablepath-showctl = { path = "../showctl" }
 serde_json = "1.0.154"
 sha2 = "0.10.9"
-# Local-only sound link between the playback page and plug-ins.
+# The sound link between the playback page and the plug-ins, on this computer
+# only. MIT OR Apache-2.0, works offline, no TLS and no async runtime.
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }

@@ -77,11 +77,11 @@ const MEDIA: &[FileFilter] = &[
         extensions: &["*"],
     },
 ];
-/// A show's file extension. Inside it is Flashback's own format, so a show
+/// A show's file extension. The show data uses the established playback format, so a show
 /// goes back and forth by renaming it.
 pub(crate) const SHOW: &str = "stagebay-media";
 const SHOWS: &[FileFilter] = &[FileFilter {
-    name: "StageBay Media show, Flashback show",
+    name: "StageBay Media show",
     extensions: &[SHOW, "showplayer", "json"],
 }];
 const SHOW_OUT: FileFilter = FileFilter {
@@ -222,20 +222,20 @@ fn done(r: Result<(), String>) -> Value {
     or_error(r.map(|()| json!({ "ok": true })))
 }
 
-/// Where Flashback's helper programs may be, best first.
+/// Where media helper programs may be, best first.
 #[derive(Default)]
 pub struct Tools {
     /// Folders with ffmpeg and ffprobe; `PATH` comes last.
     pub ffmpeg: Vec<PathBuf>,
     /// Folders with `sp-vsthost`.
     pub vst: Vec<PathBuf>,
-    /// Where this computer keeps its VST3 plug-ins, and Flashback's test one.
+    /// Where this computer keeps its VST3 plug-ins, and the media engine test plug-in.
     pub vst_plugins: Vec<PathBuf>,
 }
 
 impl Host {
     /// `dir` is the player's own data folder. `standalone` is the settings
-    /// file of a Flashback Player installed beside StageBay, read once on the
+    /// legacy settings file from a previous standalone installation, read once on the
     /// first start. `wire` is the lighting output shared with the Cues page.
     pub fn new(
         dir: PathBuf,
@@ -248,7 +248,7 @@ impl Host {
         log.write(
             "INFO",
             &format!(
-                "==== Flashback in StageBay start ==== {} {}",
+                "==== StageBay Media Server start ==== {} {}",
                 std::env::consts::OS,
                 std::env::consts::ARCH
             ),
@@ -450,7 +450,7 @@ impl Host {
         self.vst.stop();
         self.platform.keep_awake(false);
         self.log
-            .write("INFO", "==== Flashback in StageBay stop ====");
+            .write("INFO", "==== StageBay Media Server stop ====");
     }
 
     /// Both pages follow the helper: one shows it, the other plays through it.
@@ -830,7 +830,7 @@ impl Host {
         let path = match file {
             Some(f) if o["saveAs"] != true => PathBuf::from(f),
             _ => {
-                // "Save as" turns an old Flashback show into one of ours.
+                // "Save as" turns an legacy show into one of ours.
                 let old = Path::new(file.unwrap_or("Untitled")).with_extension(SHOW);
                 let to = self
                     .platform
@@ -1061,7 +1061,7 @@ impl Host {
         }
     }
 
-    /// One call of the page. The names are the channels of Flashback's
+    /// One call of the page. The names are the channels of the media engine's
     /// `preload.js`.
     fn call(&self, op: &str, mut args: Vec<Value>) -> Result<Value, String> {
         args.resize(args.len().max(3), Value::Null);
@@ -1332,7 +1332,7 @@ impl Host {
                     return Ok(json!({ "error": "Too many lighting frames per second" }));
                 }
                 done(Light::read(&a, self.allow_public()).and_then(|l| {
-                    let sent = lock(&self.wire).send(wire::Part::Flashback, &l.frame());
+                    let sent = lock(&self.wire).send(wire::Part::MediaServer, &l.frame());
                     sent.map_err(|e| e.to_string())
                 }))
             }

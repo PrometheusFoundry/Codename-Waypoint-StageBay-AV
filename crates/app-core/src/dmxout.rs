@@ -3,12 +3,12 @@
 //! in `cablepath_showctl::dmx::destination`. Packet layouts UNVERIFIED on real gear.
 
 use cablepath_app_dto::FrameDto;
-pub use cablepath_showctl::osc::FLASHBACK_PORT;
+pub use cablepath_showctl::osc::MEDIA_SERVER_OSC_PORT;
 pub use cablepath_showctl::wire::Shared;
 use cablepath_showctl::wire::{self, Part};
 use std::net::{SocketAddrV4, UdpSocket};
 
-/// The Cues page's way to the lighting output it shares with Flashback.
+/// The Cues page's way to the lighting output it shares with StageBay Media Server.
 #[derive(Default)]
 pub struct DmxSender(Shared);
 
@@ -47,7 +47,7 @@ impl DmxSender {
     }
 }
 
-/// Sends OSC messages to Flashback on this machine (or another host on the
+/// Sends OSC messages to StageBay Media Server on this machine (or another host on the
 /// local network). Off unless the operator turns it on in the screen.
 pub struct OscSender {
     socket: UdpSocket,
@@ -91,10 +91,10 @@ impl OscSender {
     }
 }
 
-/// Flashback's default OSC feedback port.
+/// StageBay Media Server's default OSC feedback port.
 pub const FEEDBACK_PORT: u16 = 53101;
 
-/// Listens for Flashback's `/showplayer/...` feedback. Non-blocking: call
+/// Listens for StageBay Media Server's `/showplayer/...` feedback. Non-blocking: call
 /// `poll` on a timer. Binds to this machine only unless given a local address.
 pub struct OscListener {
     socket: UdpSocket,
