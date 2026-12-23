@@ -402,9 +402,30 @@ button.chip:hover { text-decoration: underline; text-underline-offset: 2px; }
    "Édition" menus; only messages show here. */
 .cc.edit .project-toolbar > :not([role="alert"]), .cc.edit [data-testid="ws-drawing"],
 .cc.edit .cmd-strip:not(:has([role="alert"], .warn-note, .blockers, .shared-runs-bar)) { display: none; }
-/* On the project page the commands are the page: one row each. */
-.cc:not(.edit) .cmd-strip { flex-direction: column; align-items: stretch; gap: var(--s2); padding: var(--s3) var(--s3) var(--s2); border-bottom: 1px solid var(--void); }
-.cc:not(.edit) .cmd-strip > * { flex: none; }
+/* Project page: the start panel on the left, the totals on the right. */
+.cc:not(.edit) .main:has([data-testid="section-projects"]) { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) var(--side-r); column-gap: 2px; background: var(--void); }
+.cc:not(.edit) .main:has([data-testid="section-projects"]) > :is(.subtabs, .app-error) { grid-column: 1 / -1; }
+.cc:not(.edit) .main:has([data-testid="section-projects"]) > [data-testid="section-projects"] { grid-area: 3 / 2; background: var(--bg-1); }
+.cc:not(.edit) .cmd-strip { grid-area: 3 / 1; display: block; overflow: auto; padding: 0; }
+.cc:not(.edit) .cmd-strip > * { padding: var(--s3); }
+.cc:not(.edit) .cmd-strip > .project-toolbar { border-bottom: 1px solid var(--void); }
+.cc:not(.edit) .cmd-strip > .plan-toolbar { padding-bottom: 0; border-bottom: 0; }
+.cc:not(.edit) .cmd-strip > p { margin: 0; padding-top: var(--s2); }
+.cc:not(.edit) .by-path input { width: min(36rem, 45vw); margin-right: var(--s1); }
+.cc:not(.edit) .by-path[open] { flex: 1 0 100%; }
+.start-name { flex: 1 0 100%; margin-bottom: var(--s1); }
+.start-name h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.start-name p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.project-toolbar > h3 { flex: 1 0 100%; margin: 0; font-size: var(--fs-menu); font-weight: 600; }
+.recent { flex: 1 0 100%; margin-top: var(--s3); }
+.recent h3 { margin: 0 0 var(--s1); font-size: var(--fs-menu); font-weight: 600; }
+.recent ul { margin: 0 calc(-1 * var(--s3)); padding: 0; list-style: none; }
+.project-toolbar .recent .nav-row { display: grid; grid-template-columns: minmax(8rem, 16rem) minmax(0, 1fr); gap: var(--s4); align-items: center; background: none; border: 0; border-radius: 0; text-align: left; }
+.project-toolbar .recent .nav-row:hover:not(:disabled) { background: var(--bg-2); }
+.recent .nav-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-testid="section-projects"] .kpi-grid { flex-direction: column; border-bottom: 0; }
+[data-testid="section-projects"] .kpi-card { border: 0; border-bottom: 1px solid var(--bg-2); }
+[data-testid="section-projects"] .kpi-card > .value { order: 1; margin-left: auto; }
 .project-toolbar p { flex-basis: 100%; }
 
 /* ------------------------------------------------------------- Workspace */
@@ -1201,6 +1222,34 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .mx-mute { height: 22px; font-size: var(--fs-micro); }
 .mx-mute.mx-muted { background: #b3261e; color: #fff; }
 .mx-num { text-align: center; font-size: var(--fs-micro); color: var(--text-2); }
-.gear-ws textarea { width: 100%; box-sizing: border-box; }
-.gear-ws table td { padding: 2px 10px 2px 0; white-space: nowrap; }
-.gear-ws .cw-pane > table { margin: 0 var(--s3); }
+/* An empty table is its message, not a row of titles. */
+.split-main .table:has(> tbody:empty) { display: none; }
+
+/* Equipment: the device on top, the patch list below, as on a patch bay. */
+.gear-main { display: grid; grid-template-rows: minmax(0, 3fr) minmax(11rem, 2fr); gap: 2px; min-width: 0; min-height: 0; background: var(--void); }
+.gear-ws .pane-head { align-items: center; padding-right: var(--s3); }
+.gear-ws .pane-head > .btn { margin-left: auto; }
+.gear-items { margin: 0; padding: var(--s1) 0; list-style: none; }
+.gear-items .nav-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.gear-items .nav-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gear-items .muted { flex: none; font-size: var(--fs-sec); }
+.gear-body { flex: 1; min-height: 0; overflow: auto; }
+.gear-body > .form-grid { padding: var(--s2) var(--s3) var(--s3); }
+.gear-body > section { border-top: 1px solid var(--void); padding: var(--s2) 0 var(--s3); }
+.gear-body .card-head { padding: 0 var(--s3); min-height: 26px; }
+.gear-body h3, .gear-ws .split-side h3 { margin: 0; font-size: var(--fs-menu); font-weight: 600; }
+.gear-ws .table :is(th, td):first-child { padding-left: var(--s3); }
+.gear-ws .table td.end { text-align: right; }
+.gear-ws .table td .btn { height: 20px; min-width: 20px; padding: 0 5px; }
+.gear-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); padding: var(--s1) var(--s3); }
+.gear-line label { display: flex; flex-direction: column; gap: 4px; flex: 0 1 7rem; color: var(--text-2); font-size: var(--fs-sec); }
+.gear-line label.grow { flex: 1 1 10rem; }
+.gear-line label > :is(input, select) { width: 100%; }
+.gear-add { flex: none; padding-block: 6px; background: var(--bg-2); }
+.gear-add > .field { flex: 1 1 8rem; width: 0; min-width: 0; }
+.gear-note { margin: 0; padding: var(--s2) var(--s3); overflow-wrap: anywhere; }
+.gear-ws .split-side > section > .btn { align-self: flex-start; }
+.gear-ws .split-side p { margin: 0; }
+.gear-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.gear-list:empty { display: none; }
+.gear-list li > span { display: block; overflow-wrap: anywhere; }
