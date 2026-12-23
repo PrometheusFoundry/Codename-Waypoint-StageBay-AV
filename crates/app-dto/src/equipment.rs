@@ -18,6 +18,10 @@ pub struct EquipmentTypeDto {
     pub weight_g: Option<i64>,
     /// Modes as `(name, channel count)`.
     pub modes: Vec<(String, u32)>,
+    /// Slot names per mode, as `(mode, names)`. A mode of a type stored before names were kept has
+    /// none: re-import the file.
+    #[serde(default)]
+    pub mode_slots: Vec<(String, Vec<String>)>,
     /// Reader warnings kept with the type.
     pub warnings: Vec<String>,
 }

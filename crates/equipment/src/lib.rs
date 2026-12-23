@@ -38,6 +38,10 @@ pub struct ModeSummary {
     pub channel_count: u32,
     /// Highest used slot per DMX break (break number to slot count), as the file declared.
     pub footprint_by_break: BTreeMap<u32, u16>,
+    /// Name of each DMX slot of the lowest break, slot 1 first (`gdtf::slot_names`). Empty for
+    /// types stored before names were kept: re-import the file to fill it.
+    #[serde(default)]
+    pub slot_names: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,6 +121,7 @@ pub fn from_gdtf(ft: &FixtureType) -> EquipmentType {
             name: m.name.clone(),
             channel_count: m.channels.len() as u32,
             footprint_by_break: m.footprint_by_break.clone(),
+            slot_names: cablepath_gdtf::slot_names(m),
         })
         .collect();
     EquipmentType {
