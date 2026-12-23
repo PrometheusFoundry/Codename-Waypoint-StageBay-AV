@@ -2034,6 +2034,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Address or universe unreadable.",
     ),
     ("Adresse de d\u{e9}part", "Start address"),
+    (
+        "Ce mode n\u{2019}a aucun canal utilisable.",
+        "This mode has no usable channel.",
+    ),
+    (
+        "Plus de place dans l\u{2019}univers 1.",
+        "No room left in universe 1.",
+    ),
+    (
+        "Ajouter depuis la biblioth\u{e8}que",
+        "Add from the library",
+    ),
     ("Mute", "Mute"),
     (
         "Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).",
