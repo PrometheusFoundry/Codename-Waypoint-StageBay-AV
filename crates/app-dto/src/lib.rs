@@ -1602,6 +1602,10 @@ pub struct AudioStripDto {
     /// true = channel open (not muted).
     pub on: bool,
     pub pan: f32,
+    /// Preamp, EQ, dynamics, sends and colour as `(key, value)` pairs in natural units
+    /// (the keys of `cablepath_audio::Proc`). Only the keys this kind of strip has.
+    #[serde(default)]
+    pub params: Vec<(String, f32)>,
 }
 
 /// State of the console link.

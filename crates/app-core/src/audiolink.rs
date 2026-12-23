@@ -59,36 +59,45 @@ impl Link {
             .try_clone()
             .map_err(|e| format!("Liaison impossible : {e}"))?;
         let (b, h, s) = (bank.clone(), heard.clone(), stop.clone());
-        let thread = std::thread::spawn(move || {
-            let mut buf = [0u8; 2048];
-            let mut next_keepalive = Instant::now();
-            let mut asked = false;
-            while !s.load(Ordering::Relaxed) {
-                if Instant::now() >= next_keepalive {
-                    let _ = reader.send_to(&Bank::keepalive().encode(), to);
-                    next_keepalive = Instant::now() + Duration::from_secs(8);
-                    if !asked {
-                        asked = true;
-                        let queries = b.lock().map(|b| b.read_all()).unwrap_or_default();
-                        for q in queries {
-                            let _ = reader.send_to(&q.encode(), to);
-                            std::thread::sleep(Duration::from_millis(2));
-                        }
-                    }
-                }
-                match reader.recv_from(&mut buf) {
-                    Ok((n, from)) if from.ip() == std::net::IpAddr::V4(*to.ip()) => {
-                        if let Ok(m) = Message::decode(&buf[..n]) {
-                            h.fetch_add(1, Ordering::Relaxed);
-                            if let Ok(mut bank) = b.lock() {
-                                bank.apply(&m);
+        let thread =
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 2048];
+                let mut next_keepalive = Instant::now();
+                let mut asked = false;
+                // The opening reads (a few thousand) go out a few at a time, with the replies
+                // read in between, so the socket never holds a whole burst of answers.
+                let mut pending: std::collections::VecDeque<Message> = Default::default();
+                while !s.load(Ordering::Relaxed) {
+                    if Instant::now() >= next_keepalive {
+                        let _ = reader.send_to(&Bank::keepalive().encode(), to);
+                        next_keepalive = Instant::now() + Duration::from_secs(8);
+                        if !asked {
+                            asked = true;
+                            if let Ok(b) = b.lock() {
+                                pending.extend(b.read_all());
+                                pending.extend(b.read_processing());
                             }
                         }
                     }
-                    _ => {}
+                    for q in pending.drain(..pending.len().min(4)) {
+                        let _ = reader.send_to(&q.encode(), to);
+                    }
+                    let _ = reader.set_read_timeout(Some(Duration::from_millis(
+                        if pending.is_empty() { 100 } else { 3 },
+                    )));
+                    match reader.recv_from(&mut buf) {
+                        Ok((n, from)) if from.ip() == std::net::IpAddr::V4(*to.ip()) => {
+                            if let Ok(m) = Message::decode(&buf[..n]) {
+                                h.fetch_add(1, Ordering::Relaxed);
+                                if let Ok(mut bank) = b.lock() {
+                                    bank.apply(&m);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
                 }
-            }
-        });
+            });
         Ok(Self {
             sock,
             to,
@@ -113,6 +122,12 @@ impl Link {
                         fader: s.fader,
                         on: s.on,
                         pan: s.pan,
+                        params: s
+                            .proc
+                            .params()
+                            .into_iter()
+                            .filter(|(k, _)| s.kind.supports(k))
+                            .collect(),
                     })
                     .collect()
             })
@@ -125,7 +140,8 @@ impl Link {
         }
     }
 
-    /// `what`: `fader` (0..1), `on` (1 = open, 0 = muted) or `pan` (0..1).
+    /// `what`: `fader` (0..1), `on` (1 = open, 0 = muted), `pan` (0..1), or a processing
+    /// key such as `gain`, `eq.2.f` or `send.3` in natural units (`cablepath_audio::Proc`).
     pub fn set(&self, kind: &str, n: usize, what: &str, value: f32) -> Result<(), String> {
         let kind = kind_of(kind).ok_or("Famille de tranches inconnue.")?;
         let msg = {
@@ -134,7 +150,13 @@ impl Link {
                 "fader" => b.set_fader(kind, n, value),
                 "on" => b.set_muted(kind, n, value < 0.5),
                 "pan" => b.set_pan(kind, n, value),
-                _ => return Err("R\u{e9}glage inconnu.".into()),
+                _ => match b.set_param(kind, n, what, value) {
+                    Ok(Some(m)) => Some(m),
+                    // Local only (phantom, solo): nothing to send.
+                    Ok(None) => return Ok(()),
+                    Err("no such strip") => return Err("Tranche introuvable.".into()),
+                    Err(_) => return Err("R\u{e9}glage inconnu.".into()),
+                },
             }
         }
         .ok_or("Tranche introuvable.")?;
@@ -228,7 +250,11 @@ mod tests {
         link.set("ch", 5, "on", 0.0).unwrap();
         assert!(link.set("nope", 1, "fader", 0.1).is_err());
         assert!(link.set("ch", 99, "fader", 0.1).is_err());
-        assert!(link.set("ch", 1, "gain", 0.1).is_err());
+        assert!(link.set("ch", 1, "bogus", 0.1).is_err());
+        assert!(link.set("bus", 1, "gain", 0.1).is_err());
+        link.set("ch", 6, "gain", 6.0).unwrap();
+        // Phantom has no OSC address: accepted, nothing sent.
+        link.set("ch", 6, "phantom", 1.0).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             let all = got.lock().unwrap().clone();
@@ -238,7 +264,9 @@ mod tests {
             let mute = all
                 .iter()
                 .find(|m| m.address == "/ch/05/mix/on" && !m.args.is_empty());
-            if let (Some(f), Some(m)) = (fader, mute) {
+            let burst_done = all.iter().any(|m| m.address == "/ch/32/gate/thr")
+                && all.iter().any(|m| m.address == "/dca/8/fader");
+            if let (Some(f), Some(m), true) = (fader, mute, burst_done) {
                 assert_eq!(f.args, vec![Arg::Float(0.75)]);
                 assert_eq!(m.args, vec![Arg::Int(0)]);
                 // The opening burst asked for the strips and kept the console streaming.
@@ -247,6 +275,16 @@ mod tests {
                     all.iter()
                         .any(|m| m.address == "/dca/8/fader" && m.args.is_empty())
                 );
+                assert!(
+                    all.iter()
+                        .any(|m| m.address == "/ch/32/gate/thr" && m.args.is_empty())
+                );
+                let g = all
+                    .iter()
+                    .find(|m| m.address == "/ch/06/preamp/trim" && !m.args.is_empty())
+                    .expect("trim write");
+                assert_eq!(g.args, vec![Arg::Float(2.0 / 3.0)]);
+                assert!(!all.iter().any(|m| m.address.contains("phantom")));
                 break;
             }
             assert!(
