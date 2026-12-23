@@ -393,6 +393,57 @@ fn extract(gdtf: &Node, sha: String) -> Result<FixtureType, GdtfError> {
     })
 }
 
+/// Name of every DMX slot of a mode, for the lowest DMX break it uses, slot 1 first.
+///
+/// The name is the channel's `Attribute` (for example `Dimmer`, `ColorAdd_R`). Characters the
+/// patch syntax cannot hold (whitespace, quote, `=`, `,`, `.`) become `-`. A 16-bit channel
+/// names its second slot `<name>Fine`, a third `<name>Ultra`. Two slots with the same name get
+/// a suffix `2`, `3`, ... so that a cue can address each one. A slot no channel claims is
+/// `Ch<slot>`; nothing is guessed. Empty when the mode has no usable slot.
+pub fn slot_names(mode: &DmxMode) -> Vec<String> {
+    let Some(brk) = mode.footprint_by_break.keys().next().copied() else {
+        return Vec::new();
+    };
+    let width = mode.footprint_by_break[&brk] as usize;
+    let mut raw: Vec<Option<String>> = vec![None; width];
+    for c in mode.channels.iter().filter(|c| c.dmx_break == Some(brk)) {
+        let base: String = c
+            .attribute
+            .as_deref()
+            .unwrap_or("")
+            .chars()
+            .map(|ch| {
+                if ch.is_whitespace() || matches!(ch, '"' | '=' | ',' | '.') {
+                    '-'
+                } else {
+                    ch
+                }
+            })
+            .collect();
+        for (k, slot) in c.offsets.iter().enumerate() {
+            let i = *slot as usize - 1;
+            if i >= width || raw[i].is_some() || base.is_empty() {
+                continue;
+            }
+            raw[i] = Some(match k {
+                0 => base.clone(),
+                1 => format!("{base}Fine"),
+                _ => format!("{base}Ultra"),
+            });
+        }
+    }
+    let mut seen: BTreeMap<String, u32> = BTreeMap::new();
+    raw.into_iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let n = n.unwrap_or_else(|| format!("Ch{}", i + 1));
+            let k = seen.entry(n.to_lowercase()).or_insert(0);
+            *k += 1;
+            if *k == 1 { n } else { format!("{n}{k}") }
+        })
+        .collect()
+}
+
 /// Parse a description.xml document that is already unpacked.
 pub fn parse_description(xml: &[u8], source_sha256: String) -> Result<FixtureType, GdtfError> {
     let root = parse_xml(xml)?;
