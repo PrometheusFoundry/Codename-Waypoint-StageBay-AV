@@ -3,6 +3,7 @@
 //! (not muted).
 
 use crate::osc::{Arg, Message};
+use crate::proc::{self, Proc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -57,6 +58,37 @@ impl Kind {
         }
     }
 
+    /// Preamp (trim, phase, low cut) and head amp: inputs only.
+    pub fn has_preamp(self) -> bool {
+        matches!(self, Kind::Ch | Kind::AuxIn)
+    }
+    pub fn has_gate(self) -> bool {
+        self == Kind::Ch
+    }
+    pub fn has_dyn(self) -> bool {
+        matches!(self, Kind::Ch | Kind::Bus | Kind::Mtx | Kind::Main)
+    }
+    pub fn has_eq(self) -> bool {
+        !matches!(self, Kind::Dca)
+    }
+    /// Sends to the 16 buses.
+    pub fn has_sends(self) -> bool {
+        matches!(self, Kind::Ch | Kind::AuxIn)
+    }
+
+    /// Whether the key `what` (see [`Proc::get`]) means anything on this kind.
+    pub fn supports(self, what: &str) -> bool {
+        match what {
+            "gain" | "phantom" | "phase" | "hpf_on" | "hpf" => self.has_preamp(),
+            "gate_on" | "gate_thr" => self.has_gate(),
+            "dyn_on" | "dyn_thr" | "dyn_ratio" => self.has_dyn(),
+            "solo" | "color" => true,
+            w if w.starts_with("send.") => self.has_sends(),
+            w if w.starts_with("eq") => self.has_eq(),
+            _ => false,
+        }
+    }
+
     fn default_name(self, n: usize) -> String {
         match self {
             Kind::Ch => format!("Ch {n:02}"),
@@ -81,6 +113,8 @@ pub struct Strip {
     pub on: bool,
     /// 0.0 (left) to 1.0 (right); DCAs and mains have none here.
     pub pan: f32,
+    /// Preamp, EQ, dynamics, sends, colour.
+    pub proc: Proc,
 }
 
 impl Strip {
@@ -92,6 +126,11 @@ impl Strip {
             fader: 0.0,
             on: true,
             pan: 0.5,
+            proc: Proc {
+                // A readable default until the console says otherwise: groups of four.
+                color: [4, 3, 6, 1][(n - 1) / 4 % 4],
+                ..Proc::default()
+            },
         }
     }
 
@@ -171,6 +210,43 @@ impl Bank {
         v
     }
 
+    /// Queries for the processing of every strip (a few hundred datagrams).
+    pub fn read_processing(&self) -> Vec<Message> {
+        let mut v = Vec::new();
+        for s in &self.strips {
+            for (what, _) in s.proc.params() {
+                if s.kind.supports(&what)
+                    && let Some((tail, _)) = proc::to_wire(&what, 0.0)
+                {
+                    v.push(Message::new(format!("{}/{tail}", s.path()), vec![]));
+                }
+            }
+        }
+        v
+    }
+
+    /// Set one processing value (natural units, see [`Proc::put`]) and return the
+    /// message for the console, if it has an address for it. `Err` for a key this
+    /// kind of strip does not have, or a strip that does not exist.
+    pub fn set_param(
+        &mut self,
+        kind: Kind,
+        n: usize,
+        what: &str,
+        value: f32,
+    ) -> Result<Option<Message>, &'static str> {
+        if !kind.supports(what) {
+            return Err("unsupported");
+        }
+        let s = self.find_mut(kind, n).ok_or("no such strip")?;
+        if !s.proc.put(what, value) {
+            return Err("unknown");
+        }
+        let v = s.proc.get(what).unwrap_or(value);
+        Ok(proc::to_wire(what, v)
+            .map(|(tail, arg)| Message::new(format!("{}/{tail}", s.path()), vec![arg])))
+    }
+
     /// Set a fader locally and return the message for the console.
     pub fn set_fader(&mut self, kind: Kind, n: usize, level: f32) -> Option<Message> {
         let level = if level.is_finite() {
@@ -234,6 +310,15 @@ impl Bank {
                 } else {
                     t.clone()
                 };
+            }
+            (tail, Some(arg)) => {
+                let Some((what, v)) = proc::from_wire(tail, arg) else {
+                    return false;
+                };
+                if !kind.supports(&what) {
+                    return false;
+                }
+                s.proc.put(&what, v);
             }
             _ => return false,
         }
@@ -299,7 +384,7 @@ mod tests {
         let before = b.clone();
         for m in [
             Message::new("/ch/99/mix/fader", vec![Arg::Float(0.5)]),
-            Message::new("/ch/01/preamp/trim", vec![Arg::Float(0.5)]),
+            Message::new("/ch/01/preamp/bogus", vec![Arg::Float(0.5)]),
             Message::new("/ch/01/mix/fader", vec![Arg::Float(f32::NAN)]),
             Message::new("/ch/01/mix/fader", vec![]),
             Message::new("/info", vec![]),
@@ -308,6 +393,59 @@ mod tests {
             assert!(!b.apply(&m), "{m:?}");
         }
         assert_eq!(b, before);
+    }
+
+    #[test]
+    fn processing_is_set_and_read_by_kind() {
+        let mut b = Bank::x32();
+        let m = b.set_param(Kind::Ch, 3, "gain", 6.0).unwrap().unwrap();
+        assert_eq!(m.address, "/ch/03/preamp/trim");
+        assert_eq!(m.args, vec![Arg::Float(0.666_666_7)]);
+        let m = b.set_param(Kind::Bus, 2, "eq.2.g", 3.0).unwrap().unwrap();
+        assert_eq!(m.address, "/bus/02/eq/2/g");
+        let m = b.set_param(Kind::Ch, 1, "send.4", 0.5).unwrap().unwrap();
+        assert_eq!(m.address, "/ch/01/mix/04/level");
+        // Phantom and solo are local only.
+        assert!(b.set_param(Kind::Ch, 1, "phantom", 1.0).unwrap().is_none());
+        assert!(b.of(Kind::Ch).next().unwrap().proc.phantom);
+        // A bus has no preamp, a DCA no EQ.
+        assert!(b.set_param(Kind::Bus, 1, "gain", 1.0).is_err());
+        assert!(b.set_param(Kind::Dca, 1, "eq_on", 1.0).is_err());
+        assert!(b.set_param(Kind::Ch, 99, "gain", 1.0).is_err());
+        assert!(b.set_param(Kind::Ch, 1, "bogus", 1.0).is_err());
+    }
+
+    #[test]
+    fn console_replies_update_processing() {
+        let mut b = Bank::x32();
+        assert!(b.apply(&Message::new("/ch/02/preamp/trim", vec![Arg::Float(1.0)])));
+        assert!(b.apply(&Message::new("/ch/02/eq/on", vec![Arg::Int(1)])));
+        assert!(b.apply(&Message::new("/ch/02/dyn/ratio", vec![Arg::Int(6)])));
+        assert!(b.apply(&Message::new("/ch/02/mix/05/level", vec![Arg::Float(0.75)])));
+        let p = &b.of(Kind::Ch).nth(1).unwrap().proc;
+        assert_eq!(p.gain_db, 18.0);
+        assert!(p.eq_on);
+        assert_eq!(p.dynamics.ratio, 4.0);
+        assert_eq!(p.sends[4], 0.75);
+        // A bus does not take a gate or a preamp reply.
+        assert!(!b.apply(&Message::new("/bus/01/gate/on", vec![Arg::Int(1)])));
+        assert!(!b.apply(&Message::new("/bus/01/preamp/trim", vec![Arg::Float(0.5)])));
+    }
+
+    #[test]
+    fn processing_reads_only_ask_for_what_a_strip_has() {
+        let q = Bank::x32().read_processing();
+        assert!(q.iter().all(|m| m.args.is_empty()));
+        assert!(q.iter().any(|m| m.address == "/ch/32/gate/thr"));
+        assert!(q.iter().any(|m| m.address == "/main/st/dyn/on"));
+        assert!(
+            q.iter()
+                .all(|m| !m.address.starts_with("/dca") || m.address.ends_with("/config/color"))
+        );
+        assert!(
+            !q.iter()
+                .any(|m| m.address.starts_with("/bus") && m.address.contains("/preamp/"))
+        );
     }
 
     #[test]

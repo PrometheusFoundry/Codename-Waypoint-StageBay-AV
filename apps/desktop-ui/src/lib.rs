@@ -2,6 +2,9 @@
 #![recursion_limit = "512"]
 pub mod api;
 pub mod app;
+pub mod audio_curves;
+pub mod audio_fader;
+pub mod audio_proc_ui;
 pub mod audio_ui;
 pub mod avoffice_ui;
 pub mod backups_ui;
