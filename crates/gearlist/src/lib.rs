@@ -184,13 +184,13 @@ impl GearList {
                     "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} n\u{2019}est pas dans l\u{2019}\u{e9}quipement."
                 ));
             }
-            if let Some(c) = self.case_of(d) {
-                if c.id != id {
-                    return Err(format!(
-                        "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} est d\u{e9}j\u{e0} dans la caisse \u{ab}\u{a0}{}\u{a0}\u{bb}.",
-                        c.name
-                    ));
-                }
+            if let Some(c) = self.case_of(d)
+                && c.id != id
+            {
+                return Err(format!(
+                    "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} est d\u{e9}j\u{e0} dans la caisse \u{ab}\u{a0}{}\u{a0}\u{bb}.",
+                    c.name
+                ));
             }
         }
         let mut lines: Vec<CaseLine> = devices
@@ -330,10 +330,10 @@ impl GearList {
     }
 
     pub fn remove_line(&mut self, case: &str, index: usize) {
-        if let Some(c) = self.cases.iter_mut().find(|c| c.id == case) {
-            if index < c.lines.len() {
-                c.lines.remove(index);
-            }
+        if let Some(c) = self.cases.iter_mut().find(|c| c.id == case)
+            && index < c.lines.len()
+        {
+            c.lines.remove(index);
         }
     }
 
