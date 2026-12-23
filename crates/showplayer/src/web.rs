@@ -22,7 +22,7 @@ static WEB: &[(&str, &[u8])] = files!("web":
 
 static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js", "stagebay.css");
 
-/// The font of StageBay's own pages.
+/// The font used by the StageBay Media Server pages.
 const FONT: (&str, &[u8]) = (
     "fonts/source-sans-3-latin.woff2",
     include_bytes!("../../../apps/desktop-ui/fonts/source-sans-3-latin.woff2"),
@@ -40,7 +40,7 @@ pub const README: &str = concat!(
     include_str!("../web/README.md")
 );
 
-/// The pages may load and call nothing but this host.
+/// The embedded pages may load and call nothing but this host.
 const PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 /// A script cue compiles the operator's code, and may reach nothing at all.
 const SCRIPT_WORKER_CSP: &str = "default-src 'none'; script-src 'unsafe-eval'";
