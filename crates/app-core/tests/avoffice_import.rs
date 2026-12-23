@@ -43,3 +43,59 @@ fn import_is_repeatable_and_preview_changes_nothing() {
     apply(&again, &mut g);
     assert_eq!((g.items.len(), g.patches.len()), (2, 1));
 }
+
+mod workspace {
+    use super::SYNTH;
+    use cablepath_app_core::ProjectWorkspace;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "cpav-avo-{}-{}-{name}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn preview_writes_nothing_apply_skips_chosen_devices_and_repeats_safely() {
+        let dir = scratch("flow");
+        let file = dir.join("synthetic.avoffice");
+        std::fs::write(&file, SYNTH).unwrap();
+        let mut ws = ProjectWorkspace::create(&dir.join("p.cablepath")).unwrap();
+
+        let pv = ws.avoffice_preview(&file).unwrap();
+        assert_eq!((pv.new_items.len(), pv.patches.len()), (2, 1));
+        assert_eq!(ws.state().unwrap().gear, None, "preview must not write");
+
+        // Skipping a device leaves out its cables too.
+        let st = ws.avoffice_apply(&file, &["avo-b".to_string()]).unwrap();
+        let g: cablepath_gear::Gear = serde_json::from_str(st.gear.as_deref().unwrap()).unwrap();
+        assert_eq!((g.items.len(), g.patches.len()), (1, 0));
+
+        // Importing again adds the skipped device and its cable; nothing is duplicated.
+        let st = ws.avoffice_apply(&file, &[]).unwrap();
+        let g: cablepath_gear::Gear = serde_json::from_str(st.gear.as_deref().unwrap()).unwrap();
+        assert_eq!((g.items.len(), g.patches.len()), (2, 1));
+        let st = ws.avoffice_apply(&file, &[]).unwrap();
+        let g2: cablepath_gear::Gear = serde_json::from_str(st.gear.as_deref().unwrap()).unwrap();
+        assert_eq!(g, g2);
+        assert_eq!(ws.avoffice_preview(&file).unwrap().already_present.len(), 2);
+    }
+
+    #[test]
+    fn unreadable_file_is_refused_without_touching_the_project() {
+        let dir = scratch("bad");
+        let file = dir.join("bad.avoffice");
+        std::fs::write(&file, "not json").unwrap();
+        let mut ws = ProjectWorkspace::create(&dir.join("p.cablepath")).unwrap();
+        assert!(ws.avoffice_preview(&file).is_err());
+        assert!(ws.avoffice_apply(&file, &[]).is_err());
+        assert!(ws.avoffice_preview(&dir.join("missing.avoffice")).is_err());
+        assert_eq!(ws.state().unwrap().gear, None);
+    }
+}

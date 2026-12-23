@@ -75,6 +75,12 @@ pub struct ProjectCtl {
     pub gear_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_gear: Callback<()>,
     pub on_set_gear: Callback<Option<String>>,
+    /// Rigging document (JSON of `cablepath_rigging::project::RiggingProject`), its last refusal and the save.
+    pub rigging: RwSignal<Option<String>>,
+    pub rigging_error: RwSignal<Option<String>>,
+    pub on_set_rigging: Callback<Option<String>>,
+    /// Applies a staged `.avoffice` import: (file path, device ids to leave out).
+    pub on_avoffice_apply: Callback<(String, Vec<String>)>,
     /// Rack planner document (`cablepath_rack::Racks`) and IP plan (`cablepath_ipplan::IpPlan`).
     pub racks: RwSignal<Option<String>>,
     pub racks_error: RwSignal<Option<String>>,
@@ -82,6 +88,10 @@ pub struct ProjectCtl {
     pub ip_plan: RwSignal<Option<String>>,
     pub ip_plan_error: RwSignal<Option<String>>,
     pub on_set_ip_plan: Callback<Option<String>>,
+    /// Gear list document (`cablepath_gearlist::GearList`): cases, bundles, spares.
+    pub gear_list: RwSignal<Option<String>>,
+    pub gear_list_error: RwSignal<Option<String>>,
+    pub on_set_gear_list: Callback<Option<String>>,
     pub on_set_led_project: Callback<Option<String>>,
     /// Result of the last LED CSV export and the export itself (`"cables"`, `"parts"` or `"labels"`).
     /// Imports a ledwalltool `.ledwall` file: (path, replace existing LED data). Notes list what was not carried over.
@@ -209,12 +219,19 @@ impl ProjectCtl {
             gear_export: RwSignal::new(None),
             on_export_gear: Callback::new(|_: ()| {}),
             on_set_gear: Callback::new(|_: Option<String>| {}),
+            rigging: RwSignal::new(None),
+            rigging_error: RwSignal::new(None),
+            on_set_rigging: Callback::new(|_: Option<String>| {}),
+            on_avoffice_apply: Callback::new(|_: (String, Vec<String>)| {}),
             racks: RwSignal::new(None),
             racks_error: RwSignal::new(None),
             on_set_racks: Callback::new(|_: Option<String>| {}),
             ip_plan: RwSignal::new(None),
             ip_plan_error: RwSignal::new(None),
             on_set_ip_plan: Callback::new(|_: Option<String>| {}),
+            gear_list: RwSignal::new(None),
+            gear_list_error: RwSignal::new(None),
+            on_set_gear_list: Callback::new(|_: Option<String>| {}),
             on_set_led_project: Callback::new(|_: Option<String>| {}),
             on_import_ledwall: Callback::new(|_: (String, bool)| {}),
             led_import_notes: RwSignal::new(Vec::new()),

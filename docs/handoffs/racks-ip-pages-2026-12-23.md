@@ -17,3 +17,12 @@ Owner: Claude, 2026-12-23. Scope: UI pages for the existing `rack` and `ipplan` 
 - Drag-and-drop placement (typed positions only), stacking racks, rear-panel editor, rack drawings (slice X).
 - Rack and IP data in the show file and in exports.
 - Gear list page (cases, spares, bundles): next PR.
+
+## Gear list (second PR)
+- `crates/gearlist` (pure): cases with per-case equipment lines (device by id or free text, one case per device), stated case weights (never invented), cable bundles (colour, stated length, count), spare percentage rounded up, merged list counted from the equipment, findings (device gone, in two cases, in no case, weight missing), CSV with formula guard. 7 tests.
+- Migration 36 `gear_list_project`, `ProjectStore::save_gear_list/load_gear_list`, `Workspace::set_gear_list`, `WorkspaceStateDto.gear_list`, Tauri `ws_set_gear_list`.
+- `apps/desktop-ui/src/gearlist_ui.rs` page under Documentation. No deliveries, no logistics (ADR-0014).
+- Checks: gearlist 7, app-core gear_list_doc, project-store suite, desktop-ui gearlist_ui (3), i18n, workspace_ui, gear_ui, lighting_ui, rack_ip_ui pass.
+- FAILING ON MAIN, not from this change: `render::no_inline_style_attribute_is_written_by_markup_literals` flags `diagram_ui.rs` (PR 245).
+- NOT RUN: Tauri crate build (no gtk in the cloud box), wasm32, click-through on Windows or macOS.
+- Left: ranges like `1-20` for case numbering, LED tile cases, rack-as-case link, bundle path length from the takeoff, per-case labels, locks per area, gear list in the show file and PDF export.

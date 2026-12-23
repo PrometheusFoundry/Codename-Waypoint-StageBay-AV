@@ -54,10 +54,14 @@ pub enum Section {
     SystemDesign,
     /// Equipment, modules and patch lists (System Designer).
     Gear,
+    /// Projector throw, lens shift, camera cones and hoist loads (slice R).
+    Rigging,
     /// Rack planner (AV OFFICE parity, slice D).
     Racks,
     /// IP list by network (slice D).
     IpList,
+    /// Merged gear list: cases, bundles, spares (slice D).
+    GearList,
     VideoLed,
     MediaServer,
     Audio,
@@ -109,12 +113,12 @@ impl Space {
             ],
             Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
-            Space::VideoLed => &[Section::VideoLed],
+            Space::VideoLed => &[Section::VideoLed, Section::Rigging],
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],
             Space::Network => &[Section::Network, Section::IpList],
-            Space::Documentation => &[Section::Documentation, Section::Racks],
+            Space::Documentation => &[Section::Documentation, Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
         }
     }
