@@ -1,7 +1,7 @@
 # Architecture analysis: the expanded StageBay around the existing core
 
-Owner: GIDEON (research assembly). Date: 2026-12-20. Status: PROPOSED, awaiting Mubeen's review. Docs only; no code is changed.
-Inputs: Mubeen's section 00 (this is an existing project that evolves, nothing is rewritten without a documented reason), sections 21 to 26, the 17 audits in `software-audits/`, `feature-matrix.xlsx`, ADR-0001 to 0009 and the repository at main `5a32061`.
+Owner: GIDEON (research assembly). Date: 2026-12-20. Status: PROPOSED, awaiting the project owner's review. Docs only; no code is changed.
+Inputs: the project owner's section 00 (this is an existing project that evolves, nothing is rewritten without a documented reason), sections 21 to 26, the 17 audits in `software-audits/`, `feature-matrix.xlsx`, ADR-0001 to 0009 and the repository at main `5a32061`.
 Labels: Source-code verified (read in this repository), Documentation verified (read in a named doc), Not yet verified. Nothing here is Hands-on tested.
 
 ## 1. Inspection of the existing state (section 00.2)
@@ -66,7 +66,7 @@ Information is entered once: the wall creates equipment items, links, runs and c
 
 - **A native:** cable engineering, equipment and ports, signal flow, LED calculations, documentation, cue list and Live mode, mapping geometry calculators, asset register.
 - **B external:** QLab, Resolume, Mixing Station, Companion, OBS, TouchDesigner, MadMapper, Dante (documentation only), Ableton (tempo only), PlaybackPro (pending the Plus X command guide).
-- **C repository:** ledwalltool (MIT, ported to `crates/ledwall`), Flashback Player (own app; hybrid option in ADR-0009, PROPOSED).
+- **C repository:** ledwalltool (MIT, ported to `crates/ledwall`).
 - **Reference only:** DaVinci Resolve (UI philosophy), AutoCAD and Vectorworks (via DXF, DWG spike, GDTF and MVR), GearConnect.
 
 ## 6. Rules carried unchanged
@@ -80,7 +80,7 @@ Deterministic and traceable calculations; integer units; no invented lengths; un
 - Licences: see `integration-strategy.md` section 5 and the Licensing sheet. Ableton Link (GPLv2+) and OBS (GPL-2.0) block source reuse; Dante terms are unread.
 - Hands-on testing of every external product is NOT RUN; it needs a PC with the applications installed (plan in `development-roadmap.md`).
 
-## 8. Decisions needed from Mubeen
+## 8. Decisions needed from the project owner
 
 1. Confirm the principle: control external media servers and consoles (B), do not rebuild them.
 2. StageBay's own licence (needed before any GPL decision on Link or align).

@@ -1,11 +1,11 @@
 # StageBay roadmap
 
 - **Date:** 2026-11-07, status refreshed 2026-12-20 (section 0)
-- **Owner:** GIDEON, for Mubeen
+- **Owner:** GIDEON, for the project owner
 - **Status of this document:** PROPOSED. The phases and exit criteria come from
   `docs/av-cable-calculator-implementation-plan.md` §10. Item statuses come from the
   evidence listed below. Sequencing, milestone IDs and Phase 6 are GIDEON's proposal
-  and need Mubeen's approval.
+  and need the project owner's approval.
 - **Evidence read:** `main` (108830f), draft PR #1 `feat/tauri-shell` (1d0069c), every file in
   `docs/handoffs/` on both branches (newest: `gideon-takeover-2026-11-01.md`,
   `coder-pr1-fixes-2026-11-01.md`, `critic-pr1-review-2026-11-01.md`,
@@ -21,7 +21,7 @@ AWAITING USER APPROVAL. "PROPOSED" on a deliverable means the work has not start
 - **Refreshed by:** GIDEON docs refresh (SCRIBE-style work; see `docs/handoffs/gideon-docs-refresh-2026-12-20.md`).
 - **Evidence read:** `main` at a815e6e (merge of PR #100); every handoff in `docs/handoffs/` (read by three ORACLE runs and spot-checked by GIDEON); `docs/platforms.md`; `docs/roadmap/master-spec-2026-12-20.md`. Sections 1 to 7 below are the **2026-11-07 snapshot** and were left as written, so a stale row there is superseded by this section.
 - **What this is not:** new test results. Counts are what each handoff recorded. The one fresh run is listed in the handoff.
-- **Where the later work lives:** the platform modules and the wider scope are tracked in `docs/roadmap/master-spec-2026-12-20.md` (PROPOSED, awaiting Mubeen's review), not here.
+- **Where the later work lives:** the platform modules and the wider scope are tracked in `docs/roadmap/master-spec-2026-12-20.md` (PROPOSED, awaiting the project owner's review), not here.
 
 ### 0.1 Milestone status now
 
@@ -45,10 +45,10 @@ AWAITING USER APPROVAL. "PROPOSED" on a deliverable means the work has not start
 | M4.2 | Validation dispositions | PARTIALLY VERIFIED | Validation engine, takeoff badges, warning acceptances, export gating (`gideon-validation-*-2026-12-01.md`). No frozen revision yet |
 | M4.3 | Approve a frozen revision | PROPOSED | Not built |
 | M4.4 | Historical comparison | PROPOSED | Not built |
-| M5.2 | Installers | PARTIALLY VERIFIED | NSIS/MSI built earlier on the PC (`docs/platforms.md`); macOS `.app`/`.dmg` config NOT RUN |
+| M5.2 | Installers | PARTIALLY VERIFIED | NSIS/MSI built earlier in the development environment (`docs/platforms.md`); macOS `.app`/`.dmg` config NOT RUN |
 | M5.3 | Clean offline machine install | NOT RUN | |
 | M5.4 to M5.6 | CSV, XLSX, PDF export | PARTIALLY VERIFIED | In the project's units, synthetic data; XLSX opened in Excel earlier (`gideon-core-flow-2026-11-20.md`); exports of edited values NOT RUN |
-| M5.7 | Code signing and notarisation | PROPOSED | Needs Mubeen's approval; not done |
+| M5.7 | Code signing and notarisation | PROPOSED | Needs the project owner's approval; not done |
 | M5.9, B1 | Real-project acceptance | BLOCKED | Needs an authorised, sanitised sample |
 | Q3 | Windows only? | DECIDED differently | Windows first, macOS requested; CI jobs exist but run manually only (no paid minutes); macOS NOT RUN |
 | Q1 | Approve ADR-0001 | AWAITING USER APPROVAL | Still "Proposed" |
@@ -69,7 +69,7 @@ Not in the original milestones; each is partial and synthetic-only. Evidence is 
 | Run of show and Live Mode | `crates/timing`, migration 15, Conduite card, Live Mode workspace | PARTIALLY VERIFIED; no cue triggering |
 | Workspace shell | Restyle, ten workspaces, resizable panes, text size, explorer tree | UI tests only; screenshots NOT RUN for most |
 | French and English | Selector and catalogue, slices 1 to 4a | PARTIALLY VERIFIED; export files stay French |
-| Show playback (Flashback Player) | Nothing on `main` | NOT STARTED. Older README text mentioning `crates/showplayer` was wrong and is corrected |
+| Show playback | Planned | Native StageBay scope; no private external player dependency | NOT STARTED |
 | LED wall and the rest of the master spec | Nothing | NOT STARTED; see the master roadmap |
 
 ### 0.3 Merged pull requests, 2026-11-29 to 2026-12-20 (#38 to #100)
@@ -103,15 +103,15 @@ Titles are the head-commit subjects of each merged branch. Numbers missing from 
 |---|---|---|
 | Phase 0 discovery on synthetic data | PARTIALLY VERIFIED | Spike reads synthetic R12/R2018 DXF; format matrix written. No real drawing has been inspected. |
 | CAD strategy (ADR-0001, DXF first) | AWAITING USER APPROVAL | ADR-0001 status is still "Proposed". |
-| Desktop stack (ADR-0002, Tauri 2 + Leptos, Windows first) | VERIFIED (accepted) | Accepted 2026-10-24, amended 2026-10-25 by Mubeen. |
+| Desktop stack (ADR-0002, Tauri 2 + Leptos, Windows first) | VERIFIED (accepted) | Accepted 2026-10-24, amended 2026-10-25 by the project owner. |
 | Domain calculation core | VERIFIED | `crates/domain`: 26 golden + 3 unit tests; FORGE built it, CRITIC reviewed it (DT-007, DT-008). |
 | First screen (Leptos) | VERIFIED | DT-012 build and headless render; DT-013 review fixed in DT-014. |
-| Tauri 2 shell, Windows build | VERIFIED before the review fixes | 52 tests, exe + NSIS + MSI on the PC, 2026-11-01. |
+| Tauri 2 shell, Windows build | VERIFIED before the review fixes | 52 tests, exe + NSIS + MSI in the development environment, 2026-11-01. |
 | PR #1 review fixes (DT-017) | PARTIALLY VERIFIED | Coder's tests pass; GIDEON re-verification, fmt/clippy and a live window check are NOT RUN. |
 | NSIS install / uninstall | PARTIALLY VERIFIED | Silent path passes on a build that predates the fixes. Interactive, MSI, no-network machine NOT RUN. |
-| PR #1 merge | AWAITING USER APPROVAL | Draft, mergeable. Only Mubeen merges. |
+| PR #1 merge | AWAITING USER APPROVAL | Draft, mergeable. Only the project owner merges. |
 | Project store, imports, route editor, exports | PROPOSED | Not started. |
-| Real DXF import | BLOCKED | Needs an authorised, sanitised sample drawing from Mubeen. |
+| Real DXF import | BLOCKED | Needs an authorised, sanitised sample drawing from the project owner. |
 
 ## 2. Critical path
 
@@ -143,8 +143,8 @@ Exit (plan §10): ADR for CAD strategy; supported/limited/manual format matrix; 
 | M0.1 | Repo, CLAUDE.md contract, AGENTS.md, model registry, skills policy | none | VERIFIED | Bootstrap v2 reports; DT-003, DT-004 |
 | M0.2 | CAD ingest spike (Rust `dxf` 0.6.2) on synthetic DXF | none | VERIFIED | `spikes/cad-ingest-spike`, 7/7 tests (DT-001) |
 | M0.3 | Format support matrix | M0.2 | VERIFIED | `docs/format-support-matrix.md` (synthetic evidence only) |
-| M0.4 | ADR-0001 CAD strategy: DXF R2000+ first, DWG deferred | M0.2 | AWAITING USER APPROVAL | Status "Proposed"; NVIDIA review DT-006 folded in |
-| M0.5 | ADR-0002 desktop stack | none | VERIFIED | Accepted and amended by Mubeen |
+| M0.4 | ADR-0001 CAD strategy: DXF R2000+ first, DWG deferred | M0.2 | AWAITING USER APPROVAL | Status "Proposed"; independent review folded in |
+| M0.5 | ADR-0002 desktop stack | none | VERIFIED | Accepted and amended by the project owner |
 | M0.6 | Inspect authorised real samples (DWG/DXF, PDF, pull sheets, a historical list) | B1 | BLOCKED | No authorised sample yet |
 | M0.7 | Field glossary (tags, signals, connectors, layers, block attributes, stock lengths) | M0.6 | PROPOSED | Plan §14 step 2; unknowns stay marked unknown |
 | M0.8 | DWG spike (ACadSharp sidecar) | M0.6, licensing answer Q2 | PROPOSED (deferred by ADR-0001) | |
@@ -159,7 +159,7 @@ Exit: golden scenarios reproduce exact results; rule changes create revisions an
 |---|---|---|---|---|
 | M1.0 | Pure domain core: integer µm lengths, units, segments, slack/vertical/service-loop/allowance rules, stock selection, findings, provenance | M0.5 | VERIFIED | DT-007, DT-008; 29 tests |
 | M1.0a | DTO crate, Leptos screen, Tauri shell on synthetic data | M1.0 | VERIFIED (Windows build) | DT-011..DT-014; 84d4ece CSP fix |
-| M1.1 | Close PR #1: re-verify DT-017, fmt/clippy, live window check, decide M2 (2^53 sum cap), merge | M1.0a | AWAITING USER APPROVAL | Decision on M2 and the merge are Mubeen's |
+| M1.1 | Close PR #1: re-verify DT-017, fmt/clippy, live window check, decide M2 (2^53 sum cap), merge | M1.0a | AWAITING USER APPROVAL | Decision on M2 and the merge are the project owner's |
 | M1.2 | Project store: SQLite + migrations, project folder layout, versioned save/load with nothing lost | M1.1 | PARTIALLY VERIFIED | Migration 5 workspace: save/reopen proven in tests + Linux Tauri E2E (PR #21, 2026-11-20) |
 | M1.3 | Source registration: SHA-256 of originals, copy/link policy, originals never modified | M1.2 | PARTIALLY VERIFIED | Store + app layer, 12 tests (2026-11-17); Tauri command and UI panel not built; Windows run NOT RUN |
 | M1.4 | Entities beyond routes: equipment, ports/signals, connections, cable specs, versioned cable catalog | M1.2 | PROPOSED | |
@@ -220,14 +220,14 @@ Exit: a clean machine installs and opens a project without network; exports are 
 | M5.4 | CSV export (stable headers, UTF-8) | M4.3 | PARTIALLY VERIFIED | crates/export CSV (PR #21); Excel open on PC NOT RUN |
 | M5.5 | XLSX export (Cable List, Route Breakdown, Validation, Sources) | M4.3 | PARTIALLY VERIFIED | 5-sheet XLSX (PR #21); Excel open on PC NOT RUN |
 | M5.6 | PDF export: cable list + route sheets, draft/approved label | M4.3, M3.1 | PARTIALLY VERIFIED | Letter landscape PDF with BROUILLON label (PR #21); Acrobat NOT RUN |
-| M5.7 | Code signing and install policy | Q4 | PROPOSED | Open question for Mubeen |
+| M5.7 | Code signing and install policy | Q4 | PROPOSED | Open question for the project owner |
 | M5.8 | Licence review of all bundled dependencies | M5.2 | PROPOSED | |
 | M5.9 | v1.0 acceptance on an authorised representative project | all above, B1 | BLOCKED | |
 
 ### Phase 6: Team rollout (GIDEON proposal, beyond the plan)
 
 Not in the implementation plan. Added because the tool is meant to standardise work across
-TKNL technical directors. **Status: PROPOSED, AWAITING USER APPROVAL** before any work.
+venue technical directors. **Status: PROPOSED, AWAITING USER APPROVAL** before any work.
 
 | ID | Deliverable | Depends on | Status |
 |---|---|---|---|
@@ -237,29 +237,24 @@ TKNL technical directors. **Status: PROPOSED, AWAITING USER APPROVAL** before an
 
 ## 4. Governance and tooling track (runs alongside)
 
-| ID | Item | Status | Note |
-|---|---|---|---|
-| G1 | Register CablePath on the Gideon board ("Open project") | AWAITING USER APPROVAL | User action |
-| G2 | Update log in the Google Sheet | PARTIALLY VERIFIED | Rows 6-8 backfilled 2026-10-24; later work (domain core, Leptos, Tauri build, installer test) not yet logged |
-| G3 | Vault lint failures outside CablePath notes | AWAITING USER APPROVAL | Takeover brief item 8 |
-| G4 | Missing skills (using-superpowers, brainstorming, writing-plans, TDD, systematic-debugging, unslop) | BLOCKED in cloud | Not checked on the PC |
-| G5 | Graphify graph for this repo | PROPOSED | PC only |
-| G6 | nv.mjs `strong` alias points to the 30B model | AWAITING USER APPROVAL | Which mapping is intended |
+## 4. External development tooling
+
+Personal development tools, private integrations, local knowledge bases, and provider-specific configuration are intentionally excluded from this repository.
 
 ## 5. Blockers and open questions
 
 | ID | Item | Blocks | Owner |
 |---|---|---|---|
-| B1 | An authorised, sanitised sample drawing (DWG and its DXF export), plus a pull sheet and a historical list if possible | M0.6, M2.4, M5.9 | Mubeen |
-| Q1 | Approve ADR-0001 (DXF first, DWG deferred) | M2.3 at full confidence | Mubeen |
-| Q2 | Appetite for paid DWG (ODA / RealDWG) licensing | M0.8 | Mubeen |
-| Q3 | Windows-only for v1? | M5 | Mubeen |
-| Q4 | Install and code-signing policy at TKNL | M5.7 | Mubeen |
-| Q5 | PR #1 finding M2: cap only `required_length` at 2^53 µm, or change the domain test | M1.1 | Mubeen |
+| B1 | An authorised, sanitised sample drawing (DWG and its DXF export), plus a pull sheet and a historical list if possible | M0.6, M2.4, M5.9 | the project owner |
+| Q1 | Approve ADR-0001 (DXF first, DWG deferred) | M2.3 at full confidence | the project owner |
+| Q2 | Appetite for paid DWG (ODA / RealDWG) licensing | M0.8 | the project owner |
+| Q3 | Windows-only for v1? | M5 | the project owner |
+| Q4 | Install and code-signing policy at venue operations | M5.7 | the project owner |
+| Q5 | PR #1 finding M2: cap only `required_length` at 2^53 µm, or change the domain test | M1.1 | the project owner |
 
 ## 6. Exact next step
 
-Mubeen answers Q5 and reviews PR #1. GIDEON then re-verifies DT-017 on the PC (tests,
+the project owner answers Q5 and reviews PR #1. GIDEON then re-verifies DT-017 in the development environment (tests,
 fmt/clippy, live window), and after the merge starts M1.2 (project store) on a new branch.
 
 ## 7. Diagrams

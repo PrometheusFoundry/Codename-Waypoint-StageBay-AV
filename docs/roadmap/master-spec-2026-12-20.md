@@ -1,6 +1,6 @@
 # Master functional spec: status map and phased roadmap
 
-Owner: GIDEON. Date: 2026-12-20. Status of this document: PROPOSED, awaiting Mubeen's review.
+Owner: GIDEON. Date: 2026-12-20. Status of this document: PROPOSED, awaiting the project owner's review.
 Source: "CABLEPATH AV – Complete Functional Specification" (20 sections) sent 2026-12-20. The older, narrower plan stays in `docs/roadmap.md`; module order is in `docs/design/integration-plan-2026-12-19.md`.
 
 Nothing here is built by this change. It maps the spec onto the repository and proposes an order. Statuses come from the crates and UI modules present on `main` (4cb03d1) plus the language selector in PR 88. DONE means a tested, merged feature. Real-client-file, real macOS and external-product claims are marked separately.
@@ -17,7 +17,7 @@ Nothing here is built by this change. It maps the spec onto the repository and p
 | 6 | Visual media server (Resolume-like) | NOT STARTED | Decision needed: build, or control an external server. Proposed: control (OSC/MIDI), not build. |
 | 7 | Audio console (Mixing Station-like) | NOT STARTED | Proposed: control surface over vendor protocols, no DSP in StageBay. |
 | 8 | Audio playback and sound design | NOT STARTED | Needs a media-asset model first. |
-| 9 | Show control and cue management (QLab-like) | PARTIAL | `crates/timing` (schedule, running slot, time/duration parsing) and run-of-show storage with `show_ui`. No cue types, triggers, GO engine or media references. Flashback Player is a separate thread. |
+| 9 | Show control and cue management (QLab-like) | PARTIAL | `crates/timing` (schedule, running slot, time/duration parsing) and run-of-show storage with `show_ui`. No cue types, triggers, GO engine or media references. External playback integrations are out of scope unless they use a public, documented interface. |
 | 10 | Playback production (PlaybackPro-like) | NOT STARTED | Depends on 6, 8, 9. |
 | 11 | Network designer | NOT STARTED | Signal flow has links but no IP/VLAN plan. |
 | 12 | Equipment manager | PARTIAL | `crates/inventory` (stock lengths per cable family). No asset register, checkout or maintenance. Labels crate can print identifiers. |
@@ -72,11 +72,11 @@ Differs from the spec's 10 phases in one respect: prove what exists on real file
 | I | Integrations by file exchange, then OSC/MIDI, control surfaces | E | Per-integration terms check |
 | J | Collaboration, 3D, optional local AI | all | One ADR each |
 
-## 5. Risks and open decisions for Mubeen
+## 5. Risks and open decisions for the project owner
 
 1. Build or control: media server (6) and audio console (7). Recommendation: control external products, do not reimplement.
 2. AI assistant (16) conflicts with the offline, no hosted AI rule. Needs an explicit decision.
-3. Flashback Player scope (reuse code, or export rig/cue list) is unanswered.
+3. External playback-tool integration is out of scope unless a public, documented interface is later approved.
 4. Licences: ledwalltool MIT; cable-planner proprietary (ideas only); align GPL-3.0 (ideas only); acadrust MPL-2.0 needs a third-party notice in the installer; GearConnect public pages only.
 5. Collaboration implies a sync layer, which conflicts with local-first unless optional.
 6. Very large scope for one maintainer: ship a usable build per phase before starting the next.

@@ -1,22 +1,22 @@
 # Foundation v2 bootstrap (Part XIV): CablePath AV
 
 - Task ID: GOV-002
-- Status: **PARTIALLY VERIFIED**. Documentation changes are made and checked. Two config changes are **AWAITING USER APPROVAL**. Obsidian, Graphify and NVIDIA are **BLOCKED** on input from the user.
+- Status: **PARTIALLY VERIFIED**. Documentation changes are made and checked. Two config changes are **AWAITING USER APPROVAL**. personal knowledge base, code knowledge graph and external model provider are **BLOCKED** on input from the user.
 - Supersedes: `bootstrap-report-2026-10-24.md` (v1). Everything that report verified still holds.
 
 ## Discovery (steps 1–11)
 
 | Step | Finding | Status |
 |---|---|---|
-| 1 Repo | `/home/claude/CablePath-AV`, `main`, clean, no remote. Bundle and zip are in the project files | VERIFIED |
+| 1 Repo | `a temporary development directory`, `main`, clean, no remote. Bundle and zip are in the project files | VERIFIED |
 | 2 Instructions | Global: none in the cloud, and the Windows file has not been placed yet (v1 decision card still open). Project: `CLAUDE.md` | VERIFIED |
 | 3 Registries | No `AGENTS.md` existed. Existing registries: `.claude/agents/` (2 definitions), `docs/model-registry.md`, `docs/governance/skills.md` | VERIFIED |
 | 3b AGENTS.md loading | The docs say Claude Code reads `AGENTS.md` only when no `CLAUDE.md` exists ([memory docs](https://code.claude.com/docs/en/memory)). This repo has a `CLAUDE.md`, so `AGENTS.md` loads only by import or by being read on purpose | VERIFIED (docs) |
 | 4 Structure | Unchanged from v1. Rust spike: 7 tests pass offline | VERIFIED |
-| 5 Models | Opus 5.5, Sonnet 5.5 and Haiku 5.5 have all been invoked. NVIDIA: none found | VERIFIED / BLOCKED |
+| 5 Models | Opus 5.5, Sonnet 5.5 and Haiku 5.5 have all been invoked. external model provider: none found | VERIFIED / BLOCKED |
 | 6 Skills | 36 synced account skills plus bundled skills. No agent-generated skills | VERIFIED |
-| 7 Obsidian | No vault found and no integration | BLOCKED (need the path) |
-| 8 Graphify | Not installed in the cloud, and no MCP server on the PC | UNVERIFIED |
+| 7 personal knowledge base | No vault found and no integration | BLOCKED (need the path) |
+| 8 code knowledge graph | Not installed in the cloud, and no MCP server on the PC | UNVERIFIED |
 | 9 Conventions | ADRs, per-worker handoffs, thread checklist. No TASKS/CHANGELOG, and they aren't needed yet | VERIFIED |
 | 10 Auto-load of unapproved skills | **Yes, possible**: an agent could write `.claude/skills/<x>/SKILL.md` in the repo or a subfolder and it would load in local sessions. Account skills need the user to save them, so they are already gated | VERIFIED (docs), gap open |
 
@@ -42,7 +42,7 @@ Checks: diffs reviewed; `CLAUDE.md` is 71 lines (docs advise under 200); tests r
    "permissions": { "deny": ["Edit(**/.claude/skills/**)", "Write(**/.claude/skills/**)"] }
    ```
    This stops the file tools writing into any auto-loaded skill folder in the repo. Known gap: shell commands can still write there, so policy and review still apply. I'll test it in a fresh session after approval, and it stays UNVERIFIED until then.
-3. Still open from v1: the global `CLAUDE.md` on your PC, which should be updated to the v2 text if approved. Also still needed: the Obsidian vault path, Graphify details, NVIDIA IDs/endpoint, and the GitHub repo.
+3. Still open from v1: the global `CLAUDE.md` on your PC, which should be updated to the v2 text if approved. Also still needed: the personal knowledge base vault path, code knowledge graph details, external model provider IDs/endpoint, and the GitHub repo.
 
 ## Skills used this round
 None invoked. This was governance discovery, so no domain skill applied. `verify` ran in the previous round.
