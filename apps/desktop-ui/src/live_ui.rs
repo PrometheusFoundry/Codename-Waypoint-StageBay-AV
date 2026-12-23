@@ -103,6 +103,54 @@ pub fn Desk(
             </label>
         }
     };
+    // A server that renamed or moved an element tells the cue to follow it.
+    Effect::new(move |_| {
+        if let Some((id, out)) = run.server_result.get() {
+            let mut l = ctl.cue_list.get_untracked();
+            if crate::server_ui::adopt_follow(&mut l, id, &out) {
+                ctl.on_set_cue_list.run(l);
+            }
+        }
+    });
+    let goto = RwSignal::new(String::new());
+    let goto_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let do_goto = move || {
+        goto_error.set(run.go_to(&goto.get_untracked()).err());
+        if goto_error.with_untracked(Option::is_none) {
+            goto.set(String::new());
+        }
+    };
+    let macro_cues = move || {
+        ctl.cue_list.with(|l| {
+            l.cues
+                .iter()
+                .filter(|c| c.armed && !crate::cue_ui::is_section(c))
+                .map(|c| (c.id, c.number.clone(), c.name.clone()))
+                .collect::<Vec<_>>()
+        })
+    };
+    let macro_slot = move |n: usize| {
+        let label = move || {
+            run.macros.with(|m| m[n - 1]).and_then(|id| {
+                ctl.cue_list
+                    .with(|l| l.cues.iter().find(|c| c.id == id).map(|c| c.number.clone()))
+            })
+        };
+        view! {
+            <span class="desk-adjust">
+                <button type="button" class="btn" data-testid=format!("macro-{n}") disabled=move || off || label().is_none()
+                    title=tr("Macro : d\u{e9}marre sa cue tout de suite, sans toucher \u{e0} la suivante.")
+                    on:mousedown=|ev| ev.prevent_default() on:click=move |_| run.fire_macro(n)>
+                    {format!("M{n}")}{move || label().map(|l| format!(" \u{b7} {l}"))}</button>
+                <select class="cell-select" data-testid=format!("macro-{n}-cue") aria-label=format!("{} M{n}", tr("Cue de la macro")) disabled=off
+                    on:change=move |ev| run.set_macro(n, event_target_value(&ev).parse::<i64>().ok())>
+                    <option value="" selected=move || run.macros.with(|m| m[n - 1]).is_none()>{"\u{2014}"}</option>
+                    {move || macro_cues().into_iter().map(|(id, num, name)| view! {
+                        <option value=id.to_string() selected=move || run.macros.with(|m| m[n - 1]) == Some(id)>{format!("{num} {name}")}</option> }).collect_view()}
+                </select>
+            </span>
+        }
+    };
     view! {
         <section class="desk" aria-label=tr("Pupitre") data-testid="desk">
             <button type="button" class="desk-go" data-testid="cue-go" disabled=move || off || next_cue.with(Option::is_none)
@@ -159,11 +207,24 @@ pub fn Desk(
                     {desk_button("live-more", "btn", move || run.adjust(60_000), "+1:00")}
                 </span>
             </div>
+            <div class="desk-set desk-nav" data-testid="desk-nav">
+                <button type="button" class="btn" data-testid="cue-back" disabled=off title=tr("Revient \u{e0} la cue pr\u{e9}c\u{e9}dente sans la rejouer : GO la relance.")
+                    on:mousedown=|ev| ev.prevent_default() on:click=move |_| run.back()>{tr("Retour")}</button>
+                <span class="desk-adjust">
+                    <input class="field mono" type="text" data-testid="goto-number" aria-label=tr("Aller \u{e0} la cue num\u{e9}ro") placeholder=tr("Aller \u{e0} la cue n\u{b0}") disabled=off
+                        prop:value=move || goto.get() on:input=move |ev| goto.set(event_target_value(&ev))
+                        on:keydown=move |ev| if ev.key() == "Enter" { do_goto() } />
+                    {desk_button("goto-go", "btn", do_goto, tr("Aller \u{e0}"))}
+                </span>
+                {(1..=4).map(macro_slot).collect_view()}
+            </div>
             <button type="button" class="desk-panic" data-testid="cue-panic" title=tr("Arr\u{ea}te tout et coupe tous les niveaux de lumi\u{e8}re.")
                 on:mousedown=|ev| ev.prevent_default() on:click=move |_| run.panic()>{tr("Panique")}</button>
         </section>
         {move || run.net_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="cue-net-error">{e}</p> })}
         {move || run.refused.get().map(|e| view! { <p role="alert" class="blockers" data-testid="cue-refused">{e}</p> })}
+        {move || goto_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="goto-error">{e}</p> })}
+        {move || run.server_notes.get().into_iter().map(|n| view! { <p role="alert" class="blockers" data-testid="server-note">{n}</p> }).collect_view()}
         {move || ctl.cue_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="cue-save-error">{e}</p> })}
     }
 }

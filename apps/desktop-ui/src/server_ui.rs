@@ -203,8 +203,10 @@ pub fn outcome_notes(cue: &str, out: &[ItemOutcomeDto]) -> Vec<String> {
     for o in out {
         let text = match o.status.as_str() {
             "sent" | "simulated" => continue,
-            "off" => crate::i18n::tr("Serveur coup\u{e9} : rien n\u{2019}a \u{e9}t\u{e9} envoy\u{e9}.")
-                .to_string(),
+            "off" => {
+                crate::i18n::tr("Serveur coup\u{e9} : rien n\u{2019}a \u{e9}t\u{e9} envoy\u{e9}.")
+                    .to_string()
+            }
             "not_found" => format!("{} {}", crate::i18n::tr("Introuvable :"), o.message),
             _ => o.message.clone(),
         };
