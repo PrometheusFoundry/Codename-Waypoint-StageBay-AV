@@ -2018,8 +2018,22 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("DCA", "DCA"),
     ("Mute", "Mute"),
     (
-        "Hors ligne : la liaison r\u{e9}seau avec la console n\u{2019}est pas encore branch\u{e9}e. Les faders se r\u{e9}glent ici seulement.",
-        "Offline: the network link to the console is not wired yet. Faders are set here only.",
+        "Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).",
+        "Offline: nothing is sent. Switch the link on to control the console at this IP address (local network only).",
+    ),
+    (
+        "Liaison r\u{e9}seau (r\u{e9}seau local)",
+        "Network link (local network)",
+    ),
+    ("Connect\u{e9}", "Connected"),
+    ("Hors ligne", "Offline"),
+    (
+        "Connect\u{e9} \u{e0} la console. Messages re\u{e7}us :",
+        "Connected to the console. Messages received:",
+    ),
+    (
+        "Liaison console : disponible dans l\u{2019}application de bureau.",
+        "Console link: available in the desktop app.",
     ),
     (
         "\u{c9}galiseur, dynamique, envois : \u{e0} venir.",
@@ -2279,6 +2293,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
     (
         "Rotation (\u{b0}) : lacet, tangage, roulis",
         "Rotation (\u{b0}): yaw, pitch, roll",
+    ),
+    ("Angles par charni\u{e8}re", "Angle per hinge"),
+    (
+        "Angle apr\u{e8}s chaque colonne et apr\u{e8}s chaque rang\u{e9}e, en degr\u{e9}s (positif : concave, vers le public).",
+        "Angle after each column and each row, in degrees (positive: concave, toward the audience).",
     ),
     (
         "Courbe : angle entre colonnes (\u{b0}, valeurs mixtes)",
