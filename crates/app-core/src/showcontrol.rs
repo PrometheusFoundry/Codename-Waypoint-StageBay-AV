@@ -13,6 +13,14 @@ pub fn run_ms(c: &CueRecord) -> i64 {
     match c.kind.as_str() {
         "light" => c.fade_ms.max(0),
         "memo" | "wait" | "server" => c.duration_ms.max(0),
+        "media" => match (
+            c.duration_ms,
+            cablepath_app_dto::showcontrol::media_cue(&c.payload),
+        ) {
+            (d, _) if d > 0 => d,
+            (_, Ok(m)) => m.bounded_ms(),
+            _ => 0,
+        },
         "countdown" => match cablepath_app_dto::showcontrol::countdown_to(&c.payload) {
             Ok(cablepath_showctl::cues::CountdownTo::After(ms)) => ms.max(0),
             _ => 0,
@@ -248,6 +256,14 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                     ))
                 }
                 Ok(_) => {}
+            },
+            "media" => match cablepath_app_dto::showcontrol::media_cue(&c.payload) {
+                Err(e) => bad(e),
+                Ok(m) => {
+                    if let Some(p) = m.problem() {
+                        bad(p);
+                    }
+                }
             },
             "countdown" => {
                 if let Err(e) = cablepath_app_dto::showcontrol::countdown_to(&c.payload) {

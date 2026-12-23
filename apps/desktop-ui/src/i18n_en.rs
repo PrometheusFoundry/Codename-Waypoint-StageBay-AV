@@ -2854,6 +2854,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Every server is off at every start. Local network only.",
     ),
     ("Compte \u{e0} rebours", "Countdown"),
+    ("M\u{e9}dia", "Media"),
+    ("Vid\u{e9}o", "Video"),
+    ("Cue m\u{e9}dia :", "Media cue:"),
+    ("Fichier m\u{e9}dia", "Media file"),
+    ("Chemin du fichier", "File path"),
     (
         "Compte \u{e0} rebours : saisissez une dur\u{e9}e (12:30) ou une heure (@20:30).",
         "Countdown: enter a length (12:30) or a time (@20:30).",
