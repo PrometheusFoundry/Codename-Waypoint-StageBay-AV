@@ -2015,6 +2015,21 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Objectif…", "Target…"),
     ("Adaptateurs à prévoir", "Adapters to plan"),
     ("Sous-schémas", "Sub-schematics"),
+    ("\u{c9}clairage", "Lighting"),
+    (
+        "Ouvrez un projet pour voir son patch lumi\u{e8}re.",
+        "Open a project to see its lighting patch.",
+    ),
+    ("conflit aux canaux", "clash on channels"),
+    (
+        "Aucun projecteur : ajoutez-en dans la page Cues.",
+        "No fixtures: add some on the Cues page.",
+    ),
+    (
+        "Adresse ou univers illisible.",
+        "Address or universe unreadable.",
+    ),
+    ("Adresse de d\u{e9}part", "Start address"),
     ("Mute", "Mute"),
     (
         "Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).",
