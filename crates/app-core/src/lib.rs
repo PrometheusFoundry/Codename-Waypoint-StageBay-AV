@@ -9,7 +9,6 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod avoffice_import;
-pub mod device_library;
 pub mod dmxout;
 pub mod equipment;
 pub mod grouping;
@@ -24,6 +23,7 @@ pub mod scratch;
 pub mod servernet;
 pub mod showcontrol;
 pub mod showfile;
+pub mod stock;
 pub mod validation;
 pub mod workspace;
 pub use inventory::InventoryState;

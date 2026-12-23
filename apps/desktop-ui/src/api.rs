@@ -685,6 +685,58 @@ mod tauri_ipc {
         .map(|_| ())
     }
 
+    pub async fn ws_stock_catalogue() -> Result<Vec<cablepath_app_dto::stock::StockItemDto>, String>
+    {
+        serde_json::from_str(&invoke_json("ws_stock_catalogue", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_stock_pending()
+    -> Result<Option<cablepath_app_dto::stock::StagedStockImportDto>, String> {
+        serde_json::from_str(&invoke_json("ws_stock_pending", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_stock_stage(
+        path: &str,
+    ) -> Result<cablepath_app_dto::stock::StagedStockImportDto, String> {
+        serde_json::from_str(
+            &invoke_json("ws_stock_stage", serde_json::json!({ "path": path })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    /// `position: None` decides every row that has something to accept.
+    pub async fn ws_stock_decide(
+        batch: &str,
+        position: Option<i64>,
+        accept: bool,
+    ) -> Result<cablepath_app_dto::stock::StagedStockImportDto, String> {
+        serde_json::from_str(
+            &invoke_json(
+                "ws_stock_decide",
+                serde_json::json!({ "batch": batch, "position": position, "accept": accept }),
+            )
+            .await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_stock_apply(
+        batch: &str,
+    ) -> Result<cablepath_app_dto::equipment::EquipmentApplyDto, String> {
+        serde_json::from_str(
+            &invoke_json("ws_stock_apply", serde_json::json!({ "batch": batch })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub async fn ws_stock_discard(batch: &str) -> Result<(), String> {
+        invoke_json("ws_stock_discard", serde_json::json!({ "batch": batch }))
+            .await
+            .map(|_| ())
+    }
+
     pub async fn ws_export_annotated_dxf() -> Result<ExportResultDto, String> {
         parse_export_result(&invoke_json("ws_export_annotated_dxf", serde_json::json!({})).await?)
     }
@@ -911,4 +963,6 @@ pub use tauri_ipc::{
     ws_equipment_pending, ws_equipment_stage, ws_export, ws_export_annotated_dxf, ws_export_labels,
     ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
     ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
+    ws_stock_apply, ws_stock_catalogue, ws_stock_decide, ws_stock_discard, ws_stock_pending,
+    ws_stock_stage,
 };

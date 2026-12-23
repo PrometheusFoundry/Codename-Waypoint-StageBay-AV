@@ -1,7 +1,7 @@
-use cablepath_app_core::device_library::*;
 use cablepath_gear::{End, Gear};
 use cablepath_library::Diagram;
 use cablepath_library::diagram::all_sub_diagrams;
+use cablepath_library::gear_link::*;
 
 fn end(i: &str, p: &str) -> End {
     End {

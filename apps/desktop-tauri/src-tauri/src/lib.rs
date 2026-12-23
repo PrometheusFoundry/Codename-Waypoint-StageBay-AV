@@ -130,6 +130,9 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "gdtf" => dialog
             .add_filter("GDTF", &["gdtf", "GDTF"])
             .blocking_pick_file(),
+        "stockcsv" => dialog
+            .add_filter("CSV", &["csv", "CSV"])
+            .blocking_pick_file(),
         "project" => dialog.blocking_pick_folder(),
         "new-project" => dialog
             .set_file_name("Projet.cablepath")
@@ -905,6 +908,63 @@ fn ws_set_gear(
     with_ws(&ws, |w| w.set_gear(gear.as_deref()))
 }
 
+/// The project's stock catalogue (the whole product export).
+#[tauri::command]
+fn ws_stock_catalogue(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::stock::StockItemDto>, AppError> {
+    with_ws(&ws, |w| w.stock_catalogue())
+}
+
+/// Read a product export CSV and stage it against the catalogue. Nothing is written to it.
+#[tauri::command]
+fn ws_stock_stage(
+    path: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::stock::StagedStockImportDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.stage_stock_csv(Path::new(path.trim()), &at))
+}
+
+/// The staged catalogue import still waiting for a decision, if any.
+#[tauri::command]
+fn ws_stock_pending(
+    ws: State<'_, Workspace>,
+) -> Result<Option<cablepath_app_dto::stock::StagedStockImportDto>, AppError> {
+    with_ws(&ws, |w| w.pending_stock_import())
+}
+
+/// Accept or skip one staged row, or every row when `position` is `None`.
+#[tauri::command]
+fn ws_stock_decide(
+    batch: String,
+    position: Option<i64>,
+    accept: bool,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::stock::StagedStockImportDto, AppError> {
+    with_ws(&ws, |w| match position {
+        Some(p) => w.decide_stock_row(&batch, p, accept),
+        None => w.decide_stock_all(&batch, accept),
+    })
+}
+
+/// Write the accepted rows in one transaction.
+#[tauri::command]
+fn ws_stock_apply(
+    batch: String,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::equipment::EquipmentApplyDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.apply_stock_import(&batch, &at))
+}
+
+/// Close a staged catalogue import without writing anything.
+#[tauri::command]
+fn ws_stock_discard(batch: String, ws: State<'_, Workspace>) -> Result<(), AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.discard_stock_import(&batch, &at))
+}
+
 #[tauri::command]
 fn ws_set_racks(
     racks: Option<String>,
@@ -1636,6 +1696,12 @@ pub fn run() {
             ws_equipment_decide,
             ws_equipment_apply,
             ws_equipment_discard,
+            ws_stock_catalogue,
+            ws_stock_stage,
+            ws_stock_pending,
+            ws_stock_decide,
+            ws_stock_apply,
+            ws_stock_discard,
             ws_set_show,
             ws_set_cue_list,
             dmx_send,

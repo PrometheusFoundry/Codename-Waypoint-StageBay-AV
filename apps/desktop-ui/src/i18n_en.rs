@@ -3,6 +3,47 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("ensemble", "package"),
+    (
+        "quantit\u{e9} n\u{e9}gative dans le fichier",
+        "negative quantity in the file",
+    ),
+    (
+        "autre(s) ligne(s) : utilisez Tout accepter ou Tout ignorer",
+        "more row(s): use Accept all or Skip all",
+    ),
+    (
+        " \u{b7} rien n'est \u{e9}crit dans le catalogue avant \u{ab} Appliquer \u{bb}.",
+        " \u{b7} nothing is written to the catalogue before \u{201c}Apply\u{201d}.",
+    ),
+    (" nouveau(x) \u{b7} ", " new \u{b7} "),
+    (" modifi\u{e9}(s) \u{b7} ", " changed \u{b7} "),
+    (" identique(s)", " unchanged"),
+    ("Tout ignorer", "Skip all"),
+    ("Rechercher un produit", "Search a product"),
+    (
+        "Rechercher (nom, fabricant, r\u{e9}f\u{e9}rence)",
+        "Search (name, manufacturer, part number)",
+    ),
+    (
+        "Ouvrez un projet enregistr\u{e9} pour g\u{e9}rer son inventaire.",
+        "Open a saved project to manage its inventory.",
+    ),
+    (
+        "Inventaire vide. Importez l'export de produits (.csv).",
+        "Inventory is empty. Import the product export (.csv).",
+    ),
+    ("Produit", "Product"),
+    ("Bac", "Bin"),
+    ("Importer l'inventaire", "Import the inventory"),
+    (
+        "Le fichier est lu comme des donn\u{e9}es, copi\u{e9} tel quel dans le projet, puis compar\u{e9} au catalogue. Un poids de 0 reste inconnu, une quantit\u{e9} n\u{e9}gative est signal\u{e9}e mais jamais corrig\u{e9}e, et les produits absents du fichier sont conserv\u{e9}s.",
+        "The file is read as data, copied unchanged into the project, then compared with the catalogue. A weight of 0 stays unknown, a negative quantity is flagged but never corrected, and products missing from the file are kept.",
+    ),
+    (
+        "Choisir un fichier .csv\u{2026}",
+        "Choose a .csv file\u{2026}",
+    ),
     ("Types d'\u{e9}quipement", "Equipment types"),
     ("inconnu", "unknown"),
     ("identique", "unchanged"),
