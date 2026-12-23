@@ -5,6 +5,7 @@
 use crate::analysis::Report;
 use crate::{Edge, LedProject, Wall};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 
 /// A wall's rectangle in the comp, in pixels from the top-left.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -210,5 +211,69 @@ pub fn slices(p: &LedProject, rep: &Report) -> Vec<CompSlice> {
             });
         }
     }
+    out
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// The comp as one SVG (1 unit = 1 pixel): the media server's composition outline, every wall's
+/// rectangle with its name and size, and a dashed box for each output slice. The view is at least the
+/// comp size and grows to hold walls placed outside it, so nothing is hidden silently.
+pub fn comp_svg(p: &LedProject, rep: &Report) -> String {
+    let rs = rects(p, rep);
+    let (fw, fh) = fit(&rs);
+    let (cw, ch) = (i64::from(p.comp.width), i64::from(p.comp.height));
+    let (vw, vh) = (cw.max(fw), ch.max(fh));
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {vw} {vh}\" class=\"led-canvas led-comp\" role=\"img\">\n<rect width=\"{vw}\" height=\"{vh}\" fill=\"#0b0b0b\"/>\n<rect width=\"{cw}\" height=\"{ch}\" fill=\"#151515\" stroke=\"#888\" stroke-width=\"{sw}\"/>\n",
+        sw = (vw / 400).max(2)
+    );
+    let fs = (vh / 40).max(16);
+    for r in &rs {
+        let Some(w) = p.walls.get(r.wall) else {
+            continue;
+        };
+        let _ = writeln!(
+            out,
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#{}\" fill-opacity=\"0.45\" stroke=\"#fff\" stroke-width=\"{}\"/>",
+            r.x,
+            r.y,
+            r.w,
+            r.h,
+            if w.color_hex.len() == 6 {
+                &w.color_hex
+            } else {
+                "2585D8"
+            },
+            (vw / 600).max(1)
+        );
+        let _ = writeln!(
+            out,
+            "<text x=\"{}\" y=\"{}\" fill=\"#fff\" font-family=\"sans-serif\" font-size=\"{fs}\">{} {}\u{d7}{}</text>",
+            r.x + fs / 2,
+            r.y + fs * 3 / 2,
+            esc(&w.name),
+            r.w,
+            r.h
+        );
+    }
+    for s in slices(p, rep) {
+        let _ = writeln!(
+            out,
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#ffd24a\" stroke-dasharray=\"{d} {d}\" stroke-width=\"{}\"/>",
+            s.comp_x,
+            s.comp_y,
+            s.w,
+            s.h,
+            (vw / 700).max(1),
+            d = (vw / 200).max(4)
+        );
+    }
+    out.push_str("</svg>\n");
     out
 }

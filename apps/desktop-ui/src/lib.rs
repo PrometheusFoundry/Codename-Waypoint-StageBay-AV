@@ -28,6 +28,7 @@ pub mod label_ui;
 pub mod language_ui;
 pub mod last_project;
 pub mod layout_prefs;
+pub mod ledwall_label_editor;
 pub mod ledwall_ui;
 pub mod library_ui;
 pub mod live_ui;

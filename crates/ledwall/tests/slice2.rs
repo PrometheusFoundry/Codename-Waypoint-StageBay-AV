@@ -408,3 +408,76 @@ fn slices_follow_the_media_server_mosaic() {
         (0, 0, 3072, 1536)
     );
 }
+
+#[test]
+fn rig_columns_text_round_trips_and_rejects_bad_numbers() {
+    use cablepath_ledwall::RigItem;
+    assert_eq!(RigItem::parse_columns("", 16), Ok(None));
+    assert_eq!(
+        RigItem::parse_columns("9, 1;5 5", 16),
+        Ok(Some(vec![0, 4, 8]))
+    );
+    assert!(RigItem::parse_columns("0", 16).is_err());
+    assert!(RigItem::parse_columns("17", 16).is_err());
+    assert!(RigItem::parse_columns("a", 16).is_err());
+    let mut it = RigItem::new("Bumper");
+    assert_eq!(
+        (it.every, it.per_point, it.columns_text()),
+        (4, 1, String::new())
+    );
+    it.columns = RigItem::parse_columns("1, 16", 16).unwrap();
+    assert_eq!(it.columns_text(), "1, 16");
+}
+
+#[test]
+fn comp_svg_draws_every_wall_and_grows_to_hold_a_wall_placed_outside() {
+    let mut p = comp_project();
+    p.walls[0].name = "Main <A>".into();
+    let rep = analyze(&p);
+    let svg = comp::comp_svg(&p, &rep);
+    assert!(svg.contains("viewBox=\"0 0 3840 2160\""), "{svg}");
+    assert!(svg.contains("Main &lt;A&gt; 3072\u{d7}1536"), "{svg}");
+    assert!(
+        svg.contains("x=\"3072\" y=\"1152\" width=\"768\" height=\"768\""),
+        "{svg}"
+    );
+    // A hand-placed wall past the comp edge widens the view; a hidden wall is not drawn.
+    p.walls[2].comp = Some(CompPlacement {
+        x: 5000,
+        y: 0,
+        hidden: false,
+    });
+    p.walls[1].comp = Some(CompPlacement {
+        x: 0,
+        y: 0,
+        hidden: true,
+    });
+    let svg = comp::comp_svg(&p, &analyze(&p));
+    assert!(svg.contains("viewBox=\"0 0 5768 2160\""), "{svg}");
+    assert!(!svg.contains("Header"), "{svg}");
+}
+
+#[test]
+fn label_templates_duplicate_reorder_and_colour_kinds_round_trip() {
+    use cablepath_ledwall::labels::{self, LabelColor, LabelTemplate};
+    let src = labels::cable_flag();
+    assert!(src.is_built_in());
+    let mut c = src.duplicate("custom-1", "Mine");
+    assert!(!c.is_built_in());
+    assert_eq!(c.elements, src.elements);
+    assert_eq!(LabelTemplate::next_custom_id(&[c.clone()]), "custom-2");
+    let n = c.elements.len();
+    let top = c.move_element(0, true);
+    assert_eq!(top, 1);
+    assert_eq!(c.elements[1], src.elements[0]);
+    assert_eq!(c.move_element(n - 1, true), n - 1, "already in front");
+    assert_eq!(c.move_element(0, false), 0, "already at the back");
+    for i in 0..LabelColor::KIND_NAMES.len() {
+        assert_eq!(LabelColor::from_kind(i, "ff8800").kind_index(), i);
+    }
+    assert_eq!(
+        LabelColor::from_kind(1, "#ff8800"),
+        LabelColor::Fixed("FF8800".into())
+    );
+    assert_eq!(LabelColor::from_kind(1, "zz"), LabelColor::black());
+}
