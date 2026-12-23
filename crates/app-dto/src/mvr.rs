@@ -110,7 +110,18 @@ fn fixture_of(r: &MvrRowDto, name: String) -> Result<FixtureDto, Why> {
         host: String::new(),
         address: i64::from(s),
         attrs: r.slot_names.clone(),
+        // A new fixture joins the group of its MVR layer; an existing one keeps its own.
+        group: r.layer.clone(),
+        plot_x_mm: None,
+        plot_y_mm: None,
     })
+}
+
+/// An existing fixture keeps what the operator set that the file does not carry.
+fn keep_operator_fields(f: &mut FixtureDto, e: &FixtureDto) {
+    f.group = e.group.clone();
+    f.plot_x_mm = e.plot_x_mm;
+    f.plot_y_mm = e.plot_y_mm;
 }
 
 /// Name a new fixture: forbidden characters become `-`, then `2`, `3`, ... until unused.
@@ -158,7 +169,12 @@ pub fn plan(list: &CueListDto, rows: &[MvrRowDto]) -> Vec<RowPlan> {
                 |e| e.name.clone(),
             );
             let f = match fixture_of(r, name) {
-                Ok(f) => f,
+                Ok(mut f) => {
+                    if let Some(e) = existing {
+                        keep_operator_fields(&mut f, e);
+                    }
+                    f
+                }
                 Err(reason) => {
                     return RowPlan {
                         verdict: Verdict::Refused,
@@ -205,10 +221,13 @@ pub fn apply(
             Some(i) => out.fixtures[i].name.clone(),
             None => fresh_name(&r.name, |n| name_taken(&out.fixtures, n)),
         };
-        let f = fixture_of(r, name).map_err(|reason| ApplyError {
+        let mut f = fixture_of(r, name).map_err(|reason| ApplyError {
             reason,
             who: r.name.clone(),
         })?;
+        if let Some(i) = pos {
+            keep_operator_fields(&mut f, &out.fixtures[i]);
+        }
         if out.fixtures.iter().any(|o| o.id != f.id && overlaps(o, &f)) {
             return Err(ApplyError {
                 reason: Why::Clash,

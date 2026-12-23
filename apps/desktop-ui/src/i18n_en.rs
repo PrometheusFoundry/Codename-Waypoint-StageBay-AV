@@ -2836,4 +2836,37 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Enter your name to publish.",
     ),
     ("Publier dans le fichier show", "Publish into the show file"),
+    ("Plan de feu", "Lighting plot"),
+    ("Position X (mm)", "Position X (mm)"),
+    ("Position Y (mm)", "Position Y (mm)"),
+    (
+        "Position illisible : X et Y en millim\u{e8}tres entiers, ou les deux vides.",
+        "Position unreadable: X and Y in whole millimetres, or both empty.",
+    ),
+    (
+        "position hors limites (1 km au plus)",
+        "position out of range (1 km at most)",
+    ),
+    ("projecteur inconnu", "unknown fixture"),
+    ("choisissez un groupe", "choose a group"),
+    (
+        "Choisissez d\u{2019}abord un projecteur dans la liste.",
+        "Choose a fixture in the list first.",
+    ),
+    (
+        "D\u{e9}calage illisible (millim\u{e8}tres entiers).",
+        "Shift unreadable (whole millimetres).",
+    ),
+    ("D\u{e9}calage X (mm)", "Shift X (mm)"),
+    ("D\u{e9}calage Y (mm)", "Shift Y (mm)"),
+    ("D\u{e9}caler le groupe", "Shift the group"),
+    ("Retirer du plan", "Remove from plan"),
+    (
+        "1 case = 1 m. X vers la droite, Y vers le haut. Choisissez un projecteur, puis cliquez une case.",
+        "1 cell = 1 m. X to the right, Y up. Choose a fixture, then click a cell.",
+    ),
+    (
+        " projecteur(s) pas encore plac\u{e9}(s) :",
+        " fixture(s) not placed yet:",
+    ),
 ];

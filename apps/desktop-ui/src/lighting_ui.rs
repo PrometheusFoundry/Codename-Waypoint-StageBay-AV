@@ -14,11 +14,11 @@ thread_local! {
     static SELECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-fn selected() -> String {
+pub(crate) fn selected() -> String {
     SELECTED.with(|s| s.borrow().clone())
 }
 
-fn select(id: &str) {
+pub(crate) fn select(id: &str) {
     SELECTED.with(|s| *s.borrow_mut() = id.to_string());
 }
 
@@ -109,6 +109,7 @@ pub fn fixture_from_mode(
         } else {
             slots.to_vec()
         },
+        ..Default::default()
     })
 }
 
@@ -126,6 +127,11 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let list = ctl.cue_list;
     let save = move |l: CueListDto| ctl.on_set_cue_list.run(l);
     let pick = RwSignal::new(0u32); // bumps to redraw after a selection
+    let tab = RwSignal::new(false); // false = universes, true = plan
+    let gfilter = RwSignal::new(String::new());
+    let grp = RwSignal::new(String::new());
+    let px = RwSignal::new(String::new());
+    let py = RwSignal::new(String::new());
     let addr = RwSignal::new(String::new());
     let uni = RwSignal::new(String::new());
     let err: RwSignal<Option<String>> = RwSignal::new(None);
@@ -218,15 +224,18 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         pick.track();
         let l = list.get();
         let cur = current(&l);
+        let only = gfilter.get();
         l.fixtures
             .iter()
             .enumerate()
+            .filter(|(_, f)| only.is_empty() || f.group == only)
             .map(|(i, f)| {
                 let id = f.id.clone();
                 view! {
                     <tr class:mx-selected=move || cur == Some(i) data-testid="lt-fixture"
                         on:click=move |_| { select(&id); pick.update(|n| *n += 1); err.set(None); }>
                         <td><span class="lt-sw" style:background=format!("hsl({}, 55%, 45%)", hue(i))></span>{f.name.clone()}</td>
+                        <td class="muted">{f.group.clone()}</td>
                         <td class="num mono">{f.universe}</td>
                         <td class="num mono">{f.address}</td>
                         <td class="num mono">{f.attrs.len()}</td>
@@ -306,6 +315,9 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         let f = l.fixtures[i].clone();
         addr.set(f.address.to_string());
         uni.set(f.universe.to_string());
+        grp.set(f.group.clone());
+        px.set(f.plot_x_mm.map(|v| v.to_string()).unwrap_or_default());
+        py.set(f.plot_y_mm.map(|v| v.to_string()).unwrap_or_default());
         let probs: Vec<String> = ctl
             .cue_problems
             .get()
@@ -322,10 +334,31 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 err.set(Some(tr("Adresse ou univers illisible.").into()));
                 return;
             };
+            let at = match (px.get_untracked().trim(), py.get_untracked().trim()) {
+                ("", "") => None,
+                (x, y) => match (x.parse::<i64>(), y.parse::<i64>()) {
+                    (Ok(x), Ok(y)) => Some((x, y)),
+                    _ => {
+                        err.set(Some(tr("Position illisible : X et Y en millim\u{e8}tres entiers, ou les deux vides.").into()));
+                        return;
+                    }
+                },
+            };
             let mut l = list.get_untracked();
+            let id = l.fixtures.get(i).map(|x| x.id.clone()).unwrap_or_default();
+            if let Err(m) = cablepath_app_dto::plot::place(&mut l, &id, at) {
+                err.set(Some(match m {
+                    "position hors limites (1 km au plus)" => {
+                        tr("position hors limites (1 km au plus)").into()
+                    }
+                    _ => tr("projecteur inconnu").into(),
+                }));
+                return;
+            }
             if let Some(x) = l.fixtures.get_mut(i) {
                 x.address = a;
                 x.universe = u;
+                x.group = cablepath_app_dto::plot::clean_group(&grp.get_untracked());
             }
             err.set(None);
             save(l);
@@ -341,6 +374,18 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 </label>
                 <label class="field">{tr("Adresse de d\u{e9}part")}
                     <input data-testid="lt-address-in" prop:value=move || addr.get() on:input=move |e| addr.set(event_target_value(&e)) />
+                </label>
+                <label class="field">{tr("Groupe")}
+                    <input data-testid="lt-group-in" list="lt-groups" prop:value=move || grp.get() on:input=move |e| grp.set(event_target_value(&e)) />
+                </label>
+                <datalist id="lt-groups">
+                    {cablepath_app_dto::plot::groups(&l).into_iter().map(|g| view! { <option value=g></option> }).collect_view()}
+                </datalist>
+                <label class="field">{tr("Position X (mm)")}
+                    <input data-testid="lt-x-in" prop:value=move || px.get() on:input=move |e| px.set(event_target_value(&e)) />
+                </label>
+                <label class="field">{tr("Position Y (mm)")}
+                    <input data-testid="lt-y-in" prop:value=move || py.get() on:input=move |e| py.set(event_target_value(&e)) />
                 </label>
                 <button type="button" class="btn" data-testid="lt-apply" disabled=move || ctl.busy.get() on:click=apply>{tr("Appliquer")}</button>
                 {move || err.get().map(|e| view! { <p class="bad-text small" data-testid="lt-error">{e}</p> })}
@@ -370,20 +415,36 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     })
                 }}
                 <div class="concept-rows">
+                    {move || {
+                        let names = cablepath_app_dto::plot::groups(&list.get());
+                        (!names.is_empty()).then(|| view! {
+                            <label class="field">{tr("Groupe")}
+                                <select data-testid="lt-group-filter" on:change=move |e| { gfilter.set(event_target_value(&e)); }>
+                                    <option value="">{tr("Tous")}</option>
+                                    {names.into_iter().map(|g| view! { <option value=g.clone()>{g.clone()}</option> }).collect_view()}
+                                </select>
+                            </label>
+                        })
+                    }}
                     <button type="button" class="btn" data-testid="lt-mvr-pick" disabled=move || ctl.busy.get() on:click=on_mvr_pick>{tr("Importer une sc\u{e8}ne MVR\u{2026}")}</button>
                     {move || mvr.with(Option::is_none).then(|| mvr_err.get().map(|e| view! { <p class="bad-text small" data-testid="mvr-error">{e}</p> }))}
                 </div>
                 <table class="table" data-testid="lt-list">
-                    <thead><tr><th>{tr("Nom")}</th><th>{tr("Univers")}</th><th>{tr("Adresse")}</th><th>{tr("Canaux")}</th></tr></thead>
+                    <thead><tr><th>{tr("Nom")}</th><th>{tr("Groupe")}</th><th>{tr("Univers")}</th><th>{tr("Adresse")}</th><th>{tr("Canaux")}</th></tr></thead>
                     <tbody>{rows}</tbody>
                 </table>
             </div>
             <div class="cw-pane lt-centre">
                 <div class="pane-head">{tr("Univers")}</div>
+                <div class="tabs" role="tablist">
+                    <button type="button" role="tab" data-testid="lt-tab-universes" aria-selected=move || (!tab.get()).to_string() on:click=move |_| tab.set(false)>{tr("Univers")}</button>
+                    <button type="button" role="tab" data-testid="lt-tab-plot" aria-selected=move || tab.get().to_string() on:click=move |_| tab.set(true)>{tr("Plan de feu")}</button>
+                </div>
                 <div class="lt-scroll">
+                    {move || tab.get().then(|| view! { <crate::lighting_plot::PlotView list=list pick=pick on_save=Callback::new(save) busy=ctl.busy /> })}
                     <crate::lighting_mvr::MvrReview preview=mvr decisions=decisions list=list error=mvr_err
                         busy=ctl.busy on_apply=on_mvr_apply on_discard=on_mvr_discard />
-                    {grids}
+                    {move || (!tab.get()).then(&grids)}
                 </div>
             </div>
             <div class="cw-pane cw-right">
