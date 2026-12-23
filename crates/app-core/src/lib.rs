@@ -382,6 +382,26 @@ pub(crate) fn read_capped(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// The path a new project is created at. The system's save window returns
+/// the name as typed: on Windows an operator who types `Spectacle` gets no
+/// extension. A project folder always ends in `.cablepath`, so the extension is
+/// added when it is missing (`Spectacle` and `Show.v2` become `Spectacle.cablepath`
+/// and `Show.v2.cablepath`). A name that already ends in it, in any letter
+/// case, stays as typed. Pure text: nothing is read or created.
+pub fn complete_new_project_path(path: &Path) -> std::path::PathBuf {
+    let has_ext = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("cablepath"));
+    match path.file_name() {
+        Some(name) if !has_ext => {
+            let mut full = name.to_os_string();
+            full.push(".cablepath");
+            path.with_file_name(full)
+        }
+        _ => path.to_path_buf(),
+    }
+}
+
 pub(crate) fn check_project_path(path: &Path) -> Result<(), AppError> {
     use std::path::Component;
     let text = path.to_string_lossy();

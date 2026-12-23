@@ -85,3 +85,15 @@ fn a_scratch_that_no_longer_opens_is_kept_aside_and_named() {
             .is_file()
     );
 }
+
+#[test]
+fn saving_as_a_name_without_the_extension_completes_it() {
+    let base = tmp("saveas-noext");
+    let ws = open_scratch(&base.join("scratch")).unwrap();
+    let named = save_scratch_as(&ws, &base.join("Salle 711"), "2026-12-22T15:04:05Z").unwrap();
+    assert_eq!(
+        PathBuf::from(named.state().unwrap().project_path),
+        base.join("Salle 711.cablepath")
+    );
+    assert!(!base.join("Salle 711").exists());
+}
