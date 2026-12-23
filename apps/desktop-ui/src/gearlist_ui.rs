@@ -92,6 +92,7 @@ pub fn GearListSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let nb_len = RwSignal::new(String::new());
     let nb_count = RwSignal::new("1".to_string());
     let spare = RwSignal::new(String::new());
+    let who = RwSignal::new(String::new());
     let nr_prefix = RwSignal::new(String::new());
     let nr_range = RwSignal::new(String::new());
     let rk_pick = RwSignal::new(String::new());
@@ -413,6 +414,30 @@ pub fn GearListSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             <div class="pane-head"><h2>{tr("Constats")}</h2></div>
             <ul class="cw-list" data-testid="gearlist-findings">{findings}</ul>
             <textarea class="field mono" readonly rows="6" data-testid="gearlist-csv" aria-label="CSV">{csv}</textarea>
+            <div class="pane-head"><h2>{tr("Documentation")}</h2></div>
+            <div class="concept-rows" data-testid="gearlist-docs">
+                <button type="button" class="btn" data-testid="docs-export" disabled=move || ctl.busy.get()
+                    on:click=move |_| ctl.on_export_docs.run(())>{tr("Exporter la documentation (PDF)")}</button>
+                {move || ctl.docs_export.get().map(|r| match r {
+                    Ok(r) => view! { <p data-testid="docs-export-result"><span class="chip ok">{tr("Export \u{e9}crit")}</span>" "<span class="mono">{r.path}</span></p> }.into_any(),
+                    Err(e) => view! { <p role="alert" class="blockers">{e}</p> }.into_any(),
+                })}
+                <input class="field" placeholder=tr("Votre nom") aria-label=tr("Votre nom") data-testid="docs-who"
+                    prop:value=move || who.get() on:input=move |e| who.set(event_target_value(&e)) />
+                <button type="button" class="btn" data-testid="docs-publish" disabled=move || ctl.busy.get()
+                    on:click=move |_| {
+                        let w = who.get_untracked();
+                        if w.trim().is_empty() {
+                            err.set(Some(tr("Indiquez votre nom pour publier.").into()));
+                        } else {
+                            ctl.on_publish_docs.run(w.trim().to_string());
+                        }
+                    }>{tr("Publier dans le fichier show")}</button>
+                {move || ctl.docs_publish.get().map(|r| match r {
+                    Ok(t) => view! { <p class="muted small" data-testid="docs-publish-result">{t}</p> }.into_any(),
+                    Err(e) => view! { <p role="alert" class="blockers">{e}</p> }.into_any(),
+                })}
+            </div>
         }
     };
 

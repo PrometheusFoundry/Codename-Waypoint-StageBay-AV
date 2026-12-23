@@ -2846,4 +2846,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Simulation", "Simulation"),
     ("Type de serveur", "Server type"),
     ("V\u{e9}rifier", "Check"),
+    (
+        "Exporter la documentation (PDF)",
+        "Export the documentation (PDF)",
+    ),
+    (
+        "Indiquez votre nom pour publier.",
+        "Enter your name to publish.",
+    ),
+    ("Publier dans le fichier show", "Publish into the show file"),
 ];
