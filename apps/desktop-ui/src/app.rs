@@ -1759,6 +1759,26 @@ pub fn App() -> impl IntoView {
             .map(|(i, _)| i)
             .unwrap_or_default(),
     };
+    // What the whole screen is built from. The LED, gear and cue documents are left out: their pages follow
+    // them through `project_ctl`, and rebuilding the screen on each of their edits closed the tab,
+    // the selection and the field the user was in.
+    let project_body = Memo::new(move |_| {
+        wst.with(|w| {
+            w.as_ref().map(|w| WorkspaceStateDto {
+                led_project: None,
+                led_import_notes: Vec::new(),
+                gear: None,
+                cue_list: Default::default(),
+                cue_problems: Vec::new(),
+                validation: Vec::new(),
+                ..w.clone()
+            })
+        })
+    });
+    let shown = move || match project_body.get() {
+        Some(w) => (Some(w), None, None),
+        None => (None, plan_state.get(), state.get()),
+    };
     view! {
         // A large DWG takes tens of seconds: say so over the whole window, not
         // only in the toolbar strip (which can be scrolled or hidden).
@@ -1771,7 +1791,7 @@ pub fn App() -> impl IntoView {
                 </div>
             </div>
         </Show>
-        {move || match (wst.get(), plan_state.get(), state.get()) {
+        {move || match shown() {
             (Some(w), _, _) => {
                 let loaded = loaded_from_snapshot(w.cable_list.clone());
                 // A selected cable stays selected; otherwise never land on one

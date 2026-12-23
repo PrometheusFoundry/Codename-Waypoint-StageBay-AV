@@ -2078,10 +2078,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Columns and rows: whole numbers.",
     ),
     ("Courant", "Current"),
-    (
-        "Cr\u{e9}er un d\u{e9}part modifiable",
-        "Create an editable starting point",
-    ),
     ("Donn\u{e9}es", "Data"),
     ("Mod\u{e8}le de processeur", "Processor model"),
     ("Mur", "Wall"),
@@ -2093,10 +2089,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Nomenclature", "Parts list"),
     ("Note", "Note"),
-    (
-        "Outil de planification : \u{e0} v\u{e9}rifier avant toute commande ou installation.",
-        "Planning tool: check before ordering or installing anything.",
-    ),
     (
         "Ouvrez un projet pour planifier ses murs LED.",
         "Open a project to plan its LED walls.",
@@ -2113,10 +2105,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Rang\u{e9}es", "Rows"),
     ("Supprimer le mur", "Delete wall"),
     ("Totaux", "Totals"),
-    ("Totaux et v\u{e9}rifications", "Totals and checks"),
     ("Type de panneau", "Panel type"),
     ("V\u{e9}rifications", "Checks"),
-    ("\u{c9}tiquette", "Label"),
     ("\u{c9}tiquettes", "Labels"),
     (
         "\u{e9}tiquettes (aper\u{e7}u des 60 premi\u{e8}res)",
@@ -2446,7 +2436,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Le serveur m\u{e9}dia fonctionne dans l'application StageBay, pas dans la d\u{e9}mo du navigateur.",
         "The media server runs in the StageBay app, not in the browser demo.",
     ),
-    ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
     ("Jeu de dessins (PDF)", "Drawing set (PDF)"),
     ("Taille (panneaux)", "Size (panels)"),
     (
@@ -2467,10 +2456,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Puissance typique (W)", "Typical power (W)"),
     ("Ajouter le panneau", "Add the panel"),
     ("Valeur refus\u{e9}e", "Value refused"),
-    (
-        "Exemples (fichiers fournis avec LED Wall Tool) :",
-        "Examples (files published with LED Wall Tool):",
-    ),
     (
         "Position dans l\u{2019}espace (po)",
         "Position in space (in)",
@@ -2511,6 +2496,15 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Masqu\u{e9}", "Hidden"),
     ("Tranche", "Slice"),
+    ("Copie", "Copy"),
+    ("Signal (px)", "Signal (px)"),
+    ("Distributeurs", "Distros"),
+    ("C\u{e2}blage", "Cabling"),
+    ("Liste d\u{2019}\u{e9}tiquettes", "Label list"),
+    ("Tranches", "Slices"),
+    ("Nouveau mur LED", "New LED wall"),
+    ("Ouvrir un fichier .ledwall", "Open a .ledwall file"),
+    ("Exemples de LED Wall Tool", "LED Wall Tool examples"),
     ("Bureau", "Desktop"),
     ("Aucune", "None"),
     ("Fixe", "Fixed"),
