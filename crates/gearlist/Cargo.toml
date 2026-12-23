@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 cablepath-gear = { path = "../gear" }
+cablepath-rack = { path = "../rack" }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]

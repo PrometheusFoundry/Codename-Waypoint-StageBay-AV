@@ -646,6 +646,7 @@ name = "cablepath-gearlist"
 version = "0.1.0"
 dependencies = [
  "cablepath-gear",
+ "cablepath-rack",
  "serde",
  "serde_json",
 ]

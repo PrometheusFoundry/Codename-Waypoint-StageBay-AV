@@ -9,6 +9,7 @@
 //! like the other core crates.
 
 use cablepath_gear::Gear;
+use cablepath_rack::{Content as RackContent, Racks};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -41,6 +42,9 @@ pub struct Case {
     pub weight_g: Option<u32>,
     #[serde(default)]
     pub notes: String,
+    /// Rack id when this case is a rack (its devices were taken from the rack planner).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rack: Option<String>,
     #[serde(default)]
     pub lines: Vec<CaseLine>,
 }
@@ -129,9 +133,143 @@ impl GearList {
             kind: kind.trim().into(),
             weight_g: None,
             notes: String::new(),
+            rack: None,
             lines: Vec::new(),
         });
         Ok(())
+    }
+
+    /// Add one case per number of a range: `prefix` + number, for example "Caisse 7".
+    /// All or nothing: an id already in use refuses the whole range.
+    pub fn add_numbered_cases(
+        &mut self,
+        prefix: &str,
+        range: &str,
+        kind: &str,
+    ) -> Result<usize, String> {
+        let prefix = prefix.trim();
+        if prefix.is_empty() {
+            return Err("Pr\u{e9}fixe de caisse requis.".into());
+        }
+        let numbers = expand_range(range)?;
+        let ids: Vec<String> = numbers.iter().map(|n| format!("{prefix}-{n}")).collect();
+        if let Some(dup) = ids.iter().find(|id| self.case(id).is_some()) {
+            return Err(format!(
+                "La caisse \u{ab}\u{a0}{dup}\u{a0}\u{bb} existe d\u{e9}j\u{e0}."
+            ));
+        }
+        for (id, n) in ids.iter().zip(&numbers) {
+            self.add_case(id, &format!("{prefix} {n}"), kind)?;
+        }
+        Ok(ids.len())
+    }
+
+    /// Make a case out of a rack of the rack planner: one line per device placed in it,
+    /// kept in sync by calling this again (the rack case is replaced). A device already
+    /// in another case refuses the whole operation.
+    pub fn add_rack_case(&mut self, racks: &Racks, rack: &str, gear: &Gear) -> Result<(), String> {
+        let r = racks.rack(rack).ok_or("Baie introuvable.")?;
+        let id = format!("rack-{}", r.id);
+        let devices: Vec<&str> = r
+            .placements
+            .iter()
+            .filter_map(|p| match &p.content {
+                RackContent::Device(d) => Some(d.as_str()),
+                RackContent::Accessory(_) => None,
+            })
+            .collect();
+        for d in &devices {
+            if gear.item(d).is_none() {
+                return Err(format!(
+                    "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} n\u{2019}est pas dans l\u{2019}\u{e9}quipement."
+                ));
+            }
+            if let Some(c) = self.case_of(d) {
+                if c.id != id {
+                    return Err(format!(
+                        "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} est d\u{e9}j\u{e0} dans la caisse \u{ab}\u{a0}{}\u{a0}\u{bb}.",
+                        c.name
+                    ));
+                }
+            }
+        }
+        let mut lines: Vec<CaseLine> = devices
+            .iter()
+            .map(|d| CaseLine {
+                content: Content::Device((*d).to_string()),
+                qty: 1,
+            })
+            .collect();
+        for p in &r.placements {
+            if let RackContent::Accessory(t) = &p.content {
+                lines.push(CaseLine {
+                    content: Content::Free(t.clone()),
+                    qty: 1,
+                });
+            }
+        }
+        let keep = self
+            .cases
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| (c.weight_g, c.notes.clone()));
+        self.cases.retain(|c| c.id != id);
+        self.cases.push(Case {
+            id,
+            name: r.name.clone(),
+            kind: "Rack".into(),
+            weight_g: keep.as_ref().and_then(|k| k.0),
+            notes: keep.map(|k| k.1).unwrap_or_default(),
+            rack: Some(r.id.clone()),
+            lines,
+        });
+        Ok(())
+    }
+
+    /// Cases for LED tiles: `tiles` tiles packed `per_case` to a case (the user states the
+    /// packing; nothing is assumed). The last case holds the remainder.
+    pub fn add_led_cases(
+        &mut self,
+        label: &str,
+        tiles: u32,
+        per_case: u32,
+        prefix: &str,
+    ) -> Result<usize, String> {
+        let (label, prefix) = (label.trim(), prefix.trim());
+        if label.is_empty() || prefix.is_empty() {
+            return Err("D\u{e9}signation et pr\u{e9}fixe requis.".into());
+        }
+        if tiles == 0 || per_case == 0 {
+            return Err(
+                "Le nombre de dalles et de dalles par caisse doivent \u{ea}tre d'au moins 1."
+                    .into(),
+            );
+        }
+        let count = tiles.div_ceil(per_case);
+        let ids: Vec<String> = (1..=count).map(|n| format!("{prefix}-{n}")).collect();
+        if let Some(dup) = ids.iter().find(|id| self.case(id).is_some()) {
+            return Err(format!(
+                "La caisse \u{ab}\u{a0}{dup}\u{a0}\u{bb} existe d\u{e9}j\u{e0}."
+            ));
+        }
+        let mut left = tiles;
+        for (i, id) in ids.iter().enumerate() {
+            let qty = left.min(per_case);
+            left -= qty;
+            self.cases.push(Case {
+                id: id.clone(),
+                name: format!("{prefix} {}", i + 1),
+                kind: "LED".into(),
+                weight_g: None,
+                notes: String::new(),
+                rack: None,
+                lines: vec![CaseLine {
+                    content: Content::Free(label.to_string()),
+                    qty,
+                }],
+            });
+        }
+        Ok(ids.len())
     }
 
     pub fn remove_case(&mut self, id: &str) {
@@ -428,6 +566,33 @@ impl GearList {
         out.sort_by_key(|f| f.severity);
         out
     }
+}
+
+/// Numbers of a range text: `7`, `1-20`, `1:60` (a colon reads as "to", like a dash; UNVERIFIED
+/// against the AV OFFICE manual) and comma lists such as `1-3,7,10-12`. Ascending, no repeats,
+/// at most 999 numbers. Anything else is refused, never guessed.
+pub fn expand_range(text: &str) -> Result<Vec<u32>, String> {
+    let bad = || format!("Plage illisible : \u{ab}\u{a0}{}\u{a0}\u{bb}.", text.trim());
+    let mut out = std::collections::BTreeSet::new();
+    for part in text.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            return Err(bad());
+        }
+        let (a, b) = match part.split_once(['-', ':']) {
+            Some((a, b)) => (a.trim(), b.trim()),
+            None => (part, part),
+        };
+        let (a, b): (u32, u32) = (a.parse().map_err(|_| bad())?, b.parse().map_err(|_| bad())?);
+        if a > b || a == 0 || b > 9999 {
+            return Err(bad());
+        }
+        out.extend(a..=b);
+        if out.len() > 999 {
+            return Err("Plage trop grande (999 maximum).".into());
+        }
+    }
+    Ok(out.into_iter().collect())
 }
 
 fn csv_cell(s: &str) -> String {
