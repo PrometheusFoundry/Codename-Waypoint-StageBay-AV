@@ -4,7 +4,7 @@
 //! operates it, both on this same runner.
 
 use crate::cue_ui::{apply_fired, dashboard_rows, engine_cues, patch};
-use cablepath_app_dto::CueListDto;
+use cablepath_app_dto::{CueListDto, ItemOutcomeDto};
 use cablepath_showctl::live::{LiveView, nearest, view};
 use cablepath_showctl::{Engine, Fired, Fixture, Lights};
 use leptos::prelude::*;
@@ -67,6 +67,15 @@ pub struct ShowRunner {
     /// What the network refused, and why the last light cue was refused.
     pub net_error: RwSignal<Option<String>>,
     pub refused: RwSignal<Option<String>>,
+    /// The last answer of the media servers to a server cue (cue id, one
+    /// outcome per action). The desk takes renames and moves from it.
+    pub server_result: RwSignal<Option<(i64, Vec<ItemOutcomeDto>)>>,
+    /// What the servers refused or could not find, in words, for the desk.
+    pub server_notes: RwSignal<Vec<String>>,
+    /// The four emergency macros: the cue each one starts.
+    pub macros: RwSignal<[Option<i64>; 4]>,
+    /// Ids of the media servers switched on. Empty at every start.
+    pub servers_on: RwSignal<Vec<String>>,
 }
 
 impl Default for ShowRunner {
@@ -95,6 +104,10 @@ impl ShowRunner {
             timed_start: RwSignal::new(false),
             net_error: RwSignal::new(None),
             refused: RwSignal::new(None),
+            server_result: RwSignal::new(None),
+            server_notes: RwSignal::new(Vec::new()),
+            macros: RwSignal::new([None; 4]),
+            servers_on: RwSignal::new(Vec::new()),
         }
     }
 
@@ -120,6 +133,13 @@ impl ShowRunner {
             self.timed_start.set(false);
             self.net_error.set(None);
             self.refused.set(None);
+            self.server_result.set(None);
+            self.server_notes.set(Vec::new());
+            self.macros.set([None; 4]);
+            // Switching a project off must not leave its servers listening.
+            for id in self.servers_on.get_untracked() {
+                self.set_server_on(&id, false);
+            }
         }
         self.show.update_value(|s| {
             if other {
@@ -184,6 +204,122 @@ impl ShowRunner {
         }
         if self.osc_on.get_untracked() {
             crate::cue_ui::send_osc(fired, self.net_error);
+        }
+        self.run_servers(fired);
+    }
+
+    /// Hand the server cues that just started to the desktop shell. A server
+    /// that is switched off answers `off` and nothing is sent to it.
+    #[allow(unused_variables)]
+    fn run_servers(self, fired: &[Fired]) {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        for f in fired {
+            let cablepath_showctl::CueKind::Server { items } = &f.kind else {
+                continue;
+            };
+            let servers = self.show.with_value(|s| s.list.servers.clone());
+            let (id, items) = (f.cue_id, items.clone());
+            leptos::task::spawn_local(async move {
+                match crate::api::server_run(&servers, &items).await {
+                    Ok(out) => self.server_done(id, &servers, out),
+                    Err(e) => self.net_error.set(Some(e)),
+                }
+            });
+        }
+    }
+
+    /// What the servers answered: Art-Net triggers go into the lighting state
+    /// (the one sender), the rest is kept for the desk.
+    #[allow(dead_code)]
+    fn server_done(
+        self,
+        cue_id: u32,
+        servers: &[cablepath_app_dto::ServerDto],
+        out: Vec<ItemOutcomeDto>,
+    ) {
+        let now = clock().map_or(0, |c| c.0);
+        let orders = crate::server_ui::dmx_levels(servers, &out);
+        let label = self.show.with_value(|s| {
+            s.list
+                .cues
+                .iter()
+                .find(|c| c.id == i64::from(cue_id))
+                .map_or_else(|| cue_id.to_string(), |c| c.number.clone())
+        });
+        self.show.update_value(|s| {
+            for (spec, levels) in &orders {
+                s.lights.apply(spec, levels, 0, now, false);
+            }
+        });
+        let notes = crate::server_ui::outcome_notes(&label, &out);
+        self.server_notes.update(|n| {
+            n.retain(|t| !t.starts_with(&format!("{label}\u{a0}:")));
+            n.extend(notes);
+        });
+        self.server_result.set(Some((i64::from(cue_id), out)));
+    }
+
+    /// Switch one media server on or off. The shell sends nothing to a server
+    /// that is off; the switch only shows on when the shell has agreed.
+    #[allow(unused_variables)]
+    pub fn set_server_on(self, id: &str, on: bool) {
+        if !on {
+            self.servers_on.update(|v| v.retain(|s| s != id));
+        }
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        {
+            let id = id.to_string();
+            leptos::task::spawn_local(async move {
+                match crate::api::server_set_on(&id, on).await {
+                    Ok(()) if on => self.servers_on.update(|v| {
+                        if !v.contains(&id) {
+                            v.push(id);
+                        }
+                    }),
+                    Ok(()) => {}
+                    Err(e) => self.net_error.set(Some(e)),
+                }
+            });
+        }
+    }
+
+    /// BACK: the last cue played becomes NEXT again and the state before it
+    /// comes back. It does not replay the cue; GO does.
+    pub fn back(self) {
+        self.act(|e, now| e.back(now));
+    }
+
+    /// GO TO: make the cue with this number NEXT and restore the state as if
+    /// the cues before it had played. Nothing starts. Says why when no cue has
+    /// that number.
+    pub fn go_to(self, number: &str) -> Result<(), String> {
+        let id = self
+            .show
+            .with_value(|s| s.engine.find_number(number))
+            .ok_or_else(|| {
+                format!(
+                    "{} {}",
+                    crate::i18n::tr("Aucune cue num\u{e9}ro"),
+                    number.trim()
+                )
+            })?;
+        self.refused.set(None);
+        self.act(|e, now| e.jump(id, now));
+        Ok(())
+    }
+
+    /// Start the cue of emergency macro `n` (1 to 4) now.
+    pub fn fire_macro(self, n: usize) {
+        self.act(|e, now| e.fire_macro(n, now));
+    }
+
+    /// Put a cue on macro `n` (1 to 4), or take it off.
+    pub fn set_macro(self, n: usize, cue_id: Option<i64>) {
+        let id = cue_id.and_then(|c| u32::try_from(c).ok());
+        let mut ok = false;
+        self.show.update_value(|s| ok = s.engine.set_macro(n, id));
+        if ok {
+            self.macros.update(|m| m[n - 1] = cue_id);
         }
     }
 
@@ -267,6 +403,7 @@ impl ShowRunner {
 
     /// Back to the first cue, nothing played.
     pub fn rewind(self) {
+        self.server_notes.set(Vec::new());
         self.act(|e, now| e.stop_all(now));
     }
 

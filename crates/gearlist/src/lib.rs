@@ -184,13 +184,13 @@ impl GearList {
                     "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} n\u{2019}est pas dans l\u{2019}\u{e9}quipement."
                 ));
             }
-            if let Some(c) = self.case_of(d) {
-                if c.id != id {
-                    return Err(format!(
-                        "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} est d\u{e9}j\u{e0} dans la caisse \u{ab}\u{a0}{}\u{a0}\u{bb}.",
-                        c.name
-                    ));
-                }
+            if let Some(c) = self.case_of(d)
+                && c.id != id
+            {
+                return Err(format!(
+                    "L\u{2019}appareil \u{ab}\u{a0}{d}\u{a0}\u{bb} est d\u{e9}j\u{e0} dans la caisse \u{ab}\u{a0}{}\u{a0}\u{bb}.",
+                    c.name
+                ));
             }
         }
         let mut lines: Vec<CaseLine> = devices
@@ -330,10 +330,10 @@ impl GearList {
     }
 
     pub fn remove_line(&mut self, case: &str, index: usize) {
-        if let Some(c) = self.cases.iter_mut().find(|c| c.id == case) {
-            if index < c.lines.len() {
-                c.lines.remove(index);
-            }
+        if let Some(c) = self.cases.iter_mut().find(|c| c.id == case)
+            && index < c.lines.len()
+        {
+            c.lines.remove(index);
         }
     }
 
@@ -616,6 +616,36 @@ pub fn part_label(p: Part) -> &'static str {
         Part::Bundles => "Paquets de c\u{e2}bles",
         Part::Spares => "Rechange",
     }
+}
+
+/// English name of a section (the French one is [`part_label`]).
+pub fn part_label_en(p: Part) -> &'static str {
+    match p {
+        Part::Equipment => "Equipment",
+        Part::Cases => "Cases",
+        Part::Bundles => "Cable bundles",
+        Part::Spares => "Spares",
+    }
+}
+
+/// The merged rows as text cells (section, item, quantity, case, note), for a printed table.
+pub fn gear_list_rows(rows: &[Row], french: bool) -> Vec<Vec<String>> {
+    rows.iter()
+        .map(|r| {
+            vec![
+                (if french {
+                    part_label(r.part)
+                } else {
+                    part_label_en(r.part)
+                })
+                .to_string(),
+                r.name.clone(),
+                r.qty.to_string(),
+                r.case.clone(),
+                r.note.clone(),
+            ]
+        })
+        .collect()
 }
 
 pub fn gear_list_csv(rows: &[Row]) -> String {

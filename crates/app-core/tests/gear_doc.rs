@@ -65,3 +65,45 @@ fn the_patch_list_is_exported_and_an_empty_one_is_refused() {
     let again = ws.export_gear_patch("2026-12-23T10:00:00Z").unwrap();
     assert_ne!(again.path, out.path);
 }
+
+#[test]
+fn patch_diagrams_are_exported_as_one_svg_and_none_is_refused() {
+    use cablepath_gear::Gear;
+    use cablepath_library::gear_link;
+    let mut ws = ProjectWorkspace::create(&project_path()).unwrap();
+    assert!(ws.export_patch_diagrams("2026-12-23T10:00:00Z").is_err());
+    let mut g = Gear::default();
+    gear_link::place_device(
+        &mut g,
+        "CAM",
+        "Cam <1>",
+        "gen-sdi-camera",
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    gear_link::place_device(
+        &mut g,
+        "PRJ",
+        "Projector",
+        "gen-projector",
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    let end = |i: &str, p: &str| cablepath_gear::End {
+        item: i.into(),
+        port: p.into(),
+    };
+    gear_link::patch(&mut g, end("CAM", "SDI-OUT"), end("PRJ", "SDI-IN"), "V1").unwrap();
+    gear_link::patch(&mut g, end("CAM", "LAN"), end("PRJ", "LAN"), "N1").unwrap();
+    ws.set_gear(Some(&serde_json::to_string(&g).unwrap()))
+        .unwrap();
+    let out = ws.export_patch_diagrams("2026-12-23T10:00:00Z").unwrap();
+    assert_eq!(out.route_count, 2);
+    let svg = std::fs::read_to_string(&out.path).unwrap();
+    assert!(svg.contains("VIDEO") && svg.contains("NETWORK") && svg.contains("Cam &lt;1&gt;"));
+    assert!(!svg.contains("Cam <1>"));
+    let again = ws.export_patch_diagrams("2026-12-23T10:00:00Z").unwrap();
+    assert_ne!(again.path, out.path);
+}
