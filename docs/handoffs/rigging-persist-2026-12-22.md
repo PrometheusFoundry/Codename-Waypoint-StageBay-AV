@@ -4,7 +4,7 @@
 - Date: 2026-12-22. Branch `claude/rigging-persist`, based on main 4d6666d.
 
 ## Scope
-- Migration 31 (next free number; reserved gaps do not work with the store): table `rigging_project`, one JSON document, same pattern as `gear_project`. `ProjectStore::save_rigging` / `load_rigging`.
+- Migration 32 (next free number; reserved gaps do not work with the store): table `rigging_project`, one JSON document, same pattern as `gear_project`. `ProjectStore::save_rigging` / `load_rigging`.
 - `cablepath_rigging::project`: `RiggingProject` (projector setups, camera setups, hoist groups), `analyze` returns a `Report` with every result, status and notice.
 - app-core: `ProjectWorkspace::set_rigging` (parse, check format, store canonical JSON; refused text stores nothing), `rigging_report`; `WorkspaceStateDto.rigging`.
 - Upgrade-fixture tests (changes, showfile, showfile_departments, cuelist) now also drop `rigging_project`.

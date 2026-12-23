@@ -1,4 +1,4 @@
-//! Rigging and optics setups (migration 31): one JSON document, written and read in one
+//! Rigging and optics setups (migration 32): one JSON document, written and read in one
 //! transaction. The application layer parses and validates it.
 
 use crate::{ProjectStore, StoreError};
