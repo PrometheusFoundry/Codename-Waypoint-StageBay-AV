@@ -20,6 +20,27 @@ fn parse(doc: Option<String>) -> Gear {
         .unwrap_or_default()
 }
 
+/// Watts typed in a field: empty is "not known", anything else must be a whole number.
+fn watts(t: &str) -> Option<u32> {
+    t.trim().parse().ok()
+}
+
+/// Change the electrical data of an item; nothing left means no data at all.
+fn set_power(i: &mut Item, f: impl FnOnce(&mut cablepath_gear::PowerSpec)) {
+    let mut p = i.power.take().unwrap_or_default();
+    f(&mut p);
+    i.power =
+        (p.draw_w.is_some() || p.capacity_w.is_some() || !p.source.trim().is_empty()).then_some(p);
+}
+
+fn power_text(i: &Item, f: fn(&cablepath_gear::PowerSpec) -> Option<u32>) -> String {
+    i.power
+        .as_ref()
+        .and_then(f)
+        .map(|w| w.to_string())
+        .unwrap_or_default()
+}
+
 /// "ITEM|PORT" value of a port option.
 fn end_of(v: &str) -> Option<End> {
     let (i, p) = v.split_once('|')?;
@@ -372,6 +393,9 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 {field("group", tr("Groupe"), it.group.clone(), |i, t| i.group = t)}
                 {field("ip", tr("Adresse IP"), it.ip.clone(), |i, t| i.ip = t)}
                 {field("notes", tr("Notes"), it.notes.clone(), |i, t| i.notes = t)}
+                {field("draw-w", tr("Puissance absorb\u{e9}e (W)"), power_text(&it, |p| p.draw_w), |i, t| set_power(i, |p| p.draw_w = watts(&t)))}
+                {field("cap-w", tr("Puissance fournie (W)"), power_text(&it, |p| p.capacity_w), |i, t| set_power(i, |p| p.capacity_w = watts(&t)))}
+                {field("power-src", tr("Source des puissances"), it.power.as_ref().map(|p| p.source.clone()).unwrap_or_default(), |i, t| set_power(i, |p| p.source = t))}
             </div>
             {mods}
             <section>
@@ -501,6 +525,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <div class="pane-head"><h2>{tr("Sch\u{e9}ma de patch")}</h2>
                         <button type="button" class="btn" data-testid="gear-export-diagrams" disabled=move || ctl.busy.get()
                             on:click=move |_| ctl.on_export_diagrams.run(())>{tr("Exporter (SVG)")}</button></div>
+                    <crate::diagram_ui::PowerLoads gear=Signal::derive(gear) />
                     <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear)
                         on_move=Callback::new(move |(d, id, x, y): (String, String, i32, i32)| {
                             apply(&|g| g.set_diagram_pos(&d, &id, x, y));
