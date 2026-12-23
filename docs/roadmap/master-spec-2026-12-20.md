@@ -17,7 +17,7 @@ Nothing here is built by this change. It maps the spec onto the repository and p
 | 6 | Visual media server (Resolume-like) | NOT STARTED | Decision needed: build, or control an external server. Proposed: control (OSC/MIDI), not build. |
 | 7 | Audio console (Mixing Station-like) | NOT STARTED | Proposed: control surface over vendor protocols, no DSP in StageBay. |
 | 8 | Audio playback and sound design | NOT STARTED | Needs a media-asset model first. |
-| 9 | Show control and cue management (QLab-like) | PARTIAL | `crates/timing` (schedule, running slot, time/duration parsing) and run-of-show storage with `show_ui`. No cue types, triggers, GO engine or media references. Flashback Player is a separate thread. |
+| 9 | Show control and cue management (QLab-like) | PARTIAL | `crates/timing` (schedule, running slot, time/duration parsing) and run-of-show storage with `show_ui`. No cue types, triggers, GO engine or media references. External playback integrations are out of scope unless they use a public, documented interface. |
 | 10 | Playback production (PlaybackPro-like) | NOT STARTED | Depends on 6, 8, 9. |
 | 11 | Network designer | NOT STARTED | Signal flow has links but no IP/VLAN plan. |
 | 12 | Equipment manager | PARTIAL | `crates/inventory` (stock lengths per cable family). No asset register, checkout or maintenance. Labels crate can print identifiers. |
