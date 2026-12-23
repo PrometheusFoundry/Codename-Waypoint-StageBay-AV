@@ -16,8 +16,10 @@ One desk for running a show, used by both Cues and Live: the current segment wit
 - An edit while the show runs keeps what was played. Panic asks nothing; Stop asks once.
 - The old `show_ui.rs` card is gone. A cue list saved again clears the old run of show, so deleted cues do not come back.
 - The right-click menu on the audio console strips works again (`.mx-strip`).
+- Main's desktop app no longer compiled: `server_run` uses `cablepath_showctl` types and the crate was not a dependency. It is now declared.
 
 ## Files
+- `apps/desktop-tauri/src-tauri/Cargo.toml`, `Cargo.lock`
 - `crates/showctl/src/{cues,live,lib}.rs`
 - `crates/project-store/src/{lib,cuelist}.rs` and four upgrade tests
 - `crates/app-dto/src/lib.rs`, `crates/app-core/src/{showcontrol,workspace}.rs`, `crates/app-core/tests/show_control.rs`
@@ -26,10 +28,11 @@ One desk for running a show, used by both Cues and Live: the current segment wit
 ## Checks
 | Check | Result |
 |---|---|
-| `cargo test --workspace` (without the Tauri crate), on main at `6e13587` | 1545 passed, 1 failed: `cablepath-export` `english.rs`, texts of the cue sheet PDF without an English entry. This branch does not touch that crate |
-| `cargo clippy --workspace --all-targets -- -D warnings` (without the Tauri crate), `cargo fmt --check` | VERIFIED |
-@@WINDOW@@
-| Tests of the Tauri crate | NOT RUN |
+| `cargo test --workspace` (without the Tauri crate), joined with main at `17ad88a` | 1579 passed, 0 failed |
+| `cargo test -p cablepath-desktop-tauri` | 2 passed |
+| `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` | VERIFIED |
+| Real window on Linux: timed start, overtime, Space for GO, automatic next, pause, one minute more or less, typing does not fire GO, stand-by, Stop, edit while running, page change, Panic, back to the start, 1180 px wide | VERIFIED |
+| Real window on Linux: right-click menus, console strips included | VERIFIED |
 | Windows, macOS, real lights, Resolume, Smode or OSC devices | NOT RUN |
 
 ## Known limits
