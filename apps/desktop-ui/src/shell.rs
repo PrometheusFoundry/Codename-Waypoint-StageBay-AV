@@ -103,6 +103,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Takeoff => tr("Takeoff c\u{e2}bles"),
         Section::Library => tr("Biblioth\u{e8}que"),
         Section::Equipment => tr("Types d'\u{e9}quipement"),
+        Section::Stock => tr("Inventaire"),
         Section::Reports => tr("Rapports"),
         Section::Validation => tr("Validation"),
         Section::Cues => tr("Cues"),
@@ -973,6 +974,10 @@ pub fn AppView(
             let ctl = project_ctl.map(|c| c.library).filter(|c| c.open.get());
             view! { <crate::library_ui::LibrarySection ctl=ctl /> }.into_any()
         }
+        Section::Stock => {
+            let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
+            view! { <crate::stock_ui::StockSection open=open /> }.into_any()
+        }
         Section::Equipment => {
             let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
             view! { <crate::equipment_ui::EquipmentSection open=open /> }.into_any()
@@ -986,8 +991,8 @@ pub fn AppView(
                 None => view! { <crate::validation_ui::ValidationSection issues=issues on_fix=on_fix /> }.into_any(),
             }
         }
-        Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
-        Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
+        Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
+        Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),

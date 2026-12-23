@@ -17,7 +17,10 @@ cablepath-export = { path = "../export" }
 cablepath-labels = { path = "../labels" }
 cablepath-signalflow = { path = "../signalflow" }
 cablepath-gear = { path = "../gear" }
-cablepath-library = { path = "../library" }
+cablepath-avoffice = { path = "../avoffice" }
+cablepath-rigging = { path = "../rigging", features = ["serde"] }
+cablepath-rack = { path = "../rack" }
+cablepath-ipplan = { path = "../ipplan" }
 cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }

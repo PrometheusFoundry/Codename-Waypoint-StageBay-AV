@@ -6,7 +6,9 @@
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_gear::{Dir, End, Gear, Item, numbered_ports, patch_list_csv};
+use cablepath_library::{diagram, gear_link};
 use leptos::prelude::*;
+use std::collections::BTreeMap;
 
 thread_local! {
     /// The chosen device survives the page being rebuilt (it is not saved in the project).
@@ -116,6 +118,12 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let p_cable = RwSignal::new(String::new());
     let b_from = RwSignal::new(String::new());
     let b_to = RwSignal::new(String::new());
+    // Device library block: model, one card per slot, lens.
+    let lib_model = RwSignal::new(String::new());
+    let lib_cards: RwSignal<BTreeMap<String, String>> = RwSignal::new(BTreeMap::new());
+    let lib_lens = RwSignal::new(String::new());
+    let lib_id = RwSignal::new(String::new());
+    let lib_name = RwSignal::new(String::new());
 
     let add_item = move |_| {
         let (id, name) = (ni_id.get_untracked(), ni_name.get_untracked());
@@ -123,6 +131,20 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             pick(id.trim().to_string());
             ni_id.set(String::new());
             ni_name.set(String::new());
+        }
+    };
+    let add_lib = move |_| {
+        let (id, name, model) = (
+            lib_id.get_untracked(),
+            lib_name.get_untracked(),
+            lib_model.get_untracked(),
+        );
+        let cards = lib_cards.get_untracked();
+        let lens = Some(lib_lens.get_untracked()).filter(|l| !l.is_empty());
+        if apply(&|g| gear_link::place_device(g, &id, &name, &model, cards.clone(), lens.clone())) {
+            pick(id.trim().to_string());
+            lib_id.set(String::new());
+            lib_name.set(String::new());
         }
     };
     // The shown device: the chosen one, else the first (the page can rebuild and forget the choice).
@@ -166,7 +188,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             return;
         };
         let cable = p_cable.get_untracked();
-        apply(&|g| g.add_patch(a.clone(), b.clone(), &cable));
+        apply(&|g| gear_link::patch(g, a.clone(), b.clone(), &cable).map(|_| ()));
     };
     let bulk = move |_| {
         let (Some(a), Some(b)) = (
@@ -212,6 +234,50 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         on:click=move |_| { let id = current(); apply(&|g| { g.remove_item(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer")}</button>
                 </div>
             </div>
+            {move || {
+                let models = gear_link::models();
+                let chosen = models.iter().find(|m| m.id == lib_model.get()).cloned();
+                let details = chosen.map(|m| {
+                    let slots = m.slots.iter().map(|sl| {
+                        let sid = sl.id.clone();
+                        let choices = m.cards.iter().filter(|c| sl.accepts.contains(&c.tag))
+                            .map(|c| view! { <option value=c.id.clone()>{c.name.clone()}</option> }).collect_view();
+                        view! {
+                            <select class="field" aria-label=sl.label.clone() data-testid=format!("gear-lib-slot-{}", sl.id)
+                                on:change=move |e| lib_cards.update(|c| {
+                                    let v = event_target_value(&e);
+                                    if v.is_empty() { c.remove(&sid); } else { c.insert(sid.clone(), v); }
+                                })>
+                                <option value="">{format!("{} : {}", sl.label, tr("vide"))}</option>{choices}
+                            </select>
+                        }
+                    }).collect_view();
+                    let lenses = (!m.lenses.is_empty()).then(|| view! {
+                        <select class="field" aria-label=tr("Objectif") data-testid="gear-lib-lens"
+                            on:change=move |e| lib_lens.set(event_target_value(&e))>
+                            <option value="">{tr("Objectif\u{2026}")}</option>
+                            {m.lenses.iter().map(|l| view! { <option value=l.id.clone()>{l.name.clone()}</option> }).collect_view()}
+                        </select>
+                    });
+                    view! { {slots}{lenses} }
+                });
+                view! {
+                    <div class="pane-head"><h2>{tr("Biblioth\u{e8}que")}</h2></div>
+                    <div class="concept-rows" data-testid="gear-lib">
+                        <select class="field" aria-label=tr("Mod\u{e8}le") data-testid="gear-lib-model"
+                            on:change=move |e| { lib_model.set(event_target_value(&e)); lib_cards.set(BTreeMap::new()); lib_lens.set(String::new()); }>
+                            <option value="">{tr("Mod\u{e8}le\u{2026}")}</option>
+                            {models.iter().map(|m| view! { <option value=m.id.clone()>{format!("{} \u{b7} {}", m.manufacturer, m.name)}</option> }).collect_view()}
+                        </select>
+                        {details}
+                        <input class="field" placeholder=tr("Identifiant") aria-label=tr("Identifiant") data-testid="gear-lib-id"
+                            prop:value=move || lib_id.get() on:input=move |e| lib_id.set(event_target_value(&e)) />
+                        <input class="field" placeholder=tr("Nom") aria-label=tr("Nom") data-testid="gear-lib-name"
+                            prop:value=move || lib_name.get() on:input=move |e| lib_name.set(event_target_value(&e)) />
+                        <button type="button" class="btn" data-testid="gear-lib-add" on:click=add_lib>{tr("Ajouter depuis la biblioth\u{e8}que")}</button>
+                    </div>
+                }
+            }}
         }
     };
 
@@ -312,6 +378,19 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .collect_view();
         let csv = patch_list_csv(&g.patch_list());
         let free = g.unpatched().len();
+        let adapters = gear_link::adapters(&g)
+            .into_iter()
+            .map(|(n, c)| view! { <li>{format!("{c} \u{d7} {n}")}</li> })
+            .collect_view();
+        let subs = diagram::all_sub_diagrams(&gear_link::wires(&g))
+            .into_iter()
+            .map(|d| {
+                let lines = d.groups.iter().map(|gr| view! {
+                    <li>{format!("{} \u{2192} {} \u{b7} {} \u{b7} {}", gr.from_device, gr.to_device, gr.family.label(), gr.wires.join(", "))}</li>
+                }).collect_view();
+                view! { <h3>{d.diagram.label()}</h3><ul class="cw-list">{lines}</ul> }
+            })
+            .collect_view();
         view! {
             <div class="pane-head"><h2>{tr("Patch")}</h2></div>
             <div class="concept-rows" data-testid="gear-patch-form">
@@ -332,6 +411,10 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             <div class="pane-head"><h2>{tr("Liste de patch")}</h2></div>
             <table class="grid" data-testid="gear-patch-list"><tbody>{rows}</tbody></table>
             <p class="muted small" data-testid="gear-free">{format!("{} {}", free, tr("ports non patch\u{e9}s"))}</p>
+            <div class="pane-head"><h2>{tr("Adaptateurs \u{e0} pr\u{e9}voir")}</h2></div>
+            <ul class="cw-list" data-testid="gear-adapters">{adapters}</ul>
+            <div class="pane-head"><h2>{tr("Sous-sch\u{e9}mas")}</h2></div>
+            <div data-testid="gear-subdiagrams">{subs}</div>
             <textarea class="field mono" readonly rows="6" data-testid="gear-csv" aria-label="CSV">{csv}</textarea>
         }
     };

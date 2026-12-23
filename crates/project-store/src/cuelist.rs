@@ -4,7 +4,7 @@
 //! nothing saved earlier is lost.
 
 use crate::{ProjectStore, StoreError};
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 /// Separates attribute names in one column. Attribute names may not contain it.
 const ATTR_SEP: char = '\n';
@@ -71,6 +71,8 @@ pub struct CueListRecord {
     pub cues: Vec<CueRecord>,
     pub fixtures: Vec<FixtureRecord>,
     pub servers: Vec<ServerRecord>,
+    /// Planned start of the show, ms since midnight (migration 35); `None` = not set.
+    pub start_ms: Option<i64>,
 }
 
 impl ProjectStore {
@@ -88,6 +90,10 @@ impl ProjectStore {
         tx.execute("DELETE FROM cues", [])?;
         tx.execute("DELETE FROM light_fixtures", [])?;
         tx.execute("DELETE FROM show_servers", [])?;
+        tx.execute("DELETE FROM show_plan", [])?;
+        if let Some(ms) = r.start_ms {
+            tx.execute("INSERT INTO show_plan (id, start_ms) VALUES (1, ?1)", [ms])?;
+        }
         for (i, c) in r.cues.iter().enumerate() {
             tx.execute(
                 "INSERT INTO cues (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload) \
@@ -195,10 +201,17 @@ impl ProjectStore {
                 })
             })?
             .collect::<Result<_, _>>()?;
+        let start_ms = self
+            .conn
+            .query_row("SELECT start_ms FROM show_plan WHERE id = 1", [], |r| {
+                r.get(0)
+            })
+            .optional()?;
         Ok(CueListRecord {
             cues,
             fixtures,
             servers,
+            start_ms,
         })
     }
 }

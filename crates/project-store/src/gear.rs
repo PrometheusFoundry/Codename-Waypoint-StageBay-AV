@@ -28,3 +28,43 @@ impl ProjectStore {
             .optional()?)
     }
 }
+
+/// Racks (migration 29) and IP plan (migration 30): same shape as the equipment document.
+/// Both refer to equipment by item id and never copy equipment data.
+impl ProjectStore {
+    pub fn save_racks(&mut self, json: Option<&str>) -> Result<(), StoreError> {
+        self.save_doc("rack_project", json)
+    }
+    pub fn load_racks(&self) -> Result<Option<String>, StoreError> {
+        self.load_doc("rack_project")
+    }
+    pub fn save_ip_plan(&mut self, json: Option<&str>) -> Result<(), StoreError> {
+        self.save_doc("ip_plan_project", json)
+    }
+    pub fn load_ip_plan(&self) -> Result<Option<String>, StoreError> {
+        self.load_doc("ip_plan_project")
+    }
+
+    // `table` is one of the two literals above, never user text.
+    fn save_doc(&mut self, table: &str, json: Option<&str>) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute(&format!("DELETE FROM {table}"), [])?;
+        if let Some(j) = json {
+            tx.execute(
+                &format!("INSERT INTO {table} (id, json) VALUES (1, ?1)"),
+                params![j],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn load_doc(&self, table: &str) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(&format!("SELECT json FROM {table} WHERE id = 1"), [], |r| {
+                r.get(0)
+            })
+            .optional()?)
+    }
+}
