@@ -1,6 +1,8 @@
 //! Flashback's own pages (`web/`, copied unchanged) and the few files that
 //! stand in for Electron (`host/`).
 
+use crate::look;
+
 macro_rules! files {
     ($dir:literal: $($name:literal),* $(,)?) => {
         &[$(($name, include_bytes!(concat!("../", $dir, "/", $name)) as &[u8])),*]
@@ -19,11 +21,19 @@ static WEB: &[(&str, &[u8])] = files!("web":
     "fonts/jetbrains-mono-latin-ext-wght-normal.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
 );
 
-static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js");
+static HOST: &[(&str, &[u8])] = files!("host": "host.html", "host.css", "host.js", "bridge.js", "model-patch.js", "light-patch.js", "vst-link.js", "stagebay.css");
+
+/// The font of StageBay's own pages.
+const FONT: (&str, &[u8]) = (
+    "fonts/source-sans-3-latin.woff2",
+    include_bytes!("../../../apps/desktop-ui/fonts/source-sans-3-latin.woff2"),
+);
 
 /// What the operator reads says StageBay. The files stay as Flashback has them;
 /// the words change on the way out: file, text there, text here.
 const WORDS: &[(&str, &str, &str)] = &[
+    ("index.html", ">CUE LIST<", ">Cue List<"),
+    ("scrub.js", "'SCRUB'", "'Scrub'"),
     ("index.html", "Flashback Player", "StageBay Media Server"),
     ("playback.html", "Flashback Player", "StageBay Media Server"),
     ("outputs.js", "`Flashback Player –", "`StageBay –"),
@@ -96,9 +106,16 @@ pub fn page(path: &str) -> Option<Page> {
         "" => "host.html",
         n => n,
     };
-    let body = WEB.iter().chain(HOST).find(|(n, _)| *n == name)?.1;
+    let body = WEB
+        .iter()
+        .chain(HOST)
+        .chain([&FONT])
+        .find(|(n, _)| *n == name)?
+        .1;
     let body = if matches!(name, "index.html" | "playback.html") {
         with_bridge(&in_our_words(name, std::str::from_utf8(body).ok()?)).into_bytes()
+    } else if look::applies_to(name) {
+        look::in_our_colours(name, std::str::from_utf8(body).ok()?).into_bytes()
     } else if WORDS.iter().any(|w| w.0 == name) {
         in_our_words(name, std::str::from_utf8(body).ok()?).into_bytes()
     } else {
@@ -123,7 +140,7 @@ fn in_our_words(name: &str, text: &str) -> String {
 
 /// The pages stay byte for byte Flashback's on disk; what differs is added
 /// here: no `file:` policy (the header above replaces it), the `sp` bridge
-/// first, and local files read through the host.
+/// first, StageBay's sheet last, and local files read through the host.
 fn with_bridge(html: &str) -> String {
     let mut out = String::with_capacity(html.len() + 200);
     for line in html.lines() {
@@ -135,6 +152,9 @@ fn with_bridge(html: &str) -> String {
         }
         out.push_str(line);
         out.push('\n');
+        if line.contains("href=\"styles.css\"") {
+            out.push_str("  <link rel=\"stylesheet\" href=\"/stagebay.css\">\n");
+        }
         if line.contains("<title>") {
             out.push_str("  <script src=\"/bridge.js\"></script>\n");
         }

@@ -1,0 +1,62 @@
+/* StageBay's look over the player's own sheet: colours and type only. No
+   part of the player is moved or hidden. Tones that the player
+   writes out are exchanged in src/look.rs. */
+@font-face { font-family: "StageBay UI"; src: url("/fonts/source-sans-3-latin.woff2") format("woff2"); font-weight: 200 900; font-display: block; }
+
+:root {
+  color-scheme: dark;
+  /* Blue is what is chosen; green stays for GO and what runs. */
+  --accent: #2585d8; --on-accent: #fff; --c-blue: #4ba3f0;
+  --void: #0c0c0d; --fill: #1f6fb7; --fill-hover: #2479c6;
+  --mono: "StageBay UI", "Segoe UI", system-ui, sans-serif;
+}
+html, body { font-family: "StageBay UI", "Segoe UI", system-ui, sans-serif; font-size: 13px; letter-spacing: 0; }
+
+/* Panel titles and labels, written as everywhere else in StageBay. */
+.standby .label, .nav-sec, #activePanel h3, .ins-sec, .strip-head, .sc-label, .lb-title, .ins-col-h, .vst-title, .help h3 {
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+#cueTable th { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.standby .label { font-weight: 400; color: var(--dim); }
+.tbtn, .mp-btn, .pages button, .tgl.big, .panic-pair .panic-mode, #menubar button { letter-spacing: 0; }
+.pages button, .mp-btn { font-weight: 600; }
+
+.list-bar .lb-title { font-size: 12.5px; letter-spacing: 0; color: var(--text); }
+/* The standby name is cut at the width of the label above it, which is
+   narrower in this font: it takes the whole column instead. */
+#top .standby { flex: 1 1 auto; }
+.standby .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* On a narrow Show page the large buttons left no room at all for it. */
+@media (max-width: 1420px) {
+  body.page-show .transport .tbtn { padding: 0 9px; font-size: 13px; }
+  body.page-show #pauseBtn { min-width: 0; }
+  body.page-show .transport { gap: 4px; }
+  body.page-show .clock { width: 200px; min-width: 200px; }
+  body.page-show #standbyName { font-size: 24px; }
+}
+
+/* The gaps between panels are the darkest line. */
+#titlebar { background: #1a1b1c; border-bottom-color: #1a1b1c; }
+#top, #toolbar, #sideNav, #activePanel, #statusBar, #tabs { border-color: var(--void); }
+#splitter { background: var(--void); }
+
+/* Buttons are filled, not outlined. */
+.tbtn, .btn, .sbtn, .mp-btn, .cbtn, .wbtn, .sc-toggle, .tgl { border-color: transparent; }
+.tbtn:hover, .btn:hover, .sbtn:hover, .mp-btn:hover, .cbtn:hover, .wbtn:hover, .sc-toggle:hover, .tgl:hover { border-color: transparent; }
+.tgl.on { border-color: var(--accent); }
+.pbtn, .pages button.active, .ctx-menu button:hover { background: var(--fill); }
+.pbtn:hover { background: var(--fill-hover); }
+.mb-item:hover:not(.off), .mb-item.sub-open { background: var(--fill); color: #fff; }
+.mb-item:hover:not(.off) :is(.mb-accel, .mb-mark), .mb-item.sub-open :is(.mb-accel, .mb-mark) { color: #fff; }
+#pageShow.active { background: #a3322f; }
+
+/* With a blue accent the browser draws the rest of a slider white. */
+input[type=range] { appearance: none; background: transparent; border-color: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #474a50; border-radius: 2px; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--accent); }
+
+/* What runs is green, also where the player writes its one accent. */
+#hdrProg i:not(.warn, .crit) { background: var(--go); }
+#hdrMeter .hm-fill { background: linear-gradient(to top, #35b57b 0%, #35b57b 70%, #dba94a 80%, #dba94a 92%, #e25555 95%); }
+
+#modal, .mb-panel, .ctx-menu { border-color: #474a50; border-radius: 3px; }
+:is(button, [tabindex]):focus-visible { outline: 1px solid #4ba3f0; outline-offset: 1px; }
