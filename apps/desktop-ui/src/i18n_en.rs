@@ -2023,6 +2023,21 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Ajouter depuis la bibliothèque", "Add from the library"),
     ("Adaptateurs à prévoir", "Adapters to plan"),
     ("Sous-schémas", "Sub-schematics"),
+    ("\u{c9}clairage", "Lighting"),
+    (
+        "Ouvrez un projet pour voir son patch lumi\u{e8}re.",
+        "Open a project to see its lighting patch.",
+    ),
+    ("conflit aux canaux", "clash on channels"),
+    (
+        "Aucun projecteur : ajoutez-en dans la page Cues.",
+        "No fixtures: add some on the Cues page.",
+    ),
+    (
+        "Adresse ou univers illisible.",
+        "Address or universe unreadable.",
+    ),
+    ("Adresse de d\u{e9}part", "Start address"),
     ("Mute", "Mute"),
     (
         "Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).",
@@ -2461,16 +2476,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "No records for this department.",
     ),
     ("Actif", "Active"),
-    ("vide", "empty"),
-    ("Objectif", "Lens"),
-    ("Objectif\u{2026}", "Lens\u{2026}"),
-    ("Mod\u{e8}le\u{2026}", "Model\u{2026}"),
-    (
-        "Ajouter depuis la biblioth\u{e8}que",
-        "Add from the library",
-    ),
-    ("Adaptateurs \u{e0} pr\u{e9}voir", "Adapters needed"),
-    ("Sous-sch\u{e9}mas", "Sub-diagrams"),
     ("Se connecter", "Connect"),
     ("Se d\u{e9}connecter", "Disconnect"),
 ];
