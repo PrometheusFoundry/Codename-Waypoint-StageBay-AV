@@ -3,6 +3,11 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Sch\u{e9}ma de patch", "Patch diagram"),
+    (
+        "Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.",
+        "No patch between library ports: the diagram is drawn as soon as one exists.",
+    ),
     ("ensemble", "package"),
     (
         "quantit\u{e9} n\u{e9}gative dans le fichier",
