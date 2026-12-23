@@ -46,13 +46,13 @@ Each step is one small pull request with before and after pictures from the real
 | Step | Page | What changes | Waits for |
 |---|---|---|---|
 | 1 | Project | Three rows of buttons and paths become one start panel: recent projects, new, open, and the drawing. Totals move to the right panel | The new project page of the create-project work |
-| 2 | Cable takeoff | The three stacked bars become one bar; actions on a selection show only when something is selected | Nothing |
+| 2 | Cable takeoff | The three stacked bars become one bar; actions on a selection show only when something is selected | Done |
 | 3 | Equipment and patch | Patch list as a real table with an export button instead of a text box; add row under the table | The library and rack pages |
 | 4 | Video and LED | Empty page, processor list and tables on the shared parts | The ledwalltool work |
 | 5 | Audio | Strips with meter, scale beside the fader and colours by group | PR 223, console link |
 | 6 | Media server | StageBay's surfaces, type and colours over the player's own layout. Same functions, same places. Green stays for GO and running | The player thread; needs its tests run again |
 | 7 | Network and Documentation | Real pages for racks and IP list. Documentation is not shown until it does something | The rack and IP pages |
-| 8 | Delivery, Library, Production, Validation, Settings | Small differences: long explanations become help on demand, one table style | Nothing |
+| 8 | Delivery, Library, Production, Validation, Settings | Small differences: long explanations become help on demand, one table style | Done |
 | 9 | Whole app | English texts, 1180 px width, text-size setting, keyboard focus, Windows check | Steps 1 to 8 |
 
 ## Open point
