@@ -1,6 +1,6 @@
-//! Flashback Player inside StageBay (ADR-0012).
+//! StageBay Media Server inside the desktop application (ADR-0012).
 //!
-//! `web/` is Flashback's own operator screen and playback engine, unchanged.
+//! `web/` is the media operator screen and playback engine.
 //! It needs a Chromium page and, underneath, what its Electron main process
 //! did: files, dialogs, output windows, OSC, lighting, menus. [`Host`] is that
 //! process in Rust. It answers plain requests, so the Tauri shell can put it

@@ -58,6 +58,6 @@ GIDEON reviews the README diff (`git diff -- README.md`), confirms or fixes the 
 
 ## GIDEON review (2026-11-29)
 - The "current desktop build" caption was wrong: `docs/screenshots/command-center-synthetic.png` and `plan-tracing-synthetic.png` date from 2026-11-17, before the workspace revamp. Replaced with three synthetic shots from the current layout (`plan-workspace-synthetic.png` from the 2026-11-25 shared-runs E2E, `takeoff-reconciliation-synthetic.png` and `pullsheet-review-synthetic.png` from the 2026-11-28 PDF E2E); the older ones are linked under "More screens".
-- "Live takeoff" confirmed: it is §10 of Mubeen's revamp spec (not in the repo docs); labelled "revamp spec §10".
+- "Live takeoff" confirmed: it is §10 of the product revamp specification (not in the repo docs); labelled "revamp spec §10".
 - All local links and image paths re-checked: present.
 - DT-023 logged in docs/model-registry.md.

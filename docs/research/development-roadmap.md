@@ -1,7 +1,7 @@
 # Development roadmap and verification strategy (research-informed)
 
 Owner: GIDEON (research assembly). Date: 2026-12-20. Status: PROPOSED. Docs only.
-This refines `docs/roadmap/master-spec-2026-12-20.md` (phases A to J) with what the 17 audits found. It does not replace it, and it does not start development: section 26.9 says development waits until Mubeen has reviewed the research and the architecture.
+This refines `docs/roadmap/master-spec-2026-12-20.md` (phases A to J) with what the 17 audits found. It does not replace it, and it does not start development: section 26.9 says development waits until the project owner has reviewed the research and the architecture.
 
 ## 1. Ordering rules
 
@@ -17,7 +17,7 @@ Module order from `docs/design/integration-plan-2026-12-19.md`: Core, Labels, Si
 
 | Phase | Content | Module | Class | Depends on | Exit evidence | State on main |
 |---|---|---|---|---|---|---|
-| 0 | Review research; decisions in `architecture-analysis.md` section 8; fix duplicate ADR-0009 | gate | n/a | Mubeen | Decisions recorded as ADRs | open |
+| 0 | Review research; decisions in `architecture-analysis.md` section 8; fix duplicate ADR-0009 | gate | n/a | the project owner | Decisions recorded as ADRs | open |
 | 1 | Core proof: authorised DWG and pull sheet, Windows walkthrough on the newest build, macOS by hand, installer notices (acadrust, ledwalltool) | Core | A | samples | Walkthrough shots, tests | partial |
 | 2 | Equipment and port model (migration), move `signalflow` onto it, equipment manager basics, rack list report; GDTF import spike on user files | Signal flow | A and file exchange | 1 | Migration tests, golden reports | not started |
 | 3 | Signal-flow designer UI, patch and connector rules as data, signal-flow and patch PDFs | Signal flow | A | 2 | Window check, golden PDF | not started |
@@ -75,11 +75,11 @@ Traceability: each row in `feature-matrix/*.csv` carries a Development Status. A
 
 - 17 audits and 17 CSVs present: met on main (472 rows).
 - Workbook, architecture, integration strategy, roadmap: this change.
-- Not met and needed before development: Mubeen's review; hands-on sessions for the products he wants as first targets; unread terms (Dante, vendor EULAs); the Flashback parity matrix link (owned by the Flashback thread, not found on main).
+- Not met and needed before development: the project owner's review; hands-on sessions for the products he wants as first targets; unread terms (Dante, vendor EULAs); the external playback integration notes link (owned by the Flashback thread, not found on main).
 
 ## 6. Open questions
 
-1. Which product does Mubeen want first after Companion: QLab, Resolume or OBS?
+1. Which product does the project owner want first after Companion: QLab, Resolume or OBS?
 2. Does the crew use QLab (Mac) at all, or is Flashback the playback engine? This decides priority of the QLab bridge.
 3. StageBay's licence (blocks the Link and `align` decisions).
-4. Does Mubeen have authorised DWG and pull-sheet samples for phase 1?
+4. Does the project owner have authorised DWG and pull-sheet samples for phase 1?

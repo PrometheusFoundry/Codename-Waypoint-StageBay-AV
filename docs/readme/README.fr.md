@@ -307,7 +307,7 @@ Ensuite, par ordre de dépendance :
 1. **Révisions et approbation :** révisions de métré immuables, une révision gelée qu'une personne approuve, et l'export de la sortie approuvée.
 2. **Historique des éditions dans l'UI :** montrer la piste des dérogations que le stockage conserve déjà.
 3. **Métré en direct** (spéc. de refonte §10) et les jalons restants.
-4. **Modules de plateforme :** terminer le schéma de signal (ports, baie, canevas) et la conduite (déclenchement de cues), puis le mur DEL, et l'échange avec Flashback Player une fois sa portée confirmée. L'ordre de phases proposé (A à J) est dans [`docs/roadmap/master-spec-2026-12-20.md`](../roadmap/master-spec-2026-12-20.md) ; il attend la révision de Mubeen.
+4. **Modules de plateforme :** terminer le schéma de signal (ports, baie, canevas) et la conduite (déclenchement de cues), puis le mur DEL, et l'échange avec StageBay Media Server une fois sa portée confirmée. L'ordre de phases proposé (A à J) est dans [`docs/roadmap/master-spec-2026-12-20.md`](../roadmap/master-spec-2026-12-20.md) ; il attend la révision de le responsable du projet.
 5. **Plus tard :** dessins PDF, DWG direct (seulement après la décision de licence), comparaison avec listes historiques, une exécution Windows des dernières étapes, une vérification macOS à la main, et l'acceptation sur de vrais échantillons.
 
 Le plan jalon par jalon, avec dépendances, preuves et blocages, est dans

@@ -1,4 +1,4 @@
-//! OSC 1.0 in and out over UDP and TCP, ported from Flashback `lib/osc.js`
+//! OSC 1.0 in and out over UDP and TCP, implemented for the StageBay media engine
 //! (own code): messages and bundles, the same limits, both TCP framings.
 
 use serde_json::{Value, json};

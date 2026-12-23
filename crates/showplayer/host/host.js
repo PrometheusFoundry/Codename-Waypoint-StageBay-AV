@@ -1,10 +1,10 @@
-// The frame around Flashback's operator page: its zoom, and files dropped on it. The playback page is not in here but
-// next to this one, in a process of its own (flashback-slot.js).
+// The frame around StageBay Media Server's operator page: its zoom, and files dropped on it. The playback page is not in here but
+// next to this one, in a process of its own (media-server-slot.js).
 (function () {
   'use strict';
   const ui = document.getElementById('ui');
 
-  // Flashback's window was never narrower than 1000, and its header needs about 1280: in a narrower place the page is drawn smaller, not cut off.
+  // StageBay Media Server's window was never narrower than 1000, and its header needs about 1280: in a narrower place the page is drawn smaller, not cut off.
   const MIN = 1280;
   let zoom = 1;
   function fit() {
@@ -19,7 +19,7 @@
   // that went through another process make the browser end the whole window.
   window.stagebayDrop = (id, files) => {
     const w = window.chrome && window.chrome.webview;
-    if (w && w.postMessageWithAdditionalObjects) w.postMessageWithAdditionalObjects(`flashback-drop:${id}`, files);
+    if (w && w.postMessageWithAdditionalObjects) w.postMessageWithAdditionalObjects(`stagebay-media-drop:${id}`, files);
   };
   window.addEventListener('resize', fit);
   fit();

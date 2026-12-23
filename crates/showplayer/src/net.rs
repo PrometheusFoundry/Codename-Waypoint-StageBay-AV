@@ -1,4 +1,4 @@
-//! Network cues and lighting frames, ported from Flashback `lib/netsend.js`
+//! Network cues and lighting frames, implemented for the StageBay media engine
 //! and `lib/dmx.js` (own code). A show file can name any destination, so this
 //! is the one place that checks them: this computer and the local network,
 //! unless the operator allowed other hosts.

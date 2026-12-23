@@ -46,7 +46,7 @@ its handoff.
 - **Project rules:** offline runtime, never invent a cable length, no real
   client data in git (see `CLAUDE.md`).
 - **Tools:** the tools granted to the worker. No MCP servers are
-  configured. NVIDIA and local inference are BLOCKED/UNVERIFIED (see
+  configured. External model-provider integrations are not part of the shipped application (see
   `docs/model-registry.md`).
 - **Skills:** agents may use skills listed as available in
   `docs/governance/skills.md`. Agents may draft new skills **only** in
@@ -129,7 +129,7 @@ its handoff.
 ### SCRIBE (Documentation and knowledge)
 - Personality: precise, structured, preservation-minded.
 - Responsibilities: `docs/`, ADR hygiene, handoffs, skill inventory, and
-  Obsidian once a vault is configured (BLOCKED today).
+  project documentation once configured.
 - Bias → countermeasure: duplicate sources of truth → update the existing note.
 
 ### DISPATCH (Operations coordinator)

@@ -1,7 +1,7 @@
 # Handoff: docs refresh to match main through PR #100
 
 - **Owner:** GIDEON docs refresh (SCRIBE-style work; SCRIBE and DISPATCH have no definition files, so they did not take part).
-- **Date:** 2026-12-20. **Served model:** `claude-sonnet-5-5` (the repo pins `claude-opus-5-5`; reported in `docs/model-registry.md`, awaiting Mubeen's call).
+- **Date:** 2026-12-20. **Served model:** `claude-sonnet-5-5` (the repo pins `claude-opus-5-5`; reported in `docs/model-registry.md`, awaiting project-owner review).
 - **Base:** `main` at a815e6e (merge of PR #100).
 
 ## Scope
@@ -15,7 +15,7 @@ Bring the README (EN and FR), `docs/roadmap.md`, `docs/model-registry.md` and `d
 - This handoff.
 
 ## Corrections of earlier claims
-- The README listed `crates/showplayer` as a built Flashback Player writer. It is not in the workspace members, `crates/`, or `main`'s history on this branch (VERIFIED by listing and grep). Now "Planned".
+- The README listed `crates/showplayer` as a built legacy playback implementation writer. It is not in the workspace members, `crates/`, or `main`'s history on this branch (VERIFIED by listing and grep). Now "Planned".
 - README said migrations 1 to 12, about 58 commands; main has 15 migrations (`MIGRATIONS` in `crates/project-store/src/lib.rs`) and 78 `#[tauri::command]` (grep count).
 - Labels and backups rows were stronger than their handoffs; softened after CRITIC's review.
 
@@ -26,7 +26,7 @@ Bring the README (EN and FR), `docs/roadmap.md`, `docs/model-registry.md` and `d
 - CRITIC (read-only) reviewed the diff: 6 findings, 5 applied, 1 outside scope (a formatting slip near migrations 14 and 15 in `crates/project-store/src/lib.rs`; run `cargo fmt` to confirm, NOT RUN).
 
 ## Agents and skills actually used
-ORACLE (3 runs), CRITIC (1 run), GIDEON as orchestrator. Not used: FORGE, SCRIBE, DISPATCH, ATLAS, SHERLOCK, SENTINEL, AEGIS, VECTOR, PHOENIX. Skill invoked: `superpowers:verification-before-completion`. No Obsidian, Graphify or NVIDIA use.
+ORACLE (3 runs), CRITIC (1 run), GIDEON as orchestrator. Not used: FORGE, SCRIBE, DISPATCH, ATLAS, SHERLOCK, SENTINEL, AEGIS, VECTOR, PHOENIX. Skill invoked: `superpowers:verification-before-completion`. No external knowledge-base or model-provider integrations use.
 
 ## Known issues
 - PRs #42, #54, #56 to #58, #61, #91 are absent from merge history and were not checked on GitHub (API access to the renamed repo failed through the proxy): UNVERIFIED.
@@ -34,4 +34,4 @@ ORACLE (3 runs), CRITIC (1 run), GIDEON as orchestrator. Not used: FORGE, SCRIBE
 - Real-client acceptance (B1), ADR-0001 approval, macOS and Windows runs of the newest stages stay open.
 
 ## Exact next step
-Mubeen reviews the draft PR, decides whether to accept the Sonnet-served session for docs, and answers section 5 of `docs/roadmap/master-spec-2026-12-20.md`.
+the project owner reviews the draft PR, decides whether to accept the Sonnet-served session for docs, and answers section 5 of `docs/roadmap/master-spec-2026-12-20.md`.

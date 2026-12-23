@@ -140,7 +140,7 @@
       win.document.open();
       win.document.write(OUTPUT_HTML);
       win.document.close();
-      win.document.title = `Flashback Player – ${def.name}`;
+      win.document.title = `StageBay Media Server – ${def.name}`;
       const d = win.document;
       o = { id, win, doc: d, stage: d.getElementById('stage'), bg: d.getElementById('bg'), blackEl: d.getElementById('black'), pinui: d.getElementById('pinui') };
       this.wins.set(id, o);
@@ -155,7 +155,7 @@
     place(id, keepIfMissing = false) {
       const def = this.def(id);
       if (!def || !this.isOpen(def.id)) return;
-      return sp.placeOutput({ frameName: 'out:' + def.id, mode: def.mode, displayId: def.displayId, keepIfMissing, title: `Flashback Player – ${def.name}` });
+      return sp.placeOutput({ frameName: 'out:' + def.id, mode: def.mode, displayId: def.displayId, keepIfMissing, title: `StageBay Media Server – ${def.name}` });
     }
     async openAll() {
       const ps = this.host.show.settings.outputs.map(d => { const o = this.ensure(d.id); return o && o.placed; });

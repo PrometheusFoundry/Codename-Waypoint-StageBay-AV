@@ -1,11 +1,11 @@
 # Twelve-repository audit for StageBay integration
 
 Owner: GIDEON (repo audit). Date: 2026-12-22. Status: PROPOSED, AWAITING USER APPROVAL. Docs only: no production code, no `src` change.
-Requested by Mubeen on 2026-12-22. One file per repository sits beside this index.
+Requested by the project owner on 2026-12-22. One file per repository sits beside this index.
 
 ## 1. Scope, method and honest limits
 - Twelve repositories were cloned shallow (`--depth 1`), read-only, each into its own empty directory outside this repository. Nothing was built, installed or executed. Contents were treated as data; instruction files inside clones (for example `CLAUDE.md` and `AGENTS.md` in companion and gstreamer) were ignored.
-- `flashback-player` is Mubeen's own private repository. It was first missed (outside the session's scope), then attached and cloned on his word; it is covered at `2b48716`.
+- the StageBay media engine is the project owner's own private repository. It was first missed (outside the session's scope), then attached and cloned on his word; it is covered at `2b48716`.
 - Depth is a **structural survey**: licence files, manifests, directory and module lists, changelogs, and targeted reads of the pieces that decide integration. It is **not** a line-by-line read of the complete source, which is not feasible for gstreamer, obs-studio, qlcplus and companion (hundreds of thousands of lines). Each file says what was and was not read.
 - Labels: **VERIFIED** (seen in the clone or in this repository), **UNVERIFIED** (not seen). Nothing here is Hands-on tested.
 - Rules kept: CADcraft stays the drawing environment; no AutoCAD or DWG editing is introduced and the current DWG viewer is untouched. The shipped app stays local and offline, with no runtime dependency on any of these projects.
@@ -14,7 +14,7 @@ Requested by Mubeen on 2026-12-22. One file per repository sits beside this inde
 | # | Repository | Audited at | Licence | Consequence |
 |---|---|---|---|---|
 | 1 | ledwalltool | `58f0cfa` | MIT | Ported already; keep notice |
-| 2 | flashback-player | `2b48716` | UNLICENSED (own work) | Hosted inside StageBay (ADR-0012) |
+| 2 | StageBay media engine | `2b48716` | private implementation; distribution review required | Hosted inside StageBay (ADR-0012) |
 | 3 | blender-dmx | `84c7dae` | **GPL-3.0+** | External app, interchange by files and DMX only |
 | 4 | qlcplus | `44ee41c` | **Apache-2.0** (not GPL) | Reusable with notice; fixture files need per-file check |
 | 5 | gstreamer | `1903ec6` | LGPL-2.1 (codecs vary) | Optional external tool; not bundled |
@@ -42,10 +42,10 @@ StageBay's own licence is still an open decision (`docs/research/architecture-an
 | sounddocs | **Ideas**, re-derived natively from public physics | A (independent algorithms) |
 | audio-draw | **Ideas** for the Signal-flow designer | A |
 | ledwalltool | **Native**, done | C |
-| flashback-player | **Native hosting**, in progress | C |
+| StageBay media engine | **Native hosting**, in progress | C |
 
 ## 4. Existing StageBay functionality to preserve (no change proposed)
-CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), imperial-first measurement service, pull sheet import and reconciliation, cable library and stock inventory, archive and backups, unified show file (ADR-0010) and drawings (ADR-0011), `crates/ledwall` calculations and `.ledwall` import, labels, signal flow, timing, `showctl` (cues, patch, Art-Net and sACN encoding, OSC; network outputs OFF at start, local network only), X32/M32 control model in `crates/audio`, and the Flashback host (ADR-0012). All new work below adds adapters and tables; it rewrites none of these.
+CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), imperial-first measurement service, pull sheet import and reconciliation, cable library and stock inventory, archive and backups, unified show file (ADR-0010) and drawings (ADR-0011), `crates/ledwall` calculations and `.ledwall` import, labels, signal flow, timing, `showctl` (cues, patch, Art-Net and sACN encoding, OSC; network outputs OFF at start, local network only), X32/M32 control model in `crates/audio`, and the StageBay Media Server host (ADR-0012). All new work below adds adapters and tables; it rewrites none of these.
 
 ## 5. Findings by department
 "Source" names the repository file where the finding comes from. Priority is P1 (do first) to P4 (parked).
@@ -65,7 +65,7 @@ CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), impe
 | OBS scene, record and stream control | obs-studio | External, WebSocket target profile | P3 |
 | Projector lens, throw and brightness calculators | sounddocs ideas | Native, Mapping Designer phase | P2 |
 | SRT, RTSP or HLS ingest monitoring | gstreamer | External tool only if needed | P4 |
-| Flashback media playback | flashback-player | Native hosting, in progress | in flight |
+| StageBay Media Server media playback | StageBay media engine | Native hosting, in progress | in flight |
 
 ### Lighting
 | Opportunity | Source | Approach | Pri |
@@ -110,7 +110,7 @@ CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), impe
 | Companion HTTP and OSC target, later satellite client | companion | External control; native client crate | P1 |
 | OBS WebSocket target | obs-studio | External | P3 |
 | Cue merge semantics and chaser model cross-check | qlcplus | Compare with `showctl`; no replacement | P3 |
-| Flashback cue list, patch and DMX sender vs StageBay Cues, patch and `showctl` (two of each) | flashback-player | One patch and one sender (StageBay's); decision pending, extends an existing open item | open |
+| StageBay Media Server cue list, patch and DMX sender vs StageBay Cues, patch and `showctl` (two of each) | StageBay media engine | One patch and one sender (StageBay's); decision pending, extends an existing open item | open |
 
 ### Equipment Database
 | Opportunity | Source | Approach | Pri |
@@ -127,7 +127,7 @@ CablePath takeoff (DXF, DWG viewer, measured routes, slack rules, exports), impe
 | OpenAPI description of StageBay's own local control API | companion pattern | Native, only if a local API is added | P4 |
 
 ## 6. Prioritised integration roadmap
-Gate: nothing starts until Mubeen approves this plan. Each item is a small increment with a handoff, fixtures that are synthetic, and no network call at runtime.
+Gate: nothing starts until the project owner approves this plan. Each item is a small increment with a handoff, fixtures that are synthetic, and no network call at runtime.
 
 1. **P1 GDTF and MVR import** (`crates/gdtf`, `crates/mvr`, staged import with diff, migration for equipment and patch tables). Highest value: one change feeds Lighting, Equipment DB, Power, Rigging, Networking and Documentation. Acceptance: round-trip fixtures built by hand, ZIP and XML hardening tests, units explicit, user-supplied files only. Matches existing roadmap phase 2.
 2. **P1 Companion target** (`crates/integration`): HTTP and OSC out, fake server tests, writes OFF until enabled per target, failures shown. Matches roadmap phase 6.
@@ -144,7 +144,7 @@ Gate: nothing starts until Mubeen approves this plan. Each item is a small incre
 - Hostile archives: ZIP bombs, XML entity expansion, path traversal.
 - Integration safety: no hidden outbound traffic, no default remote bind, credentials never in show files or settings exports.
 
-## 8. Open questions for Mubeen
+## 8. Open questions for the project owner
 1. Approve the roadmap order above (GDTF and MVR first, then Companion)?
 2. Native Rust port of pygdtf and pymvr, or wrap the existing crates.io `gdtf` crate after a licence and coverage check?
 3. May StageBay read `.qxf` fixture files from a user-installed QLC+ library (provenance question), or only GDTF?

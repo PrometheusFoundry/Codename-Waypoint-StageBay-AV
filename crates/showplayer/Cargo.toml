@@ -2,7 +2,7 @@
 name = "cablepath-showplayer"
 version = "0.1.0"
 edition = "2024"
-description = "Flashback Player inside StageBay: its own screens and playback engine (web/, unchanged) and a Rust host that replaces its Electron main process"
+description = "StageBay Media Server playback engine and Rust desktop host"
 publish = false
 
 [dependencies]

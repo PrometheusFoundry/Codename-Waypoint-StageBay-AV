@@ -1,14 +1,14 @@
-//! Media Server page: Flashback Player itself, hosted by `cablepath-showplayer`
-//! (ADR-0012). The page only marks the place; `flashback-slot.js` lays the one
+//! Media Server page: StageBay Media Server itself, hosted by `StageBay media engine`
+//! (ADR-0012). The page only marks the place; `stagebay-media-slot.js` lays the one
 //! long-lived player frame over it, so a running show survives page changes.
 
 use crate::i18n::tr;
 use leptos::prelude::*;
 
 #[component]
-pub fn FlashbackWorkspace() -> impl IntoView {
+pub fn MediaServerWorkspace() -> impl IntoView {
     if cfg!(feature = "tauri") {
-        view! { <flashback-slot data-testid="section-mediaserver" data-loading=tr("Chargement du serveur m\u{e9}dia...")></flashback-slot> }.into_any()
+        view! { <stagebay-media-slot data-testid="section-mediaserver" data-loading=tr("Chargement du serveur m\u{e9}dia...")></stagebay-media-slot> }.into_any()
     } else {
         view! {
             <section class="cw-pane cw-centre" data-testid="section-mediaserver" aria-label=tr("Serveur m\u{e9}dia")>

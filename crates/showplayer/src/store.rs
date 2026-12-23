@@ -1,4 +1,4 @@
-//! Files Flashback keeps in its own data folder: settings, crash-recovery copy,
+//! Files the media engine keeps in its data folder: settings, crash-recovery copy,
 //! versions, templates, waveform cache and log. Ported from its `main.js`,
 //! `lib/versions.js`, `lib/settingsio.js`, `lib/midicfg.js` and `lib/applog.js`.
 
@@ -83,7 +83,7 @@ fn defaults() -> Value {
     })
 }
 
-/// What a first start takes over from a Flashback Player installed on this
+/// What a first start takes over from a previous media-engine installation on this
 /// computer. Its own file is only read.
 const TAKEN_OVER: [&str; 6] = [
     "recent",
@@ -195,8 +195,9 @@ pub fn midi_config(c: &Value) -> Value {
     json!({ "enabled": c["enabled"] == true, "listenChannel": channel(&c["listenChannel"]), "mappings": mappings, "msc": { "enabled": c["msc"]["enabled"] == true, "device": device } })
 }
 
-/// The mark inside the file, unchanged so that Flashback reads it too.
-const SETTINGS_APP: &str = "Flashback Player settings";
+/// New settings exports use the StageBay Media Server identifier; imports also accept the previous identifier for compatibility.
+const SETTINGS_APP: &str = "StageBay Media Server settings";
+const LEGACY_SETTINGS_APP: &str = "Flashback Player settings";
 
 /// Never carries what widens who can reach the app: bind address, write
 /// access, other hosts and scripts stay on this computer.
@@ -226,7 +227,7 @@ pub struct Import {
 pub fn import_settings(file: &Value, current: &Value) -> Import {
     let mut r = Import::default();
     let s = &file["settings"];
-    if file["app"] != SETTINGS_APP || file["version"] != 1 || !s.is_object() {
+    if (file["app"] != SETTINGS_APP && file["app"] != LEGACY_SETTINGS_APP) || file["version"] != 1 || !s.is_object() {
         r.skipped.push("not a StageBay Media settings file".into());
         return r;
     }
@@ -465,13 +466,13 @@ impl Log {
             state: Mutex::default(),
         };
         if fs::metadata(log.file()).is_ok_and(|m| m.len() > MAX_LOG) {
-            let _ = fs::rename(log.file(), log.dir.join("flashback-player.old.log"));
+            let _ = fs::rename(log.file(), log.dir.join("stagebay-media.old.log"));
         }
         log
     }
 
     pub fn file(&self) -> PathBuf {
-        self.dir.join("flashback-player.log")
+        self.dir.join("stagebay-media.log")
     }
 
     pub fn write(&self, level: &str, text: &str) {
