@@ -690,6 +690,14 @@ mod tauri_ipc {
             .map_err(|e| e.to_string())
     }
 
+    /// Read an `.mvr` scene into patch rows (nothing is written to the patch).
+    pub async fn ws_mvr_read(path: &str) -> Result<cablepath_app_dto::mvr::MvrPreviewDto, String> {
+        serde_json::from_str(
+            &invoke_json("ws_mvr_read", serde_json::json!({ "path": path })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
     pub async fn ws_equipment_stage(
         path: &str,
     ) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, String> {
@@ -1010,7 +1018,7 @@ pub use tauri_ipc::{
     ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
     ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
     ws_export, ws_export_annotated_dxf, ws_export_gear_patch, ws_export_labels, ws_export_led,
-    ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups,
+    ws_export_library, ws_export_pull_list, ws_export_selection, ws_list_backups, ws_mvr_read,
     ws_preview_inventory, ws_preview_library, ws_preview_pullsheet, ws_restore_backup, ws_state,
     ws_stock_apply, ws_stock_catalogue, ws_stock_decide, ws_stock_discard, ws_stock_pending,
     ws_stock_stage,

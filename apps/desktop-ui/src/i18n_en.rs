@@ -2577,4 +2577,31 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Ils apparaissent avec les premiers patchs.",
         "They appear with the first patches.",
     ),
+    ("d\u{e9}j\u{e0} au patch", "already in the patch"),
+    ("d\u{e9}plac\u{e9}", "moved"),
+    ("refus\u{e9}", "refused"),
+    ("Sc\u{e8}ne MVR en attente", "MVR scene waiting"),
+    (
+        " \u{b7} rien n\u{2019}est \u{e9}crit dans le patch avant \u{ab} Appliquer \u{bb}.",
+        " \u{b7} nothing is written to the patch before \u{201c}Apply\u{201d}.",
+    ),
+    ("Verdict", "Outcome"),
+    (
+        " objet(s) qui ne sont pas des projecteurs (non import\u{e9}s)",
+        " object(s) that are not fixtures (not imported)",
+    ),
+    (
+        "Importer une sc\u{e8}ne MVR\u{2026}",
+        "Import an MVR scene\u{2026}",
+    ),
+    ("pas d\u{2019}adresse DMX valide", "no valid DMX address"),
+    (
+        "canaux inconnus (GDTF absent de l\u{2019}archive)",
+        "channels unknown (GDTF not in the archive)",
+    ),
+    (
+        "d\u{e9}passe l\u{2019}univers (512 canaux)",
+        "does not fit the universe (512 channels)",
+    ),
+    ("chevauche un autre projecteur", "overlaps another fixture"),
 ];

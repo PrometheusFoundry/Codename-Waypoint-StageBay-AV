@@ -170,6 +170,50 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         }
     };
 
+    let mvr: RwSignal<Option<cablepath_app_dto::mvr::MvrPreviewDto>> = RwSignal::new(None);
+    let decisions: RwSignal<crate::lighting_mvr::Decisions> = RwSignal::new(Vec::new());
+    let mvr_err: RwSignal<Option<String>> = RwSignal::new(None);
+    let on_mvr_pick = move |_| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            match crate::api::pick_path("mvr").await {
+                Ok(Some(p)) => match crate::api::ws_mvr_read(&p).await {
+                    Ok(v) => {
+                        decisions.set(vec![None; v.rows.len()]);
+                        mvr.set(Some(v));
+                        mvr_err.set(None);
+                    }
+                    Err(e) => mvr_err.set(Some(e)),
+                },
+                Ok(None) => {}
+                Err(e) => mvr_err.set(Some(e)),
+            }
+        });
+    };
+    let on_mvr_apply = Callback::new(move |()| {
+        let Some(p) = mvr.get_untracked() else {
+            return;
+        };
+        let l = list.get_untracked();
+        let take = crate::lighting_mvr::accepted(&l, &p, &decisions.get_untracked());
+        match cablepath_app_dto::mvr::apply(&l, &p.rows, &take) {
+            Ok(new) => {
+                mvr.set(None);
+                mvr_err.set(None);
+                save(new);
+            }
+            Err(e) => mvr_err.set(Some(format!(
+                "{} : {}",
+                e.who,
+                crate::lighting_mvr::why_label(e.reason)
+            ))),
+        }
+    });
+    let on_mvr_discard = Callback::new(move |()| {
+        mvr.set(None);
+        mvr_err.set(None);
+    });
+
     let rows = move || {
         pick.track();
         let l = list.get();
@@ -325,6 +369,10 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         </div>
                     })
                 }}
+                <div class="concept-rows">
+                    <button type="button" class="btn" data-testid="lt-mvr-pick" disabled=move || ctl.busy.get() on:click=on_mvr_pick>{tr("Importer une sc\u{e8}ne MVR\u{2026}")}</button>
+                    {move || mvr.with(Option::is_none).then(|| mvr_err.get().map(|e| view! { <p class="bad-text small" data-testid="mvr-error">{e}</p> }))}
+                </div>
                 <table class="table" data-testid="lt-list">
                     <thead><tr><th>{tr("Nom")}</th><th>{tr("Univers")}</th><th>{tr("Adresse")}</th><th>{tr("Canaux")}</th></tr></thead>
                     <tbody>{rows}</tbody>
@@ -332,7 +380,11 @@ pub fn LightingSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             </div>
             <div class="cw-pane lt-centre">
                 <div class="pane-head">{tr("Univers")}</div>
-                <div class="lt-scroll">{grids}</div>
+                <div class="lt-scroll">
+                    <crate::lighting_mvr::MvrReview preview=mvr decisions=decisions list=list error=mvr_err
+                        busy=ctl.busy on_apply=on_mvr_apply on_discard=on_mvr_discard />
+                    {grids}
+                </div>
             </div>
             <div class="cw-pane cw-right">
                 <div class="pane-head">{tr("Inspecteur")}</div>

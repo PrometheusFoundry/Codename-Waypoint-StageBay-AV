@@ -6,6 +6,7 @@
 
 pub mod equipment;
 pub mod i18n_msg;
+pub mod mvr;
 pub mod picks;
 pub mod showfile;
 pub mod stock;

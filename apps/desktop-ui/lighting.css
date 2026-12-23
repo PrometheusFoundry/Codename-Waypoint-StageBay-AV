@@ -11,3 +11,4 @@
 .lighting-ws .lt-cell.lt-on { outline: 1px solid var(--accent-2); outline-offset: -1px; }
 .lighting-ws .lt-sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
 .lighting-ws tbody tr { cursor: pointer; }
+.lighting-ws .lt-mvr { padding: var(--s2); margin-bottom: var(--s3); border: 1px solid var(--line); background: var(--bg-1); }
