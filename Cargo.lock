@@ -488,7 +488,6 @@ dependencies = [
  "cablepath-ipplan",
  "cablepath-labels",
  "cablepath-ledwall",
- "cablepath-library",
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-rack",
@@ -565,6 +564,7 @@ dependencies = [
  "cablepath-inventory",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-library",
  "cablepath-showctl",
  "cablepath-signalflow",
  "cablepath-timing",
@@ -662,6 +662,7 @@ dependencies = [
 name = "cablepath-library"
 version = "0.1.0"
 dependencies = [
+ "cablepath-gear",
  "serde",
  "serde_json",
 ]

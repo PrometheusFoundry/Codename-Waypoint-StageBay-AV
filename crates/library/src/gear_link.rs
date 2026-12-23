@@ -3,11 +3,9 @@
 //! patches back as wires for the sub-diagrams. No new storage: placement is
 //! kept in the gear JSON (`Item::library`, `Patch::adapter`).
 
+use crate::diagram::Wire;
+use crate::{Connect, Connector, DeviceModel, Dir, Family, PortSpec, builtin, connect, resolve};
 use cablepath_gear::{Dir as GDir, End, Gear, Item, LibraryRef, Module, Port};
-use cablepath_library::diagram::Wire;
-use cablepath_library::{
-    Connect, Connector, DeviceModel, Dir, Family, PortSpec, builtin, connect, resolve,
-};
 use std::collections::BTreeMap;
 
 pub fn models() -> Vec<DeviceModel> {
@@ -50,7 +48,7 @@ pub fn place_device(
         .into_iter()
         .find(|m| m.id == model_id)
         .ok_or_else(|| format!("Mod\u{e8}le \u{ab}\u{a0}{model_id}\u{a0}\u{bb} inconnu."))?;
-    let cfg = cablepath_library::Config {
+    let cfg = crate::Config {
         cards: cards.clone(),
         lens: lens.clone(),
     };

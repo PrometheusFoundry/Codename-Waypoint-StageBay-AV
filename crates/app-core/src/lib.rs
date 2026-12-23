@@ -9,7 +9,6 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod avoffice_import;
-pub mod device_library;
 pub mod dmxout;
 pub mod equipment;
 pub mod grouping;
