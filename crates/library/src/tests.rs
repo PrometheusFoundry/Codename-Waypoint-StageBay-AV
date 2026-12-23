@@ -282,3 +282,20 @@ fn pinned_devices_keep_their_place_and_the_canvas_grows() {
     assert!(l.edges[0].path.contains("500"));
     assert_ne!(l.edges[0].path, auto.edges[0].path);
 }
+
+#[test]
+fn master_holds_every_wire_and_only_appears_with_two_sub_diagrams() {
+    use crate::diagram::with_master;
+    let one = vec![wire("V1", "A", "B", Family::Sdi)];
+    assert_eq!(with_master(&one).len(), 1);
+    let two = vec![
+        wire("V1", "A", "B", Family::Sdi),
+        wire("N1", "B", "C", Family::Ethernet),
+    ];
+    let subs = with_master(&two);
+    assert_eq!(subs[0].diagram, Diagram::Master);
+    assert_eq!(subs[0].devices, ["A", "B", "C"]);
+    assert_eq!(subs[0].groups.len(), 2);
+    assert_eq!(subs.len(), 3);
+    assert!(!Diagram::ALL.contains(&Diagram::Master));
+}
