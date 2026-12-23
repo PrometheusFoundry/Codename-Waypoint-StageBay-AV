@@ -54,6 +54,8 @@ pub enum Section {
     SystemDesign,
     /// Equipment, modules and patch lists (System Designer).
     Gear,
+    /// Projector throw, lens shift, camera cones and hoist loads (slice R).
+    Rigging,
     /// Rack planner (AV OFFICE parity, slice D).
     Racks,
     /// IP list by network (slice D).
@@ -111,7 +113,7 @@ impl Space {
             ],
             Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
-            Space::VideoLed => &[Section::VideoLed],
+            Space::VideoLed => &[Section::VideoLed, Section::Rigging],
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],

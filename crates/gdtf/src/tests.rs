@@ -175,3 +175,26 @@ fn unknown_entities_are_refused_and_known_ones_resolve() {
     let n = parse_xml(b"<a>x &amp; &#65; &lt;</a>").unwrap();
     assert_eq!(n.text, "x & A <");
 }
+
+#[test]
+fn slot_names_follow_the_offsets_of_the_first_break() {
+    let ft = read_gdtf(&zip_of(&[("description.xml", DESC.as_bytes())])).unwrap();
+    // Pan takes slots 1 and 2 (16 bit), Dimmer slot 3; break 2 and the virtual channel are not slots.
+    assert_eq!(slot_names(&ft.modes[0]), ["Pan", "PanFine", "Dimmer"]);
+    assert!(slot_names(&ft.modes[1]).is_empty());
+}
+
+#[test]
+fn slot_names_are_patch_safe_unique_and_fill_gaps_with_ch() {
+    let xml = r#"<GDTF DataVersion="1.2"><FixtureType Name="N" Manufacturer="M" FixtureTypeID="1"><DMXModes>
+      <DMXMode Name="m" Geometry="B"><DMXChannels>
+       <DMXChannel DMXBreak="1" Offset="1" Geometry="A"><LogicalChannel Attribute="Color Add.R"/></DMXChannel>
+       <DMXChannel DMXBreak="1" Offset="2" Geometry="B"><LogicalChannel Attribute="Color Add.R"/></DMXChannel>
+       <DMXChannel DMXBreak="1" Offset="4" Geometry="B"><LogicalChannel Attribute="Dimmer"/></DMXChannel>
+      </DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>"#;
+    let ft = parse_description(xml.as_bytes(), "x".into()).unwrap();
+    assert_eq!(
+        slot_names(&ft.modes[0]),
+        ["Color-Add-R", "Color-Add-R2", "Ch3", "Dimmer"]
+    );
+}

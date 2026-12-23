@@ -618,6 +618,36 @@ pub fn part_label(p: Part) -> &'static str {
     }
 }
 
+/// English name of a section (the French one is [`part_label`]).
+pub fn part_label_en(p: Part) -> &'static str {
+    match p {
+        Part::Equipment => "Equipment",
+        Part::Cases => "Cases",
+        Part::Bundles => "Cable bundles",
+        Part::Spares => "Spares",
+    }
+}
+
+/// The merged rows as text cells (section, item, quantity, case, note), for a printed table.
+pub fn gear_list_rows(rows: &[Row], french: bool) -> Vec<Vec<String>> {
+    rows.iter()
+        .map(|r| {
+            vec![
+                (if french {
+                    part_label(r.part)
+                } else {
+                    part_label_en(r.part)
+                })
+                .to_string(),
+                r.name.clone(),
+                r.qty.to_string(),
+                r.case.clone(),
+                r.note.clone(),
+            ]
+        })
+        .collect()
+}
+
 pub fn gear_list_csv(rows: &[Row]) -> String {
     let mut out = String::from("Section,D\u{e9}signation,Quantit\u{e9},Caisse,Note\n");
     for r in rows {

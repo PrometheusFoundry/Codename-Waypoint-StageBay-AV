@@ -11,6 +11,7 @@ pub use cablepath_app_dto::RouteSummary;
 pub mod audiolink;
 pub mod avoffice_import;
 pub mod dmxout;
+pub mod documentation;
 pub mod equipment;
 pub mod grouping;
 pub mod inventory;
