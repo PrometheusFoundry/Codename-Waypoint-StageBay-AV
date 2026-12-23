@@ -2027,6 +2027,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Connect\u{e9}", "Connected"),
     ("Hors ligne", "Offline"),
+    ("vide", "empty"),
+    ("Objectif", "Target"),
+    ("Objectif…", "Target…"),
+    ("Modèle…", "Model…"),
+    ("Ajouter depuis la bibliothèque", "Add from the library"),
+    ("Adaptateurs à prévoir", "Adapters to plan"),
+    ("Sous-schémas", "Sub-schematics"),
     (
         "Connect\u{e9} \u{e0} la console. Messages re\u{e7}us :",
         "Connected to the console. Messages received:",
