@@ -2788,4 +2788,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Mur LED…", "LED wall…"),
     ("Dalles par caisse", "Tiles per case"),
     ("Ajouter les caisses de dalles", "Add the tile cases"),
+    (
+        "Exporter la documentation (PDF)",
+        "Export the documentation (PDF)",
+    ),
+    (
+        "Indiquez votre nom pour publier.",
+        "Enter your name to publish.",
+    ),
+    ("Publier dans le fichier show", "Publish into the show file"),
 ];
