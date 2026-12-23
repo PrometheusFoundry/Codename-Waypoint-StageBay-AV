@@ -3,6 +3,70 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    (
+        "Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.",
+        "No traced cable to take back.",
+    ),
+    ("Ouvrir Projet (vue d'ensemble)", "Open Project (overview)"),
+    (
+        "Projets, validation, tableau de bord de production.",
+        "Projects, validation, production dashboard.",
+    ),
+    ("Ouvrir \u{c9}quipement", "Open Equipment"),
+    (
+        "Biblioth\u{e8}que d'\u{e9}quipement et import GDTF.",
+        "Equipment library and GDTF import.",
+    ),
+    (
+        "Ouvrir Conception (flux de signal)",
+        "Open Design (signal flow)",
+    ),
+    ("\u{c9}diteur de flux de signal.", "Signal flow editor."),
+    ("Ouvrir Vid\u{e9}o et LED", "Open Video and LED"),
+    (
+        "Murs LED, projection et accroches.",
+        "LED walls, projection and rigging.",
+    ),
+    ("Ouvrir R\u{e9}seau", "Open Network"),
+    ("Liste IP par r\u{e9}seau.", "IP list by network."),
+    ("Ouvrir Documentation", "Open Documentation"),
+    ("Baies et liste de mat\u{e9}riel.", "Racks and gear list."),
+    (
+        "Annule le dernier trac\u{e9} du plan (comme Edition, Retirer).",
+        "Takes back the last trace on the plan (same as Edit, Remove).",
+    ),
+    ("Afficher les raccourcis clavier", "Show keyboard shortcuts"),
+    (
+        "Liste des raccourcis, avec recherche.",
+        "Searchable list of shortcuts.",
+    ),
+    ("Espace de travail suivant", "Next workspace"),
+    (
+        "Espace de travail pr\u{e9}c\u{e9}dent",
+        "Previous workspace",
+    ),
+    ("Sur le plan : ouvrez Plans.", "On the plan: open Plans."),
+    ("Aucun raccourci ne correspond.", "No shortcut matches."),
+    ("partout", "everywhere"),
+    ("sur le plan", "on the plan"),
+    ("Rechercher un raccourci\u{2026}", "Search a shortcut…"),
+    (
+        "Les touches s'adaptent \u{e0} votre syst\u{e8}me. Modifiez-les dans R\u{e9}glages, Raccourcis clavier.",
+        "Keys follow your system. Change them in Settings, Keyboard shortcuts.",
+    ),
+    (
+        "Annuler l'outil, d\u{e9}s\u{e9}lectionner, fermer",
+        "Cancel the tool, deselect, close",
+    ),
+    (
+        "Panoramique (maintenu) sur le plan",
+        "Pan (held) on the plan",
+    ),
+    (
+        "GO : d\u{e9}clenche la prochaine cue",
+        "GO: fires the next cue",
+    ),
+    ("Conduite en direct", "Live show"),
     ("Copier la ligne", "Copy the row"),
     ("Copier les identifiants", "Copy the IDs"),
     ("Nouvelle baie", "New rack"),

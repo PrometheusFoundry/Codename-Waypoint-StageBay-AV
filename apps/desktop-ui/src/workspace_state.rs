@@ -272,6 +272,8 @@ pub struct Workspace {
     /// The Réglages card is waiting for a key: every other handler stays
     /// quiet until it is pressed or cancelled.
     pub key_capture: RwSignal<bool>,
+    /// The keyboard shortcut list (Shift+?, F1) is open.
+    pub help_open: RwSignal<bool>,
     /// Group shown on the settings page.
     pub settings_tab: RwSignal<usize>,
     /// Problems reading or saving the shortcuts file, shown in Réglages.
@@ -339,6 +341,7 @@ impl Workspace {
                 crate::keymap::detect_mac(),
             )),
             key_capture: RwSignal::new(false),
+            help_open: RwSignal::new(false),
             settings_tab: RwSignal::new(0),
             keymap_notes: RwSignal::new(Vec::new()),
         }

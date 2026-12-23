@@ -36,6 +36,14 @@ pub enum CommandId {
     ExportSchedule,
     ValidateProject,
     SaveProject,
+    OpenOverview,
+    OpenEquipment,
+    OpenSignalFlow,
+    OpenVideoLed,
+    OpenNetwork,
+    OpenDocumentation,
+    ShowShortcuts,
+    UndoRoute,
 }
 
 /// A command as listed: what it does and where it belongs. Its key, if
@@ -210,6 +218,62 @@ const CATALOG: &[Command] = &[
         group: fr!("Projet"),
         keywords: "save enregistrer sauvegarder",
     },
+    Command {
+        id: CommandId::OpenOverview,
+        label: fr!("Ouvrir Projet (vue d'ensemble)"),
+        description: fr!("Projets, validation, tableau de bord de production."),
+        group: fr!("Aller \u{e0}"),
+        keywords: "overview apercu projet project",
+    },
+    Command {
+        id: CommandId::OpenEquipment,
+        label: fr!("Ouvrir \u{c9}quipement"),
+        description: fr!("Biblioth\u{e8}que d'\u{e9}quipement et import GDTF."),
+        group: fr!("Aller \u{e0}"),
+        keywords: "equipment equipement gdtf",
+    },
+    Command {
+        id: CommandId::OpenSignalFlow,
+        label: fr!("Ouvrir Conception (flux de signal)"),
+        description: fr!("\u{c9}diteur de flux de signal."),
+        group: fr!("Aller \u{e0}"),
+        keywords: "signal flow system design conception",
+    },
+    Command {
+        id: CommandId::OpenVideoLed,
+        label: fr!("Ouvrir Vid\u{e9}o et LED"),
+        description: fr!("Murs LED, projection et accroches."),
+        group: fr!("Aller \u{e0}"),
+        keywords: "video led wall rigging mur",
+    },
+    Command {
+        id: CommandId::OpenNetwork,
+        label: fr!("Ouvrir R\u{e9}seau"),
+        description: fr!("Liste IP par r\u{e9}seau."),
+        group: fr!("Aller \u{e0}"),
+        keywords: "network reseau ip",
+    },
+    Command {
+        id: CommandId::OpenDocumentation,
+        label: fr!("Ouvrir Documentation"),
+        description: fr!("Baies et liste de mat\u{e9}riel."),
+        group: fr!("Aller \u{e0}"),
+        keywords: "documentation racks baies gear list",
+    },
+    Command {
+        id: CommandId::UndoRoute,
+        label: fr!("Retirer le dernier c\u{e2}ble trac\u{e9}"),
+        description: fr!("Annule le dernier trac\u{e9} du plan (comme Edition, Retirer)."),
+        group: fr!("Parcours"),
+        keywords: "undo annuler defaire retirer",
+    },
+    Command {
+        id: CommandId::ShowShortcuts,
+        label: fr!("Afficher les raccourcis clavier"),
+        description: fr!("Liste des raccourcis, avec recherche."),
+        group: fr!("Aide"),
+        keywords: "shortcuts keyboard help aide raccourcis clavier touches",
+    },
 ];
 
 impl CommandId {
@@ -236,6 +300,14 @@ impl CommandId {
             CommandId::ExportSchedule => "export_schedule",
             CommandId::ValidateProject => "validate_project",
             CommandId::SaveProject => "save_project",
+            CommandId::OpenOverview => "open_overview",
+            CommandId::OpenEquipment => "open_equipment",
+            CommandId::OpenSignalFlow => "open_signal_flow",
+            CommandId::OpenVideoLed => "open_video_led",
+            CommandId::OpenNetwork => "open_network",
+            CommandId::OpenDocumentation => "open_documentation",
+            CommandId::ShowShortcuts => "show_shortcuts",
+            CommandId::UndoRoute => "undo_route",
         }
     }
 
@@ -268,6 +340,8 @@ pub struct PaletteContext {
     pub ticked: usize,
     /// "Importer un dessin" has a handler (desktop build with a project).
     pub can_import: bool,
+    /// A traced cable can be taken back (Edition menu, Ctrl+Z on the plan).
+    pub can_undo: bool,
 }
 
 /// `Ok` when the command can run now; otherwise why not, in words.
@@ -338,7 +412,21 @@ pub fn availability(id: CommandId, ctx: &PaletteContext) -> Result<(), String> {
         | CommandId::OpenLibrary
         | CommandId::OpenReports
         | CommandId::OpenSettings
-        | CommandId::OpenProjects => Ok(()),
+        | CommandId::OpenProjects
+        | CommandId::OpenOverview
+        | CommandId::OpenEquipment
+        | CommandId::OpenSignalFlow
+        | CommandId::OpenVideoLed
+        | CommandId::OpenNetwork
+        | CommandId::OpenDocumentation
+        | CommandId::ShowShortcuts => Ok(()),
+        CommandId::UndoRoute => {
+            if ctx.can_undo {
+                Ok(())
+            } else {
+                Err(tr("Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.").to_string())
+            }
+        }
     }
 }
 

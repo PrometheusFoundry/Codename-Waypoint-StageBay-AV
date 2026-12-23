@@ -14,6 +14,7 @@ fn ctx(project: bool, drawing: bool, sel: Option<&str>) -> PaletteContext {
         selected_route: sel.map(str::to_string),
         ticked: 0,
         can_import: project,
+        can_undo: false,
     }
 }
 
@@ -209,7 +210,7 @@ fn the_overlay_renders_items_shortcuts_and_reasons() {
     assert!(html.contains("data-command=\"new_route\""));
     assert!(html.contains("r\u{e9}cent"), "recent tag");
     assert!(
-        html.contains("<kbd class=\"pal-key\">R</kbd>"),
+        html.contains("<kbd class=\"pal-key\">L</kbd>"),
         "shortcut shown"
     );
     assert!(html.contains("Pas encore disponible"), "reason shown");
