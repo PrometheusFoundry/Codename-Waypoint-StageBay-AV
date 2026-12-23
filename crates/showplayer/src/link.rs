@@ -43,7 +43,9 @@ fn from_player(r: &Request) -> bool {
     r.headers()
         .get("Origin")
         .and_then(|o| o.to_str().ok())
-        .is_some_and(|o| o.contains("://stagebay-media-engine.") || o.starts_with("stagebay-media-engine://"))
+        .is_some_and(|o| {
+            o.contains("://stagebay-media-engine.") || o.starts_with("stagebay-media-engine://")
+        })
 }
 
 // The type of a refused handshake is the library's.

@@ -183,7 +183,8 @@ mod tests {
         {
             let text = String::from_utf8(page(name).unwrap().body).unwrap();
             for l in text.lines().filter(|l| l.contains("Flashback Player")) {
-                let hidden = name == "mediatools.js" && l.contains("(ShowPlayer|Flashback Player)");
+                let hidden =
+                    *name == "mediatools.js" && l.contains("(ShowPlayer|Flashback Player|");
                 assert!(hidden, "{name}: {l}");
             }
         }

@@ -558,7 +558,10 @@ fn plug_ins_are_found_loaded_and_process_sound_and_a_crash_is_survived() {
         s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         tungstenite::client(r, s).map(|c| c.0)
     };
-    let (link, page) = (link.as_str().unwrap(), "http://flashback-engine.localhost");
+    let (link, page) = (
+        link.as_str().unwrap(),
+        "http://stagebay-media-engine.localhost",
+    );
     let port = call(&h, "vst:open-port", json!(["cue-1"]));
     assert!(connect(format!("{link}{port}"), "https://example.com").is_err());
     assert!(connect(format!("{link}999"), page).is_ok_and(|mut c| c.read().is_err()));

@@ -171,7 +171,7 @@
       const sr = conform && as.sr ? this.targetRate : null;
       const src = dirOf(cue.file);
       const sep = cue.file.includes('\\') ? '\\' : '/'; // Windows or macOS path
-      const dir = /[\\/](ShowPlayer|Flashback Player) Converted$/i.test(src) ? src : src + sep + 'StageBay Converted'; // (old folder name still recognised)
+      const dir = /[\\/](ShowPlayer|Flashback Player|StageBay) Converted$/i.test(src) ? src : src + sep + 'StageBay Converted'; // (old folder name still recognised)
       if (as.audioOnly) {
         return { audioOnly: true, input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}${sr ? '-' + sr / 1000 + 'k' : ''}.wav`, sampleRate: sr || (info.audio && info.audio.sampleRate) || null, duration: info.duration };
       }
