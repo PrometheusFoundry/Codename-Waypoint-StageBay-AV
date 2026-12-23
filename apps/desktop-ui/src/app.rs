@@ -246,6 +246,8 @@ pub fn App() -> impl IntoView {
     let led_error: RwSignal<Option<String>> = RwSignal::new(None);
     let gear: RwSignal<Option<String>> = RwSignal::new(None);
     let gear_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let rigging: RwSignal<Option<String>> = RwSignal::new(None);
+    let rigging_error: RwSignal<Option<String>> = RwSignal::new(None);
     let racks: RwSignal<Option<String>> = RwSignal::new(None);
     let racks_error: RwSignal<Option<String>> = RwSignal::new(None);
     let ip_plan: RwSignal<Option<String>> = RwSignal::new(None);
@@ -320,6 +322,7 @@ pub fn App() -> impl IntoView {
         signal_flow.set(st.signal_flow.clone());
         led_project.set(st.led_project.clone());
         gear.set(st.gear.clone());
+        rigging.set(st.rigging.clone());
         racks.set(st.racks.clone());
         ip_plan.set(st.ip_plan.clone());
         gear_list.set(st.gear_list.clone());
@@ -876,6 +879,7 @@ pub fn App() -> impl IntoView {
                     signal_flow.set(Default::default());
                     led_project.set(None);
                     gear.set(None);
+                    rigging.set(None);
                     racks.set(None);
                     ip_plan.set(None);
                     gear_list.set(None);
@@ -1372,6 +1376,24 @@ pub fn App() -> impl IntoView {
         led_error,
         gear,
         gear_error,
+        rigging,
+        rigging_error,
+        on_set_rigging: Callback::new(move |r: Option<String>| {
+            invoke_ws(
+                "ws_set_rigging",
+                crate::api::ws_rigging_args(r.as_deref()),
+                rigging_error,
+                true,
+            )
+        }),
+        on_avoffice_apply: Callback::new(move |(path, skip): (String, Vec<String>)| {
+            invoke_ws(
+                "ws_avoffice_apply",
+                crate::api::ws_avoffice_apply_args(&path, &skip),
+                gear_error,
+                true,
+            )
+        }),
         gear_export,
         on_export_gear: Callback::new(move |()| {
             if busy.get_untracked() {

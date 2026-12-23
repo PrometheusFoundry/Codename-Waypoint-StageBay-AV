@@ -3,6 +3,7 @@
 pub mod api;
 pub mod app;
 pub mod audio_ui;
+pub mod avoffice_ui;
 pub mod backups_ui;
 pub mod canvas;
 pub mod components;
@@ -49,6 +50,7 @@ pub mod production_ui;
 pub mod project_ui;
 pub mod pull_ui;
 pub mod rack_ui;
+pub mod rigging_ui;
 pub mod schedule_tabs;
 pub mod sections;
 pub mod server_ui;
