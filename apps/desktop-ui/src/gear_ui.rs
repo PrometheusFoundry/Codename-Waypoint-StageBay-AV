@@ -423,6 +423,8 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         <div class="concept-ws gear-ws" data-testid="section-gear">
             <div class="cw-pane cw-left">{left}</div>
             <div class="cw-pane">{centre}
+                <div class="pane-head"><h2>{tr("Sch\u{e9}ma de patch")}</h2></div>
+                <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear) />
                 {move || err.get().map(|e| view! { <p role="alert" class="blockers" data-testid="gear-error">{e}</p> })}
                 {move || ctl.gear_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
             </div>
