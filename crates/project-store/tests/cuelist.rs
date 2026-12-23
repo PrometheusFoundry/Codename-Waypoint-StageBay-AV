@@ -240,7 +240,7 @@ fn a_project_saved_before_the_new_kinds_keeps_its_cues_on_upgrade() {
     let db = dir.join("data").join("project.sqlite");
     let conn = Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE cues; DROP TABLE show_servers; DELETE FROM schema_migrations WHERE version > 28;",
+        "DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DELETE FROM schema_migrations WHERE version > 28;",
     )
     .unwrap();
     conn.execute_batch(

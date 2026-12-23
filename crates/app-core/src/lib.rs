@@ -19,6 +19,7 @@ pub mod prefs;
 pub mod reconcile;
 pub mod rules;
 pub mod scratch;
+pub mod servernet;
 pub mod showcontrol;
 pub mod showfile;
 pub mod validation;
