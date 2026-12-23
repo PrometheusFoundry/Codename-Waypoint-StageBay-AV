@@ -2459,8 +2459,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "No records for this department.",
     ),
     ("Actif", "Active"),
-    ("vide", "empty"),
-    ("Objectif", "Lens"),
     ("Objectif\u{2026}", "Lens\u{2026}"),
     ("Mod\u{e8}le\u{2026}", "Model\u{2026}"),
     (
