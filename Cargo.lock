@@ -488,6 +488,7 @@ dependencies = [
  "cablepath-app-dto",
  "cablepath-audio",
  "cablepath-avoffice",
+ "cablepath-avolib",
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-equipment",
@@ -499,6 +500,7 @@ dependencies = [
  "cablepath-ipplan",
  "cablepath-labels",
  "cablepath-ledwall",
+ "cablepath-library",
  "cablepath-mvr",
  "cablepath-project-store",
  "cablepath-pullsheet",
@@ -534,6 +536,10 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
+
+[[package]]
+name = "cablepath-avolib"
+version = "0.1.0"
 
 [[package]]
 name = "cablepath-cad"

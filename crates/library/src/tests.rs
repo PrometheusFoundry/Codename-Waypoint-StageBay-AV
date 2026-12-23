@@ -248,3 +248,17 @@ fn layout_survives_cycles_and_self_loops() {
     let empty = layout(&sub_diagram(Diagram::Video, &[]), &Default::default());
     assert!(empty.nodes.is_empty() && empty.width > 0);
 }
+
+#[test]
+fn svg_export_escapes_user_text_and_lists_every_device() {
+    use crate::{layout::layout, svg::to_svg};
+    let wires = vec![wire("V<1>", "A&B", "C", Family::Sdi)];
+    let sub = sub_diagram(Diagram::Video, &wires);
+    let names = [("C".to_string(), "\"Cam\" </text><script>".to_string())].into();
+    let l = layout(&sub, &names);
+    let s = to_svg(Diagram::Video, "Show & <tell>", &l);
+    assert!(s.starts_with("<?xml") && s.trim_end().ends_with("</svg>"));
+    assert!(!s.contains("<script>") && !s.contains("<tell>"));
+    assert!(s.contains("A&amp;B") && s.contains("V&lt;1&gt;") && s.contains("VIDEO"));
+    assert_eq!(s.matches("<rect").count(), 1 + l.nodes.len());
+}
