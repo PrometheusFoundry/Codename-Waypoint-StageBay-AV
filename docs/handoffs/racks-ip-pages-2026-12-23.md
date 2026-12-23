@@ -33,5 +33,6 @@ Owner: Claude, 2026-12-23. Scope: UI pages for the existing `rack` and `ipplan` 
 - Documentation PDF: `export::docs_pdf` (generic titled tables), `app-core::documentation` builds the rack, IP and gear list tables and their findings, `ws_export_documentation` writes `<project>-documentation-<stamp>.pdf`. Button on the Gear list page.
 - Show file: `sf_publish_documentation` writes index records (kinds `rack`, `ip_network`, `gear_case`, ids `doc-rack-*`, `doc-ipnet-*`, `doc-case-*`, `source_ref` `racks:`, `ip_plan:`, `gear_list:`), no new revision when unchanged, tombstones records whose source is gone, needs a Master Show File. Owner is Master (no department) for now. Tauri `ws_publish_documentation`.
 - Checks: gearlist 11, export docs_pdf 4, app-core documentation 2, gear_list_doc, desktop-ui gearlist_ui (4), rack_ip_ui (6), i18n, workspace_ui. `cargo check --lib` passes with and without the `tauri` feature.
-- NOT RUN: Tauri crate build (no gtk libs), wasm32 build, browser drag, Windows or macOS click-through, PDF opened in a viewer.
+- VERIFIED: `cargo check -p cablepath-desktop-tauri` passes after installing libwebkit2gtk-4.1-dev, libgtk-3-dev, libsoup-3.0-dev, librsvg2-dev (apt works in the cloud box) and an empty `apps/desktop-ui/dist`.
+- NOT RUN: wasm32 build, browser drag, Windows or macOS click-through, PDF opened in a viewer.
 - Left: department owner choice for published records, publishing automatically on save, impact rules between racks and other departments, rack drawings (front and rear views) in the PDF, patching from the rear view.
