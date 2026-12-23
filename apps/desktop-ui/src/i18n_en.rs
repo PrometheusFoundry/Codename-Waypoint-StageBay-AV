@@ -2341,6 +2341,16 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Gauche", "Left"),
     ("Centre", "Centre"),
     ("Droite", "Right"),
+    ("Vue 3D", "3D view"),
+    ("Azimut (\u{b0})", "Azimuth (\u{b0})"),
+    ("\u{c9}l\u{e9}vation (\u{b0})", "Elevation (\u{b0})"),
+    ("Zoom (%)", "Zoom (%)"),
+    ("R\u{e9}initialiser la vue", "Reset view"),
+    (
+        "Glisser dans la vue pour orbiter. Vue de planification : les longueurs de c\u{e2}ble viennent de l\u{2019}onglet C\u{e2}bles.",
+        "Drag in the view to orbit. Planning view: cable lengths come from the Cables tab.",
+    ),
+    ("Circuits d\u{2019}alimentation", "Power circuits"),
     ("Angles par charni\u{e8}re", "Angle per hinge"),
     (
         "Angle apr\u{e8}s chaque colonne et apr\u{e8}s chaque rang\u{e9}e, en degr\u{e9}s (positif : concave, vers le public).",

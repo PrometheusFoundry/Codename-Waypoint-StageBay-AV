@@ -28,6 +28,7 @@ pub mod pixel_map;
 pub mod routing;
 pub mod schedule;
 pub mod text;
+pub mod view3d;
 
 pub use analysis::{
     CanvasSlot, CapacityBasis, DataRun, Finding, FindingKind, Level, MosaicCell, PortLoad,

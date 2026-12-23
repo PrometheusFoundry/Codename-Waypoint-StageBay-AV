@@ -13,6 +13,7 @@ use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
+use cablepath_ledwall::view3d;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
 
@@ -24,6 +25,7 @@ enum Tab {
     Cables,
     Labels,
     Comp,
+    View3d,
     Parts,
 }
 
@@ -171,6 +173,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let rig_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
     let label_el = RwSignal::new(0usize);
+    let cam = RwSignal::new(view3d::Camera::default());
+    let layers = RwSignal::new(view3d::Layers::default());
     let nw_name = RwSignal::new(String::new());
     let nw_cols = RwSignal::new("8".to_string());
     let nw_rows = RwSignal::new("4".to_string());
@@ -788,6 +792,42 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     </div>
                 }.into_any()
             }
+            Tab::View3d => {
+                let c = cam.get();
+                let l = layers.get();
+                let svg = view3d::scene_svg(&p, &rep, c, l);
+                let range = |key: &'static str,
+                             name: String,
+                             min: i32,
+                             max: i32,
+                             v: i32,
+                             set: fn(&mut view3d::Camera, i32)| {
+                    view! { <label class="concept-row"><span class="grow">{name}</span>
+                    <input type="range" min=min max=max data-testid=format!("led-3d-{key}") prop:value=v.to_string()
+                        on:input=move |e| { if let Ok(n) = event_target_value(&e).parse::<i32>() { cam.update(|c| set(c, n)); } } /></label> }
+                };
+                view! {
+                    <div class="led-comp-wrap" data-testid="led-3d">
+                        <div class="led-canvas-view" data-testid="led-3d-svg" inner_html=svg
+                            on:pointermove=move |e| { if e.buttons() == 1 { cam.update(|c| {
+                                c.azimuth_mdeg = (c.azimuth_mdeg - e.movement_x() * 500).rem_euclid(360_000);
+                                c.elevation_mdeg = (c.elevation_mdeg + e.movement_y() * 500).clamp(-89_000, 89_000);
+                            }); } }></div>
+                        <div>
+                            {range("az", tr("Azimut (\u{b0})").to_string(), 0, 359, c.azimuth_mdeg / 1000, |c, n| c.azimuth_mdeg = n * 1000)}
+                            {range("el", tr("\u{c9}l\u{e9}vation (\u{b0})").to_string(), -89, 89, c.elevation_mdeg / 1000, |c, n| c.elevation_mdeg = n * 1000)}
+                            {range("zoom", tr("Zoom (%)").to_string(), 25, 400, (c.zoom_permille / 10) as i32, |c, n| c.zoom_permille = (n.max(1) as u32) * 10)}
+                            <div class="concept-row">
+                                <label><input type="checkbox" data-testid="led-3d-gear" prop:checked=l.gear on:change=move |e| { let on = event_target_checked(&e); layers.update(|l| l.gear = on); } /> {tr("\u{c9}quipement")}</label>
+                                <label><input type="checkbox" data-testid="led-3d-data" prop:checked=l.data on:change=move |e| { let on = event_target_checked(&e); layers.update(|l| l.data = on); } /> {tr("Circuits de donn\u{e9}es")}</label>
+                                <label><input type="checkbox" data-testid="led-3d-power" prop:checked=l.power on:change=move |e| { let on = event_target_checked(&e); layers.update(|l| l.power = on); } /> {tr("Circuits d\u{2019}alimentation")}</label>
+                                <button type="button" class="btn" data-testid="led-3d-reset" on:click=move |_| cam.set(view3d::Camera::default())>{tr("R\u{e9}initialiser la vue")}</button>
+                            </div>
+                            <p class="muted small">{tr("Glisser dans la vue pour orbiter. Vue de planification : les longueurs de c\u{e2}ble viennent de l\u{2019}onglet C\u{e2}bles.")}</p>
+                        </div>
+                    </div>
+                }.into_any()
+            }
             Tab::Labels => {
                 let f = labels::Filter::default();
                 let recs = labels::records(&p, &rep, &f, lang);
@@ -860,6 +900,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         (Tab::Cables, tr("C\u{e2}bles")),
         (Tab::Labels, tr("\u{c9}tiquettes")),
         (Tab::Comp, tr("Composition")),
+        (Tab::View3d, tr("Vue 3D")),
         (Tab::Parts, tr("Nomenclature")),
     ]
     .into_iter()
