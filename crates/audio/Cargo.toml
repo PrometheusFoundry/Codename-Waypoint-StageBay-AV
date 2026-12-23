@@ -5,4 +5,10 @@ edition = "2024"
 description = "Pure, offline console control model: X32/M32 family OSC codec, fader law, channel strips. No sockets here."
 publish = false
 
+[features]
+# `Scene`: the strips as a JSON document (saved with the project).
+serde = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
+serde = { version = "1.0.229", features = ["derive"], optional = true }
+serde_json = { version = "1.0.154", optional = true }

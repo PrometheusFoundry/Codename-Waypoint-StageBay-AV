@@ -9,6 +9,8 @@
 pub mod fader;
 pub mod osc;
 pub mod proc;
+#[cfg(feature = "serde")]
+pub mod scene;
 pub mod strip;
 
 pub use fader::{db_to_level, level_to_db};

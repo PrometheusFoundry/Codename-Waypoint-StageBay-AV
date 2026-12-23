@@ -985,6 +985,14 @@ fn ws_stock_discard(batch: String, ws: State<'_, Workspace>) -> Result<(), AppEr
 }
 
 #[tauri::command]
+fn ws_set_audio_strips(
+    strips: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_audio_strips(strips.as_deref()))
+}
+
+#[tauri::command]
 fn ws_set_rigging(
     rigging: Option<String>,
     ws: State<'_, Workspace>,
@@ -1856,6 +1864,7 @@ pub fn run() {
             ws_set_led_project,
             ws_set_gear,
             ws_set_rigging,
+            ws_set_audio_strips,
             ws_rigging_report,
             ws_avoffice_preview,
             ws_avoffice_apply,
