@@ -62,6 +62,9 @@ pub fn to_dto(r: &CueListRecord) -> CueListDto {
                 host: f.host.clone(),
                 address: f.address,
                 attrs: f.attrs.clone(),
+                group: f.group.clone(),
+                plot_x_mm: f.plot_x_mm,
+                plot_y_mm: f.plot_y_mm,
             })
             .collect(),
         servers: r
@@ -128,6 +131,9 @@ pub fn to_record(l: &CueListDto) -> Result<CueListRecord, AppError> {
                 host: f.host.clone(),
                 address: f.address,
                 attrs: f.attrs.clone(),
+                group: f.group.clone(),
+                plot_x_mm: f.plot_x_mm,
+                plot_y_mm: f.plot_y_mm,
             })
             .collect(),
         servers: l

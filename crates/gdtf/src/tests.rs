@@ -198,3 +198,13 @@ fn slot_names_are_patch_safe_unique_and_fill_gaps_with_ch() {
         ["Color-Add-R", "Color-Add-R2", "Ch3", "Dimmer"]
     );
 }
+
+#[test]
+fn a_binary_entry_keeps_its_trailing_zero_bytes_only_when_read_raw() {
+    let z = zip_of(&[("inner.gdtf", &[1, 2, 0, 0])]);
+    assert_eq!(
+        read_zip_entry_raw(&z, "inner.gdtf", 100).unwrap().data,
+        [1, 2, 0, 0]
+    );
+    assert_eq!(read_zip_entry(&z, "inner.gdtf", 100).unwrap().data, [1, 2]);
+}

@@ -453,7 +453,7 @@ pub fn parse_description(xml: &[u8], source_sha256: String) -> Result<FixtureTyp
 /// One entry read out of a ZIP held in memory (shared with the MVR reader).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZipEntry {
-    /// Entry bytes with trailing NUL bytes removed (some writers add one).
+    /// Entry bytes; `read_zip_entry` removes trailing NUL bytes (some writers add one).
     pub data: Vec<u8>,
     /// SHA-256 of the whole archive, lowercase hex.
     pub archive_sha256: String,
@@ -466,6 +466,20 @@ pub struct ZipEntry {
 /// Read one named entry from a ZIP with the archive limits. Nothing is extracted to disk.
 /// `Err(MissingEntry)` when the entry is absent; `Err(EntryTooLarge)` past `max_bytes`.
 pub fn read_zip_entry(bytes: &[u8], entry: &str, max_bytes: u64) -> Result<ZipEntry, GdtfError> {
+    let mut e = read_zip_entry_raw(bytes, entry, max_bytes)?;
+    while e.data.last() == Some(&0) {
+        e.data.pop();
+    }
+    Ok(e)
+}
+
+/// Like [`read_zip_entry`] but the bytes are returned exactly as stored. Use it for an entry
+/// that is itself binary (a `.gdtf` inside an `.mvr`), where a trailing zero byte is data.
+pub fn read_zip_entry_raw(
+    bytes: &[u8],
+    entry: &str,
+    max_bytes: u64,
+) -> Result<ZipEntry, GdtfError> {
     if bytes.len() > MAX_ARCHIVE_BYTES {
         return Err(GdtfError::TooLarge { bytes: bytes.len() });
     }
@@ -501,9 +515,6 @@ pub fn read_zip_entry(bytes: &[u8], entry: &str, max_bytes: u64) -> Result<ZipEn
     }
     if data.len() as u64 > max_bytes {
         return Err(GdtfError::EntryTooLarge { limit: max_bytes });
-    }
-    while data.last() == Some(&0) {
-        data.pop();
     }
     Ok(ZipEntry {
         data,

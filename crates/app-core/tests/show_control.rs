@@ -54,6 +54,10 @@ fn fx() -> FixtureDto {
         universe: 1,
         address: 1,
         attrs: vec!["Red".into(), "Green".into(), "Blue".into()],
+        // Group and plot position travel with the patch through save and reopen.
+        group: "Front".into(),
+        plot_x_mm: Some(-1500),
+        plot_y_mm: Some(2500),
         ..FixtureDto::default()
     }
 }

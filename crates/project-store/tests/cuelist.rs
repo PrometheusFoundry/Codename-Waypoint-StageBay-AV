@@ -247,7 +247,7 @@ fn a_project_saved_before_the_new_kinds_keeps_its_cues_on_upgrade() {
     let db = dir.join("data").join("project.sqlite");
     let conn = Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE gear_list_project; DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DROP TABLE IF EXISTS rigging_project; DELETE FROM schema_migrations WHERE version > 28;",
+        "ALTER TABLE light_fixtures DROP COLUMN grp; ALTER TABLE light_fixtures DROP COLUMN plot_x_mm; ALTER TABLE light_fixtures DROP COLUMN plot_y_mm; DROP TABLE gear_list_project; DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DROP TABLE IF EXISTS rigging_project; DELETE FROM schema_migrations WHERE version > 28;",
     )
     .unwrap();
     conn.execute_batch(
@@ -270,5 +270,32 @@ fn a_project_saved_before_the_new_kinds_keeps_its_cues_on_upgrade() {
         (5, "Doors", 1500, "")
     );
     assert!(l.servers.is_empty());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn fixture_group_and_plot_position_round_trip_and_default_to_none() {
+    let root = tmp();
+    let dir = root.join("p");
+    let mut store = ProjectStore::create(&dir).unwrap();
+    let placed = FixtureRecord {
+        id: "fx2".into(),
+        name: "Spot".into(),
+        address: 10,
+        group: "Front".into(),
+        plot_x_mm: Some(-2500),
+        plot_y_mm: Some(4000),
+        ..fixture()
+    };
+    let r = CueListRecord {
+        fixtures: vec![fixture(), placed],
+        ..CueListRecord::default()
+    };
+    store.save_cue_list(&r).unwrap();
+    drop(store);
+    let back = ProjectStore::open(&dir).unwrap().load_cue_list().unwrap();
+    assert_eq!(back, r);
+    assert_eq!(back.fixtures[0].group, "");
+    assert_eq!(back.fixtures[0].plot_x_mm, None);
     let _ = std::fs::remove_dir_all(root);
 }

@@ -349,6 +349,7 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             host: String::new(),
             address: a,
             attrs: parse_attrs(&fx_attrs.get_untracked()),
+            ..FixtureDto::default()
         });
         fx_name.set(String::new());
         save(l);

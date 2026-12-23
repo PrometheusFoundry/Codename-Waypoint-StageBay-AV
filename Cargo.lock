@@ -501,6 +501,7 @@ dependencies = [
  "cablepath-labels",
  "cablepath-ledwall",
  "cablepath-library",
+ "cablepath-mvr",
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-rack",
@@ -511,6 +512,7 @@ dependencies = [
  "cablepath-view",
  "serde",
  "serde_json",
+ "zip 9.10.0",
 ]
 
 [[package]]

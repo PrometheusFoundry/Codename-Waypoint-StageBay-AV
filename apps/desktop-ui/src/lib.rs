@@ -2,6 +2,9 @@
 #![recursion_limit = "512"]
 pub mod api;
 pub mod app;
+pub mod audio_curves;
+pub mod audio_fader;
+pub mod audio_proc_ui;
 pub mod audio_ui;
 pub mod avoffice_ui;
 pub mod backups_ui;
@@ -36,6 +39,8 @@ pub mod layout_prefs;
 pub mod ledwall_label_editor;
 pub mod ledwall_ui;
 pub mod library_ui;
+pub mod lighting_mvr;
+pub mod lighting_plot;
 pub mod lighting_ui;
 pub mod live_ui;
 pub mod menu_nav;
