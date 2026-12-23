@@ -3,6 +3,18 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    (
+        " r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier",
+        " network(s): range read as /24 from the prefix, please check",
+    ),
+    (
+        " emplacement(s) de baie non plac\u{e9}(s) : not\u{e9}s dans la baie, \u{e0} placer \u{e0} la main",
+        " rack slot(s) not placed: noted in the rack, place them by hand",
+    ),
+    (
+        "\u{c9}crans LED trouv\u{e9}s, non import\u{e9}s : les tuiles (pixels, poids, puissance) ne sont pas dans le fichier.",
+        "LED screens found, not imported: the tiles (pixels, weight, power) are not in the file.",
+    ),
     ("manquant", "missing"),
     ("invalide", "invalid"),
     ("ing\u{e9}nieur requis", "engineer required"),

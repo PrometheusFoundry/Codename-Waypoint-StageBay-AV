@@ -1150,6 +1150,22 @@ impl ProjectWorkspace {
         }
     }
 
+    fn stored_racks(&self) -> Result<cablepath_rack::Racks, AppError> {
+        match self.store.load_racks().map_err(store_err)? {
+            None => Ok(cablepath_rack::Racks::default()),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("baies illisibles : {e}"))),
+        }
+    }
+
+    fn stored_ip_plan(&self) -> Result<cablepath_ipplan::IpPlan, AppError> {
+        match self.store.load_ip_plan().map_err(store_err)? {
+            None => Ok(cablepath_ipplan::IpPlan::default()),
+            Some(j) => serde_json::from_str(&j)
+                .map_err(|e| AppError::Rules(format!("plan IP illisible : {e}"))),
+        }
+    }
+
     /// Stage an `.avoffice` file against the stored Gear. Reads the file, writes nothing.
     pub fn avoffice_preview(
         &self,
@@ -1159,6 +1175,11 @@ impl ProjectWorkspace {
         let project = Self::read_avoffice(path)?;
         let gear = self.stored_gear()?;
         let pv = crate::avoffice_import::preview(&project, &gear);
+        let ex = crate::avoffice_import::preview_extra(
+            &project,
+            &self.stored_racks()?,
+            &self.stored_ip_plan()?,
+        );
         Ok(AvofficePreviewDto {
             project_name: project.info.name.clone(),
             new_items: pv
@@ -1186,6 +1207,48 @@ impl ProjectWorkspace {
                 .iter()
                 .map(|w| format!("{w:?}"))
                 .collect(),
+            racks: ex
+                .new_racks
+                .iter()
+                .map(|r| AvofficeItemDto {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                    ports: usize::from(r.units),
+                })
+                .collect(),
+            networks: ex
+                .new_networks
+                .iter()
+                .map(|n| AvofficeItemDto {
+                    id: n.id.clone(),
+                    name: format!("{} \u{b7} {}", n.name, n.cidr),
+                    ports: 0,
+                })
+                .collect(),
+            networks_assumed_24: ex.networks_assumed_24.clone(),
+            extra_present: ex
+                .racks_present
+                .iter()
+                .chain(ex.networks_present.iter())
+                .cloned()
+                .collect(),
+            extra_rejected: ex
+                .racks_rejected
+                .iter()
+                .chain(ex.networks_rejected.iter())
+                .cloned()
+                .collect(),
+            slots_not_placed: ex.slots_not_placed,
+            screens: ex
+                .screens
+                .iter()
+                .map(|s| {
+                    format!(
+                        "{} \u{b7} {}\u{d7}{} \u{b7} tuile {} \u{b7} {} retir\u{e9}e(s)",
+                        s.name, s.cols, s.rows, s.tile_id, s.removed_tiles
+                    )
+                })
+                .collect(),
         })
     }
 
@@ -1203,9 +1266,24 @@ impl ProjectWorkspace {
         pv.patches
             .retain(|p| !skip.contains(&p.from.item) && !skip.contains(&p.to.item));
         crate::avoffice_import::apply(&pv, &mut gear);
+        let mut racks = self.stored_racks()?;
+        let mut plan = self.stored_ip_plan()?;
+        let ex = crate::avoffice_import::preview_extra(&project, &racks, &plan);
+        crate::avoffice_import::apply_extra(&ex, skip, &mut racks, &mut plan);
         let json = serde_json::to_string(&gear)
             .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?;
-        self.set_gear(Some(&json))
+        self.set_gear(Some(&json))?;
+        if !ex.new_racks.is_empty() {
+            let j = serde_json::to_string(&racks)
+                .map_err(|e| AppError::Rules(format!("baies : {e}")))?;
+            self.set_racks(Some(&j))?;
+        }
+        if !ex.new_networks.is_empty() {
+            let j = serde_json::to_string(&plan)
+                .map_err(|e| AppError::Rules(format!("plan IP : {e}")))?;
+            self.set_ip_plan(Some(&j))?;
+        }
+        self.state()
     }
 
     /// Replace the rack document. The text must parse as `cablepath_rack::Racks`; the stored
