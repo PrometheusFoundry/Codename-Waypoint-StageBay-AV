@@ -45,3 +45,27 @@ fn it_shows_cases_the_merged_list_spares_and_findings() {
     assert!(html.contains("aucune caisse"), "{html}");
     assert!(html.contains("sans poids"), "{html}");
 }
+
+#[test]
+fn it_offers_case_ranges_rack_cases_and_led_cases() {
+    let mut g = Gear::default();
+    g.add_item("SW", "Switch").unwrap();
+    let mut racks = cablepath_rack::Racks::default();
+    racks.add_rack("r1", "Baie régie", 12).unwrap();
+    let ctl = ProjectCtl::inert(true, true);
+    ctl.gear.set(Some(serde_json::to_string(&g).unwrap()));
+    ctl.racks.set(Some(serde_json::to_string(&racks).unwrap()));
+    let html = view! { <GearListSection ctl=Some(ctl) /> }.to_html();
+    for id in [
+        "case-range",
+        "case-rack-add",
+        "case-led-add",
+        "case-led-wall",
+    ] {
+        assert!(
+            html.contains(&format!("data-testid=\"{id}\"")),
+            "{id}: {html}"
+        );
+    }
+    assert!(html.contains("Baie régie"), "{html}");
+}

@@ -7,6 +7,7 @@ use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_gear::Gear;
 use cablepath_gearlist::{Content, GearList, Severity, gear_list_csv, part_label};
+use cablepath_ledwall::LedProject;
 use leptos::prelude::*;
 
 thread_local! {
@@ -91,6 +92,12 @@ pub fn GearListSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let nb_len = RwSignal::new(String::new());
     let nb_count = RwSignal::new("1".to_string());
     let spare = RwSignal::new(String::new());
+    let nr_prefix = RwSignal::new(String::new());
+    let nr_range = RwSignal::new(String::new());
+    let rk_pick = RwSignal::new(String::new());
+    let led_wall = RwSignal::new(String::new());
+    let led_per = RwSignal::new(String::new());
+    let led_prefix = RwSignal::new("LED".to_string());
     let nl_device = RwSignal::new(String::new());
     let nl_text = RwSignal::new(String::new());
     let nl_qty = RwSignal::new("1".to_string());
@@ -107,6 +114,46 @@ pub fn GearListSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 s.set(String::new());
             }
         }
+    };
+    let add_range = move |_| {
+        let (prefix, range) = (nr_prefix.get_untracked(), nr_range.get_untracked());
+        if apply(&|l, _| l.add_numbered_cases(&prefix, &range, "").map(|_| ())) {
+            nr_range.set(String::new());
+        }
+    };
+    let add_rack_case = move |_| {
+        let id = rk_pick.get_untracked();
+        let racks: cablepath_rack::Racks = parse(ctl.racks.get_untracked());
+        apply(&|l, g| l.add_rack_case(&racks, &id, g));
+    };
+    let add_led_cases = move |_| {
+        let led: Option<LedProject> = ctl
+            .led_project
+            .get_untracked()
+            .and_then(|j| serde_json::from_str(&j).ok());
+        let Some(led) = led else {
+            err.set(Some(tr("Aucun mur LED dans le projet.").into()));
+            return;
+        };
+        let Ok(idx) = led_wall.get_untracked().parse::<usize>() else {
+            err.set(Some(tr("Choisissez un mur LED.").into()));
+            return;
+        };
+        let Some(wall) = led.walls.get(idx) else {
+            err.set(Some(tr("Choisissez un mur LED.").into()));
+            return;
+        };
+        let Some(per) = num::<u32>(&led_per.get_untracked()) else {
+            err.set(Some(tr("Entrez le nombre de dalles par caisse.").into()));
+            return;
+        };
+        let label = led
+            .panel_types
+            .get(wall.panel_type)
+            .map(|p| format!("{} {}", p.mfr, p.name).trim().to_string())
+            .unwrap_or_else(|| tr("Dalle LED").to_string());
+        let (tiles, prefix) = (wall.panel_count(), led_prefix.get_untracked());
+        apply(&|l, _| l.add_led_cases(&label, tiles, per, &prefix).map(|_| ()));
     };
     let set_weight = move |_| {
         let id = current();
@@ -192,6 +239,21 @@ pub fn GearListSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }
             })
             .collect_view();
+        let racks: cablepath_rack::Racks = parse(ctl.racks.get());
+        let rack_opts = racks
+            .racks
+            .iter()
+            .map(|r| view! { <option value=r.id.clone()>{r.name.clone()}</option> })
+            .collect_view();
+        let led: Option<LedProject> = ctl
+            .led_project
+            .get()
+            .and_then(|j| serde_json::from_str(&j).ok());
+        let wall_opts = led
+            .iter()
+            .flat_map(|p| p.walls.iter().enumerate())
+            .map(|(i, w)| view! { <option value=i.to_string()>{format!("{} \u{b7} {}", w.name, w.panel_count())}</option> })
+            .collect_view();
         let bundles = l
             .bundles
             .iter()
@@ -220,6 +282,27 @@ pub fn GearListSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <button type="button" class="btn" data-testid="case-del"
                         on:click=move |_| { let id = current(); apply(&|l, _| { l.remove_case(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer")}</button>
                 </div>
+            </div>
+            <div class="concept-rows" data-testid="case-range-form">
+                <div class="concept-row">
+                    <input class="field" placeholder=tr("Pr\u{e9}fixe") aria-label=tr("Pr\u{e9}fixe") data-testid="case-range-prefix"
+                        prop:value=move || nr_prefix.get() on:input=move |e| nr_prefix.set(event_target_value(&e)) />
+                    <input class="field" placeholder="1-20" aria-label=tr("Plage") data-testid="case-range"
+                        prop:value=move || nr_range.get() on:input=move |e| nr_range.set(event_target_value(&e)) />
+                </div>
+                <button type="button" class="btn" data-testid="case-range-add" on:click=add_range>{tr("Ajouter la plage de caisses")}</button>
+                <select class="field" aria-label=tr("Baie") data-testid="case-rack-pick" on:change=move |e| rk_pick.set(event_target_value(&e))>
+                    <option value="">{tr("Baie en caisse\u{2026}")}</option>{rack_opts}</select>
+                <button type="button" class="btn" data-testid="case-rack-add" on:click=add_rack_case>{tr("Faire une caisse de la baie")}</button>
+                <select class="field" aria-label=tr("Mur LED") data-testid="case-led-wall" on:change=move |e| led_wall.set(event_target_value(&e))>
+                    <option value="">{tr("Mur LED\u{2026}")}</option>{wall_opts}</select>
+                <div class="concept-row">
+                    <input class="field" inputmode="numeric" placeholder=tr("Dalles par caisse") aria-label=tr("Dalles par caisse") data-testid="case-led-per"
+                        prop:value=move || led_per.get() on:input=move |e| led_per.set(event_target_value(&e)) />
+                    <input class="field" aria-label=tr("Pr\u{e9}fixe") data-testid="case-led-prefix"
+                        prop:value=move || led_prefix.get() on:input=move |e| led_prefix.set(event_target_value(&e)) />
+                </div>
+                <button type="button" class="btn" data-testid="case-led-add" on:click=add_led_cases>{tr("Ajouter les caisses de dalles")}</button>
             </div>
             <div class="pane-head"><h2>{tr("Paquets de c\u{e2}bles")}</h2></div>
             <ul class="cw-list" data-testid="bundle-list">{bundles}</ul>

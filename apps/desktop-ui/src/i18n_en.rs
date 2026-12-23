@@ -2623,4 +2623,23 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Liste fusionnée", "Merged list"),
     ("Poids indiqué :", "Stated weight:"),
     ("caisse(s) sans poids", "case(s) without weight"),
+    (
+        "Aucun mur LED dans le projet.",
+        "No LED wall in the project.",
+    ),
+    ("Choisissez un mur LED.", "Choose an LED wall."),
+    (
+        "Entrez le nombre de dalles par caisse.",
+        "Enter the number of tiles per case.",
+    ),
+    ("Dalle LED", "LED tile"),
+    ("Plage", "Range"),
+    ("Ajouter la plage de caisses", "Add the case range"),
+    ("Baie", "Rack"),
+    ("Baie en caisse…", "Rack as a case…"),
+    ("Faire une caisse de la baie", "Make a case from the rack"),
+    ("Mur LED", "LED wall"),
+    ("Mur LED…", "LED wall…"),
+    ("Dalles par caisse", "Tiles per case"),
+    ("Ajouter les caisses de dalles", "Add the tile cases"),
 ];
