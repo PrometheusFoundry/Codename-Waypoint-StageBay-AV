@@ -11,6 +11,7 @@ use leptos::prelude::*;
 /// The settings a field can change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
+    File,
     Volume,
     Start,
     End,
@@ -32,6 +33,7 @@ pub fn apply(c: &mut CueDto, field: Field, text: &str) -> Result<(), String> {
             .ok_or_else(|| "dur\u{e9}e illisible (30, 12:30 ou 1:02:03)".to_string())
     };
     match field {
+        Field::File => m.file = t.into(),
         Field::Volume => {
             m.volume_db = t
                 .replace(',', ".")
@@ -82,6 +84,7 @@ pub fn show(m: &MediaCue, field: Field) -> String {
         }
     };
     match field {
+        Field::File => m.file.clone(),
         Field::Volume => format!("{}", m.volume_db),
         Field::Start => t(m.start_ms),
         Field::End => t(m.end_ms),

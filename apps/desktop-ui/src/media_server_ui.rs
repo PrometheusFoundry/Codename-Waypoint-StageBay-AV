@@ -1,20 +1,607 @@
-//! Media Server page: StageBay Media Server itself, hosted by `StageBay media engine`
-//! (ADR-0012). The page only marks the place; `stagebay-media-slot.js` lays the one
-//! long-lived player frame over it, so a running show survives page changes.
+//! Media Server page: one QLab-style cue workspace.
+//!
+//! Top to bottom: the desk (GO, pause, time, next cue), the cue list with its
+//! add/delete/move bar, and the inspector of the selected cue (Basics, Media,
+//! Levels, Display). The list is the project's own cue list, run by the same
+//! `ShowRunner` as the Cues page; media cues play through the player engine.
+//! The second pane, "Player", is the full player (ADR-0012): outputs, carts,
+//! effects and tools, until each of them has its own panel here.
+//! `media-server-slot.js` lays the one long-lived player frame over the slot,
+//! so a running show survives page changes.
 
+use crate::cue_ui::{add_to, is_section, kind_label, length, move_cue, state_label, target_text};
 use crate::i18n::tr;
+use crate::icons;
+use crate::media_cue_ui::{Field, apply, show};
+use crate::project_ui::ProjectCtl;
+use cablepath_app_dto::{CueDto, CueListDto, showcontrol};
+use cablepath_showctl::media::{MediaCue, MediaKind};
 use leptos::prelude::*;
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pane {
+    Cues,
+    Player,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tab {
+    Basics,
+    Media,
+    Levels,
+    Display,
+    Details,
+}
+
+thread_local! {
+    /// The chosen pane, cue and tab survive the page being rebuilt (a project
+    /// save or a language change rebuilds every page).
+    static STATE: std::cell::Cell<(Option<Pane>, Option<i64>, Tab)> =
+        const { std::cell::Cell::new((None, None, Tab::Basics)) };
+}
+
+fn remembered() -> (Option<Pane>, Option<i64>, Tab) {
+    STATE.with(std::cell::Cell::get)
+}
+
+fn remember(f: impl FnOnce(&mut (Option<Pane>, Option<i64>, Tab))) {
+    STATE.with(|s| {
+        let mut v = s.get();
+        f(&mut v);
+        s.set(v);
+    });
+}
+
+/// The tabs the inspector offers for a cue of this kind, in order.
+pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
+    let mut t = vec![Tab::Basics];
+    match c.kind.as_str() {
+        "media" => {
+            let audio =
+                showcontrol::media_cue(&c.payload).is_ok_and(|m| m.kind == MediaKind::Audio);
+            t.push(Tab::Media);
+            t.push(Tab::Levels);
+            if !audio {
+                t.push(Tab::Display);
+            }
+        }
+        "light" | "osc" | "goto" | "countdown" => t.push(Tab::Details),
+        _ => {}
+    }
+    t
+}
+
+/// Insert a new cue of `kind` (`audio`, `video`, `image` or a plain kind) under
+/// cue `after` (at the end when `None`), like QLab does. Returns its id.
+pub fn insert_cue(l: &mut CueListDto, kind: &str, after: Option<i64>) -> i64 {
+    let media = MediaKind::parse(kind);
+    let id = {
+        let c = add_to(l, if media.is_some() { "media" } else { kind });
+        if let Some(mk) = media {
+            c.payload = showcontrol::media_payload(&MediaCue::new(mk, ""));
+            c.name = media_label(mk).to_string();
+        } else if kind == "goto" {
+            c.name = tr("Aller \u{e0}").to_string();
+            c.payload = showcontrol::goto_payload("");
+        } else if kind == "wait" {
+            c.name = tr("Attente").to_string();
+        } else if kind == "memo" {
+            c.name = tr("Note").to_string();
+        }
+        c.id
+    };
+    if let Some(pos) = after.and_then(|a| l.cues.iter().position(|c| c.id == a)) {
+        let last = l.cues.len() - 1;
+        let cue = l.cues.remove(last);
+        l.cues.insert(pos + 1, cue);
+    }
+    id
+}
+
+/// Which cue the arrow keys reach from `sel` (the first one when nothing is selected).
+pub fn step_selection(l: &CueListDto, sel: Option<i64>, delta: isize) -> Option<i64> {
+    if l.cues.is_empty() {
+        return None;
+    }
+    let at = sel.and_then(|s| l.cues.iter().position(|c| c.id == s));
+    let to = match at {
+        Some(i) => (i as isize + delta).clamp(0, l.cues.len() as isize - 1) as usize,
+        None => 0,
+    };
+    Some(l.cues[to].id)
+}
+
+/// A time typed in a wait field: empty is none, otherwise 30, 12:30 or 1:02:03.
+pub fn parse_wait(text: &str) -> Result<i64, String> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Ok(0);
+    }
+    cablepath_timing::parse_duration(t)
+        .ok_or_else(|| "dur\u{e9}e illisible (30, 12:30 ou 1:02:03)".to_string())
+}
+
+fn wait_text(ms: i64) -> String {
+    if ms == 0 {
+        String::new()
+    } else {
+        cablepath_timing::format_length(ms)
+    }
+}
+
+fn tab_label(t: Tab) -> &'static str {
+    match t {
+        Tab::Basics => tr("Base"),
+        Tab::Media => tr("M\u{e9}dia"),
+        Tab::Levels => tr("Niveaux et fondus"),
+        Tab::Display => tr("Sortie"),
+        Tab::Details => tr("R\u{e9}glages"),
+    }
+}
+
+fn tab_key(t: Tab) -> &'static str {
+    match t {
+        Tab::Basics => "basics",
+        Tab::Media => "media",
+        Tab::Levels => "levels",
+        Tab::Display => "display",
+        Tab::Details => "details",
+    }
+}
+
+/// What the Target column shows: a media cue's file name without its folder.
+fn target_name(c: &CueDto) -> String {
+    match (c.kind.as_str(), showcontrol::media_cue(&c.payload)) {
+        ("media", Ok(m)) => m.file.rsplit(['/', '\\']).next().unwrap_or("").to_string(),
+        _ => target_text(c),
+    }
+}
+
+fn media_label(k: MediaKind) -> &'static str {
+    match k {
+        MediaKind::Audio => tr("Audio"),
+        MediaKind::Video => tr("Vid\u{e9}o"),
+        MediaKind::Image => tr("Image"),
+    }
+}
+
+fn type_label(c: &CueDto) -> &'static str {
+    if is_section(c) {
+        return tr("Section");
+    }
+    if c.kind == "media" {
+        return showcontrol::media_cue(&c.payload)
+            .map_or(tr("M\u{e9}dia"), |m| media_label(m.kind));
+    }
+    kind_label(&c.kind)
+}
+
 #[component]
-pub fn MediaServerWorkspace() -> impl IntoView {
+pub fn MediaServerWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
+    let open = move || ctl.is_some_and(|c| c.open.get());
+    let pane =
+        RwSignal::new(
+            remembered()
+                .0
+                .unwrap_or(if open() { Pane::Cues } else { Pane::Player }),
+        );
+    #[cfg(target_arch = "wasm32")]
+    Effect::new(move |_| remember(|s| s.0 = Some(pane.get())));
+    let pick = move |p: Pane, label: &'static str, testid: &'static str| {
+        view! {
+            <button type="button" role="tab" data-testid=testid aria-selected=move || (pane.get() == p).to_string()
+                on:click=move |_| pane.set(p)>{label}</button>
+        }
+    };
+    view! {
+        <div class="page flush qw" data-testid="section-mediaserver">
+            <div class="tabs qw-panes" role="tablist" aria-label=tr("Serveur m\u{e9}dia")>
+                {pick(Pane::Cues, tr("Cues"), "ms-pane-cues")}
+                {pick(Pane::Player, tr("Lecteur"), "ms-pane-player")}
+            </div>
+            {move || match (pane.get(), ctl) {
+                (Pane::Cues, Some(c)) if open() => view! { <CueWorkspace ctl=c /> }.into_any(),
+                (Pane::Cues, _) => view! {
+                    <crate::components::NeedProject text=tr("Ouvrez un projet pour g\u{e9}rer ses cues.") testid="ms-no-project" />
+                }.into_any(),
+                (Pane::Player, _) => player_slot().into_any(),
+            }}
+        </div>
+    }
+}
+
+fn player_slot() -> impl IntoView {
     if cfg!(feature = "tauri") {
-        view! { <stagebay-media-slot data-testid="section-mediaserver" data-loading=tr("Chargement du serveur m\u{e9}dia...")></stagebay-media-slot> }.into_any()
+        view! { <stagebay-media-slot data-testid="media-player-slot" data-loading=tr("Chargement du serveur m\u{e9}dia...")></stagebay-media-slot> }.into_any()
     } else {
         view! {
-            <section class="cw-pane cw-centre" data-testid="section-mediaserver" aria-label=tr("Serveur m\u{e9}dia")>
+            <section class="cw-pane cw-centre" data-testid="media-player-slot" aria-label=tr("Serveur m\u{e9}dia")>
                 <div class="cw-canvas"><p class="muted">{tr("Le serveur m\u{e9}dia fonctionne dans l'application StageBay, pas dans la d\u{e9}mo du navigateur.")}</p></div>
             </section>
         }
         .into_any()
+    }
+}
+
+/// Save a change to cue `id`; a refusal is shown and nothing is saved.
+fn commit(
+    ctl: ProjectCtl,
+    id: i64,
+    error: RwSignal<Option<String>>,
+    change: impl FnOnce(&mut CueDto) -> Result<(), String>,
+) {
+    let mut l = ctl.cue_list.get_untracked();
+    let Some(c) = l.cues.iter_mut().find(|c| c.id == id) else {
+        return;
+    };
+    match change(c) {
+        Ok(()) => {
+            error.set(None);
+            ctl.on_set_cue_list.run(l);
+        }
+        Err(e) => error.set(Some(e)),
+    }
+}
+
+#[component]
+fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
+    #[cfg(target_arch = "wasm32")]
+    crate::live_ui::space_is_go(ctl);
+    let list = ctl.cue_list;
+    let run = ctl.runner;
+    let selected: RwSignal<Option<i64>> = RwSignal::new(remembered().1);
+    let tab = RwSignal::new(remembered().2);
+    #[cfg(target_arch = "wasm32")]
+    Effect::new(move |_| {
+        let (s, t) = (selected.get(), tab.get());
+        remember(|v| {
+            v.1 = s;
+            v.2 = t;
+        });
+    });
+    let error: RwSignal<Option<String>> = RwSignal::new(None);
+    let current = Memo::new(move |_| {
+        let s = selected.get()?;
+        list.with(|l| l.cues.iter().find(|c| c.id == s).cloned())
+    });
+    let add = move |kind: &'static str| {
+        let mut l = list.get_untracked();
+        let id = insert_cue(&mut l, kind, selected.get_untracked());
+        selected.set(Some(id));
+        tab.set(Tab::Basics);
+        ctl.on_set_cue_list.run(l);
+    };
+    let add_button = move |kind: &'static str, label: &'static str| {
+        view! {
+            <button type="button" class="btn" data-testid=format!("ms-add-{kind}") disabled=move || ctl.busy.get()
+                on:click=move |_| add(kind)>{icons::plus()}{label}</button>
+        }
+    };
+    let remove = move |_| {
+        let Some(id) = selected.get_untracked() else {
+            return;
+        };
+        let mut l = list.get_untracked();
+        let Some(i) = l.cues.iter().position(|c| c.id == id) else {
+            return;
+        };
+        l.cues.remove(i);
+        selected.set(
+            l.cues
+                .get(i.min(l.cues.len().saturating_sub(1)))
+                .map(|c| c.id),
+        );
+        ctl.on_set_cue_list.run(l);
+    };
+    let shift = move |delta: isize| {
+        let Some(id) = selected.get_untracked() else {
+            return;
+        };
+        let mut l = list.get_untracked();
+        let Some(i) = l.cues.iter().position(|c| c.id == id) else {
+            return;
+        };
+        if move_cue(&mut l, i, delta) {
+            ctl.on_set_cue_list.run(l);
+        }
+    };
+    let keys = move |ev: leptos::ev::KeyboardEvent| match ev.key().as_str() {
+        "ArrowDown" | "ArrowUp" => {
+            ev.prevent_default();
+            let d = if ev.key() == "ArrowDown" { 1 } else { -1 };
+            let to = list.with_untracked(|l| step_selection(l, selected.get_untracked(), d));
+            selected.set(to);
+        }
+        "Enter" => {
+            if let Some(id) = selected.get_untracked() {
+                run.stand_by(id);
+            }
+        }
+        _ => {}
+    };
+    let rows = move || {
+        let l = list.get();
+        let problems = ctl.cue_problems.get();
+        l.cues
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let id = c.id;
+                let section = is_section(c);
+                let row = Memo::new(move |_| run.live.with(|v| v.rows.get(i).copied().unwrap_or_default()));
+                let probs: Vec<String> = problems.iter().filter(|p| p.cue_id == Some(id)).map(|p| p.text.clone()).collect();
+                let long = length(c);
+                let cont = match c.cont.as_str() {
+                    "continue" => "\u{2193}",
+                    "follow" => "\u{21b3}",
+                    "link" => "\u{21e3}",
+                    _ => "",
+                };
+                view! {
+                    <tr class="ro-row qw-row" class:ro-title=section data-testid="ms-cue-row" data-state=move || crate::live_ui::state_key(row.get().state)
+                        aria-selected=move || (selected.get() == Some(id)).to_string()
+                        style:--p=move || format!("{}%", f64::from(row.get().permille) / 10.0)
+                        on:click=move |_| selected.set(Some(id))>
+                        <td class="num mono qw-q">{(!section).then(|| c.number.clone())}</td>
+                        <td>{c.name.clone()}
+                            {(!probs.is_empty()).then(|| view! { <div class="bad-text small" data-testid="ms-cue-problem">{probs.join(" \u{b7} ")}</div> })}</td>
+                        <td>{type_label(c)}</td>
+                        <td class="mono" title=target_text(c)>{target_name(c)}</td>
+                        <td class="mono num">{wait_text(c.pre_wait_ms)}</td>
+                        <td class="mono num">{(long > 0).then(|| cablepath_timing::format_length(long))}</td>
+                        <td class="mono num">{wait_text(c.post_wait_ms)}</td>
+                        <td class="qw-cont" title=tr("Suite")>{cont}{(!c.armed && !section).then(|| view! { <span class="muted small">{format!(" {}", tr("d\u{e9}sarm\u{e9}e"))}</span> })}</td>
+                        <td class="ro-state">{move || state_label(row.get().state)}</td>
+                    </tr>
+                }
+            })
+            .collect_view()
+    };
+    view! {
+        <crate::live_ui::Desk ctl=ctl />
+        <div class="qw-bar" role="toolbar" aria-label=tr("Ajouter une cue")>
+            {add_button("audio", tr("Audio"))}
+            {add_button("video", tr("Vid\u{e9}o"))}
+            {add_button("image", tr("Image"))}
+            {add_button("memo", tr("Note"))}
+            {add_button("wait", tr("Attente"))}
+            {add_button("goto", tr("Aller \u{e0}"))}
+            {add_button(crate::cue_ui::SECTION, tr("Section"))}
+            <span class="qw-gap"></span>
+            <button type="button" class="btn" data-testid="ms-up" aria-label=tr("Monter") disabled=move || current.with(Option::is_none) on:click=move |_| shift(-1)>{icons::chevron_up()}</button>
+            <button type="button" class="btn" data-testid="ms-down" aria-label=tr("Descendre") disabled=move || current.with(Option::is_none) on:click=move |_| shift(1)>{icons::chevron_down()}</button>
+            <button type="button" class="btn" data-testid="ms-delete" aria-label=tr("Supprimer") disabled=move || current.with(Option::is_none) on:click=remove>{icons::close()}</button>
+        </div>
+        <div class="qw-list" tabindex="0" data-testid="ms-cue-list" aria-label=tr("Cues") on:keydown=keys>
+            <table class="table cue-table qw-table">
+                <thead><tr>
+                    <th class="num">{tr("Q")}</th><th>{tr("Nom")}</th><th>{tr("Type")}</th><th>{tr("Cible")}</th>
+                    <th class="num">{tr("Pr\u{e9}-attente")}</th><th class="num">{tr("Dur\u{e9}e")}</th><th class="num">{tr("Post-attente")}</th>
+                    <th>{tr("Suite")}</th><th>{tr("\u{c9}tat")}</th>
+                </tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+            {move || list.with(|l| l.cues.is_empty()).then(|| view! { <p class="muted qw-empty" data-testid="ms-empty">{tr("Aucune cue : ajoutez-en une avec la barre ci-dessus.")}</p> })}
+        </div>
+        <Inspector ctl=ctl current=current tab=tab error=error />
+    }
+}
+
+#[component]
+fn Inspector(
+    ctl: ProjectCtl,
+    current: Memo<Option<CueDto>>,
+    tab: RwSignal<Tab>,
+    error: RwSignal<Option<String>>,
+) -> impl IntoView {
+    let tabs = move || current.get().map(|c| tabs_for(&c)).unwrap_or_default();
+    // A tab the cue does not have falls back to Basics.
+    let shown = move || {
+        let t = tab.get();
+        if tabs().contains(&t) { t } else { Tab::Basics }
+    };
+    let id = move || current.with(|c| c.as_ref().map(|c| c.id));
+    let text_field = move |label: &'static str,
+                           testid: &'static str,
+                           get: fn(&CueDto) -> String,
+                           set: fn(&mut CueDto, &str) -> Result<(), String>| {
+        view! {
+            <label>{label}<input class="field mono" type="text" data-testid=testid
+                prop:value=move || current.with(|c| c.as_ref().map(get).unwrap_or_default())
+                on:change=move |ev| {
+                    let text = event_target_value(&ev);
+                    if let Some(id) = id() { commit(ctl, id, error, |c| set(c, &text)); }
+                } /></label>
+        }
+    };
+    let media_field = move |f: Field, label: &'static str, testid: &'static str| {
+        view! {
+            <label>{label}<input class="field mono" type="text" data-testid=testid
+                prop:value=move || current.with(|c| c.as_ref().and_then(|c| showcontrol::media_cue(&c.payload).ok()).map(|m| show(&m, f)).unwrap_or_default())
+                on:change=move |ev| {
+                    let text = event_target_value(&ev);
+                    if let Some(id) = id() { commit(ctl, id, error, |c| apply(c, f, &text)); }
+                } /></label>
+        }
+    };
+    let body = move || {
+        let Some(c) = current.get() else {
+            return view! { <p class="muted" data-testid="ms-no-selection">{tr("S\u{e9}lectionnez une cue pour la r\u{e9}gler.")}</p> }.into_any();
+        };
+        let cont = c.cont.clone();
+        match shown() {
+            Tab::Basics => view! {
+                <div class="side-form qw-form">
+                    {text_field(tr("Num\u{e9}ro"), "ms-number", |c| c.number.clone(), |c, t| {
+                        let t = t.trim();
+                        if t.is_empty() { return Err("le num\u{e9}ro ne peut pas \u{ea}tre vide".into()); }
+                        c.number = t.into();
+                        Ok(())
+                    })}
+                    {text_field(tr("Nom"), "ms-name", |c| c.name.clone(), |c, t| { c.name = t.trim().into(); Ok(()) })}
+                    {text_field(tr("Pr\u{e9}-attente"), "ms-prewait", |c| wait_text(c.pre_wait_ms), |c, t| { c.pre_wait_ms = parse_wait(t)?; Ok(()) })}
+                    {(c.kind == "wait" || c.kind == "memo").then(|| text_field(tr("Dur\u{e9}e"), "ms-duration", |c| wait_text(c.duration_ms), |c, t| { c.duration_ms = parse_wait(t)?; Ok(()) }))}
+                    {text_field(tr("Post-attente"), "ms-postwait", |c| wait_text(c.post_wait_ms), |c, t| { c.post_wait_ms = parse_wait(t)?; Ok(()) })}
+                    <label>{tr("Suite")}
+                        <select class="field" data-testid="ms-cont" on:change=move |ev| {
+                            let v = event_target_value(&ev);
+                            if let Some(id) = id() { commit(ctl, id, error, |c| { c.cont = v; Ok(()) }); }
+                        }>
+                            {[("none", tr("Aucun")), ("continue", tr("Encha\u{ee}ner")), ("follow", tr("Suivre")), ("link", tr("Li\u{e9}e"))]
+                                .map(|(v, l)| view! { <option value=v selected=cont == v>{l}</option> })}
+                        </select></label>
+                    <label class="qw-check"><input type="checkbox" data-testid="ms-armed" prop:checked=c.armed on:change=move |ev| {
+                        let on = event_target_checked(&ev);
+                        if let Some(id) = id() { commit(ctl, id, error, |c| { c.armed = on; Ok(()) }); }
+                    } />{tr("Arm\u{e9}e")}</label>
+                </div>
+            }.into_any(),
+            Tab::Media => view! {
+                <div class="side-form qw-form">
+                    <label class="wide">{tr("Fichier")}<input class="field mono" type="text" data-testid="ms-file" placeholder=tr("Chemin du fichier")
+                        prop:value=move || current.with(|c| c.as_ref().and_then(|c| showcontrol::media_cue(&c.payload).ok()).map(|m| m.file).unwrap_or_default())
+                        on:change=move |ev| {
+                            let text = event_target_value(&ev);
+                            if let Some(id) = id() { commit(ctl, id, error, |c| apply(c, Field::File, &text)); }
+                        } /></label>
+                    {media_field(Field::Start, tr("D\u{e9}part"), "media-start")}
+                    {media_field(Field::End, tr("Fin"), "media-end")}
+                    {media_field(Field::Loops, tr("Boucles"), "media-loops")}
+                </div>
+            }.into_any(),
+            Tab::Levels => {
+                let audible = showcontrol::media_cue(&c.payload).is_ok_and(|m| m.kind != MediaKind::Image);
+                view! {
+                    <div class="side-form qw-form">
+                        {audible.then(|| media_field(Field::Volume, tr("Volume (dB)"), "media-volume"))}
+                        {media_field(Field::FadeIn, tr("Fondu d'entr\u{e9}e"), "media-fade-in")}
+                        {media_field(Field::FadeOut, tr("Fondu de sortie"), "media-fade-out")}
+                    </div>
+                }.into_any()
+            }
+            Tab::Display => view! {
+                <div class="side-form qw-form">
+                    {media_field(Field::Output, tr("Sortie"), "media-output")}
+                    {media_field(Field::Layer, tr("Calque"), "media-layer")}
+                    {media_field(Field::Opacity, tr("Opacit\u{e9}"), "media-opacity")}
+                </div>
+            }.into_any(),
+            Tab::Details => view! {
+                <div class="side-form qw-form">
+                    {(c.kind == "light").then(|| text_field(tr("Canaux"), "ms-channels", |c| c.channels.clone(), |c, t| { c.channels = t.trim().into(); Ok(()) }))}
+                    {(c.kind == "light").then(|| text_field(tr("Fondu"), "ms-fade", |c| wait_text(c.fade_ms), |c, t| { c.fade_ms = parse_wait(t)?; Ok(()) }))}
+                    {(c.kind == "osc").then(|| text_field(tr("Adresse OSC"), "ms-osc", |c| c.osc_address.clone(), |c, t| { c.osc_address = t.trim().into(); Ok(()) }))}
+                    {(c.kind == "goto").then(|| text_field(tr("Cue cible"), "ms-goto", |c| showcontrol::goto_target(&c.payload).unwrap_or_default(), |c, t| {
+                        if t.trim().is_empty() { return Err("indiquez le num\u{e9}ro de la cue cible".into()); }
+                        c.payload = showcontrol::goto_payload(t.trim());
+                        Ok(())
+                    }))}
+                    {(c.kind == "countdown").then(|| view! { <p class="muted">{format!("{} {}", tr("Cible :"), target_text(&c))}</p> })}
+                </div>
+            }.into_any(),
+        }
+    };
+    view! {
+        <section class="qw-inspector" data-testid="ms-inspector" aria-label=tr("Inspecteur")>
+            <div class="tabs" role="tablist">
+                {move || tabs().into_iter().map(|t| view! {
+                    <button type="button" role="tab" data-testid=format!("ms-tab-{}", tab_key(t)) aria-selected=move || (shown() == t).to_string()
+                        on:click=move |_| tab.set(t)>{tab_label(t)}</button>
+                }).collect_view()}
+                {move || current.get().map(|c| view! { <span class="muted qw-title" data-testid="ms-title">{format!("{} {}", c.number, c.name)}</span> })}
+            </div>
+            {body}
+            {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="ms-error">{e}</p> })}
+        </section>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list() -> CueListDto {
+        let mut l = CueListDto::default();
+        insert_cue(&mut l, "memo", None);
+        insert_cue(&mut l, "audio", None);
+        insert_cue(&mut l, "video", None);
+        l
+    }
+
+    #[test]
+    fn a_new_cue_goes_under_the_selected_one() {
+        let mut l = list();
+        let second = l.cues[1].id;
+        let id = insert_cue(&mut l, "wait", Some(second));
+        assert_eq!(l.cues[2].id, id);
+        assert_eq!(l.cues.len(), 4);
+        // Without a selection it goes last.
+        let last = insert_cue(&mut l, "image", None);
+        assert_eq!(l.cues.last().unwrap().id, last);
+    }
+
+    #[test]
+    fn media_cues_start_empty_with_a_visible_problem_and_a_kind_name() {
+        let l = list();
+        let audio = &l.cues[1];
+        assert_eq!(audio.kind, "media");
+        assert_eq!(audio.name, "Audio");
+        let m = showcontrol::media_cue(&audio.payload).unwrap();
+        assert_eq!(m.kind, MediaKind::Audio);
+        assert!(m.problem().is_some());
+    }
+
+    #[test]
+    fn the_file_can_be_set_on_an_empty_media_cue() {
+        let mut l = list();
+        let c = &mut l.cues[2];
+        apply(c, Field::File, " intro.mp4 ").unwrap();
+        assert_eq!(
+            showcontrol::media_cue(&c.payload).unwrap().file,
+            "intro.mp4"
+        );
+    }
+
+    #[test]
+    fn arrow_keys_stay_inside_the_list() {
+        let l = list();
+        let ids: Vec<i64> = l.cues.iter().map(|c| c.id).collect();
+        assert_eq!(step_selection(&l, None, 1), Some(ids[0]));
+        assert_eq!(step_selection(&l, Some(ids[0]), -1), Some(ids[0]));
+        assert_eq!(step_selection(&l, Some(ids[0]), 1), Some(ids[1]));
+        assert_eq!(step_selection(&l, Some(ids[2]), 1), Some(ids[2]));
+        assert_eq!(step_selection(&CueListDto::default(), None, 1), None);
+    }
+
+    #[test]
+    fn the_target_column_shows_the_file_name_only() {
+        let mut l = list();
+        let c = &mut l.cues[1];
+        apply(c, Field::File, "C:\\Show\\Walk-in music.wav").unwrap();
+        assert_eq!(target_name(c), "Walk-in music.wav");
+        apply(c, Field::File, "/media/a.wav").unwrap();
+        assert_eq!(target_name(c), "a.wav");
+    }
+
+    #[test]
+    fn waits_are_empty_or_a_length() {
+        assert_eq!(parse_wait(""), Ok(0));
+        assert_eq!(parse_wait("0:05"), Ok(5_000));
+        assert!(parse_wait("soon").is_err());
+        assert_eq!(wait_text(0), "");
+    }
+
+    #[test]
+    fn each_kind_gets_its_own_tabs() {
+        let l = list();
+        assert_eq!(tabs_for(&l.cues[0]), vec![Tab::Basics]);
+        assert_eq!(
+            tabs_for(&l.cues[1]),
+            vec![Tab::Basics, Tab::Media, Tab::Levels]
+        );
+        assert_eq!(
+            tabs_for(&l.cues[2]),
+            vec![Tab::Basics, Tab::Media, Tab::Levels, Tab::Display]
+        );
     }
 }
