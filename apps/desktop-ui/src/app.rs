@@ -250,6 +250,8 @@ pub fn App() -> impl IntoView {
     let racks_error: RwSignal<Option<String>> = RwSignal::new(None);
     let ip_plan: RwSignal<Option<String>> = RwSignal::new(None);
     let ip_plan_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_list: RwSignal<Option<String>> = RwSignal::new(None);
+    let gear_list_error: RwSignal<Option<String>> = RwSignal::new(None);
     let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
@@ -320,6 +322,7 @@ pub fn App() -> impl IntoView {
         gear.set(st.gear.clone());
         racks.set(st.racks.clone());
         ip_plan.set(st.ip_plan.clone());
+        gear_list.set(st.gear_list.clone());
         led_import_notes.set(st.led_import_notes.clone());
         cue_list.set(st.cue_list.clone());
         runner.load(&st.project_path, &st.cue_list);
@@ -875,6 +878,7 @@ pub fn App() -> impl IntoView {
                     gear.set(None);
                     racks.set(None);
                     ip_plan.set(None);
+                    gear_list.set(None);
                     led_export.set(None);
                     led_import_notes.set(Vec::new());
                     cue_list.set(Default::default());
@@ -1404,6 +1408,16 @@ pub fn App() -> impl IntoView {
                 "ws_set_ip_plan",
                 crate::api::ws_ip_plan_args(p.as_deref()),
                 ip_plan_error,
+                true,
+            )
+        }),
+        gear_list,
+        gear_list_error,
+        on_set_gear_list: Callback::new(move |l: Option<String>| {
+            invoke_ws(
+                "ws_set_gear_list",
+                crate::api::ws_gear_list_args(l.as_deref()),
+                gear_list_error,
                 true,
             )
         }),
