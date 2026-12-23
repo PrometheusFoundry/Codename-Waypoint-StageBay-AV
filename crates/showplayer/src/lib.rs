@@ -1,4 +1,4 @@
-//! StageBay media playback engine (ADR-0015).
+//! StageBay media playback engine (ADR-0009).
 //!
 //! The web operator interface and playback engine run in a dedicated page.
 //! This crate provides the local Rust host for filesystem access, dialogs,
