@@ -170,6 +170,16 @@ pub fn ws_led_project_args(project: Option<&str>) -> serde_json::Value {
 }
 
 /// Arguments of `ws_set_gear`: the equipment document as JSON text, or null to remove it.
+/// Arguments of `ws_set_racks`: the rack document as JSON text, or null to remove it.
+pub fn ws_racks_args(racks: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "racks": racks })
+}
+
+/// Arguments of `ws_set_ip_plan`: the IP plan as JSON text, or null to remove it.
+pub fn ws_ip_plan_args(plan: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "plan": plan })
+}
+
 pub fn ws_gear_args(gear: Option<&str>) -> serde_json::Value {
     serde_json::json!({ "gear": gear })
 }
