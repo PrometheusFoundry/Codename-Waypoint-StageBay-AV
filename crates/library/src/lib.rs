@@ -18,6 +18,7 @@ pub mod builtin;
 pub mod diagram;
 pub mod gear_link;
 pub mod layout;
+pub mod power;
 pub mod svg;
 
 /// Cable family: what must match from one end to the other.

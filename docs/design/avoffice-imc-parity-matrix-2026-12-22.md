@@ -25,8 +25,8 @@ Slices: **D** Documentation (racks, IP, gear list, cases), **L** device library 
 | A12 | Camera/CCU/RCP, lens lists, recorders, frame sync, Theatrixx, Folsom, media servers with real ports | L | Missing |
 | A13 | Fibre connector and mode, automatic fibre lines | L, D | Missing |
 | A14 | Server software licence lines (Resolume, Smode) | D | Missing |
-| A15 | Sub-diagrams VIDEO, NETWORK, SYNCHRO, AUDIO/TIMECODE, USB, POWER from MASTER | L | Part: derived from patches and drawn per tab on the Gear page (slice L3, read-only, NOT RUN in a real window); no drag layout, no MASTER canvas yet |
-| A16 | Power diagram with distro, UPS, Socapex load percent | L, E | Missing |
+| A15 | Sub-diagrams VIDEO, NETWORK, SYNCHRO, AUDIO/TIMECODE, USB, POWER from MASTER | L | Part: MASTER and the six sub-diagrams drawn per tab on the Gear page, devices draggable and saved, SVG export (slice L3, NOT RUN in a real window) |
+| A16 | Power diagram with distro, UPS, Socapex load percent | L, E | Part: load percent per source from typed watts and capacities, unknown never zero (slice L4); no Socapex circuits, 120/208 V or LED wall link yet |
 | A17 | Rack builder: RU, bays, drag with RU highlight, arrows, accessories | D | Missing |
 | A18 | Half, third, quarter, fifth width devices | D | Missing |
 | A19 | Stacking racks, distros and UPS cases | D | Missing |

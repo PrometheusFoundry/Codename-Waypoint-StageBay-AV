@@ -170,6 +170,15 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("CMU (kg)", "WLL (kg)"),
     ("Sch\u{e9}ma de patch", "Patch diagram"),
     ("Exporter (SVG)", "Export (SVG)"),
+    ("Puissance absorb\u{e9}e (W)", "Power drawn (W)"),
+    ("Puissance fournie (W)", "Power supplied (W)"),
+    ("Source des puissances", "Source of the figures"),
+    ("Inconnue", "Unknown"),
+    ("Charge \u{e9}lectrique", "Electrical load"),
+    (
+        "Estimation \u{e0} partir des puissances saisies, \u{e0} faire valider par une personne qualifi\u{e9}e. Un appareil sans puissance rend la charge inconnue.",
+        "Estimate from the figures entered; have it checked by a qualified person. A device without a power figure makes the load unknown.",
+    ),
     ("Disposition automatique", "Automatic layout"),
     (
         "Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.",

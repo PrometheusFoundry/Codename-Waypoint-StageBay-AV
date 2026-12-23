@@ -110,7 +110,12 @@ fn patch_diagrams_are_exported_as_one_svg_and_none_is_refused() {
             .contains("x=\"700\"")
     );
     let svg = std::fs::read_to_string(&out.path).unwrap();
-    assert!(svg.contains("MASTER") && svg.contains("VIDEO") && svg.contains("NETWORK") && svg.contains("Cam &lt;1&gt;"));
+    assert!(
+        svg.contains("MASTER")
+            && svg.contains("VIDEO")
+            && svg.contains("NETWORK")
+            && svg.contains("Cam &lt;1&gt;")
+    );
     assert!(!svg.contains("Cam <1>"));
     let again = ws.export_patch_diagrams("2026-12-23T10:00:00Z").unwrap();
     assert_ne!(again.path, out.path);
