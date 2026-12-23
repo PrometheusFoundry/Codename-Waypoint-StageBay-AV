@@ -115,7 +115,7 @@ StageBay is organised around a project and a set of specialised workspaces. The 
 | **Reports & Delivery** | Produce supported exports and operational lists from project data. |
 | **Signal Flow** | Model devices, connections, signal types and cable-length constraints. |
 | **Video & LED** | Plan LED walls, processors, canvases and related video infrastructure. |
-| **Media Server** | Hosts Flashback Player's operator screen and playback engine inside StageBay (ADR-0012, proposed and built in slices). Real-hardware acceptance is not complete. |
+| **Media Server** | Provides a dedicated workspace for media playback, playback preparation and show-media workflows as those capabilities are developed and validated. |
 | **Audio** | Audio-system planning and console-control foundations, with the extent of the current UI clearly separated from future work. |
 | **Network** | A home for network devices, switches, interfaces, addressing and topology planning. |
 | **Documentation** | A destination for project documents, data sheets, previews and templates; not all document workflows are wired yet. |
@@ -432,11 +432,9 @@ This is an important future connection between system design and deployment docu
 
 ### 14. Media-server planning
 
-The Media Server workspace hosts **Flashback Player**, the author's own show-playback application, inside StageBay. Per [ADR-0012](docs/decisions/ADR-0012-flashback-inside-stagebay.md), Flashback's operator screen and playback engine run unchanged from `crates/showplayer/web`, and its former Electron main process is replaced by a Rust host (`crates/showplayer`) covering files, dialogs, output windows, OSC, lighting, menus and VST3 helper handling.
+The Media Server workspace is intended to support media playback and show-media preparation as part of the wider production workflow. Its architecture, supported formats, operator workflow and hardware integrations remain subject to design review and validation.
 
-Shows stay `.showplayer` files. Linking them to the project database is a later step, so StageBay's own Cues page and Flashback's cue list are still separate lists.
-
-**Status:** implemented in stages; ADR-0012 is still PROPOSED. Playback, lighting, network cues and VST3 behaviour have not completed acceptance on real target equipment. It is not a certified playback system.
+**Status:** planned / partial. No production-ready playback or hardware-control capability is claimed.
 
 ### 15. Documentation and production records
 
@@ -603,7 +601,6 @@ StageBay/
 │   ├── timing/              Run-of-show timing
 │   ├── showctl/             Cue engine and local show-control foundations
 │   ├── audio/               Offline audio-console model and OSC codec
-│   ├── showplayer/          Flashback Player host (Rust) and its unchanged web UI (`web/`)
 │   ├── showfile/            Unified production show-file rules
 │   ├── gdtf/                GDTF reader
 │   └── mvr/                 MVR reader
@@ -666,7 +663,6 @@ StageBay/
 - Network topology, addressing and media-server workflows remain planned or partial.
 - GDTF and MVR readers are experimental and need real-world interoperability testing.
 - Windows is the primary target. A complete current Windows acceptance pass is still required; macOS has not been validated. The CI workflow is manual-only, so no automated Windows or macOS run backs the main branch.
-- The Flashback host (`crates/showplayer`) is built in slices and has not been accepted on real show hardware.
 
 See the [format support matrix](docs/format-support-matrix.md) for format-level evidence and the [platform notes](docs/platforms.md) for platform validation.
 
@@ -746,7 +742,6 @@ This describes the architecture direction; it is not a claim that every module o
 - [Project archive decision](docs/decisions/ADR-0007-project-archive.md)
 - [Format support matrix](docs/format-support-matrix.md)
 - [Platform validation notes](docs/platforms.md)
-- [Flashback inside StageBay decision](docs/decisions/ADR-0012-flashback-inside-stagebay.md)
 - [GDTF and MVR import decision](docs/decisions/ADR-0013-gdtf-mvr-import.md)
 - [Third-party notices](docs/third-party/)
 
@@ -761,9 +756,8 @@ A repository-wide project licence has not yet been added. Until one is, StageBay
 | [ledwalltool](https://github.com/samandrsn/ledwalltool) by Sam Anderson | MIT | Five demo `.ledwall` files used as unchanged test fixtures; cable-label and planning-check ideas. See [LICENSE](docs/third-party/ledwalltool-LICENSE.txt) and [notes](docs/third-party/ledwalltool-samples.md). |
 | pygdtf / python-mvr | MIT | Behaviour reference for the Rust GDTF and MVR readers. See [notice](docs/third-party/pygdtf-NOTICE.md). |
 | Source Sans 3, Inter, JetBrains Mono | SIL OFL 1.1 | Bundled fonts; licence texts sit beside the font files. |
-| Flashback Player | Author's own code | Hosted in `crates/showplayer/web`. |
 
-Other products named in `docs/research/` (for example QLab, Resolume, GearConnect) were studied from public documentation only; no code, assets or data were copied from them.
+StageBay's product and interface research draws on established AV, media, show-control, CAD, audio, lighting and production tools, including OfficeAV, I Miss My Cue, QLab, Resolume, PlaybackPro, DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Companion, OBS Studio, Dante Controller, Ableton Live, Mixing Station, MadMapper, TouchDesigner and LED Wall Tool. These products are independent references; StageBay does not claim affiliation, endorsement, compatibility or copied implementation.
 
 ---
 

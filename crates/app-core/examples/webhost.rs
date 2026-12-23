@@ -68,6 +68,11 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
             let p = a.get("project").and_then(Value::as_str);
             ser(w.set_led_project(p))
         }
+        "ws_set_audio_strips" => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            let p = a.get("strips").and_then(Value::as_str);
+            ser(w.set_audio_strips(p))
+        }
         "ws_import_ledwall" => {
             let w = ws.as_mut().ok_or("aucun projet ouvert")?;
             let rep = a.get("replace").and_then(Value::as_bool).unwrap_or(false);

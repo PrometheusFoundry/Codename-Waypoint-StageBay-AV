@@ -52,7 +52,7 @@ fn equipment_is_grouped_and_shows_its_case_only_when_all_agree() {
     let rows = l.merged(&g);
     assert_eq!(
         rows.iter().find(|r| r.name == "Moniteur").unwrap().case,
-        "c1"
+        "Caisse 1"
     );
 }
 

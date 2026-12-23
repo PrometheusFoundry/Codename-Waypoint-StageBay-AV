@@ -49,8 +49,7 @@ pub enum Section {
     /// Live Mode: clock and cue countdown for the show.
     Live,
     Settings,
-    /// Workspaces of the master UI prompt (System Design has the signal-flow
-    /// editor; the others are labelled concept layouts).
+    /// The signal-flow editor.
     SystemDesign,
     /// Equipment, modules and patch lists (System Designer).
     Gear,
@@ -65,8 +64,6 @@ pub enum Section {
     VideoLed,
     MediaServer,
     Audio,
-    Network,
-    Documentation,
     /// Unified show file: Master dashboard, departments, change inbox (ADR-0010).
     Production,
 }
@@ -117,8 +114,8 @@ impl Space {
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],
-            Space::Network => &[Section::Network, Section::IpList],
-            Space::Documentation => &[Section::Documentation, Section::Racks, Section::GearList],
+            Space::Network => &[Section::IpList],
+            Space::Documentation => &[Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
         }
     }

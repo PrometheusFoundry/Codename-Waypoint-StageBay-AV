@@ -35,7 +35,10 @@ pub struct SubDiagram {
 pub fn sub_diagram(diagram: Diagram, wires: &[Wire]) -> SubDiagram {
     let mut devices = BTreeSet::new();
     let mut groups: BTreeMap<(String, String, Family), Vec<String>> = BTreeMap::new();
-    for w in wires.iter().filter(|w| w.family.diagram() == diagram) {
+    for w in wires
+        .iter()
+        .filter(|w| diagram == Diagram::Master || w.family.diagram() == diagram)
+    {
         devices.insert(w.from_device.clone());
         devices.insert(w.to_device.clone());
         groups
@@ -65,4 +68,14 @@ pub fn all_sub_diagrams(wires: &[Wire]) -> Vec<SubDiagram> {
         .map(|d| sub_diagram(*d, wires))
         .filter(|s| !s.groups.is_empty())
         .collect()
+}
+
+/// The sub-diagrams preceded by the MASTER drawing of every wire. MASTER is only added when
+/// there are at least two sub-diagrams (with one, it would repeat it).
+pub fn with_master(wires: &[Wire]) -> Vec<SubDiagram> {
+    let mut subs = all_sub_diagrams(wires);
+    if subs.len() >= 2 {
+        subs.insert(0, sub_diagram(Diagram::Master, wires));
+    }
+    subs
 }

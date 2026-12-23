@@ -74,6 +74,9 @@ pub struct ProjectCtl {
     /// Last export of the equipment patch list.
     pub gear_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_gear: Callback<()>,
+    /// Last CSV export of a list page ("racks", "ip", "gearlist") and the export itself.
+    pub list_export: RwSignal<Option<(&'static str, Result<ExportResultDto, String>)>>,
+    pub on_export_list: Callback<&'static str>,
     /// Documentation PDF (racks, IP list, gear list) and the publish into the show file.
     pub docs_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_docs: Callback<()>,
@@ -85,6 +88,10 @@ pub struct ProjectCtl {
     pub rigging: RwSignal<Option<String>>,
     pub rigging_error: RwSignal<Option<String>>,
     pub on_set_rigging: Callback<Option<String>>,
+    /// Audio strips document (JSON of `cablepath_audio::scene::Scene`), its last refusal and the save.
+    pub audio_strips: RwSignal<Option<String>>,
+    pub audio_strips_error: RwSignal<Option<String>>,
+    pub on_set_audio_strips: Callback<Option<String>>,
     /// Applies a staged `.avoffice` import: (file path, device ids to leave out).
     pub on_avoffice_apply: Callback<(String, Vec<String>)>,
     /// Rack planner document (`cablepath_rack::Racks`) and IP plan (`cablepath_ipplan::IpPlan`).
@@ -224,6 +231,8 @@ impl ProjectCtl {
             gear_error: RwSignal::new(None),
             gear_export: RwSignal::new(None),
             on_export_gear: Callback::new(|_: ()| {}),
+            list_export: RwSignal::new(None),
+            on_export_list: Callback::new(|_: &'static str| {}),
             docs_export: RwSignal::new(None),
             on_export_docs: Callback::new(|_: ()| {}),
             docs_publish: RwSignal::new(None),
@@ -233,6 +242,9 @@ impl ProjectCtl {
             rigging: RwSignal::new(None),
             rigging_error: RwSignal::new(None),
             on_set_rigging: Callback::new(|_: Option<String>| {}),
+            audio_strips: RwSignal::new(None),
+            audio_strips_error: RwSignal::new(None),
+            on_set_audio_strips: Callback::new(|_: Option<String>| {}),
             on_avoffice_apply: Callback::new(|_: (String, Vec<String>)| {}),
             racks: RwSignal::new(None),
             racks_error: RwSignal::new(None),

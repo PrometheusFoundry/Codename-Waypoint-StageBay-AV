@@ -67,3 +67,20 @@ pub fn keep_focus() {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn keep_focus() {}
+
+/// Puts the saved value back in a field whose change was refused. Redrawing the panel does not:
+/// the saved value has not changed, so the field keeps what was typed.
+#[cfg(target_arch = "wasm32")]
+pub fn restore(ev: &leptos::web_sys::Event, value: &str) {
+    use leptos::wasm_bindgen::JsCast;
+    use leptos::web_sys::{HtmlInputElement, HtmlSelectElement};
+    let Some(t) = ev.target() else { return };
+    if let Some(i) = t.dyn_ref::<HtmlInputElement>() {
+        i.set_value(value);
+    } else if let Some(s) = t.dyn_ref::<HtmlSelectElement>() {
+        s.set_value(value);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn restore(_: &leptos::web_sys::Event, _: &str) {}

@@ -262,3 +262,40 @@ fn svg_export_escapes_user_text_and_lists_every_device() {
     assert!(s.contains("A&amp;B") && s.contains("V&lt;1&gt;") && s.contains("VIDEO"));
     assert_eq!(s.matches("<rect").count(), 1 + l.nodes.len());
 }
+
+#[test]
+fn pinned_devices_keep_their_place_and_the_canvas_grows() {
+    use crate::layout::*;
+    let wires = vec![wire("V1", "A", "B", Family::Sdi)];
+    let sub = sub_diagram(Diagram::Video, &wires);
+    let auto = layout(&sub, &Default::default());
+    let pins = [("B".to_string(), (500, 300)), ("ZZ".to_string(), (1, 1))].into();
+    let l = layout_with(&sub, &Default::default(), &pins);
+    let b = l.nodes.iter().find(|n| n.id == "B").unwrap();
+    assert_eq!((b.x, b.y), (500, 300));
+    assert!(l.width >= 500 + NODE_W && l.height >= 300 + NODE_H);
+    // The unpinned device and the unknown pin do not move or appear.
+    let a = |l: &Layout| l.nodes.iter().find(|n| n.id == "A").map(|n| (n.x, n.y));
+    assert_eq!(a(&l), a(&auto));
+    assert_eq!(l.nodes.len(), 2);
+    // The link follows the moved device.
+    assert!(l.edges[0].path.contains("500"));
+    assert_ne!(l.edges[0].path, auto.edges[0].path);
+}
+
+#[test]
+fn master_holds_every_wire_and_only_appears_with_two_sub_diagrams() {
+    use crate::diagram::with_master;
+    let one = vec![wire("V1", "A", "B", Family::Sdi)];
+    assert_eq!(with_master(&one).len(), 1);
+    let two = vec![
+        wire("V1", "A", "B", Family::Sdi),
+        wire("N1", "B", "C", Family::Ethernet),
+    ];
+    let subs = with_master(&two);
+    assert_eq!(subs[0].diagram, Diagram::Master);
+    assert_eq!(subs[0].devices, ["A", "B", "C"]);
+    assert_eq!(subs[0].groups.len(), 2);
+    assert_eq!(subs.len(), 3);
+    assert!(!Diagram::ALL.contains(&Diagram::Master));
+}

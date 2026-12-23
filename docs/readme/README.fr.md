@@ -15,7 +15,7 @@ des routes mesurées sur le plan, une liste de câbles propre pour l'équipe, et
 |---|---|---|
 | **CablePath** (noyau) | Plans, routes mesurées, métré, feuilles de tirage, stock, validation, exports, sauvegardes | ✅ Livré · données synthétiques |
 | **Étiquettes** | Étiquettes de câble sur planches Avery, remplissage `{champ}`, CSV des champs | 🧪 Livré (`crates/labels`) : modèle, lignes du métré vers étiquettes, PDF de planche, export depuis l'application. Dimensions imprimées NON VÉRIFIÉES ; fenêtre et impression NON EXÉCUTÉES |
-| **Lecture de spectacle** | Échange avec [Flashback Player](https://github.com/ahmedibnmubeen-ops/flashback-player) | 📋 Prévu. Aucun écrivain n'est sur `main` (un ancien README citait `crates/showplayer`, absent du dépôt). Portée à confirmer ([plan d'intégration](../design/integration-plan-2026-12-19.md)) |
+| **Médias et lecture** | Préparation et lecture de médias dans le contexte de production | 📋 Prévu. Portée, formats et intégrations à définir et à valider |
 | **Schéma de signal** | Appareils, liens avec limites en mètres, constats dans Validation | 🧪 Partiel (`crates/signalflow`, migration 14, un écran). Pas de ports, de baie ni de canevas. Limites HDMI, SDI et Dante NON VÉRIFIÉES |
 | **Mur DEL** | Dimensionnement, processeurs, lignes de données et d'alimentation | 📋 Prévu. Seul le restylage de la fenêtre s'est inspiré de ledwalltool |
 | **Minuteries et synchro** | Déroulement du spectacle, comptes à rebours | 🧪 Partiel (`crates/timing`, migration 15, une carte Conduite, un espace Mode direct avec horloge et compte à rebours). Pas de déclenchement de cues ; horloge en direct NON EXÉCUTÉE dans une vraie fenêtre |
@@ -454,7 +454,11 @@ Windows d'abord. Les anciennes étapes ont été testées sur un vrai PC (main @
 
 Les licences ci-dessous viennent de GitHub ou des métadonnées des crates, lues le 2026-12-19. Ce n'est pas un avis juridique. Les dimensions des planches Avery dans `crates/labels` ne sont pas vérifiées sur une planche imprimée.
 
-### Dépôts de référence
+### Dépôts et logiciels de référence
+
+Les recherches produit et interface s'inspirent notamment d'OfficeAV, d'I Miss My Cue, de QLab, Resolume, PlaybackPro, DaVinci Resolve, GearConnect, AutoCAD, Vectorworks, Companion, OBS Studio, Dante Controller, Ableton Live, Mixing Station, MadMapper, TouchDesigner et LED Wall Tool. Ces produits sont des références indépendantes ; aucune affiliation, approbation, compatibilité ou reprise de code n'est revendiquée.
+
+
 
 | Dépôt | Licence | Usage |
 |---|---|---|

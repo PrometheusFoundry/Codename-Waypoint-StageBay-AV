@@ -69,7 +69,7 @@
     frame.contentWindow.postMessage('stagebay:focus', '*');
   }
   function place() {
-    if (slot) slot.firstChild.hidden = ready;
+    if (slot) slot.note.hidden = ready;
     if (!frame) return;
     const r = slot && slot.getBoundingClientRect();
     const on = ready && !!r && r.width > 0 && r.height > 0;
@@ -81,10 +81,11 @@
   customElements.define('flashback-slot', class extends HTMLElement {
     connectedCallback() {
       Object.assign(this.style, { display: 'block', flex: '1 1 0', minHeight: '0', minWidth: '0' });
-      if (!this.firstChild) this.appendChild(document.createElement('p'));
-      this.firstChild.className = 'muted';
-      this.firstChild.textContent = this.dataset.loading || '';
-      this.firstChild.style.padding = '12px';
+      // StageBay's own framework keeps nodes of its own in here: they are left alone.
+      if (!this.note) this.note = this.appendChild(document.createElement('p'));
+      this.note.className = 'muted';
+      this.note.textContent = this.dataset.loading || '';
+      this.note.style.padding = '12px';
       slot = this;
       if (!frame) { start(); startEngine(); }
       if (watch) watch.disconnect();

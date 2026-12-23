@@ -59,6 +59,7 @@ pub fn preview(p: &Project, existing: &Gear) -> Preview {
     let mut staged = Gear {
         items: existing.items.clone(),
         patches: existing.patches.clone(),
+        diagram_pos: existing.diagram_pos.clone(),
     };
     for n in &p.nodes {
         let id = item_id(&n.id);

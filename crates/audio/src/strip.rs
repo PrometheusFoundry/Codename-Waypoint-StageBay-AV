@@ -89,7 +89,7 @@ impl Kind {
         }
     }
 
-    fn default_name(self, n: usize) -> String {
+    pub fn default_name(self, n: usize) -> String {
         match self {
             Kind::Ch => format!("Ch {n:02}"),
             Kind::AuxIn => format!("Aux {n}"),
@@ -118,7 +118,7 @@ pub struct Strip {
 }
 
 impl Strip {
-    fn new(kind: Kind, n: usize) -> Self {
+    pub fn new(kind: Kind, n: usize) -> Self {
         Self {
             kind,
             n,
@@ -186,7 +186,7 @@ impl Bank {
         self.strips.iter().filter(move |s| s.kind == kind)
     }
 
-    fn find_mut(&mut self, kind: Kind, n: usize) -> Option<&mut Strip> {
+    pub fn find_mut(&mut self, kind: Kind, n: usize) -> Option<&mut Strip> {
         self.strips.iter_mut().find(|s| s.kind == kind && s.n == n)
     }
 

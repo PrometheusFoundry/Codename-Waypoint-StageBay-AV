@@ -1125,6 +1125,24 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Replace the audio strips document. The text must parse as
+    /// `cablepath_audio::scene::Scene`; the stored form is its canonical re-serialisation.
+    /// `None` removes it.
+    pub fn set_audio_strips(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = match json {
+            None => None,
+            Some(j) => Some(
+                cablepath_audio::scene::Scene::parse(j)
+                    .map_err(|e| AppError::Rules(format!("audio refus\u{e9} : {e}")))?
+                    .to_json(),
+            ),
+        };
+        self.store
+            .save_audio_strips(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
     /// Run every stored rigging setup. Empty report when nothing is stored.
     pub fn rigging_report(&self) -> Result<cablepath_rigging::project::Report, AppError> {
         let doc = match self.store.load_rigging().map_err(store_err)? {
@@ -1478,6 +1496,7 @@ impl ProjectWorkspace {
             ip_plan: self.store.load_ip_plan().map_err(store_err)?,
             gear_list: self.store.load_gear_list().map_err(store_err)?,
             rigging: self.store.load_rigging().map_err(store_err)?,
+            audio_strips: self.store.load_audio_strips().map_err(store_err)?,
             led_import_notes: self.led_import_notes.clone(),
         };
         st.cue_problems = crate::showcontrol::problems(&st.cue_list);
@@ -3612,6 +3631,53 @@ impl ProjectWorkspace {
         })
     }
 
+    /// CSV of one list page: `racks`, `ip` or `gearlist`, to `<project>/exports/`. Refused
+    /// when the list is empty or the kind is unknown; an existing file is never replaced.
+    pub fn export_list(&self, kind: &str, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        fn read<T: serde::de::DeserializeOwned + Default>(
+            what: &str,
+            doc: Result<Option<String>, cablepath_project_store::StoreError>,
+        ) -> Result<T, AppError> {
+            match doc.map_err(store_err)? {
+                Some(j) => serde_json::from_str(&j)
+                    .map_err(|e| AppError::Export(format!("{what} illisible : {e}"))),
+                None => Ok(T::default()),
+            }
+        }
+        let gear: cablepath_gear::Gear = read("\u{e9}quipement", self.store.load_gear())?;
+        let (name, rows, csv) = match kind {
+            "racks" => {
+                let r: cablepath_rack::Racks = read("baies", self.store.load_racks())?;
+                let n = r.racks.iter().map(|k| k.placements.len()).sum::<usize>();
+                ("baies", n, cablepath_rack::rack_list_csv(&r, &gear))
+            }
+            "ip" => {
+                let p: cablepath_ipplan::IpPlan = read("plan IP", self.store.load_ip_plan())?;
+                let rows = cablepath_ipplan::sorted(p.list(&gear));
+                let csv = cablepath_ipplan::ip_list_csv(&p, &rows);
+                ("liste-ip", rows.len(), csv)
+            }
+            "gearlist" => {
+                let l: cablepath_gearlist::GearList =
+                    read("liste de mat\u{e9}riel", self.store.load_gear_list())?;
+                let rows = l.merged(&gear);
+                let csv = cablepath_gearlist::gear_list_csv(&rows);
+                ("liste-materiel", rows.len(), csv)
+            }
+            other => return Err(AppError::Export(format!("liste inconnue : {other}"))),
+        };
+        if rows == 0 {
+            return Err(AppError::Export("liste vide : rien \u{e0} exporter".into()));
+        }
+        let path = self.write_export(name, "csv", generated_at, csv.as_bytes())?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: csv.len() as u64,
+            route_count: rows as u32,
+            unresolved_count: 0,
+        })
+    }
+
     /// Write every sub-diagram of the equipment patch (VIDEO, NETWORK, ...) as one SVG sheet to
     /// `<project>/exports/schemas-de-patch-<stamp>.svg`. Refused when no patch joins library
     /// ports; never replaces a file. `route_count` is the number of sub-diagrams.
@@ -3627,7 +3693,7 @@ impl ProjectWorkspace {
             .iter()
             .map(|i| (i.id.clone(), i.name.clone()))
             .collect();
-        let subs = diagram::all_sub_diagrams(&gear_link::wires(&gear));
+        let subs = diagram::with_master(&gear_link::wires(&gear));
         if subs.is_empty() {
             return Err(AppError::Export(
                 "aucun sch\u{e9}ma : aucun patch entre ports de la biblioth\u{e8}que".into(),
@@ -3635,7 +3701,14 @@ impl ProjectWorkspace {
         }
         let laid: Vec<_> = subs
             .iter()
-            .map(|s| (s.diagram, layout::layout(s, &names)))
+            .map(|s| {
+                let pins = gear
+                    .diagram_pos
+                    .get(s.diagram.label())
+                    .cloned()
+                    .unwrap_or_default();
+                (s.diagram, layout::layout_with(s, &names, &pins))
+            })
             .collect();
         let bytes = svg::sheet(&self.name(), &laid).into_bytes();
         let path = self.write_export("schemas-de-patch", "svg", generated_at, &bytes)?;

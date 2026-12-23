@@ -305,3 +305,31 @@ pub fn Help(text: &'static str) -> impl IntoView {
         </details>
     }
 }
+
+/// "Exporter (CSV)" of a list page. `kind` names the list for the backend.
+#[component]
+pub fn ExportCsv(
+    ctl: crate::project_ui::ProjectCtl,
+    kind: &'static str,
+    disabled: bool,
+    testid: &'static str,
+) -> impl IntoView {
+    view! {
+        <button type="button" class="btn" data-testid=testid disabled=move || disabled || ctl.busy.get()
+            on:click=move |_| ctl.on_export_list.run(kind)>{tr("Exporter (CSV)")}</button>
+    }
+}
+
+/// Where the last export of that list was written, or why it was not.
+#[component]
+pub fn ExportNote(ctl: crate::project_ui::ProjectCtl, kind: &'static str) -> impl IntoView {
+    move || {
+        ctl.list_export
+            .get()
+            .filter(|(k, _)| *k == kind)
+            .map(|(_, r)| match r {
+                Ok(r) => view! { <p class="gear-note" data-testid="list-export-result"><span class="chip ok">{tr("Export \u{e9}crit")}</span>" "<span class="mono">{r.path}</span></p> }.into_any(),
+                Err(e) => view! { <p role="alert" class="blockers">{e}</p> }.into_any(),
+            })
+    }
+}

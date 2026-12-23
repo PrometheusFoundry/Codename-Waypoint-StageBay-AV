@@ -7,6 +7,11 @@ use cablepath_desktop_ui::live_ui::*;
 use cablepath_desktop_ui::project_ui::ProjectCtl;
 use leptos::prelude::*;
 
+/// Views with an effect or a keyed list start a task; a test has no browser to run it.
+fn executor() {
+    let _ = any_spawner::Executor::init_futures_executor();
+}
+
 fn list() -> CueListDto {
     let mut l = CueListDto::default();
     add_to(&mut l, SECTION).name = "Ouverture".into();
@@ -57,6 +62,7 @@ fn a_section_takes_no_number_and_the_engine_never_starts_it() {
 
 #[test]
 fn the_page_lists_the_cues_and_says_there_is_no_clock_here() {
+    executor();
     let owner = Owner::new();
     owner.set();
     let ctl = ProjectCtl::inert(true, false);
