@@ -846,6 +846,9 @@ pub struct WorkspaceStateDto {
     /// Equipment, modules and patches as one JSON document (`cablepath-gear`); `None` = none yet.
     #[serde(default)]
     pub gear: Option<String>,
+    /// Projector, camera and hoist-load setups as one JSON document (`cablepath-rigging`); `None` = none yet.
+    #[serde(default)]
+    pub rigging: Option<String>,
     /// What the last `.ledwall` import left out or could not map (this session only).
     #[serde(default)]
     pub led_import_notes: Vec<String>,

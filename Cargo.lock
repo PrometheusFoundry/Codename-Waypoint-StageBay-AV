@@ -477,6 +477,7 @@ version = "0.1.0"
 dependencies = [
  "acadrust",
  "cablepath-app-dto",
+ "cablepath-avoffice",
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-equipment",
@@ -488,6 +489,7 @@ dependencies = [
  "cablepath-ledwall",
  "cablepath-project-store",
  "cablepath-pullsheet",
+ "cablepath-rigging",
  "cablepath-showctl",
  "cablepath-showfile",
  "cablepath-signalflow",

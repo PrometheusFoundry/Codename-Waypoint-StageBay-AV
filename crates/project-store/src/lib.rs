@@ -1037,6 +1037,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'stock_item_revisions is append-only'); END;
     ",
     ),
+    (
+        32,
+        "rigging: projector, camera and hoist-load setups as one JSON document (slice R)",
+        "
+    CREATE TABLE rigging_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1156,6 +1166,7 @@ mod measurement;
 mod package_file;
 mod permissions;
 mod reports;
+mod rigging;
 mod show;
 mod showfile;
 mod signal;
