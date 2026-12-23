@@ -8,8 +8,10 @@
 
 pub mod fader;
 pub mod osc;
+pub mod proc;
 pub mod strip;
 
 pub use fader::{db_to_level, level_to_db};
 pub use osc::{Arg, Message};
+pub use proc::{Band, BandKind, Dyn, Gate, Proc};
 pub use strip::{Bank, Kind, Strip};
