@@ -55,3 +55,28 @@ The store runs only migrations above a project's version, and its upgrade tests 
 
 ## Next
 S3: network client (HTTP and OSC, Art-Net through `showctl::wire`) behind OFF-at-start switches, private addresses only, tested against a local fake server.
+
+---
+# Slice S3: network client (same owner, same day)
+
+## Files
+- `crates/app-core/src/servernet.rs` (`ServerNet`): per-server on/off set (empty at every start), status light, browse with a 2 s cache, `run` of a server cue's items. Own std-only HTTP/1.1 client (no new dependency; chunked bodies handled), OSC through the existing `OscSender`, Art-Net triggers returned as `DmxOrderDto` for the one lighting sender (not sent here).
+- `crates/app-dto`: `ServerStatusDto`, `BrowseElementDto`, `ItemOutcomeDto`, `DmxOrderDto`.
+- Tauri commands `server_set_on`, `server_status`, `server_browse`, `server_run`; UI wrappers in `api.rs`. No screen uses them yet.
+- `showctl::servers::Element` is serde now (typed-in elements are stored as JSON).
+
+## Rules kept
+Off at start and nothing sent to an off server; IPv4 literals on the local network only, no host names, no broadcast; NOT FOUND starts nothing and the server is asked once more before deciding; a renamed or moved element comes back as `followed` for the cue to adopt; a failed action does not stop the others.
+
+## Checks
+11 tests against a fake server on this machine (`crates/app-core/tests/servernet.rs`): off at start, rename followed, deleted clip not found, layer clear, 500 is an error, green and red light, Smode bridge list and play, outside addresses refused, Art-Net trigger, simulation, manual OSC over UDP. Workspace clippy `-D warnings`: pass. Real Resolume, Smode, bridge: NOT RUN.
+
+## Known
+The backend lock is held during a call (1 to 2.5 s timeout), so a dead server slows the others. Fine for rehearsal; move to async if it bites.
+
+## Next (S4)
+Screen: server panel (add, edit, light, browse, drag into cue), server/GO TO/countdown cue types, GO TO box, BACK, macros, printable cue sheet. Waiting for the live-view PR (moves the running show to `show_run.rs`, adds migration 31); my fired-item handling goes in `show_run::fired`. Use migration 32 or later.
+
+---
+# Slice S5: printable cue sheet (same owner, same day)
+`crates/export/src/cue_sheet.rs`: `cue_sheet_pdf(&CueListDto, &CueSheetMeta)` makes a Letter portrait PDF with the server list, one row per cue (number, name, one-line action, pre-wait, follow mode, empty Notes column to write in), paged, French or English, no clock (date and revision passed in), same input same bytes. 4 tests; clippy clean. Not wired to a button yet: the Cues page button waits for the live view PR (it owns `cue_ui.rs`). Visual check of the PDF in a viewer: NOT RUN.
