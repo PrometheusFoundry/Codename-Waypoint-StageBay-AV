@@ -456,7 +456,7 @@ impl ProjectWorkspace {
 
     /// Write permission on a record: checked against its current owner and
     /// kind when it exists, and against the requested ones.
-    fn sf_need_write(
+    pub(crate) fn sf_need_write(
         &self,
         actor: &str,
         id: &str,

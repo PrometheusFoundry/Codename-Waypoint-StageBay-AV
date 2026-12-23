@@ -6,7 +6,9 @@
 
 pub mod equipment;
 pub mod i18n_msg;
+pub mod mvr;
 pub mod picks;
+pub mod plot;
 pub mod showfile;
 pub mod stock;
 pub mod units;
@@ -958,6 +960,14 @@ pub struct FixtureDto {
     pub host: String,
     pub address: i64,
     pub attrs: Vec<String>,
+    /// Free group name; empty = none.
+    #[serde(default)]
+    pub group: String,
+    /// Place on the lighting plot, whole millimetres. Both or neither.
+    #[serde(default)]
+    pub plot_x_mm: Option<i64>,
+    #[serde(default)]
+    pub plot_y_mm: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1592,6 +1602,10 @@ pub struct AudioStripDto {
     /// true = channel open (not muted).
     pub on: bool,
     pub pan: f32,
+    /// Preamp, EQ, dynamics, sends and colour as `(key, value)` pairs in natural units
+    /// (the keys of `cablepath_audio::Proc`). Only the keys this kind of strip has.
+    #[serde(default)]
+    pub params: Vec<(String, f32)>,
 }
 
 /// State of the console link.
@@ -1603,4 +1617,60 @@ pub struct AudioLinkDto {
     /// Datagrams from the console so far (0 = nothing heard yet).
     pub heard: u64,
     pub strips: Vec<AudioStripDto>,
+}
+
+/// One device the AV OFFICE import would add to Gear.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvofficeItemDto {
+    pub id: String,
+    pub name: String,
+    pub ports: usize,
+}
+
+/// One cable the AV OFFICE import would add as a patch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvofficePatchDto {
+    /// `device:port` of the source end.
+    pub from: String,
+    /// `device:port` of the target end.
+    pub to: String,
+}
+
+/// What importing an `.avoffice` file would change. Nothing is written until it is applied.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvofficePreviewDto {
+    pub project_name: String,
+    pub new_items: Vec<AvofficeItemDto>,
+    /// Device ids already in the project, left untouched.
+    pub already_present: Vec<String>,
+    pub patches: Vec<AvofficePatchDto>,
+    /// Cables that could not be staged: (cable id, reason).
+    pub rejected: Vec<(String, String)>,
+    pub ports_without_signal: usize,
+    /// What the reader could not interpret (shown as is).
+    pub warnings: Vec<String>,
+    /// Racks and networks the import would add (ids start with `avo-rack-` / `avo-net-`).
+    #[serde(default)]
+    pub racks: Vec<AvofficeItemDto>,
+    #[serde(default)]
+    pub networks: Vec<AvofficeItemDto>,
+    /// Network ids whose range was read from a three-number prefix and taken as /24.
+    #[serde(default)]
+    pub networks_assumed_24: Vec<String>,
+    /// Rack, network and wall ids already in the project.
+    #[serde(default)]
+    pub extra_present: Vec<String>,
+    /// Racks, networks or screens left out: (file id or name, reason).
+    #[serde(default)]
+    pub extra_rejected: Vec<(String, String)>,
+    /// Device slots of the new racks that were placed (row counted from the top of the rack).
+    #[serde(default)]
+    pub slots_placed: usize,
+    /// Device slots that were not placed, each with the reason.
+    #[serde(default)]
+    pub slots_unplaced: Vec<String>,
+    /// LED walls the import would add (ids start with `avo-screen-`); the name carries the
+    /// tile and the size, and `ports` is the number of removed tiles that were not applied.
+    #[serde(default)]
+    pub walls: Vec<AvofficeItemDto>,
 }

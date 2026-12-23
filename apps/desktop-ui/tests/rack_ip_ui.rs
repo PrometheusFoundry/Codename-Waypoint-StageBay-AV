@@ -95,3 +95,51 @@ fn ip_page_lists_addresses_and_reports_a_duplicate() {
     // SW and SRV share 10.0.1.5: an open finding with an Accept button.
     assert!(html.contains("data-testid=\"ip-accept\""), "{html}");
 }
+
+#[test]
+fn the_elevation_has_draggable_placements_and_drop_rows() {
+    let gear_json = gear_doc();
+    let g: Gear = serde_json::from_str(&gear_json).unwrap();
+    let ctl = ProjectCtl::inert(true, true);
+    ctl.gear.set(Some(gear_json));
+    ctl.racks.set(Some(racks_doc(&g)));
+    let html = view! { <RacksSection ctl=Some(ctl) /> }.to_html();
+    assert!(html.contains("data-testid=\"rack-drag-p1\""), "{html}");
+    assert!(html.contains("draggable=\"true\""), "{html}");
+    assert!(
+        html.contains("data-testid=\"rack-drop-12-front\""),
+        "{html}"
+    );
+    assert!(html.contains("data-testid=\"rack-drop-1-rear\""), "{html}");
+}
+
+#[test]
+fn dropping_moves_the_placement_and_refuses_an_overlap_or_out_of_range() {
+    use cablepath_desktop_ui::rack_ui::drop_move;
+    let g: Gear = serde_json::from_str(&gear_doc()).unwrap();
+    let mut r: Racks = serde_json::from_str(&racks_doc(&g)).unwrap();
+    // p1 is a 2 U device at U3-U4 on the front.
+    drop_move(&mut r, "r1", "p1", 8, false).unwrap();
+    let p = &r.rack("r1").unwrap().placements[0];
+    assert_eq!((p.ru, p.face), (8, Face::Rear));
+    // Out of range: U12 for a 2 U device does not fit a 12 U rack; nothing changes.
+    assert!(drop_move(&mut r, "r1", "p1", 12, true).is_err());
+    assert_eq!(r.rack("r1").unwrap().placements[0].ru, 8);
+    // Overlap with another device on the same face is refused.
+    r.place(
+        "r1",
+        Placement {
+            id: "p2".into(),
+            content: Content::Accessory("Tablette".into()),
+            face: Face::Rear,
+            ru: 1,
+            height: 1,
+            parts: 1,
+            slot: 0,
+        },
+        &g,
+    )
+    .unwrap();
+    assert!(drop_move(&mut r, "r1", "p1", 1, false).is_err());
+    assert!(drop_move(&mut r, "r1", "zz", 1, false).is_err());
+}

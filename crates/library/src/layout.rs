@@ -44,6 +44,16 @@ pub struct Layout {
 
 /// Lay out `sub`. `names` maps a device id to its display name (the id is used when absent).
 pub fn layout(sub: &SubDiagram, names: &BTreeMap<String, String>) -> Layout {
+    layout_with(sub, names, &BTreeMap::new())
+}
+
+/// Like [`layout`], with hand-placed devices: `pins` maps a device id to its top-left corner.
+/// Pins of devices that are not in the diagram are ignored; the canvas grows to fit them.
+pub fn layout_with(
+    sub: &SubDiagram,
+    names: &BTreeMap<String, String>,
+    pins: &BTreeMap<String, (i32, i32)>,
+) -> Layout {
     let ids = &sub.devices;
     let idx: BTreeMap<&str, usize> = ids
         .iter()
@@ -108,6 +118,8 @@ pub fn layout(sub: &SubDiagram, names: &BTreeMap<String, String>) -> Layout {
     let tallest = cols.iter().map(Vec::len).max().unwrap_or(0) as i32;
     let height = MARGIN * 2 + tallest.max(1) * NODE_H + (tallest - 1).max(0) * GAP_Y;
     let width = MARGIN * 2 + depth.max(1) as i32 * NODE_W + (depth as i32 - 1).max(0) * GAP_X;
+    let mut width = width;
+    let mut height = height;
     let mut pos = vec![(0, 0); n];
     for (c, members) in cols.iter().enumerate() {
         let col_h = members.len() as i32 * NODE_H + (members.len() as i32 - 1).max(0) * GAP_Y;
@@ -117,6 +129,13 @@ pub fn layout(sub: &SubDiagram, names: &BTreeMap<String, String>) -> Layout {
                 MARGIN + c as i32 * (NODE_W + GAP_X),
                 top + r as i32 * (NODE_H + GAP_Y),
             );
+        }
+    }
+    for i in 0..n {
+        if let Some(&(x, y)) = pins.get(&ids[i]) {
+            pos[i] = (x.max(0), y.max(0));
+            width = width.max(pos[i].0 + NODE_W + MARGIN);
+            height = height.max(pos[i].1 + NODE_H + MARGIN);
         }
     }
     let nodes = (0..n)
@@ -136,7 +155,7 @@ pub fn layout(sub: &SubDiagram, names: &BTreeMap<String, String>) -> Layout {
         .iter()
         .map(|g| {
             let (a, b) = (idx[g.from_device.as_str()], idx[g.to_device.as_str()]);
-            let (path, label_at) = route(pos[a], pos[b], layer[a] < layer[b]);
+            let (path, label_at) = route(pos[a], pos[b], pos[a].0 + NODE_W < pos[b].0);
             Edge {
                 from: g.from_device.clone(),
                 to: g.to_device.clone(),

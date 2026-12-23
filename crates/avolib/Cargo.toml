@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-avolib"
+version = "0.1.0"
+edition = "2024"
+description = "Specs-only data tables read from the author's AV OFFICE app: rack heights per device id and LED tile specs. No code, images or branding."
+publish = false
+
+[dependencies]

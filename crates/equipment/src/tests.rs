@@ -66,6 +66,8 @@ fn from_gdtf_converts_units_and_keeps_raw_properties() {
     assert_eq!(e.bodies[0].height_mm, 450);
     assert_eq!(e.modes[0].channel_count, 3);
     assert_eq!(e.modes[0].footprint_by_break.get(&1), Some(&3));
+    // Three channels claim slot 1: the first names it, the unclaimed slots are Ch2 and Ch3.
+    assert_eq!(e.modes[0].slot_names, ["Dimmer", "Ch2", "Ch3"]);
     assert_eq!(e.raw_properties[0].1["Value"], "450");
     assert!(e.id.starts_with("eq-") && e.id.len() == 19);
 }
@@ -111,4 +113,22 @@ fn duplicate_ids_in_one_import_stage_once() {
     let inc = vec![a.clone(), a.clone()];
     assert_eq!(diff(&[], &inc).len(), 1);
     assert_eq!(duplicates(&inc), vec![a.id]);
+}
+
+#[test]
+fn a_type_stored_before_slot_names_still_reads_and_shows_up_as_changed() {
+    let now = from_gdtf(&ft("Spot", Some(12.5)));
+    let mut old = serde_json::to_value(&now).unwrap();
+    for m in old["modes"].as_array_mut().unwrap() {
+        m.as_object_mut().unwrap().remove("slot_names");
+    }
+    let stored: EquipmentType = serde_json::from_value(old).unwrap();
+    assert!(stored.modes[0].slot_names.is_empty());
+    let d = diff(&[stored], &[now]);
+    assert_eq!(d[0].op, Op::Changed);
+    assert!(
+        d[0].fields.iter().any(|f| f == "modes"),
+        "{:?}",
+        d[0].fields
+    );
 }

@@ -924,6 +924,17 @@ p.chip { white-space: normal; align-items: baseline; }
 .desk-switch { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .desk-adjust { display: flex; gap: 2px; margin-top: auto; }
 .desk-adjust .btn { flex: 1; min-width: 4.4rem; font-variant-numeric: tabular-nums; }
+.desk-nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.desk-nav .desk-adjust { margin-top: 0; }
+/* Media servers (Cues page): one block per server, a light for its answer. */
+.server { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.server-head, .server-acts { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.server-light { width: 10px; height: 10px; border-radius: 50%; background: var(--bg-3); flex: none; }
+.server-light[data-state="ok"] { background: var(--ok); }
+.server-light[data-state="bad"] { background: var(--err); }
+.browse { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 18rem; overflow: auto; }
+.browse li { display: flex; align-items: center; gap: var(--s2); }
+.browse li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .desk .desk-panic { background: #6d2222; color: #fff; font-size: var(--fs-title); font-weight: 600; }
 .desk-panic:hover { background: #8a2a2a; }
 .desk + .blockers, .blockers + .blockers { margin: 0; }

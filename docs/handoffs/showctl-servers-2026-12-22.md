@@ -80,3 +80,27 @@ Screen: server panel (add, edit, light, browse, drag into cue), server/GO TO/cou
 ---
 # Slice S5: printable cue sheet (same owner, same day)
 `crates/export/src/cue_sheet.rs`: `cue_sheet_pdf(&CueListDto, &CueSheetMeta)` makes a Letter portrait PDF with the server list, one row per cue (number, name, one-line action, pre-wait, follow mode, empty Notes column to write in), paged, French or English, no clock (date and revision passed in), same input same bytes. 4 tests; clippy clean. Not wired to a button yet: the Cues page button waits for the live view PR (it owns `cue_ui.rs`). Visual check of the PDF in a viewer: NOT RUN.
+
+---
+# Slice S4: Cues page screen (2026-12-23, Leptos)
+
+## Files
+- `apps/desktop-ui/src/servers_ui.rs` (new): servers panel (add by type, edit name/IP/port/universe with the local-network check, on/off switch, status light, Check, Browse, ON/OFF into a new server cue, remove).
+- `show_run.rs`: server cues start through `server_run` when they fire; Art-Net trigger orders go into the lighting state (one sender, HTP); answers kept for the desk; `back`, `go_to`, `fire_macro`, `set_macro`, `set_server_on`. Servers are switched off when another project loads.
+- `live_ui.rs` (Desk): Back, GO TO box, macros M1 to M4 (cue picker each), notes for what a server refused or could not find, renamed elements adopted back into the cue.
+- `cue_ui.rs`: kinds Go to and Countdown (length `12:30` or time `@20:30`), continue mode Link, target column for all kinds, cue sheet button.
+- `server_ui.rs`: `dmx_levels`, `outcome_notes` (3 tests); `cue_ui.rs`: 2 tests.
+- `app-core` `Workspace::export_cue_sheet`, Tauri command `ws_export_cue_sheet` (PDF in the project's exports, language of the export language).
+
+## Checks
+- `cargo test -p cablepath-desktop-ui --lib` (9) and `--test i18n`: pass. VERIFIED.
+- wasm32 `--features tauri` clippy: no warning in the files of this slice (warnings remain in `rigging_ui.rs`, another thread's).
+- Tauri crate build: NOT RUN (container lacks gtk libraries). One command added, mirroring `ws_export_gear_patch`.
+- app-core build with the new export: NOT RUN separately beyond the UI crate's build; no test for `export_cue_sheet`.
+- Real window click-through, real Resolume/Smode/Art-Net, PDF opened in a viewer: NOT RUN.
+
+## Left
+- Macro assignments last for the session only.
+- Link waits for the known clip length; servers send no end-of-clip message yet.
+- A server cue is created per click in the browser; adding to an existing cue and typed-in elements are not wired.
+- I MISS CUE show reader: needs a sample show `.json` from Mubeen.

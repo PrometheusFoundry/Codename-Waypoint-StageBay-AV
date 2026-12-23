@@ -18,10 +18,12 @@ cablepath-labels = { path = "../labels" }
 cablepath-signalflow = { path = "../signalflow" }
 cablepath-gear = { path = "../gear" }
 cablepath-avoffice = { path = "../avoffice" }
+cablepath-avolib = { path = "../avolib" }
 cablepath-rigging = { path = "../rigging", features = ["serde"] }
 cablepath-rack = { path = "../rack" }
 cablepath-ipplan = { path = "../ipplan" }
 cablepath-gearlist = { path = "../gearlist" }
+cablepath-library = { path = "../library" }
 cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
@@ -29,8 +31,10 @@ cablepath-audio = { path = "../audio" }
 cablepath-showfile = { path = "../showfile" }
 cablepath-gdtf = { path = "../gdtf" }
 cablepath-equipment = { path = "../equipment" }
+cablepath-mvr = { path = "../mvr" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 
 [dev-dependencies]
 acadrust = { version = "=0.6.9", default-features = false }
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }

@@ -45,6 +45,11 @@ pub struct FixtureRecord {
     pub host: String,
     pub address: i64,
     pub attrs: Vec<String>,
+    /// Free group name; empty = none.
+    pub group: String,
+    /// Place on the lighting plot, millimetres. Both or neither.
+    pub plot_x_mm: Option<i64>,
+    pub plot_y_mm: Option<i64>,
 }
 
 /// A media server of the show: where it is and what was typed in for it.
@@ -107,8 +112,8 @@ impl ProjectStore {
         }
         for (i, f) in r.fixtures.iter().enumerate() {
             tx.execute(
-                "INSERT INTO light_fixtures (id, position, name, protocol, universe, host, address, attrs) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-                params![f.id, i as i64, f.name, f.protocol, f.universe, f.host, f.address, f.attrs.join(&ATTR_SEP.to_string())],
+                "INSERT INTO light_fixtures (id, position, name, protocol, universe, host, address, attrs, grp, plot_x_mm, plot_y_mm) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                params![f.id, i as i64, f.name, f.protocol, f.universe, f.host, f.address, f.attrs.join(&ATTR_SEP.to_string()), f.group, f.plot_x_mm, f.plot_y_mm],
             )?;
         }
         for (i, sv) in r.servers.iter().enumerate() {
@@ -171,7 +176,7 @@ impl ProjectStore {
         }
         let fixtures = self
             .conn
-            .prepare("SELECT id, name, protocol, universe, host, address, attrs FROM light_fixtures ORDER BY position")?
+            .prepare("SELECT id, name, protocol, universe, host, address, attrs, grp, plot_x_mm, plot_y_mm FROM light_fixtures ORDER BY position")?
             .query_map([], |r| {
                 let attrs: String = r.get(6)?;
                 Ok(FixtureRecord {
@@ -182,6 +187,9 @@ impl ProjectStore {
                     host: r.get(4)?,
                     address: r.get(5)?,
                     attrs: if attrs.is_empty() { Vec::new() } else { attrs.split(ATTR_SEP).map(String::from).collect() },
+                    group: r.get(7)?,
+                    plot_x_mm: r.get(8)?,
+                    plot_y_mm: r.get(9)?,
                 })
             })?
             .collect::<Result<_, _>>()?;

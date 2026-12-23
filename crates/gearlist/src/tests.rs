@@ -101,6 +101,7 @@ fn a_deleted_device_or_a_double_assignment_is_an_error_never_dropped() {
         kind: String::new(),
         weight_g: None,
         notes: String::new(),
+        rack: None,
         lines: vec![CaseLine {
             content: Content::Device("SW".into()),
             qty: 1,
@@ -143,4 +144,78 @@ fn the_document_round_trips_through_json() {
         serde_json::from_str::<GearList>("{}").unwrap(),
         GearList::default()
     );
+}
+
+#[test]
+fn ranges_expand_in_order_and_bad_text_is_refused() {
+    assert_eq!(
+        expand_range("1-3,7, 10:11").unwrap(),
+        vec![1, 2, 3, 7, 10, 11]
+    );
+    assert_eq!(expand_range("5").unwrap(), vec![5]);
+    for bad in ["", "a", "3-1", "0-2", "1-", "1,,2", "1-99999", "1-1000"] {
+        assert!(expand_range(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn numbered_cases_are_all_or_nothing() {
+    let mut l = GearList::default();
+    assert_eq!(l.add_numbered_cases("Caisse", "1-3", "Malle").unwrap(), 3);
+    assert_eq!(l.cases.len(), 3);
+    assert!(l.add_numbered_cases("Caisse", "3-5", "").is_err());
+    assert_eq!(l.cases.len(), 3, "nothing added when one id is taken");
+}
+
+#[test]
+fn a_rack_becomes_a_case_and_refreshes_without_losing_its_weight() {
+    use cablepath_rack::{Content as RC, Face, Placement, Racks};
+    let g = gear();
+    let mut racks = Racks::default();
+    racks.add_rack("r1", "Baie 1", 12).unwrap();
+    for (id, d, ru) in [
+        ("p1", RC::Device("SW".into()), 1),
+        ("p2", RC::Accessory("Tablette".into()), 3),
+    ] {
+        racks
+            .place(
+                "r1",
+                Placement {
+                    id: id.into(),
+                    content: d,
+                    face: Face::Front,
+                    ru,
+                    height: 1,
+                    parts: 1,
+                    slot: 0,
+                },
+                &g,
+            )
+            .unwrap();
+    }
+    let mut l = GearList::default();
+    l.add_rack_case(&racks, "r1", &g).unwrap();
+    l.set_weight("rack-r1", Some(40_000)).unwrap();
+    assert_eq!(l.case("rack-r1").unwrap().lines.len(), 2);
+    assert!(l.add_rack_case(&racks, "zz", &g).is_err());
+    l.add_rack_case(&racks, "r1", &g).unwrap();
+    assert_eq!(l.cases.len(), 1);
+    assert_eq!(l.case("rack-r1").unwrap().weight_g, Some(40_000));
+    // A device already carried elsewhere refuses the rack case.
+    let mut l2 = GearList::default();
+    l2.add_case("c", "C", "").unwrap();
+    l2.add_line("c", Content::Device("SW".into()), 1, &g)
+        .unwrap();
+    assert!(l2.add_rack_case(&racks, "r1", &g).is_err());
+}
+
+#[test]
+fn led_cases_pack_tiles_and_hold_the_remainder() {
+    let mut l = GearList::default();
+    assert_eq!(l.add_led_cases("Dalle 2.6", 25, 10, "LED").unwrap(), 3);
+    let q: Vec<u32> = l.cases.iter().map(|c| c.lines[0].qty).collect();
+    assert_eq!(q, vec![10, 10, 5]);
+    assert!(l.add_led_cases("Dalle 2.6", 5, 10, "LED").is_err());
+    assert!(l.add_led_cases("", 5, 10, "X").is_err());
+    assert!(l.add_led_cases("D", 0, 10, "Y").is_err());
 }
