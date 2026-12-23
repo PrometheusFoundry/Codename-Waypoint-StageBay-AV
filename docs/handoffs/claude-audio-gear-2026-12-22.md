@@ -26,3 +26,11 @@ Found by the browser run and fixed: the Gear page lost its selected device on ev
 - Gear has no catalog, no CSV file export (the CSV is on screen), no GearConnect-style drawing canvas, no per-cable link to the takeoff beyond a typed cable id.
 - Migration number 28: check main before merging.
 - A draft LED panel picker (catalog panels and custom panels for walls) is at `/mnt/project-files/led-panel-picker-draft.patch` for the LED thread.
+
+## Console link over IP (branch claude/audio-console-link)
+
+- `crates/app-core/src/audiolink.rs`: UDP link to an X32/M32 (port 10023). Accepts only private/local IPv4 literals; ignores datagrams from other hosts; sends `/xremote` every 8 s and reads every strip once on connect; writes fader, mute and pan.
+- Tauri commands `audio_connect`, `audio_disconnect`, `audio_snapshot`, `audio_set`; state holds one link, none at start.
+- Audio page: connection switch, OFF at every start; while on, the page polls every 250 ms and sends edits.
+- VERIFIED: 3 loopback tests (address filter, foreign/junk datagrams, read + write against a fake console); desktop-ui tests; clippy -D warnings; wasm check; Tauri crate `cargo check`.
+- NOT RUN: a real console, the browser harness (webhost has no audio commands), a real Tauri window. Protocol details are unverified against hardware.

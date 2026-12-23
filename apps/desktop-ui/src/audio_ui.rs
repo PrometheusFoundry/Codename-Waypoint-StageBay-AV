@@ -1,7 +1,7 @@
 //! Audio workspace: console strips (faders, mute, pan, names) for the
 //! Behringer X32/M32 family, modelled by `cablepath-audio`. This slice edits
-//! the strips locally; the network link to a console at an IP address is the
-//! next slice and is labelled as such on the page. Nothing is sent anywhere.
+//! the strips locally, and a switch (off at every start) links them to a console
+//! at a local IPv4 address over OSC (`app-core::audiolink`). Offline, nothing is sent.
 
 use crate::i18n::tr;
 use cablepath_audio::{Bank, Kind, fader};
@@ -36,6 +36,85 @@ pub fn AudioWorkspace() -> impl IntoView {
     let kind = RwSignal::new(Kind::Ch);
     let sel = RwSignal::new(1usize);
     let host = RwSignal::new(String::from("192.168.1.100"));
+    // The link is a switch, OFF at every start; nothing leaves the machine until it is on.
+    let linked = RwSignal::new(false);
+    let link_err = RwSignal::<Option<String>>::new(None);
+    let heard = RwSignal::new(0u64);
+    let send = move |k: Kind, n: usize, what: &'static str, v: f32| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        if linked.get_untracked() {
+            leptos::task::spawn_local(async move {
+                if let Err(e) = crate::api::audio_set(k.code(), n, what, v).await {
+                    link_err.set(Some(e));
+                }
+            });
+        }
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        let _ = (k, n, what, v);
+    };
+    let toggle = move |_| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        {
+            if linked.get_untracked() {
+                linked.set(false);
+                leptos::task::spawn_local(async move {
+                    let _ = crate::api::audio_disconnect().await;
+                });
+            } else {
+                let h = host.get_untracked();
+                link_err.set(None);
+                leptos::task::spawn_local(async move {
+                    match crate::api::audio_connect(h.trim(), 10023).await {
+                        Ok(_) => linked.set(true),
+                        Err(e) => link_err.set(Some(e)),
+                    }
+                });
+            }
+        }
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        link_err.set(Some(
+            tr("Liaison console : disponible dans l\u{2019}application de bureau.").into(),
+        ));
+    };
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    {
+        let h = set_interval_with_handle(
+            move || {
+                if !linked.get_untracked() {
+                    return;
+                }
+                leptos::task::spawn_local(async move {
+                    match crate::api::audio_snapshot().await {
+                        Ok(s) if s.connected => {
+                            heard.set(s.heard);
+                            bank.update(|b| {
+                                for x in &s.strips {
+                                    if let Some(k) =
+                                        Kind::ALL.into_iter().find(|k| k.code() == x.kind)
+                                        && let Some(t) =
+                                            b.strips.iter_mut().find(|t| t.kind == k && t.n == x.n)
+                                    {
+                                        t.name = x.name.clone();
+                                        t.fader = x.fader;
+                                        t.on = x.on;
+                                        t.pan = x.pan;
+                                    }
+                                }
+                            });
+                        }
+                        Ok(_) => linked.set(false),
+                        Err(e) => link_err.set(Some(e)),
+                    }
+                });
+            },
+            std::time::Duration::from_millis(250),
+        );
+        on_cleanup(move || {
+            if let Ok(h) = h {
+                h.clear();
+            }
+        });
+    }
     let strip_ids = move || -> Vec<usize> { (1..=kind.get().count()).collect() };
 
     view! {
@@ -50,9 +129,22 @@ pub fn AudioWorkspace() -> impl IntoView {
                         <input data-testid="audio-host" prop:value=move || host.get()
                             on:input=move |e| host.set(event_target_value(&e)) />
                     </label>
+                    <label class="field">
+                        <span>{tr("Liaison r\u{e9}seau (r\u{e9}seau local)")}</span>
+                        <button class="cw-tab" data-testid="audio-link-toggle"
+                            aria-pressed=move || linked.get().to_string()
+                            on:click=toggle>
+                            {move || if linked.get() { tr("Connect\u{e9}") } else { tr("Hors ligne") }}
+                        </button>
+                    </label>
                     <p class="muted" data-testid="audio-link-state">
-                        {tr("Hors ligne : la liaison r\u{e9}seau avec la console n\u{2019}est pas encore branch\u{e9}e. Les faders se r\u{e9}glent ici seulement.")}
+                        {move || if linked.get() {
+                            format!("{} {}", tr("Connect\u{e9} \u{e0} la console. Messages re\u{e7}us :"), heard.get())
+                        } else {
+                            tr("Hors ligne : rien n\u{2019}est envoy\u{e9}. Active la liaison pour piloter la console \u{e0} cette adresse IP (r\u{e9}seau local seulement).").to_string()
+                        }}
                     </p>
+                    {move || link_err.get().map(|e| view! { <p class="muted" data-testid="audio-link-error">{e}</p> })}
                 </div>
             </div>
             <div class="cw-pane audio-centre">
@@ -81,17 +173,17 @@ pub fn AudioWorkspace() -> impl IntoView {
                                     {has_pan.then(|| view! {
                                         <input type="range" class="pan" min="0" max="1000"
                                             prop:value=move || to_slider(pan())
-                                            on:input=move |e| { bank.update(|b| { b.set_pan(k, n, from_slider(&event_target_value(&e))); }); } />
+                                            on:input=move |e| { let v = from_slider(&event_target_value(&e)); bank.update(|b| { b.set_pan(k, n, v); }); send(k, n, "pan", v); } />
                                     })}
                                     <input type="range" class="fader" min="0" max="1000"
                                         data-testid=format!("fader-{}-{n}", k.code())
                                         prop:value=move || to_slider(lvl())
-                                        on:input=move |e| { bank.update(|b| { b.set_fader(k, n, from_slider(&event_target_value(&e))); }); } />
+                                        on:input=move |e| { let v = from_slider(&event_target_value(&e)); bank.update(|b| { b.set_fader(k, n, v); }); send(k, n, "fader", v); } />
                                     <div class="mx-db">{move || fader::label(lvl())}</div>
                                     <button class="mx-mute" class:mx-muted=move || !on()
                                         data-testid=format!("mute-{}-{n}", k.code())
                                         aria-pressed=move || (!on()).to_string()
-                                        on:click=move |_| { let m = on(); bank.update(|b| { b.set_muted(k, n, m); }); }>
+                                        on:click=move |_| { let m = on(); bank.update(|b| { b.set_muted(k, n, m); }); send(k, n, "on", if m { 0.0 } else { 1.0 }); }>
                                         {tr("Mute")}</button>
                                     <div class="mx-num">{n}</div>
                                 </div>

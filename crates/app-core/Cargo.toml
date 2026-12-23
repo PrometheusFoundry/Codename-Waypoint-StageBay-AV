@@ -24,6 +24,7 @@ cablepath-ipplan = { path = "../ipplan" }
 cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
+cablepath-audio = { path = "../audio" }
 cablepath-showfile = { path = "../showfile" }
 cablepath-gdtf = { path = "../gdtf" }
 cablepath-equipment = { path = "../equipment" }

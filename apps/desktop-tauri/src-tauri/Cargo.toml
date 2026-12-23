@@ -19,6 +19,7 @@ cablepath-app-dto = { path = "../../../crates/app-dto" }
 cablepath-view = { path = "../../../crates/view", features = ["build"] }
 cablepath-showctl = { path = "../../../crates/showctl" }
 cablepath-showplayer = { path = "../../../crates/showplayer" }
+cablepath-showctl = { path = "../../../crates/showctl" }
 tauri = { version = "=2.12.4", features = [] }
 # Second launch focuses the running window instead of crashing on the
 # shared WebView2 profile. Official Tauri plugin, Apache-2.0 OR MIT, offline.
