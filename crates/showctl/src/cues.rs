@@ -46,6 +46,9 @@ pub enum CueKind {
     /// Actions on media server elements (Resolume, Smode, Art-Net triggers, OSC
     /// commands). `duration_ms` is the known length of the clip or timeline.
     Server { items: Vec<Item> },
+    /// An audio, video or image file for the media player. `duration_ms` is
+    /// the known length; a still image without one stays until stopped.
+    Media { media: crate::media::MediaCue },
     /// Moves NEXT to the cue with this number and restores the state as if the
     /// cues before it had played. With a follow or continue it also starts it,
     /// which makes a loop.
@@ -91,6 +94,13 @@ impl Cue {
             CueKind::Wait | CueKind::Memo => self.duration_ms.max(0),
             CueKind::Osc { .. } | CueKind::GoTo { .. } => 0,
             CueKind::Server { .. } => self.duration_ms.max(0),
+            CueKind::Media { media } => {
+                if self.duration_ms > 0 {
+                    self.duration_ms
+                } else {
+                    media.bounded_ms()
+                }
+            }
             CueKind::Countdown {
                 to: CountdownTo::After(ms),
             } => (*ms).max(0),
@@ -513,7 +523,9 @@ impl Engine {
     /// run over it: notes, waits, countdowns and clips of a known length.
     fn is_hold(&self, i: usize) -> bool {
         match self.cues[i].kind {
-            CueKind::Memo | CueKind::Wait | CueKind::Server { .. } => self.cues[i].run_ms() > 0,
+            CueKind::Memo | CueKind::Wait | CueKind::Server { .. } | CueKind::Media { .. } => {
+                self.cues[i].run_ms() > 0
+            }
             CueKind::Countdown { .. } => true,
             _ => false,
         }

@@ -3,6 +3,18 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Copier la ligne", "Copy the row"),
+    ("Copier les identifiants", "Copy the IDs"),
+    ("Nouvelle baie", "New rack"),
+    ("Nouveau r\u{e9}seau", "New network"),
+    ("Nouvelle entr\u{e9}e", "New entry"),
+    ("Nouvelle caisse", "New case"),
+    ("Nouveau lot", "New bundle"),
+    ("Nouvel \u{e9}l\u{e9}ment", "New item"),
+    ("Nouveau module", "New module"),
+    ("Nouveau spectacle", "New show"),
+    ("Rechercher dans la biblioth\u{e8}que", "Search the library"),
+    ("Rechercher dans le stock", "Search the stock"),
     (
         " r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier",
         " network(s): range read as /24 from the prefix, please check",
@@ -2854,6 +2866,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Every server is off at every start. Local network only.",
     ),
     ("Compte \u{e0} rebours", "Countdown"),
+    ("M\u{e9}dia", "Media"),
+    ("Vid\u{e9}o", "Video"),
+    ("Cue m\u{e9}dia :", "Media cue:"),
+    ("Fichier m\u{e9}dia", "Media file"),
+    ("Chemin du fichier", "File path"),
     (
         "Compte \u{e0} rebours : saisissez une dur\u{e9}e (12:30) ou une heure (@20:30).",
         "Countdown: enter a length (12:30) or a time (@20:30).",

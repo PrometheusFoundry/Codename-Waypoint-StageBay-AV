@@ -1106,6 +1106,36 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        39,
+        "show control: media cue kind (audio, video, image files in the one cue list)",
+        "
+    CREATE TABLE cues_v39 (
+        id           INTEGER PRIMARY KEY,
+        position     INTEGER NOT NULL UNIQUE,
+        number       TEXT NOT NULL DEFAULT '',
+        name         TEXT NOT NULL DEFAULT '',
+        kind         TEXT NOT NULL CHECK (kind IN ('memo','wait','light','osc','server','goto','countdown','media')),
+        duration_ms  INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        pre_wait_ms  INTEGER NOT NULL DEFAULT 0 CHECK (pre_wait_ms >= 0),
+        post_wait_ms INTEGER NOT NULL DEFAULT 0 CHECK (post_wait_ms >= 0),
+        cont         TEXT NOT NULL DEFAULT 'none' CHECK (cont IN ('none','continue','follow','link')),
+        armed        INTEGER NOT NULL DEFAULT 1 CHECK (armed IN (0,1)),
+        protocol     TEXT NOT NULL DEFAULT '' CHECK (protocol IN ('','sacn','artnet')),
+        universe     INTEGER NOT NULL DEFAULT 0 CHECK (universe BETWEEN 0 AND 63999),
+        host         TEXT NOT NULL DEFAULT '',
+        channels     TEXT NOT NULL DEFAULT '',
+        fade_ms      INTEGER NOT NULL DEFAULT 0 CHECK (fade_ms >= 0),
+        osc_address  TEXT NOT NULL DEFAULT '',
+        osc_args     TEXT NOT NULL DEFAULT '',
+        payload      TEXT NOT NULL DEFAULT '' CHECK (payload = '' OR json_valid(payload))
+    ) STRICT;
+    INSERT INTO cues_v39 (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload)
+        SELECT id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload FROM cues;
+    DROP TABLE cues;
+    ALTER TABLE cues_v39 RENAME TO cues;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

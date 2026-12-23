@@ -41,6 +41,16 @@ pub fn server_items(payload: &str) -> Result<Vec<Item>, String> {
         .map_err(|e| format!("actions serveur illisibles : {e}"))
 }
 
+/// Payload of a `media` cue.
+pub fn media_payload(m: &cablepath_showctl::media::MediaCue) -> String {
+    serde_json::to_string(m).unwrap_or_default()
+}
+
+/// The media of a `media` cue's payload, or the French reason it is unreadable.
+pub fn media_cue(payload: &str) -> Result<cablepath_showctl::media::MediaCue, String> {
+    serde_json::from_str(payload).map_err(|e| format!("cue m\u{e9}dia illisible : {e}"))
+}
+
 pub fn goto_payload(target: &str) -> String {
     serde_json::to_string(&GotoPayload {
         target: target.trim().into(),
@@ -154,6 +164,9 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                 "server" => CueKind::Server {
                     items: server_items(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
+                "media" => CueKind::Media {
+                    media: media_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
                 "goto" => CueKind::GoTo {
                     target: goto_target(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
@@ -227,6 +240,30 @@ mod payload_tests {
         assert!(countdown_to(r#"{"after_ms":-1}"#).is_err());
         assert!(countdown_to(r#"{"at_ms":86400000}"#).is_err());
         assert!(countdown_to(r#"{"after_ms":1,"at_ms":2}"#).is_err());
+    }
+
+    #[test]
+    fn media_cues_reach_the_engine_with_their_length() {
+        use cablepath_showctl::media::{MediaCue, MediaKind};
+        let mut m = MediaCue::new(MediaKind::Video, "intro.mp4");
+        m.start_ms = 1000;
+        m.end_ms = 6000;
+        let l = CueListDto {
+            cues: vec![crate::CueDto {
+                id: 1,
+                kind: "media".into(),
+                payload: media_payload(&m),
+                armed: true,
+                ..crate::CueDto::default()
+            }],
+            ..CueListDto::default()
+        };
+        let cues = engine_cues(&l).unwrap();
+        assert_eq!(cues[0].run_ms(), 5000);
+        assert!(matches!(&cues[0].kind, CueKind::Media { media } if media.file == "intro.mp4"));
+        let mut bad = l.clone();
+        bad.cues[0].payload = "{\"kind\":\"gif\"}".into();
+        assert!(engine_cues(&bad).unwrap_err().starts_with("cue 1"));
     }
 
     #[test]
