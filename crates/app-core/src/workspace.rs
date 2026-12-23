@@ -317,6 +317,8 @@ fn mapping_from_dto(m: &ColumnMappingDto) -> ColumnMapping {
 impl ProjectWorkspace {
     /// Create an empty `<name>.cablepath` project.
     pub fn create(path: &Path) -> Result<Self, AppError> {
+        let path = crate::complete_new_project_path(path);
+        let path = path.as_path();
         crate::check_project_path(path)?;
         let store = ProjectStore::create(path)?;
         Ok(Self::empty(path, store))
