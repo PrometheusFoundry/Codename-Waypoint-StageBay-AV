@@ -670,6 +670,10 @@ mod tauri_ipc {
         )
     }
 
+    pub async fn ws_export_cue_sheet() -> Result<ExportResultDto, String> {
+        parse_export_result(&invoke_json("ws_export_cue_sheet", serde_json::json!({})).await?)
+    }
+
     pub async fn ws_export_pull_list() -> Result<ExportResultDto, String> {
         parse_export_result(&invoke_json("ws_export_pull_list", serde_json::json!({})).await?)
     }
@@ -1048,9 +1052,9 @@ pub use tauri_ipc::{
     ws_avoffice_preview, ws_cancel_inventory, ws_cancel_library, ws_cancel_pullsheet, ws_close,
     ws_command, ws_create_archive, ws_create_backup, ws_equipment_apply, ws_equipment_decide,
     ws_equipment_discard, ws_equipment_library, ws_equipment_pending, ws_equipment_stage,
-    ws_export, ws_export_annotated_dxf, ws_export_documentation, ws_export_gear_patch,
-    ws_export_labels, ws_export_led, ws_export_library, ws_export_pull_list, ws_export_selection,
-    ws_list_backups, ws_preview_inventory, ws_preview_library, ws_preview_pullsheet,
-    ws_publish_documentation, ws_restore_backup, ws_state, ws_stock_apply, ws_stock_catalogue,
-    ws_stock_decide, ws_stock_discard, ws_stock_pending, ws_stock_stage,
+    ws_export, ws_export_annotated_dxf, ws_export_cue_sheet, ws_export_documentation,
+    ws_export_gear_patch, ws_export_labels, ws_export_led, ws_export_library, ws_export_pull_list,
+    ws_export_selection, ws_list_backups, ws_preview_inventory, ws_preview_library,
+    ws_preview_pullsheet, ws_publish_documentation, ws_restore_backup, ws_state, ws_stock_apply,
+    ws_stock_catalogue, ws_stock_decide, ws_stock_discard, ws_stock_pending, ws_stock_stage,
 };

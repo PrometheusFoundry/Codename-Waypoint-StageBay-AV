@@ -3534,6 +3534,32 @@ impl ProjectWorkspace {
         })
     }
 
+    /// The printable cue sheet (PDF) of the project's cue list, written to the
+    /// project's exports. An empty list is refused rather than printing a blank page.
+    pub fn export_cue_sheet(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        let rec = self.store.load_cue_list().map_err(store_err)?;
+        if rec.cues.is_empty() {
+            return Err(AppError::Export(
+                "feuille de cues vide : ajoutez des cues d'abord".into(),
+            ));
+        }
+        let list = crate::showcontrol::to_dto(&rec);
+        let meta = cablepath_export::cue_sheet::CueSheetMeta {
+            title: self.name(),
+            date: generated_at.chars().take(10).collect(),
+            revision: String::new(),
+            french: self.export_lang == cablepath_app_dto::i18n_msg::ExportLang::Fr,
+        };
+        let bytes = cablepath_export::cue_sheet::cue_sheet_pdf(&list, &meta);
+        let path = self.write_export("feuille-de-cues", "pdf", generated_at, &bytes)?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: 0,
+            unresolved_count: 0,
+        })
+    }
+
     /// Write the equipment patch list as CSV to
     /// `<project>/exports/liste-de-patch-<stamp>.csv`. Refused when nothing is
     /// patched; never replaces a file. `route_count` is the number of patches.
