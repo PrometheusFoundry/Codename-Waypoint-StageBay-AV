@@ -11,7 +11,7 @@ def setsel(e,v):
     d.execute_script("const s=arguments[0]; s.value=arguments[1]; s.dispatchEvent(new Event('change',{bubbles:true}));", e, v)
 try:
     nav(d,"Projets")
-    typ(tid(d,"project-path"),PROJ); btn(d,"Ouvrir").click(); time.sleep(2)
+    d.find_element(By.CSS_SELECTOR,".project-file .by-path > summary").click(); typ(tid(d,"project-path"),PROJ); tid(d,"project-path-open").click(); time.sleep(2)
     log("reopened rows", rows(d) if False else "", alerts(d))
     nav(d,"Réglages"); time.sleep(0.5); tid(d,"set-tab-2").click()
     typ(tid(d,"inv-path"),O+"/ProductList.csv"); tid(d,"inv-preview").click(); time.sleep(1)

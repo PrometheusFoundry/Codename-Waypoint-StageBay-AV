@@ -1418,6 +1418,13 @@ fn ws_export_pull_list(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppE
     with_all_measured(&ws, |w| w.export_pull_list(&at))
 }
 
+/// Export the equipment patch list as CSV.
+#[tauri::command(async)]
+fn ws_export_gear_patch(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_gear_patch(&at))
+}
+
 /// Write cable labels as a PDF on an Avery sheet (`route_ids` empty = all cables).
 #[tauri::command(async)]
 fn ws_export_labels(
@@ -1806,6 +1813,7 @@ pub fn run() {
             ws_export,
             ws_export_selection,
             ws_export_pull_list,
+            ws_export_gear_patch,
             ws_export_annotated_dxf,
             ws_export_labels,
             ws_trace_planned,

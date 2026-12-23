@@ -57,8 +57,10 @@ fn saved_equipment_shows_modules_ports_and_the_patch_list() {
     assert!(html.contains("C-007"), "{html}");
     // 4 ports, 2 used: 2 left.
     assert!(html.contains("2 ports non patch"), "{html}");
-    // The CSV of the patch list is on the page.
-    assert!(html.contains("From item,From module"), "{html}");
+    // The patch list can be exported.
+    let at = html.find("data-testid=\"gear-export\"").unwrap();
+    let tag = &html[at..at + html[at..].find('>').unwrap()];
+    assert!(!tag.contains("disabled"), "{tag}");
 }
 
 #[test]
@@ -97,7 +99,7 @@ fn library_block_adapters_and_sub_diagrams_render() {
     .unwrap();
     let html = render(true, Some(serde_json::to_string(&g).unwrap()));
     assert!(
-        html.contains("gear-lib-model") && html.contains("gear-lib-add"),
+        html.contains("gear-lib-model") && html.contains("gear-add-item"),
         "{html}"
     );
     assert!(
