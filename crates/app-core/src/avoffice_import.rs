@@ -171,3 +171,159 @@ pub fn apply(pv: &Preview, gear: &mut Gear) {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Racks, networks and LED screens (slice I, part 2)
+// ---------------------------------------------------------------------------
+
+use cablepath_ipplan::{IpPlan, Network as IpNetwork};
+use cablepath_rack::{Rack as RackDoc, Racks};
+
+/// Id given to a rack imported from AV OFFICE (stable, so a second import adds nothing).
+pub fn rack_id(avo_id: &str) -> String {
+    format!("avo-rack-{avo_id}")
+}
+
+/// Id given to an imported network.
+pub fn network_id(avo_id: &str) -> String {
+    format!("avo-net-{avo_id}")
+}
+
+/// A screen found in the file. It is reported, never written: the tile (pixels, size,
+/// weight, power) lives in AV OFFICE's own library, and StageBay does not guess a panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenNote {
+    pub name: String,
+    pub tile_id: String,
+    pub cols: i64,
+    pub rows: i64,
+    pub removed_tiles: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtraPreview {
+    pub new_racks: Vec<RackDoc>,
+    pub racks_present: Vec<String>,
+    /// Racks left out, with the reason (id, why).
+    pub racks_rejected: Vec<(String, String)>,
+    /// Device slots of the new racks that were not placed (row meaning and device height
+    /// are not in the file), so the user knows what is left to place by hand.
+    pub slots_not_placed: usize,
+    pub new_networks: Vec<IpNetwork>,
+    pub networks_present: Vec<String>,
+    /// Network ids whose range was read from a three-number prefix and taken as /24.
+    pub networks_assumed_24: Vec<String>,
+    pub networks_rejected: Vec<(String, String)>,
+    pub screens: Vec<ScreenNote>,
+}
+
+/// The range of an AV OFFICE network: a full `a.b.c.d/len` as is, or a prefix `a.b.c`
+/// (a trailing dot is tolerated) which is read as that /24. The second flag says the /24
+/// was assumed.
+fn network_range(prefix: &str) -> Option<(String, bool)> {
+    let p = prefix.trim().trim_end_matches('.');
+    if p.contains('/') {
+        return cablepath_ipplan::parse_cidr(p).map(|_| (p.to_string(), false));
+    }
+    let parts: Vec<&str> = p.split('.').collect();
+    if parts.len() == 3 && parts.iter().all(|x| x.parse::<u8>().is_ok()) {
+        return Some((format!("{p}.0/24"), true));
+    }
+    None
+}
+
+pub fn preview_extra(p: &Project, racks: &Racks, plan: &IpPlan) -> ExtraPreview {
+    let mut out = ExtraPreview {
+        new_racks: Vec::new(),
+        racks_present: Vec::new(),
+        racks_rejected: Vec::new(),
+        slots_not_placed: 0,
+        new_networks: Vec::new(),
+        networks_present: Vec::new(),
+        networks_assumed_24: Vec::new(),
+        networks_rejected: Vec::new(),
+        screens: Vec::new(),
+    };
+    let mut staged = racks.clone();
+    for r in &p.racks {
+        let id = rack_id(&r.id);
+        if staged.rack(&id).is_some() {
+            out.racks_present.push(id);
+            continue;
+        }
+        let units = u16::try_from(r.units).unwrap_or(0);
+        match staged.add_rack(&id, &r.name, units) {
+            Ok(()) => {
+                let rack = staged.racks.iter_mut().find(|x| x.id == id).unwrap();
+                if !r.slots.is_empty() {
+                    let list: Vec<String> = r
+                        .slots
+                        .iter()
+                        .map(|s| format!("{} (rang {})", item_id(&s.node_id), s.row))
+                        .collect();
+                    rack.notes = format!(
+                        "Emplacements AV OFFICE non plac\u{e9}s (le fichier donne un rang, pas une hauteur ni une face) : {}",
+                        list.join(", ")
+                    );
+                }
+                out.slots_not_placed += r.slots.len();
+                out.new_racks.push(rack.clone());
+            }
+            Err(why) => out.racks_rejected.push((r.id.clone(), why)),
+        }
+    }
+    let mut staged_plan = plan.clone();
+    for n in &p.networks {
+        let id = network_id(&n.id);
+        if staged_plan.network(&id).is_some() {
+            out.networks_present.push(id);
+            continue;
+        }
+        let Some((cidr, assumed)) = network_range(&n.prefix) else {
+            out.networks_rejected.push((
+                n.id.clone(),
+                format!(
+                    "le pr\u{e9}fixe \u{ab}\u{a0}{}\u{a0}\u{bb} n\u{2019}est pas une plage",
+                    n.prefix
+                ),
+            ));
+            continue;
+        };
+        match staged_plan.add_network(&id, &n.name, &cidr, None) {
+            Ok(()) => {
+                if assumed {
+                    out.networks_assumed_24.push(id.clone());
+                }
+                out.new_networks
+                    .push(staged_plan.network(&id).unwrap().clone());
+            }
+            Err(why) => out.networks_rejected.push((n.id.clone(), why)),
+        }
+    }
+    out.screens = p
+        .screens
+        .iter()
+        .map(|s| ScreenNote {
+            name: s.name.clone(),
+            tile_id: s.tile_id.clone(),
+            cols: s.cols,
+            rows: s.rows,
+            removed_tiles: s.removed_tiles,
+        })
+        .collect();
+    out
+}
+
+/// Add what the preview listed, except the ids in `skip`.
+pub fn apply_extra(pv: &ExtraPreview, skip: &[String], racks: &mut Racks, plan: &mut IpPlan) {
+    for r in &pv.new_racks {
+        if !skip.contains(&r.id) && racks.rack(&r.id).is_none() {
+            racks.racks.push(r.clone());
+        }
+    }
+    for n in &pv.new_networks {
+        if !skip.contains(&n.id) && plan.network(&n.id).is_none() {
+            plan.networks.push(n.clone());
+        }
+    }
+}

@@ -1635,4 +1635,24 @@ pub struct AvofficePreviewDto {
     pub ports_without_signal: usize,
     /// What the reader could not interpret (shown as is).
     pub warnings: Vec<String>,
+    /// Racks and networks the import would add (ids start with `avo-rack-` / `avo-net-`).
+    #[serde(default)]
+    pub racks: Vec<AvofficeItemDto>,
+    #[serde(default)]
+    pub networks: Vec<AvofficeItemDto>,
+    /// Network ids whose range was read from a three-number prefix and taken as /24.
+    #[serde(default)]
+    pub networks_assumed_24: Vec<String>,
+    /// Rack and network ids already in the project.
+    #[serde(default)]
+    pub extra_present: Vec<String>,
+    /// Racks or networks left out: (file id, reason).
+    #[serde(default)]
+    pub extra_rejected: Vec<(String, String)>,
+    /// Device slots of the new racks that were not placed.
+    #[serde(default)]
+    pub slots_not_placed: usize,
+    /// LED screens found in the file. Reported only: their tile data is not in the file.
+    #[serde(default)]
+    pub screens: Vec<String>,
 }
