@@ -1048,7 +1048,7 @@ pub fn AppView(
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
-        Section::Rigging => view! { <crate::rigging_ui::RiggingSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
+        Section::Rigging => view! { <crate::rigging_ui::RiggingSection ctl=project_ctl.filter(|_| led_open.get()) units=units_signal /> }.into_any(),
         Section::Racks => view! { <crate::rack_ui::RacksSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::GearList => view! { <crate::gearlist_ui::GearListSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::IpList => view! { <crate::ip_ui::IpSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),

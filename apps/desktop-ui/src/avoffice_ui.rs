@@ -5,7 +5,7 @@
 
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
-use cablepath_app_dto::AvofficePreviewDto;
+use cablepath_app_dto::{AvofficeItemDto, AvofficePreviewDto};
 use leptos::prelude::*;
 
 #[component]
@@ -55,101 +55,146 @@ pub fn AvofficeImport(ctl: ProjectCtl) -> impl IntoView {
 
     let review = move || {
         preview.get().map(|pv| {
-            let skippable = |list: &[cablepath_app_dto::AvofficeItemDto], testid: &'static str, unit: Option<&'static str>| {
-                list.iter()
-                    .map(|i| {
-                        let id = StoredValue::new(i.id.clone());
-                        let skipped = move || skip.with(|s| s.contains(&id.get_value()));
-                        let detail = match unit {
-                            Some(u) => format!(" \u{b7} {} {}", i.ports, u),
-                            None => String::new(),
-                        };
-                        view! {
-                            <li class="chip" data-testid=testid class:muted=skipped>
-                                <span class="grow"><strong>{i.name.clone()}</strong>{detail}</span>
-                                <button type="button" class="btn compact" data-testid="avo-skip" aria-pressed=move || skipped().to_string()
-                                    on:click=move |_| skip.update(|s| {
-                                        let id = id.get_value();
-                                        if let Some(k) = s.iter().position(|x| *x == id) { s.remove(k); } else { s.push(id); }
-                                    })>
-                                    {move || if skipped() { tr("Inclure") } else { tr("Ignorer") }}
-                                </button>
-                            </li>
-                        }
-                    })
-                    .collect_view()
-            };
-            let items = skippable(&pv.new_items, "avo-item", Some(tr("ports")));
-            let racks = skippable(&pv.racks, "avo-rack", Some(tr("U")));
-            let networks = skippable(&pv.networks, "avo-network", None);
-            let assumed = pv.networks_assumed_24.clone();
-            let assumed_note = (!assumed.is_empty()).then(|| view! {
-                <p class="chip warn" data-testid="avo-assumed24">{assumed.len()}{tr(" r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier")}</p>
-            });
-            let walls = skippable(&pv.walls, "avo-wall", None);
-            let walls_note = pv.walls.iter().any(|w| w.ports > 0).then(|| view! {
-                <p class="chip warn" data-testid="avo-wall-removed">{tr("Tuiles retir\u{e9}es non appliqu\u{e9}es : l'origine des cases du fichier n'est pas v\u{e9}rifi\u{e9}e, \u{e0} retirer \u{e0} la main. Panneaux = valeurs de catalogue \u{e0} v\u{e9}rifier.")}</p>
-            });
-            let slots_note = (pv.slots_placed > 0 || !pv.slots_unplaced.is_empty()).then(|| view! {
-                <p class="muted small" data-testid="avo-slots">{pv.slots_placed}{tr(" appareil(s) plac\u{e9}(s) en baie (rang compt\u{e9} depuis le haut) \u{b7} ")}{pv.slots_unplaced.len()}{tr(" non plac\u{e9}(s)")}</p>
-            });
-            let unplaced = pv.slots_unplaced.iter().map(|t| view! { <li class="chip warn" data-testid="avo-unplaced">{t.clone()}</li> }).collect_view();
-            let extra_rejected = pv.extra_rejected.iter().map(|(id, why)| view! { <li class="chip warn" data-testid="avo-rejected">{format!("{id} : {why}")}</li> }).collect_view();
-            let patches = pv
-                .patches
-                .iter()
-                .take(50)
-                .map(|p| view! { <li class="muted small mono">{format!("{} \u{2192} {}", p.from, p.to)}</li> })
-                .collect_view();
-            let more = (pv.patches.len() > 50).then(|| format!("+{}", pv.patches.len() - 50));
-            let rejected = pv
-                .rejected
-                .iter()
-                .map(|(id, why)| view! { <li class="chip warn" data-testid="avo-rejected">{format!("{id} : {why}")}</li> })
-                .collect_view();
-            let warnings = pv
-                .warnings
-                .iter()
-                .map(|w| view! { <li class="muted small">{w.clone()}</li> })
-                .collect_view();
             view! {
-                <div data-testid="avo-review">
-                    <p class="muted small">{tr("Rien n'est \u{e9}crit avant \u{ab} Appliquer \u{bb}. Les signaux ne sont pas dans le fichier : ils restent vides, jamais devin\u{e9}s.")}</p>
-                    <p data-testid="avo-counts">
-                        {pv.new_items.len()}{tr(" appareil(s) \u{e0} ajouter \u{b7} ")}{pv.patches.len()}{tr(" c\u{e2}ble(s) \u{b7} ")}{pv.already_present.len()}{tr(" d\u{e9}j\u{e0} pr\u{e9}sent(s)")}
-                    </p>
-                    <p class="muted small" data-testid="avo-nosignal">{pv.ports_without_signal}{tr(" port(s) sans signal dans le fichier")}</p>
-                    <ul class="list-plain">{items}</ul>
-                    <ul class="list-plain" data-testid="avo-racks">{racks}</ul>
-                    {slots_note}
-                    <ul class="list-plain">{unplaced}</ul>
-                    <ul class="list-plain" data-testid="avo-networks">{networks}</ul>
-                    {assumed_note}
-                    <ul class="list-plain">{extra_rejected}</ul>
-                    <ul class="list-plain" data-testid="avo-walls">{walls}</ul>
-                    {walls_note}
-                    <ul class="list-plain" data-testid="avo-patches">{patches}</ul>
-                    {more.map(|m| view! { <p class="muted small">{m}</p> })}
-                    <ul class="list-plain">{rejected}</ul>
-                    <ul class="list-plain">{warnings}</ul>
-                    <div class="row">
-                        <button type="button" class="btn primary" data-testid="avo-apply" disabled=move || busy.get() on:click=on_apply>{tr("Appliquer")}</button>
-                        <button type="button" class="btn compact" data-testid="avo-discard" on:click=on_discard>{tr("Abandonner")}</button>
-                    </div>
+                <AvofficeReview pv=pv skip=skip />
+                <div class="side-actions">
+                    <button type="button" class="btn primary" data-testid="avo-apply" disabled=move || busy.get() on:click=on_apply>{tr("Appliquer")}</button>
+                    <button type="button" class="btn" data-testid="avo-discard" on:click=on_discard>{tr("Abandonner")}</button>
                 </div>
             }
         })
     };
 
     view! {
-        <div data-testid="avo-import">
-            <div class="pane-head"><h2>{tr("Importer AV OFFICE")}</h2></div>
-            <div class="concept-rows">
-                {move || error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="avo-error">{e}</p> })}
-                <button type="button" class="btn" data-testid="avo-pick"
-                    disabled=move || busy.get() || preview.with(Option::is_some) on:click=on_pick>{tr("Choisir un fichier .avoffice\u{2026}")}</button>
-            </div>
+        <div class="avo-import" data-testid="avo-import">
+            <h3>{tr("Importer AV OFFICE")}</h3>
+            <crate::components::Help text=tr("Rien n'est \u{e9}crit avant \u{ab} Appliquer \u{bb}. Les signaux ne sont pas dans le fichier : ils restent vides, jamais devin\u{e9}s.") />
+            {move || preview.with(Option::is_none).then(|| view! {
+                <button type="button" class="btn" data-testid="avo-pick" disabled=move || busy.get() on:click=on_pick>{tr("Choisir un fichier .avoffice\u{2026}")}</button>
+            })}
+            {move || error.get().map(|e| view! { <p class="blockers foot" role="alert" data-testid="avo-error">{e}</p> })}
             {review}
+        </div>
+    }
+}
+
+/// What the file would add, kind by kind: a tick keeps a line, no tick leaves it out.
+/// What cannot be added, and what has to be checked by hand, stands out from the rest.
+#[component]
+pub fn AvofficeReview(pv: AvofficePreviewDto, skip: RwSignal<Vec<String>>) -> impl IntoView {
+    let row = move |i: &AvofficeItemDto, testid: &'static str, detail: String| {
+        let id = StoredValue::new(i.id.clone());
+        let kept = move || !skip.with(|s| s.contains(&id.get_value()));
+        view! {
+            <li data-testid=testid><label class:muted=move || !kept()>
+                <input type="checkbox" data-testid="avo-skip" prop:checked=kept
+                    on:change=move |e| { let on = event_target_checked(&e); skip.update(|s| {
+                        let id = id.get_value();
+                        s.retain(|x| *x != id);
+                        if !on { s.push(id); }
+                    }); } />
+                <span>{i.name.clone()}</span><span class="muted">{detail}</span>
+            </label></li>
+        }
+        .into_any()
+    };
+    let group = |title: &'static str, testid: &'static str, n: usize, rows: Vec<AnyView>| {
+        (n > 0).then(|| view! {
+            <details class="avo-group" open=true data-testid=testid>
+                <summary><span>{title}</span><span class="muted">{n}</span></summary><ul>{rows}</ul>
+            </details>
+        })
+    };
+    let note = |testid: &'static str, text: String| {
+        view! { <p class="chip warn" data-testid=testid>{text}</p> }
+    };
+    let list = |items: &[AvofficeItemDto], testid: &'static str, unit: &'static str| {
+        items
+            .iter()
+            .map(|i| {
+                row(
+                    i,
+                    testid,
+                    if unit.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{} {unit}", i.ports)
+                    },
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let items = group(
+        tr("Appareils"),
+        "avo-items",
+        pv.new_items.len(),
+        list(&pv.new_items, "avo-item", tr("ports")),
+    );
+    let racks = group(
+        tr("Baies"),
+        "avo-racks",
+        pv.racks.len(),
+        list(&pv.racks, "avo-rack", tr("U")),
+    );
+    let networks = group(
+        tr("R\u{e9}seaux"),
+        "avo-networks",
+        pv.networks.len(),
+        list(&pv.networks, "avo-network", ""),
+    );
+    let walls = group(
+        tr("Murs LED"),
+        "avo-walls",
+        pv.walls.len(),
+        list(&pv.walls, "avo-wall", ""),
+    );
+    let patches = group(
+        tr("C\u{e2}bles"),
+        "avo-patches",
+        pv.patches.len(),
+        pv.patches
+            .iter()
+            .map(|p| {
+                view! { <li><span>{p.from.clone()}</span><span>{p.to.clone()}</span></li> }
+                    .into_any()
+            })
+            .collect(),
+    );
+    let left_out: Vec<AnyView> = pv
+        .rejected
+        .iter()
+        .chain(&pv.extra_rejected)
+        .map(|(id, why)| view! { <li data-testid="avo-rejected"><span>{id.clone()}</span><span>{why.clone()}</span></li> }.into_any())
+        .chain(pv.slots_unplaced.iter().map(|t| view! { <li data-testid="avo-unplaced"><span>{t.clone()}</span></li> }.into_any()))
+        .chain(pv.warnings.iter().map(|w| view! { <li><span>{w.clone()}</span></li> }.into_any()))
+        .collect();
+    let left_out = (!left_out.is_empty()).then(|| view! {
+        <div class="avo-left" role="status"><strong>{tr("Non repris du fichier")}</strong><ul>{left_out}</ul></div>
+    });
+    let assumed = (!pv.networks_assumed_24.is_empty()).then(|| {
+        note("avo-assumed24", format!("{}{}", pv.networks_assumed_24.len(), tr(" r\u{e9}seau(x) : plage lue comme /24 d'apr\u{e8}s le pr\u{e9}fixe, \u{e0} v\u{e9}rifier")))
+    });
+    let removed = pv.walls.iter().any(|w| w.ports > 0).then(|| {
+        note("avo-wall-removed", tr("Tuiles retir\u{e9}es non appliqu\u{e9}es : l'origine des cases du fichier n'est pas v\u{e9}rifi\u{e9}e, \u{e0} retirer \u{e0} la main. Panneaux = valeurs de catalogue \u{e0} v\u{e9}rifier.").into())
+    });
+    let nothing = pv.new_items.is_empty()
+        && pv.racks.is_empty()
+        && pv.networks.is_empty()
+        && pv.walls.is_empty()
+        && pv.patches.is_empty();
+    let fact = |name: &'static str, testid: &'static str, n: usize| {
+        (n > 0).then(|| view! { <dt>{name}</dt><dd data-testid=testid>{n}</dd> })
+    };
+    view! {
+        <div data-testid="avo-review">
+            {nothing.then(|| view! { <p data-testid="avo-nothing">{tr("Rien de nouveau dans ce fichier.")}</p> })}
+            {items}{racks}{networks}{assumed}{walls}{removed}{patches}
+            <dl class="facts">
+                {fact(tr("D\u{e9}j\u{e0} dans le projet"), "avo-present", pv.already_present.len() + pv.extra_present.len())}
+                {fact(tr("Plac\u{e9}s en baie, rang compt\u{e9} depuis le haut"), "avo-slots", pv.slots_placed)}
+                {fact(tr("Ports sans signal dans le fichier"), "avo-nosignal", pv.ports_without_signal)}
+            </dl>
+            {left_out}
         </div>
     }
 }

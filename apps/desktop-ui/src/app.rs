@@ -1833,6 +1833,7 @@ pub fn App() -> impl IntoView {
                 racks: None,
                 ip_plan: None,
                 gear_list: None,
+                rigging: None,
                 audio_strips: None,
                 cue_list: Default::default(),
                 cue_problems: Vec::new(),

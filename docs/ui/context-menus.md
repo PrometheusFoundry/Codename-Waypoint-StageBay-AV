@@ -44,6 +44,7 @@ the new thing is typed. A control the page does not show is absent.
 | IP list | new network, new entry |
 | Gear list | new case, new bundle, export, publish |
 | Video & LED | create wall, import, export pixel map, drawings |
+| Rigging | new projector, camera, hung group, hoist, load; delete the one shown |
 | Audio | mixer / processing view, console link |
 | Production | refresh, new show |
 | Project | pick/replace drawing, save, close, backups, new department |
@@ -52,7 +53,6 @@ the new thing is typed. A control the page does not show is absent.
 ## Not covered (missing capability or owned elsewhere)
 
 - Media Server: the player's own window and menus.
-- Rigging and AV OFFICE import: being rebuilt by another thread; hook rows after it merges.
 - Validation filter (errors only / warnings only) is a select, not a button.
 - Spec items without a backend: duplicate project, rename project, delete project,
   copy/paste channel settings, EQ/comp/gate band menus, sends, reverse connection,
