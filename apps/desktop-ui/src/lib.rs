@@ -18,6 +18,7 @@ pub mod equipment_ui;
 pub mod findings;
 pub mod flashback_ui;
 pub mod format;
+pub mod gear_catalog;
 pub mod gear_ui;
 pub mod gearlist_ui;
 pub mod i18n;

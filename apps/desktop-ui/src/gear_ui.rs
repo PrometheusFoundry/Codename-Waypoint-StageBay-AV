@@ -120,6 +120,14 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             }
         }
     };
+    let equipment: RwSignal<Vec<cablepath_app_dto::equipment::EquipmentTypeDto>> =
+        RwSignal::new(Vec::new());
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    leptos::task::spawn_local(async move {
+        if let Ok(l) = crate::api::ws_equipment_library().await {
+            equipment.set(l);
+        }
+    });
     let sel = RwSignal::new(SELECTED.with(|s| s.borrow().clone()));
     let pick = move |id: String| {
         SELECTED.with(|s| *s.borrow_mut() = id.clone());
@@ -248,6 +256,13 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         view! {
             <div class="pane-head"><h2>{tr("Appareils")}</h2></div>
             <ul class="gear-items" data-testid="gear-items">{rows}</ul>
+            <div class="pane-head"><h2>{tr("Catalogue")}</h2></div>
+            <crate::gear_catalog::GearCatalog equipment=equipment.into() on_add=Callback::new(move |e: crate::gear_catalog::Entry| {
+                let added = std::cell::RefCell::new(String::new());
+                if apply(&|g| crate::gear_catalog::add(g, &e).map(|id| *added.borrow_mut() = id)) {
+                    pick(added.into_inner());
+                }
+            }) />
             <div class="pane-head"><h2>{tr("Ajouter un appareil")}</h2></div>
             {move || {
                 let models = gear_link::models();
