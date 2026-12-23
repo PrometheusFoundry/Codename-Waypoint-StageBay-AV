@@ -3,6 +3,21 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Structure", "Structure"),
+    ("Carte 2D", "2D map"),
+    ("3D", "3D"),
+    ("Comp et masque", "Comp and mask"),
+    ("Carte processeur", "Processor map"),
+    ("Couche", "Layer"),
+    ("Ajuster", "Fit"),
+    (
+        "Cliquez sur un panneau pour choisir son circuit.",
+        "Click a panel to pick its run.",
+    ),
+    (
+        "Les zones d\u{2019}un mur partag\u{e9} sont tir\u{e9}es en pointill\u{e9}s.",
+        "The zones of a split wall are outlined with dashes.",
+    ),
     (
         "Aucun c\u{e2}ble trac\u{e9} \u{e0} retirer.",
         "No traced cable to take back.",
@@ -310,7 +325,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Murs LED", "LED walls"),
     ("Processeurs", "Processors"),
     ("Projecteurs", "Projectors"),
-    ("Canevas", "Canvases"),
     ("Inspecteur", "Inspector"),
     ("Processeur", "Processor"),
     ("Calque", "Layer"),
@@ -1995,7 +2009,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Aucun probl\u{e8}me d\u{e9}tect\u{e9}.",
         "No problems found.",
     ),
-    ("Carte du mur", "Wall map"),
     (
         "Ce projet n\u{2019}a pas encore de mur LED.",
         "This project has no LED wall yet.",
@@ -2528,7 +2541,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Gauche", "Left"),
     ("Centre", "Centre"),
     ("Droite", "Right"),
-    ("Vue 3D", "3D view"),
     ("Azimut (\u{b0})", "Azimuth (\u{b0})"),
     ("\u{c9}l\u{e9}vation (\u{b0})", "Elevation (\u{b0})"),
     ("Zoom (%)", "Zoom (%)"),
