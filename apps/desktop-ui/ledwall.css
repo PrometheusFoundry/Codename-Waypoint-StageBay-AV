@@ -1,0 +1,12 @@
+/* Video & LED: the 2D map bar, the map and its run legend (follows ledwalltool's 2D Map). */
+.led-map-bar { flex: none; display: flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 3px var(--s3); background: var(--bg-1); }
+.led-map-bar > .cw-tabs { height: 26px; padding: 0; }
+.led-map-scroll { display: block; overflow: auto; padding: var(--s3); }
+.led-map { margin: 0 auto; min-width: 20rem; max-width: none; }
+.led-map > svg { display: block; width: 100%; height: auto; }
+.led-map [data-c] { cursor: pointer; }
+.led-legend { flex: none; display: flex; gap: var(--s1); padding: var(--s1) var(--s3); overflow-x: auto; background: var(--bg-1); }
+.led-pill { flex: none; display: inline-flex; align-items: center; gap: var(--s2); height: 22px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 11px; background: var(--bg-0); color: var(--text-2); font-size: var(--fs-sec); font-variant-numeric: tabular-nums; cursor: pointer; }
+.led-pill:hover { color: var(--text); }
+.led-pill[aria-pressed="true"] { border-color: var(--accent); color: var(--bright); }
+.led-dot { width: 8px; height: 8px; border-radius: 50%; }

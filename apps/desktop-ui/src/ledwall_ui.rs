@@ -10,12 +10,14 @@ use cablepath_ledwall::catalog;
 use cablepath_ledwall::comp;
 use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
+use cablepath_ledwall::map_svg::{self, Layer};
 use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
+use leptos::wasm_bindgen::JsCast;
 
 /// The tables under the drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,10 +166,6 @@ fn grouped(n: u64) -> String {
     out
 }
 
-fn run_color(port_index: u32) -> String {
-    format!("hsl({} 55% 42%)", (port_index * 47) % 360)
-}
-
 #[component]
 pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let Some(ctl) = ctl else {
@@ -198,6 +196,9 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let rig_note = RwSignal::new(None::<String>);
     let label_rec = RwSignal::new(0usize);
     let label_el = RwSignal::new(0usize);
+    let map_layer = RwSignal::new(Layer::Data);
+    let map_run = RwSignal::new(None::<usize>);
+    let map_zoom = RwSignal::new(1.0f64);
     let cam = RwSignal::new(view3d::Camera::default());
     let layers = RwSignal::new(view3d::Layers::default());
     let nw_name = RwSignal::new(String::new());
@@ -458,52 +459,173 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .into_any()
     };
 
+    // One pill per run of the layer on show: label, panels, load. Click one to pick that run.
+    let map_legend = move || {
+        let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
+            return ().into_any();
+        };
+        let at = sel.get().min(p.walls.len().saturating_sub(1));
+        let Some(wr) = rep.walls.get(&at) else {
+            return ().into_any();
+        };
+        let layer = map_layer.get();
+        let pills: Vec<(usize, String, String)> = match layer {
+            Layer::Data => wr
+                .data_runs
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    (
+                        i,
+                        map_svg::run_hue(i, false),
+                        format!(
+                            "{} \u{b7} {} \u{b7} {}",
+                            d.label,
+                            d.cells.len(),
+                            crate::i18n::decimal(format!("{:.0} %", d.load_permille as f64 / 10.0))
+                        ),
+                    )
+                })
+                .collect(),
+            Layer::Power => wr
+                .power_runs
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    let phase = r
+                        .phase
+                        .clone()
+                        .map(|f| format!(" \u{b7} {f}"))
+                        .unwrap_or_default();
+                    (
+                        i,
+                        map_svg::run_hue(i, true),
+                        format!(
+                            "{} \u{b7} {} \u{b7} {}{}",
+                            r.label,
+                            r.cells.len(),
+                            crate::i18n::decimal(format!("{:.1} A", r.milliamps as f64 / 1000.0)),
+                            phase
+                        ),
+                    )
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        if pills.is_empty() {
+            return ().into_any();
+        }
+        let items = pills
+            .into_iter()
+            .map(|(i, col, text)| {
+                view! { <button type="button" class="led-pill" data-testid=format!("led-run-{i}")
+                    aria-pressed=move || if map_run.get() == Some(i) { "true" } else { "false" }
+                    on:click=move |_| map_run.set(if map_run.get_untracked() == Some(i) { None } else { Some(i) })>
+                    <span class="led-dot" style:background=col></span>{text}</button> }
+            })
+            .collect_view();
+        view! { <div class="led-legend" data-testid="led-legend">{items}</div> }.into_any()
+    };
+
+    let layer_buttons = move || {
+        [
+            (Layer::Data, "led-layer-data", tr("Donn\u{e9}es")),
+            (Layer::Power, "led-layer-power", tr("Alimentation")),
+            (Layer::Processors, "led-layer-procs", tr("Processeurs")),
+            (Layer::Structure, "led-layer-structure", tr("Structure")),
+        ]
+        .into_iter()
+        .map(|(l, id, label)| {
+            view! { <button type="button" class="cw-tab" data-testid=id
+            aria-pressed=move || if map_layer.get() == l { "true" } else { "false" }
+            on:click=move |_| { map_layer.set(l); map_run.set(None); }>{label}</button> }
+        })
+        .collect_view()
+    };
+
     let wall_map = move || {
         let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
             return ().into_any();
         };
         let at = sel.get().min(p.walls.len().saturating_sub(1));
-        let (Some(w), Some(wr)) = (p.walls.get(at), rep.walls.get(&at)) else {
+        let layer = map_layer.get();
+        let Some(svg) = map_svg::map_svg(&p, &rep, at, layer, map_run.get()) else {
             return view! { <div class="led-draw"><p class="muted">{tr("Aucun mur : ajoutez-en un.")}</p></div> }.into_any();
         };
-        const S: u32 = 28;
-        let mut cells = Vec::new();
-        for r in 0..w.rows {
-            for c in 0..w.cols {
-                let cell = Cell::new(c, r);
-                let disabled = w.disabled.contains(&cell);
-                let run = wr.data_runs.iter().find(|d| d.cells.contains(&cell));
-                let fill = match (disabled, run) {
-                    (true, _) => "none".to_string(),
-                    (false, Some(d)) => run_color(d.port_index),
-                    (false, None) => "#555".to_string(),
-                };
-                let (x, y) = (c * S, (w.rows - 1 - r) * S);
-                let label = run
-                    .filter(|d| d.cells.first() == Some(&cell))
-                    .map(|d| d.label.clone());
-                cells.push(view! {
-                    <g on:click=move |_| edit(ctl, parsed, |p| {
-                        if let Some(w) = p.walls.get_mut(at)
-                            && !w.disabled.remove(&cell)
-                        {
-                            w.disabled.insert(cell);
-                        }
-                    })>
-                        <rect x=x y=y width=S height=S fill=fill stroke="#111" stroke-width="1"
-                            stroke-dasharray=if disabled { "3 2" } else { "0" } />
-                        {label.map(|l| view! { <text x=x + 2 y=y + 11 font-size="9" fill="#fff">{l}</text> })}
-                    </g>
-                });
+        let hint = match layer {
+            Layer::Data | Layer::Power => tr("Cliquez sur un panneau pour choisir son circuit."),
+            Layer::Structure => {
+                tr("Cliquez sur un panneau pour le d\u{e9}sactiver ou le r\u{e9}activer.")
             }
-        }
-        let (vw, vh) = (w.cols * S, w.rows * S);
+            Layer::Processors => {
+                tr("Les zones d\u{2019}un mur partag\u{e9} sont tir\u{e9}es en pointill\u{e9}s.")
+            }
+        };
+        // Click on a panel: Structure cuts it out or brings it back; Data and Power pick its run.
+        let on_click = move |e: web_sys::MouseEvent| {
+            let Some(t) = e
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            else {
+                return;
+            };
+            let Ok(Some(g)) = t.closest("[data-c]") else {
+                return;
+            };
+            let num = |k: &str| g.get_attribute(k).and_then(|v| v.parse::<u32>().ok());
+            let (Some(c), Some(r)) = (num("data-c"), num("data-r")) else {
+                return;
+            };
+            let cell = Cell::new(c, r);
+            match map_layer.get_untracked() {
+                Layer::Structure => edit(ctl, parsed, |p| {
+                    if let Some(w) = p.walls.get_mut(at)
+                        && !w.disabled.remove(&cell)
+                    {
+                        w.disabled.insert(cell);
+                    }
+                }),
+                Layer::Data | Layer::Power => {
+                    let Some(Ok(p)) = parsed.get_untracked() else {
+                        return;
+                    };
+                    let Some(wr) = report
+                        .get_untracked()
+                        .and_then(|r| r.walls.get(&at).cloned())
+                    else {
+                        return;
+                    };
+                    let _ = &p;
+                    let run = if map_layer.get_untracked() == Layer::Data {
+                        wr.data_runs.iter().position(|d| d.cells.contains(&cell))
+                    } else {
+                        wr.power_runs.iter().position(|d| d.cells.contains(&cell))
+                    };
+                    map_run.set(if run == map_run.get_untracked() {
+                        None
+                    } else {
+                        run
+                    });
+                }
+                Layer::Processors => {}
+            }
+        };
+        let zoom = map_zoom.get();
         view! {
-            <div class="led-draw" title=tr("Cliquez sur un panneau pour le d\u{e9}sactiver ou le r\u{e9}activer.")>
-                <svg data-testid="led-map" viewBox=format!("0 0 {vw} {vh}") class="led-map" role="img" aria-label=tr("Carte du mur")>
-                    {cells}
-                </svg>
+            <div class="led-map-bar">
+                <div class="cw-tabs" role="group" aria-label=tr("Couche")>{layer_buttons()}</div>
+                <span class="grow"></span>
+                <span class="muted small">{hint}</span>
+                <button type="button" class="btn" data-testid="led-zoom-out" aria-label=tr("Zoom arri\u{e8}re")
+                    on:click=move |_| map_zoom.update(|z| *z = (*z / 1.25).max(0.4))>"\u{2212}"</button>
+                <button type="button" class="btn" data-testid="led-zoom-fit" on:click=move |_| map_zoom.set(1.0)>{tr("Ajuster")}</button>
+                <button type="button" class="btn" data-testid="led-zoom-in" aria-label=tr("Zoom avant")
+                    on:click=move |_| map_zoom.update(|z| *z = (*z * 1.25).min(8.0))>"+"</button>
             </div>
+            <div class="led-draw led-map-scroll" data-testid="led-map" on:click=on_click>
+                <div class="led-map" style:width=format!("{}%", zoom * 100.0) inner_html=svg></div>
+            </div>
+            {map_legend()}
         }
         .into_any()
     };
@@ -1007,10 +1129,10 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         }
     };
     let views = [
-        (View::Wall, "led-tab-wall", tr("Mur")),
-        (View::Scene, "led-tab-view3d", tr("Vue 3D")),
-        (View::Comp, "led-tab-comp", tr("Composition")),
-        (View::Canvas, "led-tab-canvas", tr("Canevas")),
+        (View::Wall, "led-tab-wall", tr("Carte 2D")),
+        (View::Scene, "led-tab-view3d", tr("3D")),
+        (View::Comp, "led-tab-comp", tr("Comp et masque")),
+        (View::Canvas, "led-tab-canvas", tr("Carte processeur")),
         (View::Labels, "led-tab-labels", tr("\u{c9}tiquettes")),
     ]
     .into_iter()
