@@ -152,3 +152,38 @@ fn library_patches_are_drawn_as_a_diagram_with_one_tab_per_sub_diagram() {
         "{html}"
     );
 }
+
+#[test]
+fn a_hand_placed_device_shows_the_reset_button_and_moves_the_canvas() {
+    use cablepath_library::gear_link;
+    let end = |i: &str, p: &str| End {
+        item: i.into(),
+        port: p.into(),
+    };
+    let mut g = Gear::default();
+    gear_link::place_device(
+        &mut g,
+        "CAM",
+        "Camera",
+        "gen-sdi-camera",
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    gear_link::place_device(
+        &mut g,
+        "PRJ",
+        "Projector",
+        "gen-projector",
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    gear_link::patch(&mut g, end("CAM", "SDI-OUT"), end("PRJ", "SDI-IN"), "V1").unwrap();
+    let auto = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(!auto.contains("diagram-reset"), "{auto}");
+    g.set_diagram_pos("VIDEO", "PRJ", 900, 40).unwrap();
+    let pinned = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(pinned.contains("diagram-reset"), "{pinned}");
+    assert!(pinned.contains("viewBox=\"0 0 1066"), "{pinned}");
+}

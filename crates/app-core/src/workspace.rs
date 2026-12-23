@@ -3635,7 +3635,14 @@ impl ProjectWorkspace {
         }
         let laid: Vec<_> = subs
             .iter()
-            .map(|s| (s.diagram, layout::layout(s, &names)))
+            .map(|s| {
+                let pins = gear
+                    .diagram_pos
+                    .get(s.diagram.label())
+                    .cloned()
+                    .unwrap_or_default();
+                (s.diagram, layout::layout_with(s, &names, &pins))
+            })
             .collect();
         let bytes = svg::sheet(&self.name(), &laid).into_bytes();
         let path = self.write_export("schemas-de-patch", "svg", generated_at, &bytes)?;

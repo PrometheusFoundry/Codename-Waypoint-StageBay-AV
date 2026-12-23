@@ -8,7 +8,7 @@
 //! Messages are French, like the other core crates.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -103,6 +103,11 @@ pub struct Patch {
 pub struct Gear {
     pub items: Vec<Item>,
     pub patches: Vec<Patch>,
+    /// Hand-placed device positions of the patch diagrams: diagram name, then item id, then
+    /// the top-left corner in diagram units. A device without an entry keeps the automatic
+    /// layout. Presentation only: it never changes a patch.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub diagram_pos: BTreeMap<String, BTreeMap<String, (i32, i32)>>,
 }
 
 /// Row of the patch list report.
@@ -192,6 +197,36 @@ impl Gear {
         self.items.retain(|i| i.id != id);
         self.patches
             .retain(|p| p.from.item != id && p.to.item != id);
+        for m in self.diagram_pos.values_mut() {
+            m.remove(id);
+        }
+        self.diagram_pos.retain(|_, m| !m.is_empty());
+    }
+
+    /// Pin `item` at (`x`, `y`) in diagram `diagram`. Negative coordinates are refused.
+    pub fn set_diagram_pos(
+        &mut self,
+        diagram: &str,
+        item: &str,
+        x: i32,
+        y: i32,
+    ) -> Result<(), String> {
+        if self.item(item).is_none() {
+            return Err("Appareil introuvable.".into());
+        }
+        if x < 0 || y < 0 {
+            return Err("Position hors du sch\u{e9}ma.".into());
+        }
+        self.diagram_pos
+            .entry(diagram.into())
+            .or_default()
+            .insert(item.into(), (x, y));
+        Ok(())
+    }
+
+    /// Back to the automatic layout for one diagram.
+    pub fn clear_diagram_pos(&mut self, diagram: &str) {
+        self.diagram_pos.remove(diagram);
     }
 
     /// Add a module with its ports. Port ids stay unique inside the item.
@@ -580,5 +615,26 @@ mod tests {
         let g = rig();
         let j = serde_json::to_string(&g).unwrap();
         assert_eq!(serde_json::from_str::<Gear>(&j).unwrap(), g);
+    }
+}
+
+#[cfg(test)]
+mod diagram_pos_tests {
+    use super::*;
+
+    #[test]
+    fn positions_are_checked_saved_and_follow_the_device() {
+        let mut g = Gear::default();
+        g.add_item("A", "A").unwrap();
+        assert!(g.set_diagram_pos("VIDEO", "NOPE", 1, 1).is_err());
+        assert!(g.set_diagram_pos("VIDEO", "A", -1, 0).is_err());
+        g.set_diagram_pos("VIDEO", "A", 10, 20).unwrap();
+        let j = serde_json::to_string(&g).unwrap();
+        assert_eq!(serde_json::from_str::<Gear>(&j).unwrap(), g);
+        // Old documents without the field still load, and an empty map is not written.
+        let old: Gear = serde_json::from_str(r#"{"items":[],"patches":[]}"#).unwrap();
+        assert!(!serde_json::to_string(&old).unwrap().contains("diagram_pos"));
+        g.remove_item("A");
+        assert!(g.diagram_pos.is_empty());
     }
 }
