@@ -1,6 +1,6 @@
 # ADR-0009: Integrated Media Server
 
-- Status: Superseded by ADR-0015.
+- Status: Active.
 - Date: 2026-12-20; revised 2026-12-23.
 
 ## Context
