@@ -237,14 +237,9 @@ venue technical directors. **Status: PROPOSED, AWAITING USER APPROVAL** before a
 
 ## 4. Governance and tooling track (runs alongside)
 
-| ID | Item | Status | Note |
-|---|---|---|---|
-| G1 | Register CablePath on the Gideon board ("Open project") | AWAITING USER APPROVAL | User action |
-| G2 | Update log in the Google Sheet | PARTIALLY VERIFIED | Rows 6-8 backfilled 2026-10-24; later work (domain core, Leptos, Tauri build, installer test) not yet logged |
-| G3 | Vault lint failures outside CablePath notes | AWAITING USER APPROVAL | Takeover brief item 8 |
-| G4 | Missing skills (using-superpowers, brainstorming, writing-plans, TDD, systematic-debugging, unslop) | BLOCKED in cloud | Not checked in the development environment |
-| G5 | Graphify graph for this repo | PROPOSED | PC only |
-| G6 | nv.mjs `strong` alias points to the 30B model | AWAITING USER APPROVAL | Which mapping is intended |
+## 4. External development tooling
+
+Personal development tools, private integrations, local knowledge bases, and provider-specific configuration are intentionally excluded from this repository.
 
 ## 5. Blockers and open questions
 
