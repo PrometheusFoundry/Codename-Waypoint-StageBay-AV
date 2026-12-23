@@ -1,5 +1,5 @@
-//! Flashback Player inside StageBay (ADR-0012): gives `cablepath-showplayer`
-//! its private address, its output windows, displays and native dialogs.
+//! StageBay Media Server host: provides the playback engine with local
+//! addressing, output windows, display information and native dialogs.
 
 mod covers;
 #[cfg(windows)]
@@ -21,10 +21,9 @@ use tauri_plugin_dialog::{
     DialogExt, FilePath, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
 };
 
-/// `http://flashback.localhost/` on Windows, `flashback://localhost/` elsewhere.
+/// Legacy internal playback scheme. Retained to keep existing desktop routing compatible.
 pub const SCHEME: &str = "flashback";
-/// The playback page answers at an address of its own, so that the web view
-/// runs it in its own process, as Flashback did.
+/// The playback page uses its own address so the web view runs in a separate process.
 pub const ENGINE_SCHEME: &str = "flashback-engine";
 
 const BLACKOUT_KEY: &str = "CommandOrControl+Shift+F12";
@@ -196,8 +195,7 @@ fn lost(part: Part, reason: String) {
     });
 }
 
-/// StageBay's own copies of the helper programs, then the ones Flashback
-/// Player installed.
+/// StageBay's bundled helper programs, followed by legacy install locations kept for migration compatibility.
 fn tools(app: &tauri::App) -> Tools {
     let mut t = Tools::default();
     if let Some(d) = std::env::current_exe()
