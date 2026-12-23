@@ -66,3 +66,43 @@ fn unreadable_saved_text_is_treated_as_empty_not_a_crash() {
     let html = render(true, Some("garbage".into()));
     assert!(html.contains("gear-empty"), "{html}");
 }
+
+#[test]
+fn library_block_adapters_and_sub_diagrams_render() {
+    use cablepath_library::gear_link::{patch, place_device};
+    let mut g = Gear::default();
+    place_device(
+        &mut g,
+        "CAM1",
+        "Cam 1",
+        "gen-sdi-camera",
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    let cards = [("A".to_string(), "sdi-in4".to_string())].into();
+    place_device(&mut g, "SW", "Mixeur", "gen-switcher-2slot", cards, None).unwrap();
+    patch(
+        &mut g,
+        End {
+            item: "CAM1".into(),
+            port: "SDI-OUT".into(),
+        },
+        End {
+            item: "SW".into(),
+            port: "A/IN1".into(),
+        },
+        "C1",
+    )
+    .unwrap();
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(
+        html.contains("gear-lib-model") && html.contains("gear-lib-add"),
+        "{html}"
+    );
+    assert!(
+        html.contains("gear-subdiagrams") && html.contains("VIDEO"),
+        "{html}"
+    );
+    assert!(html.contains("gear-adapters"));
+}

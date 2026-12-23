@@ -23,6 +23,7 @@ cablepath-ledwall = { path = "../../crates/ledwall", features = ["serde", "impor
 cablepath-showctl = { path = "../../crates/showctl" }
 cablepath-audio = { path = "../../crates/audio" }
 cablepath-gear = { path = "../../crates/gear" }
+cablepath-library = { path = "../../crates/library" }
 # Demo build only: read and trace the SYNTHETIC venue drawing in the page.
 cablepath-cad = { path = "../../crates/cad", optional = true }
 cablepath-domain = { path = "../../crates/domain", optional = true }
