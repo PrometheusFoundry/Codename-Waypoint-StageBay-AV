@@ -58,6 +58,8 @@ pub enum Section {
     Racks,
     /// IP list by network (slice D).
     IpList,
+    /// Merged gear list: cases, bundles, spares (slice D).
+    GearList,
     VideoLed,
     MediaServer,
     Audio,
@@ -114,7 +116,7 @@ impl Space {
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],
             Space::Network => &[Section::Network, Section::IpList],
-            Space::Documentation => &[Section::Documentation, Section::Racks],
+            Space::Documentation => &[Section::Documentation, Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
         }
     }

@@ -856,6 +856,9 @@ pub struct WorkspaceStateDto {
     /// IP plan as one JSON document (`cablepath-ipplan`); `None` = none yet.
     #[serde(default)]
     pub ip_plan: Option<String>,
+    /// Gear list (cases, bundles, spares) as one JSON document (`cablepath-gearlist`); `None` = none yet.
+    #[serde(default)]
+    pub gear_list: Option<String>,
     /// What the last `.ledwall` import left out or could not map (this session only).
     #[serde(default)]
     pub led_import_notes: Vec<String>,

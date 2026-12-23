@@ -25,6 +25,7 @@ cablepath-audio = { path = "../../crates/audio" }
 cablepath-gear = { path = "../../crates/gear" }
 cablepath-rack = { path = "../../crates/rack" }
 cablepath-ipplan = { path = "../../crates/ipplan" }
+cablepath-gearlist = { path = "../../crates/gearlist" }
 cablepath-library = { path = "../../crates/library" }
 # Demo build only: read and trace the SYNTHETIC venue drawing in the page.
 cablepath-cad = { path = "../../crates/cad", optional = true }

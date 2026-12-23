@@ -494,6 +494,7 @@ dependencies = [
  "cablepath-export",
  "cablepath-gdtf",
  "cablepath-gear",
+ "cablepath-gearlist",
  "cablepath-inventory",
  "cablepath-ipplan",
  "cablepath-labels",
@@ -572,6 +573,7 @@ dependencies = [
  "cablepath-cad",
  "cablepath-domain",
  "cablepath-gear",
+ "cablepath-gearlist",
  "cablepath-inventory",
  "cablepath-ipplan",
  "cablepath-labels",
@@ -635,6 +637,16 @@ dependencies = [
 name = "cablepath-gear"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "cablepath-gearlist"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gear",
+ "cablepath-rack",
  "serde",
  "serde_json",
 ]
