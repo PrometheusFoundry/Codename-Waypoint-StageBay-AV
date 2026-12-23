@@ -34,3 +34,9 @@ Found by the browser run and fixed: the Gear page lost its selected device on ev
 - Audio page: connection switch, OFF at every start; while on, the page polls every 250 ms and sends edits.
 - VERIFIED: 3 loopback tests (address filter, foreign/junk datagrams, read + write against a fake console); desktop-ui tests; clippy -D warnings; wasm check; Tauri crate `cargo check`.
 - NOT RUN: a real console, the browser harness (webhost has no audio commands), a real Tauri window. Protocol details are unverified against hardware.
+
+## Lighting workspace (branch claude/lighting-workspace)
+
+- `showctl::patch::universe_map`: slot map per universe with clash detection (pure, 1 test).
+- `apps/desktop-ui/src/lighting_ui.rs`: new Lighting page in Show Control, before Cues: fixture list, a 512-channel grid per universe (clashes red), inspector to move a fixture (writes the Cues page patch, so both stay one patch). Styles in `lighting.css` (own file, linked from index.html), none in style.css.
+- VERIFIED: showctl and desktop-ui tests, clippy -D warnings, wasm check. NOT RUN: browser/real window; GDTF/MVR fixture types are not used yet (the patch uses plain attribute lists); no fixture groups, 3D or plot.

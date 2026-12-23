@@ -71,6 +71,9 @@ pub struct ProjectCtl {
     /// Equipment document (JSON of `cablepath_gear::Gear`), saved with the project.
     pub gear: RwSignal<Option<String>>,
     pub gear_error: RwSignal<Option<String>>,
+    /// Last export of the equipment patch list.
+    pub gear_export: RwSignal<Option<Result<ExportResultDto, String>>>,
+    pub on_export_gear: Callback<()>,
     pub on_set_gear: Callback<Option<String>>,
     /// Rack planner document (`cablepath_rack::Racks`) and IP plan (`cablepath_ipplan::IpPlan`).
     pub racks: RwSignal<Option<String>>,
@@ -203,6 +206,8 @@ impl ProjectCtl {
             led_error: RwSignal::new(None),
             gear: RwSignal::new(None),
             gear_error: RwSignal::new(None),
+            gear_export: RwSignal::new(None),
+            on_export_gear: Callback::new(|_: ()| {}),
             on_set_gear: Callback::new(|_: Option<String>| {}),
             racks: RwSignal::new(None),
             racks_error: RwSignal::new(None),
@@ -272,28 +277,42 @@ impl ProjectCtl {
 
 // --- Import bar and warnings -------------------------------------------
 
+/// Close the open project, or save the unnamed work as one.
+#[component]
+pub fn ProjectEndButton(
+    busy: Signal<bool>,
+    scratch: Signal<bool>,
+    on_close: Callback<()>,
+    on_save_scratch: Callback<()>,
+) -> impl IntoView {
+    view! {
+            {move || if scratch.get() {
+                view! { <button type="button" data-testid="save-scratch" disabled=move || busy.get()
+                    on:click=move |_| on_save_scratch.run(())>{icons::download()}{tr("Enregistrer comme projet\u{2026}")}</button> }.into_any()
+            } else {
+                view! { <button type="button" data-testid="close-project" disabled=move || busy.get()
+                    on:click=move |_| on_close.run(())>{icons::close()}{tr("Fermer le projet")}</button> }.into_any()
+            }}
+    }
+}
+
 /// Command strip of an open project: open a drawing, "Copier dans le projet",
-/// undo and close.
+/// and replace. Undo is in the "Édition" menu.
 #[component]
 pub fn DrawingImportBar(
     path: RwSignal<String>,
     copy: RwSignal<bool>,
     busy: Signal<bool>,
     reading: Signal<bool>,
-    can_undo: Signal<bool>,
     on_pick: Callback<()>,
     /// Replace the open drawing (absent: none is open yet).
     #[prop(optional_no_strip)]
     on_replace: Option<Signal<Option<Callback<()>>>>,
     on_import: Callback<(String, bool)>,
-    on_undo: Callback<()>,
-    on_close: Callback<()>,
-    /// No named project is open: offer to save the work as one instead.
-    scratch: Signal<bool>,
-    on_save_scratch: Callback<()>,
 ) -> impl IntoView {
     view! {
         <section aria-label=tr("Plan du projet") class="project-toolbar plan-toolbar" data-testid="import-bar">
+            <h3>{tr("Dessin")}</h3>
             <button type="button" data-testid="pick-drawing" disabled=move || busy.get()
                 on:click=move |_| on_pick.run(())>{icons::folder()}{tr("Ouvrir un DWG ou DXF")}</button>
             <label class="check-inline">
@@ -315,16 +334,6 @@ pub fn DrawingImportBar(
                     title=tr("Mettre une nouvelle version \u{e0} la place du plan ouvert : ses c\u{e2}bles sont retrac\u{e9}s avec les m\u{ea}mes points, longueurs \u{e0} v\u{e9}rifier")
                     on:click=move |_| cb.run(())>{tr("Remplacer le plan ouvert")}</button>
             })}
-            <button type="button" data-testid="undo-route"
-                disabled=move || busy.get() || !can_undo.get()
-                on:click=move |_| on_undo.run(())>{icons::undo()}{tr("Retirer le dernier c\u{e2}ble")}</button>
-            {move || if scratch.get() {
-                view! { <button type="button" data-testid="save-scratch" disabled=move || busy.get()
-                    on:click=move |_| on_save_scratch.run(())>{icons::download()}{tr("Enregistrer comme projet\u{2026}")}</button> }.into_any()
-            } else {
-                view! { <button type="button" data-testid="close-project" disabled=move || busy.get()
-                    on:click=move |_| on_close.run(())>{icons::close()}{tr("Fermer le projet")}</button> }.into_any()
-            }}
         </section>
     }
 }

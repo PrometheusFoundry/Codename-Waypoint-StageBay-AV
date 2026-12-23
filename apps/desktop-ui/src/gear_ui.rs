@@ -1,11 +1,11 @@
 //! Gear page (System Design): equipment items with modules and ports, patches
-//! between ports, a patch list and its CSV. The model and every rule are
+//! between ports, and a patch list that can be exported as CSV. The model and every rule are
 //! `cablepath-gear`; this page edits it and saves the document with the
 //! project. A bulk patch joins two modules port by port, like GearConnect.
 
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
-use cablepath_gear::{Dir, End, Gear, Item, numbered_ports, patch_list_csv};
+use cablepath_gear::{Dir, End, Gear, Item, numbered_ports};
 use cablepath_library::{diagram, gear_link};
 use leptos::prelude::*;
 use std::collections::BTreeMap;
@@ -57,10 +57,31 @@ fn module_options(g: &Gear) -> Vec<(String, String)> {
         .collect()
 }
 
-fn opts(v: Vec<(String, String)>) -> impl IntoView {
-    v.into_iter()
-        .map(|(val, label)| view! { <option value=val>{label}</option> })
-        .collect_view()
+/// A list whose choice is kept in `value` when the page draws it again.
+fn picker(
+    id: &'static str,
+    label: &'static str,
+    empty: &'static str,
+    options: Vec<(String, String)>,
+    value: RwSignal<String>,
+) -> impl IntoView {
+    view! {
+        <select class="field" aria-label=label data-testid=id on:change=move |e| value.set(event_target_value(&e))>
+            <option value="">{empty}</option>
+            {options.into_iter().map(|(val, text)| {
+                let v = val.clone();
+                view! { <option value=val selected=move || value.get() == v>{text}</option> }
+            }).collect_view()}
+        </select>
+    }
+}
+
+fn dir_text(d: Dir) -> &'static str {
+    match d {
+        Dir::In => tr("Entr\u{e9}e"),
+        Dir::Out => tr("Sortie"),
+        Dir::Io => tr("Bidirectionnel"),
+    }
 }
 
 #[component]
@@ -68,8 +89,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let Some(ctl) = ctl else {
         return view! {
             <div class="page" data-testid="section-gear">
-                <div class="page-head"><h2>{tr("\u{c9}quipement et patch")}</h2></div>
-                <p class="muted" data-testid="gear-no-project">{tr("Ouvrez un projet pour g\u{e9}rer son \u{e9}quipement et ses patchs.")}</p>
+                <crate::components::NeedProject testid="gear-no-project" text=tr("Ouvrez un projet pour g\u{e9}rer son \u{e9}quipement et ses patchs.") />
             </div>
         }
         .into_any();
@@ -122,29 +142,27 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let lib_model = RwSignal::new(String::new());
     let lib_cards: RwSignal<BTreeMap<String, String>> = RwSignal::new(BTreeMap::new());
     let lib_lens = RwSignal::new(String::new());
-    let lib_id = RwSignal::new(String::new());
-    let lib_name = RwSignal::new(String::new());
 
+    // One form for both: an empty device, or a model of the library.
     let add_item = move |_| {
-        let (id, name) = (ni_id.get_untracked(), ni_name.get_untracked());
-        if apply(&|g| g.add_item(&id, &name)) {
-            pick(id.trim().to_string());
-            ni_id.set(String::new());
-            ni_name.set(String::new());
-        }
-    };
-    let add_lib = move |_| {
         let (id, name, model) = (
-            lib_id.get_untracked(),
-            lib_name.get_untracked(),
+            ni_id.get_untracked(),
+            ni_name.get_untracked(),
             lib_model.get_untracked(),
         );
         let cards = lib_cards.get_untracked();
         let lens = Some(lib_lens.get_untracked()).filter(|l| !l.is_empty());
-        if apply(&|g| gear_link::place_device(g, &id, &name, &model, cards.clone(), lens.clone())) {
+        let done = apply(&|g| {
+            if model.is_empty() {
+                g.add_item(&id, &name)
+            } else {
+                gear_link::place_device(g, &id, &name, &model, cards.clone(), lens.clone())
+            }
+        });
+        if done {
             pick(id.trim().to_string());
-            lib_id.set(String::new());
-            lib_name.set(String::new());
+            ni_id.set(String::new());
+            ni_name.set(String::new());
         }
     };
     // The shown device: the chosen one, else the first (the page can rebuild and forget the choice).
@@ -188,7 +206,11 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             return;
         };
         let cable = p_cable.get_untracked();
-        apply(&|g| gear_link::patch(g, a.clone(), b.clone(), &cable).map(|_| ()));
+        if apply(&|g| gear_link::patch(g, a.clone(), b.clone(), &cable).map(|_| ())) {
+            p_from.set(String::new());
+            p_to.set(String::new());
+            p_cable.set(String::new());
+        }
     };
     let bulk = move |_| {
         let (Some(a), Some(b)) = (
@@ -214,26 +236,19 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 let id2 = id.clone();
                 let n: usize = i.modules.iter().map(|m| m.ports.len()).sum();
                 view! {
-                    <li><button type="button" class="btn grow" data-testid=format!("gear-item-{id}")
-                        aria-current=move || (sel.get() == id2).then_some("true")
-                        on:click=move |_| pick(id.clone())>{format!("{} \u{b7} {}", i.name, n)}</button></li>
+                    <li><button type="button" class="nav-row" data-testid=format!("gear-item-{id}")
+                        aria-current=move || { sel.track(); (current() == id2).then_some("true") }
+                        on:click=move |_| pick(id.clone())>
+                        <span>{i.name.clone()}</span>
+                        <span class="muted">{format!("{n} {}", tr("ports"))}</span>
+                    </button></li>
                 }
             })
             .collect_view();
         view! {
             <div class="pane-head"><h2>{tr("Appareils")}</h2></div>
-            <ul class="cw-list" data-testid="gear-items">{rows}</ul>
-            <div class="concept-rows">
-                <input class="field" placeholder=tr("Identifiant") aria-label=tr("Identifiant") data-testid="gear-ni-id"
-                    prop:value=move || ni_id.get() on:input=move |e| ni_id.set(event_target_value(&e)) />
-                <input class="field" placeholder=tr("Nom") aria-label=tr("Nom") data-testid="gear-ni-name"
-                    prop:value=move || ni_name.get() on:input=move |e| ni_name.set(event_target_value(&e)) />
-                <div class="concept-row">
-                    <button type="button" class="btn" data-testid="gear-add-item" on:click=add_item>{tr("Ajouter l\u{2019}appareil")}</button>
-                    <button type="button" class="btn" data-testid="gear-del-item"
-                        on:click=move |_| { let id = current(); apply(&|g| { g.remove_item(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer")}</button>
-                </div>
-            </div>
+            <ul class="gear-items" data-testid="gear-items">{rows}</ul>
+            <div class="pane-head"><h2>{tr("Ajouter un appareil")}</h2></div>
             {move || {
                 let models = gear_link::models();
                 let chosen = models.iter().find(|m| m.id == lib_model.get()).cloned();
@@ -262,19 +277,20 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     view! { {slots}{lenses} }
                 });
                 view! {
-                    <div class="pane-head"><h2>{tr("Biblioth\u{e8}que")}</h2></div>
                     <div class="concept-rows" data-testid="gear-lib">
                         <select class="field" aria-label=tr("Mod\u{e8}le") data-testid="gear-lib-model"
                             on:change=move |e| { lib_model.set(event_target_value(&e)); lib_cards.set(BTreeMap::new()); lib_lens.set(String::new()); }>
-                            <option value="">{tr("Mod\u{e8}le\u{2026}")}</option>
+                            <option value="">{tr("Sans mod\u{e8}le")}</option>
                             {models.iter().map(|m| view! { <option value=m.id.clone()>{format!("{} \u{b7} {}", m.manufacturer, m.name)}</option> }).collect_view()}
                         </select>
                         {details}
-                        <input class="field" placeholder=tr("Identifiant") aria-label=tr("Identifiant") data-testid="gear-lib-id"
-                            prop:value=move || lib_id.get() on:input=move |e| lib_id.set(event_target_value(&e)) />
-                        <input class="field" placeholder=tr("Nom") aria-label=tr("Nom") data-testid="gear-lib-name"
-                            prop:value=move || lib_name.get() on:input=move |e| lib_name.set(event_target_value(&e)) />
-                        <button type="button" class="btn" data-testid="gear-lib-add" on:click=add_lib>{tr("Ajouter depuis la biblioth\u{e8}que")}</button>
+                        <input class="field" placeholder=tr("Identifiant") aria-label=tr("Identifiant") data-testid="gear-ni-id"
+                            prop:value=move || ni_id.get() on:input=move |e| ni_id.set(event_target_value(&e)) />
+                        <input class="field" placeholder=tr("Nom") aria-label=tr("Nom") data-testid="gear-ni-name"
+                            prop:value=move || ni_name.get() on:input=move |e| ni_name.set(event_target_value(&e)) />
+                        <button type="button" class="btn" data-testid="gear-add-item"
+                            disabled=move || ni_id.with(|i| i.trim().is_empty())
+                            on:click=add_item>{tr("Ajouter l\u{2019}appareil")}</button>
                     </div>
                 }
             }}
@@ -297,7 +313,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                           set: fn(&mut Item, String)| {
             let id = id.clone();
             view! {
-                <label class="field">{label}
+                <label>{label}
                     <input data-testid=format!("gear-f-{what}") prop:value=v
                         on:change=move |e| { let t = event_target_value(&e); let id = id.clone();
                             apply(&|g| { if let Some(i) = g.items.iter_mut().find(|i| i.id == id) { set(i, t.clone()); } Ok(()) }); } />
@@ -313,21 +329,28 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     .ports
                     .iter()
                     .map(|p| {
-                        view! { <tr><td class="mono">{p.id.clone()}</td><td>{p.label.clone()}</td><td>{p.signal.clone()}</td><td class="mono">{p.dir.code()}</td><td>{p.connector.clone()}</td></tr> }
+                        view! { <tr><td class="mono">{p.id.clone()}</td><td>{p.label.clone()}</td><td>{p.signal.clone()}</td><td>{dir_text(p.dir)}</td><td>{p.connector.clone()}</td></tr> }
                     })
                     .collect_view();
                 view! {
-                    <div data-testid=format!("gear-module-{}", m.id)>
-                        <div class="pane-head"><h2>{format!("{} \u{b7} {}", m.id, m.name)}</h2>
-                            <button type="button" class="btn" on:click=move |_| { let (i, m) = (iid.clone(), mid.clone()); apply(&|g| { g.remove_module(&i, &m); Ok(()) }); }>{tr("Supprimer")}</button></div>
-                        <table class="grid"><tbody>{ports}</tbody></table>
-                    </div>
+                    <section data-testid=format!("gear-module-{}", m.id)>
+                        <div class="card-head"><h3>{m.name.clone()}</h3>
+                            <button type="button" class="btn ghost" on:click=move |_| { let (i, m) = (iid.clone(), mid.clone()); apply(&|g| { g.remove_module(&i, &m); Ok(()) }); }>{tr("Supprimer")}</button></div>
+                        <table class="table">
+                            <thead><tr><th>{tr("Port")}</th><th>{tr("Nom")}</th><th>{tr("Signal")}</th><th>{tr("Sens")}</th><th>{tr("Connecteur")}</th></tr></thead>
+                            <tbody>{ports}</tbody>
+                        </table>
+                    </section>
                 }
             })
             .collect_view();
         view! {
-            <div class="pane-head"><h2>{it.name.clone()}</h2></div>
-            <div class="concept-rows">
+            <div class="pane-head"><h2>{it.name.clone()}</h2>
+                <button type="button" class="btn ghost" data-testid="gear-del-item"
+                    on:click=move |_| { let id = current(); apply(&|g| { g.remove_item(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer l\u{2019}appareil")}</button>
+            </div>
+            <div class="gear-body">
+            <div class="form-grid">
                 {field("name", tr("Nom"), it.name.clone(), |i, t| i.name = t)}
                 {field("mfr", tr("Fabricant"), it.mfr.clone(), |i, t| i.mfr = t)}
                 {field("model", tr("Mod\u{e8}le"), it.model.clone(), |i, t| i.model = t)}
@@ -336,97 +359,131 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 {field("notes", tr("Notes"), it.notes.clone(), |i, t| i.notes = t)}
             </div>
             {mods}
-            <div class="pane-head"><h2>{tr("Ajouter un module")}</h2></div>
-            <div class="concept-rows" data-testid="gear-new-module">
-                <input class="field" placeholder=tr("Nom du module") aria-label=tr("Nom du module") data-testid="gear-nm-name"
-                    prop:value=move || nm_name.get() on:input=move |e| nm_name.set(event_target_value(&e)) />
-                <div class="concept-row">
-                    <input class="field" placeholder=tr("Pr\u{e9}fixe") aria-label=tr("Pr\u{e9}fixe") data-testid="gear-nm-prefix"
-                        prop:value=move || nm_prefix.get() on:input=move |e| nm_prefix.set(event_target_value(&e)) />
-                    <input class="field" inputmode="numeric" aria-label=tr("Nombre de ports") data-testid="gear-nm-count"
-                        prop:value=move || nm_count.get() on:input=move |e| nm_count.set(event_target_value(&e)) />
+            <section>
+                <div class="card-head"><h3>{tr("Ajouter un module")}</h3></div>
+                <div class="gear-line" data-testid="gear-new-module">
+                    <label class="grow">{tr("Nom du module")}<input data-testid="gear-nm-name"
+                        prop:value=move || nm_name.get() on:input=move |e| nm_name.set(event_target_value(&e)) /></label>
+                    <label>{tr("Pr\u{e9}fixe")}<input data-testid="gear-nm-prefix"
+                        prop:value=move || nm_prefix.get() on:input=move |e| nm_prefix.set(event_target_value(&e)) /></label>
+                    <label>{tr("Nombre de ports")}<input inputmode="numeric" data-testid="gear-nm-count"
+                        prop:value=move || nm_count.get() on:input=move |e| nm_count.set(event_target_value(&e)) /></label>
+                    <label class="grow">{tr("Signal")}<input placeholder=tr("XLR analog, SDI, Dante\u{2026}") data-testid="gear-nm-signal"
+                        prop:value=move || nm_signal.get() on:input=move |e| nm_signal.set(event_target_value(&e)) /></label>
+                    <label>{tr("Sens")}<select data-testid="gear-nm-dir" on:change=move |e| nm_dir.set(event_target_value(&e))>
+                        {[Dir::In, Dir::Out, Dir::Io].into_iter().map(|d| view! {
+                            <option value=d.code() selected=move || nm_dir.get() == d.code()>{dir_text(d)}</option>
+                        }).collect_view()}
+                    </select></label>
+                    <label>{tr("Connecteur")}<input data-testid="gear-nm-conn"
+                        prop:value=move || nm_conn.get() on:input=move |e| nm_conn.set(event_target_value(&e)) /></label>
+                    <button type="button" class="btn" data-testid="gear-add-module" on:click=add_module>{tr("Ajouter le module")}</button>
                 </div>
-                <input class="field" placeholder=tr("Signal (XLR analog, SDI, Dante...)") aria-label=tr("Signal") data-testid="gear-nm-signal"
-                    prop:value=move || nm_signal.get() on:input=move |e| nm_signal.set(event_target_value(&e)) />
-                <div class="concept-row">
-                    <select class="field" aria-label=tr("Sens") data-testid="gear-nm-dir" on:change=move |e| nm_dir.set(event_target_value(&e))>
-                        <option value="in">{tr("Entr\u{e9}e")}</option><option value="out">{tr("Sortie")}</option><option value="io">{tr("Bidirectionnel")}</option>
-                    </select>
-                    <input class="field" placeholder=tr("Connecteur") aria-label=tr("Connecteur") data-testid="gear-nm-conn"
-                        prop:value=move || nm_conn.get() on:input=move |e| nm_conn.set(event_target_value(&e)) />
-                </div>
-                <button type="button" class="btn" data-testid="gear-add-module" on:click=add_module>{tr("Ajouter le module")}</button>
+            </section>
             </div>
         }
         .into_any()
     };
 
-    let right = move || {
+    // Patch list under the device: a new patch is a row under the table.
+    let patches = move || {
         let g = gear();
-        let rows = g
-            .patch_list()
+        let list = g.patch_list();
+        let (none, free) = (list.is_empty(), g.unpatched().len());
+        let rows = list
             .into_iter()
             .enumerate()
             .map(|(i, r)| {
                 view! {
-                    <tr><td>{format!("{} {}", r.from_item, r.from_port)}</td><td>{format!("{} {}", r.to_item, r.to_port)}</td>
+                    <tr><td>{r.from_item}</td><td class="mono">{r.from_port}</td>
+                        <td>{r.to_item}</td><td class="mono">{r.to_port}</td>
                         <td>{r.signal}</td><td class="mono">{r.cable}</td>
-                        <td><button type="button" class="btn" aria-label=tr("Retirer le patch")
+                        <td class="end"><button type="button" class="btn ghost" aria-label=tr("Retirer le patch") title=tr("Retirer le patch")
                             on:click=move |_| { apply(&|g| { g.remove_patch(i); Ok(()) }); }>{"\u{d7}"}</button></td></tr>
                 }
             })
             .collect_view();
-        let csv = patch_list_csv(&g.patch_list());
-        let free = g.unpatched().len();
-        let adapters = gear_link::adapters(&g)
+        view! {
+            <div class="pane-head"><h2>{tr("Liste de patch")}</h2>
+                <span class="muted grow" data-testid="gear-free">{format!("{} {}", free, tr("ports non patch\u{e9}s"))}</span>
+                <button type="button" class="btn" data-testid="gear-export" disabled=move || none || ctl.busy.get()
+                    on:click=move |_| ctl.on_export_gear.run(())>{tr("Exporter (CSV)")}</button>
+            </div>
+            {move || ctl.gear_export.get().map(|r| match r {
+                Ok(r) => view! { <p class="gear-note" data-testid="gear-export-result"><span class="chip ok">{tr("Export \u{e9}crit")}</span>" "<span class="mono">{r.path}</span></p> }.into_any(),
+                Err(e) => view! { <p role="alert" class="blockers">{e}</p> }.into_any(),
+            })}
+            <div class="table-page">
+                <table class="table" data-testid="gear-patch-list">
+                    <thead><tr><th>{tr("De")}</th><th>{tr("Port")}</th><th>{tr("Vers")}</th><th>{tr("Port")}</th><th>{tr("Signal")}</th><th>{tr("C\u{e2}ble")}</th><th></th></tr></thead>
+                    <tbody>{rows}</tbody>
+                </table>
+                {none.then(|| view! { <p class="muted gear-note">{tr("Aucun patch. Choisissez deux ports ci-dessous.")}</p> })}
+            </div>
+            <div class="gear-line gear-add" data-testid="gear-patch-form">
+                {picker("gear-p-from", tr("De"), tr("De\u{2026}"), port_options(&g, |d| d != Dir::In), p_from)}
+                {picker("gear-p-to", tr("Vers"), tr("Vers\u{2026}"), port_options(&g, |d| d != Dir::Out), p_to)}
+                <input class="field" placeholder=tr("C\u{e2}ble (optionnel)") aria-label=tr("C\u{e2}ble") data-testid="gear-p-cable"
+                    prop:value=move || p_cable.get() on:input=move |e| p_cable.set(event_target_value(&e)) />
+                <button type="button" class="btn primary" data-testid="gear-add-patch"
+                    disabled=move || p_from.with(String::is_empty) || p_to.with(String::is_empty)
+                    on:click=add_patch>{tr("Patcher")}</button>
+            </div>
+        }
+    };
+
+    let right = move || {
+        let g = gear();
+        let adapters: Vec<_> = gear_link::adapters(&g).into_iter().collect();
+        let none = adapters.is_empty();
+        let adapters = adapters
             .into_iter()
             .map(|(n, c)| view! { <li>{format!("{c} \u{d7} {n}")}</li> })
             .collect_view();
-        let subs = diagram::all_sub_diagrams(&gear_link::wires(&g))
+        let subs: Vec<_> = diagram::all_sub_diagrams(&gear_link::wires(&g))
             .into_iter()
             .map(|d| {
                 let lines = d.groups.iter().map(|gr| view! {
-                    <li>{format!("{} \u{2192} {} \u{b7} {} \u{b7} {}", gr.from_device, gr.to_device, gr.family.label(), gr.wires.join(", "))}</li>
+                    <li><span>{format!("{} \u{2192} {}", gr.from_device, gr.to_device)}</span>
+                        <span class="muted">{format!("{} : {}", gr.family.label(), gr.wires.join(", "))}</span></li>
                 }).collect_view();
-                view! { <h3>{d.diagram.label()}</h3><ul class="cw-list">{lines}</ul> }
+                view! { <h3>{d.diagram.label()}</h3><ul class="gear-list">{lines}</ul> }
             })
-            .collect_view();
+            .collect();
+        let no_subs = subs.is_empty();
         view! {
-            <div class="pane-head"><h2>{tr("Patch")}</h2></div>
-            <div class="concept-rows" data-testid="gear-patch-form">
-                <select class="field" aria-label=tr("De") data-testid="gear-p-from" on:change=move |e| p_from.set(event_target_value(&e))>
-                    <option value="">{tr("De\u{2026}")}</option>{opts(port_options(&g, |d| d != Dir::In))}</select>
-                <select class="field" aria-label=tr("Vers") data-testid="gear-p-to" on:change=move |e| p_to.set(event_target_value(&e))>
-                    <option value="">{tr("Vers\u{2026}")}</option>{opts(port_options(&g, |d| d != Dir::Out))}</select>
-                <input class="field" placeholder=tr("C\u{e2}ble (optionnel)") aria-label=tr("C\u{e2}ble") data-testid="gear-p-cable"
-                    prop:value=move || p_cable.get() on:input=move |e| p_cable.set(event_target_value(&e)) />
-                <button type="button" class="btn" data-testid="gear-add-patch" on:click=add_patch>{tr("Patcher")}</button>
-                <p class="muted small">{tr("Patch en bloc : module \u{e0} module, port par port.")}</p>
-                <select class="field" aria-label=tr("Module source") data-testid="gear-b-from" on:change=move |e| b_from.set(event_target_value(&e))>
-                    <option value="">{tr("Module source\u{2026}")}</option>{opts(module_options(&g))}</select>
-                <select class="field" aria-label=tr("Module destination") data-testid="gear-b-to" on:change=move |e| b_to.set(event_target_value(&e))>
-                    <option value="">{tr("Module destination\u{2026}")}</option>{opts(module_options(&g))}</select>
-                <button type="button" class="btn" data-testid="gear-bulk" on:click=bulk>{tr("Patcher en bloc")}</button>
-            </div>
-            <div class="pane-head"><h2>{tr("Liste de patch")}</h2></div>
-            <table class="grid" data-testid="gear-patch-list"><tbody>{rows}</tbody></table>
-            <p class="muted small" data-testid="gear-free">{format!("{} {}", free, tr("ports non patch\u{e9}s"))}</p>
-            <div class="pane-head"><h2>{tr("Adaptateurs \u{e0} pr\u{e9}voir")}</h2></div>
-            <ul class="cw-list" data-testid="gear-adapters">{adapters}</ul>
-            <div class="pane-head"><h2>{tr("Sous-sch\u{e9}mas")}</h2></div>
-            <div data-testid="gear-subdiagrams">{subs}</div>
-            <textarea class="field mono" readonly rows="6" data-testid="gear-csv" aria-label="CSV">{csv}</textarea>
+            <section>
+                <h3>{tr("Patch en bloc")}</h3>
+                <crate::components::Help text=tr("Patch en bloc : module \u{e0} module, port par port.") />
+                {picker("gear-b-from", tr("Module source"), tr("Module source\u{2026}"), module_options(&g), b_from)}
+                {picker("gear-b-to", tr("Module destination"), tr("Module destination\u{2026}"), module_options(&g), b_to)}
+                <button type="button" class="btn" data-testid="gear-bulk"
+                    disabled=move || b_from.with(String::is_empty) || b_to.with(String::is_empty)
+                    on:click=bulk>{tr("Patcher en bloc")}</button>
+            </section>
+            <section>
+                <h3>{tr("Adaptateurs \u{e0} pr\u{e9}voir")}</h3>
+                <ul class="gear-list" data-testid="gear-adapters">{adapters}</ul>
+                {none.then(|| view! { <p class="muted">{tr("Aucun")}</p> })}
+            </section>
+            <section data-testid="gear-subdiagrams">
+                {no_subs.then(|| view! { <h3>{tr("Sous-sch\u{e9}mas")}</h3><p class="muted">{tr("Ils apparaissent avec les premiers patchs.")}</p> })}
+                {subs.into_iter().collect_view()}
+            </section>
         }
     };
 
     view! {
         <div class="concept-ws gear-ws" data-testid="section-gear">
             <div class="cw-pane cw-left">{left}</div>
-            <div class="cw-pane">{centre}
-                {move || err.get().map(|e| view! { <p role="alert" class="blockers" data-testid="gear-error">{e}</p> })}
-                {move || ctl.gear_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+            <div class="gear-main">
+                <div class="cw-pane">{centre}
+                    {move || err.get().map(|e| view! { <p role="alert" class="blockers" data-testid="gear-error">{e}</p> })}
+                    {move || ctl.gear_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+                </div>
+                <div class="cw-pane">{patches}</div>
             </div>
-            <div class="cw-pane cw-right">{right}</div>
+            <div class="cw-pane cw-right split-side">{right}</div>
         </div>
     }
     .into_any()

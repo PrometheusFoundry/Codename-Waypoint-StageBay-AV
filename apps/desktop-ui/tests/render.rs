@@ -390,7 +390,25 @@ fn toolbar_offers_the_three_actions_and_names_the_sample_when_nothing_is_open() 
 #[test]
 fn toolbar_shows_the_active_project_path() {
     let html = toolbar_html(true, Some("C:/tmp/demo.cablepath"), None);
-    assert!(html.contains("Projet actif : C:/tmp/demo.cablepath"));
+    assert_eq!(
+        plain(&html, "active-project", "</p>"),
+        "C:/tmp/demo.cablepath"
+    );
+    assert!(html.contains("<h2>demo</h2>"), "{html}");
+}
+
+#[test]
+fn start_panel_lists_the_recent_projects_except_the_open_one() {
+    let html = view! {
+        <ProjectToolbar available=true path=RwSignal::new(String::new())
+            active_path=Signal::stored(Some("/p/a.cablepath".to_string()))
+            recent=Signal::stored(vec!["/p/a.cablepath".to_string(), "/p/b.cablepath".to_string()])
+            error=Signal::stored(None) busy=Signal::stored(false)
+            on_action=Callback::new(|_: (ProjectAction, String)| {}) />
+    }
+    .to_html();
+    assert_eq!(html.matches("data-testid=\"recent-project\"").count(), 1);
+    assert!(html.contains("title=\"/p/b.cablepath\""), "{html}");
 }
 
 #[test]
@@ -429,9 +447,9 @@ fn toolbar_keeps_the_typed_path_when_an_error_is_shown() {
 
 #[test]
 fn toolbar_buttons_are_disabled_while_a_call_is_in_flight() {
-    let busy = toolbar_full(true, "", None, None, true);
-    assert_eq!(busy.matches("disabled").count(), 3, "{busy}");
-    let idle = toolbar_full(true, "", None, None, false);
+    let busy = toolbar_full(true, "/p/x.cablepath", None, None, true);
+    assert_eq!(busy.matches("disabled").count(), 5, "{busy}");
+    let idle = toolbar_full(true, "/p/x.cablepath", None, None, false);
     assert!(!idle.contains("disabled"));
 }
 
@@ -2290,4 +2308,17 @@ fn a_big_drawing_is_drawn_with_few_nodes() {
     assert_eq!(html.matches("data-snap=").count(), 0);
     assert_eq!(html.matches("<polyline class=\"plan-path").count(), 0);
     assert!(html.matches("<path class=\"plan-path").count() <= 5);
+}
+
+#[test]
+fn lighting_page_asks_for_a_project_and_sits_in_show_control() {
+    let html = section_html(Section::Lighting, None);
+    assert!(
+        html.contains("data-testid=\"lighting-no-project\""),
+        "{html}"
+    );
+    assert_eq!(
+        cablepath_desktop_ui::workspace_state::Space::of(Section::Lighting),
+        Some(cablepath_desktop_ui::workspace_state::Space::ShowControl)
+    );
 }

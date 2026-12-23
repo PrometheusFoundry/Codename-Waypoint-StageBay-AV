@@ -28,61 +28,106 @@ impl ProjectAction {
     }
 }
 
-/// Project toolbar: a `.cablepath` folder path plus New / Open / Save demo.
-/// Renders nothing when no backend is available (demo builds). The path is a
-/// plain text field; the core validates it.
+/// Start panel of the project page: the open project, New and Open through the
+/// system's file window, the recent projects, and a typed path for the rest.
+/// Renders nothing when no backend is available (demo builds). The core
+/// validates every path.
 #[component]
 pub fn ProjectToolbar(
     available: bool,
     path: RwSignal<String>,
     active_path: Signal<Option<String>>,
+    /// Projects opened before on this computer, last one first.
+    #[prop(optional)]
+    recent: Signal<Vec<String>>,
     /// The work goes to the unnamed project (nothing is lost, no folder chosen).
     #[prop(optional)]
     scratch: Signal<bool>,
     error: Signal<Option<String>>,
     busy: Signal<bool>,
     on_action: Callback<(ProjectAction, String)>,
+    /// More buttons for the open project.
+    #[prop(optional)]
+    children: Option<Children>,
 ) -> impl IntoView {
     if !available {
         return ().into_any();
     }
-    let set_path = path.write_only();
-    let button = move |action: ProjectAction, text: &'static str| {
+    // An empty path makes the action ask with the file window.
+    let ask =
+        move |action: ProjectAction, class: &'static str, id: &'static str, text: &'static str| {
+            view! {
+                <button type="button" class=class data-testid=id disabled=move || busy.get()
+                    on:click=move |_| on_action.run((action, String::new()))>{text}</button>
+            }
+        };
+    let typed = move |action: ProjectAction, id: &'static str, text: &'static str| {
         view! {
-            <button
-                type="button"
-                disabled=move || busy.get()
-                on:click=move |_| on_action.run((action, path.get_untracked()))
-            >
-                {text}
-            </button>
+            <button type="button" class="btn" data-testid=id
+                disabled=move || busy.get() || path.with(|p| p.trim().is_empty())
+                on:click=move |_| on_action.run((action, path.get_untracked()))>{text}</button>
         }
+    };
+    let short = |p: &str| {
+        crate::format::project_folder_name(p)
+            .trim_end_matches(".cablepath")
+            .to_string()
+    };
+    let name = move || match active_path.get() {
+        Some(p) => short(&p),
+        None => tr("Sans projet").to_string(),
+    };
+    let others = move || {
+        let open = active_path.get();
+        let mut list = recent.get();
+        list.retain(|p| Some(p) != open.as_ref());
+        list
     };
     view! {
         <section aria-label=tr("Projet") class="project-toolbar project-file">
-            <label>
-                <span class="eyebrow">{tr("Projet (.cablepath)")}</span>
-                <input
-                    type="text"
-                    class="mono"
-                    data-testid="project-path"
+            <div class="start-name">
+                <h2>{name}</h2>
+                <p class="muted" data-testid="active-project">
+                    {move || match active_path.get() {
+                        Some(p) => p,
+                        None if scratch.get() => tr("Aucun projet nomm\u{e9} ouvert : le travail est gard\u{e9} sur ce poste.").to_string(),
+                        None => tr("Projet actif : \u{e9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9} (non enregistr\u{e9})").to_string(),
+                    }}
+                </p>
+            </div>
+            {ask(ProjectAction::New, "btn primary", "project-new", tr("Nouveau projet"))}
+            {ask(ProjectAction::Open, "btn", "project-open", tr("Ouvrir"))}
+            {children.map(|c| c())}
+            <details class="by-path">
+                <summary>{tr("Par chemin")}</summary>
+                <input type="text" class="mono" data-testid="project-path" aria-label=tr("Projet (.cablepath)")
                     placeholder=tr("Chemin absolu du projet, se terminant par .cablepath")
-                    value=path.get_untracked()
-                    prop:value=move || path.get()
-                    on:input=move |ev| set_path.set(event_target_value(&ev))
-                />
-            </label>
-            {button(ProjectAction::New, tr("Nouveau projet"))}
-            {button(ProjectAction::Open, tr("Ouvrir"))}
-            {button(ProjectAction::SaveDemo, tr("Enregistrer la d\u{e9}mo synth\u{e9}tique"))}
-            <p class="muted small" data-testid="active-project">
-                {move || match active_path.get() {
-                    Some(p) => format!("{} : {p}", tr("Projet actif")),
-                    None if scratch.get() => tr("Aucun projet nomm\u{e9} ouvert : le travail est gard\u{e9} sur ce poste.").to_string(),
-                    None => tr("Projet actif : \u{e9}chantillon synth\u{e9}tique int\u{e9}gr\u{e9} (non enregistr\u{e9})").to_string(),
-                }}
-            </p>
+                    value=path.get_untracked() prop:value=move || path.get()
+                    on:input=move |ev| path.set(event_target_value(&ev)) />
+                {typed(ProjectAction::New, "project-path-new", tr("Cr\u{e9}er"))}
+                {typed(ProjectAction::Open, "project-path-open", tr("Ouvrir"))}
+                {typed(ProjectAction::SaveDemo, "project-path-demo", tr("Enregistrer la d\u{e9}mo synth\u{e9}tique"))}
+            </details>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{e}</p> })}
+            {move || {
+                let list = others();
+                (!list.is_empty()).then(|| view! {
+                    <div class="recent" data-testid="recent-projects">
+                        <h3>{tr("Projets r\u{e9}cents")}</h3>
+                        <ul>{list.into_iter().map(|p| {
+                            let open = p.clone();
+                            view! {
+                                <li><button type="button" class="nav-row" data-testid="recent-project" title=p.clone()
+                                    disabled=move || busy.get()
+                                    on:click=move |_| on_action.run((ProjectAction::Open, open.clone()))>
+                                    <span>{short(&p)}</span>
+                                    <span class="muted">{p.clone()}</span>
+                                </button></li>
+                            }
+                        }).collect_view()}</ul>
+                    </div>
+                })
+            }}
         </section>
     }
     .into_any()
@@ -108,6 +153,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::Validation => tr("Validation"),
         Section::Cues => tr("Cues"),
         Section::Live => tr("En direct"),
+        Section::Lighting => tr("\u{c9}clairage"),
         Section::Settings => tr("R\u{e9}glages"),
         Section::SystemDesign => tr("Conception du syst\u{e8}me"),
         Section::Gear => tr("\u{c9}quipement et patch"),
@@ -998,6 +1044,7 @@ pub fn AppView(
             }
         }
         Section::Cues => view! { <crate::cue_ui::CuesSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
+        Section::Lighting => view! { <crate::lighting_ui::LightingSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::Live => view! { <crate::live_ui::LiveSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::SystemDesign => view! { <crate::concept_ui::SystemDesign ctl=project_ctl.filter(|c| c.open.get()) /> }.into_any(),
         Section::Gear => view! { <crate::gear_ui::GearSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
