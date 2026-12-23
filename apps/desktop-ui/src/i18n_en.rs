@@ -2025,8 +2025,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Liaison r\u{e9}seau (r\u{e9}seau local)",
         "Network link (local network)",
     ),
-    ("Connect\u{e9}", "Connected"),
-    ("Hors ligne", "Offline"),
     (
         "Connect\u{e9} \u{e0} la console. Messages re\u{e7}us :",
         "Connected to the console. Messages received:",
@@ -2365,4 +2363,16 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "No records for this department.",
     ),
     ("Actif", "Active"),
+    ("vide", "empty"),
+    ("Objectif", "Lens"),
+    ("Objectif\u{2026}", "Lens\u{2026}"),
+    ("Mod\u{e8}le\u{2026}", "Model\u{2026}"),
+    (
+        "Ajouter depuis la biblioth\u{e8}que",
+        "Add from the library",
+    ),
+    ("Adaptateurs \u{e0} pr\u{e9}voir", "Adapters needed"),
+    ("Sous-sch\u{e9}mas", "Sub-diagrams"),
+    ("Se connecter", "Connect"),
+    ("Se d\u{e9}connecter", "Disconnect"),
 ];
