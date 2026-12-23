@@ -202,3 +202,18 @@ impl ProjectStore {
             .collect::<Result<_, _>>()?)
     }
 }
+
+impl ProjectStore {
+    /// The newest staged catalogue batch still waiting for a decision.
+    pub fn pending_stock_batch(&self) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id FROM import_batches WHERE status = 'staged' AND kind = 'inventory-csv'
+                 ORDER BY created_at DESC, id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+}

@@ -8,6 +8,7 @@ pub mod equipment;
 pub mod i18n_msg;
 pub mod picks;
 pub mod showfile;
+pub mod stock;
 pub mod units;
 
 pub mod showcontrol;

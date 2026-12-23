@@ -37,6 +37,8 @@ pub enum Section {
     Library,
     /// Equipment library and staged GDTF import (ADR-0013).
     Equipment,
+    /// Stock catalogue: the whole product export and its staged import.
+    Stock,
     Reports,
     /// Project validation (spec §12).
     Validation,
@@ -97,6 +99,7 @@ impl Space {
                 Section::Validation,
                 Section::Production,
                 Section::Equipment,
+                Section::Stock,
             ],
             Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
