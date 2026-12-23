@@ -1047,6 +1047,26 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        33,
+        "racks: rack planner (placements refer to gear item ids) as one JSON document",
+        "
+    CREATE TABLE rack_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
+    (
+        34,
+        "ip plan: networks, extra addresses and accepted findings as one JSON document (item addresses stay in gear)",
+        "
+    CREATE TABLE ip_plan_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

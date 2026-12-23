@@ -8,6 +8,7 @@ pub mod equipment;
 pub mod i18n_msg;
 pub mod picks;
 pub mod showfile;
+pub mod stock;
 pub mod units;
 
 pub mod showcontrol;
@@ -849,6 +850,12 @@ pub struct WorkspaceStateDto {
     /// Projector, camera and hoist-load setups as one JSON document (`cablepath-rigging`); `None` = none yet.
     #[serde(default)]
     pub rigging: Option<String>,
+    /// Rack planner as one JSON document (`cablepath-rack`); `None` = none yet.
+    #[serde(default)]
+    pub racks: Option<String>,
+    /// IP plan as one JSON document (`cablepath-ipplan`); `None` = none yet.
+    #[serde(default)]
+    pub ip_plan: Option<String>,
     /// What the last `.ledwall` import left out or could not map (this session only).
     #[serde(default)]
     pub led_import_notes: Vec<String>,

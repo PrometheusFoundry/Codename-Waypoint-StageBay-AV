@@ -179,7 +179,17 @@
     if (e.source !== window.top || !e.data || !e.data.stagebayPort || !e.ports[0]) return;
     window.dispatchEvent(new MessageEvent('message', { data: { spPbPort: e.data.stagebayPort }, ports: [e.ports[0]], source: window }));
   });
-  window.addEventListener('load', () => { if (role === 'ui' && window.app) keepFile(); window.top.postMessage({ stagebayLoaded: role }, '*'); });
+  window.addEventListener('load', () => { if (role === 'ui' && window.app) { keepFile(); addButtons(); } window.top.postMessage({ stagebayLoaded: role }, '*'); });
+  // Flashback's toolbar has no button for these two, and there is no other way to add them.
+  function addButtons() {
+    const after = document.querySelector('#toolbar [title="Add Network cue"]');
+    for (const t of ['script', 'light']) {
+      const { icon, label } = Model.TYPES[t], b = after.cloneNode(true);
+      b.title = `Add ${label} cue`; b.replaceChildren(h('span', { class: 'ico' }, Icon(icon, 15)), label);
+      b.addEventListener('click', () => app.addCue(t));
+      after.after(b);
+    }
+  }
   // An operator screen that comes back after a crash gets its show from the playback page, but not the name of its
   // file: it then asked for a new one at the next save. The host keeps that name.
   function keepFile() {
@@ -254,6 +264,18 @@
   window.stagebayPatchModel = () => {
     Model.fileUrl = mediaUrl;
     for (const t of ['light', 'script']) if (!Model.ALL_TABS.includes(t)) Model.ALL_TABS.push(t);
+    // Its versions and templates windows call a helper they never defined, so none of them opened.
+    window.h = (tag, props = {}, ...kids) => {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (v == null) continue;
+        if (k === 'class') el.className = v;
+        else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v);
+      }
+      el.append(...kids.flat().filter((kid) => kid != null));
+      return el;
+    };
   };
 
   // ---------- menu keys ----------
