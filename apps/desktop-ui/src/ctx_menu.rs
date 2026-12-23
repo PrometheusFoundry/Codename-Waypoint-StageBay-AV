@@ -750,10 +750,22 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
             );
         }
         Section::Settings => v = press_btns(&["sc-reset-all", "backup-create", "archive-create"]),
+        Section::Rigging => {
+            fields(
+                &mut v,
+                vec![
+                    type_in(tr("Nouveau projecteur"), "rig-add-projector-name"),
+                    type_in(tr("Nouvelle cam\u{e9}ra"), "rig-add-camera-name"),
+                    type_in(tr("Nouveau groupe suspendu"), "rig-add-group-name"),
+                    type_in(tr("Nouveau palan"), "rig-hs-label"),
+                    type_in(tr("Nouvelle charge"), "rig-it-label"),
+                ],
+            );
+            v.extend(press_btns(&["rig-remove"]));
+        }
         // Validation lists its issues as rows (each has its own commands); the
-        // Media Server page is the player's own window, with its own menus;
-        // Rigging is being rebuilt by another thread and gets its menu with it.
-        Section::Validation | Section::MediaServer | Section::Rigging => {}
+        // Media Server page is the player's own window, with its own menus.
+        Section::Validation | Section::MediaServer => {}
     }
     v
 }
@@ -1123,8 +1135,9 @@ mod tests {
                 && part.contains('-')
                 && part.chars().all(|c| c.is_ascii_lowercase() || c == '-');
             if id_like {
+                // Written on the element, or handed to the helper that draws it.
                 assert!(
-                    text.contains(&format!("data-testid=\"{part}\"")),
+                    text.contains(&format!("\"{part}\"")),
                     "test id {part} is not on any page"
                 );
                 checked += 1;

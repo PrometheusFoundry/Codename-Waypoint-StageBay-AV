@@ -57,6 +57,7 @@ pub mod production_ui;
 pub mod project_ui;
 pub mod pull_ui;
 pub mod rack_ui;
+pub mod rigging_draw;
 pub mod rigging_ui;
 pub mod schedule_tabs;
 pub mod sections;

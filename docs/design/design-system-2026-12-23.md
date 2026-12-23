@@ -49,7 +49,10 @@ Each step is one small pull request with before and after pictures from the real
 | 2 | Cable takeoff | The three stacked bars become one bar; actions on a selection show only when something is selected | Done |
 | 3 | Equipment and patch | Patch list as a real table with an export button instead of a text box; add row under the table | Done |
 | 4 | Video and LED | One start page; the wall, 3D view, composition, canvas and labels are large views; lists and tables on the shared parts | Done |
-| 5 | Audio | Strips with meter, scale beside the fader and colours by group | PR 223, console link |
+| 5 | Audio | Rebuilt as a console: mixer and processing views, own file `audio.css` | Done |
+| 5b | Rigging and AV OFFICE import | Each projector, camera and hung group is drawn to scale over its figures; what is missing is named. The import is one list to tick | Done |
+| 5c | Lighting | Shared tables, panels and forms | Its own work, still open |
+| 5d | Cues | One cue screen for cues and media | Its own work, still open |
 | 6 | Media server | StageBay's surfaces, type and colours over the player's own layout. Same functions, same places. Green stays for GO and running | Done |
 | 7 | Network and Documentation | The IP list is the Network page. Racks (drawn front and rear) and the gear list are the Documentation pages. The two pages of things to come are gone | Done |
 | 8 | Delivery, Library, Production, Validation, Settings | Small differences: long explanations become help on demand, one table style | Done |
