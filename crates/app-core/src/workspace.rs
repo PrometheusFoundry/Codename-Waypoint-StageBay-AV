@@ -3655,20 +3655,6 @@ pub fn large_drawing_notice(name: &str, bytes: u64) -> Option<String> {
     ))
 }
 
-#[cfg(test)]
-mod large_drawing_tests {
-    use super::*;
-
-    #[test]
-    fn only_drawings_from_30_mib_get_a_notice() {
-        assert_eq!(large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES - 1), None);
-        let dxf = large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES).unwrap();
-        assert!(dxf.contains("30 Mo") && !dxf.contains("converti"), "{dxf}");
-        let dwg = large_drawing_notice("PLAN.DWG", 85 * 1024 * 1024).unwrap();
-        assert!(dwg.contains("85 Mo") && dwg.contains("converti"), "{dwg}");
-    }
-}
-
 /// Parse a JSON document as `T` and return its canonical text, or a French refusal.
 fn canonical_doc<T: serde::Serialize + serde::de::DeserializeOwned>(
     json: Option<&str>,
@@ -3683,5 +3669,19 @@ fn canonical_doc<T: serde::Serialize + serde::de::DeserializeOwned>(
                 .map(Some)
                 .map_err(|e| AppError::Rules(format!("{what} : {e}")))
         }
+    }
+}
+
+#[cfg(test)]
+mod large_drawing_tests {
+    use super::*;
+
+    #[test]
+    fn only_drawings_from_30_mib_get_a_notice() {
+        assert_eq!(large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES - 1), None);
+        let dxf = large_drawing_notice("a.dxf", LARGE_DRAWING_BYTES).unwrap();
+        assert!(dxf.contains("30 Mo") && !dxf.contains("converti"), "{dxf}");
+        let dwg = large_drawing_notice("PLAN.DWG", 85 * 1024 * 1024).unwrap();
+        assert!(dwg.contains("85 Mo") && dwg.contains("converti"), "{dwg}");
     }
 }
