@@ -6,7 +6,6 @@ Status: PROPOSED. Nothing below is built yet. Compare, then build in small stack
 | Source | What it is | Licence / rule |
 |---|---|---|
 | samandrsn/ledwalltool | Swift macOS LED wall planner, v1.3.1 (`Packages/WallKit`: Model, Analysis, Labels, CableLengths, Routing, Catalog, Equipment) | MIT (VERIFIED, `LICENSE`). Port ideas and logic to Rust. Keep the copyright notice in any ported file. Do not copy the Swift app. |
-| Flashback Player | Mubeen's own Electron show-playback app (FL Medias). Not public. | Own code. Reading UNVERIFIED: no spec says what "integrate" means. See open question. |
 | GearConnect (gearconnect.ca) | Web signal-flow drawing tool. | Proprietary. Use only public pages (home, pricing) and the user's own exports. No login bypass, no scraping, no copied code or assets. Reimplement behaviour in our own design. |
 
 
@@ -21,7 +20,7 @@ CablePath AV grows into a one-stop shop for AV technicians. The offline, imperia
 | 2 | Signal flow | Gear, ports, connections, tags, bulk wiring, patch lists, BOM | GearConnect public features, cable-planner (idea only) |
 | 3 | LED wall | Wall sizing, processors, data and power runs, checks | ledwalltool (MIT) |
 | 4 | Timing and sync | Run of show, countdown clocks, cue list, A/V sync notes | StreamingTimerSync (MIT) |
-| 5 | Show playback | Exchange with Flashback Player (own app) | meaning to confirm |
+| 5 | Show playback | Native StageBay show-playback workflow | meaning to confirm |
 | 6 | Reference | Searchable list of tools and resources | awesome lists |
 
 Order: 1, 2, 3, then 4 and 5. Module 6 is low value and stays a docs page.
@@ -64,10 +63,8 @@ Present in CablePath today (origin/main): drawing measure, takeoff manager, pull
 3. Label export in the UI and PDF sheet output through `crates/export`.
 4. Connection list: a port-level `Connection` record (source, destination, cable type, tag) beside routes, with auto-number tags. Idea source: GearConnect public feature list.
 5. Checks from `ledwalltool/docs/checks.md` that fit cable work (capacity, unassigned, duplicates) added to the validation engine.
-6. Flashback Player: scope after the open question is answered.
+6. Show playback: define the native StageBay scope; do not depend on private external software.
 
-## Open question for Mubeen
-"Integrate Flashback Player" has two likely meanings: (a) export a cue/rig list from CablePath that Flashback imports, or (b) reuse parts of its code (OSC, playback) in CablePath. Neither is a good guess for cable takeoff. Stage 6 waits for the answer.
+## Integration boundary
 
-## Rules kept
-Offline, deterministic lengths, no network at runtime, no copied proprietary code or assets, synthetic fixtures only.
+StageBay integrations must use documented, public interfaces or native implementations. No private personal software, accounts, or undocumented endpoints are dependencies.
