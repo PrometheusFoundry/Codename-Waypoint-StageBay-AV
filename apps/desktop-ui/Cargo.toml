@@ -21,7 +21,7 @@ cablepath-signalflow = { path = "../../crates/signalflow" }
 cablepath-timing = { path = "../../crates/timing" }
 cablepath-ledwall = { path = "../../crates/ledwall", features = ["serde", "import"] }
 cablepath-showctl = { path = "../../crates/showctl" }
-cablepath-audio = { path = "../../crates/audio" }
+cablepath-audio = { path = "../../crates/audio", features = ["serde"] }
 cablepath-gear = { path = "../../crates/gear" }
 cablepath-rack = { path = "../../crates/rack" }
 cablepath-ipplan = { path = "../../crates/ipplan" }

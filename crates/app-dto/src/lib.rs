@@ -852,6 +852,10 @@ pub struct WorkspaceStateDto {
     /// Projector, camera and hoist-load setups as one JSON document (`cablepath-rigging`); `None` = none yet.
     #[serde(default)]
     pub rigging: Option<String>,
+    /// Audio strips (names, levels, processing that differ from a fresh console) as one JSON
+    /// document (`cablepath_audio::scene::Scene`); `None` = none yet.
+    #[serde(default)]
+    pub audio_strips: Option<String>,
     /// Rack planner as one JSON document (`cablepath-rack`); `None` = none yet.
     #[serde(default)]
     pub racks: Option<String>,
