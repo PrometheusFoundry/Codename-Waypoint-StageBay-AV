@@ -241,6 +241,9 @@ impl Media {
         part.push(format!(".part.{ext}"));
         let part = PathBuf::from(part);
         let encodes = job["video"] == "encode";
+        if on(&job, "keepAlpha") || on(&job, "flattenAlpha") {
+            job["premultiplied"] = json!(self.premultiplied(&ffmpeg, &job));
+        }
         let mut hardware = if encodes && !on(&job, "keepAlpha") {
             self.hardware()
         } else {
@@ -298,6 +301,9 @@ impl Media {
                 job["audio"] = Value::Null;
                 job["mergeMono"] = json!(false);
                 note = Some("the audio track was empty or unreadable — converted without audio");
+            } else if on(&job, "hdr") && !on(&job, "untagged") && e.contains("no path between") {
+                // The file says HDR, its pictures do not say which.
+                job["untagged"] = json!(true);
             } else if on(&job, "mergeMono") {
                 job["mergeMono"] = json!(false);
             } else if hardware.is_some() {
@@ -330,6 +336,33 @@ impl Media {
                 });
             }
         }
+    }
+
+    fn premultiplied(&self, ffmpeg: &Path, job: &Value) -> bool {
+        let every = (job["duration"].as_f64().unwrap_or(0.0) / 24.0).max(0.04);
+        let mut args = strings(&["-hide_banner", "-loglevel", "error"]);
+        args.extend(alpha_decoder(job));
+        args.extend(strings(&[
+            "-i",
+            &text(job, "input"),
+            "-an",
+            "-vf",
+            &format!("fps=1/{every},scale=192:-2:flags=neighbor,format=rgba"),
+            "-frames:v",
+            "24",
+            "-f",
+            "rawvideo",
+            "-",
+        ]));
+        let mut seen = Vec::new();
+        let mut keep = |b: &[u8]| seen.extend_from_slice(b);
+        let done = self.run(
+            ffmpeg,
+            &args,
+            Some(Duration::from_secs(120)),
+            Some(&mut keep),
+        );
+        done.is_ok_and(|d| d.ok) && is_premultiplied(&seen)
     }
 
     /// Waveform: lowest and highest sample of each short slice, while FFmpeg
@@ -479,6 +512,8 @@ fn describe(j: &Value) -> Value {
         .collect();
     let video = v.map_or(Value::Null, |v| {
         let (fps, base) = (ratio(&v["avg_frame_rate"], '/'), ratio(&v["r_frame_rate"], '/'));
+        // A raw DV stream claims 60000 pictures a second.
+        let fps = if fps > 300.0 && base > 0.0 && base <= 300.0 { base } else { fps };
         let (pix, codec, transfer) = (text(v, "pix_fmt"), text(v, "codec_name"), text(v, "color_transfer"));
         let tags = &v["tags"];
         let alpha_tag = ["alpha_mode", "ALPHA_MODE"].iter().any(|k| tags[*k] == "1" || tags[*k] == 1);
@@ -507,16 +542,23 @@ fn describe(j: &Value) -> Value {
             "sar": sar, "rotation": if rotated { 90 } else { 0 }, "dar": rounded(dar, 1000.0),
         })
     });
-    let audio = audios.first().map_or(Value::Null, |a| {
+    let track = |i: usize, a: &Value| {
         json!({
+            "track": i, "title": text(&a["tags"], "title"), "language": text(&a["tags"], "language"),
             "index": a["index"], "codec": a["codec_name"], "sampleRate": number(&a["sample_rate"]) as u64,
             "channels": a["channels"].as_u64().unwrap_or(0), "layout": text(a, "channel_layout"), "tracks": audios.len(),
             "monoPair": audios.len() >= 2 && audios[..2].iter().all(|a| a["channels"] == 1),
         })
-    });
+    };
+    let tracks: Vec<Value> = audios
+        .iter()
+        .enumerate()
+        .map(|(i, a)| track(i, a))
+        .collect();
+    let audio = tracks.first().cloned().unwrap_or(Value::Null);
     json!({
         "ok": true, "container": text(&j["format"], "format_name"), "duration": number(&j["format"]["duration"]),
-        "size": number(&j["format"]["size"]) as u64, "video": video, "audio": audio,
+        "size": number(&j["format"]["size"]) as u64, "video": video, "audio": audio, "audioTracks": tracks,
     })
 }
 
@@ -580,15 +622,29 @@ fn filters(job: &Value) -> Vec<String> {
         ));
     }
     if on(job, "hdr") {
+        if on(job, "untagged") {
+            let t = match text(job, "transfer").as_str() {
+                "arib-std-b67" => "arib-std-b67",
+                _ => "smpte2084",
+            };
+            f.push(format!(
+                "setparams=color_primaries=bt2020:color_trc={t}:colorspace=bt2020nc"
+            ));
+        }
         f.push(HDR_TO_SDR.into());
     }
-    if on(job, "flattenAlpha") {
+    // Black shows through where the film is transparent. A premultiplied film already has it mixed in.
+    if on(job, "flattenAlpha") && !on(job, "premultiplied") {
         f.push("premultiply=inplace=1".into());
+    }
+    // The WebM copy holds plain colours: the page mixes them with what is below.
+    if on(job, "keepAlpha") && on(job, "premultiplied") {
+        f.push("format=gbrap,unpremultiply=inplace=1".into());
     }
     let sar = n("sar");
     if sar > 0.0 && (sar - 1.0).abs() > 0.01 {
         f.push(format!(
-            "scale=w=trunc(iw*{sar}/2)*2:h=ih:flags=lanczos,setsar=1"
+            "scale=w=2*round(iw*{sar}/2):h=ih:flags=lanczos,setsar=1"
         ));
     }
     let (dw, dh) = (n("dispW") * k, n("dispH") * k);
@@ -660,10 +716,49 @@ fn encoder_args(hw: Option<&str>, height: f64) -> &'static [&'static str] {
     }
 }
 
+fn alpha_decoder(job: &Value) -> Vec<String> {
+    match text(job, "vcodec").as_str() {
+        "vp9" => strings(&["-c:v", "libvpx-vp9"]),
+        "vp8" => strings(&["-c:v", "libvpx"]),
+        _ => vec![],
+    }
+}
+
+/// AAC knows only these sample rates. Anything else gets the next best one.
+fn aac_rate(rate: &str) -> &str {
+    match rate.parse().unwrap_or(0) {
+        96000 | 88200 | 64000 | 48000 | 44100 | 32000 | 24000 | 22050 | 16000 | 12000 | 11025
+        | 8000 => rate,
+        r if r > 96000 => "96000",
+        _ => "48000",
+    }
+}
+
+/// Looks at small RGBA pictures of a film: is the colour already mixed with
+/// black (premultiplied)? Then no colour is ever brighter than its alpha.
+fn is_premultiplied(rgba: &[u8]) -> bool {
+    let (mut partial, mut over, mut near) = (0_usize, 0_usize, 0_usize);
+    for p in rgba.chunks_exact(4) {
+        let (c, a) = (i32::from(p[0].max(p[1]).max(p[2])), i32::from(p[3]));
+        if !(16..=239).contains(&a) {
+            continue;
+        }
+        partial += 1;
+        over += usize::from(c > a + 12);
+        near += usize::from(2 * c > a);
+    }
+    // Shadows are dark in both kinds: without colour near its limit there is no proof.
+    partial >= 20 && over * 200 <= partial && near * 100 >= partial
+}
+
 /// Everything but the output file.
 fn convert_args(job: &Value, hw: Option<&str>) -> Vec<String> {
     let mut args = strings(&["-hide_banner", "-loglevel", "error", "-y"]);
     let mut add = |l: &[&str]| args.extend(strings(l));
+    if on(job, "image") {
+        add(&["-i", &text(job, "input"), "-frames:v", "1", "-update", "1"]);
+        return args;
+    }
     let (audio, video, vcodec) = (
         job["audio"].as_str(),
         job["video"].as_str(),
@@ -677,12 +772,9 @@ fn convert_args(job: &Value, hw: Option<&str>) -> Vec<String> {
         .map(|r| r.to_string());
     // Only libvpx keeps the transparency of VP8 and VP9 when it decodes.
     if on(job, "keepAlpha") || on(job, "flattenAlpha") {
-        match vcodec.as_str() {
-            "vp9" => add(&["-c:v", "libvpx-vp9"]),
-            "vp8" => add(&["-c:v", "libvpx"]),
-            _ => {}
-        }
+        args.extend(alpha_decoder(job));
     }
+    let mut add = |l: &[&str]| args.extend(strings(l));
     add(&["-i", &text(job, "input")]);
     let track = |k: &str, first: &str| {
         job[k]
@@ -779,7 +871,7 @@ fn convert_args(job: &Value, hw: Option<&str>) -> Vec<String> {
             Some("encode") => {
                 add(&["-c:a", "aac", "-b:a", "320k"]);
                 if let Some(r) = &rate {
-                    add(&["-ar", r]);
+                    add(&["-ar", aac_rate(r)]);
                 }
             }
             _ => {}
@@ -989,6 +1081,49 @@ mod tests {
             )
             .contains("h264_nvenc")
         );
+    }
+
+    #[test]
+    fn odd_sources() {
+        let v = describe(&json!({ "format": {}, "streams": [
+            { "index": 0, "codec_type": "video", "codec_name": "dvvideo", "width": 720, "height": 576, "avg_frame_rate": "60000/1", "r_frame_rate": "25/1" },
+            { "index": 1, "codec_type": "audio", "codec_name": "aac", "channels": 2 },
+            { "index": 2, "codec_type": "audio", "codec_name": "aac", "channels": 6, "tags": { "language": "fra" } },
+        ] }));
+        assert_eq!(
+            (v["video"]["fps"].as_f64(), &v["video"]["vfr"]),
+            (Some(25.0), &json!(false))
+        );
+        assert_eq!(
+            (
+                &v["audioTracks"][1]["index"],
+                &v["audioTracks"][1]["language"]
+            ),
+            (&json!(2), &json!("fra"))
+        );
+        assert_eq!(
+            ["192000", "50000", "44100"].map(aac_rate),
+            ["96000", "48000", "44100"]
+        );
+    }
+
+    #[test]
+    fn premultiplied_colour_is_recognised() {
+        let film = |p: [u8; 4]| p.repeat(100);
+        assert!(is_premultiplied(&film([128, 0, 0, 128])));
+        assert!(!is_premultiplied(&film([255, 0, 0, 128])), "straight");
+        assert!(
+            !is_premultiplied(&film([0, 0, 0, 128])),
+            "a shadow is no proof"
+        );
+        assert!(
+            !is_premultiplied(&film([200, 0, 0, 255])),
+            "nothing transparent"
+        );
+        let keep = filters(&json!({ "keepAlpha": true, "premultiplied": true })).join(",");
+        assert!(keep.contains("unpremultiply"), "{keep}");
+        let flat = filters(&json!({ "flattenAlpha": true, "premultiplied": true })).join(",");
+        assert!(!flat.contains("premultiply"), "{flat}");
     }
 
     #[test]

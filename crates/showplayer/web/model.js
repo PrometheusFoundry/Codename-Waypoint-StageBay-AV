@@ -1,9 +1,11 @@
 // Cue types, defaults and tree helpers.
 (function () {
   // Anything FFmpeg can read is accepted; files Chromium can't play natively are converted (Media Tools).
-  const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv', 'avi', 'mxf', 'wmv', 'mts', 'm2ts', 'ts', 'mpg', 'mpeg', 'flv', '3gp', 'hevc', 'h264', 'h265'];
-  const AUDIO_EXT = ['mp3', 'wav', 'wave', 'bwf', 'aac', 'm4a', 'ogg', 'oga', 'flac', 'opus', 'aif', 'aiff', 'aifc', 'wma', 'caf', 'ac3', 'alac'];
-  const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif'];
+  const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv', 'avi', 'mxf', 'wmv', 'mts', 'm2ts', 'ts', 'mpg', 'mpeg', 'flv', '3gp', 'hevc', 'h264', 'h265',
+    '264', '265', 'qt', 'divx', 'xvid', 'asf', 'vob', 'm1v', 'm2v', 'mpe', 'mpv', 'm2p', 'm2t', 'mod', 'tod', 'trp', 'tp', 'dv', 'dif', 'f4v', '3g2', 'mjpg', 'mjpeg', 'ivf', 'obu', 'gxf', 'lxf', 'nut', 'y4m', 'rm', 'rmvb', 'wtv', 'dvr-ms', 'mk3d'];
+  const AUDIO_EXT = ['mp3', 'wav', 'wave', 'bwf', 'aac', 'm4a', 'ogg', 'oga', 'flac', 'opus', 'aif', 'aiff', 'aifc', 'wma', 'caf', 'ac3', 'alac',
+    'm4b', 'm4r', 'mp1', 'mp2', 'mpa', 'mka', 'weba', 'rf64', 'w64', 'eac3', 'ec3', 'dts', 'ape', 'wv', 'tta', 'au', 'snd', 'amr', 'dsf', 'dff'];
+  const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif', 'jpe', 'jfif', 'tif', 'tiff', 'tga', 'psd', 'jp2', 'dpx', 'exr', 'heic', 'heif'];
 
   // 'audio' combines the former Audio Levels and Audio Trim tabs.
   const ALL_TABS = ['basics', 'triggers', 'midi', 'net', 'mfile', 'tcout', 'timer', 'text', 'display', 'time', 'audio', 'afx', 'vst', 'vfx'];
@@ -55,8 +57,9 @@
     // Transition to the next cue (video / image / text; audio: crossfade only), set on the outgoing cue.
     xfadeNext: false, xfadeTime: 1, ftbNext: false, ftbTime: 1,
   };
+  // soundTrack: which sound track of a film with several is played (0 = the first).
   // alpha: what to do with a file that has transparency — '' (not decided yet), 'keep' or 'flatten'.
-  const MEDIA = { file: '', duration: 0, start: 0, end: 0, loops: 1, endAction: 'stop', rate: 1, holdPitch: true, fadeIn: 0, fadeOut: 0, alpha: '' };
+  const MEDIA = { file: '', duration: 0, start: 0, end: 0, loops: 1, endAction: 'stop', rate: 1, holdPitch: true, fadeIn: 0, fadeOut: 0, alpha: '', soundTrack: 0 };
   // blend: CSS mix-blend-mode of the layer; replaceLayer: starting this cue fades out whatever else
   // is on the same output + layer (over this cue's fade-in time).
   const DISPLAY = { output: 'main', layer: 1, fit: 'contain', opacity: 1, posX: 0, posY: 0, scaleX: 1, scaleY: 1, lockScale: true, rotation: 0,
