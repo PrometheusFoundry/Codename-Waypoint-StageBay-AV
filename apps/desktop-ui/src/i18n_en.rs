@@ -28,6 +28,18 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Purple",
     ),
     (
+        "Mise \u{e0} l\u{2019}\u{e9}chelle",
+        "Scaling",
+    ),
+    (
+        "Liss\u{e9}e",
+        "Smooth",
+    ),
+    (
+        "Nette (pixels visibles)",
+        "Sharp (square pixels)",
+    ),
+    (
         "D\u{e9}clencheurs",
         "Triggers",
     ),

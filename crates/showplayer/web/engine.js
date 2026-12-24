@@ -990,6 +990,10 @@
         const fit = { contain: 'contain', cover: 'cover', fill: 'fill', none: 'none' }[c.fit] || 'contain';
         if (el.style.objectFit !== fit) el.style.objectFit = fit;
         if (run.el2 && run.el2.style.objectFit !== fit) run.el2.style.objectFit = fit;
+        // Scaling: smooth (default) or sharp, where enlarged pixels stay square.
+        const sharp = c.scaling === 'sharp' ? 'pixelated' : '';
+        if (el.style.imageRendering !== sharp) el.style.imageRendering = sharp;
+        if (run.el2 && run.el2.style.imageRendering !== sharp) run.el2.style.imageRendering = sharp;
       }
     }
 

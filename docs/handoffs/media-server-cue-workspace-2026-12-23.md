@@ -125,3 +125,13 @@ Checks: showctl lib 108, project-store cuelist 9 and persistence_edge_cases 28 (
 ## Storage & Cleanup Report (M8)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+
+## Slice M9: smooth/sharp scaling (2026-12-24)
+
+New player property `scaling` (`smooth` default, `sharp`), in the Output tab for video and image cues: "Mise à l'échelle" / Scaling, choices Lissée / Nette (pixels visibles). It is `image-rendering: pixelated` on the cue's picture, so enlarged pixels stay square (pixel art, LED test patterns). Catalogue entry in `showctl::media_props`, default in `model.js` DISPLAY, applied in `engine.js` `applyDisplay` (the one player-engine edit, next to the fit line). Only the non-default value is stored on the cue.
+
+Checks: showctl 109, showplayer 68, desktop-ui lib 53 and i18n 7 pass; `scripts/e2e/player-browser.js` PASS with a new assertion (a running picture goes `pixelated` for sharp and back to the default for smooth). NOT RUN: Windows window; a real enlarged picture on a projector.
+
+## Storage & Cleanup Report (M9)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.

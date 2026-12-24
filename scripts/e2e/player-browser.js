@@ -64,6 +64,19 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await ui.locator('#cueBody tr').first().click();
     await page.keyboard.press('Space');
     await wait('the cue again', playing);
+    // Scaling: sharp keeps enlarged pixels square, smooth (the default) leaves the browser's own filter.
+    const scaling = await engine().evaluate(() => {
+      const eng = playback.engine, run = [...eng.runs.values()].find((r) => r.el && r.cue.type !== 'text');
+      if (!run) return null;
+      const read = () => run.el.style.imageRendering;
+      const before = read();
+      run.cue.scaling = 'sharp'; eng.applyDisplay(run); const sharp = read();
+      run.cue.scaling = 'smooth'; eng.applyDisplay(run); const smooth = read();
+      return { before, sharp, smooth };
+    });
+    assert.ok(scaling, 'no picture was running to check the scaling on');
+    assert.deepStrictEqual(scaling, { before: '', sharp: 'pixelated', smooth: '' }, 'the scaling choice does not reach the picture');
+
     await ui.evaluate(() => app.preview.toggle());
     await wait('preview picture', () => ui.evaluate(() => {
       const v = document.querySelector('#previewBox video'); if (!v || !v.videoWidth) return false;
