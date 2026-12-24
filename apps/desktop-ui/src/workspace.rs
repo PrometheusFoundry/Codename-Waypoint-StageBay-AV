@@ -92,7 +92,9 @@ fn layer_items(ws: Workspace, fallback: Vec<String>) -> impl Fn() -> leptos::pre
                 .collect(),
             None => fallback.iter().map(|l| (l.clone(), None, 0)).collect(),
         };
+        let needle = ws.layer_filter.get().trim().to_lowercase();
         rows.into_iter()
+            .filter(|(l, _, _)| needle.is_empty() || l.to_lowercase().contains(&needle))
             .map(|(l, color, n)| {
                 let (l1, l2, name) = (l.clone(), l.clone(), l.clone());
                 view! {
@@ -108,6 +110,51 @@ fn layer_items(ws: Workspace, fallback: Vec<String>) -> impl Fn() -> leptos::pre
             })
             .collect_view()
             .into_any()
+    }
+}
+
+/// Filter box and show/hide-all buttons above a layer list (a big DWG has
+/// hundreds of layers). "All" acts on the layers the filter lets through.
+#[component]
+pub fn LayerTools(ws: Workspace) -> impl IntoView {
+    let matching = move || -> Vec<String> {
+        let needle = ws.layer_filter.get_untracked().trim().to_lowercase();
+        ws.view.with_untracked(|v| {
+            v.as_ref()
+                .map(|v| {
+                    v.layers
+                        .iter()
+                        .filter(|l| l.strokes > 0)
+                        .filter(|l| needle.is_empty() || l.name.to_lowercase().contains(&needle))
+                        .map(|l| l.name.clone())
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+    };
+    view! {
+        <p class="row layer-tools">
+            <input type="search" class="mono small" data-testid="layer-filter"
+                placeholder=tr("Filtrer les calques\u{2026}") aria-label=tr("Filtrer les calques")
+                prop:value=move || ws.layer_filter.get()
+                on:input=move |ev| ws.layer_filter.set(event_target_value(&ev)) />
+            <button type="button" class="link small" data-testid="layers-show-shown"
+                on:click=move |_| {
+                    let m = matching();
+                    ws.hidden_layers.update(|h| h.retain(|l| !m.contains(l)));
+                }>{tr("Tout afficher")}</button>
+            <button type="button" class="link small" data-testid="layers-hide-shown"
+                on:click=move |_| {
+                    let m = matching();
+                    ws.hidden_layers.update(|h| {
+                        for l in m {
+                            if !h.contains(&l) {
+                                h.push(l);
+                            }
+                        }
+                    });
+                }>{tr("Tout masquer")}</button>
+        </p>
     }
 }
 
@@ -236,10 +283,20 @@ pub fn WorkspaceTools(
     };
     #[cfg(not(target_arch = "wasm32"))]
     let _ = (section, extents, vb);
+    // The frame "100 %" refers to: the same one the plan draws (the viewer's
+    // dense core once the whole drawing is read, else the traceable lines).
+    // Using the line extents here made the zoom buttons jump out to a frame the
+    // plan was not showing.
     #[cfg(target_arch = "wasm32")]
-    let fit = canvas::fit_view_box(extents);
+    let fit = move || {
+        canvas::fit_view_box(
+            ws.view
+                .with_untracked(|v| v.as_ref().map_or(extents, |v| v.core)),
+        )
+    };
     #[cfg(target_arch = "wasm32")]
     let zoom_by = move |f: f64| {
+        let fit = fit();
         let cur = vb.get_untracked().unwrap_or(fit);
         vb.set(Some(canvas::zoom_about(fit, cur, canvas::centre(cur), f)));
     };
@@ -434,12 +491,7 @@ pub fn WorkspaceTools(
                 <div class="popover" data-testid="layers-popover" role="group" aria-label=tr("Visibilit\u{e9} des calques")
                     class:hidden=move || !layers_open.get()>
                     <p class="eyebrow">{tr("Calques affich\u{e9}s")}</p>
-                    <p class="row">
-                        <button type="button" class="link small" data-testid="layers-show-all"
-                            on:click=move |_| ws.hidden_layers.set(Vec::new())>{tr("Tout afficher")}</button>
-                        <button type="button" class="link small" data-testid="layers-hide-all"
-                            on:click=move |_| ws.hidden_layers.set(ws.view.with(|v| v.as_ref().map(|v| v.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default()))>{tr("Tout masquer")}</button>
-                    </p>
+                    <LayerTools ws=ws />
                     <ul class="layer-scroll">{layer_rows}</ul>
                 </div>
             </div>
@@ -631,6 +683,7 @@ pub fn DrawingInfo(
         {project.map(|ctl| view! { <crate::department_ui::DepartmentsPanel ws=ws ctl=ctl /> })}
         <section class="pane-section" data-testid="plan-layers">
             <h2 class="pane-title">{tr("Calques CAO (DXF)")}" "<span class="muted">{plan.layers.len()}</span></h2>
+            <LayerTools ws=ws />
             <ul class="inv-list layer-list">{layers}</ul>
         </section>
         <section class="pane-section" data-testid="plan-equipment">

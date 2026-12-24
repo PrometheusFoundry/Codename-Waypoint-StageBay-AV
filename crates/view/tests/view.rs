@@ -149,3 +149,63 @@ fn fit_box_ignores_a_stray_far_from_the_plan() {
     assert!(view.core[0] <= 0.0 && view.core[2] >= 59.0);
     assert_eq!(DrawingView::decode(&view.encode()).unwrap().core, view.core);
 }
+
+#[test]
+fn hatch_boundaries_and_polyface_edges_are_drawn() {
+    use acadrust::entities::{BoundaryEdge, BoundaryPath, Hatch, LineEdge, PolyfaceMesh};
+    use acadrust::types::Vector2;
+    let mut doc = CadDocument::new();
+    // A hatch whose boundary is a square of four line edges.
+    let mut h = Hatch::solid();
+    let mut path = BoundaryPath::new();
+    let corners = [
+        (0.0, 0.0),
+        (10.0, 0.0),
+        (10.0, 10.0),
+        (0.0, 10.0),
+        (0.0, 0.0),
+    ];
+    for w in corners.windows(2) {
+        path.add_edge(BoundaryEdge::Line(LineEdge {
+            start: Vector2::new(w[0].0, w[0].1),
+            end: Vector2::new(w[1].0, w[1].1),
+        }));
+    }
+    h.add_path(path);
+    h.common.layer = "FLOOR".into();
+    doc.add_entity(EntityType::Hatch(Box::new(h))).unwrap();
+    // A pyramid-like polyface mesh: two quads sharing an edge.
+    let mut m = PolyfaceMesh::new();
+    for (x, y) in [
+        (0.0, 0.0),
+        (1.0, 0.0),
+        (2.0, 0.0),
+        (0.0, 1.0),
+        (1.0, 1.0),
+        (2.0, 1.0),
+    ] {
+        m.add_vertex_xyz(x + 100.0, y, 3.0);
+    }
+    m.add_quad(1, 2, 5, 4);
+    m.add_quad(2, 3, 6, 5);
+    doc.add_entity(EntityType::PolyfaceMesh(m)).unwrap();
+
+    let view = build_view(&dxf(&doc)).unwrap();
+    let floor = view.layers.iter().position(|l| l.name == "FLOOR").unwrap() as u32;
+    let strokes: usize = view
+        .groups
+        .iter()
+        .filter(|g| g.layer == floor)
+        .map(|g| g.runs.len())
+        .sum();
+    assert!(strokes >= 1, "the hatch outline is drawn");
+    assert!(!view.skipped.iter().any(|(k, _)| k == "Hatch"));
+    // The mesh edges live on their own layer, off at first: 7 distinct edges.
+    let mesh = view
+        .layers
+        .iter()
+        .find(|l| l.name.starts_with("3D"))
+        .unwrap();
+    assert!(mesh.off);
+    assert_eq!(mesh.strokes, 7);
+}
