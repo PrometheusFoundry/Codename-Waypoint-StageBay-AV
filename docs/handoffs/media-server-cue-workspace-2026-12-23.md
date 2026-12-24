@@ -77,6 +77,14 @@ Per output (Settings > Outputs > Resolution): Auto (default, unchanged), 720p, 1
 
 Disk before/after: NOT RUN (cloud session). Build artifacts removed: none. Skipped: `target/` kept (policy). Recommended: none.
 
+## Slice M6: notes and colour flags (2026-12-24)
+
+Every cue now has a free-text note and a colour flag (red, orange, yellow, green, blue, purple). Migration 41 adds `notes` and `color` to `cues` (ALTER, no table rebuild; `color` is CHECK-limited). `CueRecord`/`CueDto` carry them (serde default, older saved lists load). The Basics tab has Colour and Notes; the list shows the colour as a bar on the cue number.
+Checks: project-store cuelist round trip (and an unknown colour is refused), persistence edge cases, desktop-ui lib 48, i18n 7, render 105 pass; browser run against the real core: note and colour persist and the flag shows. NOT RUN: Windows window; the cue sheet export does not print notes yet.
+
+## Storage & Cleanup Report (M6)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
 ## Slice M5: fixes from the Windows run (2026-12-24)
 
 PC run of main 18a254f (throwaway build, own identifier, meter readings instead of listening): GO picture and sound, pan, mute, high-pass, rate, hue, rotation, fit and Panique VERIFIED; Pause/Resume of the picture VERIFIED; Stop, Settings > Outputs > Resolution, other fit options and EQ NOT RUN.

@@ -894,6 +894,12 @@ pub struct CueDto {
     pub osc_args: Vec<String>,
     #[serde(default)]
     pub payload: String,
+    /// Free text for the operator.
+    #[serde(default)]
+    pub notes: String,
+    /// `red`, `orange`, `yellow`, `green`, `blue`, `purple` or empty.
+    #[serde(default)]
+    pub color: String,
 }
 
 /// A media server of the show (ADR-0014). Whether it is switched on is screen

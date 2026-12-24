@@ -57,6 +57,8 @@ pub fn to_dto(r: &CueListRecord) -> CueListDto {
                     c.osc_args.split('\n').map(String::from).collect()
                 },
                 payload: c.payload.clone(),
+                notes: c.notes.clone(),
+                color: c.color.clone(),
             })
             .collect(),
         fixtures: r
@@ -126,6 +128,8 @@ pub fn to_record(l: &CueListDto) -> Result<CueListRecord, AppError> {
                 osc_address: c.osc_address.clone(),
                 osc_args: c.osc_args.join("\n"),
                 payload: c.payload.clone(),
+                notes: c.notes.clone(),
+                color: c.color.clone(),
             })
             .collect(),
         fixtures: l

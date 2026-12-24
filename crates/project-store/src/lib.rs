@@ -1166,6 +1166,14 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE cues_v40 RENAME TO cues;
     ",
     ),
+    (
+        41,
+        "show control: a note and a colour flag on every cue",
+        "
+    ALTER TABLE cues ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+    ALTER TABLE cues ADD COLUMN color TEXT NOT NULL DEFAULT '' CHECK (color IN ('','red','orange','yellow','green','blue','purple'));
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

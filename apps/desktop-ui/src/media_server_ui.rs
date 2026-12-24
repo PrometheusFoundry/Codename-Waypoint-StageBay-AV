@@ -466,7 +466,7 @@ fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
                     _ => "",
                 };
                 view! {
-                    <tr class="ro-row qw-row" class:ro-title=section data-testid="ms-cue-row" data-state=move || crate::live_ui::state_key(row.get().state)
+                    <tr class="ro-row qw-row" class:ro-title=section data-testid="ms-cue-row" data-flag=c.color.clone() data-state=move || crate::live_ui::state_key(row.get().state)
                         aria-selected=move || (selected.get() == Some(id)).to_string()
                         style:--p=move || format!("{}%", f64::from(row.get().permille) / 10.0)
                         on:click=move |_| selected.set(Some(id))>
@@ -629,10 +629,25 @@ fn Inspector(
                             {[("none", tr("Aucun")), ("continue", tr("Encha\u{ee}ner")), ("follow", tr("Suivre")), ("link", tr("Li\u{e9}e"))]
                                 .map(|(v, l)| view! { <option value=v selected=cont == v>{l}</option> })}
                         </select></label>
+                    <label>{tr("Couleur")}
+                        <select class="field" data-testid="ms-color" on:change=move |ev| {
+                            let v = event_target_value(&ev);
+                            if let Some(id) = id() { commit(ctl, id, error, |c| { c.color = v; Ok(()) }); }
+                        }>
+                            {[("", tr("Aucune")), ("red", tr("Rouge")), ("orange", tr("Orange")), ("yellow", tr("Jaune")), ("green", tr("Vert")), ("blue", tr("Bleu")), ("purple", tr("Violet"))]
+                                .map(|(v, l)| view! { <option value=v selected=c.color == v>{l}</option> })}
+                        </select></label>
                     <label class="qw-check"><input type="checkbox" data-testid="ms-armed" prop:checked=c.armed on:change=move |ev| {
                         let on = event_target_checked(&ev);
                         if let Some(id) = id() { commit(ctl, id, error, |c| { c.armed = on; Ok(()) }); }
                     } />{tr("Arm\u{e9}e")}</label>
+                    <label class="wide">{tr("Notes")}
+                        <textarea class="field" rows="3" data-testid="ms-notes"
+                            prop:value=move || current.with(|c| c.as_ref().map(|c| c.notes.clone()).unwrap_or_default())
+                            on:change=move |ev| {
+                                let v = event_target_value(&ev);
+                                if let Some(id) = id() { commit(ctl, id, error, |c| { c.notes = v; Ok(()) }); }
+                            }></textarea></label>
                 </div>
             }.into_any(),
             Tab::Media => {

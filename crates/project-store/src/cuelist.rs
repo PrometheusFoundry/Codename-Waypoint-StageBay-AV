@@ -34,6 +34,10 @@ pub struct CueRecord {
     /// JSON for the kinds that need more than the columns above (`server`,
     /// `goto`, `countdown`); empty otherwise.
     pub payload: String,
+    /// Free text for the operator.
+    pub notes: String,
+    /// `red`, `orange`, `yellow`, `green`, `blue`, `purple`, or empty for none.
+    pub color: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -101,12 +105,12 @@ impl ProjectStore {
         }
         for (i, c) in r.cues.iter().enumerate() {
             tx.execute(
-                "INSERT INTO cues (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload) \
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
+                "INSERT INTO cues (id, position, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload, notes, color) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
                 params![
                     c.id, i as i64, c.number, c.name, c.kind, c.duration_ms, c.pre_wait_ms, c.post_wait_ms,
                     c.cont, c.armed as i64, c.protocol, c.universe, c.host, c.channels, c.fade_ms,
-                    c.osc_address, c.osc_args, c.payload
+                    c.osc_address, c.osc_args, c.payload, c.notes, c.color
                 ],
             )?;
         }
@@ -132,7 +136,7 @@ impl ProjectStore {
         let mut cues: Vec<CueRecord> = self
             .conn
             .prepare(
-                "SELECT id, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload FROM cues ORDER BY position",
+                "SELECT id, number, name, kind, duration_ms, pre_wait_ms, post_wait_ms, cont, armed, protocol, universe, host, channels, fade_ms, osc_address, osc_args, payload, notes, color FROM cues ORDER BY position",
             )?
             .query_map([], |r| {
                 Ok(CueRecord {
@@ -153,6 +157,8 @@ impl ProjectStore {
                     osc_address: r.get(14)?,
                     osc_args: r.get(15)?,
                     payload: r.get(16)?,
+                    notes: r.get(17)?,
+                    color: r.get(18)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
