@@ -10,3 +10,28 @@
 .led-pill:hover { color: var(--text); }
 .led-pill[aria-pressed="true"] { border-color: var(--accent); color: var(--bright); }
 .led-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* Resources view */
+.led-res-scroll { display: block; overflow: auto; padding: var(--s3) var(--s4); }
+.led-resources h3 { margin: var(--s4) 0 var(--s2); font-size: var(--fs-menu); font-weight: 600; }
+.led-resources h3:first-child { margin-top: 0; }
+.led-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: var(--s3); align-items: start; }
+.led-card { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); background: var(--bg-1); border: 1px solid var(--line); border-radius: 2px; }
+.led-card > header { display: flex; align-items: center; gap: var(--s2); }
+.led-meter-head { display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sec); font-variant-numeric: tabular-nums; }
+.led-meter-bar { height: 5px; background: var(--bg-0); }
+.led-meter-bar > i { display: block; height: 100%; background: var(--ok); }
+.led-meter.warn .led-meter-bar > i { background: var(--warn); }
+.led-meter.bad .led-meter-bar > i { background: var(--err); }
+.led-ports { display: grid; gap: 3px; }
+.led-port { position: relative; display: flex; flex-direction: column; padding: 3px 4px 5px; background: var(--bg-0); font-size: 10px; font-variant-numeric: tabular-nums; overflow: hidden; }
+.led-port > i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--ok); }
+.led-port.free { color: var(--text-2); }
+.led-port.bad { color: var(--err); }
+.led-port.bad > i { background: var(--err); }
+.led-hint.warn { margin: 0; color: var(--warn); font-size: var(--fs-sec); }
+.led-scroll { overflow-x: auto; }
+.led-wide td, .led-wide th { text-align: right; white-space: nowrap; }
+.led-wide td.l, .led-wide th.l, .led-resources td.l { text-align: left; }
+.led-port > b, .led-port > span { white-space: nowrap; overflow: hidden; text-overflow: clip; font-weight: 600; line-height: 1.25; }
+.led-port > span { font-weight: 400; }
