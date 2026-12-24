@@ -73,6 +73,10 @@ pub struct Item {
     /// empty field means not stated, never a default.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub port_info: BTreeMap<String, PortInfo>,
+    /// Matrix crosspoints (AV OFFICE parity A8): output port id to the input port id it
+    /// carries. An output without an entry carries nothing (never a guessed input).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub routes: BTreeMap<String, String>,
     pub modules: Vec<Module>,
 }
 
@@ -322,6 +326,66 @@ impl Gear {
         Ok(())
     }
 
+    /// Route `input` to `output` on a matrix item. An empty `input` clears the crosspoint.
+    /// Refused when the item or ports do not exist or the directions are wrong.
+    pub fn set_route(&mut self, item: &str, output: &str, input: &str) -> Result<(), String> {
+        let it = self
+            .items
+            .iter_mut()
+            .find(|i| i.id == item)
+            .ok_or_else(|| format!("Appareil \u{ab}\u{a0}{item}\u{a0}\u{bb} inconnu."))?;
+        match it.port(output) {
+            Some((_, p)) if p.dir != Dir::In => {}
+            Some(_) => return Err(format!("Le port \u{ab}\u{a0}{output}\u{a0}\u{bb} est une entr\u{e9}e.")),
+            None => return Err(format!("Port \u{ab}\u{a0}{output}\u{a0}\u{bb} inconnu sur {item}.")),
+        }
+        if input.is_empty() {
+            it.routes.remove(output);
+            return Ok(());
+        }
+        match it.port(input) {
+            Some((_, p)) if p.dir != Dir::Out => {}
+            Some(_) => return Err(format!("Le port \u{ab}\u{a0}{input}\u{a0}\u{bb} est une sortie.")),
+            None => return Err(format!("Port \u{ab}\u{a0}{input}\u{a0}\u{bb} inconnu sur {item}.")),
+        }
+        it.routes.insert(output.to_string(), input.to_string());
+        Ok(())
+    }
+
+    /// The resolution an output carries: what was stated for the routed input, or else for the
+    /// output patched into that input, followed through further matrices. `None` when nothing
+    /// along the way states one (never a default). A loop of routes ends in `None`.
+    pub fn resolution_at(&self, item: &str, port: &str) -> Option<String> {
+        self.resolution_walk(item, port, 0)
+    }
+
+    fn resolution_walk(&self, item: &str, port: &str, depth: usize) -> Option<String> {
+        if depth > 16 {
+            return None;
+        }
+        let it = self.item(item)?;
+        if let Some(r) = it
+            .port_info
+            .get(port)
+            .map(|i| i.resolution.as_str())
+            .filter(|r| !r.is_empty())
+        {
+            return Some(r.to_string());
+        }
+        let (_, p) = it.port(port)?;
+        if p.dir == Dir::In {
+            // Follow the cable that feeds this input.
+            let src = self
+                .patches
+                .iter()
+                .find(|x| x.to.item == item && x.to.port == port)?;
+            return self.resolution_walk(&src.from.item, &src.from.port, depth + 1);
+        }
+        // An output: follow its crosspoint to the input it carries.
+        let input = it.routes.get(port)?;
+        self.resolution_walk(item, input, depth + 1)
+    }
+
     /// Remove a module and the patches on its ports.
     pub fn remove_module(&mut self, item: &str, module: &str) {
         let Some(it) = self.items.iter_mut().find(|i| i.id == item) else {
@@ -335,6 +399,7 @@ impl Gear {
             .collect();
         it.modules.retain(|m| m.id != module);
         it.port_info.retain(|k, _| !gone.contains(k));
+        it.routes.retain(|o, i| !gone.contains(o) && !gone.contains(i));
         self.patches.retain(|p| {
             !(p.from.item == item && gone.contains(&p.from.port)
                 || p.to.item == item && gone.contains(&p.to.port))

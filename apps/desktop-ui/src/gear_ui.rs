@@ -394,6 +394,38 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }
             })
             .collect_view();
+        // Matrix crosspoints: only for a device with at least two inputs and one output.
+        let ins: Vec<cablepath_gear::Port> = it.ports().filter(|(_, p)| p.dir != Dir::Out).map(|(_, p)| p.clone()).collect();
+        let outs: Vec<cablepath_gear::Port> = it.ports().filter(|(_, p)| p.dir != Dir::In).map(|(_, p)| p.clone()).collect();
+        let routing = (ins.len() >= 2 && !outs.is_empty()).then(|| {
+            let g_now = g.clone();
+            let rows = outs.into_iter().map(|o| {
+                let (iid, oid) = (it.id.clone(), o.id.clone());
+                let cur = it.routes.get(&o.id).cloned().unwrap_or_default();
+                let res = g_now.resolution_at(&it.id, &o.id).unwrap_or_default();
+                let opts = ins.iter().map(|i| {
+                    let (v, sel) = (i.id.clone(), i.id == cur);
+                    view! { <option value=v selected=sel>{i.label.clone()}</option> }
+                }).collect_view();
+                view! {
+                    <tr><td>{o.label.clone()}</td>
+                        <td><select class="field" aria-label=o.label.clone() data-testid=format!("gear-route-{}", o.id)
+                            on:change=move |e| { let v = event_target_value(&e); let (iid, oid) = (iid.clone(), oid.clone());
+                                apply(&|g| g.set_route(&iid, &oid, &v)); }>
+                            <option value="" selected=cur.is_empty()>{tr("Aucune entr\u{e9}e")}</option>{opts}</select></td>
+                        <td class="mono">{res}</td></tr>
+                }
+            }).collect_view();
+            view! {
+                <section data-testid="gear-routing">
+                    <div class="card-head"><h3>{tr("Routage matriciel")}</h3></div>
+                    <table class="table">
+                        <thead><tr><th>{tr("Sortie")}</th><th>{tr("Entr\u{e9}e")}</th><th>{tr("R\u{e9}solution")}</th></tr></thead>
+                        <tbody>{rows}</tbody>
+                    </table>
+                </section>
+            }
+        });
         view! {
             <div class="pane-head"><h2>{it.name.clone()}</h2>
                 <button type="button" class="btn ghost" data-testid="gear-del-item"
@@ -412,6 +444,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 {field("power-src", tr("Source des puissances"), it.power.as_ref().map(|p| p.source.clone()).unwrap_or_default(), |i, t| set_power(i, |p| p.source = t))}
             </div>
             {mods}
+            {routing}
             <section>
                 <div class="card-head"><h3>{tr("Ajouter un module")}</h3></div>
                 <div class="gear-line" data-testid="gear-new-module">
