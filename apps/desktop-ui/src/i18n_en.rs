@@ -3,6 +3,30 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    (
+        "Rouge",
+        "Red",
+    ),
+    (
+        "Orange",
+        "Orange",
+    ),
+    (
+        "Jaune",
+        "Yellow",
+    ),
+    (
+        "Vert",
+        "Green",
+    ),
+    (
+        "Bleu",
+        "Blue",
+    ),
+    (
+        "Violet",
+        "Purple",
+    ),
     ("Aucun processeur : ajoutez-en un.", "No processor: add one."),
     ("bureau en mosa\u{ef}que", "mosaic desktop"),
     ("toile d\u{2019}entr\u{e9}e", "input canvas"),
