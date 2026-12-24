@@ -50,6 +50,54 @@ The ambition is straightforward:
 StageBay is not presented as a finished, production-certified suite. It is an actively developed platform, and the status of each capability is called out below.
 
 
+## Screenshots
+
+Captured from a real StageBay window running on a synthetic demo project (no client data).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/01-cablepath-takeoff-manager.png" width="100%" alt="StageBay cable takeoff screenshot"><br><strong>CABLE TAKEOFF</strong><br><sub>Every cable with measured route, slack rule, reel plan and sheet length.</sub></td>
+    <td width="50%"><img src="docs/images/readme/02-project-validation.png" width="100%" alt="StageBay validation screenshot"><br><strong>VALIDATION</strong><br><sub>Findings stay visible until they are fixed or signed off.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/03-ledwall-2d-map.png" width="100%" alt="StageBay led wall · 2d map screenshot"><br><strong>LED WALL · 2D MAP</strong><br><sub>Panel layout, data runs and circuits on one canvas.</sub></td>
+    <td width="50%"><img src="docs/images/readme/04-ledwall-power-map.png" width="100%" alt="StageBay led wall · power screenshot"><br><strong>LED WALL · POWER</strong><br><sub>Power circuits and load per run.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/05-ledwall-3d-view.png" width="100%" alt="StageBay led wall · 3d view screenshot"><br><strong>LED WALL · 3D VIEW</strong><br><sub>Walls placed in space with position and rotation.</sub></td>
+    <td width="50%"><img src="docs/images/readme/06-ledwall-processor-map.png" width="100%" alt="StageBay led wall · processor map screenshot"><br><strong>LED WALL · PROCESSOR MAP</strong><br><sub>Which processor drives which part of the canvas.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/07-ledwall-resources.png" width="100%" alt="StageBay led wall · resources screenshot"><br><strong>LED WALL · RESOURCES</strong><br><sub>Panels, pixels, weight, power and data totals.</sub></td>
+    <td width="50%"><img src="docs/images/readme/08-mediaserver-cue-list.png" width="100%" alt="StageBay media server · cue list screenshot"><br><strong>MEDIA SERVER · CUE LIST</strong><br><sub>Audio, video, image, wait and control cues in one list.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/09-mediaserver-cue-inspector.png" width="100%" alt="StageBay media server · inspector screenshot"><br><strong>MEDIA SERVER · INSPECTOR</strong><br><sub>Per-cue levels, fades, output and effects.</sub></td>
+    <td width="50%"><img src="docs/images/readme/10-mediaserver-player.png" width="100%" alt="StageBay media server · player screenshot"><br><strong>MEDIA SERVER · PLAYER</strong><br><sub>The built-in player runs the media cues.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/11-audio-mixer.png" width="100%" alt="StageBay audio · mixer screenshot"><br><strong>AUDIO · MIXER</strong><br><sub>Channel strips with gain, phantom power and mutes.</sub></td>
+    <td width="50%"><img src="docs/images/readme/12-audio-processing.png" width="100%" alt="StageBay audio · processing screenshot"><br><strong>AUDIO · PROCESSING</strong><br><sub>Processing per channel.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/13-lighting-plot.png" width="100%" alt="StageBay lighting · plot screenshot"><br><strong>LIGHTING · PLOT</strong><br><sub>Fixtures patched and placed on the plan.</sub></td>
+    <td width="50%"><img src="docs/images/readme/14-runofshow-cues.png" width="100%" alt="StageBay run of show · cues screenshot"><br><strong>RUN OF SHOW · CUES</strong><br><sub>Cue list with timing and show control.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/15-runofshow-live.png" width="100%" alt="StageBay run of show · live screenshot"><br><strong>RUN OF SHOW · LIVE</strong><br><sub>GO, Next and the cue list in a focused operating view.</sub></td>
+    <td width="50%"><img src="docs/images/readme/16-rack-elevation.png" width="100%" alt="StageBay documentation · racks screenshot"><br><strong>DOCUMENTATION · RACKS</strong><br><sub>Rack elevations with devices placed by U.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/17-network-ip-plan.png" width="100%" alt="StageBay network · ip plan screenshot"><br><strong>NETWORK · IP PLAN</strong><br><sub>Networks and addresses for every device.</sub></td>
+    <td width="50%"><img src="docs/images/readme/18-rigging-optics.png" width="100%" alt="StageBay rigging · optics screenshot"><br><strong>RIGGING · OPTICS</strong><br><sub>Throw distance, ratio and image size for projectors.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/19-system-design.png" width="100%" alt="StageBay system design screenshot"><br><strong>SYSTEM DESIGN</strong><br><sub>Devices, signal types and links.</sub></td>
+    <td width="50%"><img src="docs/images/readme/20-command-palette.png" width="100%" alt="StageBay command palette screenshot"><br><strong>COMMAND PALETTE</strong><br><sub>Every action one keystroke away.</sub></td>
+  </tr>
+</table>
+
+
 ## See StageBay in motion
 
 The diagrams below are **animated product illustrations**, not screenshots or claims of finished UI. They show how the major engineering workflows fit together.

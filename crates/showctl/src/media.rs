@@ -99,6 +99,17 @@ impl MediaKind {
     }
 }
 
+/// One part of an audio file, played in order with the others (QLab slices).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Slice {
+    pub start_ms: i64,
+    /// 0 = to the end of the file.
+    pub end_ms: i64,
+    /// 0 = forever (only the last slice may repeat forever), 1 = once.
+    pub loops: u32,
+}
+
 /// What a media cue plays and how. Times are milliseconds, levels are dB.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -121,6 +132,8 @@ pub struct MediaCue {
     pub fit: Fit,
     /// Other player properties that differ from their default (see `media_props`).
     pub props: std::collections::BTreeMap<String, serde_json::Value>,
+    /// Audio only: parts of the file played in order instead of start/end/loops.
+    pub slices: Vec<Slice>,
 }
 
 impl Default for MediaCue {
@@ -139,6 +152,7 @@ impl Default for MediaCue {
             opacity: 1.0,
             fit: Fit::Contain,
             props: std::collections::BTreeMap::new(),
+            slices: Vec::new(),
         }
     }
 }
@@ -181,8 +195,36 @@ impl MediaCue {
                 }
             }
         }
+        if let Some(p) = self.slices_problem() {
+            return Some(p);
+        }
         if !self.volume_db.is_finite() || self.volume_db > 24.0 {
             return Some("volume hors limites (24 dB au plus)".into());
+        }
+        None
+    }
+
+    /// What is wrong with the slices alone, in French.
+    pub fn slices_problem(&self) -> Option<String> {
+        if !self.slices.is_empty() && self.kind != MediaKind::Audio {
+            return Some("les tranches ne concernent que l\u{2019}audio".into());
+        }
+        for (i, s) in self.slices.iter().enumerate() {
+            if s.start_ms < 0 || s.end_ms < 0 {
+                return Some(format!("tranche {} : temps n\u{e9}gatif", i + 1));
+            }
+            if s.end_ms != 0 && s.end_ms <= s.start_ms {
+                return Some(format!("tranche {} : la fin doit suivre le d\u{e9}but", i + 1));
+            }
+            if s.loops > 999 {
+                return Some(format!("tranche {} : 999 r\u{e9}p\u{e9}titions au plus", i + 1));
+            }
+            if s.loops == 0 && i + 1 < self.slices.len() {
+                return Some(format!(
+                    "tranche {} : seule la derni\u{e8}re peut se r\u{e9}p\u{e9}ter sans fin",
+                    i + 1
+                ));
+            }
         }
         None
     }
@@ -209,6 +251,14 @@ impl MediaCue {
             extra.insert("layer".into(), self.layer.into());
             extra.insert("opacity".into(), self.opacity.into());
             extra.insert("fit".into(), self.fit.text().into());
+        }
+        if self.kind == MediaKind::Audio && !self.slices.is_empty() {
+            let parts: Vec<_> = self
+                .slices
+                .iter()
+                .map(|s| serde_json::json!({ "start": secs(s.start_ms), "end": secs(s.end_ms), "loops": s.loops }))
+                .collect();
+            extra.insert("slices".into(), parts.into());
         }
         for (k, v) in &self.props {
             let ok = crate::media_props::find(k)
@@ -242,6 +292,26 @@ mod tests {
         assert_eq!(MediaKind::for_extension(".wav"), Some(MediaKind::Audio));
         assert_eq!(MediaKind::for_extension("png"), Some(MediaKind::Image));
         assert_eq!(MediaKind::for_extension("exe"), None);
+    }
+
+    #[test]
+    fn slices_reach_the_player_and_are_checked() {
+        let mut m = MediaCue::new(MediaKind::Audio, "a.wav");
+        m.slices = vec![
+            Slice { start_ms: 0, end_ms: 2000, loops: 2 },
+            Slice { start_ms: 5000, end_ms: 0, loops: 0 },
+        ];
+        assert_eq!(m.problem(), None);
+        let p = &m.player_cue("x")["props"]["slices"];
+        assert_eq!((p[0]["end"].as_f64(), p[0]["loops"].as_u64(), p[1]["start"].as_f64()), (Some(2.0), Some(2), Some(5.0)));
+        m.slices[0].loops = 0;
+        assert!(m.problem().unwrap().contains("derni"), "only the last may repeat forever");
+        m.slices[0].loops = 1;
+        m.slices[1].end_ms = 4000;
+        assert!(m.problem().unwrap().contains("fin"));
+        let v = MediaCue { slices: vec![Slice::default()], ..MediaCue::new(MediaKind::Video, "a.mp4") };
+        assert!(v.problem().is_some());
+        assert!(v.player_cue("x")["props"].get("slices").is_none());
     }
 
     #[test]

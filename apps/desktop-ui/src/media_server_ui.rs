@@ -19,7 +19,7 @@ use crate::media_props_ui as props_ui;
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{CueDto, CueListDto, showcontrol};
 use cablepath_showctl::control::{ControlCue, ControlOp};
-use cablepath_showctl::media::{MediaCue, MediaKind};
+use cablepath_showctl::media::{MediaCue, MediaKind, Slice};
 use cablepath_showctl::media_props::{self, Group, Kind};
 use serde_json::Value;
 use leptos::prelude::*;
@@ -193,6 +193,56 @@ pub fn parse_wait(text: &str) -> Result<i64, String> {
     }
     cablepath_timing::parse_duration(t)
         .ok_or_else(|| "dur\u{e9}e illisible (30, 12:30 ou 1:02:03)".to_string())
+}
+
+/// Add a slice to an audio cue (after the last one, from the end of the last).
+pub fn add_slice(c: &mut CueDto) -> Result<(), String> {
+    let mut m = showcontrol::media_cue(&c.payload)?;
+    if m.kind != MediaKind::Audio {
+        return Err("les tranches ne concernent que l\u{2019}audio".into());
+    }
+    if let Some(last) = m.slices.last_mut()
+        && last.loops == 0
+    {
+        last.loops = 1; // only the last slice may repeat forever
+    }
+    let start = m.slices.last().map_or(0, |s| s.end_ms);
+    m.slices.push(Slice { start_ms: start, end_ms: 0, loops: 1 });
+    c.payload = showcontrol::media_payload(&m);
+    Ok(())
+}
+
+pub fn remove_slice(c: &mut CueDto, i: usize) -> Result<(), String> {
+    let mut m = showcontrol::media_cue(&c.payload)?;
+    if i < m.slices.len() {
+        m.slices.remove(i);
+    }
+    c.payload = showcontrol::media_payload(&m);
+    Ok(())
+}
+
+/// Set one field (`start`, `end` or `loops`) of slice `i` from form text.
+pub fn set_slice(c: &mut CueDto, i: usize, field: &str, text: &str) -> Result<(), String> {
+    let mut m = showcontrol::media_cue(&c.payload)?;
+    let mut s = m.slices.get(i).cloned().ok_or("tranche introuvable")?;
+    match field {
+        "start" => s.start_ms = parse_wait(text)?,
+        "end" => s.end_ms = parse_wait(text)?,
+        _ => {
+            s.loops = text
+                .trim()
+                .parse::<u32>()
+                .map_err(|_| "r\u{e9}p\u{e9}titions : un entier (0 = sans fin)".to_string())?
+        }
+    }
+    let mut trial = m.clone();
+    trial.slices[i] = s.clone();
+    if let Some(p) = trial.slices_problem() {
+        return Err(p);
+    }
+    m.slices[i] = s;
+    c.payload = showcontrol::media_payload(&m);
+    Ok(())
 }
 
 fn wait_text(ms: i64) -> String {
@@ -601,8 +651,9 @@ fn Inspector(
                 </div>
             }.into_any(),
             Tab::Media => {
-                let (is_video, linked, audios, linked_from) = list.with(|l| {
+                let (is_video, is_audio, linked, audios, linked_from) = list.with(|l| {
                     let is_video = media_kind_of(&c) == Some(MediaKind::Video);
+                    let is_audio = media_kind_of(&c) == Some(MediaKind::Audio);
                     let linked = linked_audio(l, c.id);
                     let audios: Vec<(i64, String)> = l.cues.iter()
                         .filter(|o| media_kind_of(o) == Some(MediaKind::Audio))
@@ -610,7 +661,7 @@ fn Inspector(
                     let linked_from = (media_kind_of(&c) == Some(MediaKind::Audio)).then(|| {
                         l.cues.iter().find(|v| linked_audio(l, v.id) == Some(c.id)).map(|v| format!("{} {}", v.number, v.name))
                     }).flatten();
-                    (is_video, linked, audios, linked_from)
+                    (is_video, is_audio, linked, audios, linked_from)
                 });
                 view! {
                 <div class="side-form qw-form">
@@ -641,6 +692,27 @@ fn Inspector(
                             </select></label>
                     })}
                     {linked_from.map(|label| view! { <p class="muted wide" data-testid="ms-linked-from">{format!("{} {label}", tr("Li\u{e9}e \u{e0} la vid\u{e9}o :"))}</p> })}
+                    {is_audio.then(|| view! {
+                        <div class="wide qw-slices" data-testid="ms-slices">
+                            <span class="muted">{tr("Tranches : parties du fichier jou\u{e9}es dans l\u{2019}ordre (fin vide = jusqu\u{2019}\u{e0} la fin, r\u{e9}p\u{e9}titions 0 = sans fin, derni\u{e8}re tranche seulement)")}</span>
+                            {move || {
+                                let slices = current.with(|c| c.as_ref().and_then(|c| showcontrol::media_cue(&c.payload).ok()).map(|m| m.slices).unwrap_or_default());
+                                slices.into_iter().enumerate().map(|(i, s)| view! {
+                                    <div class="qw-slice">
+                                        <span class="mono muted">{i + 1}</span>
+                                        <input class="field mono" type="text" placeholder=tr("D\u{e9}part") data-testid=format!("ms-slice-start-{i}") prop:value=wait_text(s.start_ms)
+                                            on:change=move |ev| { let t = event_target_value(&ev); if let Some(id) = id() { commit(ctl, id, error, |c| set_slice(c, i, "start", &t)); } } />
+                                        <input class="field mono" type="text" placeholder=tr("Fin") data-testid=format!("ms-slice-end-{i}") prop:value=wait_text(s.end_ms)
+                                            on:change=move |ev| { let t = event_target_value(&ev); if let Some(id) = id() { commit(ctl, id, error, |c| set_slice(c, i, "end", &t)); } } />
+                                        <input class="field mono" type="number" min="0" max="999" title=tr("Boucles") data-testid=format!("ms-slice-loops-{i}") prop:value=s.loops.to_string()
+                                            on:change=move |ev| { let t = event_target_value(&ev); if let Some(id) = id() { commit(ctl, id, error, |c| set_slice(c, i, "loops", &t)); } } />
+                                        <button type="button" class="btn" data-testid=format!("ms-slice-del-{i}") on:click=move |_| { if let Some(id) = id() { commit(ctl, id, error, |c| remove_slice(c, i)); } }>{"\u{d7}"}</button>
+                                    </div>
+                                }).collect_view()
+                            }}
+                            <button type="button" class="btn" data-testid="ms-slice-add" on:click=move |_| { if let Some(id) = id() { commit(ctl, id, error, add_slice); } }>{tr("+ Tranche")}</button>
+                        </div>
+                    })}
                 </div>
             }.into_any() }
 
@@ -847,6 +919,28 @@ mod tests {
         let order: Vec<i64> = l.cues.iter().map(|c| c.id).collect();
         assert_eq!(order, vec![v, a, p]);
         assert_eq!(linked_audio(&l, v), Some(a), "the link survives");
+    }
+
+    #[test]
+    fn slices_are_added_edited_and_refused_when_wrong() {
+        let mut l = CueListDto::default();
+        let a = insert_cue(&mut l, "audio", None);
+        let c = l.cues.iter_mut().find(|c| c.id == a).unwrap();
+        add_slice(c).unwrap();
+        set_slice(c, 0, "end", "0:02").unwrap();
+        add_slice(c).unwrap();
+        set_slice(c, 1, "loops", "0").unwrap();
+        let m = showcontrol::media_cue(&c.payload).unwrap();
+        assert_eq!((m.slices[1].start_ms, m.slices[0].end_ms, m.slices[1].loops), (2000, 2000, 0));
+        let before = c.payload.clone();
+        assert!(set_slice(c, 0, "loops", "0").is_err(), "only the last slice may be endless");
+        assert!(set_slice(c, 1, "end", "0:01").is_err(), "the end must follow the start");
+        assert!(set_slice(c, 0, "start", "abc").is_err());
+        assert_eq!(c.payload, before);
+        remove_slice(c, 0).unwrap();
+        assert_eq!(showcontrol::media_cue(&c.payload).unwrap().slices.len(), 1);
+        let v = insert_cue(&mut l, "video", None);
+        assert!(add_slice(l.cues.iter_mut().find(|c| c.id == v).unwrap()).is_err());
     }
 
     #[test]
