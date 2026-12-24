@@ -2567,6 +2567,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Mod\u{e8}le", "Model"),
     ("Aux in", "Aux in"),
     ("Matrices", "Matrices"),
+    ("Aucune entr\u{e9}e", "No input"),
+    ("Routage matriciel", "Matrix routing"),
     ("Copier le script du pont Smode", "Copy the Smode bridge script"),
     (
         "Pour les \u{e9}ditions de Smode sans serveur HTTP : collez-le dans un \u{e9}l\u{e9}ment Python Script de Smode (Launch Mode : At Every Update), puis ajoutez un serveur HTTP 127.0.0.1, port 8081.",
