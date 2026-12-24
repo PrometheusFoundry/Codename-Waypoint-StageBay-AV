@@ -101,6 +101,29 @@ fn led_exports_are_written_to_the_project_and_refused_when_empty() {
     assert!(r.path.ends_with(".pdf"), "{}", r.path);
     assert!(std::fs::read(&r.path).unwrap().starts_with(b"%PDF-"));
     assert!(ws.export_led("nonsense", "2026-12-21T00:00:00Z").is_err());
+    let r = ws.export_led("comp-mask", "2026-12-21T00:00:00Z").unwrap();
+    assert!(r.path.ends_with(".png"), "{}", r.path);
+    assert!(
+        std::fs::read(&r.path)
+            .unwrap()
+            .starts_with(b"\x89PNG\r\n\x1a\n")
+    );
+    let r = ws
+        .export_led("comp-template", "2026-12-21T00:00:00Z")
+        .unwrap();
+    assert!(
+        std::fs::read_to_string(&r.path)
+            .unwrap()
+            .starts_with("<svg")
+    );
+    let r = ws
+        .export_led("comp-slices", "2026-12-21T00:00:00Z")
+        .unwrap();
+    assert!(
+        std::fs::read_to_string(&r.path)
+            .unwrap()
+            .starts_with("Slice,Comp X")
+    );
 }
 
 const SAMPLE: &str =

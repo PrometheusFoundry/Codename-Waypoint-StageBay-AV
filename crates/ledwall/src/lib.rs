@@ -15,6 +15,7 @@ pub mod analysis;
 pub mod canvas;
 pub mod catalog;
 pub mod comp;
+pub mod comp_edit;
 pub mod csv;
 pub mod equipment;
 #[cfg(feature = "import")]

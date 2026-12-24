@@ -510,6 +510,7 @@ dependencies = [
  "cablepath-showfile",
  "cablepath-signalflow",
  "cablepath-view",
+ "png",
  "serde",
  "serde_json",
  "zip 9.10.0",
