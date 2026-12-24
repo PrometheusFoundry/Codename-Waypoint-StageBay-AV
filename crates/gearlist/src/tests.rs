@@ -219,3 +219,24 @@ fn led_cases_pack_tiles_and_hold_the_remainder() {
     assert!(l.add_led_cases("", 5, 10, "X").is_err());
     assert!(l.add_led_cases("D", 0, 10, "Y").is_err());
 }
+
+#[test]
+fn licences_are_listed_checked_and_refused_when_wrong() {
+    let mut g = Gear::default();
+    g.add_item("srv", "Serveur 1").unwrap();
+    let mut l = GearList::default();
+    l.add_licence("l1", " Resolume Arena ", "srv", 2, &g).unwrap();
+    assert!(l.add_licence("l1", "x", "", 1, &g).is_err(), "duplicate id");
+    assert!(l.add_licence("l2", "", "", 1, &g).is_err(), "no product");
+    assert!(l.add_licence("l2", "x", "", 0, &g).is_err(), "zero copies");
+    assert!(l.add_licence("l2", "x", "nope", 1, &g).is_err(), "unknown device");
+    let row = l.merged(&g).into_iter().find(|r| r.part == Part::Licences).unwrap();
+    assert_eq!((row.name.as_str(), row.qty, row.note.as_str()), ("Resolume Arena", 2, "Serveur 1"));
+    g.remove_item("srv");
+    assert!(l.check(&g).iter().any(|f| f.severity == Severity::Error && f.message.contains("Resolume Arena")));
+    l.remove_licence("l1");
+    assert!(l.licences.is_empty());
+    // An old file without licences still loads.
+    let old: GearList = serde_json::from_str(r#"{"cases":[],"bundles":[],"spare_percent":0}"#).unwrap();
+    assert!(old.licences.is_empty());
+}
