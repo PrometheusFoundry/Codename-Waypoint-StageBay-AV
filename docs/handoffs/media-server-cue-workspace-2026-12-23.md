@@ -65,3 +65,14 @@ Owner: Claude. Scope: the inspector carries all per-cue player properties, not a
 ## Storage & Cleanup Report
 
 Disk space before/after: NOT RUN (cloud session, not measured). Build artifacts removed: none. Remaining oversized directories: `target/` (debug wasm and test builds, not measured). Skipped: no cleanup of `target/`, policy forbids deleting it wholesale. Recommended: delete `target/debug` on the PC only if it nears 5 GB.
+
+## Slice M4: output resolution (2026-12-24)
+
+Per output (Settings > Outputs > Resolution): Auto (default, unchanged), 720p, 1080p, 4K. A fixed size lays every cue out on a canvas of that size inside the output window (`#scaler` in `crates/showplayer/web/outputs.js`), scaled to fit with black bars. Stored as `res` on the output definition; empty means Auto. The engine file was edited because the output window lives there.
+
+- Checks: showplayer crate tests 66 pass; `scripts/e2e/player-browser.js` passes with a new check (1080p canvas scaled and centred in the window, Auto restores a full-window picture) in Chromium. NOT RUN: Windows window, a real second display, 4K playback load.
+- Known: the corner-pin editing handles are drawn in window coordinates, so with a fixed resolution of a different aspect ratio than the window they sit off the picture edge; the pin itself is applied to the canvas.
+
+## Storage & Cleanup Report (M4)
+
+Disk before/after: NOT RUN (cloud session). Build artifacts removed: none. Skipped: `target/` kept (policy). Recommended: none.

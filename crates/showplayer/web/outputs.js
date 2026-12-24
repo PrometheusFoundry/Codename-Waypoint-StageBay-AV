@@ -10,6 +10,7 @@
   const OUTPUT_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Output</title>
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;user-select:none}
+  #scaler{position:absolute;inset:0;transform-origin:0 0}
   #stage{position:absolute;inset:0;overflow:hidden;background:#000;transform-origin:0 0}
   #bg{position:absolute;inset:0;background:#000 center/contain no-repeat;z-index:0}
   .layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform-origin:50% 50%;will-change:opacity,transform;box-sizing:border-box}
@@ -27,7 +28,7 @@
   #ident{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
     font:600 6vh 'Segoe UI',sans-serif;color:#fff;background:repeating-linear-gradient(45deg,#1b2a4a 0 40px,#14203a 40px 80px);z-index:100002}
   #ident small{font-size:3vh;opacity:.75;margin-top:1vh}
-</style></head><body><div id="stage"><div id="bg"></div></div><div id="black"></div><div id="pinui"></div><div id="ident"></div></body></html>`;
+</style></head><body><div id="scaler"><div id="stage"><div id="bg"></div></div></div><div id="black"></div><div id="pinui"></div><div id="ident"></div></body></html>`;
 
   const PATTERNS = { '': 'Off', bars: 'Colour bars', grid: 'Alignment grid', ramp: 'Grey ramp', ident: 'Name & resolution',
     white: 'White', black: 'Black', red: 'Red', green: 'Green', blue: 'Blue' };
@@ -142,11 +143,11 @@
       win.document.close();
       win.document.title = `StageBay Media Server – ${def.name}`;
       const d = win.document;
-      o = { id, win, doc: d, stage: d.getElementById('stage'), bg: d.getElementById('bg'), blackEl: d.getElementById('black'), pinui: d.getElementById('pinui') };
+      o = { id, win, doc: d, scaler: d.getElementById('scaler'), stage: d.getElementById('stage'), bg: d.getElementById('bg'), blackEl: d.getElementById('black'), pinui: d.getElementById('pinui') };
       this.wins.set(id, o);
       win.addEventListener('keydown', (e) => this.host.onKeyDown(e));
       // Only resize work: re-fit the corner pin / redraw a test pattern (nothing runs while idle).
-      win.addEventListener('resize', () => { this.applyPin(id); if (this.patterns[id]) this.applyPattern(id); });
+      win.addEventListener('resize', () => { this.applyRes(id); this.applyPin(id); if (this.patterns[id]) this.applyPattern(id); });
       o.placed = this.place(id);
       this.applyLook(id);
       this.host.renderOutputsBadge();
@@ -171,7 +172,7 @@
         const el = o.doc.getElementById('ident');
         el.innerHTML = '';
         const t = o.doc.createElement('div'); t.textContent = def.name;
-        const s = o.doc.createElement('small'); s.textContent = `${o.win.innerWidth} × ${o.win.innerHeight} · ${def.mode === 'fullscreen' ? 'Fullscreen' : 'Window'}`;
+        const s = o.doc.createElement('small'); s.textContent = `${this.size(def.id).join(' × ')} · ${def.mode === 'fullscreen' ? 'Fullscreen' : 'Window'}`;
         el.append(t, s);
         el.style.display = 'flex';
         clearTimeout(o.identTimer);
@@ -180,7 +181,7 @@
     }
 
     // Everything about an output that isn't a cue: background, pin, pattern, video black.
-    applyLook(id) { this.applyBg(id); this.applyPin(id); this.applyPattern(id); this.applyBlack(id, 0); }
+    applyLook(id) { this.applyRes(id); this.applyBg(id); this.applyPin(id); this.applyPattern(id); this.applyBlack(id, 0); }
     applyBg(id) {
       const o = this.get(id), def = this.def(id); if (!o || !def) return;
       const bg = def.bg || {};
@@ -219,12 +220,35 @@
     }
     anyPattern() { return Object.keys(this.patterns).length > 0; }
 
+    // ---------- render resolution ----------
+    // 'auto' (default, nothing changes): the picture is as big as the window/display. A fixed size
+    // (1280x720, 1920x1080, 3840x2160) lays every cue out on a canvas of that size, which is then
+    // scaled to fit the window with black bars.
+    size(id) {
+      const o = this.get(id), def = this.def(id);
+      const m = o && def && /^(\d+)x(\d+)$/.exec(def.res || '');
+      return m ? [+m[1], +m[2]] : [o ? o.win.innerWidth : 0, o ? o.win.innerHeight : 0];
+    }
+    applyRes(id) {
+      const o = this.get(id), def = this.def(id); if (!o || !def) return;
+      const m = /^(\d+)x(\d+)$/.exec(def.res || '');
+      const s = o.scaler.style;
+      if (!m) { s.cssText = ''; return; } // auto: back to inset:0, no transform
+      const W = +m[1], H = +m[2], k = Math.min(o.win.innerWidth / W, o.win.innerHeight / H);
+      s.inset = 'auto';
+      s.left = Math.round((o.win.innerWidth - W * k) / 2) + 'px';
+      s.top = Math.round((o.win.innerHeight - H * k) / 2) + 'px';
+      s.width = W + 'px'; s.height = H + 'px';
+      s.transform = `scale(${k})`;
+    }
+
     // ---------- corner pin ----------
     applyPin(id) {
       const o = this.get(id), def = this.def(id); if (!o) return;
       const pin = def.pin;
       const on = pin && pin.on && !isDefaultPin(pin.pts);
-      const m = on ? pinMatrix(o.win.innerWidth, o.win.innerHeight, pin.pts) : null;
+      const [pw, ph] = this.size(id);
+      const m = on ? pinMatrix(pw, ph, pin.pts) : null;
       o.stage.style.transform = m || ''; // off: no transform, no extra compositing
       if (this.pinEditing === def.id) this.drawPinUi(def.id);
     }
@@ -300,6 +324,7 @@
       }
     }
   }
+  OutputManager.RESOLUTIONS = { auto: 'Auto (display size)', '1280x720': '720p (1280×720)', '1920x1080': '1080p (1920×1080)', '3840x2160': '4K (3840×2160)' };
   OutputManager.PATTERNS = PATTERNS;
   OutputManager.pinMatrix = pinMatrix;
 

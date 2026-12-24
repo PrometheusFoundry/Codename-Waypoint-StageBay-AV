@@ -77,6 +77,16 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
     await new Promise((r) => setTimeout(r, 1000));
     assert.ok(await engine().evaluate(() => { const o = playback.outputs.wins.get('main'); return !!o && !o.win.closed; }), 'the reopened output is gone');
     assert.match(said, /close out:main\nexpect out:main/);
+    // Fixed output resolution: a 1920x1080 canvas scaled into the window, centred; auto puts it all back.
+    const geo = await engine().evaluate(() => {
+      const out = playback.outputs, o = out.wins.get('main'), r = () => { const b = o.scaler.getBoundingClientRect(); return [o.scaler.style.width, Math.round(b.width), Math.round(b.height), o.win.innerWidth, o.win.innerHeight]; };
+      out.def('main').res = '1920x1080'; out.applyRes('main'); const fixed = r(), size = out.size('main');
+      out.def('main').res = ''; out.applyRes('main'); const auto = r();
+      return { fixed, size, auto };
+    });
+    assert.strictEqual(geo.fixed[0], '1920px'); assert.deepStrictEqual(geo.size, [1920, 1080]);
+    assert.ok(Math.abs(geo.fixed[1] / geo.fixed[2] - 16 / 9) < 0.02 && geo.fixed[1] <= geo.fixed[3] + 1 && geo.fixed[2] <= geo.fixed[4] + 1, 'the 1080p canvas is not scaled into the window');
+    assert.strictEqual(geo.auto[0], ''); assert.deepStrictEqual(geo.auto.slice(1, 3), geo.auto.slice(3), 'auto no longer fills the window');
 
     // Both pages must mean the same sound output by the same id.
     const ids = (f) => f.evaluate(async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.label).map((d) => d.deviceId).sort().join());
