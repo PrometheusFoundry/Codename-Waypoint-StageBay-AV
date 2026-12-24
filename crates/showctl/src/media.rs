@@ -111,6 +111,8 @@ pub struct MediaCue {
     pub opacity: f64,
     /// Picture fit on the output; the default fits the whole picture.
     pub fit: Fit,
+    /// Other player properties that differ from their default (see `media_props`).
+    pub props: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl Default for MediaCue {
@@ -128,6 +130,7 @@ impl Default for MediaCue {
             layer: 1,
             opacity: 1.0,
             fit: Fit::Contain,
+            props: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -154,6 +157,21 @@ impl MediaCue {
         }
         if !(0.0..=1.0).contains(&self.opacity) {
             return Some("opacit\u{e9} hors de 0 \u{e0} 1".into());
+        }
+        for (k, v) in &self.props {
+            match crate::media_props::find(k) {
+                None => return Some(format!("r\u{e9}glage inconnu \u{ab}\u{a0}{k}\u{a0}\u{bb}")),
+                Some(p) if !p.applies_to(self.kind) => {
+                    return Some(format!(
+                        "{k} : ne s\u{2019}applique pas \u{e0} ce m\u{e9}dia"
+                    ));
+                }
+                Some(p) => {
+                    if let Err(e) = p.check(v) {
+                        return Some(e);
+                    }
+                }
+            }
         }
         if !self.volume_db.is_finite() || self.volume_db > 24.0 {
             return Some("volume hors limites (24 dB au plus)".into());
@@ -183,6 +201,13 @@ impl MediaCue {
             extra.insert("layer".into(), self.layer.into());
             extra.insert("opacity".into(), self.opacity.into());
             extra.insert("fit".into(), self.fit.text().into());
+        }
+        for (k, v) in &self.props {
+            let ok = crate::media_props::find(k)
+                .is_some_and(|p| p.applies_to(self.kind) && p.check(v).is_ok());
+            if ok {
+                extra.insert(k.clone(), v.clone());
+            }
         }
         serde_json::json!({ "type": self.kind.text(), "props": props })
     }

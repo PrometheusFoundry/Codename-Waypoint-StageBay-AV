@@ -14,6 +14,7 @@ pub mod dmx;
 pub mod lights;
 pub mod live;
 pub mod media;
+pub mod media_props;
 pub mod osc;
 pub mod oscin;
 pub mod patch;

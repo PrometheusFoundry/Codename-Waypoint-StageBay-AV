@@ -4,6 +4,310 @@
 
 pub const ENTRIES: &[(&str, &str)] = &[
     (
+        "Effets audio",
+        "Audio effects",
+    ),
+    (
+        "Effets vid\u{e9}o",
+        "Video effects",
+    ),
+    (
+        "R\u{e9}initialiser ces r\u{e9}glages",
+        "Reset these settings",
+    ),
+    (
+        "Fin de lecture",
+        "At end",
+    ),
+    (
+        "Vitesse",
+        "Rate",
+    ),
+    (
+        "Garder la hauteur",
+        "Hold pitch",
+    ),
+    (
+        "Fondu encha\u{ee}n\u{e9} vers la suivante",
+        "Crossfade into next",
+    ),
+    (
+        "Dur\u{e9}e du fondu encha\u{ee}n\u{e9} (s)",
+        "Crossfade time (s)",
+    ),
+    (
+        "Fondu au noir vers la suivante",
+        "Fade to black into next",
+    ),
+    (
+        "Dur\u{e9}e du fondu au noir (s)",
+        "Fade to black time (s)",
+    ),
+    (
+        "Muet",
+        "Mute",
+    ),
+    (
+        "Gain d'entr\u{e9}e (dB)",
+        "Input trim (dB)",
+    ),
+    (
+        "Routage des canaux",
+        "Channel routing",
+    ),
+    (
+        "Inverser la phase G",
+        "Invert polarity L",
+    ),
+    (
+        "Inverser la phase D",
+        "Invert polarity R",
+    ),
+    (
+        "Carte son (vide = d\u{e9}faut)",
+        "Audio device (empty = default)",
+    ),
+    (
+        "Contourner tous les effets",
+        "Bypass all effects",
+    ),
+    (
+        "D\u{e9}bruitage",
+        "Denoise",
+    ),
+    (
+        "D\u{e9}bruitage : quantit\u{e9} (%)",
+        "Denoise amount (%)",
+    ),
+    (
+        "Filtre passe-haut",
+        "High-pass",
+    ),
+    (
+        "Passe-haut (Hz)",
+        "High-pass (Hz)",
+    ),
+    (
+        "Filtre passe-bas",
+        "Low-pass",
+    ),
+    (
+        "Passe-bas (Hz)",
+        "Low-pass (Hz)",
+    ),
+    (
+        "\u{c9}galiseur",
+        "Equaliser",
+    ),
+    (
+        "EQ grave : fr\u{e9}quence (Hz)",
+        "EQ low freq (Hz)",
+    ),
+    (
+        "EQ grave (dB)",
+        "EQ low (dB)",
+    ),
+    (
+        "EQ m\u{e9}dium : fr\u{e9}quence (Hz)",
+        "EQ mid freq (Hz)",
+    ),
+    (
+        "EQ m\u{e9}dium (dB)",
+        "EQ mid (dB)",
+    ),
+    (
+        "EQ m\u{e9}dium : Q",
+        "EQ mid Q",
+    ),
+    (
+        "EQ aigu : fr\u{e9}quence (Hz)",
+        "EQ high freq (Hz)",
+    ),
+    (
+        "EQ aigu (dB)",
+        "EQ high (dB)",
+    ),
+    (
+        "Compresseur : seuil (dB)",
+        "Compressor threshold (dB)",
+    ),
+    (
+        "Compresseur : ratio",
+        "Compressor ratio",
+    ),
+    (
+        "Compresseur : attaque (s)",
+        "Compressor attack (s)",
+    ),
+    (
+        "Compresseur : rel\u{e2}chement (s)",
+        "Compressor release (s)",
+    ),
+    (
+        "Compresseur : gain de sortie (dB)",
+        "Compressor make-up (dB)",
+    ),
+    (
+        "De-esser",
+        "De-esser",
+    ),
+    (
+        "De-esser : seuil (dB)",
+        "De-esser threshold (dB)",
+    ),
+    (
+        "De-esser : fr\u{e9}quence (Hz)",
+        "De-esser frequency (Hz)",
+    ),
+    (
+        "De-esser : Q",
+        "De-esser Q",
+    ),
+    (
+        "Position X (%)",
+        "Position X (%)",
+    ),
+    (
+        "Position Y (%)",
+        "Position Y (%)",
+    ),
+    (
+        "\u{c9}chelle",
+        "Scale",
+    ),
+    (
+        "Garder les proportions",
+        "Lock aspect",
+    ),
+    (
+        "\u{c9}chelle Y",
+        "Scale Y",
+    ),
+    (
+        "Mode de fusion",
+        "Blend mode",
+    ),
+    (
+        "Remplacer le calque",
+        "Replace layer",
+    ),
+    (
+        "Rognage gauche (%)",
+        "Crop left (%)",
+    ),
+    (
+        "Rognage droite (%)",
+        "Crop right (%)",
+    ),
+    (
+        "Rognage haut (%)",
+        "Crop top (%)",
+    ),
+    (
+        "Rognage bas (%)",
+        "Crop bottom (%)",
+    ),
+    (
+        "Bord adouci (%)",
+        "Soft edge (%)",
+    ),
+    (
+        "Miroir",
+        "Mirror",
+    ),
+    (
+        "Retourner",
+        "Flip",
+    ),
+    (
+        "Luminosit\u{e9} (%)",
+        "Brightness (%)",
+    ),
+    (
+        "Contraste (%)",
+        "Contrast (%)",
+    ),
+    (
+        "Saturation (%)",
+        "Saturation (%)",
+    ),
+    (
+        "Teinte (\u{b0})",
+        "Hue (\u{b0})",
+    ),
+    (
+        "Flou (px)",
+        "Blur (px)",
+    ),
+    (
+        "Niveaux de gris (%)",
+        "Greyscale (%)",
+    ),
+    (
+        "S\u{e9}pia (%)",
+        "Sepia (%)",
+    ),
+    (
+        "Inversion (%)",
+        "Invert (%)",
+    ),
+    (
+        "Garder la derni\u{e8}re image",
+        "Hold last frame",
+    ),
+    (
+        "St\u{e9}r\u{e9}o",
+        "Stereo",
+    ),
+    (
+        "Inverser G/D",
+        "Swap L/R",
+    ),
+    (
+        "Mono",
+        "Mono",
+    ),
+    (
+        "G vers les deux",
+        "L to both",
+    ),
+    (
+        "D vers les deux",
+        "R to both",
+    ),
+    (
+        "Normal",
+        "Normal",
+    ),
+    (
+        "\u{c9}cran",
+        "Screen",
+    ),
+    (
+        "Addition",
+        "Add",
+    ),
+    (
+        "Multiplier",
+        "Multiply",
+    ),
+    (
+        "Incrustation",
+        "Overlay",
+    ),
+    (
+        "\u{c9}claircir",
+        "Lighten",
+    ),
+    (
+        "Assombrir",
+        "Darken",
+    ),
+    (
+        "Diff\u{e9}rence",
+        "Difference",
+    ),
+    (
         "D\u{e9}marrer",
         "Start",
     ),
