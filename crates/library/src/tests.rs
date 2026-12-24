@@ -401,3 +401,11 @@ mod avoffice_catalog {
         assert!(udx.lenses.len() > 5);
     }
 }
+
+#[test]
+fn rack_units_come_from_the_catalogue_and_are_unknown_otherwise() {
+    use crate::gear_link::rack_units_of;
+    assert_eq!(rack_units_of("barco-e2"), Some(4));
+    assert_eq!(rack_units_of("barco-udx"), None, "a projector is not rack mounted");
+    assert_eq!(rack_units_of("no-such-model"), None);
+}
