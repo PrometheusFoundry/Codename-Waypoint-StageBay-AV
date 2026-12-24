@@ -102,12 +102,42 @@ pub fn control_message(
     l: &CueListDto,
     control: &cablepath_showctl::control::ControlCue,
 ) -> Option<serde_json::Value> {
-    use cablepath_showctl::control::ControlOp;
     let t = control.target.trim();
     let target = l
         .cues
         .iter()
         .find(|c| c.kind == "media" && c.number.trim().eq_ignore_ascii_case(t))?;
+    message_for(target, control)
+}
+
+/// Every message a control cue sends: one for the numbered media cue and, when
+/// a video has an audio track linked to it, the same for that track, so Pause,
+/// Resume, Stop and Start act on picture and sound together.
+pub fn control_messages(
+    l: &CueListDto,
+    control: &cablepath_showctl::control::ControlCue,
+) -> Vec<serde_json::Value> {
+    let t = control.target.trim();
+    let Some(target) = l
+        .cues
+        .iter()
+        .find(|c| c.kind == "media" && c.number.trim().eq_ignore_ascii_case(t))
+    else {
+        return Vec::new();
+    };
+    let linked = crate::media_server_ui::linked_audio(l, target.id)
+        .and_then(|a| l.cues.iter().find(|c| c.id == a));
+    std::iter::once(target)
+        .chain(linked)
+        .filter_map(|c| message_for(c, control))
+        .collect()
+}
+
+fn message_for(
+    target: &CueDto,
+    control: &cablepath_showctl::control::ControlCue,
+) -> Option<serde_json::Value> {
+    use cablepath_showctl::control::ControlOp;
     let id = target.id;
     Some(match control.op {
         ControlOp::Start => {
@@ -690,6 +720,29 @@ mod show_control_tests {
             "pause"
         );
         assert!(control_message(&l, &ControlCue::new(ControlOp::Stop, "99")).is_none());
+    }
+
+    #[test]
+    fn a_control_cue_on_a_video_reaches_its_linked_audio_too() {
+        use cablepath_showctl::control::{ControlCue, ControlOp};
+        use cablepath_showctl::media::{MediaCue, MediaKind};
+        let mut l = CueListDto::default();
+        let v = crate::media_server_ui::insert_cue(&mut l, "video", None);
+        let a = crate::media_server_ui::insert_cue(&mut l, "audio", Some(v));
+        for (id, kind, file) in [(v, MediaKind::Video, "a.mp4"), (a, MediaKind::Audio, "a.m4a")] {
+            let c = l.cues.iter_mut().find(|c| c.id == id).unwrap();
+            c.payload = cablepath_app_dto::showcontrol::media_payload(&MediaCue::new(kind, file));
+        }
+        crate::media_server_ui::link_audio(&mut l, v, Some(a)).unwrap();
+        let num = l.cues.iter().find(|c| c.id == v).unwrap().number.clone();
+        for op in [ControlOp::Pause, ControlOp::Resume, ControlOp::Stop, ControlOp::Start] {
+            let ids: Vec<_> = control_messages(&l, &ControlCue::new(op, &num))
+                .iter()
+                .map(|m| m["id"].as_i64().unwrap())
+                .collect();
+            assert_eq!(ids, vec![v, a], "{op:?}");
+        }
+        assert!(control_messages(&l, &ControlCue::new(ControlOp::Stop, "99")).is_empty());
     }
 
     #[test]

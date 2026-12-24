@@ -116,6 +116,7 @@ fn pull_list_counts_the_takeoff_pieces_per_inventory_product() {
 fn pull_list_export_writes_a_new_csv_and_refuses_an_empty_list() {
     let root = tmp("export");
     let (project, mut ws) = build(&root);
+    ws.set_export_lang(cablepath_app_dto::i18n_msg::ExportLang::Fr); // these checks read French file text
     let err = ws.export_pull_list("2026-12-01T10:00:00Z").unwrap_err();
     assert!(matches!(err, AppError::Export(_)), "{err:?}");
     ws.set_cable_type_many(&ids(&["C-001"]), Some("XLR3"))
@@ -148,8 +149,7 @@ fn pull_list_export_follows_the_export_language() {
     let (_project, mut ws) = build(&root);
     ws.set_cable_type_many(&ids(&["C-001"]), Some("XLR3"))
         .unwrap();
-    assert_eq!(ws.export_lang(), ExportLang::Fr);
-    ws.set_export_lang(ExportLang::En);
+    assert_eq!(ws.export_lang(), ExportLang::En);
     let out = ws.export_pull_list("2026-12-01T10:00:00Z").unwrap();
     let text = std::fs::read_to_string(&out.path).unwrap();
     let header = text.trim_start_matches('\u{feff}').lines().next().unwrap();

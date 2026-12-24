@@ -14,12 +14,12 @@ use crate::schedule::{self, CableLine, CableNote};
 use crate::{LedProject, UnitSystem, WiringKind};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Language of the words a label prints (medium names, notes). French is the default.
+/// Language of the words a label prints (medium names, notes). English is the default.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Lang {
-    #[default]
     Fr,
+    #[default]
     En,
 }
 

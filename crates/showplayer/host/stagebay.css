@@ -1,5 +1,6 @@
 /* StageBay's look over the player's own sheet: colours and type only. No
-   part of the player is moved or hidden. Tones that the player
+   part of the player is moved or hidden (the welcome dialog at the end is
+   the one place with its own layout polish). Tones that the player
    writes out are exchanged in src/look.rs. */
 @font-face { font-family: "StageBay UI"; src: url("/fonts/source-sans-3-latin.woff2") format("woff2"); font-weight: 200 900; font-display: block; }
 
@@ -60,3 +61,38 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 12px; height:
 
 #modal, .mb-panel, .ctx-menu { border-color: #474a50; border-radius: 3px; }
 :is(button, [tabindex]):focus-visible { outline: 1px solid #4ba3f0; outline-offset: 1px; }
+
+/* Welcome dialog (the one that opens with the player): same three choices,
+   same order and text; only its look is new. Scoped with :has so no other
+   dialog changes. */
+#modalBack:has(.mbody.start) { background: rgba(6, 8, 12, .72); backdrop-filter: blur(6px); }
+#modal:has(.mbody.start) {
+  width: min(600px, 92vw); border: 1px solid #2c3139; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, #1c2026 0%, #15181c 100%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .65), 0 0 0 1px rgba(75, 163, 240, .08);
+}
+#modal:has(.mbody.start)::before { content: ""; display: block; height: 3px; background: linear-gradient(90deg, #1f6fb7, #4ba3f0 55%, #35b57b); }
+#modal:has(.mbody.start) header { border-bottom: 0; padding: 22px 26px 4px; }
+#modal:has(.mbody.start) header h2 { font-size: 24px; font-weight: 700; letter-spacing: -.2px; }
+#modal:has(.mbody.start) header .sbtn { background: transparent; color: var(--dim); }
+#modal:has(.mbody.start) header .sbtn:hover { background: #262b32; color: var(--text); }
+.mbody.start { min-width: 0; padding: 14px 26px 26px; gap: 12px; }
+.start-btn { gap: 16px; padding: 14px 16px; border: 1px solid #2c3139; border-radius: 12px; background: #1b1f25;
+  transition: transform .12s ease, border-color .12s ease, background .12s ease, box-shadow .12s ease; }
+.start-btn::after { content: "\203A"; margin-left: auto; font-size: 26px; line-height: 1; color: #5b6573; transition: transform .12s ease, color .12s ease; }
+.start-btn:hover:not(:disabled) { transform: translateY(-1px); border-color: #4ba3f0; background: #202833; box-shadow: 0 8px 24px rgba(31, 111, 183, .22); }
+.start-btn:hover:not(:disabled)::after { transform: translateX(3px); color: #4ba3f0; }
+.start-btn:focus-visible { outline: 2px solid #4ba3f0; outline-offset: 2px; }
+.start-btn:disabled { opacity: .45; }
+.start-ico { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: #232a33; color: #4ba3f0; }
+.start-txt b { font-size: 16px; font-weight: 650; }
+.start-txt small { font-size: 12.5px; max-width: 420px; }
+/* Starting fresh is the main action. */
+.start-btn:last-child { border-color: transparent; background: linear-gradient(135deg, #1f6fb7, #2585d8); }
+.start-btn:last-child .start-ico { background: rgba(255, 255, 255, .16); color: #fff; }
+.start-btn:last-child small { color: rgba(255, 255, 255, .78); }
+.start-btn:last-child::after { color: rgba(255, 255, 255, .8); }
+.start-btn:last-child:hover:not(:disabled) { background: linear-gradient(135deg, #2479c6, #3a95e8); border-color: transparent; box-shadow: 0 10px 28px rgba(37, 133, 216, .4); }
+/* An unsaved show to recover comes first and is flagged. */
+.start-btn.recover { border-color: #8a5a1f; background: #2a2217; }
+.start-btn.recover .start-ico { background: #3a2c16; color: #dba94a; }

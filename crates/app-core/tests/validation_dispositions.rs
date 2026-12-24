@@ -234,6 +234,7 @@ fn an_acceptance_holds_only_for_the_message_it_was_given_for() {
 fn exports_carry_each_cables_validation_and_the_report() {
     let root = tmp("export");
     let (_project, mut ws) = build(&root);
+    ws.set_export_lang(cablepath_app_dto::i18n_msg::ExportLang::Fr); // these checks read French file text
     ws.accept_validation_issue(TYPE_C1, "Revue A", "Type confirmé")
         .unwrap();
     let out = ws

@@ -265,12 +265,11 @@ pub fn translate(text: &str) -> String {
 }
 
 /// Language of exported files and of core sentences shown to the operator.
-/// French is the default; the file format (column names, re-import) stays
-/// French unless the operator picks English for exports.
+/// English is the default; the operator can pick French for exports.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExportLang {
-    #[default]
     Fr,
+    #[default]
     En,
 }
 

@@ -19,6 +19,6 @@ fn summary_is_cut_and_tolerates_junk() {
 }
 
 #[test]
-fn french_is_the_default_language() {
-    assert_eq!(Lang::default().pick("fr", "en"), "fr");
+fn english_is_the_default_language() {
+    assert_eq!(Lang::default().pick("fr", "en"), "en");
 }

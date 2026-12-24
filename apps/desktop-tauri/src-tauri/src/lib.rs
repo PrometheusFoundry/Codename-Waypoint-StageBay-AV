@@ -1631,9 +1631,9 @@ fn save_shortcuts(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
     cablepath_app_core::prefs::save_text(&shortcuts_path(&app)?, &text)
 }
 
-/// Language of exported files, an operator preference (0 French, 1 English).
+/// Language of exported files, an operator preference (0 French, 1 English, default English).
 /// Applied to every workspace as it opens and to the open one when changed.
-static EXPORT_LANG: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static EXPORT_LANG: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
 
 fn export_lang_now() -> cablepath_app_dto::i18n_msg::ExportLang {
     use cablepath_app_dto::i18n_msg::ExportLang;
@@ -1667,7 +1667,7 @@ fn export_language_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, Ap
 }
 
 /// The saved export language (`fr` or `en`), applied from now on; `None`
-/// before any choice (French).
+/// before any choice (English).
 #[tauri::command]
 fn load_export_language(
     app: tauri::AppHandle,
