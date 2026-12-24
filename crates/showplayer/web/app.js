@@ -1820,12 +1820,16 @@
             const pat = h('select', { title: 'Test pattern on this output (not saved with the show)', onchange: () => { this.outputs.setPattern(o.id, pat.value); } },
               ...Object.entries(OutputManager.PATTERNS).map(([k, l]) => h('option', { value: k }, l)));
             pat.value = this.outputs.patterns[o.id] || '';
+            const res = h('select', { title: 'Size the picture is laid out at; scaled to the display with black bars. Auto = the display size.', onchange: () => { o.res = res.value === 'auto' ? '' : res.value; changed(); this.outputs.applyRes(o.id); this.outputs.applyPin(o.id); } },
+              ...Object.entries(OutputManager.RESOLUTIONS).map(([k, l]) => h('option', { value: k }, l)));
+            res.value = o.res || 'auto';
             const pinOn = h('input', { type: 'checkbox', title: 'Corner pin / keystone this output' });
             pinOn.checked = !!(o.pin && o.pin.on);
             pinOn.addEventListener('change', () => { o.pin = o.pin || { on: false, pts: [[0, 0], [1, 0], [1, 1], [0, 1]] }; o.pin.on = pinOn.checked; changed(); this.outputs.applyPin(o.id); if (!pinOn.checked) this.outputs.editPin(o.id, false); render('outputs'); });
             const editing = this.outputs.pinEditing === o.id;
             body.append(h('div', { class: 'out-row2' },
               h('span', { class: 'dim' }, 'Background'), bgMode, bgCtl,
+              h('span', { class: 'dim' }, 'Resolution'), res,
               h('span', { class: 'dim' }, 'Test pattern'), pat,
               h('label', { class: 'inl', title: 'Off = no warping and no extra work' }, pinOn, ' Corner pin'),
               h('button', { class: 'sbtn' + (editing ? ' on' : ''), disabled: !pinOn.checked, onclick: () => { this.outputs.editPin(o.id, !editing); render('outputs'); } }, editing ? Icon.label('check', 'Done') : Icon.label('target', 'Edit corners')),
