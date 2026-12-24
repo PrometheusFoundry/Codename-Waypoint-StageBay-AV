@@ -266,6 +266,12 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                 Ok(m) => {
                     if let Some(p) = m.problem() {
                         bad(p);
+                    } else if !std::path::Path::new(m.file.trim()).is_file() {
+                        // Like QLab's "missing file": the cue cannot play until it is found again.
+                        bad(format!(
+                            "fichier m\u{e9}dia introuvable : {}",
+                            m.file.trim()
+                        ));
                     }
                 }
             },

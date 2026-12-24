@@ -85,6 +85,8 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
 /// Insert a new cue of `kind` (`audio`, `video`, `image` or a plain kind) under
 /// cue `after` (at the end when `None`), like QLab does. Returns its id.
 pub fn insert_cue(l: &mut CueListDto, kind: &str, after: Option<i64>) -> i64 {
+    // A video and the audio linked under it stay together: a new cue goes below both.
+    let after = after.map(|a| linked_audio(l, a).unwrap_or(a));
     let media = MediaKind::parse(kind);
     let id = {
         let c = add_to(
@@ -532,7 +534,7 @@ fn Inspector(
                             </select></label>
                     }.into_any(),
                     Kind::Num { min, max, step } => view! {
-                        <label>{props_ui::label(key)}
+                        <label title=format!("{min} \u{2013} {max}")>{props_ui::label(key)}<small class="muted qw-range">{format!(" {min}\u{2013}{max}")}</small>
                             <input class="field mono" type="number" min=min max=max step=step data-testid=format!("mp-{key}")
                                 prop:value=text on:change=move |ev| on_change(event_target_value(&ev)) /></label>
                     }.into_any(),
@@ -833,6 +835,18 @@ mod tests {
         assert_eq!(parse_wait("0:05"), Ok(5_000));
         assert!(parse_wait("soon").is_err());
         assert_eq!(wait_text(0), "");
+    }
+
+    #[test]
+    fn a_cue_added_after_a_linked_video_goes_below_the_audio() {
+        let mut l = CueListDto::default();
+        let v = insert_cue(&mut l, "video", None);
+        let a = insert_cue(&mut l, "audio", Some(v));
+        link_audio(&mut l, v, Some(a)).unwrap();
+        let p = insert_cue(&mut l, "control:pause", Some(v));
+        let order: Vec<i64> = l.cues.iter().map(|c| c.id).collect();
+        assert_eq!(order, vec![v, a, p]);
+        assert_eq!(linked_audio(&l, v), Some(a), "the link survives");
     }
 
     #[test]

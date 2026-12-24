@@ -85,3 +85,20 @@ Checks: project-store cuelist round trip (and an unknown colour is refused), per
 ## Storage & Cleanup Report (M6)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+## Slice M5: fixes from the Windows run (2026-12-24)
+
+PC run of main 18a254f (throwaway build, own identifier, meter readings instead of listening): GO picture and sound, pan, mute, high-pass, rate, hue, rotation, fit and Panique VERIFIED; Pause/Resume of the picture VERIFIED; Stop, Settings > Outputs > Resolution, other fit options and EQ NOT RUN.
+
+Fixed here:
+- Pause, Resume, Stop and Start on a video now also act on the audio linked to it (`control_messages`).
+- The "Arrêter" button stopped the show but not the player; it now stops the media too.
+- A cue inserted after a linked video goes below its audio, so the link is not cut.
+- Number fields show their allowed range (a high-pass of 8000 Hz was refused with the error line only; the player's range is 20 to 2000).
+- A media cue whose file does not exist is flagged "fichier média introuvable" (app-core, like QLab's missing file).
+
+Not changed: a linked audio keeps its own rate when the video rate changes (by design for now).
+Checks: desktop-ui lib 50, i18n 7, render 105, app-core media_files and control_cues pass. NOT RUN: Windows retest.
+
+## Storage & Cleanup Report (M5)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: remove the PC throwaway worktree `StageBay-pcrun` and `StageBay-pcrun-shots` once reviewed.

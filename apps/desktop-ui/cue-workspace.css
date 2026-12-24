@@ -39,3 +39,4 @@
 .qw-row[data-flag="blue"] { --qw-flag: #4ba3f0; }
 .qw-row[data-flag="purple"] { --qw-flag: #b36bff; }
 .qw-row .qw-q { box-shadow: inset 4px 0 0 var(--qw-flag); }
+.qw-range { font-weight: 400; white-space: nowrap; }

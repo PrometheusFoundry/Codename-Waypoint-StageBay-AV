@@ -26,6 +26,9 @@
   const dirOf = (p) => p.replace(/[\\/][^\\/]*$/, '');
   const baseOf = (p) => p.split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
 
+  // Still pictures the browser engine cannot show.
+  const STILLS = /\.(tiff?|tga|psd|jp2|dpx|exr|hei[cf])$/i;
+
   class MediaTools {
     constructor(app) {
       this.app = app;
@@ -61,8 +64,18 @@
       const mkv = fmt.includes('matroska') || fmt.includes('webm');
       const containerOk = iso || mkv || ['wav', 'mp3', 'aac', 'flac', 'ogg'].some(x => fmt.includes(x));
       const v = cue.type === 'video' ? info.video : null;
-      const a = info.audio;
+      const several = (info.audioTracks || []).length > 1 && cue.type === 'video';
+      const picked = several && cue.soundTrack > 0 ? info.audioTracks[cue.soundTrack] : null;
+      const a = picked || info.audio;
+      out.audioTrack = a;
       out.audioOnly = !v;
+      // A still picture the player cannot show itself (TIFF, Photoshop, camera formats) becomes a PNG.
+      if (cue.type === 'image') {
+        out.audioOnly = false; out.image = true;
+        out.ok = !STILLS.test(cue.file);
+        if (!out.ok) out.reasons.push(`${cue.file.split('.').pop().toUpperCase()} pictures are not supported`);
+        return out;
+      }
       let videoOk = true;
       if (v) {
         const native = (v.codec === 'h264' && /^(yuv420p|yuvj420p)$/.test(v.pix)) || ['vp8', 'vp9', 'av1'].includes(v.codec) || (v.codec === 'hevc' && this.hevc && !v.alpha);
@@ -96,7 +109,8 @@
         else audioOk = ['mp3', 'aac', 'flac', 'vorbis', 'opus'].includes(a.codec);
         if (!audioOk) out.reasons.push(`${a.codec} audio not supported in ${fmt[0]}`);
         // Separate mono tracks (camera / recorder ProRes): Chromium would play only the first one.
-        if (a.monoPair) { audioOk = false; out.mergeMono = true; out.reasons.push(`2 mono audio tracks — merge to stereo`); }
+        if (a.monoPair && !picked) { audioOk = false; out.mergeMono = true; out.reasons.push(`2 mono audio tracks — merge to stereo`); }
+        if (picked) { audioOk = false; out.reasons.push(`Sound track ${cue.soundTrack + 1} chosen`); } // Chromium plays only the first one
         out.sr = !!a.sampleRate && a.sampleRate !== this.targetRate;
       }
       if (!containerOk) out.reasons.push(`${fmt[0].toUpperCase()} container not supported`);
@@ -139,6 +153,12 @@
       M.walk(this.app.show.cues, c => { if (pending.some(p => p.file === c.file) && !c.alpha) c.alpha = choice; });
       this.app.docChanged();
     }
+    setSoundTrack(cue, n) {
+      const file = cue.file, orig = cue.originalFile || file;
+      M.walk(this.app.show.cues, c => { if (c.file === file) { c.soundTrack = n; c.file = orig; } });
+      this.app.docChanged();
+      this.probe(orig).then(() => { this.renderTable(); if (!this.assess(cue, this.info.get(orig)).ok) this.enqueue(cue, false); });
+    }
     setAlpha(cue, choice) {
       const file = cue.file;
       M.walk(this.app.show.cues, c => {
@@ -172,26 +192,27 @@
       const src = dirOf(cue.file);
       const sep = cue.file.includes('\\') ? '\\' : '/'; // Windows or macOS path
       const dir = /[\\/](ShowPlayer|Flashback Player|StageBay) Converted$/i.test(src) ? src : src + sep + 'StageBay Converted'; // (old folder name still recognised)
+      if (as.image) return { image: true, input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}.png` };
+      const a = as.audioTrack;
       if (as.audioOnly) {
-        return { audioOnly: true, input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}${sr ? '-' + sr / 1000 + 'k' : ''}.wav`, sampleRate: sr || (info.audio && info.audio.sampleRate) || null, duration: info.duration };
+        return { audioOnly: true, input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}${sr ? '-' + sr / 1000 + 'k' : ''}.wav`, sampleRate: sr || (a && a.sampleRate) || null, duration: info.duration };
       }
-      const a = info.audio;
       const v = info.video;
       if (as.keepAlpha) {
         return {
-          input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}-alpha${as.deinterlace ? '-p' : ''}${as.hdr ? '-sdr' : ''}.webm`, keepAlpha: true,
+          input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}-alpha${as.deinterlace ? '-p' : ''}${as.hdr ? '-sdr' : ''}${a && a.track > 0 ? `-sound${a.track + 1}` : ''}.webm`, keepAlpha: true, aIndex: a ? a.index : null,
           video: 'encode', vcodec: v.codec, audio: a ? 'encode' : null, height: v.height, duration: info.duration,
-          deinterlace: as.deinterlace, hdr: as.hdr, cfr: as.cfr || null, sar: v.sar, shape: as.shape, ...dispSize(v),
+          deinterlace: as.deinterlace, hdr: as.hdr, transfer: v ? v.transfer : '', cfr: as.cfr || null, sar: v.sar, shape: as.shape, ...dispSize(v),
         };
       }
       const video = lighter ? 'encode' : as.video;
       const audio = !a ? null : (!needAudio && ['aac', 'mp3'].includes(a.codec)) ? 'copy' : 'encode';
-      const tags = [video === 'encode' ? '-h264' : '', lighter ? '-1080' : '', as.deinterlace ? '-p' : '', as.hdr ? '-sdr' : '', as.flattenAlpha ? '-flat' : '', as.shape ? '-169' + as.shape : '', sr ? '-' + sr / 1000 + 'k' : ''].join('');
+      const tags = [video === 'encode' ? '-h264' : '', lighter ? '-1080' : '', as.deinterlace ? '-p' : '', as.hdr ? '-sdr' : '', as.flattenAlpha ? '-flat' : '', as.shape ? '-169' + as.shape : '', a && a.track > 0 ? `-sound${a.track + 1}` : '', sr ? '-' + sr / 1000 + 'k' : ''].join('');
       return {
         input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}${tags}.mp4`,
         video, vcodec: v && v.codec, audio, sampleRate: sr || (a && audio === 'encode' ? a.sampleRate : null),
         height: v ? v.height : 1080, duration: info.duration,
-        deinterlace: as.deinterlace, hdr: as.hdr, cfr: as.cfr || null, flattenAlpha: as.flattenAlpha, maxHeight: lighter ? 1080 : null,
+        deinterlace: as.deinterlace, hdr: as.hdr, transfer: v ? v.transfer : '', cfr: as.cfr || null, flattenAlpha: as.flattenAlpha, maxHeight: lighter ? 1080 : null,
         sar: v ? v.sar : 1, shape: as.shape, ...dispSize(v), mergeMono: !!as.mergeMono, vIndex: v ? v.index : null, aIndex: a ? a.index : null,
       };
     }
@@ -201,8 +222,16 @@
       if (!this.available) return;
       const todo = [];
       for (const c of cues) {
-        if (!c.file || (c.type !== 'video' && c.type !== 'audio')) continue;
+        if (!c.file || (c.type !== 'video' && c.type !== 'audio' && !(c.type === 'image' && STILLS.test(c.file)))) continue;
         const info = await this.probe(c.file);
+        // An MP4 or MOV may hold only sound: it is then a sound cue, with no empty picture on the output.
+        if (auto && c.type === 'video' && info.ok && !info.video && info.audio) {
+          const { id, file, name, number } = c;
+          for (const k of Object.keys(c)) delete c[k];
+          Object.assign(c, M.createCue('audio', { file, name, number }), { id });
+          this.app.renderRow(c); this.app.docChanged();
+          if (this.app.selection.has(id)) this.app.inspector.render();
+        }
         if (info.ok && !c.duration) { c.duration = info.duration; this.app.renderRow(c); }
         const as = this.assess(c, info);
         if (!as.ok && !as.unreadable) todo.push(c);
@@ -329,9 +358,17 @@
           const go = h('button', { class: 'btn', disabled: as.alphaPending || as.ok, onclick: () => this.enqueue(c, as.sr) }, 'Convert');
           act = h('span', { class: 'mt-act' }, s, go);
         } else act = h('button', { class: 'btn', disabled: p != null || as.unreadable || (as.ok && !as.sr), onclick: () => this.enqueue(c, as.sr) }, as.ok ? 'Conform' : 'Convert');
+        // Several sound tracks: the one that plays. The original file knows them, also after a conversion.
+        const tracks = c.type === 'video' && ((this.info.get(c.originalFile || c.file) || info || {}).audioTracks || []);
+        let sound = d.audio;
+        if (tracks && tracks.length > 1 && p == null && !(info.audio && info.audio.monoPair && !c.soundTrack)) {
+          sound = h('select', { class: 'alpha-sel', title: 'Sound track that plays', onchange: () => this.setSoundTrack(c, +sound.value) },
+            ...tracks.map((a, i) => h('option', { value: String(i) }, `${i + 1}: ${[a.title, a.language, a.codec, `${a.channels}ch`].filter(Boolean).join(' ')}`)));
+          sound.value = String(c.soundTrack || 0);
+        }
         t.append(h('div', { class: 'mt-row' },
           h('span', { class: 'nm', title: c.file }, `${c.number ? c.number + ' · ' : ''}${c.name}`),
-          h('span', {}, (c.file.split('.').pop() || d.fmt).toUpperCase()), h('span', { title: d.video }, d.video), h('span', {}, d.audio), status, act));
+          h('span', {}, (c.file.split('.').pop() || d.fmt).toUpperCase()), h('span', { title: d.video }, d.video), h('span', {}, sound), status, act));
       }
       if (this.countEls) { this.countEls.conv.textContent = `(${nConv})`; this.countEls.sr.textContent = `(${nSr})`; }
     }
