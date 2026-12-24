@@ -299,3 +299,105 @@ fn master_holds_every_wire_and_only_appears_with_two_sub_diagrams() {
     assert_eq!(subs.len(), 3);
     assert!(!Diagram::ALL.contains(&Diagram::Master));
 }
+
+mod avoffice_catalog {
+    use crate::{Category, Config, Connect, Dir, Family, avoffice, connect, default_config, resolve};
+
+    #[test]
+    fn catalogue_loads_with_unique_ids_and_a_source() {
+        let all = avoffice::models();
+        assert_eq!(all.len(), avoffice::model_count());
+        assert!(all.len() >= 400, "{} models", all.len());
+        let mut ids: Vec<&str> = all.iter().map(|m| m.id.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), all.len(), "duplicate ids");
+        assert!(all.iter().all(|m| m.source == avoffice::SOURCE));
+        assert!(all.iter().all(|m| !m.manufacturer.is_empty() && !m.name.is_empty()));
+    }
+
+    #[test]
+    fn catalogue_ids_do_not_clash_with_builtin_ids() {
+        let builtin: Vec<String> = crate::builtin::models().into_iter().map(|m| m.id).collect();
+        assert!(avoffice::models().iter().all(|m| !builtin.contains(&m.id)));
+    }
+
+    #[test]
+    fn every_slot_default_is_a_card_the_slot_accepts() {
+        for m in avoffice::models() {
+            for s in &m.slots {
+                if s.default_card.is_empty() {
+                    continue;
+                }
+                let c = m
+                    .cards
+                    .iter()
+                    .find(|c| c.id == s.default_card)
+                    .unwrap_or_else(|| panic!("{}: default card {} missing", m.id, s.default_card));
+                assert!(s.accepts_card(c), "{}: slot {} refuses {}", m.id, s.id, c.id);
+            }
+            // The shipped configuration always resolves.
+            resolve(&m, &default_config(&m)).unwrap_or_else(|e| panic!("{}: {e}", m.id));
+        }
+    }
+
+    #[test]
+    fn processor_with_default_cards_has_the_cards_ports() {
+        let m = avoffice::models().into_iter().find(|m| m.id == "barco-e2").unwrap();
+        assert_eq!(m.category, Category::Processor);
+        assert_eq!(m.rack_units, Some(4));
+        let bare = resolve(&m, &Config::default()).unwrap().len();
+        let full = resolve(&m, &default_config(&m)).unwrap();
+        assert!(full.len() > bare + 20, "{} vs {bare}", full.len());
+        assert!(full.iter().any(|p| p.id.starts_with("in3/")));
+    }
+
+    #[test]
+    fn a_restricted_slot_refuses_other_cards() {
+        let m = avoffice::models().into_iter().find(|m| m.id == "barco-ip4k").unwrap();
+        let cfg = Config {
+            cards: [("in1".to_string(), "em-hdmi4-out".to_string())].into(),
+            lens: None,
+        };
+        assert!(resolve(&m, &cfg).is_err());
+    }
+
+    #[test]
+    fn port_reading_is_confirmed_only_when_the_word_settles_it() {
+        use crate::Connector::*;
+        assert_eq!(avoffice::read_port("SDI", "SDI IN 1"), (Family::Sdi, Bnc, true));
+        assert_eq!(avoffice::read_port("BNC", "REF IN"), (Family::Sync, Bnc, true));
+        assert_eq!(avoffice::read_port("BNC", "LTC IN"), (Family::Timecode, Bnc, true));
+        assert_eq!(avoffice::read_port("BNC", "MADI OUT 2"), (Family::AudioDigital, Bnc, true));
+        // A bare "OUT 3" on a BNC is only a reading of the label.
+        assert!(!avoffice::read_port("BNC", "OUT 3").2);
+        assert!(!avoffice::read_port("DIN", "S3D IN 1").2);
+        assert_eq!(avoffice::read_port("4PIN", "OUT 1").0, Family::LedData);
+    }
+
+    #[test]
+    fn catalogue_ports_connect_by_the_same_rules() {
+        let all = avoffice::models();
+        let port = |model: &str, id: &str| {
+            all.iter()
+                .find(|m| m.id == model)
+                .unwrap()
+                .ports
+                .iter()
+                .find(|p| p.id == id)
+                .unwrap_or_else(|| panic!("{model} has no {id}"))
+                .clone()
+        };
+        let sync_out = port("rosendahl-nanosync", "vout1");
+        let ref_in = port("barco-e2", "gin");
+        assert!(matches!(connect(&sync_out, &ref_in), Connect::Direct), "{sync_out:?} {ref_in:?}");
+        assert_eq!(ref_in.dir, Dir::In);
+    }
+
+    #[test]
+    fn weights_and_lenses_are_kept() {
+        let udx = avoffice::models().into_iter().find(|m| m.id == "barco-udx").unwrap();
+        assert_eq!(udx.weight_g, Some(92_000));
+        assert!(udx.lenses.len() > 5);
+    }
+}

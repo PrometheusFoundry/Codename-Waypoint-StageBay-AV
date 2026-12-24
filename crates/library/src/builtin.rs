@@ -44,6 +44,8 @@ fn model(id: &str, name: &str, category: Category, rack_units: Option<u8>) -> De
         cards: vec![],
         lenses: vec![],
         source: SRC.into(),
+        description: String::new(),
+        weight_g: None,
     }
 }
 
@@ -100,6 +102,7 @@ pub fn models() -> Vec<DeviceModel> {
             id: (*s).into(),
             label: format!("Emplacement {s}"),
             accepts: vec!["video-io".into()],
+            default_card: String::new(),
         })
         .collect();
     sw.cards = vec![

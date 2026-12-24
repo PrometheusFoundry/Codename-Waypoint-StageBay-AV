@@ -3,8 +3,9 @@
 //! A [`DeviceModel`] lists typed ports, card slots and lenses. Port facts are
 //! **data with a source reference**; a port the maker has not published is
 //! marked `confirmed: false` ("to be confirmed") and never guessed. Nothing
-//! here is copied from a vendor library or from AV OFFICE: the built-in
-//! entries are generic templates authored for StageBay.
+//! here is copied from a vendor library: the built-in entries are generic
+//! templates authored for StageBay, and [`avoffice`] adds the catalogue of the
+//! author's own AV OFFICE app (specs only, with its source on every model).
 //!
 //! Connection rules are pure: an output feeds an input of the same cable
 //! [`Family`]; a different connector inside the family needs an [`Adapter`]
@@ -14,6 +15,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod avoffice;
 pub mod builtin;
 pub mod diagram;
 pub mod gear_link;
@@ -38,6 +40,16 @@ pub enum Family {
     AudioBalanced,
     Usb,
     Power,
+    /// Fibre whose mode (single or multi) the catalogue does not give.
+    Fibre,
+    /// Analog video (composite, component, RGB).
+    Analog,
+    /// Digital audio on coax or fibre (MADI, word clock, S/PDIF).
+    AudioDigital,
+    /// Serial and DMX control (RS-422, DIN, GPI).
+    Control,
+    /// LED data to the processor chain (4-pin, node outputs).
+    LedData,
 }
 
 impl Family {
@@ -54,10 +66,15 @@ impl Family {
             Family::AudioBalanced => "Audio sym\u{e9}trique",
             Family::Usb => "USB",
             Family::Power => "Alimentation",
+            Family::Fibre => "Fibre",
+            Family::Analog => "Vid\u{e9}o analogique",
+            Family::AudioDigital => "Audio num\u{e9}rique",
+            Family::Control => "Contr\u{f4}le",
+            Family::LedData => "Donn\u{e9}es LED",
         }
     }
 
-    pub const ALL: [Family; 11] = [
+    pub const ALL: [Family; 16] = [
         Family::Sdi,
         Family::Tmds,
         Family::DisplayPort,
@@ -69,6 +86,11 @@ impl Family {
         Family::AudioBalanced,
         Family::Usb,
         Family::Power,
+        Family::Fibre,
+        Family::Analog,
+        Family::AudioDigital,
+        Family::Control,
+        Family::LedData,
     ];
 
     pub fn from_label(s: &str) -> Option<Family> {
@@ -78,10 +100,16 @@ impl Family {
     /// The sub-diagram this family is drawn in.
     pub fn diagram(self) -> Diagram {
         match self {
-            Family::Sdi | Family::Tmds | Family::DisplayPort => Diagram::Video,
-            Family::Ethernet | Family::FibreSingle | Family::FibreMulti => Diagram::Network,
+            Family::Sdi | Family::Tmds | Family::DisplayPort | Family::Analog | Family::LedData => {
+                Diagram::Video
+            }
+            Family::Ethernet
+            | Family::FibreSingle
+            | Family::FibreMulti
+            | Family::Fibre
+            | Family::Control => Diagram::Network,
             Family::Sync => Diagram::Sync,
-            Family::Timecode | Family::AudioBalanced => Diagram::Audio,
+            Family::Timecode | Family::AudioBalanced | Family::AudioDigital => Diagram::Audio,
             Family::Usb => Diagram::Usb,
             Family::Power => Diagram::Power,
         }
@@ -140,10 +168,29 @@ pub enum Connector {
     UsbC,
     PowerCon,
     Iec,
+    /// Generic USB: the catalogue does not say A, B or C.
+    Usb,
+    /// Generic fibre: the catalogue does not say the ferrule.
+    Fibre,
+    Sfp,
+    OpticalCon,
+    Jack,
+    True1,
+    FourPin,
+    Din,
+    Dc,
+    SubD,
+    Phoenix,
+    Ug,
+    Camlock,
+    Tl4,
+    Tl5,
+    Socapex,
+    P530,
 }
 
 impl Connector {
-    pub const ALL: [Connector; 14] = [
+    pub const ALL: [Connector; 31] = [
         Connector::Bnc,
         Connector::Hdmi,
         Connector::MiniHdmi,
@@ -158,6 +205,23 @@ impl Connector {
         Connector::UsbC,
         Connector::PowerCon,
         Connector::Iec,
+        Connector::Usb,
+        Connector::Fibre,
+        Connector::Sfp,
+        Connector::OpticalCon,
+        Connector::Jack,
+        Connector::True1,
+        Connector::FourPin,
+        Connector::Din,
+        Connector::Dc,
+        Connector::SubD,
+        Connector::Phoenix,
+        Connector::Ug,
+        Connector::Camlock,
+        Connector::Tl4,
+        Connector::Tl5,
+        Connector::Socapex,
+        Connector::P530,
     ];
 
     pub fn from_label(s: &str) -> Option<Connector> {
@@ -180,6 +244,23 @@ impl Connector {
             Connector::UsbC => "USB-C",
             Connector::PowerCon => "powerCON",
             Connector::Iec => "IEC",
+            Connector::Usb => "USB",
+            Connector::Fibre => "Fibre",
+            Connector::Sfp => "SFP",
+            Connector::OpticalCon => "opticalCON",
+            Connector::Jack => "Jack",
+            Connector::True1 => "TRUE1",
+            Connector::FourPin => "4 PIN",
+            Connector::Din => "DIN",
+            Connector::Dc => "DC",
+            Connector::SubD => "Sub-D",
+            Connector::Phoenix => "Phoenix",
+            Connector::Ug => "UG",
+            Connector::Camlock => "Camlock",
+            Connector::Tl4 => "TL4",
+            Connector::Tl5 => "TL5",
+            Connector::Socapex => "Socapex",
+            Connector::P530 => "P530",
         }
     }
 }
@@ -210,8 +291,18 @@ pub struct PortSpec {
 pub struct Slot {
     pub id: String,
     pub label: String,
-    /// Card tags this slot accepts.
+    /// Card tags this slot accepts. An entry `id:<card id>` accepts that one card.
     pub accepts: Vec<String>,
+    /// Card the maker ships in this slot (empty: none). Used as the default configuration.
+    #[serde(default)]
+    pub default_card: String,
+}
+
+impl Slot {
+    /// True when `card` fits this slot.
+    pub fn accepts_card(&self, card: &CardModel) -> bool {
+        self.accepts.contains(&card.tag) || self.accepts.contains(&format!("id:{}", card.id))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,6 +335,22 @@ pub enum Category {
     Network,
     Converter,
     Recorder,
+    Generic,
+    LedIntegration,
+    LedPanel,
+    Control,
+    Matrix,
+    Sync,
+    FrameSync,
+    Distribution,
+    Audio,
+    Extender,
+    Screen,
+    Kvm,
+    Power,
+    Lighting,
+    CameraControl,
+    RackAccessory,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -260,6 +367,24 @@ pub struct DeviceModel {
     pub lenses: Vec<Lens>,
     /// Where the facts come from (manual, datasheet, "StageBay generic template").
     pub source: String,
+    #[serde(default)]
+    pub description: String,
+    /// Weight in grams when the catalogue gives one.
+    #[serde(default)]
+    pub weight_g: Option<u32>,
+}
+
+/// The cards a model ships with, slot id to card id (empty slots left out).
+pub fn default_config(model: &DeviceModel) -> Config {
+    Config {
+        cards: model
+            .slots
+            .iter()
+            .filter(|s| !s.default_card.is_empty())
+            .map(|s| (s.id.clone(), s.default_card.clone()))
+            .collect(),
+        lens: None,
+    }
 }
 
 /// A device as placed in a project: model plus chosen cards and lens.
@@ -298,7 +423,7 @@ pub fn resolve(model: &DeviceModel, cfg: &Config) -> Result<Vec<ResolvedPort>, S
             .iter()
             .find(|c| &c.id == card_id)
             .ok_or_else(|| format!("Carte \u{ab}\u{a0}{card_id}\u{a0}\u{bb} inconnue."))?;
-        if !slot.accepts.contains(&card.tag) {
+        if !slot.accepts_card(card) {
             return Err(format!(
                 "La carte \u{ab}\u{a0}{}\u{a0}\u{bb} ne va pas dans l\u{2019}emplacement {}.",
                 card.name, slot.label
@@ -349,7 +474,7 @@ fn adapter_between(a: Connector, b: Connector, family: Family) -> Option<Adapter
             "Adaptateur Mini HDMI / DVI-D",
             "Vid\u{e9}o seule : le son HDMI n\u{2019}est pas transport\u{e9}.",
         ),
-        Family::FibreSingle | Family::FibreMulti if pair(FibreLc, FibreSc) => {
+        Family::FibreSingle | Family::FibreMulti | Family::Fibre if pair(FibreLc, FibreSc) => {
             ("Cordon ou adaptateur fibre LC / SC", "")
         }
         Family::Ethernet if pair(Rj45, EtherCon) => ("Adaptateur RJ45 / etherCON", ""),
@@ -383,6 +508,14 @@ pub fn connect(from: &PortSpec, to: &PortSpec) -> Connect {
         ));
     }
     if from.connector == to.connector {
+        return Connect::Direct;
+    }
+    // The catalogue gives only "USB" or "Fibre" for many ports: the cable ends are the user's
+    // choice, so a generic end never needs an adapter.
+    let generic = |c: Connector| matches!(c, Connector::Usb | Connector::Fibre);
+    if matches!(from.family, Family::Usb | Family::Fibre)
+        && (generic(from.connector) || generic(to.connector))
+    {
         return Connect::Direct;
     }
     match adapter_between(from.connector, to.connector, from.family) {
