@@ -27,7 +27,7 @@ pub fn LanguageCard() -> impl IntoView {
         }
     };
     // Language of exported files: its own choice, saved on this computer.
-    let export_lang = RwSignal::new(ExportLang::Fr);
+    let export_lang = RwSignal::new(ExportLang::default());
     let export_error: RwSignal<Option<String>> = RwSignal::new(None);
     #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
     leptos::task::spawn_local(async move {
@@ -57,7 +57,7 @@ pub fn LanguageCard() -> impl IntoView {
     view! {
         <section class="card" aria-label=tr("Langue") data-testid="language-card">
             <h3>{if i18n::current() == Lang::En { "Language / Langue" } else { "Langue / Language" }}</h3>
-            <p class="muted small">{tr("Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les identifiants et les longueurs ne changent jamais.")}</p>
+            <p class="muted small">{tr("Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; l'anglais est la langue par d\u{e9}faut. Les identifiants et les longueurs ne changent jamais.")}</p>
             <div class="seg-control" role="group" aria-label=tr("Langue")>
                 {Lang::ALL.map(button).collect_view()}
             </div>
@@ -65,10 +65,10 @@ pub fn LanguageCard() -> impl IntoView {
         </section>
         <section class="card" aria-label=tr("Langue des exports")>
             <h3>{tr("Langue des exports")}</h3>
-            <p class="muted small">{tr("Langue des fichiers export\u{e9}s (CSV, XLSX, PDF, DXF, \u{e9}tiquettes). Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais reste la langue par d\u{e9}faut, car les en-t\u{ea}tes de colonnes font partie du format du fichier.")}</p>
+            <p class="muted small">{tr("Langue des fichiers export\u{e9}s (CSV, XLSX, PDF, DXF, \u{e9}tiquettes). Enregistr\u{e9}e sur cet ordinateur ; l'anglais est la langue par d\u{e9}faut ; les en-t\u{ea}tes de colonnes suivent la langue choisie.")}</p>
             <div class="seg-control" role="group" aria-label=tr("Langue des exports") data-testid="export-lang">
-                {export_button(ExportLang::Fr, "Fran\u{e7}ais")}
                 {export_button(ExportLang::En, "English")}
+                {export_button(ExportLang::Fr, "Fran\u{e7}ais")}
             </div>
             {move || export_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="export-lang-error">{e}</p> })}
         </section>

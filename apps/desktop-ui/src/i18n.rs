@@ -1,6 +1,6 @@
-//! French / English interface (spec: selectable language). French is the
-//! default and the key: `tr("texte français")` returns the English text when
-//! English is chosen, and the French text itself when there is no entry (a
+//! French / English interface (spec: selectable language). English is the
+//! default; French text is the key: `tr("texte français")` returns the English
+//! text when English is chosen, and the French text itself when there is no entry (a
 //! test fails for every `tr(..)` literal without an entry, so nothing is left
 //! in French by accident). Numbers, ids and meanings are never translated.
 //!
@@ -16,13 +16,13 @@ use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Lang {
-    #[default]
     Fr,
+    #[default]
     En,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 2] = [Lang::Fr, Lang::En];
+    pub const ALL: [Lang; 2] = [Lang::En, Lang::Fr];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -45,7 +45,7 @@ impl Lang {
     }
 
     /// `None` for anything that is not a known language: the caller keeps
-    /// French rather than guessing.
+    /// the default (English) rather than guessing.
     pub fn from_text(text: &str) -> Option<Lang> {
         text.lines()
             .filter_map(|l| l.trim().strip_prefix("lang="))
@@ -53,8 +53,18 @@ impl Lang {
     }
 }
 
+/// The language before any choice is loaded: English in the shipped app
+/// (WebAssembly). Native builds exist only for the test suites, whose
+/// assertions read French source texts, so they start in French; every test
+/// of the language itself sets the language it needs.
+pub const STARTUP: Lang = if cfg!(target_arch = "wasm32") {
+    Lang::En
+} else {
+    Lang::Fr
+};
+
 thread_local! {
-    static CURRENT: Cell<Lang> = const { Cell::new(Lang::Fr) };
+    static CURRENT: Cell<Lang> = const { Cell::new(STARTUP) };
     static REVISION: ArcRwSignal<u32> = ArcRwSignal::new(0);
 }
 

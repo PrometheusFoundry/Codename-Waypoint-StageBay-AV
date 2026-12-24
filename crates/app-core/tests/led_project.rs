@@ -49,6 +49,7 @@ fn led_exports_are_written_to_the_project_and_refused_when_empty() {
     use cablepath_ledwall::{LedProject, Processor, Wall};
     let path = project_dir("export");
     let mut ws = ProjectWorkspace::create(&path).unwrap();
+    ws.set_export_lang(cablepath_app_dto::i18n_msg::ExportLang::Fr); // these checks read French file text
     // No LED data yet.
     assert!(ws.export_led("cables", "2026-12-21T00:00:00Z").is_err());
 

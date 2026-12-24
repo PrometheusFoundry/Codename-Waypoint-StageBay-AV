@@ -773,8 +773,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Interface text size. The four roles change together; the choice is saved on this computer (desktop app).",
     ),
     (
-        "Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais est la langue par d\u{e9}faut. Les identifiants et les longueurs ne changent jamais.",
-        "Interface language. Saved on this computer; French is the default. Identifiers and lengths never change.",
+        "Langue de l'interface. Enregistr\u{e9}e sur cet ordinateur ; l'anglais est la langue par d\u{e9}faut. Les identifiants et les longueurs ne changent jamais.",
+        "Interface language. Saved on this computer; English is the default. Identifiers and lengths never change.",
     ),
     ("Langue non enregistr\u{e9}e", "Language not saved"),
     ("Tableau de bord", "Dashboard"),
@@ -2384,8 +2384,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Tableaux du panneau", "Panel tables"),
     (
-        "Langue des fichiers export\u{e9}s (CSV, XLSX, PDF, DXF, \u{e9}tiquettes). Enregistr\u{e9}e sur cet ordinateur ; le fran\u{e7}ais reste la langue par d\u{e9}faut, car les en-t\u{ea}tes de colonnes font partie du format du fichier.",
-        "Language of exported files (CSV, XLSX, PDF, DXF, labels). Saved on this computer; French stays the default because column headers are part of the file format.",
+        "Langue des fichiers export\u{e9}s (CSV, XLSX, PDF, DXF, \u{e9}tiquettes). Enregistr\u{e9}e sur cet ordinateur ; l'anglais est la langue par d\u{e9}faut ; les en-t\u{ea}tes de colonnes suivent la langue choisie.",
+        "Language of exported files (CSV, XLSX, PDF, DXF, labels). Saved on this computer; English is the default; column headers follow the chosen language.",
     ),
     ("Langue des exports", "Export language"),
     (

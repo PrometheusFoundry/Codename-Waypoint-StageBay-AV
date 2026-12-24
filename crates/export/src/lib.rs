@@ -59,9 +59,8 @@ pub struct ExportMeta {
     /// reviewer acceptances. Gives each cable its validation status and the
     /// validation report (XLSX sheet, PDF section). Empty: every cable "OK".
     pub validation: Vec<ValidationIssueDto>,
-    /// Language of the column headers, labels and sentences. French is the
-    /// default: the file format and re-imports stay as they were unless the
-    /// operator picks English for exports.
+    /// Language of the column headers, labels and sentences. English is the
+    /// default; the operator can pick French for exports.
     pub lang: ExportLang,
 }
 

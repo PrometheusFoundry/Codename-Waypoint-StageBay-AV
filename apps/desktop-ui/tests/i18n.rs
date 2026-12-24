@@ -5,9 +5,20 @@ use cablepath_desktop_ui::i18n_en::ENTRIES;
 use std::collections::HashSet;
 
 #[test]
-fn french_is_the_default_and_english_is_looked_up_by_the_french_text() {
+fn english_is_the_default_and_english_is_looked_up_by_the_french_text() {
     // Tests of this file run in separate threads: the language is thread-local.
-    assert_eq!(i18n::current(), Lang::Fr);
+    // English is the default of the shipped (wasm) app; native test builds start in French.
+    assert_eq!(Lang::default(), Lang::En);
+    assert_eq!(Lang::ALL[0], Lang::En);
+    assert_eq!(
+        i18n::STARTUP,
+        if cfg!(target_arch = "wasm32") {
+            Lang::En
+        } else {
+            Lang::Fr
+        }
+    );
+    i18n::set(Lang::Fr);
     assert_eq!(tr("Langue"), "Langue");
     i18n::set(Lang::En);
     assert_eq!(tr("Langue"), "Language");

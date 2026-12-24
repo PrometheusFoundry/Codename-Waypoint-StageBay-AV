@@ -174,6 +174,7 @@ fn measurement_settings_are_saved_and_never_change_lengths() {
 fn exports_follow_the_project_length_format() {
     let root = tmp("export-format");
     let (_path, mut ws) = project(&root, VENUE_MM);
+    ws.set_export_lang(cablepath_app_dto::i18n_msg::ExportLang::Fr); // these checks read French file text
     let at = "2026-11-22T17:00:00Z";
     let csv = |ws: &ProjectWorkspace| {
         let r = ws

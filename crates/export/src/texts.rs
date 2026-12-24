@@ -1,4 +1,4 @@
-//! Export texts in French (the default) and English. French is the key; a
+//! Export texts in English (the default) and French. French is the key; a
 //! text without an English entry stays French. `tests/texts.rs` checks that
 //! every `t(lang, "...")` literal in this crate has an entry.
 
