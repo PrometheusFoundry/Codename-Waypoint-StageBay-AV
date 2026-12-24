@@ -4,12 +4,15 @@
 //! kept in the gear JSON (`Item::library`, `Patch::adapter`).
 
 use crate::diagram::Wire;
-use crate::{Connect, Connector, DeviceModel, Dir, Family, PortSpec, builtin, connect, resolve};
+use crate::{avoffice, Connect, Connector, DeviceModel, Dir, Family, PortSpec, builtin, connect, resolve};
 use cablepath_gear::{Dir as GDir, End, Gear, Item, LibraryRef, Module, Port};
 use std::collections::BTreeMap;
 
+/// The built-in generic templates, then the AV OFFICE catalogue.
 pub fn models() -> Vec<DeviceModel> {
-    builtin::models()
+    let mut all = builtin::models();
+    all.extend(avoffice::models());
+    all
 }
 
 fn gdir(d: Dir) -> GDir {

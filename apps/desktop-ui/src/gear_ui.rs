@@ -291,7 +291,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 let details = chosen.map(|m| {
                     let slots = m.slots.iter().map(|sl| {
                         let sid = sl.id.clone();
-                        let choices = m.cards.iter().filter(|c| sl.accepts.contains(&c.tag))
+                        let choices = m.cards.iter().filter(|c| sl.accepts_card(c))
                             .map(|c| view! { <option value=c.id.clone()>{c.name.clone()}</option> }).collect_view();
                         view! {
                             <select class="field" aria-label=sl.label.clone() data-testid=format!("gear-lib-slot-{}", sl.id)

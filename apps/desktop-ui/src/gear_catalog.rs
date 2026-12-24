@@ -40,6 +40,22 @@ pub fn cat_key(c: Category) -> &'static str {
         Category::Network => "network",
         Category::Converter => "converter",
         Category::Recorder => "recorder",
+        Category::Generic => "generic",
+        Category::LedIntegration => "led_integration",
+        Category::LedPanel => "led_panel",
+        Category::Control => "control",
+        Category::Matrix => "matrix",
+        Category::Sync => "sync",
+        Category::FrameSync => "frame_sync",
+        Category::Distribution => "distribution",
+        Category::Audio => "audio",
+        Category::Extender => "extender",
+        Category::Screen => "screen",
+        Category::Kvm => "kvm",
+        Category::Power => "power",
+        Category::Lighting => "lighting",
+        Category::CameraControl => "camera_control",
+        Category::RackAccessory => "rack_accessory",
     }
 }
 
@@ -56,6 +72,22 @@ pub fn kind_label(k: &str) -> &'static str {
         "network" => tr("R\u{e9}seau"),
         "converter" => tr("Convertisseur"),
         "recorder" => tr("Enregistreur"),
+        "generic" => tr("G\u{e9}n\u{e9}rique"),
+        "led_integration" => tr("Int\u{e9}gration LED"),
+        "led_panel" => tr("Panneau LED"),
+        "control" => tr("Contr\u{f4}le"),
+        "matrix" => tr("Matrice"),
+        "sync" => tr("Synchro"),
+        "frame_sync" => tr("Frame sync"),
+        "distribution" => tr("Distribution"),
+        "audio" => tr("Audio"),
+        "extender" => tr("Extender"),
+        "screen" => tr("\u{c9}cran de projection"),
+        "kvm" => tr("KVM"),
+        "power" => tr("Alimentation"),
+        "lighting" => tr("\u{c9}clairage"),
+        "camera_control" => tr("Contr\u{f4}le cam\u{e9}ra"),
+        "rack_accessory" => tr("Accessoire rack"),
         _ => tr("Projecteurs import\u{e9}s (GDTF)"),
     }
 }
@@ -124,7 +156,14 @@ pub fn fresh_id(gear: &Gear, name: &str) -> String {
 pub fn add(gear: &mut Gear, e: &Entry) -> Result<String, String> {
     let id = fresh_id(gear, &e.name);
     if e.library {
-        gear_link::place_device(gear, &id, &e.name, &e.id, BTreeMap::new(), None)?;
+        // A model that ships with cards is added as shipped; cards can still be changed in the
+        // "Ajouter un appareil" form before placing.
+        let cards = gear_link::models()
+            .iter()
+            .find(|m| m.id == e.id)
+            .map(|m| cablepath_library::default_config(m).cards)
+            .unwrap_or_default();
+        gear_link::place_device(gear, &id, &e.name, &e.id, cards, None)?;
     } else {
         gear.add_item(&id, &e.name)?;
         if let Some(i) = gear.items.iter_mut().find(|i| i.id == id) {
