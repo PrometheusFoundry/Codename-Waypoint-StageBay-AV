@@ -449,6 +449,19 @@ impl Engine {
         else {
             return Vec::new();
         };
+        self.fire_cue(id, now_ms)
+    }
+
+    /// A hotkey or a clock trigger of cue `id`: start it now like a macro,
+    /// unless it is not armed. An unknown id starts nothing.
+    pub fn trigger_cue(&mut self, id: u32, now_ms: i64) -> Vec<Fired> {
+        if self.cues.iter().any(|c| c.id == id && !c.armed) {
+            return Vec::new();
+        }
+        self.fire_cue(id, now_ms)
+    }
+
+    fn fire_cue(&mut self, id: u32, now_ms: i64) -> Vec<Fired> {
         let Some(i) = self.cues.iter().position(|c| c.id == id) else {
             return Vec::new();
         };
@@ -1243,6 +1256,19 @@ mod tests {
         assert_eq!(e.standby_id(), Some(1));
         assert!(e.fire_macro(2, 100).is_empty());
         assert!(e.fire_macro(0, 100).is_empty());
+    }
+
+    #[test]
+    fn a_trigger_starts_its_cue_at_once_unless_it_is_not_armed() {
+        let mut off = memo(3);
+        off.armed = false;
+        let mut slow = memo(2);
+        slow.pre_wait_ms = 5000;
+        let mut e = Engine::new(vec![memo(1), slow, off]);
+        assert_eq!(ids(&e.trigger_cue(2, 100)), vec![2], "pre-wait ignored");
+        assert_eq!(e.standby_id(), Some(1), "NEXT stays where it was");
+        assert!(e.trigger_cue(3, 100).is_empty());
+        assert!(e.trigger_cue(99, 100).is_empty());
     }
 
     #[test]

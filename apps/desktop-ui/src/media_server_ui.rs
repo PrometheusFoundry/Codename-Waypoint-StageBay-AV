@@ -21,6 +21,9 @@ use cablepath_app_dto::{CueDto, CueListDto, showcontrol};
 use cablepath_showctl::control::{ControlCue, ControlOp};
 use cablepath_showctl::media::{MediaCue, MediaKind, Slice};
 use cablepath_showctl::media_props::{self, Group, Kind};
+use cablepath_showctl::trigger::{self, Trigger};
+use crate::keymap::Chord;
+use crate::workspace_state::Workspace;
 use serde_json::Value;
 use leptos::prelude::*;
 
@@ -39,6 +42,7 @@ pub enum Tab {
     AudioFx,
     VideoFx,
     Details,
+    Triggers,
 }
 
 thread_local! {
@@ -79,6 +83,7 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
         "light" | "osc" | "goto" | "countdown" | "control" => t.push(Tab::Details),
         _ => {}
     }
+    t.push(Tab::Triggers);
     t
 }
 
@@ -195,6 +200,71 @@ pub fn parse_wait(text: &str) -> Result<i64, String> {
         .ok_or_else(|| "dur\u{e9}e illisible (30, 12:30 ou 1:02:03)".to_string())
 }
 
+/// The triggers of a cue, as saved.
+pub fn triggers_of(c: &CueDto) -> Vec<Trigger> {
+    trigger::parse_list(&c.triggers).unwrap_or_default()
+}
+
+/// Add a trigger to a cue. The same trigger twice is kept once.
+pub fn add_trigger(c: &mut CueDto, t: Trigger) -> Result<(), String> {
+    let mut list = trigger::parse_list(&c.triggers)?;
+    if !list.contains(&t) {
+        list.push(t);
+    }
+    c.triggers = trigger::to_text(&list);
+    Ok(())
+}
+
+pub fn remove_trigger(c: &mut CueDto, i: usize) -> Result<(), String> {
+    let mut list = trigger::parse_list(&c.triggers)?;
+    if i < list.len() {
+        list.remove(i);
+    }
+    c.triggers = trigger::to_text(&list);
+    Ok(())
+}
+
+/// A hotkey for a cue, from the chord's canonical text. Refuses what the
+/// keyboard registry keeps for itself, and a key the registry already uses.
+/// `taken` names the registry action that has this chord, if one does.
+pub fn hotkey_trigger(text: &str, taken: Option<String>) -> Result<Trigger, String> {
+    let chord = Chord::parse(text).ok_or_else(|| tr("Appuyez sur la touche voulue.").to_string())?;
+    if let Some(why) = chord.refusal() {
+        return Err(why);
+    }
+    if let Some(action) = taken {
+        return Err(format!(
+            "{} {} \u{ab}\u{a0}{action}\u{a0}\u{bb}.",
+            chord.display(),
+            tr("est d\u{e9}j\u{e0} un raccourci de")
+        ));
+    }
+    Ok(Trigger::Hotkey { key: chord.to_text() })
+}
+
+/// The registry action that already has this key, by its label. Without the
+/// workspace (no live key map) the default keys are checked.
+fn key_owner(ws: Option<Workspace>, text: &str) -> Option<String> {
+    let chord = Chord::parse(text)?;
+    let action = match ws {
+        Some(w) => w.keymap.with_untracked(|km| km.resolve(&chord)),
+        None => crate::keymap::Keymap::default().resolve(&chord),
+    };
+    action.map(|a| a.label().to_string())
+}
+
+/// What a trigger row shows.
+fn trigger_label(t: &Trigger) -> String {
+    match t {
+        Trigger::Hotkey { key } => format!(
+            "{} {}",
+            tr("Touche"),
+            Chord::parse(key).map_or_else(|| key.clone(), |c| c.display())
+        ),
+        Trigger::Clock { at_ms } => format!("{} {}", tr("Horloge"), trigger::time_text(*at_ms)),
+    }
+}
+
 /// Add a slice to an audio cue (after the last one, from the end of the last).
 pub fn add_slice(c: &mut CueDto) -> Result<(), String> {
     let mut m = showcontrol::media_cue(&c.payload)?;
@@ -262,6 +332,7 @@ fn tab_label(t: Tab) -> &'static str {
         Tab::AudioFx => tr("Effets audio"),
         Tab::VideoFx => tr("Effets vid\u{e9}o"),
         Tab::Details => tr("R\u{e9}glages"),
+        Tab::Triggers => tr("D\u{e9}clencheurs"),
     }
 }
 
@@ -274,6 +345,7 @@ fn tab_key(t: Tab) -> &'static str {
         Tab::AudioFx => "audiofx",
         Tab::VideoFx => "videofx",
         Tab::Details => "details",
+        Tab::Triggers => "triggers",
     }
 }
 
@@ -527,6 +599,7 @@ fn Inspector(
     error: RwSignal<Option<String>>,
 ) -> impl IntoView {
     let list = ctl.cue_list;
+    let ws = use_context::<Workspace>();
     let tabs = move || current.get().map(|c| tabs_for(&c)).unwrap_or_default();
     // A tab the cue does not have falls back to Basics.
     let shown = move || {
@@ -749,6 +822,65 @@ fn Inspector(
             }.into_any(),
             Tab::AudioFx => view! { <div class="side-form qw-form">{group_form(Group::AudioFx, &c)}</div> }.into_any(),
             Tab::VideoFx => view! { <div class="side-form qw-form">{group_form(Group::VideoFx, &c)}</div> }.into_any(),
+            Tab::Triggers => {
+                let key_text = RwSignal::new(String::new());
+                let clock_text = RwSignal::new(String::new());
+                let rows = triggers_of(&c);
+                view! {
+                    <div class="side-form qw-form qw-triggers">
+                        <p class="muted wide" data-testid="ms-trig-note">{tr("Un d\u{e9}clencheur d\u{e9}marre la cue tout seul, tant que ce projet est ouvert dans StageBay.")}</p>
+                        <div class="qw-slices wide" data-testid="ms-trig-list">
+                            {rows.into_iter().enumerate().map(|(i, t)| view! {
+                                <div class="qw-trig">
+                                    <span data-testid=format!("ms-trig-{i}")>{trigger_label(&t)}</span>
+                                    <button type="button" class="btn" data-testid=format!("ms-trig-del-{i}") on:click=move |_| { if let Some(id) = id() { commit(ctl, id, error, |c| remove_trigger(c, i)); } }>{"\u{d7}"}</button>
+                                </div>
+                            }).collect_view()}
+                        </div>
+                        <label class="wide">{tr("Touche")}
+                            <span class="qw-trig">
+                                <input class="field mono" type="text" readonly placeholder=tr("Appuyez sur une touche") data-testid="ms-trig-key"
+                                    prop:value=move || key_text.get()
+                                    on:keydown=move |ev| {
+                                        #[cfg(target_arch = "wasm32")]
+                                        {
+                                            let k = ev.key();
+                                            if (k == "Tab" || k == "Escape") && !ev.ctrl_key() { return; }
+                                            if let Some(c) = Chord::from_key_event(&k, &ev.code(), ev.ctrl_key() || ev.meta_key(), ev.alt_key(), ev.shift_key()) {
+                                                ev.prevent_default();
+                                                ev.stop_propagation();
+                                                key_text.set(c.to_text());
+                                            }
+                                        }
+                                        #[cfg(not(target_arch = "wasm32"))]
+                                        let _ = ev;
+                                    } />
+                                <button type="button" class="btn" data-testid="ms-trig-key-add" on:click=move |_| {
+                                    let text = key_text.get_untracked();
+                                    let taken = key_owner(ws, &text);
+                                    match hotkey_trigger(&text, taken) {
+                                        Ok(t) => { if let Some(id) = id() { commit(ctl, id, error, |c| add_trigger(c, t)); } key_text.set(String::new()); }
+                                        Err(e) => error.set(Some(e)),
+                                    }
+                                }>{tr("+ Touche")}</button>
+                            </span>
+                        </label>
+                        <label class="wide">{tr("Horloge")}
+                            <span class="qw-trig">
+                                <input class="field mono" type="text" placeholder="20:30" data-testid="ms-trig-clock"
+                                    prop:value=move || clock_text.get()
+                                    on:input=move |ev| clock_text.set(event_target_value(&ev)) />
+                                <button type="button" class="btn" data-testid="ms-trig-clock-add" on:click=move |_| {
+                                    match trigger::parse_time(&clock_text.get_untracked()) {
+                                        Ok(at_ms) => { if let Some(id) = id() { commit(ctl, id, error, |c| add_trigger(c, Trigger::Clock { at_ms })); } clock_text.set(String::new()); }
+                                        Err(e) => error.set(Some(e)),
+                                    }
+                                }>{tr("+ Heure")}</button>
+                            </span>
+                        </label>
+                    </div>
+                }.into_any()
+            }
             Tab::Details => view! {
                 <div class="side-form qw-form">
                     {(c.kind == "light").then(|| text_field(tr("Canaux"), "ms-channels", |c| c.channels.clone(), |c, t| { c.channels = t.trim().into(); Ok(()) }))}
@@ -889,7 +1021,7 @@ mod tests {
         let k = showcontrol::control_cue(&c.payload).unwrap();
         assert_eq!(k.op, ControlOp::Stop);
         assert!(k.problem().is_some());
-        assert_eq!(tabs_for(c), vec![Tab::Basics, Tab::Details]);
+        assert_eq!(tabs_for(c), vec![Tab::Basics, Tab::Details, Tab::Triggers]);
     }
 
     #[test]
@@ -946,10 +1078,10 @@ mod tests {
     #[test]
     fn each_kind_gets_its_own_tabs() {
         let l = list();
-        assert_eq!(tabs_for(&l.cues[0]), vec![Tab::Basics]);
+        assert_eq!(tabs_for(&l.cues[0]), vec![Tab::Basics, Tab::Triggers]);
         assert_eq!(
             tabs_for(&l.cues[1]),
-            vec![Tab::Basics, Tab::Media, Tab::Levels, Tab::AudioFx]
+            vec![Tab::Basics, Tab::Media, Tab::Levels, Tab::AudioFx, Tab::Triggers]
         );
         assert_eq!(
             tabs_for(&l.cues[2]),
@@ -959,8 +1091,28 @@ mod tests {
                 Tab::Levels,
                 Tab::AudioFx,
                 Tab::Display,
-                Tab::VideoFx
+                Tab::VideoFx,
+                Tab::Triggers
             ]
         );
+    }
+
+    #[test]
+    fn triggers_are_added_once_removed_and_a_taken_key_is_refused() {
+        let mut c = CueDto::default();
+        let k = hotkey_trigger("F5", None).unwrap();
+        add_trigger(&mut c, k.clone()).unwrap();
+        add_trigger(&mut c, k).unwrap();
+        add_trigger(&mut c, Trigger::Clock { at_ms: 73_800_000 }).unwrap();
+        assert_eq!(triggers_of(&c).len(), 2);
+        remove_trigger(&mut c, 0).unwrap();
+        assert_eq!(triggers_of(&c), vec![Trigger::Clock { at_ms: 73_800_000 }]);
+        remove_trigger(&mut c, 0).unwrap();
+        assert_eq!(c.triggers, "");
+        assert!(hotkey_trigger("F5", Some("Palette".into())).is_err());
+        assert!(hotkey_trigger("Ctrl+C", None).is_err(), "reserved for text fields");
+        assert!(hotkey_trigger("", None).is_err());
+        assert!(key_owner(None, "Ctrl+K").is_some(), "the palette key is taken");
+        assert!(key_owner(None, "F7").is_none());
     }
 }

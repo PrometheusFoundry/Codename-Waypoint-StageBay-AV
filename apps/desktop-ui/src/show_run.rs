@@ -41,6 +41,31 @@ struct Show {
     /// The planned start, held from the first GO so that midnight does not move it.
     planned: Option<i64>,
     last: Option<i64>,
+    /// The time of day at the last tick, to see which clock triggers passed.
+    last_day: Option<i64>,
+    /// (cue id, time of day) of every clock trigger of the list.
+    clocks: Vec<(u32, i64)>,
+    /// (key chord text, cue id) of every hotkey trigger of the list.
+    keys: Vec<(String, u32)>,
+}
+
+/// The clock and hotkey triggers of a list. A trigger that cannot be read is
+/// left out (the Cues page reports it).
+fn index_triggers(list: &CueListDto) -> (Vec<(u32, i64)>, Vec<(String, u32)>) {
+    use cablepath_showctl::trigger::{Trigger, parse_list};
+    let (mut clocks, mut keys) = (Vec::new(), Vec::new());
+    for c in &list.cues {
+        let (Ok(id), Ok(ts)) = (u32::try_from(c.id), parse_list(&c.triggers)) else {
+            continue;
+        };
+        for t in ts {
+            match t {
+                Trigger::Clock { at_ms } => clocks.push((id, at_ms)),
+                Trigger::Hotkey { key } => keys.push((key, id)),
+            }
+        }
+    }
+    (clocks, keys)
 }
 
 impl Show {
@@ -167,6 +192,7 @@ impl ShowRunner {
             s.project = project.into();
             s.patch = patch(list);
             s.list = list.clone();
+            (s.clocks, s.keys) = index_triggers(list);
         });
         self.refresh();
     }
@@ -409,6 +435,18 @@ impl ShowRunner {
                 s.last = Some(now);
                 s.engine.set_wall(now, day);
                 let mut f = s.engine.tick(now);
+                // Clock triggers that the clock passed since the last tick.
+                if let Some(prev) = s.last_day.replace(day) {
+                    let ids: Vec<u32> = s
+                        .clocks
+                        .iter()
+                        .filter(|(_, at)| cablepath_showctl::trigger::clock_due(prev, day, *at))
+                        .map(|(id, _)| *id)
+                        .collect();
+                    for id in ids {
+                        f.extend(s.engine.trigger_cue(id, now));
+                    }
+                }
                 if due {
                     f.extend(s.engine.go(now));
                 }
@@ -489,6 +527,23 @@ impl ShowRunner {
         });
     }
 
+    /// A key chord (the registry's canonical text) that some cue has as its
+    /// hotkey: start that cue now. Says whether a cue took it.
+    pub fn hotkey(self, chord: &str) -> bool {
+        let ids: Vec<u32> = self.show.with_value(|s| {
+            s.keys
+                .iter()
+                .filter(|(k, _)| k == chord)
+                .map(|(_, id)| *id)
+                .collect()
+        });
+        for id in &ids {
+            let id = *id;
+            self.act(move |e, now| e.trigger_cue(id, now));
+        }
+        !ids.is_empty()
+    }
+
     /// Choose what the next GO starts.
     pub fn stand_by(self, cue_id: i64) {
         self.act(|e, _| {
@@ -502,5 +557,29 @@ impl ShowRunner {
     pub fn set_auto_next(self, on: bool) {
         self.auto_next.set(on);
         self.show.update_value(|s| s.engine.set_auto_next(on));
+    }
+}
+
+#[cfg(test)]
+mod trigger_tests {
+    use super::*;
+
+    #[test]
+    fn clock_and_hotkey_triggers_are_indexed_and_a_broken_one_is_left_out() {
+        let mut l = CueListDto::default();
+        for (id, t) in [
+            (1, r#"[{"kind":"hotkey","key":"F5"},{"kind":"clock","at_ms":73800000}]"#),
+            (2, "{broken"),
+            (3, ""),
+        ] {
+            l.cues.push(cablepath_app_dto::CueDto {
+                id,
+                triggers: t.into(),
+                ..Default::default()
+            });
+        }
+        let (clocks, keys) = index_triggers(&l);
+        assert_eq!(clocks, vec![(1, 73_800_000)]);
+        assert_eq!(keys, vec![("F5".to_string(), 1)]);
     }
 }

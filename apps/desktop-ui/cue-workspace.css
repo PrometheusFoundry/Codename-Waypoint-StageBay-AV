@@ -41,4 +41,5 @@
 .qw-row .qw-q { box-shadow: inset 4px 0 0 var(--qw-flag); }
 .qw-range { font-weight: 400; white-space: nowrap; }
 .qw-slices { display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; }
+.qw-trig { display: flex; gap: var(--s2); align-items: center; }
 .qw-slice { display: grid; grid-template-columns: 1.5rem 8rem 8rem 5rem auto; gap: var(--s2); align-items: center; }
