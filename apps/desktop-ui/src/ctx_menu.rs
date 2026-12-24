@@ -183,7 +183,12 @@ const STRIP_SWITCHES: &str = ".au-mute, .au-solo, .au-flag";
 
 /// The entry that presses an existing button or check box.
 fn press(e: HtmlElement) -> Option<Item> {
-    let label = name_of(&e)?;
+    // A list row's own button holds the whole row text: it just selects.
+    let label = if e.class_list().contains("nav-row") {
+        tr("S\u{e9}lectionner").to_string()
+    } else {
+        name_of(&e)?
+    };
     let off = e.has_attribute("disabled");
     let checked = e
         .dyn_ref::<HtmlInputElement>()
