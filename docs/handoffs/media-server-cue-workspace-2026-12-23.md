@@ -111,3 +111,17 @@ Checks: showctl media tests (8), desktop-ui lib 51, i18n 7, render 105 pass; bro
 ## Storage & Cleanup Report (M7)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+
+## Slice M8: Triggers tab, hotkey and wall clock (2026-12-24)
+
+Every cue has a Triggers tab. A trigger starts the cue by itself, ignoring its pre-wait and leaving NEXT where it is (like an emergency macro), while the project is open in StageBay and the cue is armed.
+- **Hotkey**: press the key in the field, add it. Stored as the keyboard registry's canonical text. The registry stays the one place for keys: the single existing key handler in `shell.rs` asks the show runner only for a chord the registry does not know, never while typing a plain key and never while the palette is open. A chord the registry owns (Ctrl+K) or reserves (Ctrl+C) is refused with the reason.
+- **Wall clock**: `HH:MM` or `HH:MM:SS`. The runner compares the time of day between two 100 ms ticks (`trigger::clock_due`), also across midnight; a clock set back never fires twice.
+- Storage: migration 42, column `cues.triggers` (JSON, empty for none, `json_valid` check). `showctl::trigger` holds the data and the time arithmetic; `Engine::trigger_cue`; `ShowRunner::hotkey`; unreadable trigger text is reported on the Cues page problem list and skipped at run time.
+- MIDI and timecode triggers are not built (not accepted by the parser): next, in the PC sitting.
+
+Checks: showctl lib 108, project-store cuelist 9 and persistence_edge_cases 28 (1 ignored), app-core show_control 6, desktop-ui lib 53, i18n 7, render 105 pass. Browser run against the real core: F7 started cue 1, a clock trigger 6 s ahead started cue 2, Ctrl+K refused, 99:99 refused (VERIFIED in Chromium, screenshots `media-server-ui/triggers/`). NOT RUN: Windows window (the key handler is the registry's own listener, but a real run is still owed), a trigger firing a media cue with real playback, a clock trigger across real midnight, keyboards with AltGr.
+
+## Storage & Cleanup Report (M8)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.

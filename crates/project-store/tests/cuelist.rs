@@ -347,3 +347,26 @@ fn a_note_and_a_colour_flag_round_trip_and_an_unknown_colour_is_refused() {
     bad.cues[0].color = "pink".into();
     assert!(store.save_cue_list(&bad).is_err());
 }
+
+#[test]
+fn triggers_round_trip_and_text_that_is_not_json_is_refused() {
+    let root = tmp();
+    let mut store = ProjectStore::create(&root.join("p")).unwrap();
+    let r = CueListRecord {
+        cues: vec![CueRecord {
+            id: 1,
+            number: "1".into(),
+            kind: "memo".into(),
+            cont: "none".into(),
+            armed: true,
+            triggers: r#"[{"kind":"hotkey","key":"F5"},{"kind":"clock","at_ms":73800000}]"#.into(),
+            ..CueRecord::default()
+        }],
+        ..CueListRecord::default()
+    };
+    store.save_cue_list(&r).unwrap();
+    assert_eq!(store.load_cue_list().unwrap(), r);
+    let mut bad = r.clone();
+    bad.cues[0].triggers = "{not json".into();
+    assert!(store.save_cue_list(&bad).is_err());
+}

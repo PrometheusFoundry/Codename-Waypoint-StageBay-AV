@@ -19,6 +19,7 @@ pub mod osc;
 pub mod oscin;
 pub mod patch;
 pub mod servers;
+pub mod trigger;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod wire;
 

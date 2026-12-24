@@ -59,6 +59,7 @@ pub fn to_dto(r: &CueListRecord) -> CueListDto {
                 payload: c.payload.clone(),
                 notes: c.notes.clone(),
                 color: c.color.clone(),
+                triggers: c.triggers.clone(),
             })
             .collect(),
         fixtures: r
@@ -130,6 +131,7 @@ pub fn to_record(l: &CueListDto) -> Result<CueListRecord, AppError> {
                 payload: c.payload.clone(),
                 notes: c.notes.clone(),
                 color: c.color.clone(),
+                triggers: c.triggers.clone(),
             })
             .collect(),
         fixtures: l
@@ -217,6 +219,9 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                 text,
             })
         };
+        if let Err(e) = cablepath_showctl::trigger::parse_list(&c.triggers) {
+            bad(e);
+        }
         match c.kind.as_str() {
             "light" => match spec(&c.protocol, c.universe, &c.host) {
                 None => bad("protocole ou univers illisible".into()),

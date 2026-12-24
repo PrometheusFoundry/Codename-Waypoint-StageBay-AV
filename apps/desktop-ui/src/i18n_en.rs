@@ -28,6 +28,42 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Purple",
     ),
     (
+        "D\u{e9}clencheurs",
+        "Triggers",
+    ),
+    (
+        "Touche",
+        "Key",
+    ),
+    (
+        "Horloge",
+        "Clock",
+    ),
+    (
+        "+ Touche",
+        "+ Key",
+    ),
+    (
+        "+ Heure",
+        "+ Time",
+    ),
+    (
+        "Appuyez sur une touche",
+        "Press a key",
+    ),
+    (
+        "Appuyez sur la touche voulue.",
+        "Press the key you want.",
+    ),
+    (
+        "est d\u{e9}j\u{e0} un raccourci de",
+        "is already a shortcut for",
+    ),
+    (
+        "Un d\u{e9}clencheur d\u{e9}marre la cue tout seul, tant que ce projet est ouvert dans StageBay.",
+        "A trigger starts the cue by itself while this project is open in StageBay.",
+    ),
+    (
         "Tranches : parties du fichier jou\u{e9}es dans l\u{2019}ordre (fin vide = jusqu\u{2019}\u{e0} la fin, r\u{e9}p\u{e9}titions 0 = sans fin, derni\u{e8}re tranche seulement)",
         "Slices: parts of the file played in order (empty end = to the end of the file, repeats 0 = forever, last slice only)",
     ),

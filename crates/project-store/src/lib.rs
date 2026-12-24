@@ -1174,6 +1174,13 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE cues ADD COLUMN color TEXT NOT NULL DEFAULT '' CHECK (color IN ('','red','orange','yellow','green','blue','purple'));
     ",
     ),
+    (
+        42,
+        "show control: triggers (hotkey, wall clock) on a cue",
+        "
+    ALTER TABLE cues ADD COLUMN triggers TEXT NOT NULL DEFAULT '' CHECK (triggers = '' OR json_valid(triggers));
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

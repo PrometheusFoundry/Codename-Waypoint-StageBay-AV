@@ -900,6 +900,9 @@ pub struct CueDto {
     /// `red`, `orange`, `yellow`, `green`, `blue`, `purple` or empty.
     #[serde(default)]
     pub color: String,
+    /// JSON list of triggers (`showctl::trigger`); empty for none.
+    #[serde(default)]
+    pub triggers: String,
 }
 
 /// A media server of the show (ADR-0014). Whether it is switched on is screen

@@ -837,6 +837,16 @@ pub fn AppView(
                 .with_untracked(|km| dispatch(km, &chord, typing, true, open))
                 .filter(|a| a.scope() == Scope::Global)
             else {
+                // A key the registry does not know may be a cue's own hotkey
+                // (Triggers tab). Plain keys never fire while typing.
+                let free = ws.keymap.with_untracked(|km| km.resolve(&chord).is_none());
+                if free
+                    && !open
+                    && !(typing && !(chord.ctrl || chord.alt))
+                    && crate::show_run::ShowRunner::of_window().hotkey(&chord.to_text())
+                {
+                    ev.prevent_default();
+                }
                 return;
             };
             ev.prevent_default();
