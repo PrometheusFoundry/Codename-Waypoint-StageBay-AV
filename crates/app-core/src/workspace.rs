@@ -947,6 +947,9 @@ impl ProjectWorkspace {
                 unresolved_count: 0,
             });
         }
+        if let Some(done) = self.export_comp(kind, &p, &rep, generated_at)? {
+            return Ok(done);
+        }
         let (name, rows, unknown, text) = match kind {
             "cables" => {
                 let lines = led::schedule::cables(&p, &rep, &all);
@@ -990,6 +993,67 @@ impl ProjectWorkspace {
             route_count: rows as u32,
             unresolved_count: unknown as u32,
         })
+    }
+
+    /// The Comp & Mask exports: `comp-mask` (PNG, LED panels transparent, everything else black),
+    /// `comp-template` (labelled SVG for content creators) and `comp-slices` (CSV). `Ok(None)` for
+    /// any other kind.
+    fn export_comp(
+        &self,
+        kind: &str,
+        p: &cablepath_ledwall::LedProject,
+        rep: &cablepath_ledwall::analysis::Report,
+        generated_at: &str,
+    ) -> Result<Option<ExportResultDto>, AppError> {
+        use cablepath_ledwall::comp_edit as ce;
+        let nothing = || {
+            AppError::Export("rien \u{e0} exporter : aucun mur visible dans la composition".into())
+        };
+        let (name, ext, bytes): (&str, &str, Vec<u8>) = match kind {
+            "comp-mask" => {
+                let (w, h, px) = ce::mask_pixels(p, rep).ok_or_else(nothing)?;
+                let mut out = Vec::new();
+                {
+                    let mut enc = png::Encoder::new(&mut out, w, h);
+                    enc.set_color(png::ColorType::GrayscaleAlpha);
+                    enc.set_depth(png::BitDepth::Eight);
+                    let mut wr = enc
+                        .write_header()
+                        .map_err(|e| AppError::Export(format!("PNG : {e}")))?;
+                    wr.write_image_data(&px)
+                        .map_err(|e| AppError::Export(format!("PNG : {e}")))?;
+                }
+                ("mur-led-masque", "png", out)
+            }
+            "comp-template" => {
+                let svg = ce::scene_svg(
+                    p,
+                    rep,
+                    ce::SceneOpts {
+                        labels: true,
+                        panel_ids: true,
+                        ..Default::default()
+                    },
+                )
+                .ok_or_else(nothing)?;
+                ("mur-led-gabarit", "svg", svg.into_bytes())
+            }
+            "comp-slices" => {
+                let csv = ce::slices_csv(p, rep);
+                if csv.lines().count() < 2 {
+                    return Err(nothing());
+                }
+                ("mur-led-tranches", "csv", csv.into_bytes())
+            }
+            _ => return Ok(None),
+        };
+        let path = self.write_export(name, ext, generated_at, &bytes)?;
+        Ok(Some(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as u64,
+            route_count: p.walls.len() as u32,
+            unresolved_count: 0,
+        }))
     }
 
     /// Import a ledwalltool `.ledwall` file as the project's LED wall data. The original is kept in

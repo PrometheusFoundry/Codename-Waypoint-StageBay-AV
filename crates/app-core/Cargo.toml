@@ -25,6 +25,8 @@ cablepath-ipplan = { path = "../ipplan" }
 cablepath-gearlist = { path = "../gearlist" }
 cablepath-library = { path = "../library" }
 cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
+# Comp mask PNG writer (MIT/Apache-2.0, offline, already in the lockfile through Tauri).
+png = "0.18"
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
 cablepath-audio = { path = "../audio", features = ["serde"] }

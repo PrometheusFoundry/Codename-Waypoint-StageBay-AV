@@ -9,6 +9,7 @@ use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::canvas;
 use cablepath_ledwall::catalog;
 use cablepath_ledwall::comp;
+use cablepath_ledwall::comp_edit;
 use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::map_svg::{self, Layer};
@@ -29,6 +30,15 @@ enum Tab {
     Slices,
     Records,
     Parts,
+}
+
+/// Close the `<details>` menu a click happened in.
+fn close_menu(e: &web_sys::MouseEvent) {
+    if let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+        && let Ok(Some(d)) = t.closest("details")
+    {
+        let _ = d.remove_attribute("open");
+    }
 }
 
 /// A window being dragged on a processor's input canvas.
@@ -219,6 +229,10 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let canvas_zoom = RwSignal::new(1.0f64);
     let canvas_snap = RwSignal::new(true);
     let canvas_drag = RwSignal::new_local(None::<CanvasDrag>);
+    let comp_zoom = RwSignal::new(1.0f64);
+    let comp_snap = RwSignal::new(true);
+    let comp_labels = RwSignal::new(true);
+    let comp_drag = RwSignal::new_local(None::<CanvasDrag>);
     let cam = RwSignal::new(view3d::Camera::default());
     let layers = RwSignal::new(view3d::Layers::default());
     let nw_name = RwSignal::new(String::new());
@@ -801,8 +815,115 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
             return ().into_any();
         };
-        let svg = comp::comp_svg(&p, &rep);
-        view! { <div class="led-draw" data-testid="led-comp-svg" inner_html=svg></div> }.into_any()
+        let rs = comp::rects(&p, &rep);
+        let out = comp_edit::outside(&p, &rs).len();
+        let svg = comp_edit::scene_svg(
+            &p,
+            &rep,
+            comp_edit::SceneOpts { labels: comp_labels.get(), panel_ids: comp_labels.get(), selected: Some(sel.get()), interactive: true },
+        )
+        .unwrap_or_default();
+        let (cw, ch) = (p.comp.width, p.comp.height);
+        let step = p.walls.first().and_then(|_| rep.walls.get(&0)).map_or((192u32, 192u32), |w| (w.spec.px_w.max(1), w.spec.px_h.max(1)));
+        let grow = move |wide: bool, sign: i64| {
+            edit(ctl, parsed, |p| {
+                let d = (if wide { step.0 } else { step.1 }) as i64 * sign;
+                let v = &mut if wide { p.comp.width } else { p.comp.height };
+                *v = ((i64::from(*v) + d).clamp(1, 65_536)) as u32;
+            });
+        };
+        let size_opts = comp_edit::PRESETS
+            .iter()
+            .map(|(w, h)| view! { <button type="button" class="btn menu-item" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { p.comp.width = *w; p.comp.height = *h; }); }>{format!("{w} \u{d7} {h}")}</button> })
+            .collect_view();
+        let wall_items = p
+            .walls
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let shown = !w.comp.is_some_and(|c| c.hidden);
+                let name = w.name.clone();
+                view! { <label class="check menu-item"><input type="checkbox" prop:checked=shown data-testid=format!("led-comp-show-{i}")
+                    on:change=move |e| { let on = event_target_checked(&e); edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::set_visible(p, &r, i, on); }); } />{name}</label> }
+            })
+            .collect_view();
+
+        let down = move |e: web_sys::MouseEvent| {
+            let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) else { return };
+            if !t.class_list().contains("slot") {
+                return;
+            }
+            let num = |k: &str| t.get_attribute(k).and_then(|v| v.parse::<i64>().ok());
+            let (Some(wall), Some(x), Some(y), Some(pw), Some(ph)) = (num("data-wall"), num("data-x"), num("data-y"), num("data-pw"), num("data-ph")) else { return };
+            let Ok(Some(svg)) = t.closest("svg") else { return };
+            let width = svg.get_bounding_client_rect().width().max(1.0);
+            let units = svg.get_attribute("data-vw").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
+            e.prevent_default();
+            comp_drag.set(Some(CanvasDrag { el: t, wall: wall as usize, feed: 0, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
+        };
+        let moved = move |e: web_sys::MouseEvent| {
+            let Some(mut d) = comp_drag.get_untracked() else { return };
+            let nx = d.x + ((f64::from(e.client_x()) - d.mx) / d.scale).round() as i64;
+            let ny = d.y + ((f64::from(e.client_y()) - d.my) / d.scale).round() as i64;
+            let (nx, ny) = if comp_snap.get_untracked() { (comp_edit::snap_to(nx, i64::from(d.pw)), comp_edit::snap_to(ny, i64::from(d.ph))) } else { (nx, ny) };
+            let _ = d.el.set_attribute("x", &nx.to_string());
+            let _ = d.el.set_attribute("y", &ny.to_string());
+            d.to = (nx, ny);
+            comp_drag.set(Some(d));
+        };
+        let up = move |_: web_sys::MouseEvent| {
+            if let Some(d) = comp_drag.get_untracked() {
+                comp_drag.set(None);
+                if d.to != (d.x, d.y) {
+                    edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::move_wall(p, &r, d.wall, d.to.0, d.to.1, false); });
+                }
+                sel.set(d.wall);
+            }
+        };
+        let zoom = comp_zoom.get();
+        view! {
+            <div class="led-map-bar" data-testid="led-comp-bar">
+                <span class="muted small">{tr("Comp")}</span>
+                <input class="field narrow" inputmode="numeric" data-testid="led-comp-bar-w" aria-label=tr("Largeur") prop:value=cw.to_string()
+                    on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| p.comp.width = n.clamp(1, 65_536)); } } />
+                <button type="button" class="btn" aria-label=tr("Largeur moins un panneau") on:click=move |_| grow(true, -1)>"\u{2212}"</button>
+                <button type="button" class="btn" aria-label=tr("Largeur plus un panneau") on:click=move |_| grow(true, 1)>"+"</button>
+                <span class="muted">"\u{d7}"</span>
+                <input class="field narrow" inputmode="numeric" data-testid="led-comp-bar-h" aria-label=tr("Hauteur") prop:value=ch.to_string()
+                    on:change=move |e| { if let Ok(n) = event_target_value(&e).trim().parse::<u32>() { edit(ctl, parsed, |p| p.comp.height = n.clamp(1, 65_536)); } } />
+                <button type="button" class="btn" aria-label=tr("Hauteur moins un panneau") on:click=move |_| grow(false, -1)>"\u{2212}"</button>
+                <button type="button" class="btn" aria-label=tr("Hauteur plus un panneau") on:click=move |_| grow(false, 1)>"+"</button>
+                <details class="led-menu" data-testid="led-comp-size"><summary class="btn">{tr("Taille")}</summary>
+                    <div class="led-menu-pop">
+                        <button type="button" class="btn menu-item" data-testid="led-comp-fit" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); let (w, h) = comp::fit(&comp::rects(p, &r)); p.comp.width = w.clamp(1, 65_536) as u32; p.comp.height = h.clamp(1, 65_536) as u32; }); }>{tr("Ajuster aux murs")}</button>
+                        {size_opts}
+                    </div></details>
+                <details class="led-menu" data-testid="led-comp-arrange"><summary class="btn">{tr("Disposition")}</summary>
+                    <div class="led-menu-pop">
+                        <button type="button" class="btn menu-item" data-testid="led-comp-stage" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::arrange_stage(p, &r); }); }>{tr("Disposition sc\u{e8}ne (d\u{e9}pli\u{e9}e)")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-comp-match" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::arrange_match_input(p, &r); }); }>{tr("Selon la disposition des entr\u{e9}es")}</button>
+                    </div></details>
+                <details class="led-menu" data-testid="led-comp-walls"><summary class="btn">{tr("Murs")}</summary><div class="led-menu-pop">{wall_items}</div></details>
+                <label class="check"><input type="checkbox" data-testid="led-comp-snap" prop:checked=move || comp_snap.get() on:change=move |e| comp_snap.set(event_target_checked(&e))/>{tr("Aimanter aux panneaux")}</label>
+                <label class="check"><input type="checkbox" data-testid="led-comp-labels" prop:checked=move || comp_labels.get() on:change=move |e| comp_labels.set(event_target_checked(&e))/>{tr("\u{c9}tiquettes")}</label>
+                <details class="led-menu" data-testid="led-comp-export"><summary class="btn">{tr("Exporter")}</summary>
+                    <div class="led-menu-pop">
+                        <button type="button" class="btn menu-item" data-testid="led-export-comp-mask" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-mask"); }>{tr("Masque PNG")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-export-comp-template" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-template"); }>{tr("Gabarit (SVG)")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-export-comp-slices" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-slices"); }>{tr("Tranches CSV")}</button>
+                    </div></details>
+                {(out > 0).then(|| view! { <span class="led-warn" role="alert" data-testid="led-comp-outside">{format!("{out} {}", tr("mur(s) hors de la composition"))}</span> })}
+                <span class="grow"></span>
+                <button type="button" class="btn" aria-label=tr("Zoom arri\u{e8}re") on:click=move |_| comp_zoom.update(|z| *z = (*z / 1.25).max(0.4))>"\u{2212}"</button>
+                <button type="button" class="btn" on:click=move |_| comp_zoom.set(1.0)>{tr("Ajuster")}</button>
+                <button type="button" class="btn" aria-label=tr("Zoom avant") on:click=move |_| comp_zoom.update(|z| *z = (*z * 1.25).min(8.0))>"+"</button>
+            </div>
+            <div class="led-draw led-map-scroll" on:mousedown=down on:mousemove=moved on:mouseup=up on:mouseleave=up>
+                <p class="muted small led-map-title">{format!("{} {cw}\u{d7}{ch} ({}) \u{b7} {}", tr("Comp"), tr("contour bleu"), tr("glissez les murs pour placer leur contenu \u{b7} masque : murs transparents, le reste noir"))}</p>
+                <div class="led-map led-comp-map" data-testid="led-comp-svg" style:width=format!("{}%", zoom * 100.0) inner_html=svg></div>
+            </div>
+        }
+        .into_any()
     };
 
     let comp_panel = move || {

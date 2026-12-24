@@ -44,3 +44,18 @@
 .led-canvas-map .slot { cursor: move; }
 .led-mosaic { width: 100%; max-width: 62rem; margin: var(--s2) 0 var(--s3); }
 .led-mosaic > svg { display: block; width: 100%; height: auto; }
+
+/* Comp & Mask */
+.led-menu { position: relative; }
+.led-menu > summary { list-style: none; cursor: pointer; }
+.led-menu > summary::-webkit-details-marker { display: none; }
+.led-menu > summary::after { content: " \25BE"; }
+.led-menu-pop { position: absolute; z-index: 20; top: calc(100% + 2px); left: 0; display: flex; flex-direction: column; min-width: 12rem; max-height: 60vh; overflow: auto; padding: var(--s1); background: var(--bg-1); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.led-menu-pop .menu-item { justify-content: flex-start; text-align: left; border: 0; background: transparent; padding: 4px var(--s2); }
+.led-menu-pop .menu-item:hover { background: var(--bg-0); }
+.led-map-bar .field.narrow { width: 4.5rem; }
+.led-warn { color: var(--warn); font-size: var(--fs-sec); }
+.led-comp-map { border: 1px solid var(--line); }
+.led-comp-map .slot { cursor: move; }
+.led-map-bar .check, .led-map-bar .led-warn, .led-map-bar summary { white-space: nowrap; }
+.led-map-bar { flex-wrap: wrap; }
