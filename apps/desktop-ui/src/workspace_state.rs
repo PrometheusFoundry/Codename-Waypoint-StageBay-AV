@@ -193,6 +193,8 @@ pub struct Workspace {
     pub zoom: RwSignal<f64>,
     /// Layers hidden by the operator (display only; tracing is unaffected).
     pub hidden_layers: RwSignal<Vec<String>>,
+    /// Text typed in the layer filter box (matches layer names, any case).
+    pub layer_filter: RwSignal<String>,
     /// The project's cable path departments (ADR-0012), from each saved state.
     pub departments: RwSignal<Vec<cablepath_app_dto::CableDepartmentDto>>,
     /// Department key of each cable that has one, by cable id.
@@ -302,6 +304,7 @@ impl Workspace {
             cursor: RwSignal::new(None),
             zoom: RwSignal::new(1.0),
             hidden_layers: RwSignal::new(Vec::new()),
+            layer_filter: RwSignal::new(String::new()),
             departments: RwSignal::new(Vec::new()),
             route_depts: RwSignal::new(Default::default()),
             dept_totals: RwSignal::new(Vec::new()),

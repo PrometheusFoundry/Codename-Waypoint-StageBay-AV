@@ -26,9 +26,13 @@ impl std::fmt::Display for ViewError {
     }
 }
 
-const MAX_DEPTH: usize = 8;
+const MAX_DEPTH: usize = 12;
 const MAX_POINTS: usize = 40_000_000;
 const MAX_TEXTS: usize = 150_000;
+/// 3D mesh edges go to one extra layer (off at first); past this many points the
+/// rest of the meshes are counted in `skipped` instead of drawn.
+const MAX_MESH_POINTS: usize = 1_000_000;
+const MESH_LAYER: &str = "3D \u{b7} mailles";
 const MAX_ARRAY: usize = 20_000;
 const ARC_STEP: f64 = std::f64::consts::PI / 24.0;
 
@@ -101,6 +105,7 @@ struct B<'a> {
     skipped: BTreeMap<String, u32>,
     points: usize,
     truncated: bool,
+    mesh_points: usize,
 }
 
 fn white() -> [u8; 3] {
@@ -139,6 +144,29 @@ impl<'a> B<'a> {
             other => colour_rgb(other).unwrap_or(self.layer_rgb[layer]),
         };
         Ctx { layer, rgb }
+    }
+
+    /// The extra layer that holds 3D mesh edges (created off, grey), or `None`
+    /// once the mesh budget is spent.
+    fn mesh_ctx(&mut self, kind: &str) -> Option<Ctx> {
+        if self.mesh_points >= MAX_MESH_POINTS {
+            *self.skipped.entry(format!("{kind} (limite)")).or_default() += 1;
+            return None;
+        }
+        let layer = self.layer(MESH_LAYER);
+        self.layer_rgb[layer] = [150, 150, 165];
+        self.layer_off[layer] = true;
+        Some(Ctx {
+            layer,
+            rgb: self.layer_rgb[layer],
+        })
+    }
+
+    fn mesh_edge(&mut self, ctx: Ctx, xf: &Xf, p: (f64, f64), q: (f64, f64)) {
+        if p != q {
+            self.mesh_points += 2;
+            self.push(ctx, xf, &[p, q]);
+        }
     }
 
     fn push(&mut self, ctx: Ctx, xf: &Xf, pts: &[(f64, f64)]) {
@@ -313,9 +341,161 @@ impl<'a> B<'a> {
                     }
                 }
             }
+            EntityType::Hatch(h) => self.hatch(ctx, xf, h),
+            EntityType::Leader(l) => {
+                let pts: Vec<(f64, f64)> = l.vertices.iter().map(|v| (v.x, v.y)).collect();
+                self.push(ctx, xf, &pts);
+            }
+            EntityType::MultiLeader(m) => {
+                for root in &m.context.leader_roots {
+                    for line in &root.lines {
+                        let pts: Vec<(f64, f64)> = line.points.iter().map(|v| (v.x, v.y)).collect();
+                        self.push(ctx, xf, &pts);
+                    }
+                }
+            }
+            EntityType::PolyfaceMesh(m) => {
+                let Some(ctx) = self.mesh_ctx("PolyfaceMesh") else {
+                    return;
+                };
+                // Each edge once (faces share them).
+                let mut seen: std::collections::HashSet<(usize, usize)> = Default::default();
+                for f in &m.faces {
+                    // Negative index: the edge leaving that corner is hidden.
+                    let corners: Vec<i16> = [f.index1, f.index2, f.index3, f.index4]
+                        .into_iter()
+                        .filter(|&i| i != 0)
+                        .collect();
+                    for (k, &i) in corners.iter().enumerate() {
+                        if i < 0 {
+                            continue;
+                        }
+                        let j = corners[(k + 1) % corners.len()];
+                        let (a, b) = (i.unsigned_abs() as usize, j.unsigned_abs() as usize);
+                        if a == b || !seen.insert((a.min(b), a.max(b))) {
+                            continue;
+                        }
+                        if let (Some(p), Some(q)) = (m.vertices.get(a - 1), m.vertices.get(b - 1)) {
+                            self.mesh_edge(
+                                ctx,
+                                xf,
+                                (p.location.x, p.location.y),
+                                (q.location.x, q.location.y),
+                            );
+                        }
+                    }
+                }
+            }
+            EntityType::Mesh(m) => {
+                let Some(ctx) = self.mesh_ctx("Mesh") else {
+                    return;
+                };
+                let mut seen: std::collections::HashSet<(usize, usize)> = Default::default();
+                let mut pairs: Vec<(usize, usize)> = Vec::new();
+                if m.edges.is_empty() {
+                    for f in &m.faces {
+                        let n = f.vertices.len();
+                        for k in 0..n {
+                            pairs.push((f.vertices[k], f.vertices[(k + 1) % n]));
+                        }
+                    }
+                } else {
+                    pairs.extend(m.edges.iter().map(|e| (e.start, e.end)));
+                }
+                for (a, b) in pairs {
+                    if a == b || !seen.insert((a.min(b), a.max(b))) {
+                        continue;
+                    }
+                    if let (Some(p), Some(q)) = (m.vertices.get(a), m.vertices.get(b)) {
+                        self.mesh_edge(ctx, xf, (p.x, p.y), (q.x, q.y));
+                    }
+                }
+            }
             EntityType::Block(_) | EntityType::BlockEnd(_) | EntityType::AttributeDefinition(_) => {
             }
             other => self.skip(other),
+        }
+    }
+
+    /// Hatch boundaries as outlines (the fill and pattern are not painted).
+    fn hatch(&mut self, ctx: Ctx, xf: &Xf, h: &acadrust::entities::Hatch) {
+        use acadrust::entities::BoundaryEdge;
+        let tau = std::f64::consts::TAU;
+        for path in &h.paths {
+            let mut chain: Vec<(f64, f64)> = Vec::new();
+            for edge in &path.edges {
+                match edge {
+                    BoundaryEdge::Line(l) => {
+                        chain.push((l.start.x, l.start.y));
+                        chain.push((l.end.x, l.end.y));
+                    }
+                    BoundaryEdge::CircularArc(a) => {
+                        // A clockwise edge is stored mirrored (see the reader's note).
+                        let (mut s, mut e) = if a.counter_clockwise {
+                            (a.start_angle, a.end_angle)
+                        } else {
+                            (-a.end_angle, -a.start_angle)
+                        };
+                        while e <= s {
+                            e += tau;
+                        }
+                        if e - s > tau {
+                            s = 0.0;
+                            e = tau;
+                        }
+                        chain.extend(arc_points(a.center.x, a.center.y, a.radius, s, e, false));
+                    }
+                    BoundaryEdge::EllipticArc(el) => {
+                        let (mx, my) = (el.major_axis_endpoint.x, el.major_axis_endpoint.y);
+                        let (mut t0, mut t1) = if el.counter_clockwise {
+                            (el.start_angle, el.end_angle)
+                        } else {
+                            (-el.end_angle, -el.start_angle)
+                        };
+                        while t1 <= t0 {
+                            t1 += tau;
+                        }
+                        let n = (((t1 - t0) / ARC_STEP).ceil() as usize).clamp(8, 96);
+                        for i in 0..=n {
+                            let t = t0 + (t1 - t0) * i as f64 / n as f64;
+                            let (c, sn) = (t.cos(), t.sin());
+                            chain.push((
+                                el.center.x + mx * c - my * el.minor_axis_ratio * sn,
+                                el.center.y + my * c + mx * el.minor_axis_ratio * sn,
+                            ));
+                        }
+                        t0 = 0.0;
+                        let _ = t0;
+                    }
+                    BoundaryEdge::Spline(sp) => {
+                        let fit: Vec<Vector3> = sp
+                            .fit_points
+                            .iter()
+                            .map(|p| Vector3::new(p.x, p.y, 0.0))
+                            .collect();
+                        chain.extend(spline_points(
+                            &sp.control_points,
+                            &sp.knots,
+                            &[],
+                            sp.degree,
+                            &fit,
+                        ));
+                    }
+                    BoundaryEdge::Polyline(pl) => {
+                        let v: Vec<(f64, f64, f64)> =
+                            pl.vertices.iter().map(|p| (p.x, p.y, p.z)).collect();
+                        // Drawn on its own: a polyline edge is a whole loop.
+                        if !chain.is_empty() {
+                            let done = std::mem::take(&mut chain);
+                            self.push(ctx, xf, &done);
+                        }
+                        self.polyline(ctx, xf, &v, pl.is_closed);
+                    }
+                }
+            }
+            if chain.len() > 1 {
+                self.push(ctx, xf, &chain);
+            }
         }
     }
 
@@ -558,52 +738,97 @@ fn clean_mtext(s: &str) -> String {
     out
 }
 
-/// Box of the dense part of the drawing: the 0.5 to 99.5 percentile of the
-/// stroke centres on each axis, grown to hold the strokes centred inside.
-/// A real plan carries strays (a marker far from the building) that would
-/// shrink the plan to a dot at "zoom extents".
+/// Box of the main part of the drawing, for "fit". Stroke centres are counted
+/// on a coarse grid; occupied cells that touch (gaps of up to two cells are
+/// bridged) form islands, and the box holds the biggest island plus any island
+/// with at least 5 % of its strokes. A marker far from the building, or a
+/// handful of strays, no longer shrinks the plan to a dot; everything stays
+/// reachable by zooming out. Layers that open hidden do not count.
 fn core_extents(
     groups: &BTreeMap<(usize, [u8; 3]), GroupAcc>,
     texts: &[RawText],
     all: [f64; 4],
+    off: &[bool],
 ) -> [f64; 4] {
-    let mut xs: Vec<f64> = Vec::new();
-    let mut ys: Vec<f64> = Vec::new();
-    for g in groups.values() {
-        for r in &g.runs {
-            xs.push((r.2[0] + r.2[2]) / 2.0);
-            ys.push((r.2[1] + r.2[3]) / 2.0);
+    const N: usize = 96;
+    const BRIDGE: i64 = 2;
+    let shown = |layer: usize| !off.get(layer).copied().unwrap_or(false);
+    // (centre x, centre y, bbox) of every shown stroke and text.
+    let mut items: Vec<(f64, f64, [f64; 4])> = Vec::new();
+    for (&(layer, _), g) in groups {
+        if shown(layer) {
+            for r in &g.runs {
+                items.push(((r.2[0] + r.2[2]) / 2.0, (r.2[1] + r.2[3]) / 2.0, r.2));
+            }
         }
     }
     for t in texts {
-        xs.push(t.2);
-        ys.push(t.3);
+        items.push((t.2, t.3, [t.2, t.3, t.2, t.3]));
     }
-    if xs.len() < 20 {
+    if items.len() < 20 {
         return all;
     }
-    xs.sort_unstable_by(f64::total_cmp);
-    ys.sort_unstable_by(f64::total_cmp);
-    let at = |v: &[f64], q: f64| v[((v.len() - 1) as f64 * q) as usize];
-    let (lx, hx, ly, hy) = (
-        at(&xs, 0.005),
-        at(&xs, 0.995),
-        at(&ys, 0.005),
-        at(&ys, 0.995),
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for &(x, y, _) in &items {
+        x0 = x0.min(x);
+        y0 = y0.min(y);
+        x1 = x1.max(x);
+        y1 = y1.max(y);
+    }
+    let (cw, ch) = (
+        ((x1 - x0) / N as f64).max(1e-9),
+        ((y1 - y0) / N as f64).max(1e-9),
     );
-    let mut core = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-    let mut grow = |bb: [f64; 4]| {
-        core[0] = core[0].min(bb[0]);
-        core[1] = core[1].min(bb[1]);
-        core[2] = core[2].max(bb[2]);
-        core[3] = core[3].max(bb[3]);
+    let cell = |x: f64, y: f64| {
+        (
+            (((x - x0) / cw) as usize).min(N - 1),
+            (((y - y0) / ch) as usize).min(N - 1),
+        )
     };
-    for g in groups.values() {
-        for r in &g.runs {
-            let (cx, cy) = ((r.2[0] + r.2[2]) / 2.0, (r.2[1] + r.2[3]) / 2.0);
-            if cx >= lx && cx <= hx && cy >= ly && cy <= hy {
-                grow(r.2);
+    let mut count = vec![0usize; N * N];
+    for &(x, y, _) in &items {
+        let (cx, cy) = cell(x, y);
+        count[cy * N + cx] += 1;
+    }
+    // Islands: flood fill over occupied cells, bridging small gaps.
+    let mut island = vec![usize::MAX; N * N];
+    let mut weights: Vec<usize> = Vec::new();
+    for start in 0..N * N {
+        if count[start] == 0 || island[start] != usize::MAX {
+            continue;
+        }
+        let id = weights.len();
+        let mut w = 0;
+        let mut stack = vec![start];
+        island[start] = id;
+        while let Some(c) = stack.pop() {
+            w += count[c];
+            let (cx, cy) = ((c % N) as i64, (c / N) as i64);
+            for dy in -BRIDGE..=BRIDGE {
+                for dx in -BRIDGE..=BRIDGE {
+                    let (nx, ny) = (cx + dx, cy + dy);
+                    if nx < 0 || ny < 0 || nx >= N as i64 || ny >= N as i64 {
+                        continue;
+                    }
+                    let n = ny as usize * N + nx as usize;
+                    if count[n] > 0 && island[n] == usize::MAX {
+                        island[n] = id;
+                        stack.push(n);
+                    }
+                }
             }
+        }
+        weights.push(w);
+    }
+    let top = weights.iter().copied().max().unwrap_or(0);
+    let mut core = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for &(x, y, bb) in &items {
+        let (cx, cy) = cell(x, y);
+        if weights[island[cy * N + cx]] * 20 >= top {
+            core[0] = core[0].min(bb[0]);
+            core[1] = core[1].min(bb[1]);
+            core[2] = core[2].max(bb[2]);
+            core[3] = core[3].max(bb[3]);
         }
     }
     if core[0] > core[2] { all } else { core }
@@ -639,6 +864,7 @@ pub fn build_view(bytes: &[u8]) -> Result<DrawingView, ViewError> {
         skipped: BTreeMap::new(),
         points: 0,
         truncated: false,
+        mesh_points: 0,
     };
     for l in doc.layers.iter() {
         let i = b.layer(&l.name);
@@ -668,7 +894,7 @@ pub fn build_view(bytes: &[u8]) -> Result<DrawingView, ViewError> {
     if ext[0] > ext[2] {
         ext = [0.0; 4];
     }
-    let core = core_extents(&b.groups, &b.texts, ext);
+    let core = core_extents(&b.groups, &b.texts, ext, &b.layer_off);
     let origin = [(ext[0] + ext[2]) / 2.0, (ext[1] + ext[3]) / 2.0];
     let rel = |x: f64, y: f64| ((x - origin[0]) as f32, (y - origin[1]) as f32);
 

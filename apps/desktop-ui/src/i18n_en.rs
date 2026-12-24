@@ -1929,6 +1929,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Calques affich\u{e9}s", "Layers shown"),
     ("Tout afficher", "Show all"),
     ("Tout masquer", "Hide all"),
+    ("Filtrer les calques\u{2026}", "Filter layers\u{2026}"),
+    ("Filtrer les calques", "Filter layers"),
     ("Plan complet indisponible :", "Whole drawing unavailable:"),
     (
         "Lecture compl\u{e8}te du plan\u{2026} un gros DWG prend une minute.",
