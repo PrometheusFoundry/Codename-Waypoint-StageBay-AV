@@ -94,3 +94,12 @@ Checks: desktop-ui lib 50, i18n 7, render 105, app-core media_files and control_
 ## Storage & Cleanup Report (M5)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: remove the PC throwaway worktree `StageBay-pcrun` and `StageBay-pcrun-shots` once reviewed.
+
+## Slice M7: audio slices (2026-12-24)
+
+An audio cue can play parts of its file in order (the player's own slices: start, end, repeats; end empty = to the end of the file, repeats 0 = endless, last slice only). `MediaCue.slices` (showctl `Slice`, `slices_problem()`), sent to the player as `props.slices`; the Media tab of an audio cue has the slice list (add, edit, delete). A wrong slice (end before start, endless in the middle, over 999) is refused with a message and changes nothing.
+Checks: showctl media tests (8), desktop-ui lib 51, i18n 7, render 105 pass; browser run against the real core. NOT RUN: Windows, real playback of slices (the player's own slice code is unchanged).
+
+## Storage & Cleanup Report (M7)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
