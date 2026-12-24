@@ -205,6 +205,12 @@ fn press(e: HtmlElement) -> Option<Item> {
     Some(it)
 }
 
+/// One shortcut for the menu: an action with several chords (`Ctrl+K / Ctrl+P`)
+/// would wrap the entry onto two lines and squeeze its name.
+pub fn first_chord(labels: &str) -> String {
+    labels.split(" / ").next().unwrap_or_default().to_string()
+}
+
 /// The confirmation row: French puts a space before `:` and `?`, English none.
 pub fn ask_text(confirm: &str, label: &str, english: bool) -> String {
     if english {
@@ -1164,7 +1170,7 @@ pub fn ContextMenu(
                                 run();
                             }>
                             <span class="ctx-label">{(checked == Some(true)).then(|| view! { <span class="ctx-check">{crate::icons::check()}</span> })}<span>{text}</span></span>
-                            {keys.map(|a| view! { <kbd class="menu-key">{move || ws.keymap.with(|km| km.labels(a))}</kbd> })}
+                            {keys.map(|a| view! { <kbd class="menu-key">{move || ws.keymap.with(|km| first_chord(&km.labels(a)))}</kbd> })}
                         </button>
                     }
                 })
@@ -1238,6 +1244,13 @@ mod tests {
             }
         }
         assert!(checked > 40, "only {checked} ids found");
+    }
+
+    #[test]
+    fn the_menu_shows_one_shortcut_per_entry() {
+        assert_eq!(first_chord("Ctrl+K / Ctrl+P / Ctrl+Shift+F"), "Ctrl+K");
+        assert_eq!(first_chord("Ctrl+K"), "Ctrl+K");
+        assert_eq!(first_chord(""), "");
     }
 
     #[test]
