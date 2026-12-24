@@ -65,8 +65,25 @@ pub struct Bundle {
     pub notes: String,
 }
 
+/// A software licence the show needs (a media server application, a plug-in): AV OFFICE
+/// parity A14. Typed by the user; nothing is looked up or priced.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Licence {
+    pub id: String,
+    /// "Resolume Arena", "Smode Studio"...
+    pub product: String,
+    /// Equipment item it runs on, or empty.
+    #[serde(default)]
+    pub device: String,
+    pub qty: u32,
+    #[serde(default)]
+    pub notes: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GearList {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub licences: Vec<Licence>,
     #[serde(default)]
     pub cases: Vec<Case>,
     #[serde(default)]
@@ -82,6 +99,7 @@ pub enum Part {
     Cases,
     Bundles,
     Spares,
+    Licences,
 }
 
 /// One line of the merged list.
@@ -377,6 +395,44 @@ impl GearList {
         self.bundles.retain(|b| b.id != id);
     }
 
+    /// Add a software licence line. `device` is an equipment item id or empty.
+    pub fn add_licence(
+        &mut self,
+        id: &str,
+        product: &str,
+        device: &str,
+        qty: u32,
+        gear: &Gear,
+    ) -> Result<(), String> {
+        let (id, product, device) = (id.trim(), product.trim(), device.trim());
+        if id.is_empty() || product.is_empty() {
+            return Err("Nom du logiciel requis.".into());
+        }
+        if qty == 0 {
+            return Err("Une licence compte au moins un exemplaire.".into());
+        }
+        if self.licences.iter().any(|l| l.id == id) {
+            return Err(format!("La licence \u{ab}\u{a0}{id}\u{a0}\u{bb} existe d\u{e9}j\u{e0}."));
+        }
+        if !device.is_empty() && gear.item(device).is_none() {
+            return Err(format!(
+                "L\u{2019}appareil \u{ab}\u{a0}{device}\u{a0}\u{bb} n\u{2019}est pas dans l\u{2019}\u{e9}quipement."
+            ));
+        }
+        self.licences.push(Licence {
+            id: id.into(),
+            product: product.into(),
+            device: device.into(),
+            qty,
+            notes: String::new(),
+        });
+        Ok(())
+    }
+
+    pub fn remove_licence(&mut self, id: &str) {
+        self.licences.retain(|l| l.id != id);
+    }
+
     pub fn set_spare_percent(&mut self, percent: u8) -> Result<(), String> {
         if percent > MAX_SPARE_PERCENT {
             return Err(format!(
@@ -510,6 +566,15 @@ impl GearList {
                 });
             }
         }
+        for l in &self.licences {
+            rows.push(Row {
+                part: Part::Licences,
+                name: l.product.clone(),
+                qty: l.qty,
+                case: String::new(),
+                note: gear.item(&l.device).map(|i| i.name.clone()).unwrap_or_default(),
+            });
+        }
         // People know a case by its name; the id stays inside the document.
         for r in &mut rows {
             if let Some(c) = self.case(&r.case) {
@@ -522,6 +587,15 @@ impl GearList {
     /// Findings, errors first. Never auto-dismissed.
     pub fn check(&self, gear: &Gear) -> Vec<Finding> {
         let mut out = Vec::new();
+        for l in self.licences.iter().filter(|l| !l.device.is_empty() && gear.item(&l.device).is_none()) {
+            out.push(Finding {
+                severity: Severity::Error,
+                message: format!(
+                    "Licence \u{ab}\u{a0}{}\u{a0}\u{bb} : l\u{2019}appareil \u{ab}\u{a0}{}\u{a0}\u{bb} n\u{2019}est plus dans l\u{2019}\u{e9}quipement.",
+                    l.product, l.device
+                ),
+            });
+        }
         let mut seen: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for c in &self.cases {
             for l in &c.lines {
@@ -621,6 +695,7 @@ pub fn part_label(p: Part) -> &'static str {
         Part::Cases => "Caisses",
         Part::Bundles => "Paquets de c\u{e2}bles",
         Part::Spares => "Rechange",
+        Part::Licences => "Licences logicielles",
     }
 }
 
@@ -631,6 +706,7 @@ pub fn part_label_en(p: Part) -> &'static str {
         Part::Cases => "Cases",
         Part::Bundles => "Cable bundles",
         Part::Spares => "Spares",
+        Part::Licences => "Software licences",
     }
 }
 
