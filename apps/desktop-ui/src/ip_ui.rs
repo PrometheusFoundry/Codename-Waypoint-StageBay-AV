@@ -202,6 +202,7 @@ pub fn IpSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 )
             }
             RowRef::Item(id) => (format!("i-{id}"), None),
+            RowRef::Port(id, port) => (format!("p-{id}-{port}"), None),
         };
         view! {
             <tr class=mark><td><input class="field mono" aria-label=format!("{} : {}", tr("Adresse IP"), r.name) data-testid=format!("ip-row-{key}") prop:value=r.ip.clone()

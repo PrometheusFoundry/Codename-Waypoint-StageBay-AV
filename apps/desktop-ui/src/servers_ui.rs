@@ -216,6 +216,11 @@ pub fn ServersPanel(ctl: ProjectCtl) -> impl IntoView {
                 </select>
                 <button type="button" class="btn" data-testid="server-add" disabled=move || ctl.busy.get() on:click=add>{tr("Ajouter un serveur")}</button>
             </div>
+            <div class="side-form">
+                <button type="button" class="btn ghost" data-testid="smode-bridge-copy"
+                    on:click=move |_| crate::ctx_menu::copy_text(cablepath_showctl::servers::smode::BRIDGE_SCRIPT)>{tr("Copier le script du pont Smode")}</button>
+                <p class="muted small">{tr("Pour les \u{e9}ditions de Smode sans serveur HTTP : collez-le dans un \u{e9}l\u{e9}ment Python Script de Smode (Launch Mode : At Every Update), puis ajoutez un serveur HTTP 127.0.0.1, port 8081.")}</p>
+            </div>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="server-error">{e}</p> })}
             {elements}
         </section>
