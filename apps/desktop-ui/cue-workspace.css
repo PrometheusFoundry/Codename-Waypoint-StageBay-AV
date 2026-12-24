@@ -27,4 +27,5 @@
 .qw-title { margin-left: auto; align-self: center; }
 .qw-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--s2) var(--s3); align-items: end; }
 .qw-form .wide { grid-column: 1 / -1; }
-.qw-check { display: flex; align-items: center; gap: var(--s2); }
+.qw-form label.qw-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s2); }
+.qw-reset { grid-column: 1 / -1; justify-self: start; }

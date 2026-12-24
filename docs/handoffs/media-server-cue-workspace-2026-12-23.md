@@ -51,3 +51,17 @@ then carts and triggers. Windows run on the PC when it is free.
 - Fixed an old failing test: `crates/project-store/tests/cuelist.rs` media round trip used an empty `cont`.
 - Checks: showctl, app-dto, project-store, desktop-ui lib/i18n/render, app-core `control_cues`: pass. Chromium run against the real core: pass, screenshots in the thread.
 - NOT RUN: Windows, real playback of linked or control cues (the player side of pause/resume/stop-fade is only reached from the Tauri window), the Lecteur pane.
+
+## Slice M3a: every player option in the inspector (2026-12-24)
+
+Owner: Claude. Scope: the inspector carries all per-cue player properties, not a subset.
+
+- `crates/showctl/src/media_props.rs`: one table of 60 properties (group, range, default, which media), mirroring the player's `model.js`. `MediaCue.props` holds only values that differ from the default; `player_cue` passes valid, applicable ones to the player under the player's own names; `problem()` flags unknown, out-of-range or non-applicable ones.
+- `apps/desktop-ui/src/media_props_ui.rs` + `media_server_ui.rs`: tabs are Base, Media (time, rate, end action, crossfade, fade to black), Levels and fades (+ pan, mute, solo, trim, routing, polarity, device), Audio effects (denoise, filters, EQ, compressor, de-esser), Output (+ position, rotation, scale, blend, crop, soft edge, flip), Video effects (colour, blur, greyscale, sepia, invert). Each group has a reset button.
+- Not added on purpose: hotkey, wall-clock, timecode and MIDI triggers (the project cue engine does not run them, controls would do nothing); notes and colour flags (cue record has no field); channel matrix, VST3, gain automation, slices (the player UI keeps these).
+- Checks: showctl 103, desktop-ui lib 47, i18n 7, render 105: pass. Browser run against the real core: every tab on a video and an audio cue, values persist. NOT RUN: Windows window, real playback of the new properties.
+- Known: two edits sent within a few milliseconds can lose the first (each edit reads the list before the previous save returns); a person typing does not hit it.
+
+## Storage & Cleanup Report
+
+Disk space before/after: NOT RUN (cloud session, not measured). Build artifacts removed: none. Remaining oversized directories: `target/` (debug wasm and test builds, not measured). Skipped: no cleanup of `target/`, policy forbids deleting it wholesale. Recommended: delete `target/debug` on the PC only if it nears 5 GB.

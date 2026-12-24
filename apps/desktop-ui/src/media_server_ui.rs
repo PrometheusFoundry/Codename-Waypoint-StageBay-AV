@@ -15,10 +15,13 @@ use crate::cue_ui::{
 use crate::i18n::tr;
 use crate::icons;
 use crate::media_cue_ui::{Field, apply, show};
+use crate::media_props_ui as props_ui;
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{CueDto, CueListDto, showcontrol};
 use cablepath_showctl::control::{ControlCue, ControlOp};
 use cablepath_showctl::media::{MediaCue, MediaKind};
+use cablepath_showctl::media_props::{self, Group, Kind};
+use serde_json::Value;
 use leptos::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -33,6 +36,8 @@ pub enum Tab {
     Media,
     Levels,
     Display,
+    AudioFx,
+    VideoFx,
     Details,
 }
 
@@ -60,12 +65,15 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
     let mut t = vec![Tab::Basics];
     match c.kind.as_str() {
         "media" => {
-            let audio =
-                showcontrol::media_cue(&c.payload).is_ok_and(|m| m.kind == MediaKind::Audio);
+            let kind = showcontrol::media_cue(&c.payload).map_or(MediaKind::Audio, |m| m.kind);
             t.push(Tab::Media);
             t.push(Tab::Levels);
-            if !audio {
+            if kind != MediaKind::Image {
+                t.push(Tab::AudioFx);
+            }
+            if kind != MediaKind::Audio {
                 t.push(Tab::Display);
+                t.push(Tab::VideoFx);
             }
         }
         "light" | "osc" | "goto" | "countdown" | "control" => t.push(Tab::Details),
@@ -199,6 +207,8 @@ fn tab_label(t: Tab) -> &'static str {
         Tab::Media => tr("M\u{e9}dia"),
         Tab::Levels => tr("Niveaux et fondus"),
         Tab::Display => tr("Sortie"),
+        Tab::AudioFx => tr("Effets audio"),
+        Tab::VideoFx => tr("Effets vid\u{e9}o"),
         Tab::Details => tr("R\u{e9}glages"),
     }
 }
@@ -209,6 +219,8 @@ fn tab_key(t: Tab) -> &'static str {
         Tab::Media => "media",
         Tab::Levels => "levels",
         Tab::Display => "display",
+        Tab::AudioFx => "audiofx",
+        Tab::VideoFx => "videofx",
         Tab::Details => "details",
     }
 }
@@ -493,6 +505,52 @@ fn Inspector(
                 } /></label>
         }
     };
+    // Every property of one group the player has for this media, with a reset.
+    let group_form = move |group: Group, cue: &CueDto| {
+        let Some(kind) = showcontrol::media_cue(&cue.payload).ok().map(|m| m.kind) else {
+            return ().into_any();
+        };
+        let fields = media_props::of_group(kind, group)
+            .map(|p| {
+                let key = p.key;
+                let now = move || current.with(|c| c.as_ref().and_then(|c| props_ui::current(c, key)));
+                let text = move || now().map(|v| props_ui::shown(&v)).unwrap_or_default();
+                let on_change = move |input: String| {
+                    if let Some(id) = id() {
+                        commit(ctl, id, error, |c| props_ui::set(c, key, &input));
+                    }
+                };
+                match p.kind {
+                    Kind::Bool => view! {
+                        <label class="qw-check"><input type="checkbox" data-testid=format!("mp-{key}") prop:checked=move || now() == Some(Value::Bool(true))
+                            on:change=move |ev| on_change(event_target_checked(&ev).to_string()) />{props_ui::label(key)}</label>
+                    }.into_any(),
+                    Kind::Choice(opts) => view! {
+                        <label>{props_ui::label(key)}
+                            <select class="field" data-testid=format!("mp-{key}") on:change=move |ev| on_change(event_target_value(&ev))>
+                                {opts.iter().map(|o| { let o: &'static str = o; view! { <option value=o selected=move || text() == o>{props_ui::choice_label(o)}</option> } }).collect_view()}
+                            </select></label>
+                    }.into_any(),
+                    Kind::Num { min, max, step } => view! {
+                        <label>{props_ui::label(key)}
+                            <input class="field mono" type="number" min=min max=max step=step data-testid=format!("mp-{key}")
+                                prop:value=text on:change=move |ev| on_change(event_target_value(&ev)) /></label>
+                    }.into_any(),
+                    Kind::Text => view! {
+                        <label>{props_ui::label(key)}
+                            <input class="field mono" type="text" data-testid=format!("mp-{key}")
+                                prop:value=text on:change=move |ev| on_change(event_target_value(&ev)) /></label>
+                    }.into_any(),
+                }
+            })
+            .collect_view();
+        view! {
+            {fields}
+            <button type="button" class="btn qw-reset" data-testid=format!("mp-reset-{group:?}") on:click=move |_| {
+                if let Some(id) = id() { commit(ctl, id, error, |c| props_ui::reset_group(c, group)); }
+            }>{tr("R\u{e9}initialiser ces r\u{e9}glages")}</button>
+        }.into_any()
+    };
     let body = move || {
         let Some(c) = current.get() else {
             return view! { <p class="muted" data-testid="ms-no-selection">{tr("S\u{e9}lectionnez une cue pour la r\u{e9}gler.")}</p> }.into_any();
@@ -548,6 +606,7 @@ fn Inspector(
                     {media_field(Field::Start, tr("D\u{e9}part"), "media-start")}
                     {media_field(Field::End, tr("Fin"), "media-end")}
                     {media_field(Field::Loops, tr("Boucles"), "media-loops")}
+                    {group_form(Group::Time, &c)}
                     {is_video.then(|| view! {
                         <label class="wide">{tr("Piste audio li\u{e9}e (d\u{e9}marre avec la vid\u{e9}o)")}
                             <select class="field" data-testid="ms-link-audio" on:change=move |ev| {
@@ -575,6 +634,7 @@ fn Inspector(
                         {audible.then(|| media_field(Field::Volume, tr("Volume (dB)"), "media-volume"))}
                         {media_field(Field::FadeIn, tr("Fondu d'entr\u{e9}e"), "media-fade-in")}
                         {media_field(Field::FadeOut, tr("Fondu de sortie"), "media-fade-out")}
+                        {group_form(Group::Audio, &c)}
                     </div>
                 }.into_any()
             }
@@ -595,8 +655,11 @@ fn Inspector(
                         </select></label>
                     {media_field(Field::Layer, tr("Calque"), "media-layer")}
                     {media_field(Field::Opacity, tr("Opacit\u{e9}"), "media-opacity")}
+                    {group_form(Group::Display, &c)}
                 </div>
             }.into_any(),
+            Tab::AudioFx => view! { <div class="side-form qw-form">{group_form(Group::AudioFx, &c)}</div> }.into_any(),
+            Tab::VideoFx => view! { <div class="side-form qw-form">{group_form(Group::VideoFx, &c)}</div> }.into_any(),
             Tab::Details => view! {
                 <div class="side-form qw-form">
                     {(c.kind == "light").then(|| text_field(tr("Canaux"), "ms-channels", |c| c.channels.clone(), |c, t| { c.channels = t.trim().into(); Ok(()) }))}
@@ -763,11 +826,18 @@ mod tests {
         assert_eq!(tabs_for(&l.cues[0]), vec![Tab::Basics]);
         assert_eq!(
             tabs_for(&l.cues[1]),
-            vec![Tab::Basics, Tab::Media, Tab::Levels]
+            vec![Tab::Basics, Tab::Media, Tab::Levels, Tab::AudioFx]
         );
         assert_eq!(
             tabs_for(&l.cues[2]),
-            vec![Tab::Basics, Tab::Media, Tab::Levels, Tab::Display]
+            vec![
+                Tab::Basics,
+                Tab::Media,
+                Tab::Levels,
+                Tab::AudioFx,
+                Tab::Display,
+                Tab::VideoFx
+            ]
         );
     }
 }
