@@ -69,7 +69,31 @@ pub struct Item {
     /// Electrical data typed by the user or taken from a datasheet. Never guessed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub power: Option<PowerSpec>,
+    /// Per-port notes (IP, resolution, rate), by port id. Free text typed by the user; an
+    /// empty field means not stated, never a default.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub port_info: BTreeMap<String, PortInfo>,
     pub modules: Vec<Module>,
+}
+
+/// What the user states about one port (AV OFFICE parity A11): its IP address, the picture
+/// resolution it carries, and the rate (refresh, or reference frequency on a sync port).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortInfo {
+    #[serde(default)]
+    pub ip: String,
+    #[serde(default)]
+    pub resolution: String,
+    #[serde(default)]
+    pub rate: String,
+    #[serde(default)]
+    pub note: String,
+}
+
+impl PortInfo {
+    pub fn is_empty(&self) -> bool {
+        self.ip.is_empty() && self.resolution.is_empty() && self.rate.is_empty() && self.note.is_empty()
+    }
 }
 
 /// Power the device draws and, for a distro, UPS or generator, what it can supply.
@@ -276,6 +300,28 @@ impl Gear {
         Ok(())
     }
 
+    /// Set the per-port information of `port` on `item`. Values are trimmed; an all-empty
+    /// record is removed. Refused when the item or the port does not exist.
+    pub fn set_port_info(&mut self, item: &str, port: &str, mut info: PortInfo) -> Result<(), String> {
+        let it = self
+            .items
+            .iter_mut()
+            .find(|i| i.id == item)
+            .ok_or_else(|| format!("Appareil \u{ab}\u{a0}{item}\u{a0}\u{bb} inconnu."))?;
+        if it.port(port).is_none() {
+            return Err(format!("Port \u{ab}\u{a0}{port}\u{a0}\u{bb} inconnu sur {item}."));
+        }
+        for f in [&mut info.ip, &mut info.resolution, &mut info.rate, &mut info.note] {
+            *f = f.trim().to_string();
+        }
+        if info.is_empty() {
+            it.port_info.remove(port);
+        } else {
+            it.port_info.insert(port.to_string(), info);
+        }
+        Ok(())
+    }
+
     /// Remove a module and the patches on its ports.
     pub fn remove_module(&mut self, item: &str, module: &str) {
         let Some(it) = self.items.iter_mut().find(|i| i.id == item) else {
@@ -288,6 +334,7 @@ impl Gear {
             .flat_map(|m| m.ports.iter().map(|p| p.id.clone()))
             .collect();
         it.modules.retain(|m| m.id != module);
+        it.port_info.retain(|k, _| !gone.contains(k));
         self.patches.retain(|p| {
             !(p.from.item == item && gone.contains(&p.from.port)
                 || p.to.item == item && gone.contains(&p.to.port))

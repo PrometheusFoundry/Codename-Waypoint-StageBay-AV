@@ -365,7 +365,21 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     .ports
                     .iter()
                     .map(|p| {
-                        view! { <tr><td class="mono">{p.id.clone()}</td><td>{p.label.clone()}</td><td>{p.signal.clone()}</td><td>{dir_text(p.dir)}</td><td>{p.connector.clone()}</td></tr> }
+                        let info = it.port_info.get(&p.id).cloned().unwrap_or_default();
+                        let cell = |what: &'static str, label: &'static str, v: String, set: fn(&mut cablepath_gear::PortInfo, String)| {
+                            let (iid, pid) = (it.id.clone(), p.id.clone());
+                            view! { <td><input class="field" aria-label=label data-testid=format!("gear-pi-{what}-{}", p.id) prop:value=v
+                                on:change=move |e| { let t = event_target_value(&e); let (iid, pid) = (iid.clone(), pid.clone());
+                                    apply(&|g| {
+                                        let mut cur = g.item(&iid).and_then(|i| i.port_info.get(&pid).cloned()).unwrap_or_default();
+                                        set(&mut cur, t.clone());
+                                        g.set_port_info(&iid, &pid, cur)
+                                    }); } /></td> }
+                        };
+                        view! { <tr><td class="mono">{p.id.clone()}</td><td>{p.label.clone()}</td><td>{p.signal.clone()}</td><td>{dir_text(p.dir)}</td><td>{p.connector.clone()}</td>
+                            {cell("ip", tr("Adresse IP du port"), info.ip, |i, t| i.ip = t)}
+                            {cell("res", tr("R\u{e9}solution"), info.resolution, |i, t| i.resolution = t)}
+                            {cell("rate", tr("Fr\u{e9}quence"), info.rate, |i, t| i.rate = t)}</tr> }
                     })
                     .collect_view();
                 view! {
@@ -373,7 +387,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         <div class="card-head"><h3>{m.name.clone()}</h3>
                             <button type="button" class="btn ghost" on:click=move |_| { let (i, m) = (iid.clone(), mid.clone()); apply(&|g| { g.remove_module(&i, &m); Ok(()) }); }>{tr("Supprimer")}</button></div>
                         <table class="table">
-                            <thead><tr><th>{tr("Port")}</th><th>{tr("Nom")}</th><th>{tr("Signal")}</th><th>{tr("Sens")}</th><th>{tr("Connecteur")}</th></tr></thead>
+                            <thead><tr><th>{tr("Port")}</th><th>{tr("Nom")}</th><th>{tr("Signal")}</th><th>{tr("Sens")}</th><th>{tr("Connecteur")}</th><th>{tr("IP du port")}</th><th>{tr("R\u{e9}solution")}</th><th>{tr("Fr\u{e9}quence")}</th></tr></thead>
                             <tbody>{ports}</tbody>
                         </table>
                     </section>

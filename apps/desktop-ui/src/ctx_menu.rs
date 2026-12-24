@@ -124,7 +124,7 @@ fn js_call(name: &str, args: &[JsValue]) {
 }
 
 /// Copies text to the system clipboard (`page-menu.js`).
-fn copy_text(text: &str) {
+pub(crate) fn copy_text(text: &str) {
     js_call("sbCopy", &[JsValue::from_str(text)]);
 }
 
