@@ -247,6 +247,8 @@ impl Media {
             None
         };
         let duration = job["duration"].as_f64().unwrap_or(0.0);
+        let smaller = (encodes && shrink(&job) < 1.0 && !job["maxHeight"].is_number())
+            .then_some("larger than 4K, so the converted copy is smaller than the original");
         let mut note = None;
         loop {
             let mut args = convert_args(&job, hardware);
@@ -274,8 +276,9 @@ impl Media {
                 let encoder = hardware.unwrap_or(if encodes { "libx264" } else { "copy" });
                 let mut r =
                     json!({ "ok": true, "output": output.to_string_lossy(), "encoder": encoder });
-                if let Some(n) = note {
-                    r["note"] = json!(n);
+                let notes: Vec<&str> = [note, smaller].into_iter().flatten().collect();
+                if !notes.is_empty() {
+                    r["note"] = json!(notes.join("; "));
                 }
                 return r;
             }
@@ -318,7 +321,11 @@ impl Media {
                 let kept = fs::write(&log, format!("ffmpeg {args:?}\n\n{}", d.err)).is_ok();
                 return json!({
                     "ok": false,
-                    "error": d.last_line("FFmpeg stopped"),
+                    "error": if out_of_memory(&d.err) {
+                        "This computer ran out of memory. Close other programs and convert it again.".into()
+                    } else {
+                        d.last_line("FFmpeg stopped")
+                    },
                     "log": if kept { log.to_string_lossy().into_owned() } else { String::new() },
                 });
             }
@@ -515,6 +522,36 @@ fn describe(j: &Value) -> Value {
 
 const HDR_TO_SDR: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
 
+/// FFmpeg ends such a report with a line that says nothing about memory.
+fn out_of_memory(err: &str) -> bool {
+    let e = err.to_lowercase();
+    e.contains("cannot allocate memory") || (e.contains("malloc of size") && e.contains("failed"))
+}
+
+/// The largest picture a conversion makes, in pixels: a DCI 4K frame, or a wide
+/// LED strip with as many. Beyond it, H.264 has no hardware decoder, and turning
+/// one 8K HDR film to SDR takes more than 7 GB of memory.
+const MAX_PIXELS: f64 = 4096.0 * 2304.0;
+
+/// How much the picture is made smaller before anything else is done to it.
+fn shrink(job: &Value) -> f64 {
+    let n = |k: &str| job[k].as_f64().unwrap_or(0.0);
+    let (pixels, max, height) = (n("dispW") * n("dispH"), n("maxHeight"), n("height"));
+    let mut k = 1.0_f64;
+    if pixels > MAX_PIXELS {
+        // 8K becomes exactly 4K, not the odd size the limit alone would give.
+        let fit = (MAX_PIXELS / pixels).sqrt();
+        k = [0.5, 0.25]
+            .into_iter()
+            .find(|h| *h <= fit && *h > fit * 0.8)
+            .unwrap_or(fit);
+    }
+    if max > 0.0 && height > max {
+        k = k.min(max / height);
+    }
+    k
+}
+
 fn filters(job: &Value) -> Vec<String> {
     let n = |k: &str| job[k].as_f64().unwrap_or(0.0);
     let height = if n("height") > 0.0 {
@@ -534,6 +571,14 @@ fn filters(job: &Value) -> Vec<String> {
     if on(job, "deinterlace") {
         f.push("bwdif=mode=send_frame:parity=auto:deint=all".into());
     }
+    // First, so that the slow and heavy steps below work on the smaller picture.
+    let k = shrink(job);
+    if k < 1.0 {
+        // A factor, not a height: FFmpeg has already turned a portrait film upright.
+        f.push(format!(
+            "scale=2*round(iw*{k}/2):2*round(ih*{k}/2):flags=lanczos"
+        ));
+    }
     if on(job, "hdr") {
         f.push(HDR_TO_SDR.into());
     }
@@ -546,7 +591,7 @@ fn filters(job: &Value) -> Vec<String> {
             "scale=w=trunc(iw*{sar}/2)*2:h=ih:flags=lanczos,setsar=1"
         ));
     }
-    let (dw, dh) = (n("dispW"), n("dispH"));
+    let (dw, dh) = (n("dispW") * k, n("dispH") * k);
     if dw > 0.0 && dh > 0.0 {
         // The same 16:9 frame for all three ways of filling it.
         let even = |x: f64| ((x / 2.0).round() * 2.0).max(2.0) as u64;
@@ -724,7 +769,8 @@ fn convert_args(job: &Value, hw: Option<&str>) -> Vec<String> {
                     .as_f64()
                     .filter(|m| *m > 0.0)
                     .unwrap_or(99999.0);
-                add(encoder_args(hw, height.unwrap_or(1080.0).min(max)));
+                let h = height.unwrap_or(1080.0) * shrink(job);
+                add(encoder_args(hw, h.min(max)));
             }
             _ => {}
         }
@@ -943,6 +989,42 @@ mod tests {
             )
             .contains("h264_nvenc")
         );
+    }
+
+    #[test]
+    fn a_report_about_memory_is_recognised() {
+        assert!(out_of_memory(
+            "x264 [error]: malloc of size 69153575 failed\nNothing was written into output file"
+        ));
+        assert!(!out_of_memory("moov atom not found"));
+    }
+
+    #[test]
+    fn huge_pictures_are_made_smaller_first() {
+        let job = |w: u32, h: u32| json!({ "input": "a", "video": "encode", "height": h, "dispW": w, "dispH": h, "hdr": true });
+        let vf = |j: &Value| filters(j).join(",");
+        let eight = vf(&job(7680, 4320));
+        assert!(
+            eight.starts_with(
+                "scale=2*round(iw*0.5/2):2*round(ih*0.5/2):flags=lanczos,zscale=t=linear"
+            ),
+            "{eight}"
+        );
+        for (w, h) in [(3840, 2160), (4096, 2160), (7680, 1080)] {
+            assert!(
+                !vf(&job(w, h)).contains("round(iw"),
+                "{w}x{h} keeps its size"
+            );
+        }
+        let mut lighter = job(7680, 4320);
+        lighter["maxHeight"] = json!(1080);
+        assert!(vf(&lighter).starts_with("scale=2*round(iw*0.25/2)"));
+        // A portrait film: its display size is turned, its height is not.
+        let turned = json!({ "height": 4320, "dispW": 4320, "dispH": 7680 });
+        assert_eq!(shrink(&turned), 0.5);
+        let mut cut = job(8192, 4320);
+        cut["shape"] = json!("crop");
+        assert!(vf(&cut).contains("crop=4096:2304"), "{}", vf(&cut));
     }
 
     /// Needs FFmpeg on the test computer.
