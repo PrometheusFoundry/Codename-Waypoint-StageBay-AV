@@ -3,6 +3,9 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Alimentation du site", "Site power"),
+    ("Amp\u{e8}res : max / typique", "Amps: max / typical"),
+    ("Bureau en mosa\u{ef}que", "Mosaic desktop"),
     (
         "Effets audio",
         "Audio effects",
@@ -308,45 +311,60 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Difference",
     ),
     (
-        "D\u{e9}marrer",
-        "Start",
+        "Capacit\u{e9} d\u{e9}pass\u{e9}e : r\u{e9}partissez les murs sur plusieurs processeurs.",
+        "Capacity exceeded: spread the walls across more processors.",
+    ),
+    ("Charge en pixels (MP)", "Pixel load (MP)"),
+    ("Disposition", "Layout"),
+    ("Entr\u{e9}es", "Inputs"),
+    (
+        "Hauteur d\u{2019}entr\u{e9}e utilis\u{e9}e",
+        "Input height used",
     ),
     (
-        "Contr\u{f4}le",
-        "Control",
+        "Largeur d\u{2019}entr\u{e9}e utilis\u{e9}e",
+        "Input width used",
     ),
+    ("Libre", "Free"),
+    ("Murs : poids et puissance", "Walls: weight and power"),
+    ("Panneau", "Panel"),
+    ("Ports", "Ports"),
+    (
+        "Probl\u{e8}me de placement sur la toile : voyez la Carte processeur.",
+        "Canvas placement problem: see the Processor map.",
+    ),
+    ("Processeurs et distribution", "Processors and distribution"),
+    ("R\u{e9}s.", "Res."),
+    ("Sorties utilis\u{e9}es", "Outputs used"),
+    (
+        "Tous les murs sont reli\u{e9}s et aucune capacit\u{e9} n\u{2019}est d\u{e9}pass\u{e9}e.",
+        "Every wall is fully connected and nothing is over capacity.",
+    ),
+    ("\u{c9}quilibre des phases (max)", "Phase balance (max)"),
+    ("max", "max"),
+    ("panneaux", "panels"),
+    ("port", "port"),
+    ("secours actif", "backup on"),
+    ("Ressources", "Resources"),
+    ("D\u{e9}marrer", "Start"),
+    ("Contr\u{f4}le", "Control"),
     (
         "Cue de contr\u{f4}le : aucune cue m\u{e9}dia num\u{e9}rot\u{e9}e",
         "Control cue: no media cue numbered",
     ),
-    (
-        "Ajustement \u{e0} l'\u{e9}cran",
-        "Fit to screen",
-    ),
+    ("Ajustement \u{e0} l'\u{e9}cran", "Fit to screen"),
     (
         "Auto : image enti\u{e8}re, bandes noires",
         "Auto: whole picture, black bars",
     ),
-    (
-        "Remplir : bords rogn\u{e9}s",
-        "Fill: edges cropped",
-    ),
-    (
-        "\u{c9}tirer",
-        "Stretch",
-    ),
-    (
-        "Taille native",
-        "Native size",
-    ),
+    ("Remplir : bords rogn\u{e9}s", "Fill: edges cropped"),
+    ("\u{c9}tirer", "Stretch"),
+    ("Taille native", "Native size"),
     (
         "Piste audio li\u{e9}e (d\u{e9}marre avec la vid\u{e9}o)",
         "Linked audio track (starts with the video)",
     ),
-    (
-        "Li\u{e9}e \u{e0} la vid\u{e9}o :",
-        "Linked to video:",
-    ),
+    ("Li\u{e9}e \u{e0} la vid\u{e9}o :", "Linked to video:"),
     ("Structure", "Structure"),
     ("Carte 2D", "2D map"),
     ("3D", "3D"),

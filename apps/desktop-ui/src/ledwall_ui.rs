@@ -39,6 +39,7 @@ enum View {
     Comp,
     Canvas,
     Labels,
+    Resources,
 }
 
 fn text_lang() -> TextLang {
@@ -630,6 +631,13 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         .into_any()
     };
 
+    let resources = move || {
+        let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
+            return ().into_any();
+        };
+        view! { <div class="led-draw led-res-scroll">{crate::ledwall_resources::resources_view(&p, &rep)}</div> }.into_any()
+    };
+
     let canvas_view = move || {
         let (Some(Ok(p)), Some(rep)) = (parsed.get(), report.get()) else {
             return ().into_any();
@@ -1133,6 +1141,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         (View::Scene, "led-tab-view3d", tr("3D")),
         (View::Comp, "led-tab-comp", tr("Comp et masque")),
         (View::Canvas, "led-tab-canvas", tr("Carte processeur")),
+        (View::Resources, "led-tab-resources", tr("Ressources")),
         (View::Labels, "led-tab-labels", tr("\u{c9}tiquettes")),
     ]
     .into_iter()
@@ -1146,7 +1155,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 View::Comp => tab.set(Tab::Slices),
                 View::Canvas => tab.set(Tab::Procs),
                 View::Labels => tab.set(Tab::Records),
-                View::Wall | View::Scene => {}
+                View::Wall | View::Scene | View::Resources => {}
             }
         }>{l}</button> }
     })
@@ -1197,6 +1206,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                             View::Comp => comp_view().into_any(),
                             View::Canvas => canvas_view().into_any(),
                             View::Labels => label_view().into_any(),
+                            View::Resources => resources().into_any(),
                         }}
                         {totals}
                     </section>
