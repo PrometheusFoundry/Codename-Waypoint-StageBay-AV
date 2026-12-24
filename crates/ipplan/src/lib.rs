@@ -68,6 +68,8 @@ pub enum RowRef {
     Item(String),
     /// An [`Entry`] of the plan, by id.
     Entry(String),
+    /// `PortInfo::ip` of a port of an equipment item (item id, port id), typed on the Gear page.
+    Port(String, String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -218,6 +220,26 @@ impl IpPlan {
                 note: String::new(),
             });
         }
+        for it in &gear.items {
+            for (port, info) in it.port_info.iter().filter(|(_, i)| !i.ip.trim().is_empty()) {
+                let label = it.port(port).map(|(_, p)| p.label.clone()).unwrap_or_else(|| port.clone());
+                let note = [info.resolution.as_str(), info.rate.as_str(), info.note.as_str()]
+                    .iter()
+                    .filter(|t| !t.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(" \u{b7} ");
+                rows.push(Row {
+                    at: RowRef::Port(it.id.clone(), port.clone()),
+                    device: it.id.clone(),
+                    name: it.name.clone(),
+                    label,
+                    ip: info.ip.clone(),
+                    network: self.deduce(&info.ip),
+                    note,
+                });
+            }
+        }
         for e in &self.entries {
             let name = gear
                 .item(&e.device)
@@ -259,6 +281,14 @@ impl IpPlan {
                     .find(|i| &i.id == id)
                     .ok_or("Appareil introuvable.")?;
                 it.ip = ip.trim().into();
+            }
+            RowRef::Port(item, port) => {
+                let mut info = gear
+                    .item(item)
+                    .and_then(|i| i.port_info.get(port).cloned())
+                    .unwrap_or_default();
+                info.ip = ip.trim().into();
+                gear.set_port_info(item, port, info)?;
             }
             RowRef::Entry(id) => {
                 let e = self
@@ -389,6 +419,7 @@ fn ref_key(r: &RowRef) -> String {
     match r {
         RowRef::Item(i) => format!("item:{i}"),
         RowRef::Entry(e) => format!("entry:{e}"),
+        RowRef::Port(i, p) => format!("port:{i}:{p}"),
     }
 }
 

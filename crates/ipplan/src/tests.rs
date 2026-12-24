@@ -191,3 +191,36 @@ fn plan_round_trips_through_json_with_defaults() {
     let back: IpPlan = serde_json::from_str(&serde_json::to_string(&q).unwrap()).unwrap();
     assert_eq!(q, back);
 }
+
+#[test]
+fn a_port_ip_typed_on_the_gear_page_is_listed_edited_and_checked() {
+    use cablepath_gear::{Dir, Port, PortInfo};
+    let mut g = gear(&[("a", "10.0.1.5")]);
+    g.add_module(
+        "a",
+        "LAN",
+        vec![Port {
+            id: "eth2".into(),
+            label: "ETH 2".into(),
+            signal: "Ethernet".into(),
+            dir: Dir::Io,
+            connector: "RJ45".into(),
+        }],
+    )
+    .unwrap();
+    g.set_port_info(
+        "a",
+        "eth2",
+        PortInfo { ip: "10.0.1.5".into(), rate: "1G".into(), ..Default::default() },
+    )
+    .unwrap();
+    let mut p = IpPlan::default();
+    let rows = p.list(&g);
+    let port_row = rows.iter().find(|r| matches!(r.at, RowRef::Port(..))).unwrap();
+    assert_eq!((port_row.label.as_str(), port_row.ip.as_str(), port_row.note.as_str()), ("ETH 2", "10.0.1.5", "1G"));
+    // The same address on the main interface and on a port is a duplicate.
+    assert!(p.check(&g).iter().any(|f| f.message.contains("10.0.1.5")), "{:?}", p.check(&g));
+    p.set_ip(&mut g, &RowRef::Port("a".into(), "eth2".into()), "10.0.1.6").unwrap();
+    assert_eq!(g.item("a").unwrap().port_info["eth2"].ip, "10.0.1.6");
+    assert_eq!(g.item("a").unwrap().port_info["eth2"].rate, "1G", "other fields are kept");
+}

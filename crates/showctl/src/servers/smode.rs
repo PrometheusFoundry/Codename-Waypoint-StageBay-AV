@@ -357,3 +357,20 @@ mod tests {
         assert!(osc_orders("/a", &Action::Value(1.0)).is_err());
     }
 }
+
+/// The Python script I MISS CUE users paste into a Smode "Python Script" element: an HTTP
+/// bridge on port 8081 that imitates the HTTP API of Smode editions that have no server. It is
+/// the author's own script (version 16), copied unchanged; StageBay never runs it.
+pub const BRIDGE_SCRIPT: &str = include_str!("../../data/smode-bridge.py");
+
+#[cfg(test)]
+mod bridge_tests {
+    use super::BRIDGE_SCRIPT;
+
+    #[test]
+    fn bridge_script_is_the_shipped_text() {
+        assert!(BRIDGE_SCRIPT.starts_with("# I MISS CUE - PONT HTTP POUR SMODE"));
+        assert!(BRIDGE_SCRIPT.contains("BRIDGE_VERSION = 16"));
+        assert!(BRIDGE_SCRIPT.contains("PORT = 8081"));
+    }
+}
