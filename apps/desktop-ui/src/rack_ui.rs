@@ -177,6 +177,18 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         }
     };
     // Places what the form holds at `ru`, then moves the form to the next free unit above.
+    // Choosing a device fills the height from the library catalogue when it gives one; the
+    // field stays editable and nothing is filled for a device without a library model.
+    let choose_device = move |id: String| {
+        let h = gear()
+            .item(&id)
+            .and_then(|i| i.library.as_ref())
+            .and_then(|l| cablepath_library::gear_link::rack_units_of(&l.model));
+        if let Some(h) = h {
+            pl_height.set(h.to_string());
+        }
+        pl_device.set(id);
+    };
     let place = move |device: String, ru: Option<u16>, face: Face| {
         let rack = here();
         let text = pl_text.get_untracked();
@@ -458,7 +470,7 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <h3>{tr("Placer")}</h3>
                     <crate::components::Help text=tr("Cliquez une case libre de la baie pour choisir la position, ou d\u{e9}posez-y un appareil de la liste. La hauteur et la largeur sont celles du formulaire. Les fl\u{e8}ches haut et bas d\u{e9}placent le placement choisi.") />
                     <div class="side-form" data-testid="rack-place-form">
-                        <label class="wide">{tr("Appareil")}<select class="field" data-testid="rack-pl-device" on:change=move |e| pl_device.set(event_target_value(&e))>
+                        <label class="wide">{tr("Appareil")}<select class="field" data-testid="rack-pl-device" on:change=move |e| choose_device(event_target_value(&e))>
                             <option value="" selected=move || pl_device.with(String::is_empty)>{tr("Accessoire (texte libre)")}</option>{devices}</select></label>
                         {move || pl_device.with(String::is_empty).then(|| view! {
                             <label class="wide">{tr("Accessoire")}<input class="field" placeholder=tr("Panneau vide, tablette\u{2026}") data-testid="rack-pl-text"
@@ -561,7 +573,7 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <li><button type="button" class="nav-row" draggable="true" data-testid=format!("rack-free-{}", i.id)
                         aria-current=move || (picked.with(String::is_empty) && pl_device.with(|d| *d == a)).then_some("true")
                         on:dragstart=move |_| DRAGGING.with(|x| *x.borrow_mut() = format!("+{b}"))
-                        on:click=move |_| { picked.set(String::new()); pl_device.set(c.clone()); }>
+                        on:click=move |_| { picked.set(String::new()); choose_device(c.clone()); }>
                         <span>{i.name.clone()}</span><span class="muted">{i.model.clone()}</span>
                     </button></li>
                 }

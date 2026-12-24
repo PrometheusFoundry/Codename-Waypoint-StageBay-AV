@@ -15,6 +15,16 @@ pub fn models() -> Vec<DeviceModel> {
     all
 }
 
+/// Rack units the catalogue gives for a placed library model; `None` for a model that is not
+/// rack mounted or an id that is not in the library (the height is then the user's to state).
+pub fn rack_units_of(model_id: &str) -> Option<u16> {
+    models()
+        .iter()
+        .find(|m| m.id == model_id)
+        .and_then(|m| m.rack_units)
+        .map(u16::from)
+}
+
 fn gdir(d: Dir) -> GDir {
     match d {
         Dir::In => GDir::In,
