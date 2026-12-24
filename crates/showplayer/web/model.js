@@ -63,7 +63,7 @@
   // blend: CSS mix-blend-mode of the layer; replaceLayer: starting this cue fades out whatever else
   // is on the same output + layer (over this cue's fade-in time).
   const DISPLAY = { output: 'main', layer: 1, fit: 'contain', opacity: 1, posX: 0, posY: 0, scaleX: 1, scaleY: 1, lockScale: true, rotation: 0,
-    blend: 'normal', replaceLayer: false };
+    blend: 'normal', replaceLayer: false, scaling: 'smooth' };
   // Crop (each edge, % of the picture), soft edge (% of the width and height, fades the picture out at its borders) and mirror. Stage 5.
   const CROP = { cropL: 0, cropR: 0, cropT: 0, cropB: 0, feather: 0, flipH: false, flipV: false };
   const BLENDS = { normal: 'Normal', screen: 'Screen', 'plus-lighter': 'Add', multiply: 'Multiply', overlay: 'Overlay', lighten: 'Lighten', darken: 'Darken', difference: 'Difference' };

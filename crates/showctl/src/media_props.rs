@@ -105,6 +105,7 @@ pub const BLENDS: &[&str] = &[
     "darken",
     "difference",
 ];
+pub const SCALING: &[&str] = &["smooth", "sharp"];
 pub const ROUTING: &[&str] = &["stereo", "swap", "mono", "left", "right"];
 
 pub const PROPS: &[Prop] = &[
@@ -165,6 +166,7 @@ pub const PROPS: &[Prop] = &[
     b("lockScale", Display, true, VI),
     n("scaleY", Display, 0.0, 4.0, 0.01, 1.0, VI),
     c("blend", Display, BLENDS, "normal", VI),
+    c("scaling", Display, SCALING, "smooth", VI),
     b("replaceLayer", Display, false, VI),
     n("cropL", Display, 0.0, 99.0, 1.0, 0.0, VI),
     n("cropR", Display, 0.0, 99.0, 1.0, 0.0, VI),
