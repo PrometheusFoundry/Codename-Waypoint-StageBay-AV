@@ -12,6 +12,7 @@
 //! checked against current manufacturer documentation (ledwalltool disclaimer).
 
 pub mod analysis;
+pub mod canvas;
 pub mod catalog;
 pub mod comp;
 pub mod csv;

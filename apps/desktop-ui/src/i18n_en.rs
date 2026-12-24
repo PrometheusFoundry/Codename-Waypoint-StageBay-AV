@@ -3,6 +3,12 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Aucun processeur : ajoutez-en un.", "No processor: add one."),
+    ("bureau en mosa\u{ef}que", "mosaic desktop"),
+    ("toile d\u{2019}entr\u{e9}e", "input canvas"),
+    ("Aimanter \u{e0} la grille des panneaux", "Snap to the panel grid"),
+    ("Auto-placement", "Auto-pack"),
+    ("Glissez les murs pour les placer sur la toile d\u{2019}entr\u{e9}e du processeur.", "Drag walls to place them on the processor's input canvas."),
     ("Alimentation du site", "Site power"),
     ("Amp\u{e8}res : max / typique", "Amps: max / typical"),
     ("Bureau en mosa\u{ef}que", "Mosaic desktop"),

@@ -6,12 +6,12 @@
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
+use cablepath_ledwall::canvas;
 use cablepath_ledwall::catalog;
 use cablepath_ledwall::comp;
 use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::map_svg::{self, Layer};
-use cablepath_ledwall::pixel_map;
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
@@ -29,6 +29,22 @@ enum Tab {
     Slices,
     Records,
     Parts,
+}
+
+/// A window being dragged on a processor's input canvas.
+#[derive(Clone)]
+struct CanvasDrag {
+    el: web_sys::Element,
+    wall: usize,
+    feed: usize,
+    x: i64,
+    y: i64,
+    pw: u32,
+    ph: u32,
+    mx: f64,
+    my: f64,
+    scale: f64,
+    to: (i64, i64),
 }
 
 /// What the middle of the page draws.
@@ -200,6 +216,9 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let map_layer = RwSignal::new(Layer::Data);
     let map_run = RwSignal::new(None::<usize>);
     let map_zoom = RwSignal::new(1.0f64);
+    let canvas_zoom = RwSignal::new(1.0f64);
+    let canvas_snap = RwSignal::new(true);
+    let canvas_drag = RwSignal::new_local(None::<CanvasDrag>);
     let cam = RwSignal::new(view3d::Camera::default());
     let layers = RwSignal::new(view3d::Layers::default());
     let nw_name = RwSignal::new(String::new());
@@ -647,21 +666,95 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         } else {
             p.processors.first().map_or(0, |x| x.id)
         };
-        let svg = pixel_map::canvas_svg(&p, &rep, shown).unwrap_or_default();
+        let Some(pr) = p.processors.iter().find(|x| x.id == shown) else {
+            return view! { <div class="led-draw"><p class="muted">{tr("Aucun processeur : ajoutez-en un.")}</p></div> }.into_any();
+        };
+        let svg = canvas::canvas_map_svg(&p, &rep, shown).unwrap_or_default();
+        let mosaic = pr
+            .source
+            .and_then(|id| canvas::mosaic_svg(&p, &rep, id).map(|m| (id, m)))
+            .map(|(id, m)| {
+                let name = p.servers.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
+                let size = rep.servers.get(&id).map(|r| format!("{}\u{d7}{}", r.canvas_w, r.canvas_h)).unwrap_or_default();
+                view! { <p class="muted small led-map-title">{format!("{name} \u{b7} {} {size}", tr("bureau en mosa\u{ef}que"))}</p>
+                    <div class="led-mosaic" data-testid="led-mosaic" inner_html=m></div> }
+            });
         let opts = p
             .processors
             .iter()
             .map(|x| {
-                let (id, name) = (x.id, x.name.clone());
+                let (id, name) = (x.id, format!("{} \u{2014} {}\u{d7}{}", x.name, x.input_w, x.input_h));
                 view! { <option value=id.to_string() selected=move || id == shown>{name}</option> }
             })
             .collect_view();
+        let title = format!("{} \u{b7} {} {}\u{d7}{}", pr.name, tr("toile d\u{2019}entr\u{e9}e"), pr.input_w, pr.input_h);
+        let zoom = canvas_zoom.get();
+
+        // Drag a window: the outline follows the pointer, the move is saved on release.
+        let down = move |e: web_sys::MouseEvent| {
+            let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) else {
+                return;
+            };
+            if !t.class_list().contains("slot") {
+                return;
+            }
+            let num = |k: &str| t.get_attribute(k).and_then(|v| v.parse::<i64>().ok());
+            let (Some(wall), Some(feed), Some(x), Some(y), Some(pw), Some(ph)) = (num("data-wall"), num("data-feed"), num("data-x"), num("data-y"), num("data-pw"), num("data-ph")) else {
+                return;
+            };
+            let Ok(Some(svg)) = t.closest("svg") else { return };
+            let width = svg.get_bounding_client_rect().width().max(1.0);
+            let units = svg.get_attribute("data-w").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
+            e.prevent_default();
+            canvas_drag.set(Some(CanvasDrag { el: t, wall: wall as usize, feed: feed as usize, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
+        };
+        let moved = move |e: web_sys::MouseEvent| {
+            let Some(mut d) = canvas_drag.get_untracked() else { return };
+            let nx = d.x + ((f64::from(e.client_x()) - d.mx) / d.scale).round() as i64;
+            let ny = d.y + ((f64::from(e.client_y()) - d.my) / d.scale).round() as i64;
+            let (nx, ny) = if canvas_snap.get_untracked() { canvas::snap(nx, ny, d.pw, d.ph) } else { (nx.max(0), ny.max(0)) };
+            let _ = d.el.set_attribute("x", &nx.to_string());
+            let _ = d.el.set_attribute("y", &ny.to_string());
+            d.to = (nx, ny);
+            canvas_drag.set(Some(d));
+        };
+        let up = move |_: web_sys::MouseEvent| {
+            if let Some(d) = canvas_drag.get_untracked() {
+                canvas_drag.set(None);
+                if d.to != (d.x, d.y) {
+                    edit(ctl, parsed, |p| {
+                        if let Some(w) = p.walls.get_mut(d.wall) {
+                            w.set_canvas(d.feed, d.to.0, d.to.1);
+                        }
+                    });
+                }
+                sel.set(d.wall);
+            }
+        };
+        let pack = move |_| {
+            let Some(Ok(p)) = parsed.get_untracked() else { return };
+            let Some(rep) = report.get_untracked() else { return };
+            let id = proc_view.get_untracked();
+            let id = if p.processors.iter().any(|x| x.id == id) { id } else { p.processors.first().map_or(0, |x| x.id) };
+            edit(ctl, parsed, |p| canvas::apply_auto_pack(p, &rep, id));
+        };
         view! {
-            <div class="led-draw" data-testid="led-canvas" inner_html=svg></div>
-            <div class="led-strip">
-                <label>{tr("Processeur")}
-                    <select class="field" data-testid="led-proc-view"
-                        on:change=move |e| proc_view.set(event_target_value(&e).parse().unwrap_or(0))>{opts}</select></label>
+            <div class="led-map-bar">
+                <select class="field" data-testid="led-proc-view" aria-label=tr("Processeur")
+                    on:change=move |e| proc_view.set(event_target_value(&e).parse().unwrap_or(0))>{opts}</select>
+                <label class="check"><input type="checkbox" data-testid="led-canvas-snap" prop:checked=move || canvas_snap.get()
+                    on:change=move |e| canvas_snap.set(event_target_checked(&e))/>{tr("Aimanter \u{e0} la grille des panneaux")}</label>
+                <button type="button" class="btn" data-testid="led-autopack" on:click=pack>{tr("Auto-placement")}</button>
+                <span class="grow"></span>
+                <span class="muted small">{tr("Glissez les murs pour les placer sur la toile d\u{2019}entr\u{e9}e du processeur.")}</span>
+                <button type="button" class="btn" aria-label=tr("Zoom arri\u{e8}re") on:click=move |_| canvas_zoom.update(|z| *z = (*z / 1.25).max(0.4))>"\u{2212}"</button>
+                <button type="button" class="btn" on:click=move |_| canvas_zoom.set(1.0)>{tr("Ajuster")}</button>
+                <button type="button" class="btn" aria-label=tr("Zoom avant") on:click=move |_| canvas_zoom.update(|z| *z = (*z * 1.25).min(8.0))>"+"</button>
+            </div>
+            <div class="led-draw led-map-scroll" on:mousedown=down on:mousemove=moved on:mouseup=up on:mouseleave=up>
+                <p class="muted small led-map-title">{title}</p>
+                <div class="led-map led-canvas-map" data-testid="led-canvas" style:width=format!("{}%", zoom * 100.0) inner_html=svg></div>
+                {mosaic}
             </div>
         }
         .into_any()
