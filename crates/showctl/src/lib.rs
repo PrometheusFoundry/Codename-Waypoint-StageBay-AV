@@ -8,6 +8,7 @@
 //! Messages are French, like the other core crates.
 
 pub mod channels;
+pub mod control;
 pub mod cues;
 pub mod dmx;
 pub mod lights;

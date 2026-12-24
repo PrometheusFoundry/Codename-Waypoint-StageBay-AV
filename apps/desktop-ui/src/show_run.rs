@@ -221,6 +221,7 @@ impl ShowRunner {
         }
         self.run_servers(fired);
         self.run_media(fired);
+        self.run_control(fired);
     }
 
     /// Hand the media cues that just started to the media player, which plays
@@ -233,6 +234,33 @@ impl ShowRunner {
                 continue;
             };
             let msg = crate::cue_ui::media_message(f.cue_id, media);
+            match crate::api::media_send(&msg) {
+                Ok(true) => {}
+                Ok(false) => self.net_error.set(Some(
+                    crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
+                )),
+                Err(e) => self.net_error.set(Some(e)),
+            }
+        }
+    }
+
+    /// Start, stop, pause or resume the media cue a control cue names by number.
+    #[allow(unused_variables)]
+    fn run_control(self, fired: &[Fired]) {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        for f in fired {
+            let cablepath_showctl::CueKind::Control { control } = &f.kind else {
+                continue;
+            };
+            let list = self.show.with_value(|s| s.list.clone());
+            let Some(msg) = crate::cue_ui::control_message(&list, control) else {
+                self.refused.set(Some(format!(
+                    "{} {}",
+                    crate::i18n::tr("Cue de contr\u{f4}le : aucune cue m\u{e9}dia num\u{e9}rot\u{e9}e"),
+                    control.target
+                )));
+                continue;
+            };
             match crate::api::media_send(&msg) {
                 Ok(true) => {}
                 Ok(false) => self.net_error.set(Some(

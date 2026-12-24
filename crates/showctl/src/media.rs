@@ -5,6 +5,42 @@
 
 use serde::{Deserialize, Serialize};
 
+/// How a picture that is not the shape of the output fills it (the player's `fit`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fit {
+    /// Whole picture, black bars where the shapes differ.
+    #[default]
+    Contain,
+    /// Fills the output, crops the edges.
+    Cover,
+    /// Stretches to the output.
+    Fill,
+    /// Native size, no scaling.
+    None,
+}
+
+impl Fit {
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Contain => "contain",
+            Self::Cover => "cover",
+            Self::Fill => "fill",
+            Self::None => "none",
+        }
+    }
+
+    pub fn parse(t: &str) -> Option<Self> {
+        match t {
+            "contain" => Some(Self::Contain),
+            "cover" => Some(Self::Cover),
+            "fill" => Some(Self::Fill),
+            "none" => Some(Self::None),
+            _ => Option::None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MediaKind {
@@ -73,6 +109,8 @@ pub struct MediaCue {
     pub output: String,
     pub layer: u32,
     pub opacity: f64,
+    /// Picture fit on the output; the default fits the whole picture.
+    pub fit: Fit,
 }
 
 impl Default for MediaCue {
@@ -89,6 +127,7 @@ impl Default for MediaCue {
             output: "main".into(),
             layer: 1,
             opacity: 1.0,
+            fit: Fit::Contain,
         }
     }
 }
@@ -143,6 +182,7 @@ impl MediaCue {
             extra.insert("output".into(), self.output.clone().into());
             extra.insert("layer".into(), self.layer.into());
             extra.insert("opacity".into(), self.opacity.into());
+            extra.insert("fit".into(), self.fit.text().into());
         }
         serde_json::json!({ "type": self.kind.text(), "props": props })
     }

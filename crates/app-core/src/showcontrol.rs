@@ -265,6 +265,23 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                     }
                 }
             },
+            "control" => match cablepath_app_dto::showcontrol::control_cue(&c.payload) {
+                Err(e) => bad(e),
+                Ok(k) => {
+                    if let Some(p) = k.problem() {
+                        bad(p);
+                    } else if !l.cues.iter().any(|o| {
+                        o.id != c.id
+                            && o.kind == "media"
+                            && o.number.trim().eq_ignore_ascii_case(k.target.trim())
+                    }) {
+                        bad(format!(
+                            "aucune cue m\u{e9}dia num\u{e9}rot\u{e9}e \u{ab}\u{a0}{}\u{a0}\u{bb}",
+                            k.target
+                        ));
+                    }
+                }
+            },
             "countdown" => {
                 if let Err(e) = cablepath_app_dto::showcontrol::countdown_to(&c.payload) {
                     bad(e);

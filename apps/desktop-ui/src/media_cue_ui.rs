@@ -21,6 +21,7 @@ pub enum Field {
     Output,
     Layer,
     Opacity,
+    Fit,
 }
 
 /// Write `text` into `field` of the media cue. Returns the French reason it was
@@ -34,6 +35,10 @@ pub fn apply(c: &mut CueDto, field: Field, text: &str) -> Result<(), String> {
     };
     match field {
         Field::File => m.file = t.into(),
+        Field::Fit => {
+            m.fit = cablepath_showctl::media::Fit::parse(t)
+                .ok_or_else(|| "ajustement inconnu".to_string())?
+        }
         Field::Volume => {
             m.volume_db = t
                 .replace(',', ".")
@@ -85,6 +90,7 @@ pub fn show(m: &MediaCue, field: Field) -> String {
     };
     match field {
         Field::File => m.file.clone(),
+        Field::Fit => m.fit.text().to_string(),
         Field::Volume => format!("{}", m.volume_db),
         Field::Start => t(m.start_ms),
         Field::End => t(m.end_ms),
@@ -184,6 +190,19 @@ mod tests {
         let m = showcontrol::media_cue(&c.payload).unwrap();
         assert_eq!((m.volume_db, m.start_ms, m.loops), (-6.5, 10_000, 0));
         assert_eq!(show(&m, Field::Volume), "-6.5");
+    }
+
+    #[test]
+    fn the_fit_is_chosen_from_the_players_four_and_sent_to_it() {
+        let mut c = cue();
+        assert_eq!(show(&showcontrol::media_cue(&c.payload).unwrap(), Field::Fit), "contain");
+        apply(&mut c, Field::Fit, "cover").unwrap();
+        let m = showcontrol::media_cue(&c.payload).unwrap();
+        assert_eq!(m.player_cue("x")["props"]["fit"], "cover");
+        assert!(apply(&mut c, Field::Fit, "stretchy").is_err());
+        // an audio cue has no picture to fit
+        let a = MediaCue::new(MediaKind::Audio, "a.wav").player_cue("a");
+        assert!(a["props"].get("fit").is_none());
     }
 
     #[test]

@@ -49,6 +49,8 @@ pub enum CueKind {
     /// An audio, video or image file for the media player. `duration_ms` is
     /// the known length; a still image without one stays until stopped.
     Media { media: crate::media::MediaCue },
+    /// Starts, stops, pauses or resumes another media cue, by number. Instant.
+    Control { control: crate::control::ControlCue },
     /// Moves NEXT to the cue with this number and restores the state as if the
     /// cues before it had played. With a follow or continue it also starts it,
     /// which makes a loop.
@@ -92,7 +94,7 @@ impl Cue {
         match &self.kind {
             CueKind::Light { fade_ms, .. } => (*fade_ms).max(0),
             CueKind::Wait | CueKind::Memo => self.duration_ms.max(0),
-            CueKind::Osc { .. } | CueKind::GoTo { .. } => 0,
+            CueKind::Osc { .. } | CueKind::GoTo { .. } | CueKind::Control { .. } => 0,
             CueKind::Server { .. } => self.duration_ms.max(0),
             CueKind::Media { media } => {
                 if self.duration_ms > 0 {

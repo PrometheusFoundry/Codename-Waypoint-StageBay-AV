@@ -309,6 +309,7 @@ fn media_cues_round_trip_and_an_unknown_kind_is_still_refused() {
             id: 1,
             number: "1".into(),
             kind: "media".into(),
+            cont: "none".into(),
             duration_ms: 12_000,
             payload: r#"{"kind":"video","file":"intro.mp4","output":"main"}"#.into(),
             armed: true,

@@ -3,6 +3,46 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    (
+        "D\u{e9}marrer",
+        "Start",
+    ),
+    (
+        "Contr\u{f4}le",
+        "Control",
+    ),
+    (
+        "Cue de contr\u{f4}le : aucune cue m\u{e9}dia num\u{e9}rot\u{e9}e",
+        "Control cue: no media cue numbered",
+    ),
+    (
+        "Ajustement \u{e0} l'\u{e9}cran",
+        "Fit to screen",
+    ),
+    (
+        "Auto : image enti\u{e8}re, bandes noires",
+        "Auto: whole picture, black bars",
+    ),
+    (
+        "Remplir : bords rogn\u{e9}s",
+        "Fill: edges cropped",
+    ),
+    (
+        "\u{c9}tirer",
+        "Stretch",
+    ),
+    (
+        "Taille native",
+        "Native size",
+    ),
+    (
+        "Piste audio li\u{e9}e (d\u{e9}marre avec la vid\u{e9}o)",
+        "Linked audio track (starts with the video)",
+    ),
+    (
+        "Li\u{e9}e \u{e0} la vid\u{e9}o :",
+        "Linked to video:",
+    ),
     ("Structure", "Structure"),
     ("Carte 2D", "2D map"),
     ("3D", "3D"),
