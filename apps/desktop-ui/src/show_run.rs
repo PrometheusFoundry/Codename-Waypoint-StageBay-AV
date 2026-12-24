@@ -253,26 +253,28 @@ impl ShowRunner {
                 continue;
             };
             let list = self.show.with_value(|s| s.list.clone());
-            let Some(msg) = crate::cue_ui::control_message(&list, control) else {
+            let msgs = crate::cue_ui::control_messages(&list, control);
+            if msgs.is_empty() {
                 self.refused.set(Some(format!(
                     "{} {}",
                     crate::i18n::tr("Cue de contr\u{f4}le : aucune cue m\u{e9}dia num\u{e9}rot\u{e9}e"),
                     control.target
                 )));
                 continue;
-            };
-            match crate::api::media_send(&msg) {
-                Ok(true) => {}
-                Ok(false) => self.net_error.set(Some(
-                    crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
-                )),
-                Err(e) => self.net_error.set(Some(e)),
+            }
+            for msg in msgs {
+                match crate::api::media_send(&msg) {
+                    Ok(true) => {}
+                    Ok(false) => self.net_error.set(Some(
+                        crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
+                    )),
+                    Err(e) => self.net_error.set(Some(e)),
+                }
             }
         }
     }
 
     /// Stop everything the media player runs for this list.
-    #[allow(dead_code)]
     fn stop_media(self) {
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         let _ = crate::api::media_send(&serde_json::json!({ "op": "stopAll" }));
@@ -459,6 +461,7 @@ impl ShowRunner {
 
     /// Stop what runs. Lighting levels stay as they are.
     pub fn stop(self) {
+        self.stop_media();
         self.act(|e, _| {
             e.panic();
             Vec::new()

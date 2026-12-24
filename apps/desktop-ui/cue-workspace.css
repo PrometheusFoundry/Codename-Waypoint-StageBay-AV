@@ -29,3 +29,4 @@
 .qw-form .wide { grid-column: 1 / -1; }
 .qw-form label.qw-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s2); }
 .qw-reset { grid-column: 1 / -1; justify-self: start; }
+.qw-range { font-weight: 400; white-space: nowrap; }
