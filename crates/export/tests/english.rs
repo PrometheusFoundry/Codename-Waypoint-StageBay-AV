@@ -29,8 +29,8 @@ fn first_line(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn french_is_the_default_language() {
-    assert_eq!(ExportLang::default(), ExportLang::Fr);
+fn english_is_the_default_language_and_french_stays_selectable() {
+    assert_eq!(ExportLang::default(), ExportLang::En);
     let snap = snapshot(&SyntheticProject::new()).unwrap();
     let csv = to_csv(&snap, &meta(ExportLang::Fr)).unwrap();
     assert!(first_line(&csv).starts_with("Câble,De,À,Type de câble"));

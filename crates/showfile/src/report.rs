@@ -6,11 +6,11 @@
 //! PDF. Nothing is computed here, so a report never states more than the
 //! records say: an empty cell is an empty cell, never a guess.
 
-/// Language of headers and fixed sentences. French is the default.
+/// Language of headers and fixed sentences. English is the default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Lang {
-    #[default]
     Fr,
+    #[default]
     En,
 }
 
