@@ -17,9 +17,15 @@
     return pb.pbc.exec({ op: 'fire', args: { id: cid, opts: { restart: true } } }) !== false;
   }
 
-  function stop(id) {
+  function stop(id, fade) {
     const pb = app();
-    if (pb) pb.pbc.exec({ op: 'stop', args: { id: idOf(id), fade: 0 } });
+    if (pb) pb.pbc.exec({ op: 'stop', args: { id: idOf(id), fade: Number(fade) > 0 ? Number(fade) : 0 } });
+  }
+
+  // Pause or resume a cue this link started (a missing one is a quiet no-op in the player).
+  function hold(op, id) {
+    const pb = app();
+    if (pb) pb.pbc.exec({ op, args: { id: idOf(id) } });
   }
 
   window.addEventListener('message', (e) => {
@@ -27,7 +33,8 @@
     if (!m || e.source !== parent) return;
     try {
       if (m.op === 'run') run(m.id, m.cue);
-      else if (m.op === 'stop') stop(m.id);
+      else if (m.op === 'stop') stop(m.id, m.fade);
+      else if (m.op === 'pause' || m.op === 'resume') hold(m.op, m.id);
       else if (m.op === 'stopAll' && app()) app().pbc.exec({ op: 'panic' });
     } catch (err) { console.error('stagebay cue link:', err); }
   });

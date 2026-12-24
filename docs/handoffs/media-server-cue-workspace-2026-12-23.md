@@ -41,3 +41,13 @@ then carts and triggers. Windows run on the PC when it is free.
 ## Storage & Cleanup Report
 - Disk before/after: NOT RUN (cloud). `target/` holds wasm and test builds; delete `target/debug/deps` executables over 20 MB if the disk fills.
 - Removed: nothing. Skipped: cargo clean. Recommended: none.
+
+---
+# Slice M2 (same day): link, fit, control cues
+
+- Audio-to-video link: Media tab of a video cue, "Piste audio liée". Moves the audio cue under the video and sets the video to continue with no wait, so one GO starts both (`media_server_ui::link_audio`, tested).
+- Fit selector (Output tab): Auto (whole picture), Fill, Stretch, Native size. New `MediaCue.fit`, sent to the player as `fit`. This is picture fit per cue. A per-OUTPUT resolution (window size, display mode) is not built: it lives in the player's output settings and the Tauri output placement.
+- Control cues: Start, Stop (with fade), Pause, Resume, aimed at a media cue by number. `showctl::control`, `CueKind::Control`, migration 40 (kind `control`), `host/cue-link.js` now handles stop fade, pause, resume. Problems are shown in the list (empty target, unknown number).
+- Fixed an old failing test: `crates/project-store/tests/cuelist.rs` media round trip used an empty `cont`.
+- Checks: showctl, app-dto, project-store, desktop-ui lib/i18n/render, app-core `control_cues`: pass. Chromium run against the real core: pass, screenshots in the thread.
+- NOT RUN: Windows, real playback of linked or control cues (the player side of pause/resume/stop-fade is only reached from the Tauri window), the Lecteur pane.

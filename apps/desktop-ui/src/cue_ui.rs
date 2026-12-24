@@ -96,6 +96,32 @@ pub fn media_message(cue_id: u32, m: &cablepath_showctl::media::MediaCue) -> ser
     serde_json::json!({ "op": "run", "id": cue_id, "cue": m.player_cue("") })
 }
 
+/// The message the media player takes for a control cue: it acts on the media
+/// cue numbered `control.target`. `None` when no media cue has that number.
+pub fn control_message(
+    l: &CueListDto,
+    control: &cablepath_showctl::control::ControlCue,
+) -> Option<serde_json::Value> {
+    use cablepath_showctl::control::ControlOp;
+    let t = control.target.trim();
+    let target = l
+        .cues
+        .iter()
+        .find(|c| c.kind == "media" && c.number.trim().eq_ignore_ascii_case(t))?;
+    let id = target.id;
+    Some(match control.op {
+        ControlOp::Start => {
+            let m = cablepath_app_dto::showcontrol::media_cue(&target.payload).ok()?;
+            serde_json::json!({ "op": "run", "id": id, "cue": m.player_cue("") })
+        }
+        ControlOp::Stop => {
+            serde_json::json!({ "op": "stop", "id": id, "fade": control.fade_ms as f64 / 1000.0 })
+        }
+        ControlOp::Pause => serde_json::json!({ "op": "pause", "id": id }),
+        ControlOp::Resume => serde_json::json!({ "op": "resume", "id": id }),
+    })
+}
+
 /// What the cue acts on, in one line for the list.
 pub fn target_text(c: &CueDto) -> String {
     use cablepath_app_dto::showcontrol as sc;
@@ -110,6 +136,9 @@ pub fn target_text(c: &CueDto) -> String {
             Err(_) => String::new(),
         },
         "goto" => sc::goto_target(&c.payload).unwrap_or_default(),
+        "control" => sc::control_cue(&c.payload)
+            .map(|k| format!("{} {}", control_label(k.op), k.target))
+            .unwrap_or_default(),
         "media" => sc::media_cue(&c.payload)
             .map(|m| format!("{} {}", m.kind.text(), m.file))
             .unwrap_or_default(),
@@ -217,6 +246,17 @@ pub(crate) fn send_osc(fired: &[Fired], error: RwSignal<Option<String>>) {
     }
 }
 
+/// The verb a control cue shows.
+pub fn control_label(op: cablepath_showctl::control::ControlOp) -> &'static str {
+    use cablepath_showctl::control::ControlOp::*;
+    match op {
+        Start => tr("D\u{e9}marrer"),
+        Stop => tr("Arr\u{ea}ter"),
+        Pause => tr("Pause"),
+        Resume => tr("Reprendre"),
+    }
+}
+
 pub(crate) fn kind_label(k: &str) -> &'static str {
     match k {
         "memo" => tr("Note"),
@@ -227,6 +267,7 @@ pub(crate) fn kind_label(k: &str) -> &'static str {
         "goto" => tr("Aller \u{e0}"),
         "countdown" => tr("Compte \u{e0} rebours"),
         "media" => tr("M\u{e9}dia"),
+        "control" => tr("Contr\u{f4}le"),
         _ => tr("Inconnu"),
     }
 }
@@ -622,6 +663,33 @@ mod show_control_tests {
         assert_eq!(parse_countdown(""), None);
         assert_eq!(parse_countdown("0"), None);
         assert_eq!(parse_countdown("@25:00"), None);
+    }
+
+    #[test]
+    fn a_control_cue_addresses_the_numbered_media_cue() {
+        use cablepath_showctl::control::{ControlCue, ControlOp};
+        use cablepath_showctl::media::{MediaCue, MediaKind};
+        let mut l = CueListDto::default();
+        let m = add_to(&mut l, "media");
+        m.payload = cablepath_app_dto::showcontrol::media_payload(&MediaCue::new(
+            MediaKind::Video,
+            "a.mp4",
+        ));
+        let (id, num) = (m.id, m.number.clone());
+        let mut k = ControlCue::new(ControlOp::Stop, &num);
+        k.fade_ms = 1500;
+        let msg = control_message(&l, &k).unwrap();
+        assert_eq!(
+            (msg["op"].as_str(), msg["id"].as_i64(), msg["fade"].as_f64()),
+            (Some("stop"), Some(id), Some(1.5))
+        );
+        let start = control_message(&l, &ControlCue::new(ControlOp::Start, &num)).unwrap();
+        assert_eq!(start["cue"]["type"], "video");
+        assert_eq!(
+            control_message(&l, &ControlCue::new(ControlOp::Pause, &num)).unwrap()["op"],
+            "pause"
+        );
+        assert!(control_message(&l, &ControlCue::new(ControlOp::Stop, "99")).is_none());
     }
 
     #[test]

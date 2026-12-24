@@ -51,6 +51,16 @@ pub fn media_cue(payload: &str) -> Result<cablepath_showctl::media::MediaCue, St
     serde_json::from_str(payload).map_err(|e| format!("cue m\u{e9}dia illisible : {e}"))
 }
 
+/// Payload of a `control` cue.
+pub fn control_payload(c: &cablepath_showctl::control::ControlCue) -> String {
+    serde_json::to_string(c).unwrap_or_default()
+}
+
+/// The control of a `control` cue's payload, or the French reason it is unreadable.
+pub fn control_cue(payload: &str) -> Result<cablepath_showctl::control::ControlCue, String> {
+    serde_json::from_str(payload).map_err(|e| format!("cue de contr\u{f4}le illisible : {e}"))
+}
+
 pub fn goto_payload(target: &str) -> String {
     serde_json::to_string(&GotoPayload {
         target: target.trim().into(),
@@ -166,6 +176,9 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                 },
                 "media" => CueKind::Media {
                     media: media_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "control" => CueKind::Control {
+                    control: control_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
                 "goto" => CueKind::GoTo {
                     target: goto_target(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,

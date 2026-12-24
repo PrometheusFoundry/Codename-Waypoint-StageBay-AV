@@ -9,12 +9,15 @@
 //! `media-server-slot.js` lays the one long-lived player frame over the slot,
 //! so a running show survives page changes.
 
-use crate::cue_ui::{add_to, is_section, kind_label, length, move_cue, state_label, target_text};
+use crate::cue_ui::{
+    add_to, control_label, is_section, kind_label, length, move_cue, state_label, target_text,
+};
 use crate::i18n::tr;
 use crate::icons;
 use crate::media_cue_ui::{Field, apply, show};
 use crate::project_ui::ProjectCtl;
 use cablepath_app_dto::{CueDto, CueListDto, showcontrol};
+use cablepath_showctl::control::{ControlCue, ControlOp};
 use cablepath_showctl::media::{MediaCue, MediaKind};
 use leptos::prelude::*;
 
@@ -65,7 +68,7 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
                 t.push(Tab::Display);
             }
         }
-        "light" | "osc" | "goto" | "countdown" => t.push(Tab::Details),
+        "light" | "osc" | "goto" | "countdown" | "control" => t.push(Tab::Details),
         _ => {}
     }
     t
@@ -76,10 +79,22 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
 pub fn insert_cue(l: &mut CueListDto, kind: &str, after: Option<i64>) -> i64 {
     let media = MediaKind::parse(kind);
     let id = {
-        let c = add_to(l, if media.is_some() { "media" } else { kind });
+        let c = add_to(
+            l,
+            if media.is_some() {
+                "media"
+            } else if kind.starts_with("control:") {
+                "control"
+            } else {
+                kind
+            },
+        );
         if let Some(mk) = media {
             c.payload = showcontrol::media_payload(&MediaCue::new(mk, ""));
             c.name = media_label(mk).to_string();
+        } else if let Some(op) = kind.strip_prefix("control:").and_then(ControlOp::parse) {
+            c.name = control_label(op).to_string();
+            c.payload = showcontrol::control_payload(&ControlCue::new(op, ""));
         } else if kind == "goto" {
             c.name = tr("Aller \u{e0}").to_string();
             c.payload = showcontrol::goto_payload("");
@@ -96,6 +111,55 @@ pub fn insert_cue(l: &mut CueListDto, kind: &str, after: Option<i64>) -> i64 {
         l.cues.insert(pos + 1, cue);
     }
     id
+}
+
+fn media_kind_of(c: &CueDto) -> Option<MediaKind> {
+    (c.kind == "media")
+        .then(|| showcontrol::media_cue(&c.payload).ok().map(|m| m.kind))
+        .flatten()
+}
+
+/// The audio cue linked to video cue `video`: the audio cue right under it
+/// when the video starts the next cue together with itself (continue, no wait).
+pub fn linked_audio(l: &CueListDto, video: i64) -> Option<i64> {
+    let i = l.cues.iter().position(|c| c.id == video)?;
+    let v = &l.cues[i];
+    if media_kind_of(v) != Some(MediaKind::Video) || v.cont != "continue" || v.post_wait_ms != 0 {
+        return None;
+    }
+    let a = l.cues.get(i + 1)?;
+    (media_kind_of(a) == Some(MediaKind::Audio)).then_some(a.id)
+}
+
+/// Link audio cue `audio` to video cue `video` (or unlink with `None`): the
+/// audio cue moves right under the video and one GO starts both together.
+pub fn link_audio(l: &mut CueListDto, video: i64, audio: Option<i64>) -> Result<(), String> {
+    let vi = l
+        .cues
+        .iter()
+        .position(|c| c.id == video)
+        .ok_or("cue vid\u{e9}o introuvable")?;
+    if media_kind_of(&l.cues[vi]) != Some(MediaKind::Video) {
+        return Err("seule une cue vid\u{e9}o peut recevoir une piste audio".into());
+    }
+    if linked_audio(l, video).is_some() || audio.is_none() {
+        l.cues[vi].cont = "none".into();
+    }
+    let Some(audio) = audio else { return Ok(()) };
+    let ai = l
+        .cues
+        .iter()
+        .position(|c| c.id == audio)
+        .ok_or("cue audio introuvable")?;
+    if media_kind_of(&l.cues[ai]) != Some(MediaKind::Audio) {
+        return Err("la cue li\u{e9}e doit \u{ea}tre une cue audio".into());
+    }
+    let a = l.cues.remove(ai);
+    let vi = l.cues.iter().position(|c| c.id == video).unwrap_or(0);
+    l.cues.insert(vi + 1, a);
+    l.cues[vi].cont = "continue".into();
+    l.cues[vi].post_wait_ms = 0;
+    Ok(())
 }
 
 /// Which cue the arrow keys reach from `sel` (the first one when nothing is selected).
@@ -366,6 +430,10 @@ fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
             {add_button("memo", tr("Note"))}
             {add_button("wait", tr("Attente"))}
             {add_button("goto", tr("Aller \u{e0}"))}
+            {add_button("control:start", tr("D\u{e9}marrer"))}
+            {add_button("control:stop", tr("Arr\u{ea}ter"))}
+            {add_button("control:pause", tr("Pause"))}
+            {add_button("control:resume", tr("Reprendre"))}
             {add_button(crate::cue_ui::SECTION, tr("Section"))}
             <span class="qw-gap"></span>
             <button type="button" class="btn" data-testid="ms-up" aria-label=tr("Monter") disabled=move || current.with(Option::is_none) on:click=move |_| shift(-1)>{icons::chevron_up()}</button>
@@ -394,6 +462,7 @@ fn Inspector(
     tab: RwSignal<Tab>,
     error: RwSignal<Option<String>>,
 ) -> impl IntoView {
+    let list = ctl.cue_list;
     let tabs = move || current.get().map(|c| tabs_for(&c)).unwrap_or_default();
     // A tab the cue does not have falls back to Basics.
     let shown = move || {
@@ -456,7 +525,19 @@ fn Inspector(
                     } />{tr("Arm\u{e9}e")}</label>
                 </div>
             }.into_any(),
-            Tab::Media => view! {
+            Tab::Media => {
+                let (is_video, linked, audios, linked_from) = list.with(|l| {
+                    let is_video = media_kind_of(&c) == Some(MediaKind::Video);
+                    let linked = linked_audio(l, c.id);
+                    let audios: Vec<(i64, String)> = l.cues.iter()
+                        .filter(|o| media_kind_of(o) == Some(MediaKind::Audio))
+                        .map(|o| (o.id, format!("{} {}", o.number, o.name))).collect();
+                    let linked_from = (media_kind_of(&c) == Some(MediaKind::Audio)).then(|| {
+                        l.cues.iter().find(|v| linked_audio(l, v.id) == Some(c.id)).map(|v| format!("{} {}", v.number, v.name))
+                    }).flatten();
+                    (is_video, linked, audios, linked_from)
+                });
+                view! {
                 <div class="side-form qw-form">
                     <label class="wide">{tr("Fichier")}<input class="field mono" type="text" data-testid="ms-file" placeholder=tr("Chemin du fichier")
                         prop:value=move || current.with(|c| c.as_ref().and_then(|c| showcontrol::media_cue(&c.payload).ok()).map(|m| m.file).unwrap_or_default())
@@ -467,8 +548,26 @@ fn Inspector(
                     {media_field(Field::Start, tr("D\u{e9}part"), "media-start")}
                     {media_field(Field::End, tr("Fin"), "media-end")}
                     {media_field(Field::Loops, tr("Boucles"), "media-loops")}
+                    {is_video.then(|| view! {
+                        <label class="wide">{tr("Piste audio li\u{e9}e (d\u{e9}marre avec la vid\u{e9}o)")}
+                            <select class="field" data-testid="ms-link-audio" on:change=move |ev| {
+                                let v = event_target_value(&ev).parse::<i64>().ok();
+                                if let Some(id) = id() {
+                                    let mut l = list.get_untracked();
+                                    match link_audio(&mut l, id, v) {
+                                        Ok(()) => { error.set(None); ctl.on_set_cue_list.run(l); }
+                                        Err(e) => error.set(Some(e)),
+                                    }
+                                }
+                            }>
+                                <option value="" selected=linked.is_none()>{tr("Aucune")}</option>
+                                {audios.into_iter().map(|(aid, label)| view! { <option value=aid.to_string() selected=linked == Some(aid)>{label}</option> }).collect_view()}
+                            </select></label>
+                    })}
+                    {linked_from.map(|label| view! { <p class="muted wide" data-testid="ms-linked-from">{format!("{} {label}", tr("Li\u{e9}e \u{e0} la vid\u{e9}o :"))}</p> })}
                 </div>
-            }.into_any(),
+            }.into_any() }
+
             Tab::Levels => {
                 let audible = showcontrol::media_cue(&c.payload).is_ok_and(|m| m.kind != MediaKind::Image);
                 view! {
@@ -482,6 +581,18 @@ fn Inspector(
             Tab::Display => view! {
                 <div class="side-form qw-form">
                     {media_field(Field::Output, tr("Sortie"), "media-output")}
+                    <label>{tr("Ajustement \u{e0} l'\u{e9}cran")}
+                        <select class="field" data-testid="media-fit" on:change=move |ev| {
+                            let v = event_target_value(&ev);
+                            if let Some(id) = id() { commit(ctl, id, error, |c| apply(c, Field::Fit, &v)); }
+                        }>
+                            {move || {
+                                let now = current.with(|c| c.as_ref().and_then(|c| showcontrol::media_cue(&c.payload).ok()).map(|m| m.fit.text()).unwrap_or("contain"));
+                                [("contain", tr("Auto : image enti\u{e8}re, bandes noires")), ("cover", tr("Remplir : bords rogn\u{e9}s")), ("fill", tr("\u{c9}tirer")), ("none", tr("Taille native"))]
+                                    .map(|(v, l)| view! { <option value=v selected=now == v>{l}</option> })
+                                    .collect_view()
+                            }}
+                        </select></label>
                     {media_field(Field::Layer, tr("Calque"), "media-layer")}
                     {media_field(Field::Opacity, tr("Opacit\u{e9}"), "media-opacity")}
                 </div>
@@ -494,6 +605,19 @@ fn Inspector(
                     {(c.kind == "goto").then(|| text_field(tr("Cue cible"), "ms-goto", |c| showcontrol::goto_target(&c.payload).unwrap_or_default(), |c, t| {
                         if t.trim().is_empty() { return Err("indiquez le num\u{e9}ro de la cue cible".into()); }
                         c.payload = showcontrol::goto_payload(t.trim());
+                        Ok(())
+                    }))}
+                    {(c.kind == "control").then(|| text_field(tr("Cue cible"), "ms-control-target", |c| showcontrol::control_cue(&c.payload).map(|k| k.target).unwrap_or_default(), |c, t| {
+                        let mut k = showcontrol::control_cue(&c.payload)?;
+                        k.target = t.trim().into();
+                        if let Some(p) = k.problem() { return Err(p); }
+                        c.payload = showcontrol::control_payload(&k);
+                        Ok(())
+                    }))}
+                    {(c.kind == "control" && showcontrol::control_cue(&c.payload).is_ok_and(|k| k.op == ControlOp::Stop)).then(|| text_field(tr("Fondu de sortie"), "ms-control-fade", |c| showcontrol::control_cue(&c.payload).map(|k| wait_text(k.fade_ms)).unwrap_or_default(), |c, t| {
+                        let mut k = showcontrol::control_cue(&c.payload)?;
+                        k.fade_ms = parse_wait(t)?;
+                        c.payload = showcontrol::control_payload(&k);
                         Ok(())
                     }))}
                     {(c.kind == "countdown").then(|| view! { <p class="muted">{format!("{} {}", tr("Cible :"), target_text(&c))}</p> })}
@@ -581,6 +705,48 @@ mod tests {
         assert_eq!(target_name(c), "Walk-in music.wav");
         apply(c, Field::File, "/media/a.wav").unwrap();
         assert_eq!(target_name(c), "a.wav");
+    }
+
+    #[test]
+    fn an_audio_track_links_to_a_video_and_unlinks() {
+        let mut l = list(); // memo, audio, video
+        let (a, v) = (l.cues[1].id, l.cues[2].id);
+        assert_eq!(linked_audio(&l, v), None);
+        link_audio(&mut l, v, Some(a)).unwrap();
+        // the audio now sits right under the video, which continues into it with no wait
+        assert_eq!(l.cues[1].id, v);
+        assert_eq!(l.cues[2].id, a);
+        assert_eq!(
+            (l.cues[1].cont.as_str(), l.cues[1].post_wait_ms),
+            ("continue", 0)
+        );
+        assert_eq!(linked_audio(&l, v), Some(a));
+        let eng = cablepath_app_dto::showcontrol::engine_cues(&l).unwrap();
+        assert_eq!(eng[1].cont, cablepath_showctl::cues::Continue::AutoContinue);
+        link_audio(&mut l, v, None).unwrap();
+        assert_eq!(linked_audio(&l, v), None);
+        assert_eq!(l.cues[1].cont, "none");
+    }
+
+    #[test]
+    fn a_control_cue_is_added_with_its_verb_and_needs_a_target() {
+        let mut l = list();
+        let id = insert_cue(&mut l, "control:stop", None);
+        let c = l.cues.iter().find(|c| c.id == id).unwrap();
+        assert_eq!(c.kind, "control");
+        let k = showcontrol::control_cue(&c.payload).unwrap();
+        assert_eq!(k.op, ControlOp::Stop);
+        assert!(k.problem().is_some());
+        assert_eq!(tabs_for(c), vec![Tab::Basics, Tab::Details]);
+    }
+
+    #[test]
+    fn only_audio_links_to_video() {
+        let mut l = list();
+        let (memo, a, v) = (l.cues[0].id, l.cues[1].id, l.cues[2].id);
+        assert!(link_audio(&mut l, v, Some(memo)).is_err());
+        assert!(link_audio(&mut l, a, Some(v)).is_err());
+        assert!(link_audio(&mut l, 999, None).is_err());
     }
 
     #[test]
