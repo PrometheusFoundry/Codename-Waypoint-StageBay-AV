@@ -71,13 +71,21 @@ impl MediaKind {
     pub fn for_extension(ext: &str) -> Option<Self> {
         const VIDEO: &[&str] = &[
             "mp4", "m4v", "mov", "webm", "mkv", "ogv", "avi", "mxf", "wmv", "mts", "m2ts", "ts",
-            "mpg", "mpeg", "flv", "3gp", "hevc", "h264", "h265",
+            "mpg", "mpeg", "flv", "3gp", "hevc", "h264", "h265", "264", "265", "qt", "divx",
+            "xvid", "asf", "vob", "m1v", "m2v", "mpe", "mpv", "m2p", "m2t", "mod", "tod", "trp",
+            "tp", "dv", "dif", "f4v", "3g2", "mjpg", "mjpeg", "ivf", "obu", "gxf", "lxf", "nut",
+            "y4m", "rm", "rmvb", "wtv", "dvr-ms", "mk3d",
         ];
         const AUDIO: &[&str] = &[
             "mp3", "wav", "wave", "bwf", "aac", "m4a", "ogg", "oga", "flac", "opus", "aif", "aiff",
-            "aifc", "wma", "caf", "ac3", "alac",
+            "aifc", "wma", "caf", "ac3", "alac", "m4b", "m4r", "mp1", "mp2", "mpa", "mka", "weba",
+            "rf64", "w64", "eac3", "ec3", "dts", "ape", "wv", "tta", "au", "snd", "amr", "dsf",
+            "dff",
         ];
-        const IMAGE: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"];
+        const IMAGE: &[&str] = &[
+            "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "jpe", "jfif", "tif",
+            "tiff", "tga", "psd", "jp2", "dpx", "exr", "heic", "heif",
+        ];
         let e = ext.trim_start_matches('.').to_ascii_lowercase();
         if VIDEO.contains(&e.as_str()) {
             Some(Self::Video)
