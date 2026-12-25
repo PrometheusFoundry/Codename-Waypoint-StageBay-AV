@@ -20,6 +20,26 @@ fn parse(doc: Option<String>) -> Gear {
         .unwrap_or_default()
 }
 
+/// Where a device sits according to the Racks and Gear list pages: "Baie A, 3 U to 5 U, front,
+/// half width; case Case 2". Empty when it is in neither. Read only: those pages own the data.
+pub fn placement_text(racks: &cablepath_rack::Racks, list: &cablepath_gearlist::GearList, item: &str) -> String {
+    let mut parts = Vec::new();
+    if let Some((r, p)) = racks.find_device(item) {
+        let face = match p.face {
+            cablepath_rack::Face::Front => tr("avant"),
+            cablepath_rack::Face::Rear => tr("arri\u{e8}re"),
+            cablepath_rack::Face::Both => tr("pleine profondeur"),
+        };
+        let rows = if p.height > 1 { format!("{} U \u{2192} {} U", p.ru, p.top()) } else { format!("{} U", p.ru) };
+        let width = if p.parts > 1 { format!(", {}/{}", p.slot + 1, p.parts) } else { String::new() };
+        parts.push(format!("{} {}, {rows}, {face}{width}", tr("Baie"), r.name));
+    }
+    if let Some(c) = list.case_of(item) {
+        parts.push(format!("{} {}", tr("caisse"), c.name));
+    }
+    parts.join(" ; ")
+}
+
 /// Watts typed in a field: empty is "not known", anything else must be a whole number.
 fn watts(t: &str) -> Option<u32> {
     t.trim().parse().ok()
@@ -395,6 +415,11 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }
             })
             .collect_view();
+        let where_text = placement_text(
+            &serde_json::from_str(&ctl.racks.get().unwrap_or_default()).unwrap_or_default(),
+            &serde_json::from_str(&ctl.gear_list.get().unwrap_or_default()).unwrap_or_default(),
+            &it.id,
+        );
         // Matrix crosspoints: only for a device with at least two inputs and one output.
         let ins: Vec<cablepath_gear::Port> = it.ports().filter(|(_, p)| p.dir != Dir::Out).map(|(_, p)| p.clone()).collect();
         let outs: Vec<cablepath_gear::Port> = it.ports().filter(|(_, p)| p.dir != Dir::In).map(|(_, p)| p.clone()).collect();
@@ -433,6 +458,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     on:click=move |_| { let id = current(); apply(&|g| { g.remove_item(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer l\u{2019}appareil")}</button>
             </div>
             <div class="gear-body">
+            {(!where_text.is_empty()).then(|| view! { <p class="muted" data-testid="gear-placement">{tr("Emplacement")}" : "{where_text.clone()}</p> })}
             <div class="form-grid">
                 {field("name", tr("Nom"), it.name.clone(), |i, t| i.name = t)}
                 {field("mfr", tr("Fabricant"), it.mfr.clone(), |i, t| i.mfr = t)}

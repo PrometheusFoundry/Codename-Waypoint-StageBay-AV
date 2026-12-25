@@ -232,3 +232,25 @@ fn the_electrical_load_is_shown_and_unknown_is_not_zero() {
     assert!(known.contains("250 W / 1000 W"), "{known}");
     assert!(known.contains("25.0 %"), "{known}");
 }
+
+#[test]
+fn a_device_shows_where_the_rack_and_case_pages_put_it() {
+    use cablepath_desktop_ui::gear_ui::placement_text;
+    use cablepath_gear::Gear;
+    use cablepath_gearlist::{Content, GearList};
+    use cablepath_rack::{Content as RC, Face, Placement, Racks};
+    let mut g = Gear::default();
+    g.add_item("e2", "E2").unwrap();
+    g.add_item("lone", "Lone").unwrap();
+    let mut racks = Racks::default();
+    racks.add_rack("r1", "A", 42).unwrap();
+    racks
+        .place("r1", Placement { id: "p1".into(), content: RC::Device("e2".into()), face: Face::Front, ru: 3, height: 3, parts: 2, slot: 1 }, &g)
+        .unwrap();
+    let mut list = GearList::default();
+    list.add_case("c2", "Case 2", "").unwrap();
+    list.add_line("c2", Content::Device("e2".into()), 1, &g).unwrap();
+    let t = placement_text(&racks, &list, "e2");
+    assert!(t.contains("A") && t.contains("3 U") && t.contains("5 U") && t.contains("2/2") && t.contains("Case 2"), "{t}");
+    assert_eq!(placement_text(&racks, &list, "lone"), "");
+}
