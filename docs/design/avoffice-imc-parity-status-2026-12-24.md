@@ -19,6 +19,16 @@ added in this change (`crates/library/data/avoffice-catalog.json`).
 Ports whose family can only be read from the label (a BNC called "OUT 3", a DIN, a Sub-D, a
 Phoenix) are marked "à confirmer" and never silently accepted as certain.
 
+## Closed after the first version of this file (2026-12-24 and 2026-12-25)
+| Row | Function | Now |
+|---|---|---|
+| A8 | Matrix routing, resolution inheritance | `Item::routes`, `Gear::resolution_at`, "Routage matriciel" table (PR 312) |
+| A10 | Groups that move together | "Déplacer le groupe ensemble" on the diagrams, `Gear::move_group` (PR 314); drag itself NOT RUN |
+| A11 | Per-port IP, resolution, frequency | `PortInfo` on the Gear page; port IPs in the IP list (PR 308) |
+| A14 | Software licence lines | gear list, CSV and PDF (PR 311) |
+| A18 | Half to fifth width devices | `rack_parts` from the catalogue fills the Racks form (PR 318) |
+| M19 | Smode bridge script | copy button on the Servers panel (PR 308) |
+
 ## Already in StageBay (code present, NOT RUN in a real window)
 A1, A3 (project, FR/EN), A15 sub-diagrams and MASTER (PRs 245 to 266), A16 power load percent
 (PR 273), A17 racks and drag placement (PRs 244, 255, 259), A22 to A26 LED (ledwall crate),
@@ -30,14 +40,9 @@ A39 exports, A41 `.avoffice` reader and staged Gear import (PRs 212, 226, 259), 
 | Row | Function | Note |
 |---|---|---|
 | A2 | Locks per area and device | show file ownership exists, not per device |
-| A8 | Matrix routing and resolution inheritance | not started |
-| A10 | Groups that move together on the diagram | lighting groups only |
-| A11 | Per-port resolution, reference frequency | IP per port exists; resolution and frequency are not stored |
-| A14 | Server software licence lines | not started |
-| A18 to A21 | Half-width devices, stacking racks, rear-panel patching, rack drawings | width class is in the data file but not drawn |
+| A19 to A21 | Stacking racks, rear-panel patching, rack drawings | not started |
 | A40 | Library overrides across projects | not started |
 | M18 | I MISS CUE show `.json` reader | blocked: no sample file |
-| M19 | Smode bridge script ("Pont Smode") | script text is in the install; not yet copied into the app |
 | P1, P2 | Findings model, cross-module sync | see "panels talk to each other" below |
 
 ## Out of scope by Mubeen's decision (2026-12-22)
