@@ -409,3 +409,13 @@ fn rack_units_come_from_the_catalogue_and_are_unknown_otherwise() {
     assert_eq!(rack_units_of("barco-udx"), None, "a projector is not rack mounted");
     assert_eq!(rack_units_of("no-such-model"), None);
 }
+
+#[test]
+fn half_width_devices_carry_their_rack_slot_count() {
+    use crate::gear_link::rack_parts_of;
+    let half: Vec<_> = crate::avoffice::models().into_iter().filter(|m| m.rack_parts == 2).collect();
+    assert!(half.len() >= 20, "{} half-width models", half.len());
+    assert_eq!(rack_parts_of(&half[0].id), 2);
+    assert_eq!(rack_parts_of("barco-e2"), 1);
+    assert_eq!(rack_parts_of("no-such-model"), 1);
+}

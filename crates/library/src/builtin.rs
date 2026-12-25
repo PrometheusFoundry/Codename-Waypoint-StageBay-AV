@@ -46,6 +46,7 @@ fn model(id: &str, name: &str, category: Category, rack_units: Option<u8>) -> De
         source: SRC.into(),
         description: String::new(),
         weight_g: None,
+        rack_parts: 0,
     }
 }
 

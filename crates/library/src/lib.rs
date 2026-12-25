@@ -372,6 +372,10 @@ pub struct DeviceModel {
     /// Weight in grams when the catalogue gives one.
     #[serde(default)]
     pub weight_g: Option<u32>,
+    /// The rack width is split in this many equal slots and the device takes one (2 = half
+    /// width). 0 or 1 means full width.
+    #[serde(default)]
+    pub rack_parts: u8,
 }
 
 /// The cards a model ships with, slot id to card id (empty slots left out).
