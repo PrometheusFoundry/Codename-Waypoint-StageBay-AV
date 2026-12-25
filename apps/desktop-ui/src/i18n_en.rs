@@ -3678,4 +3678,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Glissez sur les panneaux pour les ajouter \u{e0} la ligne choisie (Alt : retirer).",
         "Drag across panels to add them to the selected run (Alt: remove).",
     ),
+    ("Ajouter un bandeau", "Add header on top"),
+    ("Aile gauche", "Add left wing"),
+    ("Aile droite", "Add right wing"),
 ];
