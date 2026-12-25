@@ -419,3 +419,24 @@ fn half_width_devices_carry_their_rack_slot_count() {
     assert_eq!(rack_parts_of("barco-e2"), 1);
     assert_eq!(rack_parts_of("no-such-model"), 1);
 }
+
+#[test]
+fn an_edge_path_reads_back_as_a_cubic_curve() {
+    use crate::{layout::layout, svg::rgb};
+    let wires = vec![
+        wire("V1", "A", "B", Family::Sdi),
+        wire("V2", "B", "A", Family::Sdi),
+    ];
+    let sub = sub_diagram(Diagram::Video, &wires);
+    let l = layout(&sub, &Default::default());
+    assert!(!l.edges.is_empty());
+    for e in &l.edges {
+        let c = e.curve().expect("curve");
+        assert!(e.path.starts_with(&format!("M{} {}", c[0].0, c[0].1)));
+        assert!(e.path.ends_with(&format!("{} {}", c[3].0, c[3].1)));
+    }
+    let mut bad = l.edges[0].clone();
+    bad.path = "M1 2 L3 4".into();
+    assert!(bad.curve().is_none());
+    assert_eq!(rgb(Diagram::Video), [0x1f, 0x6f, 0xb7]);
+}

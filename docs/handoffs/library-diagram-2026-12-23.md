@@ -40,6 +40,24 @@ same `Layout`, MASTER canvas, power load percent (A16), port-level labels on lin
 - Left: Socapex circuits and 120/208 V per output, LED wall power into the same table, power draws in
   library models (need a datasheet source per figure), per-port IP and resolution notes (A11).
 
+## Update 2026-12-25: PDF export of the patch diagrams
+- `crates/export/src/diagram_pdf.rs`: vector PDF, one landscape Letter page per diagram (MASTER included),
+  scaled down (never up) to fit, boxes as rectangles, links as cubic curves in the diagram colour,
+  real text. Caller gives plain geometry; the export crate does not depend on the library crate.
+- `Edge::curve()` (library) reads the SVG path back as one cubic; `svg::rgb()` shares the print palette.
+- `Workspace::export_patch_diagrams_pdf`, Tauri command `ws_export_patch_diagrams_pdf`, second button
+  "Exporter (PDF)" next to the SVG one on the Gear page (callback now takes `true` for PDF).
+- Checks: export 15 tests (4 new), library 26 (1 new), app-core gear_doc 4 (PDF assertions), desktop-ui
+  gear_ui 9 and i18n 7, clippy `--no-deps` on export and library clean. A page was rendered with
+  pdftoppm and looked at (boxes, curve, accented text, header). VERIFIED.
+- NOT RUN: Tauri crate check (no gtk/webkit libs in this session), wasm32 build of desktop-ui, a real
+  window click on the new button, Windows, macOS. Pre-existing and not mine: clippy errors in
+  `crates/ledwall` (sort_by, chunks_exact_mut) on workspace-wide clippy; `cargo fmt --all` rewrites
+  about 25 unrelated files on main (format only the files you touch).
+- Storage (2026-12-25, cloud, `df`/`du` approximate): disk before 9.1 GB used of 252 GB, after the builds 60 GB used (target 50 GB, over the 10 GB flag). Removed `target/debug/incremental` and test executables over 50 MB; dependency rlibs kept; no `cargo clean`. Built with `CARGO_INCREMENTAL=0 -j2`.
+- Still left on the diagram: Socapex circuits and 120/208 V, LED wall power in the load table,
+  routes (matrix) drawn in the diagrams, port-level notes on links, locks per area (A2).
+
 ## Storage & Cleanup Report
 Cloud session, measured with `df` and `du` (this session's disk is a shared allowance, so figures are approximate).
 - Disk space before session: first reading late in the session, 27 GB free of 252 GB (61% used); the volume had reached 0 free three times earlier, which caused linker "Bus error" failures until cleaned.

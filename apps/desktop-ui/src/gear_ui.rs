@@ -598,7 +598,9 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <div class="cw-pane">{patches}
                     <div class="pane-head"><h2>{tr("Sch\u{e9}ma de patch")}</h2>
                         <button type="button" class="btn" data-testid="gear-export-diagrams" disabled=move || ctl.busy.get()
-                            on:click=move |_| ctl.on_export_diagrams.run(())>{tr("Exporter (SVG)")}</button></div>
+                            on:click=move |_| ctl.on_export_diagrams.run(false)>{tr("Exporter (SVG)")}</button>
+                        <button type="button" class="btn" data-testid="gear-export-diagrams-pdf" disabled=move || ctl.busy.get()
+                            on:click=move |_| ctl.on_export_diagrams.run(true)>{tr("Exporter (PDF)")}</button></div>
                     <crate::diagram_ui::PowerLoads gear=Signal::derive(gear) />
                     <label class="check"><input type="checkbox" data-testid="diagram-move-group"
                         prop:checked=move || move_group.get() on:change=move |e| move_group.set(event_target_checked(&e)) />

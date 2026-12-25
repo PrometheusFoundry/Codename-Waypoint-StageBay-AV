@@ -629,6 +629,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("CMU (kg)", "WLL (kg)"),
     ("Sch\u{e9}ma de patch", "Patch diagram"),
     ("Exporter (SVG)", "Export (SVG)"),
+    ("Exporter (PDF)", "Export (PDF)"),
     ("Puissance absorb\u{e9}e (W)", "Power drawn (W)"),
     ("Puissance fournie (W)", "Power supplied (W)"),
     ("Source des puissances", "Source of the figures"),

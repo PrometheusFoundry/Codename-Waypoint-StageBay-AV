@@ -33,6 +33,13 @@ fn colour(d: Diagram) -> &'static str {
     }
 }
 
+/// Print colour of a diagram as RGB bytes (same palette as the SVG).
+pub fn rgb(d: Diagram) -> [u8; 3] {
+    let h = colour(d).trim_start_matches('#');
+    let v = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).unwrap_or(0);
+    [v(0), v(2), v(4)]
+}
+
 const HEAD: i32 = 28;
 
 /// One diagram as a `<g>` block placed at vertical offset `y`; returns it and its height.
