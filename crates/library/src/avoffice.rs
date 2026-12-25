@@ -77,6 +77,8 @@ struct RawDevice {
     #[serde(default)]
     weight_kg: Option<f64>,
     #[serde(default)]
+    rack_width: Option<String>,
+    #[serde(default)]
     lenses: Vec<RawLens>,
     #[serde(default)]
     slots: Vec<RawSlot>,
@@ -346,6 +348,13 @@ fn model(d: &RawDevice) -> DeviceModel {
             format!("{} \u{2014} {}", d.model, d.description)
         },
         weight_g: d.weight_kg.map(|k| (k * 1000.0).round() as u32),
+        rack_parts: match d.rack_width.as_deref() {
+            Some("half") => 2,
+            Some("third") => 3,
+            Some("quarter") => 4,
+            Some("fifth") => 5,
+            _ => 0,
+        },
     }
 }
 

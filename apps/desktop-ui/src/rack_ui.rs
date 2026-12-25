@@ -187,6 +187,10 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         if let Some(h) = h {
             pl_height.set(h.to_string());
         }
+        if let Some(l) = gear().item(&id).and_then(|i| i.library.as_ref()) {
+            pl_parts.set(cablepath_library::gear_link::rack_parts_of(&l.model).to_string());
+            pl_slot.set("1".into());
+        }
         pl_device.set(id);
     };
     let place = move |device: String, ru: Option<u16>, face: Face| {

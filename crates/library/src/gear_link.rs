@@ -25,6 +25,16 @@ pub fn rack_units_of(model_id: &str) -> Option<u16> {
         .map(u16::from)
 }
 
+/// How many equal slots the rack width is split in for a placed library model (2 = half
+/// width); 1 for a full-width or unknown model.
+pub fn rack_parts_of(model_id: &str) -> u8 {
+    models()
+        .iter()
+        .find(|m| m.id == model_id)
+        .map(|m| m.rack_parts.max(1))
+        .unwrap_or(1)
+}
+
 fn gdir(d: Dir) -> GDir {
     match d {
         Dir::In => GDir::In,
