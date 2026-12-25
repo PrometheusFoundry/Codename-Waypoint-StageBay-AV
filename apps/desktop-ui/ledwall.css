@@ -59,3 +59,9 @@
 .led-comp-map .slot { cursor: move; }
 .led-map-bar .check, .led-map-bar .led-warn, .led-map-bar summary { white-space: nowrap; }
 .led-map-bar { flex-wrap: wrap; }
+.led-scr-row { flex-wrap: wrap; }
+.led-scr-row > .grow { flex: 1 0 100%; }
+.led-scr-row > .field { flex: 1 1 0; min-width: 0; }
+.led-screen-item { flex-wrap: wrap; }
+.led-screen-name { flex: 1 1 60%; min-width: 0; }
+.led-screen-info { flex: 1 0 100%; order: 3; }
