@@ -2579,6 +2579,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Mod\u{e8}le", "Model"),
     ("Aux in", "Aux in"),
     ("Matrices", "Matrices"),
+    ("D\u{e9}placer le groupe ensemble", "Move the group together"),
     ("Aucune entr\u{e9}e", "No input"),
     ("Routage matriciel", "Matrix routing"),
     ("Copier le script du pont Smode", "Copy the Smode bridge script"),
