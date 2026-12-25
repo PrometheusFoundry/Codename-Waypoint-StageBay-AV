@@ -1,7 +1,7 @@
 //! "Add header / wing" after ledwalltool's Add menu (MIT, Copyright (c) 2026 Sam Anderson): a new wall
 //! attached to an edge of the selected one. Pure.
 
-use crate::{Attachment, Edge, Length, LedProject, Wall};
+use crate::{Attachment, Edge, LedProject, Length, Wall};
 
 /// Add a header (above, same width, two rows) or a wing (beside, four columns, same height) to wall
 /// `parent`, hinged at 0 degrees for a header and 90 for a wing. It uses the parent's panel type and
@@ -28,7 +28,10 @@ pub fn add_attached(p: &mut LedProject, parent: usize, edge: Edge) -> Option<usi
         angle_mdeg: if top { 0 } else { 90_000 },
     });
     p.walls.push(w);
-    Some(p.walls.len() - 1)
+    let at = p.walls.len() - 1;
+    let rep = crate::analysis::analyze(p);
+    crate::canvas::place_wall(p, &rep, at);
+    Some(at)
 }
 
 #[cfg(all(test, feature = "import"))]
@@ -49,6 +52,20 @@ mod tests {
         assert_eq!((p.walls[w].cols, p.walls[w].rows), (4, rows));
         assert_eq!(p.walls[w].attach.unwrap().angle_mdeg, 90_000);
         assert!(add_attached(&mut p, 999, Edge::Left).is_none());
-        assert!(crate::analysis::analyze(&p).walls.contains_key(&w));
+        let rep = crate::analysis::analyze(&p);
+        assert!(rep.walls.contains_key(&w));
+        // Placed clear of every other window on the processor.
+        if let Some(pid) = p.walls[w].processor {
+            let slots = &rep.processors[&pid].slots;
+            for a in slots.iter().filter(|s| s.wall == w) {
+                for b in slots.iter().filter(|s| s.wall != w) {
+                    let apart = a.x + a.w as i64 <= b.x
+                        || b.x + b.w as i64 <= a.x
+                        || a.y + a.h as i64 <= b.y
+                        || b.y + b.h as i64 <= a.y;
+                    assert!(apart, "overlaps wall {}", b.wall);
+                }
+            }
+        }
     }
 }
