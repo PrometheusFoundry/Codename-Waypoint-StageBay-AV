@@ -3669,4 +3669,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("aucun", "none"),
     ("Peindre avec", "Paint with"),
     ("processeur du mur", "the wall's processor"),
+    ("C\u{e2}blage personnalis\u{e9}", "Custom wiring"),
+    ("Nouvelle ligne", "New run"),
+    ("Inverser", "Reverse"),
+    ("Vider", "Clear"),
+    ("Supprimer la ligne", "Delete run"),
+    (
+        "Glissez sur les panneaux pour les ajouter \u{e0} la ligne choisie (Alt : retirer).",
+        "Drag across panels to add them to the selected run (Alt: remove).",
+    ),
 ];

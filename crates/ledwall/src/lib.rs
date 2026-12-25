@@ -33,6 +33,7 @@ pub mod schedule;
 pub mod screen;
 pub mod text;
 pub mod view3d;
+pub mod wiring_edit;
 
 pub use analysis::{
     CanvasSlot, CapacityBasis, DataRun, Finding, FindingKind, Level, MosaicCell, PortLoad,
