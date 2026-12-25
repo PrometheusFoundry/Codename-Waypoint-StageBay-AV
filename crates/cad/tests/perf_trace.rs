@@ -70,3 +70,16 @@ fn trace_timing() {
         println!("   20 traces: {:?}", t.elapsed());
     }
 }
+
+#[test]
+fn find_snap_point_matches_snap_points() {
+    let plan = grid_plan(6);
+    for s in plan.snap_points() {
+        assert_eq!(plan.find_snap_point(&s.id), Some(s));
+    }
+    for bad in [
+        "v:H00:99", "v:H00:01", "v:NOPE:0", "b:X", "v:H00", "", "v:H00:-1",
+    ] {
+        assert!(plan.find_snap_point(bad).is_none(), "{bad}");
+    }
+}
