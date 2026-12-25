@@ -74,6 +74,16 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
       run.cue.scaling = 'smooth'; eng.applyDisplay(run); const smooth = read();
       return { before, sharp, smooth };
     });
+    const anchor = await engine().evaluate(() => {
+      const eng = playback.engine, run = [...eng.runs.values()].find((r) => r.el && r.cue.type !== 'text');
+      const read = () => run.layer.style.transformOrigin;
+      const before = read();
+      run.cue.anchorX = 100; run.cue.anchorY = 100; eng.applyDisplay(run); const corner = read();
+      run.cue.anchorX = 0; run.cue.anchorY = 0; eng.applyDisplay(run); const centre = read();
+      return { before, corner, centre };
+    });
+    assert.strictEqual(anchor.corner, '100% 0%', 'the anchor point does not move the turning point');
+    assert.strictEqual(anchor.centre, '50% 50%', 'the anchor point does not return to the centre');
     assert.ok(scaling, 'no picture was running to check the scaling on');
     assert.deepStrictEqual(scaling, { before: '', sharp: 'pixelated', smooth: '' }, 'the scaling choice does not reach the picture');
 

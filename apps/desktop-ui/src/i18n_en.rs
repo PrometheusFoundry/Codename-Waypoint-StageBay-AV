@@ -28,6 +28,14 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Purple",
     ),
     (
+        "Point d\u{2019}ancrage X (%)",
+        "Anchor point X (%)",
+    ),
+    (
+        "Point d\u{2019}ancrage Y (%)",
+        "Anchor point Y (%)",
+    ),
+    (
         "Mise \u{e0} l\u{2019}\u{e9}chelle",
         "Scaling",
     ),

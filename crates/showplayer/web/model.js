@@ -62,7 +62,7 @@
   const MEDIA = { file: '', duration: 0, start: 0, end: 0, loops: 1, endAction: 'stop', rate: 1, holdPitch: true, fadeIn: 0, fadeOut: 0, alpha: '', soundTrack: 0 };
   // blend: CSS mix-blend-mode of the layer; replaceLayer: starting this cue fades out whatever else
   // is on the same output + layer (over this cue's fade-in time).
-  const DISPLAY = { output: 'main', layer: 1, fit: 'contain', opacity: 1, posX: 0, posY: 0, scaleX: 1, scaleY: 1, lockScale: true, rotation: 0,
+  const DISPLAY = { output: 'main', layer: 1, fit: 'contain', opacity: 1, posX: 0, posY: 0, scaleX: 1, scaleY: 1, lockScale: true, rotation: 0, anchorX: 0, anchorY: 0,
     blend: 'normal', replaceLayer: false, scaling: 'smooth' };
   // Crop (each edge, % of the picture), soft edge (% of the width and height, fades the picture out at its borders) and mirror. Stage 5.
   const CROP = { cropL: 0, cropR: 0, cropT: 0, cropB: 0, feather: 0, flipH: false, flipV: false };

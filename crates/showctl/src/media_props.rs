@@ -162,6 +162,8 @@ pub const PROPS: &[Prop] = &[
     n("posX", Display, -100.0, 100.0, 0.5, 0.0, VI),
     n("posY", Display, -100.0, 100.0, 0.5, 0.0, VI),
     n("rotation", Display, -180.0, 180.0, 0.5, 0.0, VI),
+    n("anchorX", Display, -100.0, 100.0, 1.0, 0.0, VI),
+    n("anchorY", Display, -100.0, 100.0, 1.0, 0.0, VI),
     n("scaleX", Display, 0.0, 4.0, 0.01, 1.0, VI),
     b("lockScale", Display, true, VI),
     n("scaleY", Display, 0.0, 4.0, 0.01, 1.0, VI),
