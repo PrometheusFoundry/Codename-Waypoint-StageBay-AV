@@ -269,6 +269,42 @@ impl Gear {
         Ok(())
     }
 
+    /// Move `item` to (`x`, `y`) and every other item of the same non-empty group by the same
+    /// shift (AV OFFICE parity A10). `current` holds where each device is drawn now (pinned or
+    /// automatic); a member missing from it, or one that would leave the diagram, is kept
+    /// where it is and the whole move is refused, so a group never comes apart.
+    pub fn move_group(
+        &mut self,
+        diagram: &str,
+        item: &str,
+        x: i32,
+        y: i32,
+        current: &BTreeMap<String, (i32, i32)>,
+    ) -> Result<usize, String> {
+        let group = self.item(item).ok_or("Appareil introuvable.")?.group.trim().to_string();
+        let from = *current.get(item).ok_or("Position de l\u{2019}appareil inconnue.")?;
+        let (dx, dy) = (x - from.0, y - from.1);
+        let members: Vec<String> = self
+            .items
+            .iter()
+            .filter(|i| i.id != item && !group.is_empty() && i.group.trim() == group)
+            .filter(|i| current.contains_key(&i.id))
+            .map(|i| i.id.clone())
+            .collect();
+        let mut targets = vec![(item.to_string(), (x, y))];
+        for m in &members {
+            let p = current[m];
+            targets.push((m.clone(), (p.0 + dx, p.1 + dy)));
+        }
+        if targets.iter().any(|(_, (tx, ty))| *tx < 0 || *ty < 0) {
+            return Err("Le groupe sortirait du sch\u{e9}ma.".into());
+        }
+        for (id, (tx, ty)) in &targets {
+            self.set_diagram_pos(diagram, id, *tx, *ty)?;
+        }
+        Ok(targets.len())
+    }
+
     /// Back to the automatic layout for one diagram.
     pub fn clear_diagram_pos(&mut self, diagram: &str) {
         self.diagram_pos.remove(diagram);

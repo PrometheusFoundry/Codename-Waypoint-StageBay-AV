@@ -66,3 +66,28 @@ fn removing_a_module_drops_its_routes() {
     g.remove_module("mx", &mid);
     assert!(g.item("mx").unwrap().routes.is_empty());
 }
+
+#[test]
+fn a_group_moves_together_and_never_comes_apart() {
+    use std::collections::BTreeMap;
+    let mut g = Gear::default();
+    for (id, grp) in [("a", "FOH"), ("b", "FOH"), ("c", "Stage"), ("d", "")] {
+        g.add_item(id, id).unwrap();
+        g.items.iter_mut().find(|i| i.id == id).unwrap().group = grp.into();
+    }
+    let cur: BTreeMap<String, (i32, i32)> = [("a", (100, 100)), ("b", (200, 140)), ("c", (300, 100)), ("d", (0, 0))]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+    assert_eq!(g.move_group("VIDEO", "a", 130, 90, &cur).unwrap(), 2);
+    let pos = &g.diagram_pos["VIDEO"];
+    assert_eq!((pos["a"], pos["b"]), ((130, 90), (230, 130)));
+    assert!(!pos.contains_key("c"), "other groups stay");
+    // An item without a group moves alone.
+    assert_eq!(g.move_group("VIDEO", "d", 10, 10, &cur).unwrap(), 1);
+    // A move that would push a member off the diagram is refused whole.
+    let mut g2 = g.clone();
+    g2.diagram_pos.clear();
+    assert!(g2.move_group("VIDEO", "b", 0, 0, &cur).is_err());
+    assert!(g2.diagram_pos.is_empty());
+}

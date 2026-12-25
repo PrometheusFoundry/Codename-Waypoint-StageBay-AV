@@ -154,6 +154,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         SELECTED.with(|s| *s.borrow_mut() = id.clone());
         sel.set(id);
     };
+    let move_group = RwSignal::new(false);
     let ni_id = RwSignal::new(String::new());
     let ni_name = RwSignal::new(String::new());
     let nm_name = RwSignal::new(String::new());
@@ -573,9 +574,24 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         <button type="button" class="btn" data-testid="gear-export-diagrams" disabled=move || ctl.busy.get()
                             on:click=move |_| ctl.on_export_diagrams.run(())>{tr("Exporter (SVG)")}</button></div>
                     <crate::diagram_ui::PowerLoads gear=Signal::derive(gear) />
+                    <label class="check"><input type="checkbox" data-testid="diagram-move-group"
+                        prop:checked=move || move_group.get() on:change=move |e| move_group.set(event_target_checked(&e)) />
+                        {tr("D\u{e9}placer le groupe ensemble")}</label>
                     <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear)
                         on_move=Callback::new(move |(d, id, x, y): (String, String, i32, i32)| {
-                            apply(&|g| g.set_diagram_pos(&d, &id, x, y));
+                            if !move_group.get_untracked() {
+                                apply(&|g| g.set_diagram_pos(&d, &id, x, y));
+                                return;
+                            }
+                            apply(&|g| {
+                                let names: BTreeMap<String, String> = g.items.iter().map(|i| (i.id.clone(), i.name.clone())).collect();
+                                let subs = cablepath_library::diagram::with_master(&gear_link::wires(g));
+                                let sub = subs.iter().find(|s| s.diagram.label() == d).ok_or("Sch\u{e9}ma introuvable.")?;
+                                let pins = g.diagram_pos.get(&d).cloned().unwrap_or_default();
+                                let now: BTreeMap<String, (i32, i32)> = cablepath_library::layout::layout_with(sub, &names, &pins)
+                                    .nodes.into_iter().map(|n| (n.id, (n.x, n.y))).collect();
+                                g.move_group(&d, &id, x, y, &now).map(|_| ())
+                            });
                         })
                         on_reset=Callback::new(move |d: String| {
                             apply(&|g| { g.clear_diagram_pos(&d); Ok(()) });
