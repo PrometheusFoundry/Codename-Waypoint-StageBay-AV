@@ -783,7 +783,34 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                             } /></label>
                 })}
             });
-            view! { {toggle}{tools} }
+            // Move the selected data run to another processor: its panels join that processor's zone.
+            let mover = (kind == WiringKind::Data).then(|| {
+                let main = w.and_then(|w| w.processor);
+                let cells: std::collections::BTreeSet<Cell> = run
+                    .and_then(|i| rep.walls.get(&at).and_then(|wr| wr.data_runs.get(i)))
+                    .map(|d| d.cells.iter().copied().collect())
+                    .unwrap_or_default();
+                let opts = p
+                    .processors
+                    .iter()
+                    .filter(|x| Some(x.id) != main)
+                    .map(|x| view! { <option value=x.id.to_string()>{x.name.clone()}</option> })
+                    .collect_view();
+                view! {
+                    <label class="check">{tr("D\u{e9}placer la ligne vers")}
+                        <select class="field" data-testid="led-move-run" aria-label=tr("D\u{e9}placer la ligne vers") disabled=run.is_none()
+                            on:change=move |e| {
+                                let v = event_target_value(&e);
+                                if let Ok(id) = v.parse::<u32>() {
+                                    edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.assign(&cells, Some(id)); });
+                                }
+                            }>
+                            <option value="">{tr("Processeur\u{2026}")}</option>
+                            {opts}
+                        </select></label>
+                }
+            });
+            view! { {toggle}{tools}{mover} }
         });
         let paint_opts = (layer == Layer::Processors).then(|| {
             let main = p.walls.get(at).and_then(|w| w.processor);
