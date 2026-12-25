@@ -30,6 +30,8 @@ pub struct SceneOpts {
     pub panel_ids: bool,
     /// Wall drawn with a heavier outline.
     pub selected: Option<usize>,
+    /// Screen drawn with a heavier outline.
+    pub selected_screen: Option<usize>,
     /// Add a transparent `class="slot"` rectangle per wall for dragging, and show what lies
     /// outside the comp. Off for the exported template, which is cropped to the comp.
     pub interactive: bool,
@@ -50,6 +52,72 @@ fn colour(hex: &str) -> String {
     }
 }
 
+/// A custom screen's rectangle in the comp.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScreenRect {
+    pub screen: usize,
+    pub x: i64,
+    pub y: i64,
+    pub w: i64,
+    pub h: i64,
+}
+
+/// Every visible screen: hand-placed ones where they were put, the rest side by side to the right of
+/// the walls, top aligned.
+pub fn screen_rects(p: &LedProject, rep: &Report) -> Vec<ScreenRect> {
+    let mut cursor = if p.walls.is_empty() {
+        0
+    } else {
+        fit(&rects(p, rep)).0
+    };
+    let mut out = Vec::new();
+    for (i, sc) in p.screens.iter().enumerate() {
+        if sc.comp.is_some_and(|c| c.hidden) {
+            continue;
+        }
+        let (w, h) = (i64::from(sc.px_w), i64::from(sc.px_h));
+        let (x, y) = sc.comp.map_or_else(
+            || {
+                let at = (cursor, 0);
+                cursor += w;
+                at
+            },
+            |c| (c.x, c.y),
+        );
+        out.push(ScreenRect {
+            screen: i,
+            x,
+            y,
+            w,
+            h,
+        });
+    }
+    out
+}
+
+/// Smallest comp that holds every wall and screen.
+pub fn fit_all(p: &LedProject, rep: &Report) -> (i64, i64) {
+    let (mut w, mut h) = if p.walls.is_empty() {
+        (1, 1)
+    } else {
+        fit(&rects(p, rep))
+    };
+    for r in screen_rects(p, rep) {
+        w = w.max(r.x + r.w);
+        h = h.max(r.y + r.h);
+    }
+    (w, h)
+}
+
+/// Screens that reach outside the comp rectangle.
+pub fn screens_outside(p: &LedProject, srs: &[ScreenRect]) -> Vec<usize> {
+    let (cw, ch) = (i64::from(p.comp.width), i64::from(p.comp.height));
+    srs.iter()
+        .filter(|r| r.x < 0 || r.y < 0 || r.x + r.w > cw || r.y + r.h > ch)
+        .map(|r| r.screen)
+        .collect()
+}
+
 /// Walls that reach outside the comp rectangle.
 pub fn outside(p: &LedProject, rs: &[CompRect]) -> Vec<usize> {
     let (cw, ch) = (i64::from(p.comp.width), i64::from(p.comp.height));
@@ -63,13 +131,26 @@ pub fn outside(p: &LedProject, rs: &[CompRect]) -> Vec<usize> {
 /// outline. `None` when no wall is visible.
 pub fn scene_svg(p: &LedProject, rep: &Report, o: SceneOpts) -> Option<String> {
     let rs = rects(p, rep);
-    if rs.is_empty() {
+    let srs = screen_rects(p, rep);
+    if rs.is_empty() && srs.is_empty() {
         return None;
     }
     let (cw, ch) = (i64::from(p.comp.width), i64::from(p.comp.height));
-    let (fw, fh) = fit(&rs);
-    let min_x = rs.iter().map(|r| r.x).min().unwrap_or(0).min(0);
-    let min_y = rs.iter().map(|r| r.y).min().unwrap_or(0).min(0);
+    let (fw, fh) = fit_all(p, rep);
+    let min_x = rs
+        .iter()
+        .map(|r| r.x)
+        .chain(srs.iter().map(|r| r.x))
+        .min()
+        .unwrap_or(0)
+        .min(0);
+    let min_y = rs
+        .iter()
+        .map(|r| r.y)
+        .chain(srs.iter().map(|r| r.y))
+        .min()
+        .unwrap_or(0)
+        .min(0);
     let (vx, vy, vw, vh) = if o.interactive {
         (min_x, min_y, cw.max(fw) - min_x, ch.max(fh) - min_y)
     } else {
@@ -154,6 +235,59 @@ pub fn scene_svg(p: &LedProject, rep: &Report, o: SceneOpts) -> Option<String> {
             );
         }
     }
+    let s_out = screens_outside(p, &srs);
+    for r in &srs {
+        let Some(sc) = p.screens.get(r.screen) else {
+            continue;
+        };
+        let _ = write!(
+            s,
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#d9d9d9\" fill-opacity=\"0.18\" stroke=\"#d9d9d9\" stroke-dasharray=\"{d} {d}\" stroke-width=\"{}\"/>",
+            r.x,
+            r.y,
+            r.w,
+            r.h,
+            (vw / 700).max(2),
+            d = (vw / 120).max(8)
+        );
+        if o.labels {
+            let title = (r.h / 9).clamp(unit, unit * 3);
+            let sub = (title * 11 / 20).max(10);
+            let (ax, ay) = sc.aspect();
+            let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2);
+            let _ = write!(
+                s,
+                "<text x=\"{cx}\" y=\"{cy}\" font-size=\"{title}\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\" stroke=\"#000\" stroke-width=\"{}\" paint-order=\"stroke\">{}</text><text x=\"{cx}\" y=\"{}\" font-size=\"{sub}\" text-anchor=\"middle\" fill=\"#fff\" stroke=\"#000\" stroke-width=\"{}\" paint-order=\"stroke\">{}\u{d7}{} px \u{b7} {ax}:{ay} @ {},{}</text>",
+                title / 8 + 1,
+                esc(&sc.name),
+                cy + sub + 4,
+                sub / 8 + 1,
+                r.w,
+                r.h,
+                r.x,
+                r.y
+            );
+        }
+        if o.interactive {
+            let bad = s_out.contains(&r.screen);
+            let sel = o.selected_screen == Some(r.screen);
+            let _ = write!(
+                s,
+                "<rect class=\"slot\" data-screen=\"{}\" data-x=\"{}\" data-y=\"{}\" data-w=\"{}\" data-h=\"{}\" data-pw=\"1\" data-ph=\"1\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#fff\" fill-opacity=\"0.001\" stroke=\"{}\" stroke-width=\"{}\"/>",
+                r.screen,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                if bad { "#e5484d" } else { "#d9d9d9" },
+                (vw / 700).max(2) * if sel { 2 } else { 1 }
+            );
+        }
+    }
     let _ = write!(
         s,
         "<rect width=\"{cw}\" height=\"{ch}\" fill=\"none\" stroke=\"#2585d8\" stroke-width=\"{}\" pointer-events=\"none\"/></svg>",
@@ -194,11 +328,28 @@ pub fn mask_pixels(p: &LedProject, rep: &Report) -> Option<(u32, u32, Vec<u8>)> 
             }
         }
     }
+    for r in screen_rects(p, rep) {
+        for y in r.y.max(0)..(r.y + r.h).min(ch as i64) {
+            for x in r.x.max(0)..(r.x + r.w).min(cw as i64) {
+                px[(y as usize * cw + x as usize) * 2 + 1] = 0;
+            }
+        }
+    }
     Some((cw as u32, ch as u32, px))
 }
 
 /// Pin every visible wall where it is now, so moving one does not shift the others.
 pub fn freeze_layout(p: &mut LedProject, rep: &Report) {
+    let srs = screen_rects(p, rep);
+    for r in srs {
+        if let Some(sc) = p.screens.get_mut(r.screen) {
+            sc.comp = Some(CompPlacement {
+                x: r.x,
+                y: r.y,
+                hidden: false,
+            });
+        }
+    }
     let rs = rects(p, rep);
     for r in rs {
         if let Some(w) = p.walls.get_mut(r.wall) {
@@ -213,6 +364,11 @@ pub fn freeze_layout(p: &mut LedProject, rep: &Report) {
 
 /// Reset to the unrolled stage layout (hidden walls stay hidden).
 pub fn arrange_stage(p: &mut LedProject, rep: &Report) {
+    for sc in &mut p.screens {
+        if !sc.comp.is_some_and(|c| c.hidden) {
+            sc.comp = None;
+        }
+    }
     let auto = stage_layout(p, rep);
     for (i, w) in p.walls.iter_mut().enumerate() {
         let hidden = w.comp.is_some_and(|c| c.hidden);
@@ -316,6 +472,33 @@ pub fn set_visible(p: &mut LedProject, rep: &Report, wall: usize, visible: bool)
     }
 }
 
+/// Move one screen in the comp. Pins the other walls and screens first. `false` for an unknown or
+/// hidden screen.
+pub fn move_screen(p: &mut LedProject, rep: &Report, screen: usize, x: i64, y: i64) -> bool {
+    if !screen_rects(p, rep).iter().any(|r| r.screen == screen) {
+        return false;
+    }
+    freeze_layout(p, rep);
+    if let Some(c) = p.screens.get_mut(screen).and_then(|s| s.comp.as_mut()) {
+        c.x = x;
+        c.y = y;
+    }
+    true
+}
+
+/// Show or hide a screen in the comp, pinning the layout first.
+pub fn set_screen_visible(p: &mut LedProject, rep: &Report, screen: usize, visible: bool) {
+    freeze_layout(p, rep);
+    if let Some(sc) = p.screens.get_mut(screen) {
+        let (x, y) = sc.comp.map_or((0, 0), |c| (c.x, c.y));
+        sc.comp = Some(CompPlacement {
+            x,
+            y,
+            hidden: !visible,
+        });
+    }
+}
+
 fn q(s: &str) -> String {
     if s.contains([',', '"', '\n']) {
         format!("\"{}\"", s.replace('"', "\"\""))
@@ -362,6 +545,10 @@ pub fn slices_csv(p: &LedProject, rep: &Report) -> String {
             opt(sl.desktop_y)
         );
     }
+    for r in screen_rects(p, rep) {
+        let name = p.screens.get(r.screen).map_or("", |x| x.name.as_str());
+        let _ = writeln!(s, "{},{},{},{},{},,,,,,,", q(name), r.x, r.y, r.w, r.h);
+    }
     s
 }
 
@@ -387,6 +574,7 @@ mod tests {
                 labels: true,
                 panel_ids: true,
                 selected: Some(0),
+                selected_screen: None,
                 interactive: true,
             },
         )
@@ -463,5 +651,61 @@ mod tests {
         assert!(csv.starts_with("Slice,Comp X"));
         assert!(csv.contains("\"A, \"\"B\"\"\""));
         assert_eq!(csv.lines().count(), 1 + slices(&p, &analyze(&p)).len());
+    }
+
+    #[test]
+    fn a_custom_screen_sits_beside_the_walls_can_move_and_is_exported() {
+        use crate::screen::Screen;
+        use cablepath_domain::Length;
+        let mut p = demo();
+        let rep = analyze(&p);
+        let mm = |v| Length::from_mm(v).expect("fits");
+        p.screens
+            .push(Screen::new("Main, 16:9", mm(6000), mm(3375), 1920, 1080).expect("screen"));
+        let walls_w = fit(&rects(&p, &rep)).0;
+        let srs = screen_rects(&p, &rep);
+        assert_eq!(
+            (srs[0].x, srs[0].y, srs[0].w, srs[0].h),
+            (walls_w, 0, 1920, 1080)
+        );
+        assert_eq!(fit_all(&p, &rep).0, walls_w + 1920);
+        let svg = scene_svg(
+            &p,
+            &rep,
+            SceneOpts {
+                labels: true,
+                interactive: true,
+                ..Default::default()
+            },
+        )
+        .expect("svg");
+        assert!(svg.contains("data-screen=\"0\""));
+        assert!(svg.contains("1920\u{d7}1080 px"));
+        let (w, _, px) = mask_pixels(&p, &rep).expect("mask");
+        let _ = w;
+        // Outside the comp (8448 wide) so the mask is unchanged by it.
+        assert_eq!(screens_outside(&p, &srs), vec![0]);
+        assert!(px.len() > 0);
+        assert!(move_screen(&mut p, &rep, 0, 100, 50));
+        assert_eq!(
+            screen_rects(&p, &rep)
+                .iter()
+                .map(|r| (r.x, r.y))
+                .collect::<Vec<_>>(),
+            vec![(100, 50)]
+        );
+        set_screen_visible(&mut p, &rep, 0, false);
+        assert!(screen_rects(&p, &rep).is_empty());
+        set_screen_visible(&mut p, &rep, 0, true);
+        let csv = slices_csv(&p, &rep);
+        assert!(
+            csv.lines()
+                .last()
+                .expect("row")
+                .starts_with("\"Main, 16:9\",100,50,1920,1080")
+        );
+        arrange_stage(&mut p, &rep);
+        assert!(p.screens[0].comp.is_none());
+        assert!(!move_screen(&mut p, &rep, 9, 0, 0));
     }
 }

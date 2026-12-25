@@ -14,6 +14,7 @@ use cablepath_ledwall::label_svg;
 use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::map_svg::{self, Layer};
 use cablepath_ledwall::schedule;
+use cablepath_ledwall::screen::{self, Screen};
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
@@ -32,6 +33,25 @@ enum Tab {
     Parts,
 }
 
+/// A typed size in the project's units (feet or metres) as a length; `None` unless a positive number.
+fn typed_length(text: &str, imperial: bool) -> Option<cablepath_domain::Length> {
+    let v: f64 = text.trim().replace(',', ".").parse().ok()?;
+    if !v.is_finite() || v <= 0.0 {
+        return None;
+    }
+    let um = (v * if imperial { 304_800.0 } else { 1_000_000.0 }).round();
+    (um <= screen::MAX_SIDE_UM as f64).then(|| cablepath_domain::Length::from_um(um as i64))
+}
+
+/// A length for display in the project's units.
+fn shown_length(l: cablepath_domain::Length, imperial: bool) -> String {
+    if imperial {
+        format!("{:.2} ft", l.um() as f64 / 304_800.0)
+    } else {
+        format!("{:.2} m", l.um() as f64 / 1_000_000.0)
+    }
+}
+
 /// Close the `<details>` menu a click happened in.
 fn close_menu(e: &web_sys::MouseEvent) {
     if let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())
@@ -45,6 +65,8 @@ fn close_menu(e: &web_sys::MouseEvent) {
 #[derive(Clone)]
 struct CanvasDrag {
     el: web_sys::Element,
+    /// A custom screen, not a wall (Comp & Mask only).
+    screen: bool,
     wall: usize,
     feed: usize,
     x: i64,
@@ -251,6 +273,26 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         .collect(),
     );
     let cp_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let scr = RwSignal::new(vec![tr("\u{c9}cran").to_string(), String::new(), String::new(), "1920".to_string(), "1080".to_string()]);
+    let scr_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let add_screen = move |_| {
+        scr_error.set(None);
+        let v = scr.get_untracked();
+        let imperial = parsed
+            .get_untracked()
+            .and_then(Result::ok)
+            .is_none_or(|p| p.settings.units == cablepath_ledwall::UnitSystem::Imperial);
+        let (Some(w), Some(h)) = (typed_length(&v[1], imperial), typed_length(&v[2], imperial)) else {
+            scr_error.set(Some(tr("Largeur et hauteur : des nombres sup\u{e9}rieurs \u{e0} z\u{e9}ro.").to_string()));
+            return;
+        };
+        match Screen::new(&v[0], w, h, v[3].trim().parse().unwrap_or(0), v[4].trim().parse().unwrap_or(0)) {
+            Ok(sc) => edit(ctl, parsed, |p| p.screens.push(sc)),
+            Err(screen::ScreenError::Name) => scr_error.set(Some(tr("Nom requis (80 caract\u{e8}res au plus).").to_string())),
+            Err(screen::ScreenError::Size) => scr_error.set(Some(tr("Taille physique : au plus 100 m de c\u{f4}t\u{e9}.").to_string())),
+            Err(screen::ScreenError::Pixels) => scr_error.set(Some(tr("Pixels : de 1 \u{e0} 65536 de c\u{f4}t\u{e9}.").to_string())),
+        }
+    };
     let add_panel = move |_| {
         cp_error.set(None);
         let v = cp.get_untracked();
@@ -461,6 +503,52 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }).collect_view()}
                 <button type="button" class="btn" data-testid="led-cp-add" on:click=add_panel>{tr("Ajouter le panneau")}</button>
                 {move || cp_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="led-cp-error">{e}</p> })}
+            </details>
+            <div class="pane-head"><h2>{tr("\u{c9}crans personnalis\u{e9}s")}</h2></div>
+            {move || {
+                let Some(Ok(p)) = parsed.get() else { return ().into_any() };
+                let imperial = p.settings.units == cablepath_ledwall::UnitSystem::Imperial;
+                let rows = p.screens.iter().enumerate().map(|(i, sc)| {
+                    let (ax, ay) = sc.aspect();
+                    let line = format!("{}\u{d7}{} px \u{b7} {ax}:{ay} \u{b7} {} \u{d7} {}", sc.px_w, sc.px_h, shown_length(sc.width, imperial), shown_length(sc.height, imperial));
+                    let name = sc.name.clone();
+                    view! { <li class="cw-row led-screen-item" data-testid=format!("led-screen-{i}")><span class="grow led-screen-name">{name}</span><span class="muted small led-screen-info">{line}</span>
+                        <button type="button" class="btn" data-testid=format!("led-screen-del-{i}") aria-label=tr("Supprimer l\u{2019}\u{e9}cran")
+                            on:click=move |_| edit(ctl, parsed, |p| { if i < p.screens.len() { p.screens.remove(i); } })>"\u{d7}"</button></li> }
+                }).collect_view();
+                view! { <ul class="cw-list" data-testid="led-screens">{rows}</ul> }.into_any()
+            }}
+            <details class="concept-rows" data-testid="led-custom-screen">
+                <summary>{tr("Ajouter un \u{e9}cran")}</summary>
+                <input class="field" data-testid="led-scr-name" placeholder=tr("Nom") aria-label=tr("Nom")
+                    prop:value=move || scr.get()[0].clone() on:input=move |e| scr.update(|v| v[0] = event_target_value(&e)) />
+                <label class="concept-row led-scr-row"><span class="grow">{move || {
+                    let imperial = parsed.get().and_then(Result::ok).is_none_or(|p| p.settings.units == cablepath_ledwall::UnitSystem::Imperial);
+                    format!("{} ({})", tr("Taille physique l \u{d7} h"), if imperial { "ft" } else { "m" })
+                }}</span>
+                    <input class="field" inputmode="decimal" data-testid="led-scr-w" aria-label=tr("Largeur")
+                        prop:value=move || scr.get()[1].clone() on:input=move |e| scr.update(|v| v[1] = event_target_value(&e)) />
+                    <input class="field" inputmode="decimal" data-testid="led-scr-h" aria-label=tr("Hauteur")
+                        prop:value=move || scr.get()[2].clone() on:input=move |e| scr.update(|v| v[2] = event_target_value(&e)) /></label>
+                <label class="concept-row led-scr-row"><span class="grow">{tr("R\u{e9}solution (px) l \u{d7} h")}</span>
+                    <input class="field" inputmode="numeric" data-testid="led-scr-pw" aria-label=tr("Largeur")
+                        prop:value=move || scr.get()[3].clone() on:input=move |e| scr.update(|v| v[3] = event_target_value(&e)) />
+                    <input class="field" inputmode="numeric" data-testid="led-scr-ph" aria-label=tr("Hauteur")
+                        prop:value=move || scr.get()[4].clone() on:input=move |e| scr.update(|v| v[4] = event_target_value(&e)) /></label>
+                <label class="concept-row led-scr-row"><span class="grow">{tr("Format d\u{2019}image")}</span>
+                    <select class="field" data-testid="led-scr-aspect" aria-label=tr("Format d\u{2019}image")
+                        on:change=move |e| {
+                            let Some((_, aw, ah)) = screen::ASPECTS.get(event_target_value(&e).parse::<usize>().unwrap_or(usize::MAX)).copied() else { return };
+                            scr.update(|v| {
+                                if let Ok(w) = v[3].trim().parse::<u32>() { v[4] = screen::height_for_aspect(w, (aw, ah)).to_string(); }
+                                if let Ok(w) = v[1].trim().replace(',', ".").parse::<f64>() { v[2] = format!("{:.2}", w * f64::from(ah) / f64::from(aw)); }
+                            });
+                        }>
+                        <option value="">"\u{2014}"</option>
+                        {screen::ASPECTS.iter().enumerate().map(|(i, (l, _, _))| view! { <option value=i.to_string()>{*l}</option> }).collect_view()}
+                    </select></label>
+                <button type="button" class="btn" data-testid="led-scr-add" on:click=add_screen>{tr("Ajouter l\u{2019}\u{e9}cran")}</button>
+                {move || scr_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="led-scr-error">{e}</p> })}
             </details>
             <div class="pane-head"><h2>{tr("Processeurs")}</h2></div>
             <ul class="cw-list" data-testid="led-processors">{procs}</ul>
@@ -720,7 +808,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             let width = svg.get_bounding_client_rect().width().max(1.0);
             let units = svg.get_attribute("data-w").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
             e.prevent_default();
-            canvas_drag.set(Some(CanvasDrag { el: t, wall: wall as usize, feed: feed as usize, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
+            canvas_drag.set(Some(CanvasDrag { el: t, screen: false, wall: wall as usize, feed: feed as usize, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
         };
         let moved = move |e: web_sys::MouseEvent| {
             let Some(mut d) = canvas_drag.get_untracked() else { return };
@@ -816,11 +904,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             return ().into_any();
         };
         let rs = comp::rects(&p, &rep);
-        let out = comp_edit::outside(&p, &rs).len();
+        let out = comp_edit::outside(&p, &rs).len() + comp_edit::screens_outside(&p, &comp_edit::screen_rects(&p, &rep)).len();
         let svg = comp_edit::scene_svg(
             &p,
             &rep,
-            comp_edit::SceneOpts { labels: comp_labels.get(), panel_ids: comp_labels.get(), selected: Some(sel.get()), interactive: true },
+            comp_edit::SceneOpts { labels: comp_labels.get(), panel_ids: comp_labels.get(), selected: Some(sel.get()), selected_screen: None, interactive: true },
         )
         .unwrap_or_default();
         let (cw, ch) = (p.comp.width, p.comp.height);
@@ -835,6 +923,17 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         let size_opts = comp_edit::PRESETS
             .iter()
             .map(|(w, h)| view! { <button type="button" class="btn menu-item" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { p.comp.width = *w; p.comp.height = *h; }); }>{format!("{w} \u{d7} {h}")}</button> })
+            .collect_view();
+        let screen_items = p
+            .screens
+            .iter()
+            .enumerate()
+            .map(|(i, sc)| {
+                let shown = !sc.comp.is_some_and(|c| c.hidden);
+                let name = sc.name.clone();
+                view! { <label class="check menu-item"><input type="checkbox" prop:checked=shown data-testid=format!("led-comp-show-screen-{i}")
+                    on:change=move |e| { let on = event_target_checked(&e); edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::set_screen_visible(p, &r, i, on); }); } />{name}</label> }
+            })
             .collect_view();
         let wall_items = p
             .walls
@@ -854,12 +953,14 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 return;
             }
             let num = |k: &str| t.get_attribute(k).and_then(|v| v.parse::<i64>().ok());
-            let (Some(wall), Some(x), Some(y), Some(pw), Some(ph)) = (num("data-wall"), num("data-x"), num("data-y"), num("data-pw"), num("data-ph")) else { return };
+            let is_screen = t.has_attribute("data-screen");
+            let Some(wall) = num(if is_screen { "data-screen" } else { "data-wall" }) else { return };
+            let (Some(x), Some(y), Some(pw), Some(ph)) = (num("data-x"), num("data-y"), num("data-pw"), num("data-ph")) else { return };
             let Ok(Some(svg)) = t.closest("svg") else { return };
             let width = svg.get_bounding_client_rect().width().max(1.0);
             let units = svg.get_attribute("data-vw").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
             e.prevent_default();
-            comp_drag.set(Some(CanvasDrag { el: t, wall: wall as usize, feed: 0, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
+            comp_drag.set(Some(CanvasDrag { el: t, screen: is_screen, wall: wall as usize, feed: 0, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
         };
         let moved = move |e: web_sys::MouseEvent| {
             let Some(mut d) = comp_drag.get_untracked() else { return };
@@ -875,9 +976,12 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             if let Some(d) = comp_drag.get_untracked() {
                 comp_drag.set(None);
                 if d.to != (d.x, d.y) {
-                    edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::move_wall(p, &r, d.wall, d.to.0, d.to.1, false); });
+                    edit(ctl, parsed, |p| {
+                        let r = analyze(p);
+                        if d.screen { comp_edit::move_screen(p, &r, d.wall, d.to.0, d.to.1); } else { comp_edit::move_wall(p, &r, d.wall, d.to.0, d.to.1, false); }
+                    });
                 }
-                sel.set(d.wall);
+                if !d.screen { sel.set(d.wall); }
             }
         };
         let zoom = comp_zoom.get();
@@ -895,7 +999,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <button type="button" class="btn" aria-label=tr("Hauteur plus un panneau") on:click=move |_| grow(false, 1)>"+"</button>
                 <details class="led-menu" data-testid="led-comp-size"><summary class="btn">{tr("Taille")}</summary>
                     <div class="led-menu-pop">
-                        <button type="button" class="btn menu-item" data-testid="led-comp-fit" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); let (w, h) = comp::fit(&comp::rects(p, &r)); p.comp.width = w.clamp(1, 65_536) as u32; p.comp.height = h.clamp(1, 65_536) as u32; }); }>{tr("Ajuster aux murs")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-comp-fit" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); let (w, h) = comp_edit::fit_all(p, &r); p.comp.width = w.clamp(1, 65_536) as u32; p.comp.height = h.clamp(1, 65_536) as u32; }); }>{tr("Ajuster aux murs")}</button>
                         {size_opts}
                     </div></details>
                 <details class="led-menu" data-testid="led-comp-arrange"><summary class="btn">{tr("Disposition")}</summary>
@@ -903,7 +1007,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                         <button type="button" class="btn menu-item" data-testid="led-comp-stage" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::arrange_stage(p, &r); }); }>{tr("Disposition sc\u{e8}ne (d\u{e9}pli\u{e9}e)")}</button>
                         <button type="button" class="btn menu-item" data-testid="led-comp-match" on:click=move |e| { close_menu(&e); edit(ctl, parsed, |p| { let r = analyze(p); comp_edit::arrange_match_input(p, &r); }); }>{tr("Selon la disposition des entr\u{e9}es")}</button>
                     </div></details>
-                <details class="led-menu" data-testid="led-comp-walls"><summary class="btn">{tr("Murs")}</summary><div class="led-menu-pop">{wall_items}</div></details>
+                <details class="led-menu" data-testid="led-comp-walls"><summary class="btn">{tr("Murs")}</summary><div class="led-menu-pop">{wall_items}{screen_items}</div></details>
                 <label class="check"><input type="checkbox" data-testid="led-comp-snap" prop:checked=move || comp_snap.get() on:change=move |e| comp_snap.set(event_target_checked(&e))/>{tr("Aimanter aux panneaux")}</label>
                 <label class="check"><input type="checkbox" data-testid="led-comp-labels" prop:checked=move || comp_labels.get() on:change=move |e| comp_labels.set(event_target_checked(&e))/>{tr("\u{c9}tiquettes")}</label>
                 <details class="led-menu" data-testid="led-comp-export"><summary class="btn">{tr("Exporter")}</summary>

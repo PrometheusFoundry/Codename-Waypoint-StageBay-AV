@@ -30,6 +30,7 @@ pub mod map_svg;
 pub mod pixel_map;
 pub mod routing;
 pub mod schedule;
+pub mod screen;
 pub mod text;
 pub mod view3d;
 
@@ -947,6 +948,9 @@ pub struct LedProject {
     pub label_logo: Option<Vec<u8>>,
     /// Label templates saved with the project (the built-ins are in `labels::built_ins`).
     pub label_templates: Vec<labels::LabelTemplate>,
+    /// Custom projection screens shown in the comp beside the walls (no panels, power or data).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub screens: Vec<screen::Screen>,
 }
 
 impl LedProject {
