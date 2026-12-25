@@ -541,6 +541,21 @@ pub fn span_points(a: Pt, b: Pt, bulge: f64) -> Vec<Pt> {
     out
 }
 
+/// `f64` with a total order, for the Dijkstra heap.
+#[derive(Clone, Copy, PartialEq)]
+struct OrdF64(f64);
+impl Eq for OrdF64 {}
+impl PartialOrd for OrdF64 {
+    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for OrdF64 {
+    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+        self.0.total_cmp(&o.0)
+    }
+}
+
 /// A shortest walk on the network: total length in drawing units, the bulge
 /// of each step (in walking direction), the nodes and the path handles used.
 struct Walk {
@@ -556,6 +571,17 @@ struct Network {
     nodes: Vec<Pt>,
     /// (to, length in drawing units, bulge in this direction, path handle)
     edges: Vec<Vec<(usize, f64, f64, String)>>,
+    /// Exact-coordinate lookup (bit pattern, -0.0 folded into 0.0).
+    index: std::collections::HashMap<(u64, u64), usize>,
+}
+
+/// Hash key for a point: equal under `==` exactly when the keys are equal.
+/// `None` for NaN, which equals nothing (so it never joins a node).
+fn node_key(q: Pt) -> Option<(u64, u64)> {
+    if q.x.is_nan() || q.y.is_nan() {
+        return None;
+    }
+    Some(((q.x + 0.0).to_bits(), (q.y + 0.0).to_bits()))
 }
 
 impl Network {
@@ -563,6 +589,7 @@ impl Network {
         let mut net = Network {
             nodes: Vec::new(),
             edges: Vec::new(),
+            index: std::collections::HashMap::new(),
         };
         let on_route_layer = |l: &str| route_layers.iter().any(|r| r.eq_ignore_ascii_case(l));
         for p in plan.paths.iter().filter(|p| on_route_layer(&p.layer)) {
@@ -586,30 +613,41 @@ impl Network {
     }
 
     fn node(&mut self, q: Pt) -> usize {
-        match self.nodes.iter().position(|&n| n == q) {
-            Some(i) => i,
-            None => {
-                self.nodes.push(q);
-                self.edges.push(Vec::new());
-                self.nodes.len() - 1
-            }
+        if let Some(&i) = node_key(q).and_then(|k| self.index.get(&k)) {
+            return i;
         }
+        self.nodes.push(q);
+        self.edges.push(Vec::new());
+        let i = self.nodes.len() - 1;
+        if let Some(k) = node_key(q) {
+            self.index.insert(k, i);
+        }
+        i
+    }
+
+    fn find(&self, q: Pt) -> Option<usize> {
+        self.index.get(&node_key(q)?).copied()
     }
 
     /// Shortest path (Dijkstra, deterministic ties) between two points that
     /// are both on the network.
     fn shortest(&self, a: Pt, b: Pt) -> Option<Walk> {
-        let start = self.nodes.iter().position(|&n| n == a)?;
-        let goal = self.nodes.iter().position(|&n| n == b)?;
+        let start = self.find(a)?;
+        let goal = self.find(b)?;
         let n = self.nodes.len();
         let mut best = vec![f64::INFINITY; n];
         let mut prev: Vec<Option<(usize, f64, String)>> = vec![None; n];
         let mut done = vec![false; n];
         best[start] = 0.0;
+        // Binary heap ordered by (distance, node index): the same pop order
+        // as the former linear scan, so ties resolve identically.
+        let mut heap = std::collections::BinaryHeap::new();
+        heap.push(std::cmp::Reverse((OrdF64(0.0), start)));
         loop {
-            let u = (0..n)
-                .filter(|&i| !done[i] && best[i].is_finite())
-                .min_by(|&i, &j| best[i].total_cmp(&best[j]).then(i.cmp(&j)))?;
+            let std::cmp::Reverse((OrdF64(d), u)) = heap.pop()?;
+            if done[u] || d != best[u] {
+                continue; // stale entry
+            }
             if u == goal {
                 break;
             }
@@ -619,6 +657,7 @@ impl Network {
                 if d < best[*v] {
                     best[*v] = d;
                     prev[*v] = Some((u, *bulge, handle.clone()));
+                    heap.push(std::cmp::Reverse((OrdF64(d), *v)));
                 }
             }
         }
