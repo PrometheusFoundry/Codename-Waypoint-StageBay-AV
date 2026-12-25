@@ -51,6 +51,8 @@ const LABELS: &[(&str, &str)] = &[
     ("posX", fr!("Position X (%)")),
     ("posY", fr!("Position Y (%)")),
     ("rotation", fr!("Rotation (\u{b0})")),
+    ("rotationX", fr!("Rotation X : bascule (\u{b0})")),
+    ("rotationY", fr!("Rotation Y : pivot (\u{b0})")),
     ("anchorX", fr!("Point d\u{2019}ancrage X (%)")),
     ("anchorY", fr!("Point d\u{2019}ancrage Y (%)")),
     ("scaleX", fr!("\u{c9}chelle")),

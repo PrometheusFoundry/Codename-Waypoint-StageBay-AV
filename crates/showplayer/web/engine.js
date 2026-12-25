@@ -943,7 +943,10 @@
       // Anchor: the point the picture turns and scales around, in % from its centre (0 = centre, 100 = the right / top edge).
       const origin = `${50 + (c.anchorX || 0) / 2}% ${50 - (c.anchorY || 0) / 2}%`;
       if (layer.style.transformOrigin !== origin) layer.style.transformOrigin = origin;
-      layer.style.transform = `translate(${run.posX}%, ${-run.posY}%) rotate(${run.rotation}deg) scale(${run.scaleX * cs.flipX}, ${sy * cs.flipY})`;
+      // Rotation X tips the picture over its horizontal axis, Y turns it over its vertical axis (a perspective makes the depth show);
+      // Z is "Rotation". The pivot is the anchor point.
+      const tilt = c.rotationX || c.rotationY ? `perspective(1200px) rotateX(${c.rotationX || 0}deg) rotateY(${c.rotationY || 0}deg) ` : '';
+      layer.style.transform = `translate(${run.posX}%, ${-run.posY}%) ${tilt}rotate(${run.rotation}deg) scale(${run.scaleX * cs.flipX}, ${sy * cs.flipY})`;
       if (layer.style.clipPath !== cs.clipPath) layer.style.clipPath = cs.clipPath;
       if (layer.style.webkitMaskImage !== cs.mask) { layer.style.webkitMaskImage = cs.mask; layer.style.webkitMaskComposite = cs.mask ? 'source-in' : ''; layer.style.maskComposite = cs.mask ? 'intersect' : ''; }
       layer.style.filter = [

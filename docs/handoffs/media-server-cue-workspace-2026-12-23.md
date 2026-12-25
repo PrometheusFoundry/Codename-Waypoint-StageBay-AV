@@ -145,3 +145,13 @@ Checks: showctl 109, showplayer 68, desktop-ui lib 53 and i18n 7 pass; `scripts/
 ## Storage & Cleanup Report (M10)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+
+## Slice M11: rotation X and Y (2026-12-25)
+
+New player properties `rotationX` (tilt over the horizontal axis) and `rotationY` (turn over the vertical axis), -180 to 180, default 0, in the Output tab of video and image cues, next to the existing Rotation (Z). The player adds `perspective(1200px) rotateX() rotateY()` to the layer transform only when one is set, so a flat picture keeps exactly its old transform. The pivot is the anchor point (M10). Catalogue entries in `showctl::media_props`, defaults in `model.js`, `applyDisplay` in `engine.js`.
+
+Checks: showctl, showplayer, desktop-ui lib, i18n pass; `scripts/e2e/player-browser.js` assertion that X/Y reach the transform and that a flat picture has no 3D transform. NOT RUN: Windows window; how the perspective strength (fixed at 1200 px) compares with QLab's; crop and feather of a tilted picture on a real output.
+
+## Storage & Cleanup Report (M11)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
