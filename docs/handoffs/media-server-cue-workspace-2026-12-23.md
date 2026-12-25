@@ -135,3 +135,13 @@ Checks: showctl 109, showplayer 68, desktop-ui lib 53 and i18n 7 pass; `scripts/
 ## Storage & Cleanup Report (M9)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+
+## Slice M10: anchor point (2026-12-25)
+
+New player properties `anchorX` and `anchorY` (percent from the picture's centre, -100 to 100, default 0) in the Output tab of video and image cues: the point the picture rotates and scales around (QLab's anchor). In the player it is the layer's `transform-origin` (`50 + x/2 %`, `50 - y/2 %`, so a positive Y is toward the top like Position Y), set in `applyDisplay`. Catalogue entries in `showctl::media_props`, defaults in `model.js`. Position, rotation and scale keep their meaning; only the pivot moves.
+
+Checks: showctl 109, showplayer 68, desktop-ui lib 53 and i18n 7 pass; `scripts/e2e/player-browser.js` PASS with a new assertion (anchor 100/100 gives origin `100% 0%`, back to `50% 50%`). NOT RUN: Windows window; a real rotation around a corner.
+
+## Storage & Cleanup Report (M10)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.

@@ -940,6 +940,9 @@
       layer.style.opacity = String(clamp01(run.opacity * run.visMul));
       const sy = c.lockScale ? run.scaleX : run.scaleY;
       const cs = M.cropStyle(c);
+      // Anchor: the point the picture turns and scales around, in % from its centre (0 = centre, 100 = the right / top edge).
+      const origin = `${50 + (c.anchorX || 0) / 2}% ${50 - (c.anchorY || 0) / 2}%`;
+      if (layer.style.transformOrigin !== origin) layer.style.transformOrigin = origin;
       layer.style.transform = `translate(${run.posX}%, ${-run.posY}%) rotate(${run.rotation}deg) scale(${run.scaleX * cs.flipX}, ${sy * cs.flipY})`;
       if (layer.style.clipPath !== cs.clipPath) layer.style.clipPath = cs.clipPath;
       if (layer.style.webkitMaskImage !== cs.mask) { layer.style.webkitMaskImage = cs.mask; layer.style.webkitMaskComposite = cs.mask ? 'source-in' : ''; layer.style.maskComposite = cs.mask ? 'intersect' : ''; }
