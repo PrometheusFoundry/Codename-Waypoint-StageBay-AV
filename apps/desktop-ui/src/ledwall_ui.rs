@@ -5,6 +5,7 @@
 
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
+use cablepath_ledwall::Edge;
 use cablepath_ledwall::WiringKind;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::canvas;
@@ -18,6 +19,7 @@ use cablepath_ledwall::schedule;
 use cablepath_ledwall::screen::{self, Screen};
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
+use cablepath_ledwall::attach_edit;
 use cablepath_ledwall::wiring_edit;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
@@ -383,6 +385,14 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         nw_name.set(String::new());
         sel.set(at);
     };
+    let add_attached = move |edge: Edge| {
+        let from = sel.get_untracked();
+        let at = parsed.get_untracked().and_then(Result::ok).map_or(0, |p| p.walls.len());
+        edit(ctl, parsed, |p| {
+            attach_edit::add_attached(p, from, edge);
+        });
+        sel.set(at);
+    };
     let add_processor = move |_| {
         let model = np_model.get_untracked();
         edit(ctl, parsed, |p| {
@@ -504,6 +514,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             <div class="pane-head" data-testid="led-disclaimer"><h2>{tr("Murs LED")}</h2>
                 <crate::components::Help text=tr("Outil de planification : v\u{e9}rifiez toujours avec les fiches des fabricants.") /></div>
             <ul class="cw-list" data-testid="led-walls">{walls}</ul>
+            <div class="concept-row" data-testid="led-attach">
+                <button type="button" class="btn" data-testid="led-add-header" on:click=move |_| add_attached(Edge::Top)>{tr("Ajouter un bandeau")}</button>
+                <button type="button" class="btn" data-testid="led-add-lwing" on:click=move |_| add_attached(Edge::Left)>{tr("Aile gauche")}</button>
+                <button type="button" class="btn" data-testid="led-add-rwing" on:click=move |_| add_attached(Edge::Right)>{tr("Aile droite")}</button>
+            </div>
             <div class="concept-rows">
                 <input class="field" data-testid="led-nw-name" placeholder=tr("Nom du mur") aria-label=tr("Nom du mur")
                     prop:value=move || nw_name.get() on:input=move |e| nw_name.set(event_target_value(&e)) />

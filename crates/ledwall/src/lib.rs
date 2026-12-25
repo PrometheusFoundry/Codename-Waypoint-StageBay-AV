@@ -33,6 +33,7 @@ pub mod schedule;
 pub mod screen;
 pub mod text;
 pub mod view3d;
+pub mod attach_edit;
 pub mod wiring_edit;
 
 pub use analysis::{
