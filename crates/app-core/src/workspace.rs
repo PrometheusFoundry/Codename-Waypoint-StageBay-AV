@@ -3746,6 +3746,23 @@ impl ProjectWorkspace {
     /// `<project>/exports/schemas-de-patch-<stamp>.svg`. Refused when no patch joins library
     /// ports; never replaces a file. `route_count` is the number of sub-diagrams.
     pub fn export_patch_diagrams(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        self.export_patch_diagrams_as(generated_at, false)
+    }
+
+    /// Same sheets as a vector PDF (one landscape page per diagram), to
+    /// `<project>/exports/schemas-de-patch-<stamp>.pdf`.
+    pub fn export_patch_diagrams_pdf(
+        &self,
+        generated_at: &str,
+    ) -> Result<ExportResultDto, AppError> {
+        self.export_patch_diagrams_as(generated_at, true)
+    }
+
+    fn export_patch_diagrams_as(
+        &self,
+        generated_at: &str,
+        pdf: bool,
+    ) -> Result<ExportResultDto, AppError> {
         use cablepath_library::{diagram, gear_link, layout, svg};
         let gear: cablepath_gear::Gear = match self.store.load_gear().map_err(store_err)? {
             Some(j) => serde_json::from_str(&j)
@@ -3774,8 +3791,53 @@ impl ProjectWorkspace {
                 (s.diagram, layout::layout_with(s, &names, &pins))
             })
             .collect();
-        let bytes = svg::sheet(&self.name(), &laid).into_bytes();
-        let path = self.write_export("schemas-de-patch", "svg", generated_at, &bytes)?;
+        let (bytes, ext) = if pdf {
+            use cablepath_export::diagram_pdf::{
+                DiagramEdge, DiagramMeta, DiagramNode, DiagramPage, diagrams_pdf,
+            };
+            let name = self.name();
+            let pages: Vec<DiagramPage> = laid
+                .iter()
+                .map(|(d, l)| DiagramPage {
+                    heading: format!("{name} \u{b7} {}", d.label()),
+                    width: l.width,
+                    height: l.height,
+                    nodes: l
+                        .nodes
+                        .iter()
+                        .map(|n| DiagramNode {
+                            x: n.x,
+                            y: n.y,
+                            w: layout::NODE_W,
+                            h: layout::NODE_H,
+                            label: n.label.clone(),
+                        })
+                        .collect(),
+                    edges: l
+                        .edges
+                        .iter()
+                        .filter_map(|e| {
+                            Some(DiagramEdge {
+                                curve: e.curve()?,
+                                rgb: svg::rgb(e.family.diagram()),
+                                label: format!(
+                                    "{} \u{b7} {}",
+                                    e.family.label(),
+                                    e.wires.join(", ")
+                                ),
+                                label_at: e.label_at,
+                            })
+                        })
+                        .collect(),
+                })
+                .collect();
+            let date = generated_at.get(..10).unwrap_or(generated_at).to_string();
+            let meta = DiagramMeta { title: name, date };
+            (diagrams_pdf(&pages, &meta), "pdf")
+        } else {
+            (svg::sheet(&self.name(), &laid).into_bytes(), "svg")
+        };
+        let path = self.write_export("schemas-de-patch", ext, generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),
             size_bytes: bytes.len() as u64,

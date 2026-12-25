@@ -1456,13 +1456,17 @@ pub fn App() -> impl IntoView {
                 busy.set(false);
             });
         }),
-        on_export_diagrams: Callback::new(move |()| {
+        on_export_diagrams: Callback::new(move |pdf: bool| {
             if busy.get_untracked() {
                 return;
             }
             busy.set(true);
             leptos::task::spawn_local(async move {
-                gear_export.set(Some(crate::api::ws_export_patch_diagrams().await));
+                gear_export.set(Some(if pdf {
+                    crate::api::ws_export_patch_diagrams_pdf().await
+                } else {
+                    crate::api::ws_export_patch_diagrams().await
+                }));
                 busy.set(false);
             });
         }),

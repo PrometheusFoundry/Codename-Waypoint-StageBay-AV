@@ -34,6 +34,23 @@ pub struct Edge {
     pub label_at: (i32, i32),
 }
 
+impl Edge {
+    /// The link as one cubic curve `[p0, c1, c2, p3]`, read back from `path` (for print
+    /// formats that draw curves themselves). `None` when the path is not that shape.
+    pub fn curve(&self) -> Option<[(i32, i32); 4]> {
+        let nums: Vec<i32> = self
+            .path
+            .replace(['M', 'C'], " ")
+            .split_whitespace()
+            .map(|t| t.parse().ok())
+            .collect::<Option<_>>()?;
+        match nums[..] {
+            [a, b, c, d, e, f, g, h] => Some([(a, b), (c, d), (e, f), (g, h)]),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
     pub nodes: Vec<Node>,

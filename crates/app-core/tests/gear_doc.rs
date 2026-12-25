@@ -161,4 +161,13 @@ fn patch_diagrams_are_exported_as_one_svg_and_none_is_refused() {
     assert!(!svg.contains("Cam <1>"));
     let again = ws.export_patch_diagrams("2026-12-23T10:00:00Z").unwrap();
     assert_ne!(again.path, out.path);
+    let pdf = ws
+        .export_patch_diagrams_pdf("2026-12-23T10:00:00Z")
+        .unwrap();
+    assert_eq!(pdf.route_count, 3);
+    assert!(pdf.path.ends_with(".pdf"));
+    let bytes = std::fs::read(&pdf.path).unwrap();
+    assert!(bytes.starts_with(b"%PDF-1.4"));
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("/Count 3") && text.contains("MASTER") && text.contains("VIDEO"));
 }
