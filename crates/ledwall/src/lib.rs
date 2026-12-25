@@ -12,6 +12,7 @@
 //! checked against current manufacturer documentation (ledwalltool disclaimer).
 
 pub mod analysis;
+pub mod attach_edit;
 pub mod canvas;
 pub mod catalog;
 pub mod comp;
@@ -33,7 +34,6 @@ pub mod schedule;
 pub mod screen;
 pub mod text;
 pub mod view3d;
-pub mod attach_edit;
 pub mod wiring_edit;
 
 pub use analysis::{
