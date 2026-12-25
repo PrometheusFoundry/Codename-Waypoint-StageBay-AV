@@ -1272,3 +1272,24 @@ pub fn analyze(project: &LedProject) -> Report {
     rep.findings.sort_by_key(|f| std::cmp::Reverse(f.level));
     rep
 }
+
+/// Processor models from the catalog that could carry everything this processor carries now: pixels,
+/// ports, canvas size and the busiest single port. Used for the "would fit on" hint when a processor
+/// is over its limits. Empty when none fits; split the walls across processors then.
+pub fn models_that_fit(rep: &Report, processor_id: u32) -> Vec<String> {
+    let Some(r) = rep.processors.get(&processor_id) else {
+        return Vec::new();
+    };
+    let busiest = r.ports.values().map(|l| l.pixels).max().unwrap_or(0);
+    crate::catalog::processors()
+        .into_iter()
+        .filter(|(_, s)| {
+            r.pixels_used <= s.max_pixels
+                && r.ports_needed <= s.max_ports()
+                && r.canvas_used_w <= i64::from(s.max_input_w)
+                && r.canvas_used_h <= i64::from(s.max_input_h)
+                && busiest <= s.port_pixels
+        })
+        .map(|(_, s)| format!("{} {}", s.vendor, s.name))
+        .collect()
+}
