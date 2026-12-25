@@ -5,6 +5,7 @@
 
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
+use cablepath_ledwall::WiringKind;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::canvas;
 use cablepath_ledwall::catalog;
@@ -17,6 +18,7 @@ use cablepath_ledwall::schedule;
 use cablepath_ledwall::screen::{self, Screen};
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
+use cablepath_ledwall::wiring_edit;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
@@ -54,7 +56,9 @@ fn shown_length(l: cablepath_domain::Length, imperial: bool) -> String {
 
 /// Close the `<details>` menu a click happened in.
 fn close_menu(e: &web_sys::MouseEvent) {
-    if let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+    if let Some(t) = e
+        .target()
+        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
         && let Ok(Some(d)) = t.closest("details")
     {
         let _ = d.remove_attribute("open");
@@ -252,6 +256,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let paint_with = RwSignal::new("main".to_string());
     let paint_cells = RwSignal::new(std::collections::BTreeSet::<Cell>::new());
     let painting = RwSignal::new(false);
+    // Hand-wiring: the panels dragged over, in order, whether Alt (remove) was held, and a flag that
+    // swallows the click that follows a drag.
+    let wire_cells = RwSignal::new(Vec::<Cell>::new());
+    let wire_remove = RwSignal::new(false);
+    let suppress_click = RwSignal::new(false);
     let map_zoom = RwSignal::new(1.0f64);
     let canvas_zoom = RwSignal::new(1.0f64);
     let canvas_snap = RwSignal::new(true);
@@ -278,7 +287,13 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         .collect(),
     );
     let cp_error: RwSignal<Option<String>> = RwSignal::new(None);
-    let scr = RwSignal::new(vec![tr("\u{c9}cran").to_string(), String::new(), String::new(), "1920".to_string(), "1080".to_string()]);
+    let scr = RwSignal::new(vec![
+        tr("\u{c9}cran").to_string(),
+        String::new(),
+        String::new(),
+        "1920".to_string(),
+        "1080".to_string(),
+    ]);
     let scr_error: RwSignal<Option<String>> = RwSignal::new(None);
     let add_screen = move |_| {
         scr_error.set(None);
@@ -287,15 +302,31 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .get_untracked()
             .and_then(Result::ok)
             .is_none_or(|p| p.settings.units == cablepath_ledwall::UnitSystem::Imperial);
-        let (Some(w), Some(h)) = (typed_length(&v[1], imperial), typed_length(&v[2], imperial)) else {
-            scr_error.set(Some(tr("Largeur et hauteur : des nombres sup\u{e9}rieurs \u{e0} z\u{e9}ro.").to_string()));
+        let (Some(w), Some(h)) = (typed_length(&v[1], imperial), typed_length(&v[2], imperial))
+        else {
+            scr_error.set(Some(
+                tr("Largeur et hauteur : des nombres sup\u{e9}rieurs \u{e0} z\u{e9}ro.")
+                    .to_string(),
+            ));
             return;
         };
-        match Screen::new(&v[0], w, h, v[3].trim().parse().unwrap_or(0), v[4].trim().parse().unwrap_or(0)) {
+        match Screen::new(
+            &v[0],
+            w,
+            h,
+            v[3].trim().parse().unwrap_or(0),
+            v[4].trim().parse().unwrap_or(0),
+        ) {
             Ok(sc) => edit(ctl, parsed, |p| p.screens.push(sc)),
-            Err(screen::ScreenError::Name) => scr_error.set(Some(tr("Nom requis (80 caract\u{e8}res au plus).").to_string())),
-            Err(screen::ScreenError::Size) => scr_error.set(Some(tr("Taille physique : au plus 100 m de c\u{f4}t\u{e9}.").to_string())),
-            Err(screen::ScreenError::Pixels) => scr_error.set(Some(tr("Pixels : de 1 \u{e0} 65536 de c\u{f4}t\u{e9}.").to_string())),
+            Err(screen::ScreenError::Name) => scr_error.set(Some(
+                tr("Nom requis (80 caract\u{e8}res au plus).").to_string(),
+            )),
+            Err(screen::ScreenError::Size) => scr_error.set(Some(
+                tr("Taille physique : au plus 100 m de c\u{f4}t\u{e9}.").to_string(),
+            )),
+            Err(screen::ScreenError::Pixels) => scr_error.set(Some(
+                tr("Pixels : de 1 \u{e0} 65536 de c\u{f4}t\u{e9}.").to_string(),
+            )),
         }
     };
     let add_panel = move |_| {
@@ -680,14 +711,65 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             return view! { <div class="led-draw"><p class="muted">{tr("Aucun mur : ajoutez-en un.")}</p></div> }.into_any();
         };
         let hint = match layer {
-            Layer::Data | Layer::Power => tr("Cliquez sur un panneau pour choisir son circuit."),
+            Layer::Data | Layer::Power => {
+                if p.walls.get(at).is_some_and(|w| {
+                    if layer == Layer::Data {
+                        w.data.custom
+                    } else {
+                        w.power.custom
+                    }
+                }) {
+                    tr(
+                        "Glissez sur les panneaux pour les ajouter \u{e0} la ligne choisie (Alt : retirer).",
+                    )
+                } else {
+                    tr("Cliquez sur un panneau pour choisir son circuit.")
+                }
+            }
             Layer::Structure => {
                 tr("Cliquez sur un panneau pour le d\u{e9}sactiver ou le r\u{e9}activer.")
             }
-            Layer::Processors => {
-                tr("Glissez sur les panneaux pour les donner au processeur choisi. Les zones sont en pointill\u{e9}s.")
-            }
+            Layer::Processors => tr(
+                "Glissez sur les panneaux pour les donner au processeur choisi. Les zones sont en pointill\u{e9}s.",
+            ),
         };
+        let wire_bar = matches!(layer, Layer::Data | Layer::Power).then(|| {
+            let kind = if layer == Layer::Data { WiringKind::Data } else { WiringKind::Power };
+            let w = p.walls.get(at);
+            let custom = w.is_some_and(|w| if kind == WiringKind::Data { w.data.custom } else { w.power.custom });
+            let run = map_run.get();
+            let port_now = w.and_then(|w| run.and_then(|i| w.data.runs.get(i)).and_then(|r| r.port)).map_or(String::new(), |n| (n + 1).to_string());
+            let toggle = view! {
+                <label class="check"><input type="checkbox" data-testid="led-wire-custom" prop:checked=custom
+                    on:change=move |e| {
+                        let on = event_target_checked(&e);
+                        map_run.set(None);
+                        edit(ctl, parsed, |p| {
+                            let r = analyze(p);
+                            if let (Some(w), Some(wr)) = (p.walls.get_mut(at), r.walls.get(&at)) {
+                                if on { wiring_edit::begin_custom(w, kind, wr); } else { wiring_edit::end_custom(w, kind); }
+                            }
+                        });
+                    } />{tr("C\u{e2}blage personnalis\u{e9}")}</label>
+            };
+            let tools = custom.then(|| view! {
+                <button type="button" class="btn" data-testid="led-wire-new" on:click=move |_| edit(ctl, parsed, |p| { if let Some(w) = p.walls.get_mut(at) { let n = wiring_edit::new_run(w, kind); map_run.set(n); } })>{tr("Nouvelle ligne")}</button>
+                <button type="button" class="btn" data-testid="led-wire-reverse" disabled=run.is_none() on:click=move |_| { if let Some(i) = map_run.get_untracked() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { wiring_edit::reverse_run(w, kind, i); }); } }>{tr("Inverser")}</button>
+                <button type="button" class="btn" data-testid="led-wire-clear" disabled=run.is_none() on:click=move |_| { if let Some(i) = map_run.get_untracked() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { wiring_edit::clear_run(w, kind, i); }); } }>{tr("Vider")}</button>
+                <button type="button" class="btn" data-testid="led-wire-delete" disabled=run.is_none() on:click=move |_| { if let Some(i) = map_run.get_untracked() { map_run.set(None); edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { wiring_edit::delete_run(w, kind, i); }); } }>{tr("Supprimer la ligne")}</button>
+                {(kind == WiringKind::Data).then(|| view! {
+                    <label class="check">{tr("Port")}
+                        <input class="field narrow" inputmode="numeric" placeholder=tr("Auto") data-testid="led-wire-port" aria-label=tr("Port") disabled=run.is_none()
+                            prop:value=port_now
+                            on:change=move |e| {
+                                let t = event_target_value(&e);
+                                let port = t.trim().parse::<u32>().ok().filter(|n| *n >= 1).map(|n| n - 1);
+                                if let Some(i) = map_run.get_untracked() { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { wiring_edit::set_port(w, i, port); }); }
+                            } /></label>
+                })}
+            });
+            view! { {toggle}{tools} }
+        });
         let paint_opts = (layer == Layer::Processors).then(|| {
             let main = p.walls.get(at).and_then(|w| w.processor);
             let main_name = p.processor(main).map_or_else(|| tr("aucun").to_string(), |x| x.name.clone());
@@ -711,19 +793,44 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             }
         });
         let cell_at = move |e: &web_sys::MouseEvent| -> Option<(web_sys::Element, Cell)> {
-            let t = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())?;
+            let t = e
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())?;
             let g = t.closest("[data-c]").ok().flatten()?;
             let num = |k: &str| g.get_attribute(k).and_then(|v| v.parse::<u32>().ok());
             Some((g.clone(), Cell::new(num("data-c")?, num("data-r")?)))
         };
         let paint_down = move |e: web_sys::MouseEvent| {
-            if map_layer.get_untracked() != Layer::Processors || e.button() != 0 {
+            let layer_now = map_layer.get_untracked();
+            if e.button() != 0 {
+                return;
+            }
+            let wiring = matches!(layer_now, Layer::Data | Layer::Power)
+                && parsed
+                    .get_untracked()
+                    .and_then(Result::ok)
+                    .and_then(|p| {
+                        p.walls.get(at).map(|w| {
+                            if layer_now == Layer::Data {
+                                w.data.custom
+                            } else {
+                                w.power.custom
+                            }
+                        })
+                    })
+                    .unwrap_or(false);
+            if layer_now != Layer::Processors && !wiring {
                 return;
             }
             if let Some((g, cell)) = cell_at(&e) {
                 e.prevent_default();
                 painting.set(true);
-                paint_cells.set(std::iter::once(cell).collect());
+                if wiring {
+                    wire_cells.set(vec![cell]);
+                    wire_remove.set(e.alt_key());
+                } else {
+                    paint_cells.set(std::iter::once(cell).collect());
+                }
                 let _ = g.set_attribute("data-painted", "1");
             }
         };
@@ -733,8 +840,14 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             }
             if let Some((g, cell)) = cell_at(&e) {
                 let _ = g.set_attribute("data-painted", "1");
-                if !paint_cells.with_untracked(|c| c.contains(&cell)) {
-                    paint_cells.update(|c| { c.insert(cell); });
+                if matches!(map_layer.get_untracked(), Layer::Data | Layer::Power) {
+                    if !wire_cells.with_untracked(|c| c.contains(&cell)) {
+                        wire_cells.update(|c| c.push(cell));
+                    }
+                } else if !paint_cells.with_untracked(|c| c.contains(&cell)) {
+                    paint_cells.update(|c| {
+                        c.insert(cell);
+                    });
                 }
             }
         };
@@ -743,12 +856,45 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 return;
             }
             painting.set(false);
+            let layer_now = map_layer.get_untracked();
+            if matches!(layer_now, Layer::Data | Layer::Power) {
+                let cells = wire_cells.get_untracked();
+                wire_cells.set(Vec::new());
+                if cells.len() < 2 {
+                    return; // a plain click: the click handler picks the run
+                }
+                suppress_click.set(true);
+                let kind = if layer_now == Layer::Data {
+                    WiringKind::Data
+                } else {
+                    WiringKind::Power
+                };
+                let remove = wire_remove.get_untracked();
+                let run = map_run.get_untracked();
+                edit(ctl, parsed, |p| {
+                    let Some(w) = p.walls.get_mut(at) else { return };
+                    if remove {
+                        wiring_edit::remove_cells(w, kind, &cells, run);
+                    } else {
+                        let idx = run.or_else(|| wiring_edit::new_run(w, kind));
+                        if let Some(i) = idx {
+                            wiring_edit::add_cells(w, kind, i, &cells);
+                            map_run.set(Some(i));
+                        }
+                    }
+                });
+                return;
+            }
             let cells = paint_cells.get_untracked();
             paint_cells.set(Default::default());
             let who = paint_with.get_untracked();
             edit(ctl, parsed, |p| {
                 if let Some(w) = p.walls.get_mut(at) {
-                    let target = if who == "main" { w.processor } else { who.parse::<u32>().ok() };
+                    let target = if who == "main" {
+                        w.processor
+                    } else {
+                        who.parse::<u32>().ok()
+                    };
                     w.assign(&cells, target);
                 }
             });
@@ -769,7 +915,42 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 return;
             };
             let cell = Cell::new(c, r);
-            match map_layer.get_untracked() {
+            if suppress_click.get_untracked() {
+                suppress_click.set(false);
+                return;
+            }
+            let layer_now = map_layer.get_untracked();
+            if (e.shift_key() || e.alt_key()) && matches!(layer_now, Layer::Data | Layer::Power) {
+                let kind = if layer_now == Layer::Data {
+                    WiringKind::Data
+                } else {
+                    WiringKind::Power
+                };
+                let remove = e.alt_key();
+                let run = map_run.get_untracked();
+                edit(ctl, parsed, |p| {
+                    let Some(w) = p.walls.get_mut(at) else { return };
+                    let custom = if kind == WiringKind::Data {
+                        w.data.custom
+                    } else {
+                        w.power.custom
+                    };
+                    if !custom {
+                        return;
+                    }
+                    if remove {
+                        wiring_edit::remove_cells(w, kind, &[cell], run);
+                    } else {
+                        let idx = run.or_else(|| wiring_edit::new_run(w, kind));
+                        if let Some(i) = idx {
+                            wiring_edit::add_cells(w, kind, i, &[cell]);
+                            map_run.set(Some(i));
+                        }
+                    }
+                });
+                return;
+            }
+            match layer_now {
                 Layer::Structure => edit(ctl, parsed, |p| {
                     if let Some(w) = p.walls.get_mut(at)
                         && !w.disabled.remove(&cell)
@@ -807,6 +988,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             <div class="led-map-bar">
                 <div class="cw-tabs" role="group" aria-label=tr("Couche")>{layer_buttons()}</div>
                 {paint_opts}
+                {wire_bar}
                 <span class="grow"></span>
                 <span class="muted small">{hint}</span>
                 <button type="button" class="btn" data-testid="led-zoom-out" aria-label=tr("Zoom arri\u{e8}re")
@@ -856,36 +1038,79 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .processors
             .iter()
             .map(|x| {
-                let (id, name) = (x.id, format!("{} \u{2014} {}\u{d7}{}", x.name, x.input_w, x.input_h));
+                let (id, name) = (
+                    x.id,
+                    format!("{} \u{2014} {}\u{d7}{}", x.name, x.input_w, x.input_h),
+                );
                 view! { <option value=id.to_string() selected=move || id == shown>{name}</option> }
             })
             .collect_view();
-        let title = format!("{} \u{b7} {} {}\u{d7}{}", pr.name, tr("toile d\u{2019}entr\u{e9}e"), pr.input_w, pr.input_h);
+        let title = format!(
+            "{} \u{b7} {} {}\u{d7}{}",
+            pr.name,
+            tr("toile d\u{2019}entr\u{e9}e"),
+            pr.input_w,
+            pr.input_h
+        );
         let zoom = canvas_zoom.get();
 
         // Drag a window: the outline follows the pointer, the move is saved on release.
         let down = move |e: web_sys::MouseEvent| {
-            let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) else {
+            let Some(t) = e
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            else {
                 return;
             };
             if !t.class_list().contains("slot") {
                 return;
             }
             let num = |k: &str| t.get_attribute(k).and_then(|v| v.parse::<i64>().ok());
-            let (Some(wall), Some(feed), Some(x), Some(y), Some(pw), Some(ph)) = (num("data-wall"), num("data-feed"), num("data-x"), num("data-y"), num("data-pw"), num("data-ph")) else {
+            let (Some(wall), Some(feed), Some(x), Some(y), Some(pw), Some(ph)) = (
+                num("data-wall"),
+                num("data-feed"),
+                num("data-x"),
+                num("data-y"),
+                num("data-pw"),
+                num("data-ph"),
+            ) else {
                 return;
             };
-            let Ok(Some(svg)) = t.closest("svg") else { return };
+            let Ok(Some(svg)) = t.closest("svg") else {
+                return;
+            };
             let width = svg.get_bounding_client_rect().width().max(1.0);
-            let units = svg.get_attribute("data-w").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
+            let units = svg
+                .get_attribute("data-w")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(1.0);
             e.prevent_default();
-            canvas_drag.set(Some(CanvasDrag { el: t, screen: false, wall: wall as usize, feed: feed as usize, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
+            canvas_drag.set(Some(CanvasDrag {
+                el: t,
+                screen: false,
+                wall: wall as usize,
+                feed: feed as usize,
+                x,
+                y,
+                pw: pw as u32,
+                ph: ph as u32,
+                mx: f64::from(e.client_x()),
+                my: f64::from(e.client_y()),
+                scale: width / units,
+                to: (x, y),
+            }));
         };
         let moved = move |e: web_sys::MouseEvent| {
-            let Some(mut d) = canvas_drag.get_untracked() else { return };
+            let Some(mut d) = canvas_drag.get_untracked() else {
+                return;
+            };
             let nx = d.x + ((f64::from(e.client_x()) - d.mx) / d.scale).round() as i64;
             let ny = d.y + ((f64::from(e.client_y()) - d.my) / d.scale).round() as i64;
-            let (nx, ny) = if canvas_snap.get_untracked() { canvas::snap(nx, ny, d.pw, d.ph) } else { (nx.max(0), ny.max(0)) };
+            let (nx, ny) = if canvas_snap.get_untracked() {
+                canvas::snap(nx, ny, d.pw, d.ph)
+            } else {
+                (nx.max(0), ny.max(0))
+            };
             let _ = d.el.set_attribute("x", &nx.to_string());
             let _ = d.el.set_attribute("y", &ny.to_string());
             d.to = (nx, ny);
@@ -905,10 +1130,18 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             }
         };
         let pack = move |_| {
-            let Some(Ok(p)) = parsed.get_untracked() else { return };
-            let Some(rep) = report.get_untracked() else { return };
+            let Some(Ok(p)) = parsed.get_untracked() else {
+                return;
+            };
+            let Some(rep) = report.get_untracked() else {
+                return;
+            };
             let id = proc_view.get_untracked();
-            let id = if p.processors.iter().any(|x| x.id == id) { id } else { p.processors.first().map_or(0, |x| x.id) };
+            let id = if p.processors.iter().any(|x| x.id == id) {
+                id
+            } else {
+                p.processors.first().map_or(0, |x| x.id)
+            };
             edit(ctl, parsed, |p| canvas::apply_auto_pack(p, &rep, id));
         };
         view! {
@@ -975,15 +1208,28 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             return ().into_any();
         };
         let rs = comp::rects(&p, &rep);
-        let out = comp_edit::outside(&p, &rs).len() + comp_edit::screens_outside(&p, &comp_edit::screen_rects(&p, &rep)).len();
+        let out = comp_edit::outside(&p, &rs).len()
+            + comp_edit::screens_outside(&p, &comp_edit::screen_rects(&p, &rep)).len();
         let svg = comp_edit::scene_svg(
             &p,
             &rep,
-            comp_edit::SceneOpts { labels: comp_labels.get(), panel_ids: comp_labels.get(), selected: Some(sel.get()), selected_screen: None, interactive: true },
+            comp_edit::SceneOpts {
+                labels: comp_labels.get(),
+                panel_ids: comp_labels.get(),
+                selected: Some(sel.get()),
+                selected_screen: None,
+                interactive: true,
+            },
         )
         .unwrap_or_default();
         let (cw, ch) = (p.comp.width, p.comp.height);
-        let step = p.walls.first().and_then(|_| rep.walls.get(&0)).map_or((192u32, 192u32), |w| (w.spec.px_w.max(1), w.spec.px_h.max(1)));
+        let step = p
+            .walls
+            .first()
+            .and_then(|_| rep.walls.get(&0))
+            .map_or((192u32, 192u32), |w| {
+                (w.spec.px_w.max(1), w.spec.px_h.max(1))
+            });
         let grow = move |wide: bool, sign: i64| {
             edit(ctl, parsed, |p| {
                 let d = (if wide { step.0 } else { step.1 }) as i64 * sign;
@@ -1019,25 +1265,67 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             .collect_view();
 
         let down = move |e: web_sys::MouseEvent| {
-            let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) else { return };
+            let Some(t) = e
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            else {
+                return;
+            };
             if !t.class_list().contains("slot") {
                 return;
             }
             let num = |k: &str| t.get_attribute(k).and_then(|v| v.parse::<i64>().ok());
             let is_screen = t.has_attribute("data-screen");
-            let Some(wall) = num(if is_screen { "data-screen" } else { "data-wall" }) else { return };
-            let (Some(x), Some(y), Some(pw), Some(ph)) = (num("data-x"), num("data-y"), num("data-pw"), num("data-ph")) else { return };
-            let Ok(Some(svg)) = t.closest("svg") else { return };
+            let Some(wall) = num(if is_screen {
+                "data-screen"
+            } else {
+                "data-wall"
+            }) else {
+                return;
+            };
+            let (Some(x), Some(y), Some(pw), Some(ph)) =
+                (num("data-x"), num("data-y"), num("data-pw"), num("data-ph"))
+            else {
+                return;
+            };
+            let Ok(Some(svg)) = t.closest("svg") else {
+                return;
+            };
             let width = svg.get_bounding_client_rect().width().max(1.0);
-            let units = svg.get_attribute("data-vw").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
+            let units = svg
+                .get_attribute("data-vw")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(1.0);
             e.prevent_default();
-            comp_drag.set(Some(CanvasDrag { el: t, screen: is_screen, wall: wall as usize, feed: 0, x, y, pw: pw as u32, ph: ph as u32, mx: f64::from(e.client_x()), my: f64::from(e.client_y()), scale: width / units, to: (x, y) }));
+            comp_drag.set(Some(CanvasDrag {
+                el: t,
+                screen: is_screen,
+                wall: wall as usize,
+                feed: 0,
+                x,
+                y,
+                pw: pw as u32,
+                ph: ph as u32,
+                mx: f64::from(e.client_x()),
+                my: f64::from(e.client_y()),
+                scale: width / units,
+                to: (x, y),
+            }));
         };
         let moved = move |e: web_sys::MouseEvent| {
-            let Some(mut d) = comp_drag.get_untracked() else { return };
+            let Some(mut d) = comp_drag.get_untracked() else {
+                return;
+            };
             let nx = d.x + ((f64::from(e.client_x()) - d.mx) / d.scale).round() as i64;
             let ny = d.y + ((f64::from(e.client_y()) - d.my) / d.scale).round() as i64;
-            let (nx, ny) = if comp_snap.get_untracked() { (comp_edit::snap_to(nx, i64::from(d.pw)), comp_edit::snap_to(ny, i64::from(d.ph))) } else { (nx, ny) };
+            let (nx, ny) = if comp_snap.get_untracked() {
+                (
+                    comp_edit::snap_to(nx, i64::from(d.pw)),
+                    comp_edit::snap_to(ny, i64::from(d.ph)),
+                )
+            } else {
+                (nx, ny)
+            };
             let _ = d.el.set_attribute("x", &nx.to_string());
             let _ = d.el.set_attribute("y", &ny.to_string());
             d.to = (nx, ny);
@@ -1049,10 +1337,16 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 if d.to != (d.x, d.y) {
                     edit(ctl, parsed, |p| {
                         let r = analyze(p);
-                        if d.screen { comp_edit::move_screen(p, &r, d.wall, d.to.0, d.to.1); } else { comp_edit::move_wall(p, &r, d.wall, d.to.0, d.to.1, false); }
+                        if d.screen {
+                            comp_edit::move_screen(p, &r, d.wall, d.to.0, d.to.1);
+                        } else {
+                            comp_edit::move_wall(p, &r, d.wall, d.to.0, d.to.1, false);
+                        }
                     });
                 }
-                if !d.screen { sel.set(d.wall); }
+                if !d.screen {
+                    sel.set(d.wall);
+                }
             }
         };
         let zoom = comp_zoom.get();
