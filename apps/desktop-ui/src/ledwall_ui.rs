@@ -247,6 +247,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let label_el = RwSignal::new(0usize);
     let map_layer = RwSignal::new(Layer::Data);
     let map_run = RwSignal::new(None::<usize>);
+    // Painting panels onto a processor in the Processors layer: who to paint with ("main" = the wall's
+    // own processor), the panels touched in the current drag, and whether a drag is under way.
+    let paint_with = RwSignal::new("main".to_string());
+    let paint_cells = RwSignal::new(std::collections::BTreeSet::<Cell>::new());
+    let painting = RwSignal::new(false);
     let map_zoom = RwSignal::new(1.0f64);
     let canvas_zoom = RwSignal::new(1.0f64);
     let canvas_snap = RwSignal::new(true);
@@ -680,8 +685,73 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 tr("Cliquez sur un panneau pour le d\u{e9}sactiver ou le r\u{e9}activer.")
             }
             Layer::Processors => {
-                tr("Les zones d\u{2019}un mur partag\u{e9} sont tir\u{e9}es en pointill\u{e9}s.")
+                tr("Glissez sur les panneaux pour les donner au processeur choisi. Les zones sont en pointill\u{e9}s.")
             }
+        };
+        let paint_opts = (layer == Layer::Processors).then(|| {
+            let main = p.walls.get(at).and_then(|w| w.processor);
+            let main_name = p.processor(main).map_or_else(|| tr("aucun").to_string(), |x| x.name.clone());
+            let others = p
+                .processors
+                .iter()
+                .filter(|x| Some(x.id) != main)
+                .map(|x| {
+                    let (id, name) = (x.id.to_string(), x.name.clone());
+                    let sel_id = id.clone();
+                    view! { <option value=id selected=move || paint_with.get() == sel_id>{name}</option> }
+                })
+                .collect_view();
+            view! {
+                <label class="check">{tr("Peindre avec")}
+                    <select class="field" data-testid="led-paint-with" aria-label=tr("Peindre avec")
+                        on:change=move |e| paint_with.set(event_target_value(&e))>
+                        <option value="main" selected=move || paint_with.get() == "main">{format!("{main_name} ({})", tr("processeur du mur"))}</option>
+                        {others}
+                    </select></label>
+            }
+        });
+        let cell_at = move |e: &web_sys::MouseEvent| -> Option<(web_sys::Element, Cell)> {
+            let t = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())?;
+            let g = t.closest("[data-c]").ok().flatten()?;
+            let num = |k: &str| g.get_attribute(k).and_then(|v| v.parse::<u32>().ok());
+            Some((g.clone(), Cell::new(num("data-c")?, num("data-r")?)))
+        };
+        let paint_down = move |e: web_sys::MouseEvent| {
+            if map_layer.get_untracked() != Layer::Processors || e.button() != 0 {
+                return;
+            }
+            if let Some((g, cell)) = cell_at(&e) {
+                e.prevent_default();
+                painting.set(true);
+                paint_cells.set(std::iter::once(cell).collect());
+                let _ = g.set_attribute("data-painted", "1");
+            }
+        };
+        let paint_move = move |e: web_sys::MouseEvent| {
+            if !painting.get_untracked() {
+                return;
+            }
+            if let Some((g, cell)) = cell_at(&e) {
+                let _ = g.set_attribute("data-painted", "1");
+                if !paint_cells.with_untracked(|c| c.contains(&cell)) {
+                    paint_cells.update(|c| { c.insert(cell); });
+                }
+            }
+        };
+        let paint_up = move |_: web_sys::MouseEvent| {
+            if !painting.get_untracked() {
+                return;
+            }
+            painting.set(false);
+            let cells = paint_cells.get_untracked();
+            paint_cells.set(Default::default());
+            let who = paint_with.get_untracked();
+            edit(ctl, parsed, |p| {
+                if let Some(w) = p.walls.get_mut(at) {
+                    let target = if who == "main" { w.processor } else { who.parse::<u32>().ok() };
+                    w.assign(&cells, target);
+                }
+            });
         };
         // Click on a panel: Structure cuts it out or brings it back; Data and Power pick its run.
         let on_click = move |e: web_sys::MouseEvent| {
@@ -736,6 +806,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         view! {
             <div class="led-map-bar">
                 <div class="cw-tabs" role="group" aria-label=tr("Couche")>{layer_buttons()}</div>
+                {paint_opts}
                 <span class="grow"></span>
                 <span class="muted small">{hint}</span>
                 <button type="button" class="btn" data-testid="led-zoom-out" aria-label=tr("Zoom arri\u{e8}re")
@@ -744,7 +815,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <button type="button" class="btn" data-testid="led-zoom-in" aria-label=tr("Zoom avant")
                     on:click=move |_| map_zoom.update(|z| *z = (*z * 1.25).min(8.0))>"+"</button>
             </div>
-            <div class="led-draw led-map-scroll" data-testid="led-map" on:click=on_click>
+            <div class="led-draw led-map-scroll" data-testid="led-map" on:click=on_click on:mousedown=paint_down on:mousemove=paint_move on:mouseup=paint_up on:mouseleave=paint_up>
                 <div class="led-map" style:width=format!("{}%", zoom * 100.0) inner_html=svg></div>
             </div>
             {map_legend()}

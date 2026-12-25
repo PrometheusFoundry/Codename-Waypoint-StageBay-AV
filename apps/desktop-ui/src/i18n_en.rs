@@ -479,8 +479,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Click a panel to pick its run.",
     ),
     (
-        "Les zones d\u{2019}un mur partag\u{e9} sont tir\u{e9}es en pointill\u{e9}s.",
-        "The zones of a split wall are outlined with dashes.",
+        "Glissez sur les panneaux pour les donner au processeur choisi. Les zones sont en pointill\u{e9}s.",
+        "Drag across panels to give them to the chosen processor. Zones are outlined with dashes.",
     ),
     ("Attribuer le type de c\u{e2}ble", "Assign the cable type"),
     ("Attribuer le d\u{e9}partement", "Assign the department"),
@@ -3666,4 +3666,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Taille physique l \u{d7} h", "Physical size w \u{d7} h"),
     ("R\u{e9}solution (px) l \u{d7} h", "Resolution (px) w \u{d7} h"),
     ("Ajouter l\u{2019}\u{e9}cran", "Add screen"),
+    ("aucun", "none"),
+    ("Peindre avec", "Paint with"),
+    ("processeur du mur", "the wall's processor"),
 ];
