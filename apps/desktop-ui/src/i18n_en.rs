@@ -3682,4 +3682,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Ajouter un bandeau", "Add header on top"),
     ("Aile gauche", "Add left wing"),
     ("Aile droite", "Add right wing"),
+    ("D\u{e9}placer la ligne vers", "Move run to"),
+    ("Processeur\u{2026}", "Processor\u{2026}"),
 ];
