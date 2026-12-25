@@ -420,6 +420,35 @@ impl Plan {
         });
         blocks.chain(vertices).collect()
     }
+
+    /// The snap point with this id: the same answer as searching
+    /// `snap_points()`, without building (and formatting) every id.
+    pub fn find_snap_point(&self, id: &str) -> Option<SnapPoint> {
+        if let Some(b) = self.equipment.iter().find(|b| b.snap_id() == id) {
+            return Some(SnapPoint {
+                id: id.to_string(),
+                at: b.at,
+                layer: b.layer.clone(),
+                tag: b.tag.clone(),
+            });
+        }
+        let (handle, idx) = id.strip_prefix("v:")?.rsplit_once(':')?;
+        let i: usize = idx.parse().ok()?;
+        if i.to_string() != idx {
+            return None;
+        }
+        self.paths
+            .iter()
+            .filter(|p| p.handle == handle)
+            .find_map(|p| {
+                p.points.get(i).map(|&at| SnapPoint {
+                    id: id.to_string(),
+                    at,
+                    layer: p.layer.clone(),
+                    tag: None,
+                })
+            })
+    }
 }
 
 /// A cable path traced on the plan, ready for the calculation engine.
@@ -699,14 +728,13 @@ pub fn trace_route(
     if picks.len() < 2 {
         return Err(CadError::TooFewPoints);
     }
-    let snaps = plan.snap_points();
     // A pick is a snap point, or a free point clicked anywhere on the
     // drawing (`p:x,y`, see `cablepath_app_dto::picks`).
     let points: Vec<SnapPoint> = picks
         .iter()
         .map(|id| {
-            if let Some(s) = snaps.iter().find(|s| &s.id == id) {
-                return Ok(s.clone());
+            if let Some(s) = plan.find_snap_point(id) {
+                return Ok(s);
             }
             cablepath_app_dto::picks::parse_free_pick(id)
                 .map(|[x, y]| SnapPoint {
