@@ -412,10 +412,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Diff\u{e9}rence",
         "Difference",
     ),
-    (
-        "Capacit\u{e9} d\u{e9}pass\u{e9}e : r\u{e9}partissez les murs sur plusieurs processeurs.",
-        "Capacity exceeded: spread the walls across more processors.",
-    ),
     ("Charge en pixels (MP)", "Pixel load (MP)"),
     ("Disposition", "Layout"),
     ("Entr\u{e9}es", "Inputs"),
@@ -3684,4 +3680,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Aile droite", "Add right wing"),
     ("D\u{e9}placer la ligne vers", "Move run to"),
     ("Processeur\u{2026}", "Processor\u{2026}"),
+    (
+        "Aucun mod\u{e8}le seul ne convient : r\u{e9}partissez les murs sur plusieurs processeurs.",
+        "No single model fits: split the walls across processors.",
+    ),
+    ("Conviendrait sur :", "Would fit on:"),
+    ("Circuits n\u{e9}cessaires", "Circuits needed"),
 ];

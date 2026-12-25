@@ -136,8 +136,17 @@ fn processor_card(
             String::new()
         }
     );
+    let fits = if over {
+        cablepath_ledwall::analysis::models_that_fit(rep, pr.id)
+    } else {
+        Vec::new()
+    };
     let hint = over.then(|| {
-        view! { <p class="led-hint warn">{tr("Capacit\u{e9} d\u{e9}pass\u{e9}e : r\u{e9}partissez les murs sur plusieurs processeurs.")}</p> }
+        if fits.is_empty() {
+            view! { <p class="led-hint warn" data-testid="led-fit-none">{tr("Aucun mod\u{e8}le seul ne convient : r\u{e9}partissez les murs sur plusieurs processeurs.")}</p> }.into_any()
+        } else {
+            view! { <p class="led-hint warn" data-testid="led-fit-some">{format!("{} {}", tr("Conviendrait sur :"), fits.join(", "))}</p> }.into_any()
+        }
     });
     let hint2 = (!over && bad).then(|| {
         view! { <p class="led-hint warn">{tr("Probl\u{e8}me de placement sur la toile : voyez la Carte processeur.")}</p> }
@@ -153,6 +162,9 @@ fn processor_card(
         </section>
     })
 }
+
+/// Circuit voltages shown in the circuits-needed table (StageBay choice; the upstream list is not in its public source).
+const CIRCUIT_VOLTS: [u32; 3] = [120, 208, 230];
 
 fn amps(watts: u64, volts: f64, three_phase: bool) -> String {
     let div = if three_phase {
@@ -259,6 +271,22 @@ pub fn resources_view(p: &LedProject, rep: &Report) -> impl IntoView {
             </tr> }
         })
         .collect_view();
+    let circuit_rows = p
+        .walls
+        .iter()
+        .enumerate()
+        .filter_map(|(i, w)| rep.walls.get(&i).map(|wr| (w, wr)))
+        .map(|(w, wr)| {
+            let cells = CIRCUIT_VOLTS
+                .iter()
+                .map(|v| {
+                    let cap = cablepath_ledwall::analysis::circuit_capacity(p, &wr.spec, Some(*v), false);
+                    view! { <td class="mono">{wr.panel_count.div_ceil(cap as u32)}</td> }
+                })
+                .collect_view();
+            view! { <tr><td class="l">{w.name.clone()}</td>{cells}</tr> }
+        })
+        .collect_view();
     let t = &rep.totals;
     let services: [(&str, f64, bool); 5] = [
         ("120 V 1\u{3a6}", 120.0, false),
@@ -298,6 +326,12 @@ pub fn resources_view(p: &LedProject, rep: &Report) -> impl IntoView {
                 <td class="mono">{amps(t.w_max, volts, false)}</td>
                 <td class="mono">{t.circuits}</td><td class="mono">{t.data_runs}</td><td></td>
             </tr></tfoot></table></div>
+            <h3>{tr("Circuits n\u{e9}cessaires")}</h3>
+            <section class="led-card" data-testid="led-circuits">
+                <header><b>{format!("{} A @ {} %", p.settings.breaker_amps, p.settings.derate_pct)}</b></header>
+                <table class="table"><thead><tr><th class="l">{tr("Mur")}</th>{CIRCUIT_VOLTS.iter().map(|v| view! { <th>{format!("{v} V")}</th> }).collect_view()}</tr></thead>
+                <tbody>{circuit_rows}</tbody></table>
+            </section>
             <h3>{tr("Alimentation du site")}</h3>
             <div class="led-cards">
                 <section class="led-card"><header><b>{tr("Amp\u{e8}res : max / typique")}</b></header><table class="table"><tbody>{service_rows}</tbody></table></section>
