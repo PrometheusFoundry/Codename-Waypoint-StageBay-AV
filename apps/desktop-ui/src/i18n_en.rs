@@ -28,6 +28,14 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Purple",
     ),
     (
+        "Rotation X : bascule (\u{b0})",
+        "Rotation X: tilt (\u{b0})",
+    ),
+    (
+        "Rotation Y : pivot (\u{b0})",
+        "Rotation Y: turn (\u{b0})",
+    ),
+    (
         "Point d\u{2019}ancrage X (%)",
         "Anchor point X (%)",
     ),

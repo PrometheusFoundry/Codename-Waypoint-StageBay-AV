@@ -83,6 +83,16 @@ const osc = (address) => { const pad = (s) => { const b = Buffer.alloc((s.length
       return { before, corner, centre };
     });
     assert.strictEqual(anchor.corner, '100% 0%', 'the anchor point does not move the turning point');
+    const tilt = await engine().evaluate(() => {
+      const eng = playback.engine, run = [...eng.runs.values()].find((r) => r.el && r.cue.type !== 'text');
+      const read = () => run.layer.style.transform;
+      const flat = read();
+      run.cue.rotationX = 40; run.cue.rotationY = -25; eng.applyDisplay(run); const tipped = read();
+      run.cue.rotationX = 0; run.cue.rotationY = 0; eng.applyDisplay(run); const back = read();
+      return { flat, tipped, back };
+    });
+    assert.ok(/perspective\(.*rotateX\(40deg\) rotateY\(-25deg\)/.test(tilt.tipped), 'rotation X and Y do not reach the picture');
+    assert.ok(!/rotateX|perspective/.test(tilt.flat) && !/rotateX|perspective/.test(tilt.back), 'a flat picture should have no 3D transform');
     assert.strictEqual(anchor.centre, '50% 50%', 'the anchor point does not return to the centre');
     assert.ok(scaling, 'no picture was running to check the scaling on');
     assert.deepStrictEqual(scaling, { before: '', sharp: 'pixelated', smooth: '' }, 'the scaling choice does not reach the picture');
