@@ -3,26 +3,86 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
-    ("Rouge", "Red"),
-    ("Orange", "Orange"),
-    ("Jaune", "Yellow"),
-    ("Vert", "Green"),
-    ("Bleu", "Blue"),
-    ("Violet", "Purple"),
-    ("Rotation X : bascule (\u{b0})", "Rotation X: tilt (\u{b0})"),
-    ("Rotation Y : pivot (\u{b0})", "Rotation Y: turn (\u{b0})"),
-    ("Point d\u{2019}ancrage X (%)", "Anchor point X (%)"),
-    ("Point d\u{2019}ancrage Y (%)", "Anchor point Y (%)"),
-    ("Mise \u{e0} l\u{2019}\u{e9}chelle", "Scaling"),
-    ("Liss\u{e9}e", "Smooth"),
-    ("Nette (pixels visibles)", "Sharp (square pixels)"),
-    ("D\u{e9}clencheurs", "Triggers"),
-    ("Touche", "Key"),
-    ("Horloge", "Clock"),
-    ("+ Touche", "+ Key"),
-    ("+ Heure", "+ Time"),
-    ("Appuyez sur une touche", "Press a key"),
-    ("Appuyez sur la touche voulue.", "Press the key you want."),
+    (
+        "Rouge",
+        "Red",
+    ),
+    (
+        "Orange",
+        "Orange",
+    ),
+    (
+        "Jaune",
+        "Yellow",
+    ),
+    (
+        "Vert",
+        "Green",
+    ),
+    (
+        "Bleu",
+        "Blue",
+    ),
+    (
+        "Violet",
+        "Purple",
+    ),
+    (
+        "Rotation X : bascule (\u{b0})",
+        "Rotation X: tilt (\u{b0})",
+    ),
+    (
+        "Rotation Y : pivot (\u{b0})",
+        "Rotation Y: turn (\u{b0})",
+    ),
+    (
+        "Point d\u{2019}ancrage X (%)",
+        "Anchor point X (%)",
+    ),
+    (
+        "Point d\u{2019}ancrage Y (%)",
+        "Anchor point Y (%)",
+    ),
+    (
+        "Mise \u{e0} l\u{2019}\u{e9}chelle",
+        "Scaling",
+    ),
+    (
+        "Liss\u{e9}e",
+        "Smooth",
+    ),
+    (
+        "Nette (pixels visibles)",
+        "Sharp (square pixels)",
+    ),
+    (
+        "D\u{e9}clencheurs",
+        "Triggers",
+    ),
+    (
+        "Touche",
+        "Key",
+    ),
+    (
+        "Horloge",
+        "Clock",
+    ),
+    (
+        "+ Touche",
+        "+ Key",
+    ),
+    (
+        "+ Heure",
+        "+ Time",
+    ),
+    (
+        "Appuyez sur une touche",
+        "Press a key",
+    ),
+    (
+        "Appuyez sur la touche voulue.",
+        "Press the key you want.",
+    ),
     (
         "est d\u{e9}j\u{e0} un raccourci de",
         "is already a shortcut for",
@@ -35,34 +95,43 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Tranches : parties du fichier jou\u{e9}es dans l\u{2019}ordre (fin vide = jusqu\u{2019}\u{e0} la fin, r\u{e9}p\u{e9}titions 0 = sans fin, derni\u{e8}re tranche seulement)",
         "Slices: parts of the file played in order (empty end = to the end of the file, repeats 0 = forever, last slice only)",
     ),
-    ("+ Tranche", "+ Slice"),
     (
-        "Aucun processeur : ajoutez-en un.",
-        "No processor: add one.",
+        "+ Tranche",
+        "+ Slice",
     ),
+    ("Aucun processeur : ajoutez-en un.", "No processor: add one."),
     ("bureau en mosa\u{ef}que", "mosaic desktop"),
     ("toile d\u{2019}entr\u{e9}e", "input canvas"),
-    (
-        "Aimanter \u{e0} la grille des panneaux",
-        "Snap to the panel grid",
-    ),
+    ("Aimanter \u{e0} la grille des panneaux", "Snap to the panel grid"),
     ("Auto-placement", "Auto-pack"),
-    (
-        "Glissez les murs pour les placer sur la toile d\u{2019}entr\u{e9}e du processeur.",
-        "Drag walls to place them on the processor's input canvas.",
-    ),
+    ("Glissez les murs pour les placer sur la toile d\u{2019}entr\u{e9}e du processeur.", "Drag walls to place them on the processor's input canvas."),
     ("Alimentation du site", "Site power"),
     ("Amp\u{e8}res : max / typique", "Amps: max / typical"),
     ("Bureau en mosa\u{ef}que", "Mosaic desktop"),
-    ("Effets audio", "Audio effects"),
-    ("Effets vid\u{e9}o", "Video effects"),
+    (
+        "Effets audio",
+        "Audio effects",
+    ),
+    (
+        "Effets vid\u{e9}o",
+        "Video effects",
+    ),
     (
         "R\u{e9}initialiser ces r\u{e9}glages",
         "Reset these settings",
     ),
-    ("Fin de lecture", "At end"),
-    ("Vitesse", "Rate"),
-    ("Garder la hauteur", "Hold pitch"),
+    (
+        "Fin de lecture",
+        "At end",
+    ),
+    (
+        "Vitesse",
+        "Rate",
+    ),
+    (
+        "Garder la hauteur",
+        "Hold pitch",
+    ),
     (
         "Fondu encha\u{ee}n\u{e9} vers la suivante",
         "Crossfade into next",
@@ -71,35 +140,110 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Dur\u{e9}e du fondu encha\u{ee}n\u{e9} (s)",
         "Crossfade time (s)",
     ),
-    ("Fondu au noir vers la suivante", "Fade to black into next"),
-    ("Dur\u{e9}e du fondu au noir (s)", "Fade to black time (s)"),
-    ("Muet", "Mute"),
-    ("Gain d'entr\u{e9}e (dB)", "Input trim (dB)"),
-    ("Routage des canaux", "Channel routing"),
-    ("Inverser la phase G", "Invert polarity L"),
-    ("Inverser la phase D", "Invert polarity R"),
+    (
+        "Fondu au noir vers la suivante",
+        "Fade to black into next",
+    ),
+    (
+        "Dur\u{e9}e du fondu au noir (s)",
+        "Fade to black time (s)",
+    ),
+    (
+        "Muet",
+        "Mute",
+    ),
+    (
+        "Gain d'entr\u{e9}e (dB)",
+        "Input trim (dB)",
+    ),
+    (
+        "Routage des canaux",
+        "Channel routing",
+    ),
+    (
+        "Inverser la phase G",
+        "Invert polarity L",
+    ),
+    (
+        "Inverser la phase D",
+        "Invert polarity R",
+    ),
     (
         "Carte son (vide = d\u{e9}faut)",
         "Audio device (empty = default)",
     ),
-    ("Contourner tous les effets", "Bypass all effects"),
-    ("D\u{e9}bruitage", "Denoise"),
-    ("D\u{e9}bruitage : quantit\u{e9} (%)", "Denoise amount (%)"),
-    ("Filtre passe-haut", "High-pass"),
-    ("Passe-haut (Hz)", "High-pass (Hz)"),
-    ("Filtre passe-bas", "Low-pass"),
-    ("Passe-bas (Hz)", "Low-pass (Hz)"),
-    ("\u{c9}galiseur", "Equaliser"),
-    ("EQ grave : fr\u{e9}quence (Hz)", "EQ low freq (Hz)"),
-    ("EQ grave (dB)", "EQ low (dB)"),
-    ("EQ m\u{e9}dium : fr\u{e9}quence (Hz)", "EQ mid freq (Hz)"),
-    ("EQ m\u{e9}dium (dB)", "EQ mid (dB)"),
-    ("EQ m\u{e9}dium : Q", "EQ mid Q"),
-    ("EQ aigu : fr\u{e9}quence (Hz)", "EQ high freq (Hz)"),
-    ("EQ aigu (dB)", "EQ high (dB)"),
-    ("Compresseur : seuil (dB)", "Compressor threshold (dB)"),
-    ("Compresseur : ratio", "Compressor ratio"),
-    ("Compresseur : attaque (s)", "Compressor attack (s)"),
+    (
+        "Contourner tous les effets",
+        "Bypass all effects",
+    ),
+    (
+        "D\u{e9}bruitage",
+        "Denoise",
+    ),
+    (
+        "D\u{e9}bruitage : quantit\u{e9} (%)",
+        "Denoise amount (%)",
+    ),
+    (
+        "Filtre passe-haut",
+        "High-pass",
+    ),
+    (
+        "Passe-haut (Hz)",
+        "High-pass (Hz)",
+    ),
+    (
+        "Filtre passe-bas",
+        "Low-pass",
+    ),
+    (
+        "Passe-bas (Hz)",
+        "Low-pass (Hz)",
+    ),
+    (
+        "\u{c9}galiseur",
+        "Equaliser",
+    ),
+    (
+        "EQ grave : fr\u{e9}quence (Hz)",
+        "EQ low freq (Hz)",
+    ),
+    (
+        "EQ grave (dB)",
+        "EQ low (dB)",
+    ),
+    (
+        "EQ m\u{e9}dium : fr\u{e9}quence (Hz)",
+        "EQ mid freq (Hz)",
+    ),
+    (
+        "EQ m\u{e9}dium (dB)",
+        "EQ mid (dB)",
+    ),
+    (
+        "EQ m\u{e9}dium : Q",
+        "EQ mid Q",
+    ),
+    (
+        "EQ aigu : fr\u{e9}quence (Hz)",
+        "EQ high freq (Hz)",
+    ),
+    (
+        "EQ aigu (dB)",
+        "EQ high (dB)",
+    ),
+    (
+        "Compresseur : seuil (dB)",
+        "Compressor threshold (dB)",
+    ),
+    (
+        "Compresseur : ratio",
+        "Compressor ratio",
+    ),
+    (
+        "Compresseur : attaque (s)",
+        "Compressor attack (s)",
+    ),
     (
         "Compresseur : rel\u{e2}chement (s)",
         "Compressor release (s)",
@@ -108,46 +252,166 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Compresseur : gain de sortie (dB)",
         "Compressor make-up (dB)",
     ),
-    ("De-esser", "De-esser"),
-    ("De-esser : seuil (dB)", "De-esser threshold (dB)"),
-    ("De-esser : fr\u{e9}quence (Hz)", "De-esser frequency (Hz)"),
-    ("De-esser : Q", "De-esser Q"),
-    ("Position X (%)", "Position X (%)"),
-    ("Position Y (%)", "Position Y (%)"),
-    ("\u{c9}chelle", "Scale"),
-    ("Garder les proportions", "Lock aspect"),
-    ("\u{c9}chelle Y", "Scale Y"),
-    ("Mode de fusion", "Blend mode"),
-    ("Remplacer le calque", "Replace layer"),
-    ("Rognage gauche (%)", "Crop left (%)"),
-    ("Rognage droite (%)", "Crop right (%)"),
-    ("Rognage haut (%)", "Crop top (%)"),
-    ("Rognage bas (%)", "Crop bottom (%)"),
-    ("Bord adouci (%)", "Soft edge (%)"),
-    ("Miroir", "Mirror"),
-    ("Retourner", "Flip"),
-    ("Luminosit\u{e9} (%)", "Brightness (%)"),
-    ("Contraste (%)", "Contrast (%)"),
-    ("Saturation (%)", "Saturation (%)"),
-    ("Teinte (\u{b0})", "Hue (\u{b0})"),
-    ("Flou (px)", "Blur (px)"),
-    ("Niveaux de gris (%)", "Greyscale (%)"),
-    ("S\u{e9}pia (%)", "Sepia (%)"),
-    ("Inversion (%)", "Invert (%)"),
-    ("Garder la derni\u{e8}re image", "Hold last frame"),
-    ("St\u{e9}r\u{e9}o", "Stereo"),
-    ("Inverser G/D", "Swap L/R"),
-    ("Mono", "Mono"),
-    ("G vers les deux", "L to both"),
-    ("D vers les deux", "R to both"),
-    ("Normal", "Normal"),
-    ("\u{c9}cran", "Screen"),
-    ("Addition", "Add"),
-    ("Multiplier", "Multiply"),
-    ("Incrustation", "Overlay"),
-    ("\u{c9}claircir", "Lighten"),
-    ("Assombrir", "Darken"),
-    ("Diff\u{e9}rence", "Difference"),
+    (
+        "De-esser",
+        "De-esser",
+    ),
+    (
+        "De-esser : seuil (dB)",
+        "De-esser threshold (dB)",
+    ),
+    (
+        "De-esser : fr\u{e9}quence (Hz)",
+        "De-esser frequency (Hz)",
+    ),
+    (
+        "De-esser : Q",
+        "De-esser Q",
+    ),
+    (
+        "Position X (%)",
+        "Position X (%)",
+    ),
+    (
+        "Position Y (%)",
+        "Position Y (%)",
+    ),
+    (
+        "\u{c9}chelle",
+        "Scale",
+    ),
+    (
+        "Garder les proportions",
+        "Lock aspect",
+    ),
+    (
+        "\u{c9}chelle Y",
+        "Scale Y",
+    ),
+    (
+        "Mode de fusion",
+        "Blend mode",
+    ),
+    (
+        "Remplacer le calque",
+        "Replace layer",
+    ),
+    (
+        "Rognage gauche (%)",
+        "Crop left (%)",
+    ),
+    (
+        "Rognage droite (%)",
+        "Crop right (%)",
+    ),
+    (
+        "Rognage haut (%)",
+        "Crop top (%)",
+    ),
+    (
+        "Rognage bas (%)",
+        "Crop bottom (%)",
+    ),
+    (
+        "Bord adouci (%)",
+        "Soft edge (%)",
+    ),
+    (
+        "Miroir",
+        "Mirror",
+    ),
+    (
+        "Retourner",
+        "Flip",
+    ),
+    (
+        "Luminosit\u{e9} (%)",
+        "Brightness (%)",
+    ),
+    (
+        "Contraste (%)",
+        "Contrast (%)",
+    ),
+    (
+        "Saturation (%)",
+        "Saturation (%)",
+    ),
+    (
+        "Teinte (\u{b0})",
+        "Hue (\u{b0})",
+    ),
+    (
+        "Flou (px)",
+        "Blur (px)",
+    ),
+    (
+        "Niveaux de gris (%)",
+        "Greyscale (%)",
+    ),
+    (
+        "S\u{e9}pia (%)",
+        "Sepia (%)",
+    ),
+    (
+        "Inversion (%)",
+        "Invert (%)",
+    ),
+    (
+        "Garder la derni\u{e8}re image",
+        "Hold last frame",
+    ),
+    (
+        "St\u{e9}r\u{e9}o",
+        "Stereo",
+    ),
+    (
+        "Inverser G/D",
+        "Swap L/R",
+    ),
+    (
+        "Mono",
+        "Mono",
+    ),
+    (
+        "G vers les deux",
+        "L to both",
+    ),
+    (
+        "D vers les deux",
+        "R to both",
+    ),
+    (
+        "Normal",
+        "Normal",
+    ),
+    (
+        "\u{c9}cran",
+        "Screen",
+    ),
+    (
+        "Addition",
+        "Add",
+    ),
+    (
+        "Multiplier",
+        "Multiply",
+    ),
+    (
+        "Incrustation",
+        "Overlay",
+    ),
+    (
+        "\u{c9}claircir",
+        "Lighten",
+    ),
+    (
+        "Assombrir",
+        "Darken",
+    ),
+    (
+        "Diff\u{e9}rence",
+        "Difference",
+    ),
     (
         "Capacit\u{e9} d\u{e9}pass\u{e9}e : r\u{e9}partissez les murs sur plusieurs processeurs.",
         "Capacity exceeded: spread the walls across more processors.",
@@ -2336,16 +2600,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("pleine profondeur", "full depth"),
     ("caisse", "case"),
     ("Emplacement", "Location"),
-    (
-        "D\u{e9}placer le groupe ensemble",
-        "Move the group together",
-    ),
+    ("D\u{e9}placer le groupe ensemble", "Move the group together"),
     ("Aucune entr\u{e9}e", "No input"),
     ("Routage matriciel", "Matrix routing"),
-    (
-        "Copier le script du pont Smode",
-        "Copy the Smode bridge script",
-    ),
+    ("Copier le script du pont Smode", "Copy the Smode bridge script"),
     (
         "Pour les \u{e9}ditions de Smode sans serveur HTTP : collez-le dans un \u{e9}l\u{e9}ment Python Script de Smode (Launch Mode : At Every Update), puis ajoutez un serveur HTTP 127.0.0.1, port 8081.",
         "For Smode editions without an HTTP server: paste it into a Smode Python Script element (Launch Mode: At Every Update), then add an HTTP server at 127.0.0.1, port 8081.",
@@ -3385,14 +3643,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Hauteur moins un panneau", "Height minus one panel"),
     ("Hauteur plus un panneau", "Height plus one panel"),
     ("Ajuster aux murs", "Fit to walls"),
-    (
-        "Disposition sc\u{e8}ne (d\u{e9}pli\u{e9}e)",
-        "Stage layout (unrolled)",
-    ),
-    (
-        "Selon la disposition des entr\u{e9}es",
-        "Match input layout",
-    ),
+    ("Disposition sc\u{e8}ne (d\u{e9}pli\u{e9}e)", "Stage layout (unrolled)"),
+    ("Selon la disposition des entr\u{e9}es", "Match input layout"),
     ("Murs", "Walls"),
     ("Aimanter aux panneaux", "Snap to panels"),
     ("Masque PNG", "Mask PNG"),
@@ -3404,30 +3656,15 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "glissez les murs pour placer leur contenu \u{b7} masque : murs transparents, le reste noir",
         "drag walls to place their content \u{b7} mask: walls transparent, the rest black",
     ),
-    (
-        "Largeur et hauteur : des nombres sup\u{e9}rieurs \u{e0} z\u{e9}ro.",
-        "Width and height: numbers above zero.",
-    ),
-    (
-        "Nom requis (80 caract\u{e8}res au plus).",
-        "Name required (80 characters at most).",
-    ),
-    (
-        "Taille physique : au plus 100 m de c\u{f4}t\u{e9}.",
-        "Physical size: 100 m a side at most.",
-    ),
-    (
-        "Pixels : de 1 \u{e0} 65536 de c\u{f4}t\u{e9}.",
-        "Pixels: 1 to 65536 a side.",
-    ),
+    ("Largeur et hauteur : des nombres sup\u{e9}rieurs \u{e0} z\u{e9}ro.", "Width and height: numbers above zero."),
+    ("Nom requis (80 caract\u{e8}res au plus).", "Name required (80 characters at most)."),
+    ("Taille physique : au plus 100 m de c\u{f4}t\u{e9}.", "Physical size: 100 m a side at most."),
+    ("Pixels : de 1 \u{e0} 65536 de c\u{f4}t\u{e9}.", "Pixels: 1 to 65536 a side."),
     ("\u{c9}crans personnalis\u{e9}s", "Custom screens"),
     ("Supprimer l\u{2019}\u{e9}cran", "Delete screen"),
     ("Ajouter un \u{e9}cran", "Add a screen"),
     ("Taille physique l \u{d7} h", "Physical size w \u{d7} h"),
-    (
-        "R\u{e9}solution (px) l \u{d7} h",
-        "Resolution (px) w \u{d7} h",
-    ),
+    ("R\u{e9}solution (px) l \u{d7} h", "Resolution (px) w \u{d7} h"),
     ("Ajouter l\u{2019}\u{e9}cran", "Add screen"),
     ("aucun", "none"),
     ("Peindre avec", "Paint with"),
