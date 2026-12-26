@@ -40,3 +40,19 @@ fn core_sentences_translate_and_keep_their_values() {
     // Unknown text is returned unchanged.
     assert_eq!(to_english("texte inconnu"), "texte inconnu");
 }
+
+#[test]
+fn create_project_store_refusals_are_english() {
+    assert_eq!(
+        to_english("C:\\Shows\\Alpha.cablepath existe déjà"),
+        "C:\\Shows\\Alpha.cablepath already exists"
+    );
+    assert_eq!(
+        to_english("aucun projet à /tmp/x.cablepath"),
+        "no project at /tmp/x.cablepath"
+    );
+    assert_eq!(
+        to_english("/tmp/x n'est pas un projet CablePath (non modifié)"),
+        "/tmp/x is not a CablePath project (left unchanged)"
+    );
+}

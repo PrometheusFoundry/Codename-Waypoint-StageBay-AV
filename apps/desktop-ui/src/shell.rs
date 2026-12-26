@@ -108,7 +108,7 @@ pub fn ProjectToolbar(
                 {typed(ProjectAction::Open, "project-path-open", tr("Ouvrir"))}
                 {typed(ProjectAction::SaveDemo, "project-path-demo", tr("Enregistrer la d\u{e9}mo synth\u{e9}tique"))}
             </details>
-            {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{e}</p> })}
+            {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="project-error">{crate::i18n_msg::tr_msg(&e)}</p> })}
             {move || {
                 let list = others();
                 (!list.is_empty()).then(|| view! {

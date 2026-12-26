@@ -215,6 +215,14 @@ pub const TEMPLATES: &[(&str, &str)] = &[
         "{} : type « {} » sans longueurs standard (bibliothèque ou inventaire)",
         "{}: type “{}” has no standard lengths (library or inventory)",
     ),
+    // Project store failures (app_core::store_message).
+    ("{} existe déjà", "{} already exists"),
+    ("aucun projet à {}", "no project at {}"),
+    (
+        "{} n'est pas un projet CablePath (non modifié)",
+        "{} is not a CablePath project (left unchanged)",
+    ),
+    ("le dossier {} n'existe pas", "folder {} does not exist"),
 ];
 
 /// Matches `text` against a template with `{}` slots and returns the values.
