@@ -124,3 +124,29 @@ fn the_needs_page_shows_each_department_category_and_both_totals() {
         assert!(html.contains("2 \u{d7} 100'"), "{html}");
     });
 }
+
+#[test]
+fn the_needs_of_one_project_never_show_in_another() {
+    use cablepath_app_dto::needs::CableNeedsDto;
+    use cablepath_desktop_ui::needs_ui::NeedsCtl;
+    let owner = Owner::new();
+    owner.with(|| {
+        let ctl = NeedsCtl {
+            data: RwSignal::new(None),
+            loading: RwSignal::new(false),
+            export_note: RwSignal::new(None),
+            project: RwSignal::new(String::new()),
+            on_refresh: Callback::new(|()| {}),
+            on_export: Callback::new(|_| {}),
+        };
+        ctl.project_seen("a");
+        ctl.data.set(Some(Ok(CableNeedsDto::default())));
+        ctl.export_note.set(Some(Ok("a.csv".into())));
+        // An edit of the same project keeps the list until a refresh.
+        ctl.project_seen("a");
+        assert!(ctl.data.get_untracked().is_some());
+        ctl.project_seen("b");
+        assert!(ctl.data.get_untracked().is_none());
+        assert!(ctl.export_note.get_untracked().is_none());
+    });
+}

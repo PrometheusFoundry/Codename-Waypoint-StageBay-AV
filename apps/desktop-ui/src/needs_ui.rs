@@ -22,6 +22,21 @@ pub struct NeedsCtl {
     pub on_export: Callback<&'static str>,
     /// Where the last CSV went (path), or why not.
     pub export_note: RwSignal<Option<Result<String, String>>>,
+    /// Folder of the project the answer is for.
+    pub project: RwSignal<String>,
+}
+
+impl NeedsCtl {
+    /// The open project, on every state from the core: another one starts
+    /// without the last answer.
+    pub fn project_seen(&self, path: &str) {
+        if self.project.with_untracked(|p| p == path) {
+            return;
+        }
+        self.project.set(path.to_string());
+        self.data.set(None);
+        self.export_note.set(None);
+    }
 }
 
 fn len(um: Option<i64>, units: UnitMode) -> String {

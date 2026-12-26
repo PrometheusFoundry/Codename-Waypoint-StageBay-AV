@@ -41,7 +41,6 @@ devices follows the traced path between them.
 | `cargo check` of the Tauri crate on Linux | VERIFIED |
 | clippy on `cablepath-needs`, all targets | VERIFIED, clean |
 | Independent review, four rounds | nothing critical or high left (`critic-cable-needs-2026-12-26.md`) |
-| `project-store` tests after the last merge | NOT RUN (not touched) |
 | Workspace clippy | NOT RUN |
 | Real window, Windows, macOS, CSV opened in Excel | NOT RUN |
 | A real project | NOT RUN: synthetic data only |
@@ -65,9 +64,16 @@ devices follows the traced path between them.
 
 ## Remaining work and next step
 
-The Cable Path page shows the list: departments, categories, stock pieces and
-warnings, with the two export buttons. Then check it in a real window on a real
-project, outside git.
+Check the tab in a real window on a real project, outside git.
+
+## Update after the merges
+
+- The page came in with #344 ("Besoins en câbles" tab of Cable Path). Main
+  (#341, #342) is merged in too. Checks on the merged tree: core crates and
+  `project-store`, `desktop-ui` (453 tests), wasm32 and Tauri `cargo check`, all pass.
+- Fixed after that: the tab kept the list of the previous project when another
+  was opened. Test in `apps/desktop-ui/tests/department_prompt.rs`; that file
+  and the wasm32 check re-run, the full `desktop-ui` suite not.
 
 ## Storage & Cleanup Report
 
