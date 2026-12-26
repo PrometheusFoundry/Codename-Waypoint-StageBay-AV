@@ -100,6 +100,14 @@ pub fn family_table() -> Vec<(&'static str, &'static str)> {
     RULES.iter().map(|r| (r.family, r.connector)).collect()
 }
 
+/// The cable family of a product name (`SDI 12g 25'` is SDI), `None` when the name does not
+/// start like a cable product of the table.
+pub fn family_of(name: &str) -> Option<&'static str> {
+    match_rule(name)
+        .filter(|(_, exact)| *exact)
+        .map(|(i, _)| RULES[i].family)
+}
+
 /// Why an import was refused. Messages are French (shown as-is in the UI).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InventoryError {

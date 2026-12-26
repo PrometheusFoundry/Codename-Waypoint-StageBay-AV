@@ -165,3 +165,20 @@ Checks: desktop-ui lib 54, i18n 7, render 105, showplayer 69 pass; `scripts/e2e/
 ## Storage & Cleanup Report (M12)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+
+## M13: a media cue starts the player by itself
+
+- Owner: Claude. Date: 2026-12-26.
+- Why: on the Windows retest, GO on an audio cue answered "the media player is not running: open the Media Server page once", and after Stop or Panic the player had to be started again by a video cue.
+- Change: `apps/desktop-ui/media-server-slot.js` only. `window.stagebayMedia` now creates the player (operator page and playback page) behind the page that shows when a **start** arrives and no player exists, keeps the cue in a queue, and sends the queue 600 ms after the two pages have linked up. A stop, pause, resume or edit with no player is a quiet no-op. A panic drops cues still waiting. It still answers `false` when there is no desktop shell.
+- Check run: `node scripts/e2e/media-slot-autostart.js` (the real slot script against stand-ins for the page): 4 cases, VERIFIED.
+- NOT RUN: a real StageBay window on Windows. Repo rule: slot-script changes are run in a real window before they are merged. The 600 ms wait before the first cue is a guess; the check is that GO on an audio cue right after the app starts plays, and a second GO after a Panic also plays.
+- Not changed: the French/English message for "player not running" (now only seen without a desktop shell).
+
+## Storage & Cleanup Report
+
+- Disk space before / after session: NOT RUN (cloud session, no build; only a Node script ran).
+- Storage recovered: none. Build artifacts removed: none.
+- Remaining oversized directories: UNVERIFIED (nothing measured).
+- Cleanup skipped: all, nothing generated.
+- Recommended: none.

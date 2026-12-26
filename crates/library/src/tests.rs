@@ -497,3 +497,29 @@ fn svg_wraps_long_device_names_to_fit_the_box() {
     let word = wrap_label("ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ");
     assert!(word.iter().all(|l| l.chars().count() <= 19), "{word:?}");
 }
+
+mod pinned {
+    use crate::diagram::{Pins, sub_diagram, with_pinned};
+    use crate::Diagram;
+
+    #[test]
+    fn empty_gear_still_has_a_master_canvas() {
+        let subs = with_pinned(vec![], &Pins::new());
+        assert_eq!(subs.len(), 1);
+        assert_eq!(subs[0].diagram, Diagram::Master);
+        assert!(subs[0].devices.is_empty());
+    }
+
+    #[test]
+    fn pinned_devices_join_only_their_own_diagram() {
+        let mut pins = Pins::new();
+        pins.entry("MASTER".into()).or_default().insert("B".into(), (0, 0));
+        pins.entry("VIDEO".into()).or_default().insert("A".into(), (10, 10));
+        let subs = with_pinned(
+            vec![sub_diagram(Diagram::Master, &[]), sub_diagram(Diagram::Video, &[])],
+            &pins,
+        );
+        assert_eq!(subs[0].devices, vec!["B".to_string()]);
+        assert_eq!(subs[1].devices, vec!["A".to_string()]);
+    }
+}
