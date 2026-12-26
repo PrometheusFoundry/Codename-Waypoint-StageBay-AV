@@ -20,7 +20,8 @@ Transparent ProRes 4444 and HAP Alpha films with premultiplied colour, kept tran
   ProRes 4444 128,0,0, transparent PNG film 127,0,0, all right. Premultiplied ProRes 4444 and HAP Alpha 64,0,0 instead of 128,0,0: FAILED.
 - Windows, FFmpeg alone, build of 2026-11-01: with the mark the ProRes film gives 255,0,0 at alpha 128, without it 127,0,0 (VERIFIED).
 - `player-formats.js transparent` on Linux: 6 of 6 with FFmpeg 6.1 and with the build of 2026-12-25 (VERIFIED). 69 crate tests pass.
-- This change in the StageBay window on Windows: NOT RUN. macOS: NOT RUN.
+- This change in the StageBay window on Windows: 6 of 6 transparent films right, premultiplied ProRes 4444 128,0,0 and HAP Alpha
+  127,0,0, both freshly converted to VP9 with alpha (VERIFIED on one computer). macOS: NOT RUN.
 
 ## Known issues
 - Copies converted before this change are used again and stay dark: delete them from `StageBay Converted` and add the film again.
@@ -34,4 +35,4 @@ Transparent ProRes 4444 and HAP Alpha films with premultiplied colour, kept tran
 - Recommended maintenance: none for the repository.
 
 ## Next step
-Run the two films in the StageBay window on Windows, then the 2-hour memory run.
+The 2-hour memory run on Windows.
