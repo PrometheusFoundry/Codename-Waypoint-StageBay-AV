@@ -690,7 +690,7 @@ fn viewer_bar_never_invents_a_zoom_or_coordinates() {
 
 // ---- DXF plan and tracing (append only) ----
 
-use cablepath_desktop_ui::plan::{PlanView, unresolved_ids};
+use cablepath_desktop_ui::plan::{PlanThumb, PlanView, unresolved_ids};
 use cablepath_desktop_ui::plan_demo;
 use cablepath_desktop_ui::workspace::{DrawingInfo, ObjectPanel, WorkspaceTools};
 use cablepath_desktop_ui::workspace_state::Tool;
@@ -743,6 +743,28 @@ fn plan_view_draws_the_drawing_and_keeps_the_info_out_of_the_canvas() {
     assert!(!html.contains("Parcours existant"));
     // The plan view shows no lengths of its own.
     assert!(!html.contains(" m<") && !html.contains("\u{b5}m"));
+}
+
+#[test]
+fn the_small_preview_shows_the_whole_drawing_once_it_is_read() {
+    let dto = plan_demo::plan_dto(&plan_demo::venue_plan().unwrap());
+    let ws = Workspace::new();
+    let html = |ws| view! { <PlanThumb plan=dto.clone() ws=ws /> }.to_html();
+    let shown = |html: &str, id: &str| {
+        let at = html.find(&format!("data-testid=\"{id}\"")).unwrap();
+        !tag_at(html, at).contains("hidden")
+    };
+    for html in [html(None), html(Some(ws))] {
+        assert!(shown(&html, "plan-thumb") && !shown(&html, "plan-thumb-whole"));
+    }
+    ws.view.set(Some(
+        cablepath_desktop_ui::plan_view::parse_info(
+            r#"{"extents":[0,0,9,9],"core":[0,0,9,9],"truncated":false,"skipped":[],"strokes":1,"layers":[]}"#,
+        )
+        .unwrap(),
+    ));
+    let read = html(Some(ws));
+    assert!(!shown(&read, "plan-thumb") && shown(&read, "plan-thumb-whole"));
 }
 
 fn traced_two() -> Vec<cablepath_app_dto::TracedPathDto> {

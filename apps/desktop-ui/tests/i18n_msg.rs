@@ -42,6 +42,22 @@ fn core_sentences_translate_and_keep_their_values() {
 }
 
 #[test]
+fn the_large_drawing_warning_is_translated() {
+    assert_eq!(
+        to_english(
+            "gros dessin plan.dwg (84 Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire (le DWG est converti en DXF en mémoire)"
+        ),
+        "large drawing plan.dwg (84 MB): reading it takes tens of seconds and a lot of memory (the DWG is converted to DXF in memory)"
+    );
+    assert_eq!(
+        to_english(
+            "gros dessin plan.dxf (40 Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire"
+        ),
+        "large drawing plan.dxf (40 MB): reading it takes tens of seconds and a lot of memory"
+    );
+}
+
+#[test]
 fn create_project_store_refusals_are_english() {
     assert_eq!(
         to_english("C:\\Shows\\Alpha.cablepath existe déjà"),

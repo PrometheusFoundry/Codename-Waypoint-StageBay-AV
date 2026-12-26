@@ -221,6 +221,24 @@ fn main() {
         if method == "POST" && path.starts_with("/invoke/") {
             let body = text.split("\r\n\r\n").nth(1).unwrap_or("{}");
             let a: Value = serde_json::from_str(body).unwrap_or(json!({}));
+            // Binary, as in the desktop shell: the page gets an `ArrayBuffer`.
+            if path == "/invoke/ws_plan_view" {
+                let view = ws
+                    .as_ref()
+                    .ok_or("aucun projet ouvert".to_string())
+                    .and_then(|w| w.open_drawing_bytes().map_err(|e| e.to_string()))
+                    .and_then(|(_, b)| cablepath_view::build_view(&b).map_err(|e| e.to_string()));
+                match view {
+                    Ok(v) => reply(&mut s, "200 OK", "application/octet-stream", &v.encode()),
+                    Err(e) => reply(
+                        &mut s,
+                        "500 Error",
+                        "application/json",
+                        json!(e).to_string().as_bytes(),
+                    ),
+                }
+                continue;
+            }
             match invoke(&mut ws, &path["/invoke/".len()..], &a) {
                 Ok(v) => reply(
                     &mut s,
