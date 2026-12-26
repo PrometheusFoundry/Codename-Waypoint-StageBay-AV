@@ -799,12 +799,29 @@ pub fn App() -> impl IntoView {
                 true,
             );
         } else {
-            invoke_ws(
-                "ws_trace",
-                crate::api::ws_trace_args(&p, ws.active_department.get_untracked().as_deref()),
+            // A new cable asks which department it belongs to first.
+            ws.dept_prompt.set(true);
+        }
+    });
+    let on_trace_in = Callback::new(move |choice: crate::department_ui::DeptChoice| {
+        ws.dept_prompt.set(false);
+        let p = picks.get_untracked();
+        match choice {
+            crate::department_ui::DeptChoice::Existing(key) => {
+                ws.active_department.set(Some(key.clone()));
+                invoke_ws(
+                    "ws_trace",
+                    crate::api::ws_trace_args(&p, Some(&key)),
+                    plan_error,
+                    true,
+                );
+            }
+            crate::department_ui::DeptChoice::Named(name, color) => invoke_ws(
+                "ws_trace_named_department",
+                crate::api::ws_trace_named_args(&p, &name, &color),
                 plan_error,
                 true,
-            );
+            ),
         }
     });
     let on_close = Callback::new(move |()| {
@@ -1801,6 +1818,7 @@ pub fn App() -> impl IntoView {
             <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents snaps=p.plan.snaps.clone()
                 layers=p.plan.layers.clone() on_finish=on_finish section=section
                 calibrate=wst.with_untracked(Option::is_some).then_some(calibrate_ctl) />
+            <crate::department_ui::DepartmentPrompt ws=ws on_choose=on_trace_in />
         }
         .into_any();
         let inventory = view! {

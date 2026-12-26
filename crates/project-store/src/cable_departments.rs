@@ -105,6 +105,22 @@ impl ProjectStore {
         Ok(())
     }
 
+    /// The department a typed name stands for: the existing one with the same
+    /// key (its colour is kept), else a new one in `color`. This is what
+    /// "Other" in the new-cable pop-up uses, so typing "audio" never makes a
+    /// duplicate.
+    pub fn ensure_cable_department(
+        &mut self,
+        name: &str,
+        color: &str,
+    ) -> Result<CableDepartmentRecord, StoreError> {
+        let key = key_from_name(name);
+        if let Some(d) = self.cable_departments()?.into_iter().find(|d| d.key == key) {
+            return Ok(d);
+        }
+        self.add_cable_department(name, color)
+    }
+
     /// Add a department at the end of the list. The key comes from the name;
     /// a name whose key is taken is refused.
     pub fn add_cable_department(
