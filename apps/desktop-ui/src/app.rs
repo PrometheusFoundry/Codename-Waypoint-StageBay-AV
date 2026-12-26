@@ -351,6 +351,19 @@ pub fn App() -> impl IntoView {
                 .filter_map(|r| r.department.clone().map(|d| (r.route_id.clone(), d)))
                 .collect(),
         );
+        ws.dept_cables.set(
+            st.cable_list
+                .routes
+                .iter()
+                .filter(|r| r.traced)
+                .map(|r| crate::workspace_state::DeptCable {
+                    id: r.route_id.clone(),
+                    from: r.from.clone(),
+                    to: r.to.clone(),
+                    department: r.department.clone(),
+                })
+                .collect(),
+        );
         ws.dept_totals.set(
             st.takeoff_groups
                 .iter()

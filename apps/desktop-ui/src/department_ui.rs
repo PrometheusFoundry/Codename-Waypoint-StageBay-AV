@@ -108,7 +108,94 @@ pub fn DepartmentsPanel(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
                     disabled=move || new_name.with(|n| n.trim().is_empty())
                     on:click=add>{tr("Ajouter")}</button>
             </div>
+            <DepartmentSorter ws=ws ctl=ctl />
         </section>
+    }
+}
+
+/// The easy regroup list: one row per cable with one coloured square per
+/// department. One click puts the cable in that department. "Tous" and
+/// "Non assign\u{e9}s" switch the list; the row of squares above it moves every
+/// cable of the shown list at once (one save, all or nothing).
+#[component]
+pub fn DepartmentSorter(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
+    let only_free = RwSignal::new(true);
+    let shown = move || {
+        let free = only_free.get();
+        ws.dept_cables.with(|v| {
+            v.iter()
+                .filter(|c| !free || c.department.is_none())
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
+    let squares = move |ids: Vec<String>| {
+        ws.departments
+            .get()
+            .into_iter()
+            .map(|d| {
+                let (key, ids) = (d.key.clone(), ids.clone());
+                let label = dept_name(&d);
+                view! {
+                    <button type="button" class="dept-sq" data-testid="dept-sq" data-dept=d.key.clone()
+                        style:background=d.color.clone()
+                        title=label.clone() aria-label=label
+                        disabled=move || ctl.busy.get()
+                        on:click=move |_| ctl.takeoff.on_assign_department.run((ids.clone(), Some(key.clone())))>
+                    </button>
+                }
+            })
+            .collect_view()
+    };
+    view! {
+        <div class="dept-sorter" data-testid="dept-sorter">
+            <div class="dept-sorter-head">
+                <button type="button" class="btn compact" data-testid="dept-sort-free"
+                    class:active=move || only_free.get() on:click=move |_| only_free.set(true)>
+                    {tr("Non assign\u{e9}s")}
+                </button>
+                <button type="button" class="btn compact" data-testid="dept-sort-all"
+                    class:active=move || !only_free.get() on:click=move |_| only_free.set(false)>
+                    {tr("Tous")}
+                </button>
+                <span class="muted small mono">{move || shown().len()}</span>
+            </div>
+            {move || {
+                let ids: Vec<String> = shown().into_iter().map(|c| c.id).collect();
+                (!ids.is_empty()).then(|| view! {
+                    <div class="dept-sorter-all">
+                        <span class="muted small">{tr("Tous ceux-ci \u{2192}")}</span>
+                        <span class="dept-sqs">{squares(ids)}</span>
+                    </div>
+                })
+            }}
+            <ul class="inv-list dept-sort-list">
+                {move || shown().into_iter().map(|c| {
+                    let color = c.department.as_ref().and_then(|k| color_of(ws, k));
+                    let ends = format!(
+                        "{} \u{2192} {}",
+                        c.from.clone().unwrap_or_else(|| "?".into()),
+                        c.to.clone().unwrap_or_else(|| "?".into())
+                    );
+                    view! {
+                        <li class="dept-sort-row" data-testid="dept-sort-row" data-route=c.id.clone()>
+                            <span class="dept-swatch" style:background=color.unwrap_or_else(|| "transparent".into())
+                                style:border="1px solid var(--line)"></span>
+                            <span class="mono">{c.id.clone()}</span>
+                            <span class="muted small dept-sort-ends">{ends}</span>
+                            <span class="dept-sqs">{squares(vec![c.id.clone()])}</span>
+                        </li>
+                    }
+                }).collect_view()}
+            </ul>
+            {move || shown().is_empty().then(|| view! {
+                <p class="muted small">{if only_free.get() {
+                    tr("Tous les c\u{e2}bles ont un d\u{e9}partement.")
+                } else {
+                    tr("Aucun c\u{e2}ble trac\u{e9}.")
+                }}</p>
+            })}
+        </div>
     }
 }
 
