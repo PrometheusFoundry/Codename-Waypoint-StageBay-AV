@@ -106,7 +106,10 @@ pub fn show(m: &MediaCue, field: Field) -> String {
 /// The video outputs the player reports (id, name); empty while it is not running.
 #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
 pub fn output_choices() -> Vec<(String, String)> {
-    let Ok(v) = js_sys::Reflect::get(&js_sys::global(), &wasm_bindgen::JsValue::from_str("stagebayOutputs")) else {
+    let Ok(v) = js_sys::Reflect::get(
+        &js_sys::global(),
+        &wasm_bindgen::JsValue::from_str("stagebayOutputs"),
+    ) else {
         return Vec::new();
     };
     let Some(list) = wasm_bindgen::JsCast::dyn_ref::<js_sys::Array>(&v) else {
