@@ -747,6 +747,49 @@ fn a_signal_word_alone_does_not_split_a_cable_the_patch_describes() {
 }
 
 #[test]
+fn a_signal_word_that_joins_another_type_is_said() {
+    let timecode = |n: &str| flow(numbered(n, link(n, &["SW"], &["PJ"], "", "Timecode")));
+    let p = plan(&Inputs {
+        traces: vec![trace("C-001", "SW", "PJ", "SDI", 10)],
+        links: vec![timecode("V1")],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 1);
+    assert_eq!(
+        p.findings,
+        [Finding::TypeConflict {
+            id: "C-001".into(),
+            used: Category::Sdi,
+            diagram: Category::Other("Timecode".into()),
+        }]
+    );
+    // It takes the cable of that name when there is one.
+    let p = plan(&Inputs {
+        sheet: vec![
+            sheet("A-1", "SW", "PJ", "SDI", "1"),
+            sheet("A-2", "SW", "PJ", "Timecode", "1"),
+        ],
+        links: vec![timecode("V1")],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_eq!(p.cables[1].links, ["V1"]);
+}
+
+#[test]
+fn a_signal_word_under_other_names_is_compared_with_every_type() {
+    let p = plan(&Inputs {
+        links: vec![
+            link("P1", &["PROC"], &["XD"], "RJ45", "Données LED"),
+            flow(link("F1", &["PRC"], &["XD1"], "", "Données LED")),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_eq!(codes(&p), ["POSSIBLE_DOUBLE"]);
+}
+
+#[test]
 fn the_two_views_of_the_design_are_compared_like_two_sources() {
     // Other types between the same ends.
     let p = plan(&Inputs {

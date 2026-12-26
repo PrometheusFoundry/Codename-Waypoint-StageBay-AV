@@ -173,7 +173,7 @@ pub enum Finding {
     AmbiguousName {
         name: String,
     },
-    /// One cable by its number, but two physical types.
+    /// One cable, but a link says another type or an unknown signal word.
     TypeConflict {
         id: String,
         used: Category,
@@ -301,6 +301,27 @@ impl Matcher<'_> {
         self.link_words(s).filter(|(_, word)| !word).map(|(c, _)| c)
     }
 
+    fn signals(&self, s: &Slot) -> Vec<String> {
+        let links = s.links.iter().map(|&l| fold(&self.i.links[l].signal));
+        links.filter(|w| !w.is_empty()).collect()
+    }
+
+    /// What a link says the cable is, when the cable is something else. A
+    /// signal word agrees with a link of the same signal that has a connector.
+    fn conflict(&self, s: &Slot, used: &Category) -> Option<Category> {
+        if *used == Category::Unknown {
+            return None;
+        }
+        let said = |c: &Category| {
+            let Category::Other(w) = c else { return false };
+            let mut links = s.links.iter().map(|&l| &self.i.links[l]);
+            links.any(|d| !d.connector.trim().is_empty() && fold(&d.signal) == fold(w))
+        };
+        self.link_words(s)
+            .find(|(c, word)| c != used && !(*word && said(c)))
+            .map(|(c, _)| c)
+    }
+
     /// The category to compare with another record's.
     fn proven(&self, s: &Slot) -> Category {
         let word = |c: &Category| self.link_words(s).any(|(w, word)| word && w == *c);
@@ -401,16 +422,19 @@ impl Matcher<'_> {
     }
 
     /// The best free slot between the same ends for a record alone in `probe`:
-    /// same category before an unknown one, then same department, then first.
+    /// same category or signal first, then same department, then first.
     fn best(&self, pairs: &[Pair], probe: &Slot, free: impl Fn(&Slot) -> bool) -> Option<usize> {
         let (cat, dep) = (self.proven(probe), self.department(probe).0);
+        let (name, words) = (self.category(probe), self.signals(probe));
         self.between(pairs)
             .into_iter()
             .filter(|&s| free(&self.slots[s]))
             .filter_map(|s| {
-                let c = self.proven(&self.slots[s]);
-                let same_dep = self.department(&self.slots[s]).0 == dep;
-                compatible(&c, &cat).then_some((c != cat, !same_dep, s))
+                let slot = &self.slots[s];
+                let same = self.category(slot) == name
+                    || self.signals(slot).iter().any(|w| words.contains(w));
+                let same_dep = self.department(slot).0 == dep;
+                compatible(&self.proven(slot), &cat).then_some((!same, !same_dep, s))
             })
             .min()
             .map(|(_, _, s)| s)
@@ -776,10 +800,7 @@ pub fn plan(given: &Inputs) -> Plan {
     }));
     for &at in &order {
         let c = &cables[at];
-        if let Some(diagram) = m
-            .link_categories(&m.slots[at])
-            .find(|d| *d != c.category && c.category != Category::Unknown)
-        {
+        if let Some(diagram) = m.conflict(&m.slots[at], &c.category) {
             findings.push(Finding::TypeConflict {
                 id: c.id.clone(),
                 used: c.category.clone(),
@@ -853,6 +874,11 @@ pub fn plan(given: &Inputs) -> Plan {
             known.push((category, by, n));
             continue;
         }
+        // A signal word alone may be any type under another name.
+        let words = g
+            .iter()
+            .all(|&s| m.proven(&m.slots[s]) == Category::Unknown);
+        let category = if words { Category::Unknown } else { category };
         // A patch cable inside a rack is not drawn nor listed elsewhere.
         let out = g.iter().filter(|&&s| cables[s].rack.is_none()).count() as u32;
         if out > 0 {

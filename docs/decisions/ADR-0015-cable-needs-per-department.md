@@ -49,7 +49,10 @@ In this order, each step only on what is left:
 The patch diagram and the signal flow are two views of one design: between two
 ends the higher of the two is the design's count. The doubts below compare them
 like two sources. A signal word the category table does not know, on a link
-without a connector, is no proof of another cable.
+without a connector, is no proof of another cable: it joins the cable between
+its ends, first one of that name. If no patch on that cable has the same signal,
+`TYPE_CONFLICT` says both names. Under other ends it is compared with every
+category.
 
 So the count between two ends is the **highest** of the sources (M). The order
 in which records are read never changes a count: ties go by id.
@@ -63,7 +66,7 @@ Nothing is merged by guess and nothing is dropped in silence. The list says:
 | `POSSIBLE_DOUBLE` | in one category, sources place cables between ends that have nothing in common (design, sheet, traces, LED wall). Patches inside a rack are left out. Untyped cables are compared with every category |
 | `NUMBER_ENDS_DIFFER` | see step 1 |
 | `AMBIGUOUS_NAME` | several devices of one view have the same name. Their cables never borrow a path through it |
-| `TYPE_CONFLICT` | one cable by its number or multicore, two physical types. The operator's type is used |
+| `TYPE_CONFLICT` | one cable by its number, multicore or ends, two types, or a type and an unknown signal word. The operator's type is used |
 | `QUANTITY_UNREADABLE` | not a whole number, or above 1000: counted as one |
 | `QUANTITY_ZERO` | the sheet states 0: no cable, unless the line has routes; the number kept is given |
 | `TRACE_NOT_MEASURED` | a saved route that has no measure now: its ends are unknown, so nothing can match it |
