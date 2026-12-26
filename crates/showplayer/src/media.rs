@@ -538,7 +538,7 @@ fn describe(j: &Value) -> Value {
             "hdr": (["smpte2084", "arib-std-b67"].contains(&transfer.as_str())),
             // Phones and screen recordings: the base rate is far from the average.
             "vfr": fps > 0.0 && base > 0.0 && (base - fps).abs() / fps > 0.05 && !["vp8", "vp9", "av1"].contains(&codec.as_str()),
-            "transfer": transfer, "fieldOrder": text(v, "field_order"),
+            "transfer": transfer, "matrix": text(v, "color_space"), "fieldOrder": text(v, "field_order"),
             "sar": sar, "rotation": if rotated { 90 } else { 0 }, "dar": rounded(dar, 1000.0),
         })
     });
@@ -596,18 +596,21 @@ fn shrink(job: &Value) -> f64 {
 
 fn filters(job: &Value) -> Vec<String> {
     let n = |k: &str| job[k].as_f64().unwrap_or(0.0);
-    let height = if n("height") > 0.0 {
-        n("height")
-    } else {
-        1080.0
-    };
     let mut f = Vec::new();
     // Capture cards write colour tags the scaler refuses: set the usual ones.
+    // The film's own YUV matrix stays when it is a usual one. Without a tag, SD
+    // size means BT.601, but an LED strip is HD even when it is low.
     // Not for HDR, whose conversion needs the real tags.
     if !on(job, "hdr") {
-        let c = if height < 720.0 { "smpte170m" } else { "bt709" };
+        let own = text(job, "matrix");
+        let sd = n("height") > 0.0 && n("height") <= 576.0 && n("width") < 1280.0;
+        let matrix = match own.as_str() {
+            "bt709" | "smpte170m" | "bt470bg" => own.as_str(),
+            _ if sd => "smpte170m",
+            _ => "bt709",
+        };
         f.push(format!(
-            "setparams=color_primaries={c}:color_trc={c}:colorspace={c}"
+            "setparams=color_primaries=bt709:color_trc=bt709:colorspace={matrix}"
         ));
     }
     if on(job, "deinterlace") {
@@ -639,7 +642,9 @@ fn filters(job: &Value) -> Vec<String> {
     }
     // The WebM copy holds plain colours: the page mixes them with what is below.
     if on(job, "keepAlpha") && on(job, "premultiplied") {
-        f.push("format=gbrap,unpremultiply=inplace=1".into());
+        // Colour and alpha apart: with both in one picture, newer FFmpeg versions
+        // take it for straight already and change nothing.
+        f.push("format=gbrap,split[c][m];[m]alphaextract,format=gray,split[a1][a2];[c]format=gbrp[c1];[c1][a1]unpremultiply[u];[u][a2]alphamerge".into());
     }
     let sar = n("sar");
     if sar > 0.0 && (sar - 1.0).abs() > 0.01 {
@@ -1105,6 +1110,20 @@ mod tests {
             ["192000", "50000", "44100"].map(aac_rate),
             ["96000", "48000", "44100"]
         );
+    }
+
+    #[test]
+    fn the_colour_matrix_of_the_film_is_kept() {
+        let of = |w: u32, h: u32, m: &str| {
+            let f = filters(&json!({ "width": w, "height": h, "matrix": m })).join(",");
+            f.split("colorspace=").nth(1).map(str::to_string)
+        };
+        assert_eq!(of(320, 180, "bt709").as_deref(), Some("bt709"));
+        assert_eq!(of(1920, 1080, "smpte170m").as_deref(), Some("smpte170m"));
+        assert_eq!(of(720, 576, "").as_deref(), Some("smpte170m"));
+        assert_eq!(of(1920, 180, "").as_deref(), Some("bt709"), "LED strip");
+        assert_eq!(of(720, 480, "gbr").as_deref(), Some("smpte170m"));
+        assert_eq!(of(0, 0, "").as_deref(), Some("bt709"));
     }
 
     #[test]

@@ -3,7 +3,9 @@
 What happens when a file is added. "Plays" means the file itself is played. "Converts" means FFmpeg makes a copy in the folder
 `StageBay Converted` beside the original, by itself, and the cue then uses the copy. The original file is never changed.
 Every line without a remark was made with FFmpeg, added, fired, and seen moving and heard in Chromium on Linux by
-`scripts/e2e/player-formats.js` (160 files, 2026-12-24). This list on Windows: NOT RUN yet.
+`scripts/e2e/player-formats.js` (163 files, 2026-12-26).
+In the StageBay window on Windows (2026-12-25, 161 files, one computer): 156 played, HEVC played directly, 2 could not be made by that
+FFmpeg, and 3 films with kept transparency had wrong colours. The cause is fixed; those 3 on Windows after the fix: NOT RUN.
 
 ## Video
 
@@ -30,6 +32,8 @@ Every line without a remark was made with FFmpeg, added, fired, and seen moving 
 - More pixels than 4096x2304 becomes smaller (8K becomes 4K). Wide strips such as 7680x1080 keep their size.
 - Transparency: the player asks to keep it (a VP9 WebM copy) or to flatten it on black. Premultiplied and straight files are told
   apart by their colours. A film that has only dark half-transparent parts gives no proof and is read as straight.
+- Colours: a film tagged BT.709 or BT.601 keeps that setting. Without a tag, up to 576 lines high and less than 1280 wide counts as
+  BT.601, the rest (a wide LED strip too) as BT.709.
 - Several sound tracks: Media Tools (Ctrl+M) has a menu for the one that plays. Eight mono tracks: the first two become stereo.
 
 ## Sound
