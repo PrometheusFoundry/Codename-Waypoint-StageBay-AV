@@ -853,3 +853,17 @@ fn a_zero_quantity_says_how_many_cables_its_routes_keep() {
     };
     assert_eq!(p.findings, [zero("S1", 1), zero("S2", 0)]);
 }
+
+#[test]
+fn an_unlisted_type_is_one_category_however_it_is_written() {
+    let p = plan(&Inputs {
+        traces: vec![trace("C-001", "CAM", "CCU", "Triax", 10)],
+        sheet: vec![sheet("V1", "CAM", "CCU", "TRIAX", "")],
+        links: vec![flow(link("F1", &["CAM"], &["CCU"], "", " triax "))],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 1);
+    assert!(p.findings.is_empty(), "{:?}", p.findings);
+    let [a, b] = ["Triax", "TRIAX"].map(|n| Category::Other(n.into()));
+    assert_eq!(a.key(), b.key());
+}

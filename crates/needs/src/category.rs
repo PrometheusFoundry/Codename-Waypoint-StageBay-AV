@@ -16,10 +16,53 @@ pub enum Category {
     Socapex,
     Power,
     /// A name the table does not know, kept as written.
-    Other(String),
+    Other(Name),
     /// Nothing says what it is.
     #[default]
     Unknown,
+}
+
+/// A name as written. Two that differ only in case, accents or dashes are one.
+#[derive(Clone, Debug, Default)]
+pub struct Name(String);
+
+impl From<String> for Name {
+    fn from(s: String) -> Self {
+        Self(s)
+    }
+}
+
+impl From<&str> for Name {
+    fn from(s: &str) -> Self {
+        Self(s.to_string())
+    }
+}
+
+impl std::ops::Deref for Name {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl PartialEq for Name {
+    fn eq(&self, o: &Self) -> bool {
+        fold(self) == fold(o)
+    }
+}
+
+impl Eq for Name {}
+
+impl PartialOrd for Name {
+    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(o))
+    }
+}
+
+impl Ord for Name {
+    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+        fold(self).cmp(&fold(o))
+    }
 }
 
 /// Names (folded) of each category. A name matches when it is one of these or
@@ -136,10 +179,10 @@ impl Category {
             "" => match (by_signal(), sig.is_empty()) {
                 (Some(c), _) => c,
                 (None, true) => Category::Unknown,
-                (None, false) => Category::Other(signal.trim().to_string()),
+                (None, false) => Category::Other(signal.trim().into()),
             },
             _ => Category::from_name(connector)
-                .unwrap_or_else(|| Category::Other(connector.trim().to_string())),
+                .unwrap_or_else(|| Category::Other(connector.trim().into())),
         }
     }
 
@@ -158,7 +201,7 @@ impl Category {
             Category::Usb => "usb",
             Category::Socapex => "socapex",
             Category::Power => "power",
-            Category::Other(n) => return format!("other:{n}"),
+            Category::Other(n) => return format!("other:{}", fold(n)),
             Category::Unknown => "unknown",
         }
         .to_string()

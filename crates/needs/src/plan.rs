@@ -255,7 +255,7 @@ fn category_of_type(name: Option<&str>, connector: Option<&str>) -> Category {
     };
     Category::from_name(&name)
         .or_else(|| Category::from_name(connector?))
-        .unwrap_or(Category::Other(name))
+        .unwrap_or_else(|| Category::Other(name.into()))
 }
 
 fn compatible(a: &Category, b: &Category) -> bool {
