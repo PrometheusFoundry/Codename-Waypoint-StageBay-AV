@@ -173,7 +173,7 @@ pub fn App() -> impl IntoView {
                     unresolved=unresolved error=plan_error.into() badges=badges />
             }
             .into_any();
-            let thumb = view! { <PlanThumb plan=dto.clone() /> }.into_any();
+            let thumb = view! { <PlanThumb plan=dto.clone() ws=None /> }.into_any();
             let tools = view! {
                 <WorkspaceTools ws=ws picks=picks vb=vb extents=dto.extents layers=dto.layers.clone()
                     on_finish=on_finish section=section />
@@ -1893,7 +1893,7 @@ pub fn App() -> impl IntoView {
                 unresolved=unresolved error=plan_error.into() badges=badges />
         }
         .into_any();
-        let thumb = view! { <PlanThumb plan=p.plan.clone() /> }.into_any();
+        let thumb = view! { <PlanThumb plan=p.plan.clone() ws=Some(ws) /> }.into_any();
         let tools = view! {
             <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents snaps=p.plan.snaps.clone()
                 layers=p.plan.layers.clone() on_finish=on_finish section=section

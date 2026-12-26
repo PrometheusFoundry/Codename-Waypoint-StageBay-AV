@@ -507,6 +507,14 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("Haut-parleur", "Speaker"),
     ("Alimentation", "Power"),
     ("Type inconnu", "Unknown type"),
+    (
+        "gros dessin {} ({} Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire (le DWG est converti en DXF en mémoire)",
+        "large drawing {} ({} MB): reading it takes tens of seconds and a lot of memory (the DWG is converted to DXF in memory)",
+    ),
+    (
+        "gros dessin {} ({} Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire",
+        "large drawing {} ({} MB): reading it takes tens of seconds and a lot of memory",
+    ),
 ];
 
 /// Matches `text` against a template with `{}` slots and returns the values.

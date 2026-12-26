@@ -394,7 +394,7 @@ pub fn WorkspaceNotices(ctl: ProjectCtl) -> impl IntoView {
         (!list.is_empty()).then(|| {
             let items = list
                 .into_iter()
-                .map(|n| view! { <li>{n}</li> })
+                .map(|n| view! { <li>{crate::i18n_msg::tr_msg(&n)}</li> })
                 .collect_view();
             view! {
                 <div class="warn-note" role="status" data-testid="ws-notices">

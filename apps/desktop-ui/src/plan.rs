@@ -1084,9 +1084,28 @@ pub fn PlanView(
 }
 
 /// Mini plan for the sidebar project card: the drawing's paths only. Very
-/// large drawings are thinned to their first 1 500 paths (display only).
+/// large drawings are thinned to their first 1 500 paths (display only). Once
+/// the viewer has read the whole drawing, that picture replaces the paths.
 #[component]
-pub fn PlanThumb(plan: PlanDto) -> impl IntoView {
+pub fn PlanThumb(plan: PlanDto, #[prop(optional_no_strip)] ws: Option<Workspace>) -> impl IntoView {
+    let name = format!("{} {}", tr("Aper\u{e7}u de"), plan.file_name);
+    let whole = Memo::new(move |_| ws.is_some_and(|w| w.view.with(Option::is_some)));
+    let picture = NodeRef::<leptos::html::Canvas>::new();
+    #[cfg(all(target_arch = "wasm32", feature = "tauri"))]
+    if let Some(ws) = ws {
+        Effect::new(move |_| {
+            let hidden = ws.hidden_layers.get();
+            let Some(core) = ws.view.with(|v| v.as_ref().map(|v| v.core)) else {
+                return;
+            };
+            let Some(el) = picture.get() else { return };
+            // On the next frame, once the canvas is shown and has a size. The biggest
+            // strokes come first, so a short pass is enough here.
+            request_animation_frame(move || {
+                crate::api::plan_view_draw(&el.into(), canvas::fit_view_box(core), &hidden, 60.0);
+            });
+        });
+    }
     let [vx, vy, vw, vh] = canvas::fit_view_box(plan.extents);
     let lines = plan
         .paths
@@ -1100,9 +1119,12 @@ pub fn PlanThumb(plan: PlanDto) -> impl IntoView {
             view! { <polyline points=points_attr(&pts) vector-effect="non-scaling-stroke"></polyline> }
         })
         .collect_view();
+    let label = name.clone();
     view! {
-        <svg class="plan-thumb" data-testid="plan-thumb" viewBox=format!("{vx} {vy} {vw} {vh}")
-            preserveAspectRatio="xMidYMid meet" role="img" aria-label=format!("{} {}", tr("Aper\u{e7}u de"), plan.file_name)>
+        <canvas class="plan-thumb" class:hidden=move || !whole.get() node_ref=picture role="img" aria-label=label
+            data-testid="plan-thumb-whole"></canvas>
+        <svg class="plan-thumb" class:hidden=move || whole.get() data-testid="plan-thumb" viewBox=format!("{vx} {vy} {vw} {vh}")
+            preserveAspectRatio="xMidYMid meet" role="img" aria-label=name>
             <g transform="scale(1,-1)">{lines}</g>
         </svg>
     }
