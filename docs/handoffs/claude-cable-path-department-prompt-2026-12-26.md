@@ -29,9 +29,13 @@ back to the trace. Existing departments, colours, grouping and bulk assign
 Slice 2: easy regroup view (move cables between departments in one click); slice 3: cabling-list page on `ws_cable_needs`.
 
 ## Storage & Cleanup Report
-- Disk before: 9.1G used, 60G avail (cloud). After: NOT RUN (measured at PR time only).
-- Build artifacts removed: none. Cleanup intentionally skipped: `target/` kept for rebuild time.
-- Remaining oversized directories: UNVERIFIED. Recommended: none.
+- Disk before session: 9.1G used, 60G avail (cloud).
+- Disk after session: 30G used, 40G avail (df on the cloud volume, 2026-12-26 end of session).
+- Storage recovered: none (no cleanup run).
+- Build artifacts removed: none.
+- Remaining oversized directories: `target/` is 19G, over the 5 GB flag line; it holds the dependency cache for the workspace and the wasm32 build.
+- Cleanup intentionally skipped: `cargo clean` and `target/` removal, because a full rebuild costs far more than the space and the cloud container is thrown away after the session.
+- Recommended: on a long-lived machine, delete only test executables in `target/debug/deps` larger than 20M between runs.
 
 ## Slice 2: regroup list (PR on branch claude/cable-path-regroup-1)
 Plan pane, Departments section: "Unassigned / All" switch, one row per traced cable with one coloured square per department (one click assigns, one save, all or nothing through the existing bulk assign), and an "All of these →" row of squares for the whole shown list. UI only, no migration, no new command.
