@@ -265,6 +265,7 @@ impl PlanSession {
     fn calculate_index(&self, i: usize) -> CalculationResult {
         calculate_traced(
             &self.traced[i].route,
+            self.slack.rise_rule().as_ref(),
             self.slack.for_family(self.cable_types[i].as_deref()),
             self.catalog_for(i).as_ref(),
         )

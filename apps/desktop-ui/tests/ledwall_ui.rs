@@ -139,15 +139,25 @@ fn rigging_items_are_listed_with_their_attach_count() {
 }
 
 fn editor_html(tpl: usize, p: &cablepath_ledwall::LedProject) -> String {
-    use cablepath_desktop_ui::ledwall_label_editor::LabelEditor;
-    let ctl = ProjectCtl::inert(true, true);
-    let parsed = Memo::new({
-        let p = p.clone();
-        move |_| Some(Ok::<_, String>(p.clone()))
-    });
-    let tpl = RwSignal::new(tpl);
-    let el = RwSignal::new(0usize);
-    view! { <LabelEditor ctl=ctl parsed=parsed tpl=tpl el=el /> }.to_html()
+    // The editor's view tree is deep: in a debug build it can pass the 2 MB
+    // default stack of a test thread, so it is rendered on a bigger one.
+    let p = p.clone();
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(move || {
+            use cablepath_desktop_ui::ledwall_label_editor::LabelEditor;
+            let ctl = ProjectCtl::inert(true, true);
+            let parsed = Memo::new({
+                let p = p.clone();
+                move |_| Some(Ok::<_, String>(p.clone()))
+            });
+            let tpl = RwSignal::new(tpl);
+            let el = RwSignal::new(0usize);
+            view! { <LabelEditor ctl=ctl parsed=parsed tpl=tpl el=el /> }.to_html()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
 }
 
 #[test]

@@ -351,7 +351,10 @@ impl ProjectWorkspace {
             crate::library::catalog(self.library.types(), self.inventory.applied(), f)
         });
         // One known length, sized by the engine like any other cable.
-        let sized = |kind, length: Length, source: String, slack| {
+        // A cable that follows a traced path rises like a traced cable does;
+        // a pull-sheet length is the cable itself and gets nothing added.
+        let rise_rule = self.slack.rise_rule();
+        let sized = |kind, length: Length, source: String, slack, rise: Option<&_>| {
             let route = Route {
                 id: c.id.clone(),
                 segments: vec![RouteSegment {
@@ -360,7 +363,7 @@ impl ProjectWorkspace {
                     status: SegmentStatus::Measured(length),
                 }],
             };
-            let r = crate::calculate_traced(&route, slack, catalog.as_ref());
+            let r = crate::calculate_traced(&route, rise, slack, catalog.as_ref());
             r.required_length.is_some().then(|| Size::of(kind, &r))
         };
         if let Some(path) = &c.path_of
@@ -370,6 +373,7 @@ impl ProjectWorkspace {
                 length,
                 format!("path of {path}"),
                 self.slack.for_family(family),
+                rise_rule.as_ref(),
             )
         {
             return s;
@@ -385,6 +389,7 @@ impl ProjectWorkspace {
                     LengthKind::Sheet,
                     p.length,
                     format!("pull sheet {id}"),
+                    None,
                     None,
                 )
             }) {

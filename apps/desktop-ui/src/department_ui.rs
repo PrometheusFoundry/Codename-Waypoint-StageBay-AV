@@ -110,6 +110,7 @@ pub fn DepartmentsPanel(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
             </div>
             <DepartmentSorter ws=ws ctl=ctl />
         </section>
+        <crate::project_ui::CeilingCard ws=ws ctl=ctl />
     }
 }
 

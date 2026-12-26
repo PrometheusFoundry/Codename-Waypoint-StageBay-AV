@@ -727,6 +727,16 @@ pub struct SlackPolicyInputDto {
     pub approved_date: Option<String>,
 }
 
+/// The project's ceiling height: every cable adds it twice as its own
+/// vertical rise line once it is approved (ADR-0017).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CeilingDto {
+    pub height_um: i64,
+    pub approved_by: Option<String>,
+    pub approved_date: Option<String>,
+    pub revision: u32,
+}
+
 // --- Project workspace (drawing + routes + inventory + rules, saved) ---
 
 /// A saved route that could not be traced again on the current drawing.
@@ -794,6 +804,9 @@ pub struct WorkspaceStateDto {
     pub inventory: Option<InventoryStatusDto>,
     pub inventory_source_id: Option<String>,
     pub slack: Vec<SlackPolicyDto>,
+    /// The ceiling height rule (ADR-0017); `None` until one is set.
+    #[serde(default)]
+    pub ceiling: Option<CeilingDto>,
     /// Registered pull sheet, and how many of its lines are not traced yet.
     pub pullsheet_source_id: Option<String>,
     pub planned_count: u32,
