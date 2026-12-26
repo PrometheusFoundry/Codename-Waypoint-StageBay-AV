@@ -6,11 +6,12 @@
 use crate::i18n::tr;
 use cablepath_gear::Gear;
 use cablepath_library::Diagram;
-use cablepath_library::diagram::{SubDiagram, with_master};
+use cablepath_library::diagram::{SubDiagram, with_master, with_pinned};
 use cablepath_library::gear_link;
 use cablepath_library::layout::{NODE_H, NODE_W, layout_with};
 use cablepath_library::power;
 use leptos::prelude::*;
+use leptos::wasm_bindgen::JsCast;
 use std::collections::BTreeMap;
 
 fn stroke(d: Diagram) -> &'static str {
@@ -26,6 +27,11 @@ fn stroke(d: Diagram) -> &'static str {
 }
 
 const STEP: i32 = 10;
+/// Smallest drawing area, so there is always a grid to drop a palette device on.
+const MIN_W: i32 = 960;
+const MIN_H: i32 = 520;
+/// Prefix of the text a palette row puts in a drag, followed by the entry id.
+pub const DRAG_PREFIX: &str = "stagebay-entry:";
 
 /// A device being dragged: where the pointer started and where the device started.
 #[derive(Clone, PartialEq)]
@@ -37,7 +43,6 @@ struct Drag {
     now: (i32, i32),
 }
 
-#[cfg(target_arch = "wasm32")]
 fn snap(v: f64) -> i32 {
     ((v / f64::from(STEP)).round() as i32 * STEP).max(0)
 }
@@ -97,24 +102,69 @@ fn draw(
             }
         })
         .collect_view();
+    let (w, h) = (l.width.max(MIN_W), l.height.max(MIN_H));
     view! {
-        <svg viewBox=format!("0 0 {} {}", l.width, l.height) width=l.width height=l.height
+        <svg viewBox=format!("0 0 {w} {h}") width=w height=h class="dg-svg"
             role="img" aria-label=sub.diagram.label() data-testid="diagram-svg">
+            <defs>
+                <pattern id="dg-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M20 0H0V20" fill="none" stroke="var(--line)" stroke-width="0.5" opacity="0.5" />
+                </pattern>
+            </defs>
+            <rect width=w height=h fill="url(#dg-grid)" data-testid="diagram-grid" />
             {edges}{nodes}
         </svg>
     }
     .into_any()
 }
 
-/// The diagram block: tabs over the non-empty sub-diagrams of `gear`. `on_move` receives
-/// (diagram name, device id, x, y); `on_reset` the diagram name to put back to automatic layout.
+/// The diagram shown when `tab` is not set (or no longer exists): the first of `subs`.
+pub fn shown_diagram(subs: &[SubDiagram], tab: Option<Diagram>) -> Diagram {
+    tab.filter(|c| subs.iter().any(|s| s.diagram == *c))
+        .unwrap_or(subs[0].diagram)
+}
+
+/// The sub-diagrams drawn for `g`: the wired ones, plus the devices dropped on them by hand.
+pub fn subs_of(g: &Gear) -> Vec<SubDiagram> {
+    with_pinned(with_master(&gear_link::wires(g)), &g.diagram_pos)
+}
+
+/// Where a device dropped at pointer offset (`px`, `py`) from the top-left of the drawing lands:
+/// centred on the pointer, on the grid, never negative.
+pub fn drop_spot(px: f64, py: f64) -> (i32, i32) {
+    (
+        snap(px - f64::from(NODE_W) / 2.0),
+        snap(py - f64::from(NODE_H) / 2.0),
+    )
+}
+
+/// The first free cell of a 4-column grid below the devices already pinned in a diagram.
+pub fn next_free_spot(pins: Option<&BTreeMap<String, (i32, i32)>>) -> (i32, i32) {
+    let taken = |p: (i32, i32)| pins.is_some_and(|m| m.values().any(|v| *v == p));
+    (0..)
+        .map(|i| {
+            (
+                2 * STEP + (i % 4) * (NODE_W + 4 * STEP),
+                2 * STEP + (i / 4) * (NODE_H + 4 * STEP),
+            )
+        })
+        .find(|p| !taken(*p))
+        .expect("a free cell exists")
+}
+
+/// The diagram block: tabs over the sub-diagrams of `gear` (an empty grid when there is none).
+/// `on_move` receives (diagram name, device id, x, y); `on_reset` the diagram name to put back
+/// to automatic layout; `on_drop` (palette entry id, diagram name, x, y) when a palette row is
+/// dropped on the grid. `tab` is the shown diagram (shared so the palette can place into it).
 #[component]
 pub fn PatchDiagram(
     gear: Signal<Gear>,
     on_move: Callback<(String, String, i32, i32)>,
     on_reset: Callback<String>,
+    on_drop: Callback<(String, String, i32, i32)>,
+    tab: RwSignal<Option<Diagram>>,
 ) -> impl IntoView {
-    let chosen = RwSignal::new(None::<Diagram>);
+    let chosen = tab;
     let drag: RwSignal<Option<Drag>> = RwSignal::new(None);
     #[cfg(target_arch = "wasm32")]
     {
@@ -145,12 +195,9 @@ pub fn PatchDiagram(
         <div data-testid="patch-diagram">
             {move || {
                 let g = gear.get();
-                let subs = with_master(&gear_link::wires(&g));
-                if subs.is_empty() {
-                    return view! { <p class="muted cw-note" data-testid="diagram-empty">{tr("Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.")}</p> }.into_any();
-                }
+                let subs = subs_of(&g);
                 let names: BTreeMap<String, String> = g.items.iter().map(|i| (i.id.clone(), i.name.clone())).collect();
-                let cur = chosen.get().filter(|c| subs.iter().any(|s| s.diagram == *c)).unwrap_or(subs[0].diagram);
+                let cur = shown_diagram(&subs, chosen.get());
                 let tabs = subs.iter().map(|s| {
                     let d = s.diagram;
                     view! {
@@ -172,7 +219,22 @@ pub fn PatchDiagram(
                                 on:click=move |_| on_reset.run(cur.label().into())>{tr("Disposition automatique")}</button>
                         })}
                     </div>
-                    <div class="table-page">{draw(sub, &names, &pins, drag, on_move)}</div>
+                    {sub.devices.is_empty().then(|| view! {
+                        <p class="muted cw-note" data-testid="diagram-empty">{tr("Glissez un appareil de la palette sur la grille pour commencer le sch\u{e9}ma. Les patchs relient ensuite ses ports.")}</p>
+                    })}
+                    <div class="table-page dg-canvas" data-testid="diagram-canvas"
+                        on:dragover=|ev| ev.prevent_default()
+                        on:drop=move |ev| {
+                            ev.prevent_default();
+                            let Some(text) = ev.data_transfer().and_then(|dt| dt.get_data("text/plain").ok()) else { return };
+                            let Some(id) = text.strip_prefix(DRAG_PREFIX) else { return };
+                            let Some(svg) = ev.current_target()
+                                .and_then(|t| t.dyn_into::<leptos::web_sys::Element>().ok())
+                                .and_then(|el| el.query_selector("[data-testid=diagram-svg]").ok().flatten()) else { return };
+                            let r = svg.get_bounding_client_rect();
+                            let (x, y) = drop_spot(f64::from(ev.client_x()) - r.left(), f64::from(ev.client_y()) - r.top());
+                            on_drop.run((id.to_string(), cur.label().into(), x, y));
+                        }>{draw(sub, &names, &pins, drag, on_move)}</div>
                 }.into_any()
             }}
         </div>

@@ -1181,6 +1181,14 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE cues ADD COLUMN triggers TEXT NOT NULL DEFAULT '' CHECK (triggers = '' OR json_valid(triggers));
     ",
     ),
+    (
+        43,
+        "cable path: the built-in Audio department is shown as Sound / Son (key audio unchanged; renamed names are kept)",
+        "
+    UPDATE cable_departments SET name_fr = 'Son' WHERE key = 'audio' AND name_fr = 'Audio';
+    UPDATE cable_departments SET name_en = 'Sound' WHERE key = 'audio' AND name_en = 'Audio';
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

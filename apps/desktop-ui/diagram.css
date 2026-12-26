@@ -1,0 +1,9 @@
+/* Patch diagram: equipment palette beside the grid. */
+.dg-wrap { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.dg-palette { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-height: 70vh; }
+.dg-groups { flex: 1; min-height: 0; overflow-y: auto; }
+.dg-dept > summary { cursor: pointer; padding: var(--s1) 0; font-weight: 600; }
+.dg-row { cursor: grab; }
+.dg-row:active { cursor: grabbing; }
+.dg-canvas { overflow: auto; min-width: 0; max-height: 70vh; background: var(--bg-0); }
+.dg-svg { display: block; max-width: none; }
