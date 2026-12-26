@@ -262,6 +262,32 @@ pub fn App() -> impl IntoView {
     let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let list_export = RwSignal::new(None);
+    // Cable needs (ADR-0015): computed on request, not on each edit.
+    let needs_data = RwSignal::new(None);
+    let needs_loading = RwSignal::new(false);
+    let needs_note = RwSignal::new(None);
+    provide_context(crate::needs_ui::NeedsCtl {
+        data: needs_data,
+        loading: needs_loading,
+        export_note: needs_note,
+        on_refresh: Callback::new(move |()| {
+            if needs_loading.get_untracked() {
+                return;
+            }
+            needs_loading.set(true);
+            leptos::task::spawn_local(async move {
+                needs_data.set(Some(crate::api::ws_cable_needs().await));
+                needs_loading.set(false);
+            });
+        }),
+        on_export: Callback::new(move |kind: &'static str| {
+            leptos::task::spawn_local(async move {
+                needs_note.set(Some(
+                    crate::api::ws_export_cable_needs(kind).await.map(|r| r.path),
+                ));
+            });
+        }),
+    });
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);

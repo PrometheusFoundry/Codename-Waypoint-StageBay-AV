@@ -78,7 +78,7 @@ fn the_bottom_tabs_have_stable_codes() {
     let codes: Vec<&str> = BottomTab::ALL.iter().map(|t| t.code()).collect();
     assert_eq!(
         codes,
-        ["tracks", "schedule", "pullsheets", "groups", "stats"]
+        ["tracks", "schedule", "pullsheets", "groups", "stats", "needs"]
     );
     assert_eq!(BottomTab::default(), BottomTab::Tracks);
 }
