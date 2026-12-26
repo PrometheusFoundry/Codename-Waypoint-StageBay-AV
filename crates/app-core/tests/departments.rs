@@ -209,7 +209,7 @@ fn takeoff_groups_and_exports_carry_the_department() {
         .export(ExportFormatDto::Csv, "2026-12-22T10:00:00Z")
         .unwrap();
     let csv = std::fs::read_to_string(&x.path).unwrap();
-    assert!(csv.contains("Audio"), "{csv}");
+    assert!(csv.contains("Son") || csv.contains("Sound"), "{csv}");
     assert!(csv.contains("Vid"), "{csv}");
     for f in [ExportFormatDto::Xlsx, ExportFormatDto::Pdf] {
         assert!(ws.export(f, "2026-12-22T10:00:00Z").is_ok());
@@ -259,4 +259,13 @@ fn a_typed_department_is_created_once_and_reused() {
     drop(ws);
     let ws = ProjectWorkspace::open(&project).unwrap();
     assert!(ws.state().unwrap().departments.iter().any(|d| d.key == "pyro"));
+}
+
+#[test]
+fn the_audio_department_is_named_sound_and_keeps_its_key() {
+    let root = tmp("sound");
+    let (_project, ws) = build(&root);
+    let st = ws.state().unwrap();
+    let a = st.departments.iter().find(|d| d.key == "audio").unwrap();
+    assert_eq!((a.name_en.as_str(), a.name_fr.as_str()), ("Sound", "Son"));
 }
