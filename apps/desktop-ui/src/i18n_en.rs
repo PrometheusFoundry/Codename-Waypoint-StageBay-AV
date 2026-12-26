@@ -3688,4 +3688,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Circuits n\u{e9}cessaires", "Circuits needed"),
     ("Modifier l\u{2019}\u{e9}cran", "Edit screen"),
     ("Enregistrer l\u{2019}\u{e9}cran", "Save screen"),
+    ("Diviser le mur", "Split wall"),
+    ("Processeurs \u{e0} ajouter :", "Processors to add:"),
+    ("Mur trop petit pour cette division.", "Wall too small for that split."),
+    ("2 processeurs, gauche / droite", "2 processors, left / right"),
+    ("3 processeurs, gauche / droite", "3 processors, left / right"),
+    ("4 processeurs, gauche / droite", "4 processors, left / right"),
+    ("2 processeurs, haut / bas", "2 processors, top / bottom"),
+    ("3 processeurs, haut / bas", "3 processors, top / bottom"),
+    ("Tout au processeur principal", "All back to the main processor"),
 ];

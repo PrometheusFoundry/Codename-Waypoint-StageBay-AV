@@ -20,6 +20,7 @@ use cablepath_ledwall::screen::{self, Screen};
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
 use cablepath_ledwall::attach_edit;
+use cablepath_ledwall::split_edit::{self, Axis, SplitError};
 use cablepath_ledwall::wiring_edit;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
@@ -284,6 +285,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     let nw_panel = RwSignal::new("0".to_string());
     let np_model = RwSignal::new("Tessera SX40".to_string());
     let form_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let split_error: RwSignal<Option<String>> = RwSignal::new(None);
     // Custom panel form: maker, name, then eight numbers (see `CP_FIELDS`).
     let cp: RwSignal<Vec<String>> = RwSignal::new(
         [
@@ -1642,6 +1644,39 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <label class="concept-row"><span class="grow">{tr("Processeur")}</span>
                         <select class="field" data-testid="led-i-proc"
                             on:change=move |e| { let v = event_target_value(&e).parse::<u32>().ok(); edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.processor = v; }); }>{proc_opts}</select></label>
+                    <label class="concept-row"><span class="grow">{tr("Diviser le mur")}</span>
+                        <select class="field" data-testid="led-i-split" aria-label=tr("Diviser le mur")
+                            on:change=move |e| {
+                                let v = event_target_value(&e);
+                                let Some((axis, n)) = (match v.as_str() {
+                                    "c1" => Some((Axis::Columns, 1)),
+                                    "c2" => Some((Axis::Columns, 2)),
+                                    "c3" => Some((Axis::Columns, 3)),
+                                    "c4" => Some((Axis::Columns, 4)),
+                                    "r2" => Some((Axis::Rows, 2)),
+                                    "r3" => Some((Axis::Rows, 3)),
+                                    _ => None,
+                                }) else { return };
+                                split_error.set(None);
+                                edit(ctl, parsed, |p| match split_edit::split_wall(p, at, n, axis) {
+                                    Ok(()) => {
+                                        let rep = analyze(p);
+                                        canvas::place_wall(p, &rep, at);
+                                    }
+                                    Err(SplitError::NeedProcessors(m)) => split_error.set(Some(format!("{} {m}", tr("Processeurs \u{e0} ajouter :")))),
+                                    Err(SplitError::TooSmall) => split_error.set(Some(tr("Mur trop petit pour cette division.").to_string())),
+                                    Err(_) => {}
+                                });
+                            }>
+                            <option value="">"\u{2014}"</option>
+                            <option value="c2">{tr("2 processeurs, gauche / droite")}</option>
+                            <option value="c3">{tr("3 processeurs, gauche / droite")}</option>
+                            <option value="c4">{tr("4 processeurs, gauche / droite")}</option>
+                            <option value="r2">{tr("2 processeurs, haut / bas")}</option>
+                            <option value="r3">{tr("3 processeurs, haut / bas")}</option>
+                            <option value="c1">{tr("Tout au processeur principal")}</option>
+                        </select></label>
+                    {move || split_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="led-split-error">{e}</p> })}
                     <label class="concept-row"><span class="grow">{tr("Circuit de donn\u{e9}es")}</span>
                         <select class="field" data-testid="led-i-datapat"
                             on:change=move |e| { if let Some(pr) = event_target_value(&e).parse::<usize>().ok().and_then(|i| PatternPreset::ALL.get(i).copied()) { edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) { w.data.pattern.preset = pr; }); } }>{preset_opts(dp)}</select></label>
