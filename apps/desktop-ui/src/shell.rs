@@ -1058,7 +1058,8 @@ pub fn AppView(
         Section::Drawings => ().into_any(),
         Section::Projects => view! {
             <ProjectsSection project=dash_project.clone() project_path=project_path.clone() drawing=dash_drawing.clone()
-                summary=dash_summary.clone() units=units_signal has_toolbar=has_toolbar />
+                summary=dash_summary.clone() units=units_signal has_toolbar=has_toolbar
+                intake=project_ctl.filter(|_| led_open.get()) />
         }.into_any(),
         Section::Takeoff => view! {
             <TakeoffSection entries=all.get_value() units=units_signal selected=selected on_select=focus project=project_ctl

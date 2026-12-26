@@ -485,6 +485,7 @@ name = "cablepath-app-core"
 version = "0.1.0"
 dependencies = [
  "acadrust",
+ "base64 0.22.1",
  "cablepath-app-dto",
  "cablepath-audio",
  "cablepath-avoffice",
@@ -496,6 +497,7 @@ dependencies = [
  "cablepath-gdtf",
  "cablepath-gear",
  "cablepath-gearlist",
+ "cablepath-intake",
  "cablepath-inventory",
  "cablepath-ipplan",
  "cablepath-labels",
@@ -510,7 +512,11 @@ dependencies = [
  "cablepath-showfile",
  "cablepath-signalflow",
  "cablepath-view",
+ "calamine",
+ "cfb 0.16.0",
  "png",
+ "quick-xml",
+ "rusqlite",
  "serde",
  "serde_json",
  "zip 9.10.0",
@@ -664,6 +670,15 @@ dependencies = [
  "cablepath-rack",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "cablepath-intake"
+version = "0.1.0"
+dependencies = [
+ "cablepath-inventory",
+ "cablepath-library",
+ "cablepath-pullsheet",
 ]
 
 [[package]]

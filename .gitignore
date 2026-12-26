@@ -21,4 +21,5 @@ apps/desktop-ui/dist/
 !crates/pullsheet/tests/fixtures/synthetic-pull*.pdf
 !crates/pullsheet/tests/fixtures/synthetic-pull*.xlsx
 !crates/pullsheet/tests/fixtures/synthetic-pull*.xls
+!crates/intake/tests/fixtures/synthetic-equipment*.pdf
 apps/desktop-tauri/src-tauri/gen/

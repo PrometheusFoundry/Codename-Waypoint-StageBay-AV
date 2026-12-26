@@ -322,6 +322,8 @@ pub fn App() -> impl IntoView {
     });
     // A project may already be open (the window was reloaded).
     let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
+        // The intake follows the core's session of the open project (ADR-0016).
+        crate::intake_ui::project_seen(&st.project_path);
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());
@@ -482,12 +484,50 @@ pub fn App() -> impl IntoView {
         busy.set(false);
     });
 
+    // Another drawing on the canvas: nothing begun on the previous one may end on it.
+    let reset_canvas = move || {
+        vb.set(None);
+        picks.set(Vec::new());
+        ws.tool.set(Tool::Select);
+        ws.selection.set(Selection::None);
+        ws.hidden_layers.set(Vec::new());
+        planned.set(None);
+        editing.set(None);
+        ws.editing_run.set(None);
+        ws.pick_cursor.set(None);
+        ws.calib.set(Vec::new());
+    };
+    crate::intake_ui::install_file_drag_guard();
+    provide_context(crate::intake_ui::IntakeRefresh(Callback::new(
+        move |drawing: bool| {
+            leptos::task::spawn_local(async move {
+                match crate::api::ws_state().await {
+                    Ok(Some(st)) => {
+                        if drawing {
+                            reset_canvas();
+                        }
+                        apply_ws.run(st);
+                        crate::intake_ui::applied();
+                    }
+                    Ok(None) => crate::intake_ui::applied(),
+                    // Saves stay blocked: a page would write its older document back.
+                    Err(e) => toolbar_error.set(Some(crate::intake_ui::refresh_failed(e))),
+                }
+            });
+        },
+    )));
+
     // One `ws_*` command: on success the whole state is applied; on failure
     // the previous state stays and the error goes to `err`. `guard` drops the
     // call while another one is in flight (notes are saved on blur and are
     // never dropped).
     let invoke_ws =
         move |cmd: &'static str, args: Value, err: RwSignal<Option<String>>, guard: bool| {
+            // A page open now still holds the documents as they were before the intake.
+            if let Some(why) = crate::intake_ui::blocked_reason() {
+                err.set(Some(why.into()));
+                return;
+            }
             if guard {
                 if busy.get_untracked() {
                     return;
@@ -501,18 +541,7 @@ pub fn App() -> impl IntoView {
                         match cmd {
                             "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
                             "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
-                                vb.set(None);
-                                picks.set(Vec::new());
-                                ws.tool.set(Tool::Select);
-                                ws.selection.set(Selection::None);
-                                ws.hidden_layers.set(Vec::new());
-                                // An edit or a calibration begun on the other
-                                // drawing must not end on this one.
-                                planned.set(None);
-                                editing.set(None);
-                                ws.editing_run.set(None);
-                                ws.pick_cursor.set(None);
-                                ws.calib.set(Vec::new());
+                                reset_canvas()
                             }
                             "ws_trace" => {
                                 picks.set(Vec::new());
@@ -616,6 +645,7 @@ pub fn App() -> impl IntoView {
                             path.set(opened.clone());
                             active.set(Some(opened));
                             apply_ws.run(st);
+                            crate::intake_ui::applied();
                         }
                         Err(e) => toolbar_error.set(Some(e)),
                     }
@@ -855,6 +885,7 @@ pub fn App() -> impl IntoView {
                             path.set(saved.clone());
                             active.set(Some(saved));
                             apply_ws.run(st);
+                            crate::intake_ui::applied();
                         }
                         Err(e) => {
                             toolbar_error.set(Some(e.clone()));
@@ -886,6 +917,7 @@ pub fn App() -> impl IntoView {
                     review_error.set(None);
                     reset_view();
                     apply_ws.run(st);
+                    crate::intake_ui::applied();
                     busy.set(false);
                     return;
                 }

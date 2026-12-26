@@ -1189,6 +1189,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     UPDATE cable_departments SET name_en = 'Sound' WHERE key = 'audio' AND name_en = 'Audio';
     ",
     ),
+    (
+        44,
+        "project intake: what each applied drop read, chose and created, as one JSON document",
+        "
+    CREATE TABLE intake_project (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1304,6 +1314,7 @@ mod deps;
 mod drawings;
 mod equipment;
 mod gear;
+mod intake;
 mod ledwall;
 mod measurement;
 mod package_file;
@@ -1331,6 +1342,7 @@ pub use drawings::{Clash, OverlayItem};
 pub use equipment::{
     ApplySummary, EquipmentError, EquipmentRecord, ImportBatch, StagedRow, StagedStatus,
 };
+pub use intake::IntakeDocs;
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use permissions::GrantRecord;
 pub use show::ShowRecord;
