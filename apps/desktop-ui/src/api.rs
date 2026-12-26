@@ -56,6 +56,12 @@ pub fn ws_trace_args(picks: &[String], department: Option<&str>) -> serde_json::
     serde_json::json!({ "picks": picks, "department": department })
 }
 
+/// Arguments of `ws_trace_named_department`: the cable goes in the department
+/// the operator typed (created in `color` if new).
+pub fn ws_trace_named_args(picks: &[String], name: &str, color: &str) -> serde_json::Value {
+    serde_json::json!({ "picks": picks, "name": name, "color": color })
+}
+
 /// Arguments of `ws_set_department_many` (`department` null clears it).
 pub fn ws_department_many_args(
     route_ids: &[String],

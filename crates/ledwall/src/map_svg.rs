@@ -83,7 +83,23 @@ pub fn map_svg(
             .max(1.0);
     let (cw, ch) = ((pw * scale).max(14.0), (ph * scale).max(14.0));
     let fs = (cw.min(ch) * 0.2).clamp(8.0, 16.0);
-    let (ml, mt, mr, mb) = (60.0, 34.0, 52.0, 40.0);
+    // Data layer: a strip above the wall with the distro or converter each port cable leaves from, a circle
+    // per port over its first column and the cable length (ledwalltool's distro strip).
+    let strip_lines: Vec<crate::schedule::CableLine> = if layer == Layer::Data {
+        crate::schedule::cables(p, rep, &[at])
+            .into_iter()
+            .filter(|l| {
+                l.kind == crate::WiringKind::Data
+                    && l.medium == crate::lengths::CableMedium::Cat
+                    && l.wall_index == Some(at)
+                    && l.start.is_some()
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let strip_h = if strip_lines.is_empty() { 0.0 } else { 46.0 };
+    let (ml, mt, mr, mb) = (60.0, 34.0 + strip_h, 52.0, 40.0);
     let (gw, gh) = (cw * f64::from(w.cols), ch * f64::from(w.rows));
     let (vw, vh) = (gw + ml + mr, gh + mt + mb);
     let rect = |c: Cell| -> (f64, f64) {
@@ -433,6 +449,66 @@ pub fn map_svg(
             r + 1
         );
     }
+    if strip_h > 0.0 {
+        let units = p.settings.units;
+        let colx = |c: Cell| ml + (f64::from(c.c) + 0.5) * cw;
+        // One chip per source, spanning its ports.
+        let mut chips: BTreeMap<&str, (f64, f64, &str)> = BTreeMap::new();
+        for l in &strip_lines {
+            let Some(st) = l.start else { continue };
+            let x = colx(st);
+            let e = chips.entry(l.source.as_str()).or_insert((
+                x,
+                x,
+                l.source_color_hex.unwrap_or("888888"),
+            ));
+            e.0 = e.0.min(x);
+            e.1 = e.1.max(x);
+        }
+        let _ = write!(
+            o,
+            "<g class=\"distro-strip\" data-testid=\"led-distro-strip\">"
+        );
+        for (name, (x0, x1, hex)) in &chips {
+            let _ = write!(
+                o,
+                "<rect x=\"{:.1}\" y=\"2\" width=\"{:.1}\" height=\"14\" rx=\"4\" fill=\"#{}\" fill-opacity=\"0.85\"/><text x=\"{:.1}\" y=\"12.5\" font-size=\"10\" font-weight=\"600\" text-anchor=\"middle\" fill=\"#fff\">{}</text>",
+                x0 - 14.0,
+                (x1 - x0) + 28.0,
+                esc(hex),
+                (x0 + x1) / 2.0,
+                esc(name)
+            );
+        }
+        for l in &strip_lines {
+            let Some(st) = l.start else { continue };
+            let x = colx(st);
+            let (cy, r) = (28.0, 8.0);
+            let _ = write!(
+                o,
+                "<path d=\"M{x:.1} {:.1}L{x:.1} {:.1}\" stroke=\"#9aa\" stroke-width=\"1\"/><circle cx=\"{x:.1}\" cy=\"{cy}\" r=\"{r}\" fill=\"#{}\" stroke=\"#fff\" stroke-width=\"0.8\"/>",
+                cy + r,
+                mt - 2.0,
+                esc(l.source_color_hex.unwrap_or("888888")),
+            );
+            let port = l.from.rsplit(['-', ' ']).next().unwrap_or("");
+            let _ = write!(
+                o,
+                "<text x=\"{x:.1}\" y=\"{:.1}\" font-size=\"8\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">{}</text>",
+                cy + 2.8,
+                esc(port)
+            );
+            if let Some(len) = l.length {
+                let _ = write!(
+                    o,
+                    "<text x=\"{x:.1}\" y=\"{:.1}\" font-size=\"8\" text-anchor=\"middle\" fill=\"#cfd6dd\">{}</text>",
+                    cy + r + 9.0,
+                    esc(&crate::labels::length_text(len.um(), units))
+                );
+            }
+        }
+        o.push_str("</g>");
+    }
     o.push_str("</svg>");
     Some(o)
 }
@@ -483,6 +559,27 @@ mod tests {
             let s = map_svg(&p, &rep, at, Layer::Processors, None).unwrap();
             assert!(!s.contains("<b>"));
         }
+    }
+
+    #[test]
+    fn data_layer_has_a_distro_strip_with_a_circle_per_port_cable() {
+        let p = import_ledwall(SAMPLES[0].1).expect("sample").project;
+        let rep = analyze(&p);
+        let s = map_svg(&p, &rep, 0, Layer::Data, None).unwrap();
+        assert!(s.contains("distro-strip"));
+        let n = crate::schedule::cables(&p, &rep, &[0])
+            .iter()
+            .filter(|l| {
+                l.kind == crate::WiringKind::Data
+                    && l.medium == crate::lengths::CableMedium::Cat
+                    && l.wall_index == Some(0)
+                    && l.start.is_some()
+            })
+            .count();
+        assert!(n > 0);
+        assert_eq!(s.matches("<circle").count(), n);
+        // Only the Data layer has it.
+        assert!(!map_svg(&p, &rep, 0, Layer::Power, None).unwrap().contains("distro-strip"));
     }
 
     #[test]

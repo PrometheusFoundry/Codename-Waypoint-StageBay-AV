@@ -440,3 +440,29 @@ fn an_edge_path_reads_back_as_a_cubic_curve() {
     assert!(bad.curve().is_none());
     assert_eq!(rgb(Diagram::Video), [0x1f, 0x6f, 0xb7]);
 }
+
+mod pinned {
+    use crate::diagram::{Pins, sub_diagram, with_pinned};
+    use crate::Diagram;
+
+    #[test]
+    fn empty_gear_still_has_a_master_canvas() {
+        let subs = with_pinned(vec![], &Pins::new());
+        assert_eq!(subs.len(), 1);
+        assert_eq!(subs[0].diagram, Diagram::Master);
+        assert!(subs[0].devices.is_empty());
+    }
+
+    #[test]
+    fn pinned_devices_join_only_their_own_diagram() {
+        let mut pins = Pins::new();
+        pins.entry("MASTER".into()).or_default().insert("B".into(), (0, 0));
+        pins.entry("VIDEO".into()).or_default().insert("A".into(), (10, 10));
+        let subs = with_pinned(
+            vec![sub_diagram(Diagram::Master, &[]), sub_diagram(Diagram::Video, &[])],
+            &pins,
+        );
+        assert_eq!(subs[0].devices, vec!["B".to_string()]);
+        assert_eq!(subs[1].devices, vec!["A".to_string()]);
+    }
+}
