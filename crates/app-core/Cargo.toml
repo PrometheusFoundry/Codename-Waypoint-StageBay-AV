@@ -12,6 +12,7 @@ cablepath-cad = { path = "../cad" }
 cablepath-view = { path = "../view", features = ["build"] }
 cablepath-app-dto = { path = "../app-dto" }
 cablepath-inventory = { path = "../inventory" }
+cablepath-needs = { path = "../needs" }
 cablepath-project-store = { path = "../project-store" }
 cablepath-export = { path = "../export" }
 cablepath-labels = { path = "../labels" }

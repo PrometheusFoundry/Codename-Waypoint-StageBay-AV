@@ -25,12 +25,14 @@ pub mod diagram_pdf;
 pub mod docs_pdf;
 mod labels;
 pub mod led_pdf;
+mod needs_csv;
 mod pdf;
 mod report;
 mod xlsx;
 
 pub use csv::{pull_list_to_csv, to_csv};
 pub use labels::label_records;
+pub use needs_csv::{cable_needs_cables_csv, cable_needs_csv};
 pub use pdf::{label_sheet_pdf, to_pdf};
 pub use report::{report_pdf, report_xlsx};
 pub use xlsx::to_xlsx;

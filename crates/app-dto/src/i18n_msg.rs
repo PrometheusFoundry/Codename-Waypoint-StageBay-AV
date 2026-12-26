@@ -215,6 +215,31 @@ pub const TEMPLATES: &[(&str, &str)] = &[
         "{} : type « {} » sans longueurs standard (bibliothèque ou inventaire)",
         "{}: type “{}” has no standard lengths (library or inventory)",
     ),
+    // Cable needs (ADR-0015): findings, then the category names inside them.
+    (
+        "{} → {} ({}) : {} sur le schéma, {} sur la feuille, {} tracé(s) ; {} câble(s) compté(s)",
+        "{} → {} ({}): {} on the diagram, {} on the sheet, {} traced; {} cable(s) counted",
+    ),
+    (
+        "{} : {} câble(s) seulement sur le schéma ou le mur LED et {} seulement tracé(s) ou sur la feuille ; vérifiez qu'ils ne sont pas les mêmes",
+        "{}: {} cable(s) only on the diagram or the LED wall and {} only traced or on the sheet; check that they are not the same ones",
+    ),
+    (
+        "{} : {} sur le câble, {} sur le schéma",
+        "{}: {} on the cable, {} on the diagram",
+    ),
+    (
+        "{} : quantité « {} » illisible sur la feuille, 1 câble compté",
+        "{}: quantity “{}” unreadable on the sheet, 1 cable counted",
+    ),
+    (
+        "{} : longueur « {} » illisible sur la feuille",
+        "{}: length “{}” unreadable on the sheet",
+    ),
+    ("Réseau (Cat)", "Network (Cat)"),
+    ("Haut-parleur", "Speaker"),
+    ("Alimentation", "Power"),
+    ("Type inconnu", "Unknown type"),
 ];
 
 /// Matches `text` against a template with `{}` slots and returns the values.
@@ -294,6 +319,40 @@ impl ExportLang {
         match self {
             ExportLang::Fr => text.to_string(),
             ExportLang::En => translate(text),
+        }
+    }
+}
+
+#[cfg(test)]
+mod needs_tests {
+    use super::translate;
+
+    /// Cable needs findings (ADR-0015), category names included.
+    #[test]
+    fn cable_needs_findings_have_english() {
+        for (fr, en) in [
+            (
+                "A → B (Réseau (Cat)) : 4 sur le schéma, 3 sur la feuille, 1 tracé(s) ; 4 câble(s) compté(s)",
+                "A → B (Network (Cat)): 4 on the diagram, 3 on the sheet, 1 traced; 4 cable(s) counted",
+            ),
+            (
+                "Alimentation : 2 câble(s) seulement sur le schéma ou le mur LED et 1 seulement tracé(s) ou sur la feuille ; vérifiez qu'ils ne sont pas les mêmes",
+                "Power: 2 cable(s) only on the diagram or the LED wall and 1 only traced or on the sheet; check that they are not the same ones",
+            ),
+            (
+                "C-001 : Haut-parleur sur le câble, Audio XLR sur le schéma",
+                "C-001: Speaker on the cable, Audio XLR on the diagram",
+            ),
+            (
+                "V-1 : quantité « x » illisible sur la feuille, 1 câble compté",
+                "V-1: quantity “x” unreadable on the sheet, 1 cable counted",
+            ),
+            (
+                "V-1 : longueur « à voir » illisible sur la feuille",
+                "V-1: length “à voir” unreadable on the sheet",
+            ),
+        ] {
+            assert_eq!(translate(fr), en);
         }
     }
 }

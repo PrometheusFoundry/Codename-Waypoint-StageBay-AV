@@ -502,6 +502,7 @@ dependencies = [
  "cablepath-ledwall",
  "cablepath-library",
  "cablepath-mvr",
+ "cablepath-needs",
  "cablepath-project-store",
  "cablepath-pullsheet",
  "cablepath-rack",
@@ -522,6 +523,7 @@ version = "0.1.0"
 dependencies = [
  "cablepath-domain",
  "cablepath-inventory",
+ "cablepath-needs",
  "cablepath-showctl",
  "serde",
  "serde_json",
@@ -713,6 +715,13 @@ version = "0.1.0"
 dependencies = [
  "cablepath-gdtf",
  "zip 9.10.0",
+]
+
+[[package]]
+name = "cablepath-needs"
+version = "0.1.0"
+dependencies = [
+ "cablepath-domain",
 ]
 
 [[package]]

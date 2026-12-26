@@ -51,6 +51,8 @@ use cablepath_pullsheet::{ColumnMapping, LineChange, PullSheet, ReadOptions};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+mod needs;
+
 /// Finding codes added by the workspace for lines that have no route.
 pub mod codes {
     pub const ROUTE_NOT_TRACED: &str = "ROUTE_NOT_TRACED";

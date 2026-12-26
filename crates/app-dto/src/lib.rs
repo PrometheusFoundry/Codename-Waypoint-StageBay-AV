@@ -7,6 +7,7 @@
 pub mod equipment;
 pub mod i18n_msg;
 pub mod mvr;
+pub mod needs;
 pub mod picks;
 pub mod plot;
 pub mod showfile;
