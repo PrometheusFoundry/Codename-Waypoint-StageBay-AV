@@ -1,4 +1,4 @@
-# ADR-0015: Project intake from dropped files
+# ADR-0016: Project intake from dropped files
 
 - Status: **PROPOSED**. Requested by Mubeen on 2026-12-26: when a project is created, drop pull sheets, plans and other documents on it, and let StageBay fill the diagram, Cable Path and the video panel from them.
 - Builds on: ADR-0005 and ADR-0006 (workbook and PDF pull sheets), ADR-0011 (several drawings), ADR-0014 (AV OFFICE library).

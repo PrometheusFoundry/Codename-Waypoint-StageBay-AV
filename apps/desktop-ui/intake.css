@@ -1,0 +1,44 @@
+/* Project intake on the Projects page (ADR-0016). Design-system variables only. */
+.intake-drops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+@media (max-width: 900px) { .intake-drops { grid-template-columns: minmax(0, 1fr); } }
+.intake-drop { display: flex; flex-direction: column; align-items: center; gap: var(--s1); padding: var(--s4) var(--s3); background: var(--bg-0); border: 1px dashed var(--line); border-radius: var(--r2); color: var(--text); font: inherit; cursor: pointer; }
+/* A drag over a child would leave the area: the children are not targets. */
+.intake-drop > * { pointer-events: none; }
+.intake-drop:hover { border-color: var(--text-2); }
+.intake-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.intake-drop:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.intake-input { display: none; }
+.intake ul { list-style: none; margin: 0; padding: 0; }
+.intake .hidden, .intake-uploads:empty { display: none; }
+.intake-line, .intake-product, .intake-preset, .intake-uploads li, .intake-results li, .intake-skipped li, .intake-foot, .intake-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.intake-file, .intake-product, .intake-preset { padding: var(--s1) 0; border-bottom: 1px solid var(--bg-2); }
+.intake-name { overflow-wrap: anywhere; }
+.intake-qty { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.intake-num { width: 10ch; }
+.intake label { display: inline-flex; align-items: center; gap: var(--s1); }
+.intake-foot { position: sticky; bottom: 0; padding: var(--s2) 0 0; background: var(--bg-1); }
+.intake-foot .spacer { flex: 1; }
+.intake .avo-group > summary { display: flex; justify-content: flex-start; align-items: center; gap: var(--s2); padding: var(--s1) 0; font-weight: 600; cursor: pointer; }
+.intake .avo-group > summary > span { flex: none; }
+/* The rows are a line of parts, not the two columns of the AV OFFICE review; the page scrolls. */
+.intake .avo-group li.intake-product, .intake .avo-group li.intake-preset { display: flex; }
+.intake .avo-group li > label { display: inline-flex; }
+.intake .avo-group > ul { max-height: none; }
+.intake-read > summary { color: var(--text-2); font-size: var(--fs-sec); cursor: pointer; }
+.intake-skipped { font-size: var(--fs-sec); }
+
+/* The Projects page is a narrow right column (style.css). With the intake on it, the start panel
+   keeps its own height and the intake takes the wide column right under it. */
+.cc:not(.edit) .main:has(.intake) { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.cc:not(.edit) .main:has(.intake) > .cmd-strip { grid-area: 3 / 1 / 4 / -1; max-height: 40vh; }
+.cc:not(.edit) .main:has(.intake) > [data-testid="section-projects"] { grid-area: 4 / 1 / 5 / -1; display: grid; grid-template-columns: minmax(0, 1fr) var(--side-r); grid-auto-rows: max-content; align-content: start; column-gap: 2px; margin-top: 2px; }
+.cc:not(.edit) [data-testid="section-projects"] > .intake { grid-column: 1; grid-row: 1 / span 6; }
+.cc:not(.edit) [data-testid="section-projects"] > .intake ~ * { grid-column: 2; }
+@media (max-width: 900px) {
+  .cc:not(.edit) .main:has(.intake) > [data-testid="section-projects"] { grid-template-columns: minmax(0, 1fr); }
+  .cc:not(.edit) [data-testid="section-projects"] > .intake ~ * { grid-column: 1; }
+  .cc:not(.edit) [data-testid="section-projects"] > .intake { grid-row: auto; }
+}
+.intake-sources > summary { color: var(--text-2); font-size: var(--fs-sec); cursor: pointer; }
+.intake-sources[open] { flex-basis: 100%; font-size: var(--fs-sec); }
+.intake .avo-group li.intake-product .intake-sources li { display: list-item; padding: 0; border: 0; }

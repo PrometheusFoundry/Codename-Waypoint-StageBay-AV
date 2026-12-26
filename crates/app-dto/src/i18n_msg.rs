@@ -10,6 +10,213 @@
 
 /// (French template, English template). Both have the same number of `{}`.
 pub const TEMPLATES: &[(&str, &str)] = &[
+    // Project intake (app_core::intake, cablepath_intake reasons).
+    (
+        "classeur refusé : une feuille couvre une zone de cellules trop grande",
+        "workbook refused: a worksheet covers too large an area of cells",
+    ),
+    (
+        "classeur refusé : plus de 256 Mo une fois décompressé",
+        "workbook refused: over 256 MB once unpacked",
+    ),
+    (
+        "fichier illisible : structure non prise en charge",
+        "unreadable file: unsupported structure",
+    ),
+    (
+        "liste trop longue : {} lignes, au plus {}",
+        "list too long: {} lines, at most {}",
+    ),
+    (
+        "liste trop grosse : {} équipements, au plus {}",
+        "list too large: {} equipment items, at most {}",
+    ),
+    (
+        "feuille de câbles en format non pris en charge : enregistrez-la en CSV, Excel, OpenDocument ou PDF",
+        "cable sheet in an unsupported format: save it as CSV, Excel, OpenDocument or PDF",
+    ),
+    (
+        "feuille de câbles de plus de 16 Mo : non lue",
+        "cable sheet over 16 MB: not read",
+    ),
+    (
+        "{} équipements à créer, au plus {} à la fois : décochez des fichiers",
+        "{} equipment items to create, at most {} at a time: untick some files",
+    ),
+    (
+        "la liste des fichiers a changé depuis cette revue : relisez-la puis appliquez",
+        "the file list changed since this review: read it again, then apply",
+    ),
+    (
+        "le projet a déjà des lignes de câbles : comparez la feuille {} dans la revue de la feuille",
+        "the project already has cable lines: compare sheet {} in the sheet review",
+    ),
+    (
+        "ces fichiers appartiennent à un autre projet ou à une revue fermée : rien n’a été fait",
+        "these files belong to another project or to a closed review: nothing was done",
+    ),
+    (
+        "aucun microphone dans les fichiers cochés",
+        "no microphone in the ticked files",
+    ),
+    (
+        "{} : {} unités demandées, au plus {} quand le projet les a déjà une par une",
+        "{}: {} units asked for, at most {} when the project already has them one by one",
+    ),
+    (
+        "{} : la feuille en indique {}, le lot du projet en compte {} ; il n’est pas modifié",
+        "{}: the sheet lists {}, the project's lot holds {}; it is not changed",
+    ),
+    (
+        "écran {} : nombre de pixels refusé",
+        "screen {}: pixel count refused",
+    ),
+    (
+        "écran {} : taille refusée (plus de 0 et au plus 100 m par côté)",
+        "screen {}: size refused (above 0 and at most 100 m a side)",
+    ),
+    (
+        "mur LED {} : colonnes et rangées de 1 à 500",
+        "LED wall {}: columns and rows from 1 to 500",
+    ),
+    (
+        "mur LED inconnu dans l’import : {}",
+        "unknown LED wall in the import: {}",
+    ),
+    ("tuile LED inconnue : {}", "unknown LED tile: {}"),
+    (
+        "fichier inconnu dans l’import : {}",
+        "unknown file in the import: {}",
+    ),
+    (
+        "produit inconnu dans l’import : {}",
+        "unknown product in the import: {}",
+    ),
+    (
+        "modèle {} non proposé pour le produit {}",
+        "model {} is not offered for product {}",
+    ),
+    (
+        "écran inconnu dans l’import : {}",
+        "unknown screen in the import: {}",
+    ),
+    (
+        "projecteur inconnu dans l’import : {}",
+        "unknown projector in the import: {}",
+    ),
+    ("type de fichier inconnu : {}", "unknown file type: {}"),
+    (
+        "copie temporaire impossible ; détail : {}",
+        "temporary copy failed; detail: {}",
+    ),
+    ("identifiant d’envoi refusé", "upload identifier refused"),
+    (
+        "envoi refusé : position {} au lieu de {}",
+        "upload refused: position {} instead of {}",
+    ),
+    (
+        "envoi refusé : données illisibles",
+        "upload refused: unreadable data",
+    ),
+    (
+        "fichier refusé : plus de 512 Mo",
+        "file refused: over 512 MB",
+    ),
+    ("fichier vide refusé : {}", "empty file refused: {}"),
+    (
+        "chemin refusé : indiquez le chemin absolu d’un fichier local ({})",
+        "path refused: give the absolute path of a local file ({})",
+    ),
+    (
+        "fichier introuvable ou illisible : {} (détail : {})",
+        "file not found or unreadable: {} (detail: {})",
+    ),
+    ("nom de fichier refusé", "file name refused"),
+    (
+        "fichier de plus de 32 Mo : non lu",
+        "file over 32 MB: not read",
+    ),
+    (
+        "lecture impossible ; détail : {}",
+        "cannot read; detail: {}",
+    ),
+    (
+        "un plan doit être un fichier DWG ou DXF",
+        "a plan must be a DWG or DXF file",
+    ),
+    (
+        "ce fichier n’est pas un tableau (CSV, Excel ou PDF)",
+        "this file is not a table (CSV, Excel or PDF)",
+    ),
+    (
+        "liste illisible ; détail : {}",
+        "unreadable list; detail: {}",
+    ),
+    (
+        "aucune ligne avec une quantité et un produit : choisissez la ligne d’en-tête et les colonnes",
+        "no line with a quantity and a product: choose the header line and the columns",
+    ),
+    (
+        "feuille de câbles illisible ; détail : {}",
+        "unreadable cable sheet; detail: {}",
+    ),
+    (
+        "fichier AV OFFICE refusé ; détail : {}",
+        "AV OFFICE file refused; detail: {}",
+    ),
+    ("fichier .ledwall attendu", "a .ledwall file is expected"),
+    (
+        "fichier .ledwall refusé ; détail : {}",
+        ".ledwall file refused; detail: {}",
+    ),
+    (
+        "choisissez les colonnes de la feuille de câbles {} dans la revue des colonnes",
+        "choose the columns of cable sheet {} in the column review",
+    ),
+    (
+        "feuille de câbles sans ligne : rien n’est remplacé",
+        "cable sheet without a line: nothing is replaced",
+    ),
+    (
+        "enregistrement impossible ; détail : {}",
+        "cannot save; detail: {}",
+    ),
+    ("modèle introuvable", "model not found"),
+    ("journal d’import illisible", "unreadable import record"),
+    ("rigging illisible : {}", "unreadable rigging: {}"),
+    (
+        "rigging : format {} non pris en charge",
+        "rigging: format {} not supported",
+    ),
+    ("audio illisible : {}", "unreadable audio: {}"),
+    ("audio refusé : {}", "audio refused: {}"),
+    ("équipement illisible : {}", "unreadable equipment: {}"),
+    (
+        "projet mur LED illisible : {}",
+        "unreadable LED wall project: {}",
+    ),
+    (
+        "le projet a déjà des tranches audio : elles sont laissées telles quelles",
+        "the project already has audio strips: they are left as they are",
+    ),
+    (
+        "autre feuille avec une liste, non lue",
+        "another worksheet with a list, not read",
+    ),
+    (
+        "deux colonnes de quantité, celle-ci est lue",
+        "two quantity columns, this one is read",
+    ),
+    ("lu comme titre de section", "read as a section heading"),
+    ("ligne de total ou de page", "total or page line"),
+    (
+        "ligne sans quantité et produit",
+        "line without quantity and product",
+    ),
+    ("ligne sans produit", "line without a product"),
+    ("quantité absente", "quantity missing"),
+    ("quantité 0", "quantity 0"),
+    ("quantité illisible", "unreadable quantity"),
     // Validation messages (app_core::validation).
     (
         "{} : {} dépasse la limite du signal ({}).",

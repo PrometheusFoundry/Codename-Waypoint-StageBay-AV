@@ -22,10 +22,14 @@ pub fn ProjectsSection(
     units: Signal<UnitMode>,
     /// True when the desktop project commands are mounted in the strip above.
     has_toolbar: bool,
+    /// The open project's handles: the intake of its files (ADR-0016).
+    #[prop(optional_no_strip)]
+    intake: Option<ProjectCtl>,
 ) -> impl IntoView {
     let has_summary = summary.is_some();
     view! {
         <div class="page" data-testid="section-projects">
+            {intake.map(|ctl| view! { <crate::intake_ui::IntakeSection ctl=ctl /> })}
             <KpiRibbon summary=summary units=units />
             // With the start panel, the name, folder and drawing are there.
             {(!has_toolbar).then(|| view! { <section class="card" aria-label=tr("Projet actif")>

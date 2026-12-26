@@ -1,4 +1,4 @@
-//! Project intake (ADR-0015): what a file dropped on a project is, which equipment lines a
+//! Project intake (ADR-0016): what a file dropped on a project is, which equipment lines a
 //! pull sheet holds, what each product is and which library model it matches.
 //!
 //! Boundaries:

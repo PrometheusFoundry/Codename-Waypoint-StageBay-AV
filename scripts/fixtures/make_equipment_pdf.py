@@ -1,4 +1,4 @@
-"""Synthetic rental-style equipment pull sheets for crates/intake tests (ADR-0015).
+"""Synthetic rental-style equipment pull sheets for crates/intake tests (ADR-0016).
 
 SYNTHETIC data only: an invented show, no client, no real order. Run from the repo root:
     python3 scripts/fixtures/make_equipment_pdf.py

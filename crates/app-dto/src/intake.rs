@@ -1,4 +1,4 @@
-//! Project intake (ADR-0015): what the review shows and what the operator decided.
+//! Project intake (ADR-0016): what the review shows and what the operator decided.
 
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +7,12 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct IntakeStateDto {
     pub rules_version: String,
+    /// Names this staging area. Every command that changes it carries it back, so a file
+    /// or a decision meant for one project can never reach the next one opened.
+    pub session: String,
+    /// Grows with each change of the staged files, their kinds, columns or ticks. An apply
+    /// names the revision it was decided on and is refused on any other.
+    pub revision: u64,
     pub files: Vec<IntakeFileDto>,
     pub products: Vec<IntakeProductDto>,
     pub screens: Vec<IntakeScreenDto>,
@@ -47,10 +53,17 @@ pub struct IntakeFileDto {
     /// Lines read: equipment lines or planned cables.
     pub line_count: u32,
     pub skipped: Vec<IntakeSkippedDto>,
-    /// Ticked when the review opens. A cable sheet is not when the project already has
-    /// planned lines, or when its columns need the operator (then `needs_columns`).
-    pub preselected: bool,
-    pub needs_columns: bool,
+    /// The file is applied, and what it lists is in the review. Set by the core when the
+    /// file arrives, then by the operator (`ws_intake_tick`). A cable sheet with a `review`
+    /// cannot be ticked, and at most one cable sheet is.
+    pub ticked: bool,
+    /// Why a cable sheet goes through the existing cable sheet review instead of the intake:
+    /// `columns` (the operator chooses the columns), `replaces` (the project already has
+    /// planned lines, which that review compares line by line). Empty: the intake applies it.
+    pub review: String,
+    /// What an `.avoffice` file would add: `gear`, `racks`, `walls`, `networks` and counts.
+    /// Zero counts are left out. Nothing the project has is changed by it.
+    pub adds: Vec<(String, u32)>,
     /// The same file is already registered in the project.
     pub already_known: bool,
 }
@@ -157,8 +170,9 @@ pub struct IntakeLedDto {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IntakeChoicesDto {
-    /// Ids of the files to apply. A product is read from applied equipment files only.
-    pub files: Vec<String>,
+    /// The `session` and `revision` of the state reviewed.
+    pub session: String,
+    pub revision: u64,
     /// Keys of the products to place.
     pub products: Vec<String>,
     /// (product key, model id) picked among the suggestions.

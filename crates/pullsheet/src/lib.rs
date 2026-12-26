@@ -532,7 +532,7 @@ impl RawTable {
 }
 
 /// Read a CSV, workbook or text PDF as a plain table for another adapter (the equipment
-/// lists of ADR-0015). The header is `header_line`, else the first of the first
+/// lists of ADR-0016). The header is `header_line`, else the first of the first
 /// [`RAW_HEAD_LINES`] lines that passes `is_header`. A PDF without a header has no columns:
 /// each line is then one cell.
 pub fn read_raw(

@@ -322,6 +322,8 @@ pub fn App() -> impl IntoView {
     });
     // A project may already be open (the window was reloaded).
     let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
+        // The intake follows the core's session of the open project (ADR-0016).
+        crate::intake_ui::project_seen(&st.project_path);
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());
@@ -482,88 +484,118 @@ pub fn App() -> impl IntoView {
         busy.set(false);
     });
 
+    // Another drawing on the canvas: nothing begun on the previous one may end on it.
+    let reset_canvas = move || {
+        vb.set(None);
+        picks.set(Vec::new());
+        ws.tool.set(Tool::Select);
+        ws.selection.set(Selection::None);
+        ws.hidden_layers.set(Vec::new());
+        planned.set(None);
+        editing.set(None);
+        ws.editing_run.set(None);
+        ws.pick_cursor.set(None);
+        ws.calib.set(Vec::new());
+    };
+    crate::intake_ui::install_file_drag_guard();
+    provide_context(crate::intake_ui::IntakeRefresh(Callback::new(
+        move |drawing: bool| {
+            leptos::task::spawn_local(async move {
+                match crate::api::ws_state().await {
+                    Ok(Some(st)) => {
+                        if drawing {
+                            reset_canvas();
+                        }
+                        apply_ws.run(st)
+                    }
+                    Ok(None) => {}
+                    Err(e) => toolbar_error.set(Some(e)),
+                }
+                crate::intake_ui::applied();
+            });
+        },
+    )));
+
     // One `ws_*` command: on success the whole state is applied; on failure
     // the previous state stays and the error goes to `err`. `guard` drops the
     // call while another one is in flight (notes are saved on blur and are
     // never dropped).
-    let invoke_ws =
-        move |cmd: &'static str, args: Value, err: RwSignal<Option<String>>, guard: bool| {
-            if guard {
-                if busy.get_untracked() {
-                    return;
-                }
-                busy.set(true);
+    let invoke_ws = move |cmd: &'static str,
+                          args: Value,
+                          err: RwSignal<Option<String>>,
+                          guard: bool| {
+        // A page open now still holds the documents as they were before the intake.
+        if crate::intake_ui::applying() {
+            err.set(Some(
+                    tr("Ajout de fichiers en cours : rien n'est enregistr\u{e9}, recommencez dans un instant.").into(),
+                ));
+            return;
+        }
+        if guard {
+            if busy.get_untracked() {
+                return;
             }
-            leptos::task::spawn_local(async move {
-                match crate::api::ws_command(cmd, args).await {
-                    Ok(st) => {
-                        err.set(None);
-                        match cmd {
-                            "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
-                            "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
-                                vb.set(None);
-                                picks.set(Vec::new());
-                                ws.tool.set(Tool::Select);
-                                ws.selection.set(Selection::None);
-                                ws.hidden_layers.set(Vec::new());
-                                // An edit or a calibration begun on the other
-                                // drawing must not end on this one.
-                                planned.set(None);
-                                editing.set(None);
-                                ws.editing_run.set(None);
-                                ws.pick_cursor.set(None);
-                                ws.calib.set(Vec::new());
-                            }
-                            "ws_trace" => {
-                                picks.set(Vec::new());
-                                ws.tool.set(Tool::Select);
-                                ws.selection.set(Selection::None);
-                            }
-                            "ws_trace_planned" => {
-                                picks.set(Vec::new());
-                                ws.tool.set(Tool::Select);
-                                match planned.get_untracked() {
-                                    Some(id) => ws.selection.set(Selection::Route(id)),
-                                    None => ws.selection.set(Selection::None),
-                                }
-                                planned.set(None);
-                            }
-                            "ws_edit_route" => {
-                                picks.set(Vec::new());
-                                ws.pick_cursor.set(None);
-                                ws.tool.set(Tool::Select);
-                                match editing.get_untracked() {
-                                    Some(id) => ws.selection.set(Selection::Route(id)),
-                                    None => ws.selection.set(Selection::None),
-                                }
-                                editing.set(None);
-                            }
-                            "ws_edit_run" => {
-                                picks.set(Vec::new());
-                                ws.pick_cursor.set(None);
-                                ws.tool.set(Tool::Select);
-                                ws.editing_run.set(None);
-                            }
-                            "ws_remove_route" => ws.selection.set(Selection::None),
-                            "ws_calibrate_drawing" => {
-                                ws.calib.set(Vec::new());
-                                ws.tool.set(Tool::Select);
-                            }
-                            "ws_apply_inventory" => inv_preview.set(None),
-                            "ws_apply_pullsheet" => sheet_preview.set(None),
-                            "ws_create_cable_type" | "ws_update_cable_type" => lib_form.set(None),
-                            "ws_apply_library" => lib_preview.set(None),
-                            _ => {}
+            busy.set(true);
+        }
+        leptos::task::spawn_local(async move {
+            match crate::api::ws_command(cmd, args).await {
+                Ok(st) => {
+                    err.set(None);
+                    match cmd {
+                        "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
+                        "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
+                            reset_canvas()
                         }
-                        apply_ws.run(st);
+                        "ws_trace" => {
+                            picks.set(Vec::new());
+                            ws.tool.set(Tool::Select);
+                            ws.selection.set(Selection::None);
+                        }
+                        "ws_trace_planned" => {
+                            picks.set(Vec::new());
+                            ws.tool.set(Tool::Select);
+                            match planned.get_untracked() {
+                                Some(id) => ws.selection.set(Selection::Route(id)),
+                                None => ws.selection.set(Selection::None),
+                            }
+                            planned.set(None);
+                        }
+                        "ws_edit_route" => {
+                            picks.set(Vec::new());
+                            ws.pick_cursor.set(None);
+                            ws.tool.set(Tool::Select);
+                            match editing.get_untracked() {
+                                Some(id) => ws.selection.set(Selection::Route(id)),
+                                None => ws.selection.set(Selection::None),
+                            }
+                            editing.set(None);
+                        }
+                        "ws_edit_run" => {
+                            picks.set(Vec::new());
+                            ws.pick_cursor.set(None);
+                            ws.tool.set(Tool::Select);
+                            ws.editing_run.set(None);
+                        }
+                        "ws_remove_route" => ws.selection.set(Selection::None),
+                        "ws_calibrate_drawing" => {
+                            ws.calib.set(Vec::new());
+                            ws.tool.set(Tool::Select);
+                        }
+                        "ws_apply_inventory" => inv_preview.set(None),
+                        "ws_apply_pullsheet" => sheet_preview.set(None),
+                        "ws_create_cable_type" | "ws_update_cable_type" => lib_form.set(None),
+                        "ws_apply_library" => lib_preview.set(None),
+                        _ => {}
                     }
-                    Err(e) => err.set(Some(e)),
+                    apply_ws.run(st);
                 }
-                if guard {
-                    busy.set(false);
-                }
-            });
-        };
+                Err(e) => err.set(Some(e)),
+            }
+            if guard {
+                busy.set(false);
+            }
+        });
+    };
     let in_project = move || wst.with_untracked(Option::is_some);
 
     // New / Open go through the project workspace; the demo save keeps the

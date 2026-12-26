@@ -10,6 +10,7 @@ use cablepath_app_core::{
     create_project as core_create, open_project as core_open,
     save_synthetic_demo as core_save_demo, snapshot,
 };
+use cablepath_app_dto::intake::{IntakeChoicesDto, IntakeReportDto, IntakeStateDto};
 use cablepath_app_dto::{
     CalculationResultDto, ColumnMappingDto, ExportFormatDto, ExportResultDto, InventoryPreviewDto,
     InventoryStatusDto, PlanStateDto, ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary,
@@ -364,7 +365,7 @@ fn ws_save_scratch_as(
     let at = utc_now()?;
     let mut guard = lock_ws(&ws);
     let open = guard
-        .as_ref()
+        .as_mut()
         .ok_or_else(|| AppError::Store("aucun projet ouvert".to_string()))?;
     let mut w = scratch::save_scratch_as(open, Path::new(path.trim()), &at)?;
     w.set_export_lang(export_lang_now());
@@ -1624,6 +1625,156 @@ fn ws_cancel_pullsheet(ws: State<'_, Workspace>) -> Result<(), AppError> {
     })
 }
 
+// --- Project intake (ADR-0016): dropped files are staged, reviewed, then applied ---
+// `async`: reading a list, a plan or a PDF must not freeze the window.
+
+#[tauri::command(async)]
+fn ws_intake_state(ws: State<'_, Workspace>) -> Result<IntakeStateDto, AppError> {
+    with_ws(&ws, |w| w.intake_state())
+}
+
+#[tauri::command(async)]
+fn ws_intake_write(
+    session: String,
+    upload: String,
+    name: String,
+    offset: u64,
+    data: String,
+    last: bool,
+    ws: State<'_, Workspace>,
+) -> Result<(), AppError> {
+    with_ws(&ws, |w| {
+        w.intake_write(&session, &upload, &name, offset, &data, last)
+    })
+}
+
+#[tauri::command(async)]
+fn ws_intake_add(
+    session: String,
+    paths: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<IntakeStateDto, AppError> {
+    with_ws(&ws, |w| w.intake_add(&session, &paths))
+}
+
+/// The system's file window for several files to drop on the project; empty when cancelled.
+#[tauri::command(async)]
+fn pick_intake_files(window: tauri::Window) -> Result<Vec<String>, AppError> {
+    use tauri_plugin_dialog::DialogExt;
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .blocking_pick_files()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| {
+            let path = p
+                .into_path()
+                .map_err(|e| AppError::Prefs(format!("chemin illisible ; d\u{e9}tail : {e}")))?;
+            path.into_os_string()
+                .into_string()
+                .map_err(|p| AppError::Prefs(format!("chemin illisible : {}", p.to_string_lossy())))
+        })
+        .collect()
+}
+
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+fn ws_intake_set(
+    session: String,
+    file: String,
+    kind: Option<String>,
+    sheet: Option<String>,
+    header: Option<u32>,
+    quantity: Option<u32>,
+    name: Option<u32>,
+    ws: State<'_, Workspace>,
+) -> Result<IntakeStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.intake_set(
+            &session,
+            &file,
+            kind.as_deref(),
+            sheet.as_deref(),
+            header,
+            quantity,
+            name,
+        )
+    })
+}
+
+#[tauri::command(async)]
+fn ws_intake_tick(
+    session: String,
+    file: String,
+    on: bool,
+    ws: State<'_, Workspace>,
+) -> Result<IntakeStateDto, AppError> {
+    with_ws(&ws, |w| w.intake_tick(&session, &file, on))
+}
+
+#[tauri::command(async)]
+fn ws_intake_remove(
+    session: String,
+    file: String,
+    ws: State<'_, Workspace>,
+) -> Result<IntakeStateDto, AppError> {
+    with_ws(&ws, |w| w.intake_remove(&session, &file))
+}
+
+#[tauri::command(async)]
+fn ws_intake_discard(
+    session: String,
+    ws: State<'_, Workspace>,
+) -> Result<IntakeStateDto, AppError> {
+    with_ws(&ws, |w| w.intake_discard(&session))
+}
+
+#[tauri::command(async)]
+fn ws_intake_apply(
+    choices: IntakeChoicesDto,
+    ws: State<'_, Workspace>,
+) -> Result<IntakeReportDto, AppError> {
+    // The core makes a backup at this time, after its checks and before any write.
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.intake_apply(&choices, &at))
+}
+
+/// Is the process `pid` still running? When the system cannot say, it is taken to be.
+fn process_alive(pid: u32) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let proc = std::path::Path::new("/proc");
+        !proc.join("self").exists() || proc.join(pid.to_string()).exists()
+    }
+    #[cfg(all(unix, not(target_os = "linux")))]
+    {
+        // `ps -p` answers 1 for no such process; anything else is not proof.
+        std::process::Command::new("/bin/ps")
+            .args(["-p", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .status()
+            .map_or(true, |s| s.code() != Some(1))
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, GetLastError};
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        // SAFETY: a query-only handle, closed at once; no pointer is passed.
+        unsafe {
+            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if handle.is_null() {
+                return GetLastError() != ERROR_INVALID_PARAMETER;
+            }
+            CloseHandle(handle);
+            true
+        }
+    }
+}
+
 /// The keyboard shortcuts file of this computer (an operator preference,
 /// never project data): `<app config dir>/shortcuts.txt`.
 fn shortcuts_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
@@ -1819,6 +1970,8 @@ pub fn run() {
         .manage::<Workspace>(Mutex::new(None))
         .manage::<ViewCache>(Mutex::new(None))
         .setup(move |app| {
+            // Copies of dropped files left by a run that did not end normally.
+            cablepath_app_core::sweep_intake_staging(&std::env::temp_dir(), &process_alive);
             player::set_up(app, lighting)?;
             Ok(())
         })
@@ -1961,6 +2114,15 @@ pub fn run() {
             ws_trace_planned,
             ws_preview_pullsheet,
             ws_apply_pullsheet,
+            ws_intake_state,
+            ws_intake_write,
+            ws_intake_add,
+            pick_intake_files,
+            ws_intake_set,
+            ws_intake_tick,
+            ws_intake_remove,
+            ws_intake_discard,
+            ws_intake_apply,
             ws_cancel_pullsheet,
             ws_create_backup,
             ws_list_backups,
@@ -1977,8 +2139,18 @@ pub fn run() {
             load_last_project,
             save_last_project
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the StageBay desktop shell");
+        .build(tauri::generate_context!())
+        .expect("error while running the StageBay desktop shell")
+        .run(|app, event| {
+            // The process ends without dropping its state: remove the dropped copies.
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                let ws = app.state::<Workspace>();
+                if let Some(w) = lock_ws(&ws).as_mut() {
+                    w.release_intake();
+                }
+            }
+        });
 }
 
 /// `StageBay <version> · <commit> <date>`: which build is running.

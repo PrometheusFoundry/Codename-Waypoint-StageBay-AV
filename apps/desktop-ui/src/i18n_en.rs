@@ -3702,4 +3702,360 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("2 processeurs, haut / bas", "2 processors, top / bottom"),
     ("3 processeurs, haut / bas", "3 processors, top / bottom"),
     ("Tout au processeur principal", "All back to the main processor"),
+    (
+        "Pull sheet de c\u{e2}bles",
+        "Cable pull sheet",
+    ),
+    (
+        "Liste d'\u{e9}quipement",
+        "Equipment list",
+    ),
+    (
+        "AV OFFICE",
+        "AV OFFICE",
+    ),
+    (
+        "Document",
+        "Document",
+    ),
+    (
+        "Lentille de projecteur",
+        "Projector lens",
+    ),
+    (
+        "Tuile LED",
+        "LED tile",
+    ),
+    (
+        "Moniteur",
+        "Display",
+    ),
+    (
+        "M\u{e9}langeur",
+        "Switcher",
+    ),
+    (
+        "Ordinateur",
+        "Computer",
+    ),
+    (
+        "Console audio",
+        "Audio console",
+    ),
+    (
+        "Bo\u{ee}tier de sc\u{e8}ne",
+        "Stage box",
+    ),
+    (
+        "Haut-parleur",
+        "Speaker",
+    ),
+    (
+        "Amplificateur",
+        "Amplifier",
+    ),
+    (
+        "Microphone",
+        "Microphone",
+    ),
+    (
+        "Intercom",
+        "Intercom",
+    ),
+    (
+        "Appareil audio",
+        "Audio device",
+    ),
+    (
+        "Appareil vid\u{e9}o",
+        "Video device",
+    ),
+    (
+        "Console d'\u{e9}clairage",
+        "Lighting console",
+    ),
+    (
+        "Gradateur",
+        "Dimmer",
+    ),
+    (
+        "Distribution \u{e9}lectrique",
+        "Power distribution",
+    ),
+    (
+        "Commutateur r\u{e9}seau",
+        "Network switch",
+    ),
+    (
+        "Accrochage",
+        "Rigging",
+    ),
+    (
+        "Service",
+        "Service",
+    ),
+    (
+        "\u{c9}lectricit\u{e9}",
+        "Electrical",
+    ),
+    (
+        "Autre",
+        "Other",
+    ),
+    (
+        "octets",
+        "bytes",
+    ),
+    (
+        "Fichier illisible par la fen\u{ea}tre.",
+        "The window could not read the file.",
+    ),
+    (
+        "Un dossier ne peut pas \u{ea}tre ajout\u{e9}.",
+        "A folder cannot be added.",
+    ),
+    (
+        "Automatique",
+        "Automatic",
+    ),
+    (
+        "Feuille",
+        "Sheet",
+    ),
+    (
+        "Lecture de la liste",
+        "How the list is read",
+    ),
+    (
+        "ligne(s) ignor\u{e9}e(s)",
+        "line(s) skipped",
+    ),
+    (
+        "Colonne quantit\u{e9}",
+        "Quantity column",
+    ),
+    (
+        "Colonne produit",
+        "Product column",
+    ),
+    (
+        "Nature du fichier",
+        "File type",
+    ),
+    (
+        "ligne(s) lue(s)",
+        "line(s) read",
+    ),
+    (
+        "d\u{e9}j\u{e0} au projet",
+        "already in project",
+    ),
+    (
+        "page",
+        "page",
+    ),
+    (
+        "Mod\u{e8}le proche",
+        "Close model",
+    ),
+    (
+        "Mod\u{e8}le proche : aucun",
+        "Close model: none",
+    ),
+    (
+        "sans mod\u{e8}le",
+        "no model",
+    ),
+    (
+        "\u{e0} v\u{e9}rifier",
+        "to check",
+    ),
+    (
+        "de plus au projet",
+        "more in project",
+    ),
+    (
+        "dans plusieurs fichiers",
+        "in several files",
+    ),
+    (
+        "Tout cocher",
+        "Tick all",
+    ),
+    (
+        "taille \u{e0} saisir",
+        "size to type",
+    ),
+    (
+        "Pixels en largeur",
+        "Pixels wide",
+    ),
+    (
+        "Pixels en hauteur",
+        "Pixels high",
+    ),
+    (
+        "pixels suppos\u{e9}s",
+        "assumed pixels",
+    ),
+    (
+        "Largeur d'image",
+        "Image width",
+    ),
+    (
+        "Tuile",
+        "Tile",
+    ),
+    (
+        "Choisir",
+        "Choose",
+    ),
+    (
+        "La distance de projection se saisit sur la page de projection.",
+        "Type the throw distance on the projection page.",
+    ),
+    (
+        "Nommer les premi\u{e8}res voies de la console",
+        "Name the first console channels",
+    ),
+    (
+        "Le projet a d\u{e9}j\u{e0} des voies enregistr\u{e9}es : elles sont laiss\u{e9}es telles quelles.",
+        "The project already has saved channels: they are left as they are.",
+    ),
+    (
+        "fichier(s)",
+        "file(s)",
+    ),
+    (
+        "appareil(s)",
+        "device(s)",
+    ),
+    (
+        "c\u{e2}ble(s) pr\u{e9}vu(s)",
+        "planned cable(s)",
+    ),
+    (
+        "\u{e9}cran(s)",
+        "screen(s)",
+    ),
+    (
+        "projecteur(s)",
+        "projector(s)",
+    ),
+    (
+        "mur(s) LED",
+        "LED wall(s)",
+    ),
+    (
+        "voie(s) audio",
+        "audio channel(s)",
+    ),
+    (
+        "Un \u{e9}cran coch\u{e9} n'a pas sa taille et ses pixels.",
+        "A ticked screen is missing its size or pixels.",
+    ),
+    (
+        "Tout retirer",
+        "Remove all",
+    ),
+    (
+        "\u{c9}crans",
+        "Screens",
+    ),
+    (
+        "Voies audio",
+        "Audio channels",
+    ),
+    (
+        "ajout(s)",
+        "added",
+    ),
+    (
+        "Non ajout\u{e9} par d\u{e9}faut",
+        "Not added by default",
+    ),
+    (
+        "Fichiers du projet",
+        "Project files",
+    ),
+    (
+        "D\u{e9}posez les fichiers du projet : ils sont lus sur ce poste, puis list\u{e9}s ici. Rien n'est \u{e9}crit dans le projet avant \u{ab} Appliquer \u{bb}. Ce qui n'est pas lu ou pas reconnu reste signal\u{e9}, jamais devin\u{e9}. Aucune longueur de c\u{e2}ble n'est lue dans une liste.",
+        "Drop the project's files: they are read on this computer, then listed here. Nothing is written to the project before \"Apply\". What is not read or not recognised stays flagged, never guessed. No cable length is read from a list.",
+    ),
+    (
+        "Pull sheets",
+        "Pull sheets",
+    ),
+    (
+        "PDF, Excel, CSV",
+        "PDF, Excel, CSV",
+    ),
+    (
+        "DWG, DXF",
+        "DWG, DXF",
+    ),
+    (
+        "Autres documents",
+        "Other documents",
+    ),
+    (
+        "Tout autre fichier",
+        "Any other file",
+    ),
+    (
+        "pixels \u{e0} saisir",
+        "pixels to type",
+    ),
+    (
+        "source(s)",
+        "source(s)",
+    ),
+    (
+        "Noms de voies \u{e9}crits m\u{ea}me sans ajouter les microphones \u{e0} l'\u{e9}quipement",
+        "Channel names written even without adding the microphones to the equipment",
+    ),
+    (
+        "baie(s)",
+        "rack(s)",
+    ),
+    (
+        "r\u{e9}seau(x)",
+        "network(s)",
+    ),
+    (
+        "Ajoutera",
+        "Will add",
+    ),
+    (
+        "Envoi de fichiers en cours : attendez avant d'appliquer.",
+        "Files are still being sent: wait before applying.",
+    ),
+    (
+        "Lecture en cours : attendez avant d'appliquer.",
+        "Still reading: wait before applying.",
+    ),
+    (
+        "Les colonnes de cette feuille de c\u{e2}bles sont \u{e0} choisir dans la revue des feuilles (page Rapports) ; retirez ensuite ce fichier.",
+        "The columns of this cable sheet are chosen in the sheet review (Reports page); then remove this file.",
+    ),
+    (
+        "Le projet a d\u{e9}j\u{e0} des c\u{e2}bles pr\u{e9}vus : la revue des feuilles (page Rapports) compare ligne par ligne avant de remplacer ; retirez ensuite ce fichier.",
+        "The project already has planned cables: the sheet review (Reports page) compares line by line before replacing; then remove this file.",
+    ),
+    (
+        "Ouvrir la revue des c\u{e2}bles",
+        "Open the cable sheet review",
+    ),
+    (
+        "L'ajout demand\u{e9} sur un autre projet est termin\u{e9} : rouvrez ce projet pour le v\u{e9}rifier.",
+        "The add asked on another project is done: reopen that project to check it.",
+    ),
+    (
+        "Journal d'import",
+        "Import record",
+    ),
+    (
+        "Ajout de fichiers en cours : rien n'est enregistr\u{e9}, recommencez dans un instant.",
+        "Files are being added: nothing was saved, try again in a moment.",
+    ),
 ];
