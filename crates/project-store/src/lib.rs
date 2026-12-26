@@ -1183,6 +1183,14 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (
         43,
+        "cable path: the built-in Audio department is shown as Sound / Son (key audio unchanged; renamed names are kept)",
+        "
+    UPDATE cable_departments SET name_fr = 'Son' WHERE key = 'audio' AND name_fr = 'Audio';
+    UPDATE cable_departments SET name_en = 'Sound' WHERE key = 'audio' AND name_en = 'Audio';
+    ",
+    ),
+    (
+        44,
         "project intake: what each applied drop read, chose and created, as one JSON document",
         "
     CREATE TABLE intake_project (

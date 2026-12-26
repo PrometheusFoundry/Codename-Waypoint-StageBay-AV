@@ -15,7 +15,7 @@
 - The tick lives in the core (`ws_intake_tick`). The review and the apply use ticked files only. At most one cable
   sheet is ticked. A tick set by hand survives a new reading of the file.
 - Apply: equipment originals are registered first, the other files go through their existing imports, then gear,
-  video, projection, audio and the record are saved in one transaction (migration 43, `intake_project`).
+  video, projection, audio and the record are saved in one transaction (migration 44, `intake_project`).
 - An apply names the staging `revision` it was decided on and is refused on any other.
 - A cable sheet is applied only when the project has no planned lines and its columns are resolved; otherwise
   `review` is `replaces` or `columns`, it cannot be ticked, and this is asked again inside apply.
@@ -101,7 +101,7 @@ A reader panic could not be provoked with a synthetic file; only the guard itsel
 ## Remaining work and next step
 
 - The page: `revision` in the apply choices, `review` and `adds`, the `intake` result subject.
-- Next step: GIDEON reviews, renumbers migration 43 to 44 at merge, then drives the real page against the core.
+- Next step: GIDEON reviews, renumbers migration 44 to 44 at merge, then drives the real page against the core.
 
 ## Storage & Cleanup Report
 

@@ -1,4 +1,4 @@
-//! Project intake (migration 43): the record of applied drops, and the one transaction that
+//! Project intake (migration 44): the record of applied drops, and the one transaction that
 //! writes what an apply changes (ADR-0016). The application layer parses and validates.
 
 use crate::{ProjectStore, StoreError};

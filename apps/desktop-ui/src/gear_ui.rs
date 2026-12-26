@@ -169,6 +169,28 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             equipment.set(l);
         }
     });
+    // The diagram tab shown, and the palette (placing a device into the shown diagram).
+    let dg_tab: RwSignal<Option<cablepath_library::Diagram>> = RwSignal::new(None);
+    let place_at = move |entry: String, diagram: String, x: i32, y: i32| {
+        let Some(e) = crate::gear_catalog::entries(&equipment.get_untracked())
+            .into_iter()
+            .find(|e| e.id == entry)
+        else {
+            err.set(Some(tr("Appareil de la palette introuvable.").into()));
+            return;
+        };
+        apply(&|g| {
+            let id = crate::gear_catalog::add(g, &e)?;
+            g.set_diagram_pos(&diagram, &id, x, y)
+        });
+    };
+    let on_place = move |entry: String| {
+        let g = gear();
+        let subs = crate::diagram_ui::subs_of(&g);
+        let label = crate::diagram_ui::shown_diagram(&subs, dg_tab.get_untracked()).label();
+        let (x, y) = crate::diagram_ui::next_free_spot(g.diagram_pos.get(label));
+        place_at(entry, label.to_string(), x, y);
+    };
     let sel = RwSignal::new(SELECTED.with(|s| s.borrow().clone()));
     let pick = move |id: String| {
         SELECTED.with(|s| *s.borrow_mut() = id.clone());
@@ -605,7 +627,11 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <label class="check"><input type="checkbox" data-testid="diagram-move-group"
                         prop:checked=move || move_group.get() on:change=move |e| move_group.set(event_target_checked(&e)) />
                         {tr("D\u{e9}placer le groupe ensemble")}</label>
-                    <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear)
+                    <div class="dg-wrap">
+                    <crate::diagram_palette::DiagramPalette equipment=equipment.into()
+                        on_place=Callback::new(on_place) />
+                    <crate::diagram_ui::PatchDiagram gear=Signal::derive(gear) tab=dg_tab
+                        on_drop=Callback::new(move |(e, d, x, y): (String, String, i32, i32)| place_at(e, d, x, y))
                         on_move=Callback::new(move |(d, id, x, y): (String, String, i32, i32)| {
                             if !move_group.get_untracked() {
                                 apply(&|g| g.set_diagram_pos(&d, &id, x, y));
@@ -613,7 +639,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             }
                             apply(&|g| {
                                 let names: BTreeMap<String, String> = g.items.iter().map(|i| (i.id.clone(), i.name.clone())).collect();
-                                let subs = cablepath_library::diagram::with_master(&gear_link::wires(g));
+                                let subs = crate::diagram_ui::subs_of(g);
                                 let sub = subs.iter().find(|s| s.diagram.label() == d).ok_or("Sch\u{e9}ma introuvable.")?;
                                 let pins = g.diagram_pos.get(&d).cloned().unwrap_or_default();
                                 let now: BTreeMap<String, (i32, i32)> = cablepath_library::layout::layout_with(sub, &names, &pins)
@@ -624,6 +650,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         on_reset=Callback::new(move |d: String| {
                             apply(&|g| { g.clear_diagram_pos(&d); Ok(()) });
                         }) />
+                    </div>
                 </div>
             </div>
             <div class="cw-pane cw-right split-side">{right}</div>
