@@ -196,6 +196,11 @@ fn read_drawing(
     id: &str,
 ) -> Result<(String, cablepath_cad::Plan, u64), AppError> {
     let (name, bytes) = read_registered(store, id)?;
+    crate::memory::ensure_room_for_drawing(&bytes)?;
+    let _job = crate::diag::Activity::begin(
+        "read_drawing",
+        &format!("{name}, {} Mo", bytes.len() / (1024 * 1024)),
+    );
     let mut plan =
         cablepath_cad::parse_drawing(&bytes, &name).map_err(|e| AppError::Plan(e.to_string()))?;
     if let Some(scale) = store.drawing_scale(id)? {

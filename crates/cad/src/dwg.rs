@@ -33,7 +33,7 @@ pub fn dwg_to_dxf(bytes: &[u8]) -> Result<(Vec<u8>, DwgConversion), CadError> {
     let version = String::from_utf8_lossy(&bytes[..6]).into_owned();
     // The third-party reader may panic on a damaged file: refuse it instead.
     let doc = std::panic::catch_unwind(|| {
-        let mut reader = DwgReader::from_stream(Cursor::new(bytes.to_vec()));
+        let mut reader = DwgReader::from_stream(Cursor::new(bytes));
         reader.read()
     })
     .map_err(|_| CadError::Parse("DWG illisible ou endommagé".into()))?

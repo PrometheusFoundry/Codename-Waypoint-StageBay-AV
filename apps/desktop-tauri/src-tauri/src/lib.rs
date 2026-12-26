@@ -427,6 +427,11 @@ fn ws_plan_view(
     {
         return Ok(tauri::ipc::Response::new(data.as_ref().clone()));
     }
+    cablepath_app_core::memory::ensure_room_for_drawing(&bytes)?;
+    let _job = cablepath_app_core::diag::Activity::begin(
+        "plan_view",
+        &format!("{} Mo", bytes.len() / (1024 * 1024)),
+    );
     let view = cablepath_view::build_view(&bytes).map_err(|e| AppError::Plan(e.to_string()))?;
     let data = std::sync::Arc::new(view.encode());
     *cache.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, data.clone()));
@@ -1787,6 +1792,11 @@ fn save_last_project(text: String, app: tauri::AppHandle) -> Result<(), AppError
 }
 
 pub fn run() {
+    // Panics and jobs the system ended go to a log (release builds have no console).
+    let logs = log_dir();
+    cablepath_app_core::diag::report_previous_run(&logs);
+    cablepath_app_core::diag::install(logs);
+    cablepath_app_core::memory::set_probe(free_memory);
     // Starts on SYNTHETIC data; open_project switches to a saved project.
     let source: Source = Mutex::new(Box::new(SyntheticProject::new()));
     let lighting = Shared::default();
@@ -2008,5 +2018,37 @@ mod tests {
             "{t}"
         );
         assert!(t.as_str() >= "2026-01-01T00:00:00Z", "{t}");
+    }
+}
+
+/// Free physical memory in bytes (Windows: the system's own figure).
+#[cfg(windows)]
+fn free_memory() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut s: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    s.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    // SAFETY: `s` is a zeroed MEMORYSTATUSEX with its length set, as the call requires.
+    (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s.ullAvailPhys)
+}
+
+#[cfg(not(windows))]
+fn free_memory() -> Option<u64> {
+    None
+}
+
+/// `<app local data>/logs` (the same folder Tauri calls the app local data dir: the
+/// identifier under `%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux), found from the
+/// environment because the log must work before the window exists. Falls back to temp.
+fn log_dir() -> std::path::PathBuf {
+    let id = "com.cablepath.av";
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("XDG_DATA_HOME"))
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share"))
+        });
+    match base {
+        Some(b) => b.join(id).join("logs"),
+        None => std::env::temp_dir().join("StageBay-logs"),
     }
 }
