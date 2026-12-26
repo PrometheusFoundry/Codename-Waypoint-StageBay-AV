@@ -32,6 +32,7 @@ pub mod pixel_map;
 pub mod routing;
 pub mod schedule;
 pub mod screen;
+pub mod split_edit;
 pub mod text;
 pub mod view3d;
 pub mod wiring_edit;

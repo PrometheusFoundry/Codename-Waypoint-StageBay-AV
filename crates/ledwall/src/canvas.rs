@@ -95,52 +95,53 @@ pub fn apply_auto_pack(p: &mut LedProject, rep: &Report, processor_id: u32) {
     }
 }
 
-/// Put one wall's windows on its processor's canvas without moving anything else: each goes at the
-/// lowest, then leftmost, free spot that starts at x = 0 or at the right edge of a window already
-/// there. `rep` must come from the project with the wall already added. No effect for a wall with
-/// no processor.
+/// Put one wall's windows on the canvases of the processors that drive it without moving anything
+/// else: each goes at the lowest, then leftmost, free spot that starts at x = 0 or at the right edge
+/// of a window already there. `rep` must come from the project with the wall already added.
 pub fn place_wall(p: &mut LedProject, rep: &Report, wall: usize) {
-    let Some(pid) = p.walls.get(wall).and_then(|w| w.processor) else {
+    let Some(ids) = p.walls.get(wall).map(Wall::processor_ids) else {
         return;
     };
-    let (Some(pr), Some(r)) = (
-        p.processors.iter().find(|x| x.id == pid),
-        rep.processors.get(&pid),
-    ) else {
-        return;
-    };
-    let mut placed: Vec<(i64, i64, i64, i64)> = r
-        .slots
-        .iter()
-        .filter(|s| s.wall != wall)
-        .map(|s| (s.x, s.y, s.w as i64, s.h as i64))
-        .collect();
-    let mut moves = Vec::new();
-    for s in r.slots.iter().filter(|s| s.wall == wall) {
-        let (w, h) = (s.w as i64, s.h as i64);
-        let mut xs = vec![0i64];
-        xs.extend(placed.iter().map(|q| q.0 + q.2));
-        let mut best: Option<(i64, i64, i64)> = None;
-        for x in xs {
-            let y = placed
-                .iter()
-                .filter(|q| q.0 < x + w && x < q.0 + q.2)
-                .map(|q| q.1 + q.3)
-                .max()
-                .unwrap_or(0);
-            let fits = x + w <= i64::from(pr.input_w) && y + h <= i64::from(pr.input_h);
-            let score = if fits { 0 } else { 1_000_000_000 } + y * 100_000 + x;
-            if best.is_none_or(|b| score < b.0) {
-                best = Some((score, x, y));
+    for pid in ids {
+        let (Some(pr), Some(r)) = (
+            p.processors.iter().find(|x| x.id == pid),
+            rep.processors.get(&pid),
+        ) else {
+            continue;
+        };
+        let mut placed: Vec<(i64, i64, i64, i64)> = r
+            .slots
+            .iter()
+            .filter(|s| s.wall != wall)
+            .map(|s| (s.x, s.y, s.w as i64, s.h as i64))
+            .collect();
+        let mut moves = Vec::new();
+        for s in r.slots.iter().filter(|s| s.wall == wall) {
+            let (w, h) = (s.w as i64, s.h as i64);
+            let mut xs = vec![0i64];
+            xs.extend(placed.iter().map(|q| q.0 + q.2));
+            let mut best: Option<(i64, i64, i64)> = None;
+            for x in xs {
+                let y = placed
+                    .iter()
+                    .filter(|q| q.0 < x + w && x < q.0 + q.2)
+                    .map(|q| q.1 + q.3)
+                    .max()
+                    .unwrap_or(0);
+                let fits = x + w <= i64::from(pr.input_w) && y + h <= i64::from(pr.input_h);
+                let score = if fits { 0 } else { 1_000_000_000 } + y * 100_000 + x;
+                if best.is_none_or(|b| score < b.0) {
+                    best = Some((score, x, y));
+                }
             }
+            let (_, x, y) = best.unwrap_or((0, 0, 0));
+            placed.push((x, y, w, h));
+            moves.push((s.feed, x, y));
         }
-        let (_, x, y) = best.unwrap_or((0, 0, 0));
-        placed.push((x, y, w, h));
-        moves.push((s.feed, x, y));
-    }
-    if let Some(w) = p.walls.get_mut(wall) {
-        for (feed, x, y) in moves {
-            w.set_canvas(feed, x, y);
+        if let Some(w) = p.walls.get_mut(wall) {
+            for (feed, x, y) in moves {
+                w.set_canvas(feed, x, y);
+            }
         }
     }
 }
