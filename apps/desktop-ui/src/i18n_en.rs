@@ -636,10 +636,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Estimate from the figures entered; have it checked by a qualified person. A device without a power figure makes the load unknown.",
     ),
     ("Disposition automatique", "Automatic layout"),
-    (
-        "Aucun patch entre ports de la biblioth\u{e8}que : le sch\u{e9}ma se dessine d\u{e8}s qu\u{2019}un patch existe.",
-        "No patch between library ports: the diagram is drawn as soon as one exists.",
-    ),
     ("ensemble", "package"),
     (
         "quantit\u{e9} n\u{e9}gative dans le fichier",
@@ -797,6 +793,16 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Conception du syst\u{e8}me", "System design"),
     ("Vid\u{e9}o et LED", "Video & LED"),
     ("Serveur m\u{e9}dia", "Media server"),
+    ("Palette d\u{2019}\u{e9}quipement", "Equipment palette"),
+    ("Chercher un appareil", "Search a device"),
+    ("Tous les d\u{e9}partements", "All departments"),
+    ("LED", "LED"),
+    ("Contr\u{f4}le et synchro", "Control and sync"),
+    ("Appareil de la palette introuvable.", "Palette device not found."),
+    (
+        "Glissez un appareil de la palette sur la grille pour commencer le sch\u{e9}ma. Les patchs relient ensuite ses ports.",
+        "Drag a device from the palette onto the grid to start the diagram. Patches then link its ports.",
+    ),
     ("Audio", "Audio"),
     ("R\u{e9}seau", "Network"),
     ("Documentation", "Documentation"),
