@@ -3697,4 +3697,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("2 processeurs, haut / bas", "2 processors, top / bottom"),
     ("3 processeurs, haut / bas", "3 processors, top / bottom"),
     ("Tout au processeur principal", "All back to the main processor"),
+    ("Bas gauche", "Bottom left"),
+    ("Bas droite", "Bottom right"),
+    ("Haut gauche", "Top left"),
+    ("Haut droite", "Top right"),
+    ("Max par ligne", "Max per run"),
+    ("Serveur \u{b7} sortie", "Server \u{b7} output"),
+    ("Dessus", "Top"),
+    ("C\u{f4}t\u{e9}", "Side"),
 ];
