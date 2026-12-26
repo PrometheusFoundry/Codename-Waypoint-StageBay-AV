@@ -182,3 +182,20 @@ Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `tar
 - Remaining oversized directories: UNVERIFIED (nothing measured).
 - Cleanup skipped: all, nothing generated.
 - Recommended: none.
+
+## M14: Windows retest of M3a to M12 (2026-12-26)
+
+Throwaway build of origin/main 51b309a (includes PR 321, not PR 334 or 340), own Tauri identifier, driven through Remote Control on the Windows PC. No code changed, nothing committed or deleted there. Screenshots stayed on the PC.
+
+- VERIFIED: GO of video with linked audio; Pause, Resume, Stop cues; workspace Stop button (one first click did nothing once, not reproduced); fit Auto/Fill/Stretch/Native; rotation, rotation X/Y, anchor with rotation, position and scale; resolution Auto/720p/1080p/4K (4K webview about 807 MB); high-pass 1500 Hz works and above 2000 Hz shows the range line; pan -1 (left 0.298, right 0.000); mute (peak 0.000 over 45 s); input trim -24 dB; EQ low +12 dB (clips at 1.000, there is no limiter); notes and colour flag (survive a restart); wall-clock trigger (cue 1 at 11:54:00 started, cue 2 followed); Ctrl+K refused in the Triggers tab; missing file line.
+- FAILED: F7 key trigger on cue 6. Pressed 3 times, cue did not start. Cause UNKNOWN. Not proven: WebView2 taking F7 (caret browsing) before the page, or the way keys were sent. The shell handler works in Chromium. A retry with F8 and a plain letter is the next check.
+- PARTIALLY VERIFIED: audio slices (rows take times and loops, playback not confirmed); sharp vs smooth (selects, no visible difference unless enlarged).
+- NOT RUN: EQ mid and high; mute during playback with PR 334; the player auto-start of PR 340.
+- Findings: output and audio edits applied only at the next GO (fixed in PR 334, recheck pending); GO on an audio cue failed until a video cue had started the player (PR 340).
+
+## Storage & Cleanup Report
+
+- Disk space before / after: UNVERIFIED on the PC (free virtual memory 9.3 to 10.3 GB measured, not disk). Cloud side: NOT RUN.
+- Storage recovered: none. Build artifacts removed: none.
+- Remaining oversized directories: UNVERIFIED. Throwaway PC folders `StageBay-pcrun` and `StageBay-pcrun-shots` stay until Mubeen says "clean up"; `StageBay-player-test*` untouched.
+- Recommended: close the throwaway test app (still running on the PC).
