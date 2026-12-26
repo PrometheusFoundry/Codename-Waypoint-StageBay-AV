@@ -165,6 +165,17 @@ impl ShowRunner {
         let other = self
             .show
             .with_value(|s| s.project != project && (s.list.cues != list.cues || !s.started()));
+        // An edit of a media cue that is playing reaches the player at once.
+        #[allow(unused_variables)]
+        let live = if other {
+            Vec::new()
+        } else {
+            let now = clock().map_or(0, |c| c.0);
+            self.show.with_value(|s| {
+                let running: Vec<u32> = s.engine.running(now).iter().map(|r| r.cue_id).collect();
+                crate::cue_ui::live_edits(&s.list, list, &running)
+            })
+        };
         if other {
             self.net_on.set(false);
             self.osc_on.set(false);
@@ -194,6 +205,10 @@ impl ShowRunner {
             s.list = list.clone();
             (s.clocks, s.keys) = index_triggers(list);
         });
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        for (id, m) in &live {
+            let _ = crate::api::media_send(&crate::cue_ui::media_update_message(*id, m));
+        }
         self.refresh();
     }
 
