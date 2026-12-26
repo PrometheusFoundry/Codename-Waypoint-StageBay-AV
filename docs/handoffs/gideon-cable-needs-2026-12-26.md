@@ -49,7 +49,7 @@ devices follows the traced path between them.
 ## Agents and skills
 
 - Ran: ORACLE (rules against code), FORGE twice (random tests; commands), CRITIC
-  (four rounds). See DT-026 to DT-029 in `docs/model-registry.md`.
+  (four rounds). See DT-030 to DT-033 in `docs/model-registry.md`.
 - FORGE's second task was cut by a usage limit before its handoff. GIDEON read
   its whole diff and ran the checks above.
 - Skills: using-superpowers, brainstorming, test-driven-development.

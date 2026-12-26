@@ -29,6 +29,7 @@ pub mod i18n_en;
 pub mod i18n_msg;
 pub mod icons;
 pub mod inspector;
+pub mod intake_ui;
 pub mod inventory;
 pub mod ip_ui;
 pub mod keep_focus;

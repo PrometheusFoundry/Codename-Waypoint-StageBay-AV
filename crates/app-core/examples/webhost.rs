@@ -6,6 +6,7 @@
 //! Local only (127.0.0.1). Commands outside the list answer an error naming themselves.
 
 use cablepath_app_core::ProjectWorkspace;
+use cablepath_app_dto::intake::{IntakeChoicesDto, IntakeStateDto};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -108,6 +109,72 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
                 .read_mvr_scene(Path::new(s("path").trim()))
                 .map_err(|e| e.to_string())?;
             serde_json::to_value(p).map_err(|e| e.to_string())
+        }
+        // Project intake. There is no file window in a browser: files arrive in chunks.
+        "pick_intake_files" => Ok(json!([])),
+        cmd if cmd.starts_with("ws_intake_") => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            intake(w, cmd, a)
+        }
+        other => Err(format!("not in harness: {other}")),
+    }
+}
+
+fn intake(w: &mut ProjectWorkspace, cmd: &str, a: &Value) -> Result<Value, String> {
+    let text = |k: &str| a.get(k).and_then(Value::as_str);
+    let s = |k: &str| text(k).unwrap_or("");
+    let n = |k: &str| a.get(k).and_then(Value::as_u64);
+    let col = |k: &str| n(k).and_then(|v| u32::try_from(v).ok());
+    let state = |r: Result<IntakeStateDto, cablepath_app_core::AppError>| {
+        r.map_err(|e| e.to_string())
+            .and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()))
+    };
+    match cmd {
+        "ws_intake_state" => state(w.intake_state()),
+        "ws_intake_write" => {
+            let last = a.get("last").and_then(Value::as_bool).unwrap_or(false);
+            let offset = n("offset").ok_or("offset")?;
+            w.intake_write(
+                s("session"),
+                s("upload"),
+                s("name"),
+                offset,
+                s("data"),
+                last,
+            )
+            .map(|()| Value::Null)
+            .map_err(|e| e.to_string())
+        }
+        "ws_intake_add" => {
+            let paths: Vec<String> =
+                serde_json::from_value(a.get("paths").cloned().unwrap_or(Value::Null))
+                    .map_err(|e| e.to_string())?;
+            state(w.intake_add(s("session"), &paths))
+        }
+        "ws_intake_set" => state(w.intake_set(
+            s("session"),
+            s("file"),
+            text("kind"),
+            text("sheet"),
+            col("header"),
+            col("quantity"),
+            col("name"),
+        )),
+        "ws_intake_remove" => state(w.intake_remove(s("session"), s("file"))),
+        "ws_intake_tick" => {
+            let on = a.get("on").and_then(Value::as_bool).ok_or("on")?;
+            state(w.intake_tick(s("session"), s("file"), on))
+        }
+        "ws_intake_discard" => state(w.intake_discard(s("session"))),
+        "ws_intake_apply" => {
+            let c: IntakeChoicesDto =
+                serde_json::from_value(a.get("choices").cloned().unwrap_or(Value::Null))
+                    .map_err(|e| e.to_string())?;
+            // The harness has no clock of its own: the backup gets a fixed stamp.
+            let r = w
+                .intake_apply(&c, "2026-12-26T00:00:00Z")
+                .map_err(|e| e.to_string())?;
+            serde_json::to_value(r).map_err(|e| e.to_string())
         }
         other => Err(format!("not in harness: {other}")),
     }

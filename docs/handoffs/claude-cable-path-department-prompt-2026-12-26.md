@@ -32,3 +32,8 @@ Slice 2: easy regroup view (move cables between departments in one click); slice
 - Disk before: 9.1G used, 60G avail (cloud). After: NOT RUN (measured at PR time only).
 - Build artifacts removed: none. Cleanup intentionally skipped: `target/` kept for rebuild time.
 - Remaining oversized directories: UNVERIFIED. Recommended: none.
+
+## Slice 2: regroup list (PR on branch claude/cable-path-regroup-1)
+Plan pane, Departments section: "Unassigned / All" switch, one row per traced cable with one coloured square per department (one click assigns, one save, all or nothing through the existing bulk assign), and an "All of these →" row of squares for the whole shown list. UI only, no migration, no new command.
+Checks: desktop-ui tests (all pass) incl. `department_prompt.rs`, wasm32 check pass. NOT RUN: real window.
+Slice 3 (cabling list page) waits for the needs thread's `ws_cable_needs` (not on main yet).

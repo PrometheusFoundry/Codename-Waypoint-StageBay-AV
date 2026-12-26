@@ -77,7 +77,7 @@ pub struct ProjectWorkspace {
     /// The project's drawings in tab order (ADR-0011); the open one is
     /// `drawing_source_id`. Routes of the others are parked in `unrestored`
     /// and measured through `closed`.
-    drawings: Vec<String>,
+    pub(crate) drawings: Vec<String>,
     inventory_source_id: Option<String>,
     pullsheet_source_id: Option<String>,
     next_route_number: u32,
@@ -88,7 +88,7 @@ pub struct ProjectWorkspace {
     pending_library: Option<PendingLibrary>,
     inventory: InventoryState,
     slack: SlackSettings,
-    planned: Vec<PlannedRecord>,
+    pub(crate) planned: Vec<PlannedRecord>,
     /// Sheet line ↔ route links (spec §9), in the order they were made.
     links: Vec<SheetLinkRecord>,
     /// How the applied sheet was read; offered again for the same header.
@@ -120,6 +120,8 @@ pub struct ProjectWorkspace {
     export_lang: ExportLang,
     /// Sections of the last imported `.ledwall` file that were not carried over (not saved).
     led_import_notes: Vec<String>,
+    /// Files dropped on the project and not applied yet (ADR-0016); removed with it.
+    pub(crate) intake: crate::intake::Staging,
 }
 
 impl ProjectWorkspace {
@@ -358,6 +360,7 @@ impl ProjectWorkspace {
             measurement: MeasurementSettings::default(),
             export_lang: ExportLang::default(),
             led_import_notes: Vec::new(),
+            intake: Default::default(),
         }
     }
 
@@ -535,7 +538,12 @@ impl ProjectWorkspace {
                     "modification NON enregistrée (annulée) : {}",
                     AppError::from(e)
                 ));
-                if let Ok(fresh) = Self::open(&self.dir) {
+                if let Ok(mut fresh) = Self::open(&self.dir) {
+                    // What is not in the project file stays with this session: the
+                    // dropped files (and their copies), the scratch flag, the language.
+                    std::mem::swap(&mut fresh.intake, &mut self.intake);
+                    fresh.scratch = self.scratch;
+                    fresh.export_lang = self.export_lang;
                     *self = fresh;
                 }
                 Err(err)
@@ -1226,7 +1234,7 @@ impl ProjectWorkspace {
             .map_err(|e| AppError::Rules(format!("AV OFFICE : fichier refus\u{e9} ({e})")))
     }
 
-    fn stored_gear(&self) -> Result<cablepath_gear::Gear, AppError> {
+    pub(crate) fn stored_gear(&self) -> Result<cablepath_gear::Gear, AppError> {
         match self.store.load_gear().map_err(store_err)? {
             None => Ok(cablepath_gear::Gear::default()),
             Some(j) => serde_json::from_str(&j)
@@ -1251,7 +1259,10 @@ impl ProjectWorkspace {
     }
 
     /// The stored LED wall project, or an empty one named like the imported project.
-    fn stored_led_project(&self, name: &str) -> Result<cablepath_ledwall::LedProject, AppError> {
+    pub(crate) fn stored_led_project(
+        &self,
+        name: &str,
+    ) -> Result<cablepath_ledwall::LedProject, AppError> {
         match self.store.load_led_project().map_err(store_err)? {
             None => Ok(cablepath_ledwall::LedProject {
                 name: name.to_string(),
@@ -1376,24 +1387,30 @@ impl ProjectWorkspace {
         let mut led = self.stored_led_project(&project.info.name)?;
         let ex = crate::avoffice_import::preview_extra(&project, &racks, &plan, &gear, &led);
         crate::avoffice_import::apply_extra(&ex, skip, &mut racks, &mut plan, &mut led);
-        let json = serde_json::to_string(&gear)
+        let gear = serde_json::to_string(&gear)
             .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?;
-        self.set_gear(Some(&json))?;
-        if !ex.new_racks.is_empty() {
-            let j = serde_json::to_string(&racks)
-                .map_err(|e| AppError::Rules(format!("baies : {e}")))?;
-            self.set_racks(Some(&j))?;
-        }
-        if !ex.new_networks.is_empty() {
-            let j = serde_json::to_string(&plan)
-                .map_err(|e| AppError::Rules(format!("plan IP : {e}")))?;
-            self.set_ip_plan(Some(&j))?;
-        }
-        if !ex.new_walls.is_empty() {
-            let j = serde_json::to_string(&led)
-                .map_err(|e| AppError::Rules(format!("mur LED : {e}")))?;
-            self.set_led_project(Some(&j))?;
-        }
+        let racks = (!ex.new_racks.is_empty())
+            .then(|| serde_json::to_string(&racks))
+            .transpose()
+            .map_err(|e| AppError::Rules(format!("baies : {e}")))?;
+        let plan = (!ex.new_networks.is_empty())
+            .then(|| serde_json::to_string(&plan))
+            .transpose()
+            .map_err(|e| AppError::Rules(format!("plan IP : {e}")))?;
+        let led = (!ex.new_walls.is_empty())
+            .then(|| serde_json::to_string(&led))
+            .transpose()
+            .map_err(|e| AppError::Rules(format!("mur LED : {e}")))?;
+        // One transaction: the file is imported whole or not at all.
+        self.store
+            .save_intake(cablepath_project_store::IntakeDocs {
+                gear: Some(&gear),
+                racks: racks.as_deref(),
+                ip_plan: plan.as_deref(),
+                led_project: led.as_deref(),
+                ..Default::default()
+            })
+            .map_err(store_err)?;
         self.state()
     }
 
@@ -3215,12 +3232,7 @@ impl ProjectWorkspace {
     ) -> Result<PullSheetPreviewDto, AppError> {
         self.pending_sheet = None;
         let shown = path.display().to_string();
-        let is_csv = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            ["csv", "txt", "xlsx", "xlsm", "xlsb", "xls", "ods", "pdf"]
-                .iter()
-                .any(|k| e.eq_ignore_ascii_case(k))
-        });
-        if !path.is_absolute() || !is_csv || crate::is_remote_path(path) {
+        if !path.is_absolute() || !is_sheet_file(path) || crate::is_remote_path(path) {
             return Err(AppError::Inventory(format!(
                 "chemin refusé : indiquez le chemin absolu local d'un fichier .csv, .xlsx, .xls, .ods ou .pdf ({shown})"
             )));
@@ -3228,12 +3240,12 @@ impl ProjectWorkspace {
         let meta = std::fs::metadata(path).map_err(|e| {
             AppError::Inventory(format!("fichier introuvable : {shown} (détail : {e})"))
         })?;
-        if !meta.is_file() || meta.len() > 16 * 1024 * 1024 {
+        if !meta.is_file() || meta.len() > MAX_SHEET_BYTES {
             return Err(AppError::Inventory(format!(
                 "ce n'est pas un fichier de 16 Mo au plus : {shown}"
             )));
         }
-        let bytes = crate::read_capped(path, 16 * 1024 * 1024).map_err(|e| {
+        let bytes = crate::read_capped(path, MAX_SHEET_BYTES).map_err(|e| {
             AppError::Inventory(format!("lecture impossible : {shown} (détail : {e})"))
         })?;
         let options = ReadOptions {
@@ -4010,6 +4022,18 @@ impl ProjectWorkspace {
 
 /// `generated_at` as digits only (`YYYYMMDDhhmmss`).
 /// `YYYYMMDD-HHMMSS` from an ISO UTC time (sortable, safe in a file name).
+/// Largest pull sheet the reader takes.
+pub(crate) const MAX_SHEET_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Is this a file name the pull sheet reader takes?
+pub(crate) fn is_sheet_file(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        ["csv", "txt", "xlsx", "xlsm", "xlsb", "xls", "ods", "pdf"]
+            .iter()
+            .any(|k| e.eq_ignore_ascii_case(k))
+    })
+}
+
 fn stamp_dash(generated_at: &str) -> String {
     let d = stamp(generated_at);
     if d.len() >= 14 {

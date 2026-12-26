@@ -49,15 +49,15 @@ fn saving_as_a_project_copies_the_work_and_starts_fresh() {
     let dest = base.join("Salle 710.cablepath");
     let mut ws = open_scratch(&root).unwrap();
     let led = ws.set_led_project(Some(&led())).unwrap().led_project;
-    let named = save_scratch_as(&ws, &dest, "2026-12-22T15:04:05Z").unwrap();
+    let mut named = save_scratch_as(&mut ws, &dest, "2026-12-22T15:04:05Z").unwrap();
     let st = named.state().unwrap();
     assert!(!st.scratch);
     assert_eq!(st.project_name, "Salle 710");
     assert_eq!(st.led_project, led);
     // An existing folder is refused, and a named project is not a scratch.
-    assert!(save_scratch_as(&ws, &dest, "2026-12-22T15:04:06Z").is_err());
+    assert!(save_scratch_as(&mut ws, &dest, "2026-12-22T15:04:06Z").is_err());
     let other = base.join("Autre.cablepath");
-    assert!(save_scratch_as(&named, &other, "2026-12-22T15:04:07Z").is_err());
+    assert!(save_scratch_as(&mut named, &other, "2026-12-22T15:04:07Z").is_err());
     assert!(!other.exists());
     drop(ws);
     retire_scratch(&root).unwrap();
@@ -89,8 +89,8 @@ fn a_scratch_that_no_longer_opens_is_kept_aside_and_named() {
 #[test]
 fn saving_as_a_name_without_the_extension_completes_it() {
     let base = tmp("saveas-noext");
-    let ws = open_scratch(&base.join("scratch")).unwrap();
-    let named = save_scratch_as(&ws, &base.join("Salle 711"), "2026-12-22T15:04:05Z").unwrap();
+    let mut ws = open_scratch(&base.join("scratch")).unwrap();
+    let named = save_scratch_as(&mut ws, &base.join("Salle 711"), "2026-12-22T15:04:05Z").unwrap();
     assert_eq!(
         PathBuf::from(named.state().unwrap().project_path),
         base.join("Salle 711.cablepath")

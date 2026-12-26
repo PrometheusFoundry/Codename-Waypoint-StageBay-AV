@@ -430,7 +430,7 @@ pub fn preview_extra(
 
 /// A panel type from a table tile. Marked as a catalog estimate; AV OFFICE gives one power
 /// figure per tile, so maximum and average power are both that figure.
-fn panel_spec(t: &cablepath_avolib::Tile) -> PanelSpec {
+pub(crate) fn panel_spec(t: &cablepath_avolib::Tile) -> PanelSpec {
     PanelSpec {
         mfr: t.brand.to_string(),
         name: t.name.to_string(),
