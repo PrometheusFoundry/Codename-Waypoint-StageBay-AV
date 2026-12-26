@@ -2325,3 +2325,31 @@ fn lighting_page_asks_for_a_project_and_sits_in_show_control() {
         Some(cablepath_desktop_ui::workspace_state::Space::ShowControl)
     );
 }
+
+#[test]
+fn parse_cable_needs_round_trips_and_requires_departments() {
+    use cablepath_app_dto::needs::{CableNeedsDto, NeedsDepartmentDto, NeedsTotalsDto};
+    use cablepath_desktop_ui::api::parse_cable_needs;
+    let totals = NeedsTotalsDto {
+        cables: 3,
+        measured: 2,
+        no_length: 1,
+        measured_um: Some(12_500_000),
+        ..Default::default()
+    };
+    let dto = CableNeedsDto {
+        rules_version: "r".into(),
+        engine_version: "e".into(),
+        totals: totals.clone(),
+        departments: vec![NeedsDepartmentDto {
+            key: None,
+            totals,
+            categories: Vec::new(),
+        }],
+        ..Default::default()
+    };
+    let json = serde_json::to_string(&dto).unwrap();
+    assert_eq!(parse_cable_needs(&json), Ok(dto));
+    let bad = json.replace("\"departments\"", "\"departements\"");
+    assert!(parse_cable_needs(&bad).is_err());
+}

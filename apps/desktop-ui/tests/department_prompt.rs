@@ -68,3 +68,85 @@ fn the_regroup_list_shows_unassigned_cables_with_one_square_per_department() {
         assert_eq!(html.matches("data-testid=\"dept-sq\"").count(), 2 * 2 + 2);
     });
 }
+
+#[test]
+fn the_needs_page_shows_each_department_category_and_both_totals() {
+    use cablepath_app_dto::needs::*;
+    use cablepath_desktop_ui::needs_ui::CableNeedsView;
+    let owner = Owner::new();
+    owner.with(|| {
+        let ws = Workspace::new();
+        ws.departments.set(vec![d("video", "Video", "#4da3ff")]);
+        let t = NeedsTotalsDto {
+            cables: 3,
+            measured: 2,
+            sheet: 1,
+            measured_um: Some(30_480_000),
+            provisional_um: Some(15_240_000),
+            ..Default::default()
+        };
+        let needs = CableNeedsDto {
+            totals: t.clone(),
+            departments: vec![NeedsDepartmentDto {
+                key: Some("video".into()),
+                totals: t.clone(),
+                categories: vec![NeedsCategoryDto {
+                    key: "sdi".into(),
+                    name_fr: "SDI".into(),
+                    name_en: "SDI".into(),
+                    totals: t.clone(),
+                    types: vec![NeedsTypeDto {
+                        cable_type: Some("SDI 100'".into()),
+                        totals: t.clone(),
+                        stock: vec![NeedsStockDto {
+                            catalog_revision: "r".into(),
+                            length_um: 30_480_000,
+                            measured: 2,
+                            provisional: 1,
+                        }],
+                    }],
+                }],
+            }],
+            findings: vec![NeedsFindingDto {
+                code: "COUNT_MISMATCH".into(),
+                cable_id: None,
+                message: "x".into(),
+            }],
+            ..Default::default()
+        };
+        let html = view! { <CableNeedsView ws=ws needs=needs /> }.to_html();
+        assert!(html.contains("data-dept=\"video\""));
+        assert!(html.contains("data-category=\"sdi\""));
+        assert_eq!(html.matches("data-testid=\"needs-type\"").count(), 1);
+        assert!(html.contains("data-code=\"COUNT_MISMATCH\""));
+        // Measured and provisional are two cells, both present.
+        assert!(html.contains("100'") && html.contains("50'"), "{html}");
+        assert!(html.contains("2 \u{d7} 100'"), "{html}");
+    });
+}
+
+#[test]
+fn the_needs_of_one_project_never_show_in_another() {
+    use cablepath_app_dto::needs::CableNeedsDto;
+    use cablepath_desktop_ui::needs_ui::NeedsCtl;
+    let owner = Owner::new();
+    owner.with(|| {
+        let ctl = NeedsCtl {
+            data: RwSignal::new(None),
+            loading: RwSignal::new(false),
+            export_note: RwSignal::new(None),
+            project: RwSignal::new(String::new()),
+            on_refresh: Callback::new(|()| {}),
+            on_export: Callback::new(|_| {}),
+        };
+        ctl.project_seen("a");
+        ctl.data.set(Some(Ok(CableNeedsDto::default())));
+        ctl.export_note.set(Some(Ok("a.csv".into())));
+        // An edit of the same project keeps the list until a refresh.
+        ctl.project_seen("a");
+        assert!(ctl.data.get_untracked().is_some());
+        ctl.project_seen("b");
+        assert!(ctl.data.get_untracked().is_none());
+        assert!(ctl.export_note.get_untracked().is_none());
+    });
+}

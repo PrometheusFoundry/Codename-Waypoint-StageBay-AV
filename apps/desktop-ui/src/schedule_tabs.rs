@@ -16,15 +16,18 @@ pub enum BottomTab {
     PullSheets,
     Groups,
     Statistics,
+    /// Cables needed per department and category (ADR-0015).
+    Needs,
 }
 
 impl BottomTab {
-    pub const ALL: [BottomTab; 5] = [
+    pub const ALL: [BottomTab; 6] = [
         BottomTab::Tracks,
         BottomTab::Schedule,
         BottomTab::PullSheets,
         BottomTab::Groups,
         BottomTab::Statistics,
+        BottomTab::Needs,
     ];
 
     pub fn label(self) -> &'static str {
@@ -34,6 +37,7 @@ impl BottomTab {
             BottomTab::PullSheets => tr("Feuilles de tirage"),
             BottomTab::Groups => tr("Groupes de c\u{e2}bles"),
             BottomTab::Statistics => tr("Statistiques"),
+            BottomTab::Needs => tr("Besoins en c\u{e2}bles"),
         }
     }
 
@@ -44,6 +48,7 @@ impl BottomTab {
             BottomTab::PullSheets => "pullsheets",
             BottomTab::Groups => "groups",
             BottomTab::Statistics => "stats",
+            BottomTab::Needs => "needs",
         }
     }
 }

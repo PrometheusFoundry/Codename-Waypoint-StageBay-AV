@@ -458,6 +458,55 @@ pub const TEMPLATES: &[(&str, &str)] = &[
         "{} : type « {} » sans longueurs standard (bibliothèque ou inventaire)",
         "{}: type “{}” has no standard lengths (library or inventory)",
     ),
+    // Cable needs (ADR-0015): findings, then the category names inside them.
+    (
+        "{} → {} ({}) : {} sur le schéma, {} sur la feuille, {} tracé(s) ; {} câble(s) compté(s)",
+        "{} → {} ({}): {} on the diagram, {} on the sheet, {} traced; {} cable(s) counted",
+    ),
+    (
+        "{} → {} : types de câble différents selon la source : {} sur le schéma, {} sur la feuille, {} tracé(s) ; {} câble(s) compté(s)",
+        "{} → {}: cable types differ between sources: {} on the diagram, {} on the sheet, {} traced; {} cable(s) counted",
+    ),
+    (
+        "{} : des câbles de sources différentes n'ont aucune extrémité commune ({} schéma, {} feuille, {} tracé(s), {} mur LED) ; vérifiez qu'ils ne sont pas comptés deux fois",
+        "{}: cables from different sources share no ends ({} diagram, {} sheet, {} traced, {} LED wall); check that they are not counted twice",
+    ),
+    (
+        "Lien {} : le numéro « {} » est aussi celui de {}, entre d'autres extrémités ; compté comme le même câble",
+        "Link {}: number “{}” is also that of {}, between other ends; counted as the same cable",
+    ),
+    (
+        "Lien {} : le numéro « {} » est aussi celui de {}, entre d'autres extrémités ; compté à part",
+        "Link {}: number “{}” is also that of {}, between other ends; counted apart",
+    ),
+    (
+        "« {} » : plusieurs appareils du schéma portent ce nom ; aucune longueur n'est empruntée entre eux",
+        "“{}”: several diagram devices have this name; no length is borrowed between them",
+    ),
+    (
+        "{} : quantité 0 sur la feuille, {} câble(s) compté(s)",
+        "{}: quantity 0 on the sheet, {} cable(s) counted",
+    ),
+    (
+        "{} : parcours tracé non mesuré ; sa longueur et ses extrémités manquent, il peut être compté deux fois",
+        "{}: traced route not measured; its length and its ends are missing, it may be counted twice",
+    ),
+    (
+        "{} : {} sur le câble, {} sur le schéma",
+        "{}: {} on the cable, {} on the diagram",
+    ),
+    (
+        "{} : quantité « {} » illisible sur la feuille, 1 câble compté",
+        "{}: quantity “{}” unreadable on the sheet, 1 cable counted",
+    ),
+    (
+        "{} : longueur « {} » illisible sur la feuille",
+        "{}: length “{}” unreadable on the sheet",
+    ),
+    ("Réseau (Cat)", "Network (Cat)"),
+    ("Haut-parleur", "Speaker"),
+    ("Alimentation", "Power"),
+    ("Type inconnu", "Unknown type"),
 ];
 
 /// Matches `text` against a template with `{}` slots and returns the values.
@@ -537,6 +586,64 @@ impl ExportLang {
         match self {
             ExportLang::Fr => text.to_string(),
             ExportLang::En => translate(text),
+        }
+    }
+}
+
+#[cfg(test)]
+mod needs_tests {
+    use super::translate;
+
+    /// Cable needs findings (ADR-0015), category names included.
+    #[test]
+    fn cable_needs_findings_have_english() {
+        for (fr, en) in [
+            (
+                "A → B (Réseau (Cat)) : 4 sur le schéma, 3 sur la feuille, 1 tracé(s) ; 4 câble(s) compté(s)",
+                "A → B (Network (Cat)): 4 on the diagram, 3 on the sheet, 1 traced; 4 cable(s) counted",
+            ),
+            (
+                "Alimentation : des câbles de sources différentes n'ont aucune extrémité commune (2 schéma, 1 feuille, 0 tracé(s), 3 mur LED) ; vérifiez qu'ils ne sont pas comptés deux fois",
+                "Power: cables from different sources share no ends (2 diagram, 1 sheet, 0 traced, 3 LED wall); check that they are not counted twice",
+            ),
+            (
+                "A → B : types de câble différents selon la source : 1 sur le schéma, 0 sur la feuille, 1 tracé(s) ; 2 câble(s) compté(s)",
+                "A → B: cable types differ between sources: 1 on the diagram, 0 on the sheet, 1 traced; 2 cable(s) counted",
+            ),
+            (
+                "Lien P2 : le numéro « 1 » est aussi celui de 1, entre d'autres extrémités ; compté à part",
+                "Link P2: number “1” is also that of 1, between other ends; counted apart",
+            ),
+            (
+                "Lien P2 : le numéro « 1 » est aussi celui de 1, entre d'autres extrémités ; compté comme le même câble",
+                "Link P2: number “1” is also that of 1, between other ends; counted as the same cable",
+            ),
+            (
+                "« Projector » : plusieurs appareils du schéma portent ce nom ; aucune longueur n'est empruntée entre eux",
+                "“Projector”: several diagram devices have this name; no length is borrowed between them",
+            ),
+            (
+                "V-1 : quantité 0 sur la feuille, 1 câble(s) compté(s)",
+                "V-1: quantity 0 on the sheet, 1 cable(s) counted",
+            ),
+            (
+                "C-001 : parcours tracé non mesuré ; sa longueur et ses extrémités manquent, il peut être compté deux fois",
+                "C-001: traced route not measured; its length and its ends are missing, it may be counted twice",
+            ),
+            (
+                "C-001 : Haut-parleur sur le câble, Audio XLR sur le schéma",
+                "C-001: Speaker on the cable, Audio XLR on the diagram",
+            ),
+            (
+                "V-1 : quantité « x » illisible sur la feuille, 1 câble compté",
+                "V-1: quantity “x” unreadable on the sheet, 1 cable counted",
+            ),
+            (
+                "V-1 : longueur « à voir » illisible sur la feuille",
+                "V-1: length “à voir” unreadable on the sheet",
+            ),
+        ] {
+            assert_eq!(translate(fr), en);
         }
     }
 }

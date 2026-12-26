@@ -9,5 +9,6 @@ publish = false
 cablepath-showctl = { path = "../showctl" }
 cablepath-domain = { path = "../domain" }
 cablepath-inventory = { path = "../inventory" }
+cablepath-needs = { path = "../needs" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

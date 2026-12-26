@@ -13,10 +13,10 @@ use crate::{
 use cablepath_app_dto::ProjectSnapshotDto;
 use cablepath_app_dto::i18n_msg::ExportLang;
 
-const BOM: &str = "\u{feff}";
+pub(crate) const BOM: &str = "\u{feff}";
 
 /// A cell: `Text` is guarded against formula injection, `Raw` is not.
-enum Cell<'a> {
+pub(crate) enum Cell<'a> {
     Text(&'a str),
     Raw(&'a str),
 }
@@ -43,7 +43,7 @@ fn quote(s: &str) -> String {
     }
 }
 
-fn push_record(out: &mut String, cells: &[Cell<'_>]) {
+pub(crate) fn push_record(out: &mut String, cells: &[Cell<'_>]) {
     let line = cells
         .iter()
         .map(|c| match c {

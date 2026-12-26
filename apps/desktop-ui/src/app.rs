@@ -262,6 +262,40 @@ pub fn App() -> impl IntoView {
     let gear_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
     let list_export = RwSignal::new(None);
+    // Cable needs (ADR-0015): computed on request, not on each edit.
+    let needs_data = RwSignal::new(None);
+    let needs_loading = RwSignal::new(false);
+    let needs_note = RwSignal::new(None);
+    let needs_project = RwSignal::new(String::new());
+    let needs_ctl = crate::needs_ui::NeedsCtl {
+        data: needs_data,
+        loading: needs_loading,
+        export_note: needs_note,
+        project: needs_project,
+        on_refresh: Callback::new(move |()| {
+            if needs_loading.get_untracked() {
+                return;
+            }
+            needs_loading.set(true);
+            let project = needs_project.get_untracked();
+            leptos::task::spawn_local(async move {
+                let answer = crate::api::ws_cable_needs().await;
+                needs_loading.set(false);
+                // Too late when another project was opened meanwhile.
+                if needs_project.get_untracked() == project {
+                    needs_data.set(Some(answer));
+                }
+            });
+        }),
+        on_export: Callback::new(move |kind: &'static str| {
+            leptos::task::spawn_local(async move {
+                needs_note.set(Some(
+                    crate::api::ws_export_cable_needs(kind).await.map(|r| r.path),
+                ));
+            });
+        }),
+    };
+    provide_context(needs_ctl);
     let led_import_notes: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let led_export: RwSignal<Option<Result<cablepath_app_dto::ExportResultDto, String>>> =
         RwSignal::new(None);
@@ -324,6 +358,7 @@ pub fn App() -> impl IntoView {
     let apply_ws = Callback::new(move |st: WorkspaceStateDto| {
         // The intake follows the core's session of the open project (ADR-0016).
         crate::intake_ui::project_seen(&st.project_path);
+        needs_ctl.project_seen(&st.project_path);
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
         signal_flow.set(st.signal_flow.clone());

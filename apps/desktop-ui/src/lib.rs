@@ -51,6 +51,7 @@ pub mod media_props_ui;
 pub mod media_server_ui;
 pub mod menu_nav;
 pub mod menu_ui;
+pub mod needs_ui;
 pub mod palette;
 pub mod pane_resize;
 pub mod pick_edit;
