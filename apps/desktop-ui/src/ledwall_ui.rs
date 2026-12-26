@@ -47,6 +47,11 @@ fn typed_length(text: &str, imperial: bool) -> Option<cablepath_domain::Length> 
     (um <= screen::MAX_SIDE_UM as f64).then(|| cablepath_domain::Length::from_um(um as i64))
 }
 
+/// A length as the bare number the form field takes.
+fn shown_number(l: cablepath_domain::Length, imperial: bool) -> String {
+    format!("{:.2}", l.um() as f64 / if imperial { 304_800.0 } else { 1_000_000.0 })
+}
+
 /// A length for display in the project's units.
 fn shown_length(l: cablepath_domain::Length, imperial: bool) -> String {
     if imperial {
@@ -297,6 +302,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         "1080".to_string(),
     ]);
     let scr_error: RwSignal<Option<String>> = RwSignal::new(None);
+    // Index of the screen being edited in the form, if any.
+    let scr_edit: RwSignal<Option<usize>> = RwSignal::new(None);
     let add_screen = move |_| {
         scr_error.set(None);
         let v = scr.get_untracked();
@@ -319,7 +326,17 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             v[3].trim().parse().unwrap_or(0),
             v[4].trim().parse().unwrap_or(0),
         ) {
-            Ok(sc) => edit(ctl, parsed, |p| p.screens.push(sc)),
+            Ok(mut sc) => {
+                let at = scr_edit.get_untracked();
+                edit(ctl, parsed, |p| match at.filter(|i| *i < p.screens.len()) {
+                    Some(i) => {
+                        sc.comp = p.screens[i].comp;
+                        p.screens[i] = sc;
+                    }
+                    None => p.screens.push(sc),
+                });
+                scr_edit.set(None);
+            }
             Err(screen::ScreenError::Name) => scr_error.set(Some(
                 tr("Nom requis (80 caract\u{e8}res au plus).").to_string(),
             )),
@@ -563,13 +580,16 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                     let (ax, ay) = sc.aspect();
                     let line = format!("{}\u{d7}{} px \u{b7} {ax}:{ay} \u{b7} {} \u{d7} {}", sc.px_w, sc.px_h, shown_length(sc.width, imperial), shown_length(sc.height, imperial));
                     let name = sc.name.clone();
+                    let load = [sc.name.clone(), shown_number(sc.width, imperial), shown_number(sc.height, imperial), sc.px_w.to_string(), sc.px_h.to_string()];
                     view! { <li class="cw-row led-screen-item" data-testid=format!("led-screen-{i}")><span class="grow led-screen-name">{name}</span><span class="muted small led-screen-info">{line}</span>
+                        <button type="button" class="btn" data-testid=format!("led-screen-edit-{i}") aria-label=tr("Modifier l\u{2019}\u{e9}cran")
+                            on:click=move |_| { scr.set(load.to_vec()); scr_edit.set(Some(i)); scr_error.set(None); }>"\u{270e}"</button>
                         <button type="button" class="btn" data-testid=format!("led-screen-del-{i}") aria-label=tr("Supprimer l\u{2019}\u{e9}cran")
                             on:click=move |_| edit(ctl, parsed, |p| { if i < p.screens.len() { p.screens.remove(i); } })>"\u{d7}"</button></li> }
                 }).collect_view();
                 view! { <ul class="cw-list" data-testid="led-screens">{rows}</ul> }.into_any()
             }}
-            <details class="concept-rows" data-testid="led-custom-screen">
+            <details class="concept-rows" data-testid="led-custom-screen" open=move || scr_edit.get().is_some()>
                 <summary>{tr("Ajouter un \u{e9}cran")}</summary>
                 <input class="field" data-testid="led-scr-name" placeholder=tr("Nom") aria-label=tr("Nom")
                     prop:value=move || scr.get()[0].clone() on:input=move |e| scr.update(|v| v[0] = event_target_value(&e)) />
@@ -598,7 +618,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                         <option value="">"\u{2014}"</option>
                         {screen::ASPECTS.iter().enumerate().map(|(i, (l, _, _))| view! { <option value=i.to_string()>{*l}</option> }).collect_view()}
                     </select></label>
-                <button type="button" class="btn" data-testid="led-scr-add" on:click=add_screen>{tr("Ajouter l\u{2019}\u{e9}cran")}</button>
+                <button type="button" class="btn" data-testid="led-scr-add" on:click=add_screen>{move || if scr_edit.get().is_some() { tr("Enregistrer l\u{2019}\u{e9}cran") } else { tr("Ajouter l\u{2019}\u{e9}cran") }}</button>
+                {move || scr_edit.get().map(|_| view! { <button type="button" class="btn" data-testid="led-scr-cancel" on:click=move |_| { scr_edit.set(None); scr_error.set(None); }>{tr("Annuler")}</button> })}
                 {move || scr_error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="led-scr-error">{e}</p> })}
             </details>
             <div class="pane-head"><h2>{tr("Processeurs")}</h2></div>

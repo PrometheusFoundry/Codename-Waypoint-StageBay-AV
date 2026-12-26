@@ -3686,4 +3686,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Conviendrait sur :", "Would fit on:"),
     ("Circuits n\u{e9}cessaires", "Circuits needed"),
+    ("Modifier l\u{2019}\u{e9}cran", "Edit screen"),
+    ("Enregistrer l\u{2019}\u{e9}cran", "Save screen"),
 ];
