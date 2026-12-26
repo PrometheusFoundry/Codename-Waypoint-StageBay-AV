@@ -56,3 +56,19 @@ fn the_large_drawing_warning_is_translated() {
         "large drawing plan.dxf (40 MB): reading it takes tens of seconds and a lot of memory"
     );
 }
+
+#[test]
+fn create_project_store_refusals_are_english() {
+    assert_eq!(
+        to_english("C:\\Shows\\Alpha.cablepath existe déjà"),
+        "C:\\Shows\\Alpha.cablepath already exists"
+    );
+    assert_eq!(
+        to_english("aucun projet à /tmp/x.cablepath"),
+        "no project at /tmp/x.cablepath"
+    );
+    assert_eq!(
+        to_english("/tmp/x n'est pas un projet CablePath (non modifié)"),
+        "/tmp/x is not a CablePath project (left unchanged)"
+    );
+}

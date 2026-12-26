@@ -5,7 +5,8 @@ What happens when a file is added. "Plays" means the file itself is played. "Con
 Every line without a remark was made with FFmpeg, added, fired, and seen moving and heard in Chromium on Linux by
 `scripts/e2e/player-formats.js` (163 files, 2026-12-26).
 In the StageBay window on Windows (2026-12-25, 161 files, one computer): 156 played, HEVC played directly, 2 could not be made by that
-FFmpeg, and 3 films with kept transparency had wrong colours. The cause is fixed; those 3 on Windows after the fix: NOT RUN.
+FFmpeg, and 3 films with kept transparency had wrong colours. After the fixes of 2026-12-26 all 6 transparent films and the 3 colour
+cases show the right colours there (VERIFIED).
 
 ## Video
 

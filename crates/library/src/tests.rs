@@ -301,7 +301,9 @@ fn master_holds_every_wire_and_only_appears_with_two_sub_diagrams() {
 }
 
 mod avoffice_catalog {
-    use crate::{Category, Config, Connect, Dir, Family, avoffice, connect, default_config, resolve};
+    use crate::{
+        Category, Config, Connect, Dir, Family, avoffice, connect, default_config, resolve,
+    };
 
     #[test]
     fn catalogue_loads_with_unique_ids_and_a_source() {
@@ -313,7 +315,10 @@ mod avoffice_catalog {
         ids.dedup();
         assert_eq!(ids.len(), all.len(), "duplicate ids");
         assert!(all.iter().all(|m| m.source == avoffice::SOURCE));
-        assert!(all.iter().all(|m| !m.manufacturer.is_empty() && !m.name.is_empty()));
+        assert!(
+            all.iter()
+                .all(|m| !m.manufacturer.is_empty() && !m.name.is_empty())
+        );
     }
 
     #[test]
@@ -334,7 +339,13 @@ mod avoffice_catalog {
                     .iter()
                     .find(|c| c.id == s.default_card)
                     .unwrap_or_else(|| panic!("{}: default card {} missing", m.id, s.default_card));
-                assert!(s.accepts_card(c), "{}: slot {} refuses {}", m.id, s.id, c.id);
+                assert!(
+                    s.accepts_card(c),
+                    "{}: slot {} refuses {}",
+                    m.id,
+                    s.id,
+                    c.id
+                );
             }
             // The shipped configuration always resolves.
             resolve(&m, &default_config(&m)).unwrap_or_else(|e| panic!("{}: {e}", m.id));
@@ -343,7 +354,10 @@ mod avoffice_catalog {
 
     #[test]
     fn processor_with_default_cards_has_the_cards_ports() {
-        let m = avoffice::models().into_iter().find(|m| m.id == "barco-e2").unwrap();
+        let m = avoffice::models()
+            .into_iter()
+            .find(|m| m.id == "barco-e2")
+            .unwrap();
         assert_eq!(m.category, Category::Processor);
         assert_eq!(m.rack_units, Some(4));
         let bare = resolve(&m, &Config::default()).unwrap().len();
@@ -354,7 +368,10 @@ mod avoffice_catalog {
 
     #[test]
     fn a_restricted_slot_refuses_other_cards() {
-        let m = avoffice::models().into_iter().find(|m| m.id == "barco-ip4k").unwrap();
+        let m = avoffice::models()
+            .into_iter()
+            .find(|m| m.id == "barco-ip4k")
+            .unwrap();
         let cfg = Config {
             cards: [("in1".to_string(), "em-hdmi4-out".to_string())].into(),
             lens: None,
@@ -365,10 +382,22 @@ mod avoffice_catalog {
     #[test]
     fn port_reading_is_confirmed_only_when_the_word_settles_it() {
         use crate::Connector::*;
-        assert_eq!(avoffice::read_port("SDI", "SDI IN 1"), (Family::Sdi, Bnc, true));
-        assert_eq!(avoffice::read_port("BNC", "REF IN"), (Family::Sync, Bnc, true));
-        assert_eq!(avoffice::read_port("BNC", "LTC IN"), (Family::Timecode, Bnc, true));
-        assert_eq!(avoffice::read_port("BNC", "MADI OUT 2"), (Family::AudioDigital, Bnc, true));
+        assert_eq!(
+            avoffice::read_port("SDI", "SDI IN 1"),
+            (Family::Sdi, Bnc, true)
+        );
+        assert_eq!(
+            avoffice::read_port("BNC", "REF IN"),
+            (Family::Sync, Bnc, true)
+        );
+        assert_eq!(
+            avoffice::read_port("BNC", "LTC IN"),
+            (Family::Timecode, Bnc, true)
+        );
+        assert_eq!(
+            avoffice::read_port("BNC", "MADI OUT 2"),
+            (Family::AudioDigital, Bnc, true)
+        );
         // A bare "OUT 3" on a BNC is only a reading of the label.
         assert!(!avoffice::read_port("BNC", "OUT 3").2);
         assert!(!avoffice::read_port("DIN", "S3D IN 1").2);
@@ -390,13 +419,19 @@ mod avoffice_catalog {
         };
         let sync_out = port("rosendahl-nanosync", "vout1");
         let ref_in = port("barco-e2", "gin");
-        assert!(matches!(connect(&sync_out, &ref_in), Connect::Direct), "{sync_out:?} {ref_in:?}");
+        assert!(
+            matches!(connect(&sync_out, &ref_in), Connect::Direct),
+            "{sync_out:?} {ref_in:?}"
+        );
         assert_eq!(ref_in.dir, Dir::In);
     }
 
     #[test]
     fn weights_and_lenses_are_kept() {
-        let udx = avoffice::models().into_iter().find(|m| m.id == "barco-udx").unwrap();
+        let udx = avoffice::models()
+            .into_iter()
+            .find(|m| m.id == "barco-udx")
+            .unwrap();
         assert_eq!(udx.weight_g, Some(92_000));
         assert!(udx.lenses.len() > 5);
     }
@@ -406,14 +441,21 @@ mod avoffice_catalog {
 fn rack_units_come_from_the_catalogue_and_are_unknown_otherwise() {
     use crate::gear_link::rack_units_of;
     assert_eq!(rack_units_of("barco-e2"), Some(4));
-    assert_eq!(rack_units_of("barco-udx"), None, "a projector is not rack mounted");
+    assert_eq!(
+        rack_units_of("barco-udx"),
+        None,
+        "a projector is not rack mounted"
+    );
     assert_eq!(rack_units_of("no-such-model"), None);
 }
 
 #[test]
 fn half_width_devices_carry_their_rack_slot_count() {
     use crate::gear_link::rack_parts_of;
-    let half: Vec<_> = crate::avoffice::models().into_iter().filter(|m| m.rack_parts == 2).collect();
+    let half: Vec<_> = crate::avoffice::models()
+        .into_iter()
+        .filter(|m| m.rack_parts == 2)
+        .collect();
     assert!(half.len() >= 20, "{} half-width models", half.len());
     assert_eq!(rack_parts_of(&half[0].id), 2);
     assert_eq!(rack_parts_of("barco-e2"), 1);
@@ -439,6 +481,21 @@ fn an_edge_path_reads_back_as_a_cubic_curve() {
     bad.path = "M1 2 L3 4".into();
     assert!(bad.curve().is_none());
     assert_eq!(rgb(Diagram::Video), [0x1f, 0x6f, 0xb7]);
+}
+
+#[test]
+fn svg_wraps_long_device_names_to_fit_the_box() {
+    use crate::svg::wrap_label;
+    assert_eq!(wrap_label("Cam 1"), vec!["Cam 1"]);
+    let two = wrap_label("Mixeur vidéo 2 emplacements");
+    assert_eq!(two, vec!["Mixeur vidéo 2", "emplacements"]);
+    let long = wrap_label("Processeur vidéo multi-écrans modulaire 8 sorties rack");
+    assert_eq!(long.len(), 2);
+    assert!(long.iter().all(|l| l.chars().count() <= 19), "{long:?}");
+    assert!(long[1].ends_with('\u{2026}'));
+    // One unbroken word is cut rather than left to spill out of the box.
+    let word = wrap_label("ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    assert!(word.iter().all(|l| l.chars().count() <= 19), "{word:?}");
 }
 
 mod pinned {

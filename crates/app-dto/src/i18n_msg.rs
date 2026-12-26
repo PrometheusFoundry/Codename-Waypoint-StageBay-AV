@@ -458,6 +458,18 @@ pub const TEMPLATES: &[(&str, &str)] = &[
         "{} : type « {} » sans longueurs standard (bibliothèque ou inventaire)",
         "{}: type “{}” has no standard lengths (library or inventory)",
     ),
+    (
+        "mémoire libre insuffisante pour lire ce DWG : {} libres, environ {} nécessaires ; fermez d'autres programmes et recommencez",
+        "not enough free memory to read this DWG: {} free, about {} needed; close other programs and try again",
+    ),
+    // Project store failures (app_core::store_message).
+    ("{} existe déjà", "{} already exists"),
+    ("aucun projet à {}", "no project at {}"),
+    (
+        "{} n'est pas un projet CablePath (non modifié)",
+        "{} is not a CablePath project (left unchanged)",
+    ),
+    ("le dossier {} n'existe pas", "folder {} does not exist"),
     // Cable needs (ADR-0015): findings, then the category names inside them.
     (
         "{} → {} ({}) : {} sur le schéma, {} sur la feuille, {} tracé(s) ; {} câble(s) compté(s)",
