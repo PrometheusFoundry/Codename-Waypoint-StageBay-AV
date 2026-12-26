@@ -6,6 +6,7 @@
 use crate::i18n::tr;
 use crate::project_ui::ProjectCtl;
 use cablepath_ledwall::Edge;
+use cablepath_ledwall::StartCorner;
 use cablepath_ledwall::WiringKind;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
 use cablepath_ledwall::canvas;
@@ -833,7 +834,44 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                         </select></label>
                 }
             });
-            view! { {toggle}{tools}{mover} }
+            // Where auto-wiring starts and the most panels per run (0 = limited by the port or circuit).
+            let pattern = w.map(|w| if kind == WiringKind::Data { w.data.pattern.clone() } else { w.power.pattern.clone() });
+            let auto_opts = (!custom).then(|| {
+                let start_now = pattern.as_ref().map_or(StartCorner::Auto, |x| x.start);
+                let max_now = pattern.as_ref().map_or(0, |x| x.max_per_run);
+                let starts = [
+                    (StartCorner::Auto, tr("Auto")),
+                    (StartCorner::BottomLeft, tr("Bas gauche")),
+                    (StartCorner::BottomRight, tr("Bas droite")),
+                    (StartCorner::TopLeft, tr("Haut gauche")),
+                    (StartCorner::TopRight, tr("Haut droite")),
+                ];
+                let opts = starts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (sc, label))| view! { <option value=i.to_string() selected=*sc == start_now>{*label}</option> })
+                    .collect_view();
+                view! {
+                    <label class="check">{tr("D\u{e9}part")}
+                        <select class="field" data-testid="led-wire-start" aria-label=tr("D\u{e9}part")
+                            on:change=move |e| {
+                                let Some((sc, _)) = event_target_value(&e).parse::<usize>().ok().and_then(|i| starts.get(i).copied()) else { return };
+                                edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) {
+                                    if kind == WiringKind::Data { w.data.pattern.start = sc; } else { w.power.pattern.start = sc; }
+                                });
+                            }>{opts}</select></label>
+                    <label class="check">{tr("Max par ligne")}
+                        <input class="field narrow" inputmode="numeric" data-testid="led-wire-max" aria-label=tr("Max par ligne")
+                            prop:value=max_now.to_string()
+                            on:change=move |e| {
+                                let n = event_target_value(&e).trim().parse::<u32>().unwrap_or(0).min(512);
+                                edit(ctl, parsed, |p| if let Some(w) = p.walls.get_mut(at) {
+                                    if kind == WiringKind::Data { w.data.pattern.max_per_run = n; } else { w.power.pattern.max_per_run = n; }
+                                });
+                            } /></label>
+                }
+            });
+            view! { {toggle}{auto_opts}{tools}{mover} }
         });
         let paint_opts = (layer == Layer::Processors).then(|| {
             let main = p.walls.get(at).and_then(|w| w.processor);
@@ -1262,6 +1300,11 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <label><input type="checkbox" data-testid="led-3d-gear" prop:checked=l.gear on:change=move |e| { let on = event_target_checked(&e); layers.update(|l| l.gear = on); } />{tr("\u{c9}quipement")}</label>
                 <label><input type="checkbox" data-testid="led-3d-data" prop:checked=l.data on:change=move |e| { let on = event_target_checked(&e); layers.update(|l| l.data = on); } />{tr("Circuits de donn\u{e9}es")}</label>
                 <label><input type="checkbox" data-testid="led-3d-power" prop:checked=l.power on:change=move |e| { let on = event_target_checked(&e); layers.update(|l| l.power = on); } />{tr("Circuits d\u{2019}alimentation")}</label>
+                {[("led-3d-front", tr("Face"), 0, 0), ("led-3d-rear", tr("Arri\u{e8}re"), 180_000, 0), ("led-3d-top", tr("Dessus"), 0, 89_000), ("led-3d-side", tr("C\u{f4}t\u{e9}"), 90_000, 0)]
+                    .into_iter()
+                    .map(|(id, label, az, el)| view! { <button type="button" class="btn" data-testid=id on:click=move |_| cam.update(|c| { c.azimuth_mdeg = az; c.elevation_mdeg = el; })>{label}</button> })
+                    .collect_view()}
+                <button type="button" class="btn" data-testid="led-3d-fit" on:click=move |_| cam.update(|c| c.zoom_permille = 1000)>{tr("Ajuster")}</button>
                 <button type="button" class="btn" data-testid="led-3d-reset" on:click=move |_| cam.set(view3d::Camera::default())>{tr("R\u{e9}initialiser la vue")}</button>
             </div>
         }
@@ -1884,9 +1927,9 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             Tab::Slices => {
                 let slice_rows = comp::slices(&p, &rep)
                     .into_iter()
-                    .map(|s| view! { <tr><td>{p.walls.get(s.wall).map(|w| w.name.clone()).unwrap_or_default()}</td><td class="mono">{s.tag.clone()}</td><td class="mono">{format!("{},{}", s.comp_x, s.comp_y)}</td><td class="mono">{format!("{}\u{d7}{}", s.w, s.h)}</td><td class="mono">{s.output.map(|o| o.to_string()).unwrap_or_else(|| "\u{2014}".into())}</td><td class="mono">{match (s.desktop_x, s.desktop_y) { (Some(x), Some(y)) => format!("{x},{y}"), _ => "\u{2014}".into() }}</td></tr> })
+                    .map(|s| view! { <tr><td>{p.walls.get(s.wall).map(|w| w.name.clone()).unwrap_or_default()}</td><td class="mono">{s.tag.clone()}</td><td class="mono">{format!("{},{}", s.comp_x, s.comp_y)}</td><td class="mono">{format!("{}\u{d7}{}", s.w, s.h)}</td><td>{s.processor.and_then(|id| p.processor(Some(id))).map_or_else(|| "\u{2014}".to_string(), |x| x.name.clone())}</td><td class="mono">{match s.output { Some(o) => format!("{} \u{b7} {}", s.server.and_then(|id| p.servers.iter().find(|x| x.id == id)).map_or(String::new(), |x| x.name.clone()), o), None => "\u{2014}".into() }}</td><td class="mono">{match (s.desktop_x, s.desktop_y) { (Some(x), Some(y)) => format!("{x},{y}"), _ => "\u{2014}".into() }}</td></tr> })
                     .collect_view();
-                view! { <table class="table" data-testid="led-comp-slices"><thead><tr><th>{tr("Mur")}</th><th>{tr("Tranche")}</th><th>{tr("Position")}</th><th>{tr("Taille")}</th><th>{tr("Sortie")}</th><th>{tr("Bureau")}</th></tr></thead><tbody>{slice_rows}</tbody></table> }.into_any()
+                view! { <table class="table" data-testid="led-comp-slices"><thead><tr><th>{tr("Mur")}</th><th>{tr("Tranche")}</th><th>{tr("Position")}</th><th>{tr("Taille")}</th><th>{tr("Processeur")}</th><th>{tr("Serveur \u{b7} sortie")}</th><th>{tr("Bureau")}</th></tr></thead><tbody>{slice_rows}</tbody></table> }.into_any()
             }
             Tab::Records => {
                 let recs = labels::records(&p, &rep, &labels::Filter::default(), lang);
