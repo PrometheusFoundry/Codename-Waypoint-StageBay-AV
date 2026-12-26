@@ -4,7 +4,9 @@
 //! kept in the gear JSON (`Item::library`, `Patch::adapter`).
 
 use crate::diagram::Wire;
-use crate::{avoffice, Connect, Connector, DeviceModel, Dir, Family, PortSpec, builtin, connect, resolve};
+use crate::{
+    Connect, Connector, DeviceModel, Dir, Family, PortSpec, avoffice, builtin, connect, resolve,
+};
 use cablepath_gear::{Dir as GDir, End, Gear, Item, LibraryRef, Module, Port};
 use std::collections::BTreeMap;
 

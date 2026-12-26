@@ -141,6 +141,11 @@ impl PlanSession {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or(shown);
+        crate::memory::ensure_room_for_drawing(&bytes)?;
+        let _job = crate::diag::Activity::begin(
+            "open_dxf",
+            &format!("{name}, {} Mo", bytes.len() / (1024 * 1024)),
+        );
         let plan = cablepath_cad::parse_drawing(&bytes, &name).map_err(plan_error)?;
         Ok(Self::new(plan, false))
     }
