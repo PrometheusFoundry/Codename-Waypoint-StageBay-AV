@@ -42,6 +42,21 @@
     if (pb) pb.pbc.exec({ op, args: { id: idOf(id) } });
   }
 
+  // The player's video outputs (id and name), so StageBay's cue inspector can offer them for each media. Sent to the
+  // StageBay page when they change; media-server-slot.js keeps the last list in window.stagebayOutputs.
+  let sentOutputs = '';
+  function publishOutputs() {
+    const pb = app();
+    const list = pb && pb.show && pb.show.settings && Array.isArray(pb.show.settings.outputs)
+      ? pb.show.settings.outputs.map((o) => ({ id: String(o.id), name: String(o.name || o.id) })) : null;
+    if (!list) return;
+    const sig = JSON.stringify(list);
+    if (sig === sentOutputs) return;
+    sentOutputs = sig;
+    try { parent.postMessage({ stagebayOutputs: list }, '*'); } catch (err) { console.error('stagebay cue link:', err); }
+  }
+  setInterval(publishOutputs, 1500);
+
   window.addEventListener('message', (e) => {
     const m = e.data && e.data.stagebayMedia;
     if (!m || e.source !== parent) return;

@@ -802,7 +802,9 @@ fn Inspector(
             }
             Tab::Display => view! {
                 <div class="side-form qw-form">
-                    {media_field(Field::Output, tr("Sortie"), "media-output")}
+                    <label>{tr("Sortie")}<crate::media_cue_ui::OutputPick testid="media-output"
+                        value=Signal::derive(move || current.with(|c| c.as_ref().and_then(|c| showcontrol::media_cue(&c.payload).ok()).map(|m| m.output).unwrap_or_default()))
+                        on_pick=Callback::new(move |t: String| { if let Some(id) = id() { commit(ctl, id, error, |c| apply(c, Field::Output, &t)); } }) /></label>
                     <label>{tr("Ajustement \u{e0} l'\u{e9}cran")}
                         <select class="field" data-testid="media-fit" on:change=move |ev| {
                             let v = event_target_value(&ev);

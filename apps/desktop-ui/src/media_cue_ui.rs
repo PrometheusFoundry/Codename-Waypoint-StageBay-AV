@@ -103,6 +103,88 @@ pub fn show(m: &MediaCue, field: Field) -> String {
     }
 }
 
+/// The video outputs the player reports (id, name); empty while it is not running.
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+pub fn output_choices() -> Vec<(String, String)> {
+    let Ok(v) = js_sys::Reflect::get(&js_sys::global(), &wasm_bindgen::JsValue::from_str("stagebayOutputs")) else {
+        return Vec::new();
+    };
+    let Some(list) = wasm_bindgen::JsCast::dyn_ref::<js_sys::Array>(&v) else {
+        return Vec::new();
+    };
+    let get = |o: &wasm_bindgen::JsValue, k: &str| {
+        js_sys::Reflect::get(o, &wasm_bindgen::JsValue::from_str(k))
+            .ok()
+            .and_then(|v| v.as_string())
+    };
+    list.iter()
+        .filter_map(|o| {
+            let id = get(&o, "id")?;
+            let name = get(&o, "name").unwrap_or_else(|| id.clone());
+            Some((id, name))
+        })
+        .collect()
+}
+
+#[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+pub fn output_choices() -> Vec<(String, String)> {
+    Vec::new()
+}
+
+/// The options of the output list: the player's outputs, plus the cue's own output when
+/// the player does not have it (an old project, an output removed): it is never dropped.
+pub fn output_options(choices: &[(String, String)], current: &str) -> Vec<(String, String)> {
+    let mut v = choices.to_vec();
+    if !current.is_empty() && !v.iter().any(|(id, _)| id == current) {
+        v.push((
+            current.to_string(),
+            format!("{current} ({})", tr("introuvable dans le lecteur")),
+        ));
+    }
+    v
+}
+
+/// The output of one media: a list of the player's video outputs when the player
+/// has told which it has, the typed id otherwise (same stored value in both cases).
+#[component]
+pub fn OutputPick(
+    value: Signal<String>,
+    on_pick: Callback<String>,
+    testid: &'static str,
+) -> impl IntoView {
+    let choices = RwSignal::new(output_choices());
+    view! {
+        {move || {
+            let list = choices.get();
+            if list.is_empty() {
+                view! {
+                    <input class="field mono" type="text" data-testid=testid
+                        prop:value=move || value.get()
+                        on:change=move |ev| on_pick.run(event_target_value(&ev))
+                        on:focus=move |_| choices.set(output_choices()) />
+                }.into_any()
+            } else {
+                view! {
+                    <select class="field" data-testid=testid
+                        on:mousedown=move |_| choices.set(output_choices())
+                        on:change=move |ev| on_pick.run(event_target_value(&ev))>
+                        {move || {
+                            let now = value.get();
+                            output_options(&choices.get(), &now)
+                                .into_iter()
+                                .map(|(id, name)| {
+                                    let sel = id == now;
+                                    view! { <option value=id selected=sel>{name}</option> }
+                                })
+                                .collect_view()
+                        }}
+                    </select>
+                }.into_any()
+            }
+        }}
+    }
+}
+
 #[component]
 pub fn MediaSettings(ctl: ProjectCtl) -> impl IntoView {
     let list = ctl.cue_list;
@@ -150,7 +232,16 @@ pub fn MediaSettings(ctl: ProjectCtl) -> impl IntoView {
                 {field(Field::FadeOut, tr("Fondu de sortie"), "media-fade-out")}
                 {move || (kind() != MediaKind::Image).then(|| field(Field::Volume, tr("Volume (dB)"), "media-volume"))}
                 {move || (kind() != MediaKind::Audio).then(|| view! {
-                    {field(Field::Output, tr("Sortie"), "media-output")}
+                    <label>{tr("Sortie")}<OutputPick testid="media-output"
+                        value=Signal::derive(move || media().map(|m| m.output).unwrap_or_default())
+                        on_pick=Callback::new(move |t: String| {
+                            let mut l = list.get_untracked();
+                            let Some(c) = l.cues.iter_mut().find(|c| c.id == id) else { return };
+                            match apply(c, Field::Output, &t) {
+                                Ok(()) => { error.set(None); ctl.on_set_cue_list.run(l); }
+                                Err(e) => error.set(Some(e)),
+                            }
+                        }) /></label>
                     {field(Field::Layer, tr("Calque"), "media-layer")}
                     {field(Field::Opacity, tr("Opacit\u{e9}"), "media-opacity")}
                 })}
@@ -179,6 +270,16 @@ mod tests {
             payload: showcontrol::media_payload(&m),
             ..CueDto::default()
         }
+    }
+
+    #[test]
+    fn an_output_the_player_lacks_stays_in_the_list() {
+        let have = vec![("main".to_string(), "Main Output".to_string())];
+        assert_eq!(output_options(&have, "main"), have);
+        let o = output_options(&have, "wall");
+        assert_eq!(o.len(), 2);
+        assert_eq!(o[1].0, "wall");
+        assert!(o[0].0 == "main");
     }
 
     #[test]

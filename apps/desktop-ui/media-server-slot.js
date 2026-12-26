@@ -23,6 +23,12 @@
     Object.assign(engine.style, { position: 'fixed', left: '0', bottom: '0', width: '1px', height: '1px', border: '0', opacity: '0', pointerEvents: 'none' });
     document.body.appendChild(engine);
   }
+  // The player's video outputs, as its playback page reports them (cue-link.js): the cue inspector picks from them.
+  window.stagebayOutputs = [];
+  window.addEventListener('message', (e) => {
+    const list = e.data && e.data.stagebayOutputs;
+    if (Array.isArray(list) && engine && e.source === engine.contentWindow) window.stagebayOutputs = list;
+  });
   // One pair of ports for each load of either page, tagged with an epoch, as main.js did.
   window.addEventListener('message', (e) => {
     const role = e.data && e.data.stagebayLoaded;
