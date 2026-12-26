@@ -10,9 +10,7 @@
 //! carry reference, timecode, MADI or analog video; a DIN or Sub-D may carry any control
 //! signal) the family is a reading of the label and the port is marked "à confirmer".
 
-use crate::{
-    CardModel, Category, Connector, DeviceModel, Dir, Family, Lens, PortSpec, Slot,
-};
+use crate::{CardModel, Category, Connector, DeviceModel, Dir, Family, Lens, PortSpec, Slot};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;

@@ -42,6 +42,45 @@ pub fn rgb(d: Diagram) -> [u8; 3] {
 
 const HEAD: i32 = 28;
 
+/// Characters that fit one line of a device box (150 px wide at 13 px, with a margin).
+const LINE_CHARS: usize = 19;
+
+/// A device name as at most two lines that fit the box: words are kept whole where they can
+/// be, a longer word is cut, and what still does not fit ends with an ellipsis. The full
+/// name stays available as the element's `<title>`.
+pub(crate) fn wrap_label(label: &str) -> Vec<String> {
+    let chars: Vec<char> = label
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .collect();
+    if chars.len() <= LINE_CHARS {
+        return vec![chars.into_iter().collect()];
+    }
+    // Break at the last space that keeps the first line inside the box.
+    let cut = chars[..=LINE_CHARS]
+        .iter()
+        .rposition(|c| *c == ' ')
+        .filter(|i| *i > 0)
+        .unwrap_or(LINE_CHARS);
+    let first: String = chars[..cut].iter().collect();
+    let rest: Vec<char> = chars[cut..]
+        .iter()
+        .skip_while(|c| **c == ' ')
+        .copied()
+        .collect();
+    let second = if rest.len() <= LINE_CHARS {
+        rest.into_iter().collect()
+    } else {
+        let mut t: String = rest[..LINE_CHARS - 1].iter().collect();
+        t.truncate(t.trim_end().len());
+        t.push('\u{2026}');
+        t
+    };
+    vec![first, second]
+}
+
 /// One diagram as a `<g>` block placed at vertical offset `y`; returns it and its height.
 fn block(diagram: Diagram, title: &str, layout: &Layout, y: i32) -> (String, i32) {
     let mut s = format!(
@@ -60,13 +99,31 @@ fn block(diagram: Diagram, title: &str, layout: &Layout, y: i32) -> (String, i32
         ));
     }
     for n in &layout.nodes {
+        let wrapped = wrap_label(&n.label);
+        let cx = n.x + NODE_W / 2;
+        // One line sits at the box middle; two lines are centred on it.
+        let first_y = if wrapped.len() == 1 {
+            n.y + NODE_H / 2 + 4
+        } else {
+            n.y + NODE_H / 2 - 4
+        };
+        let lines: String = wrapped
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                format!(
+                    "<tspan x=\"{cx}\" y=\"{}\">{}</tspan>",
+                    first_y + 15 * i as i32,
+                    esc(l)
+                )
+            })
+            .collect();
         s.push_str(&format!(
-            "<rect x=\"{}\" y=\"{}\" width=\"{NODE_W}\" height=\"{NODE_H}\" rx=\"2\" fill=\"#f2f2f2\" stroke=\"#333333\"/>\n<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"13\" fill=\"#111111\">{}</text>\n",
+            "<rect x=\"{}\" y=\"{}\" width=\"{NODE_W}\" height=\"{NODE_H}\" rx=\"2\" fill=\"#f2f2f2\" stroke=\"#333333\"/>\n<text text-anchor=\"middle\" font-size=\"13\" fill=\"#111111\"><title>{}</title>{}</text>\n",
             n.x,
             n.y,
-            n.x + NODE_W / 2,
-            n.y + NODE_H / 2 + 4,
-            esc(&n.label)
+            esc(&n.label),
+            lines
         ));
     }
     s.push_str("</g>\n</g>\n");
