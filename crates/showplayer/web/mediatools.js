@@ -202,7 +202,7 @@
         return {
           input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}-alpha${as.deinterlace ? '-p' : ''}${as.hdr ? '-sdr' : ''}${a && a.track > 0 ? `-sound${a.track + 1}` : ''}.webm`, keepAlpha: true, aIndex: a ? a.index : null,
           video: 'encode', vcodec: v.codec, audio: a ? 'encode' : null, height: v.height, duration: info.duration,
-          deinterlace: as.deinterlace, hdr: as.hdr, transfer: v ? v.transfer : '', cfr: as.cfr || null, sar: v.sar, shape: as.shape, ...dispSize(v),
+          deinterlace: as.deinterlace, hdr: as.hdr, transfer: v ? v.transfer : '', matrix: v ? v.matrix : '', width: v ? v.width : null, cfr: as.cfr || null, sar: v.sar, shape: as.shape, ...dispSize(v),
         };
       }
       const video = lighter ? 'encode' : as.video;
@@ -212,7 +212,7 @@
         input: cue.file, output: `${dir}${sep}${baseOf(cue.file)}${tags}.mp4`,
         video, vcodec: v && v.codec, audio, sampleRate: sr || (a && audio === 'encode' ? a.sampleRate : null),
         height: v ? v.height : 1080, duration: info.duration,
-        deinterlace: as.deinterlace, hdr: as.hdr, transfer: v ? v.transfer : '', cfr: as.cfr || null, flattenAlpha: as.flattenAlpha, maxHeight: lighter ? 1080 : null,
+        deinterlace: as.deinterlace, hdr: as.hdr, transfer: v ? v.transfer : '', matrix: v ? v.matrix : '', width: v ? v.width : null, cfr: as.cfr || null, flattenAlpha: as.flattenAlpha, maxHeight: lighter ? 1080 : null,
         sar: v ? v.sar : 1, shape: as.shape, ...dispSize(v), mergeMono: !!as.mergeMono, vIndex: v ? v.index : null, aIndex: a ? a.index : null,
       };
     }

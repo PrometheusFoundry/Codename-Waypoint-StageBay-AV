@@ -1,18 +1,20 @@
 // Every kind of video, sound and picture file in the Media Server: made with FFmpeg, added as an operator adds it, converted when the
 // player decides so, then fired. It passes when the output window shows moving pictures (and sound where there is some).
 //   cargo build -p cablepath-showplayer --examples && node scripts/e2e/player-formats.js [part of a name]
+// Faster: three at the same time, with PART=1/3 PORT=4731, PART=2/3 PORT=4732 and PART=3/3 PORT=4733.
 // Synthetic media only. Needs playwright and ffmpeg.
 'use strict';
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
-const root = path.join(__dirname, '..', '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'formats-')), port = 4722;
+const root = path.join(__dirname, '..', '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'formats-')), port = Number(process.env.PORT || 4722);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wait = async (what, fn, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await fn()) return; await sleep(80); } throw new Error(`never happened: ${what}`); };
 
 const pic = (s = '320x180', r = 25, more = '') => ['-f', 'lavfi', '-i', `testsrc2=s=${s}:r=${r}:d=2${more}`];
 const tone = (more = '') => ['-f', 'lavfi', '-i', `sine=440:d=2:r=48000${more}`];
 const premul = ['-f', 'lavfi', '-i', 'color=0x800000@0.5:s=320x180:r=25:d=2,format=rgba'];
+const green = (size, matrix) => ['-f', 'lavfi', '-i', `color=0x00C800:s=${size}:r=25:d=2,format=gbrp,scale=out_color_matrix=${matrix}:out_range=tv,format=yuv422p10le`];
 const clear = ['-f', 'lavfi', '-i', 'color=red@0.5:s=320x180:r=25:d=2,format=rgba'];
 const pcm = ['-c:a', 'pcm_s16le'], aac = ['-c:a', 'aac'], h264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p'];
 const hdr = (t) => ['-color_primaries', 'bt2020', '-color_trc', t, '-colorspace', 'bt2020nc'];
@@ -20,7 +22,7 @@ const prores = (n) => ['-c:v', 'prores_ks', '-profile:v', n, ...(n.startsWith('4
 const dv = (s, pix) => [...pic(s[0], s[1]), ...tone(), '-c:v', 'dvvideo', '-pix_fmt', pix, '-ac', '2', ...pcm];
 const NTSC = ['720x480', '30000/1001'], PAL = ['720x576', 25];
 const snd = (...a) => [...tone(), ...a], chans = (n) => ['-af', `pan=${n}c|${[...Array(n).keys()].map((i) => `c${i}=c0`).join('|')}`];
-// name, file, FFmpeg arguments, what to look for: size, silent, alpha (what to choose), red (the colour then seen over black)
+// name, file, FFmpeg arguments, what to look for: size, silent, alpha (what to choose), red or colour (seen at the output, over black)
 const CASES = [
   ['H.264 AAC mp4', 'a.mp4', [...pic(), ...tone(), ...h264, ...aac]],
   ['H.264 m4v', 'a.m4v', [...pic(), ...tone(), ...h264, ...aac, '-f', 'mp4']],
@@ -113,6 +115,9 @@ const CASES = [
   ['DV NTSC mov', 'q12.mov', dv(NTSC, 'yuv411p')], ['DV PAL mov', 'q13.mov', dv(PAL, 'yuv420p')],
   ['DVCPRO PAL mov', 'q14.mov', dv(PAL, 'yuv411p')],
   ['DVCPRO50 NTSC mov', 'q15.mov', dv(NTSC, 'yuv422p')], ['DVCPRO50 PAL mov', 'q16.mov', dv(PAL, 'yuv422p')],
+  ['small ProRes tagged bt709, colour', 'c1.mov', [...green('320x180', 'bt709'), ...tone(), ...prores('hq'), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', ...pcm], { colour: [0, 200, 0] }],
+  ['small ProRes without tags, colour', 'c2.mov', [...green('320x180', 'bt601'), ...tone(), ...prores('hq'), ...pcm], { colour: [0, 200, 0] }],
+  ['wide LED strip ProRes without tags, colour', 'c3.mov', [...green('1920x180', 'bt709'), ...tone(), ...prores('hq'), ...pcm], { size: '1920x180', colour: [0, 200, 0] }],
   ['transparent ProRes 4444, premultiplied, kept', 'k1.mov', [...premul, ...tone(), '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', ...pcm], { alpha: 'keep', red: 128 }],
   ['transparent ProRes 4444, straight, kept', 'k2.mov', [...clear, ...tone(), '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', ...pcm], { alpha: 'keep', red: 128 }],
   ['transparent HAP Alpha, premultiplied, kept', 'k3.mov', [...premul, ...tone(), '-c:v', 'hap', '-format', 'hap_alpha', ...pcm], { alpha: 'keep', red: 128 }],
@@ -143,7 +148,7 @@ const CASES = [
 ];
 
 (async () => {
-  const only = process.argv[2];
+  const only = process.argv[2], [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
   const srv = spawn(path.join(root, 'target/debug/examples/serve'), [String(port), path.join(dir, 'data')], { env: { ...process.env } });
   let said = ''; srv.stdout.on('data', (d) => { said += d; });
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--site-per-process', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
@@ -160,7 +165,8 @@ const CASES = [
     await wait('FFmpeg', () => ui.evaluate(() => app.media.available));
     console.log(await ui.evaluate(() => `HEVC played directly here: ${app.media.hevc}`));
     let k = 0;
-    for (const [name, file, args, want = {}] of CASES) {
+    for (const [n, [name, file, args, want = {}]] of CASES.entries()) {
+      if (n % parts !== part - 1) continue;
       if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
       const at = path.join(dir, String(++k)); fs.mkdirSync(at); const f = path.join(at, file);
       try {
@@ -216,10 +222,11 @@ const CASES = [
         let s; await wait('moving pictures', async () => { s = await seen(); return s && s.frames > 5 && s.t > 0.2 && s.size !== '0x0'; }, 8000);
         if (want.size && s.size !== want.size) throw new Error(`size ${s.size}, not ${want.size}`);
         if (!want.silent) await heard();
-        if (want.red) {
+        const colour = want.colour || (want.red && [want.red, 0, 0]);
+        if (colour) {
           const shot = path.join(at, 'shot.png'); await out().screenshot({ path: shot });
-          const [r, g, b] = execFileSync('ffmpeg', ['-v', 'error', '-i', shot, '-vf', 'crop=8:8,scale=1:1,format=rgb24', '-f', 'rawvideo', '-']);
-          if (Math.abs(r - want.red) > 12 || g > 12 || b > 12) throw new Error(`colour ${r},${g},${b}, not ${want.red},0,0`);
+          const got = [...execFileSync('ffmpeg', ['-v', 'error', '-i', shot, '-vf', 'crop=8:8,scale=1:1,format=rgb24', '-f', 'rawvideo', '-'])];
+          if (got.some((c, i) => Math.abs(c - colour[i]) > 12)) throw new Error(`colour ${got}, not ${colour}`);
         }
         const after = fs.statSync(f).mtimeMs + '/' + fs.statSync(f).size;
         if (after !== before) throw new Error('THE ORIGINAL CHANGED');
