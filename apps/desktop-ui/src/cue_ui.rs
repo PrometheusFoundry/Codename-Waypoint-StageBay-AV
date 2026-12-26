@@ -96,6 +96,36 @@ pub fn media_message(cue_id: u32, m: &cablepath_showctl::media::MediaCue) -> ser
     serde_json::json!({ "op": "run", "id": cue_id, "cue": m.player_cue("") })
 }
 
+/// The message that lays an edited media cue's settings over the copy that is
+/// playing (see `cue-link.js`).
+pub fn media_update_message(cue_id: u32, m: &cablepath_showctl::media::MediaCue) -> serde_json::Value {
+    serde_json::json!({ "op": "update", "id": cue_id, "cue": m.player_cue("") })
+}
+
+/// The media cues of `new` whose settings differ from `old` and that are
+/// playing now (`running` ids): what a live edit has to send.
+pub fn live_edits(
+    old: &CueListDto,
+    new: &CueListDto,
+    running: &[u32],
+) -> Vec<(u32, cablepath_showctl::media::MediaCue)> {
+    let mut out = Vec::new();
+    for c in new.cues.iter().filter(|c| c.kind == "media") {
+        let Ok(id) = u32::try_from(c.id) else { continue };
+        if !running.contains(&id) {
+            continue;
+        }
+        let Some(before) = old.cues.iter().find(|o| o.id == c.id) else { continue };
+        if before.payload == c.payload {
+            continue;
+        }
+        if let Ok(m) = cablepath_app_dto::showcontrol::media_cue(&c.payload) {
+            out.push((id, m));
+        }
+    }
+    out
+}
+
 /// The message the media player takes for a control cue: it acts on the media
 /// cue numbered `control.target`. `None` when no media cue has that number.
 pub fn control_message(
@@ -720,6 +750,30 @@ mod show_control_tests {
             "pause"
         );
         assert!(control_message(&l, &ControlCue::new(ControlOp::Stop, "99")).is_none());
+    }
+
+    #[test]
+    fn only_a_changed_media_cue_that_is_playing_is_sent_as_a_live_edit() {
+        use cablepath_showctl::media::{MediaCue, MediaKind};
+        let mut old = CueListDto::default();
+        let a = add_to(&mut old, "media").id;
+        let b = add_to(&mut old, "media").id;
+        let mut m = MediaCue::new(MediaKind::Audio, "a.wav");
+        old.cues[0].payload = cablepath_app_dto::showcontrol::media_payload(&m);
+        old.cues[1].payload = cablepath_app_dto::showcontrol::media_payload(&m);
+        let mut new = old.clone();
+        m.volume_db = -9.0;
+        new.cues[0].payload = cablepath_app_dto::showcontrol::media_payload(&m);
+        new.cues[1].payload = cablepath_app_dto::showcontrol::media_payload(&m);
+        let (a, b) = (a as u32, b as u32);
+        // Only the playing one goes; an unchanged playing one does not.
+        let sent = live_edits(&old, &new, &[a]);
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].0, a);
+        assert!(live_edits(&old, &old, &[a, b]).is_empty());
+        assert!(live_edits(&old, &new, &[]).is_empty());
+        let msg = media_update_message(a, &sent[0].1);
+        assert_eq!((msg["op"].as_str(), msg["cue"]["props"]["volume"].as_f64()), (Some("update"), Some(-9.0)));
     }
 
     #[test]

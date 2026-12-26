@@ -155,3 +155,13 @@ Checks: showctl, showplayer, desktop-ui lib, i18n pass; `scripts/e2e/player-brow
 ## Storage & Cleanup Report (M11)
 
 Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.
+
+## Slice M12: live edits of a running cue (2026-12-26)
+
+Found in the Windows retest of 2026-12-25: an edit of a media cue that is playing (mute, output, picture settings) only applied at the next GO. Now `ShowRunner::load` compares the new list with the old one; every media cue that is running and whose settings changed is sent to the player as `{ op: 'update', id, cue }` (`cue_ui::live_edits`, `media_update_message`). `cue-link.js` lays the fresh settings (all defaults included, so a value that returns to its default is reset too) over the replica cue and calls the player's own `liveUpdate`. The file of a playing cue is not swapped live; that waits for the next GO. Cues that are not playing are left alone.
+
+Checks: desktop-ui lib 54, i18n 7, render 105, showplayer 69 pass; `scripts/e2e/player-cue-link.js` passes with a new check (level and pan change on a playing cue, pan returns to default, the cue keeps playing, an unknown cue is ignored). NOT RUN: Windows window (cue-link.js and the page change only; media-server-slot.js is not touched); mute during real playback is the case to retest.
+
+## Storage & Cleanup Report (M12)
+
+Disk before/after: NOT RUN (cloud). Build artifacts removed: none. Skipped: `target/` kept. Recommended: none.

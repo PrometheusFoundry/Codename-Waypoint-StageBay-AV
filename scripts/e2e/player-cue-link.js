@@ -43,6 +43,22 @@ const wait = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms; 
       assert.equal((await pb.evaluate(() => playback.show.cues.filter((c) => c.id === 'sb-7').length)), 1);
       assert.equal(await pb.evaluate(() => playback.show.cues.find((c) => c.id === 'sb-7').volume), -6);
     });
+    await check('an edit of a playing cue reaches it at once, and back to the default too', async () => {
+      const base = { type: 'audio', props: { file: tone, start: 0, end: 0, loops: 0, volume: -6 } };
+      await send({ op: 'run', id: 8, cue: base });
+      await wait('it runs', async () => (await runs()).includes('sb-8'));
+      const read = () => pb.evaluate(() => { const c = playback.show.cues.find((x) => x.id === 'sb-8'); return { vol: c.volume, pan: c.pan, run: playback.engine.runs.has('sb-8') }; });
+      await send({ op: 'update', id: 8, cue: { type: 'audio', props: { ...base.props, volume: -12, pan: 0.5 } } });
+      await wait('the new level', async () => (await read()).vol === -12);
+      assert.equal((await read()).pan, 0.5);
+      // A setting that returns to its default is not in `props`: it must still be reset.
+      await send({ op: 'update', id: 8, cue: { type: 'audio', props: { ...base.props, volume: -12 } } });
+      await wait('pan back to the default', async () => (await read()).pan === 0);
+      assert.ok((await read()).run, 'the cue went on playing');
+      // A cue that is not playing is left alone.
+      await send({ op: 'update', id: 99, cue: base });
+      assert.equal(await pb.evaluate(() => playback.show.cues.some((c) => c.id === 'sb-99')), false);
+    });
     await check('stop all ends it', async () => {
       await send({ op: 'stopAll' });
       await wait('silence', async () => !(await runs()).length);
