@@ -6,7 +6,8 @@
 // did, so a busy or crashed operator screen never stops a running cue. This file links the two.
 (function () {
   'use strict';
-  let frame = null, engine = null, slot = null, watch = null, epoch = 0, ready = false, late = 0;
+  let frame = null, engine = null, slot = null, watch = null, epoch = 0, ready = false, late = 0, flushing = 0, linked = false;
+  const queued = []; // messages from the Cues page that came before the player was up
   const pages = { ui: null, pb: null };
   const at = (scheme) => window.__TAURI_INTERNALS__.convertFileSrc('', scheme);
   function startEngine() {
@@ -27,16 +28,36 @@
     const role = e.data && e.data.stagebayLoaded;
     if (role === 'pb' ? !engine || e.source !== engine.contentWindow : role !== 'ui' || !frame || e.source !== frame.contentWindow.frames[0]) return;
     pages[role] = e.source;
+    linked = false; // a page that loads again links up again before it takes cues
     if (role === 'ui') show();
     if (!pages.ui || !pages.pb) return;
     const { port1, port2 } = new MessageChannel(), info = { stagebayPort: { epoch: ++epoch } };
     pages.ui.postMessage(info, '*', [port1]);
     pages.pb.postMessage(info, '*', [port2]);
+    // The player is up: what the Cues page sent meanwhile goes in, once the two pages have linked up.
+    clearTimeout(flushing); flushing = setTimeout(flush, 600);
   });
-  // The Cues page starts and stops media cues here. False when the player has not been started yet
-  // (its page is first shown on the Media Server page), so the Cues page can say so instead of staying silent.
+  function flush() {
+    flushing = 0;
+    if (!pages.pb || !pages.ui) return;
+    linked = true;
+    while (queued.length) engine.contentWindow.postMessage({ stagebayMedia: queued.shift() }, '*');
+  }
+  // The Cues page starts and stops media cues here. The player starts by itself when a cue needs it, behind the
+  // page that shows (no need to open the Media Server page first); the messages wait until it is up. False only when
+  // there is no player to start (no desktop shell), so the Cues page can say so instead of staying silent.
   window.stagebayMedia = (msg) => {
-    if (!engine || !engine.contentWindow || !pages.pb) return false;
+    if (!frame) {
+      if (!window.__TAURI_INTERNALS__) return false;
+      // Nothing is running, so a stop, pause, resume or edit has nothing to act on: only a start is kept.
+      if (!msg || msg.op !== 'run') return true;
+      start(); startEngine();
+    }
+    if (!linked) {
+      if (msg && msg.op === 'stopAll') queued.length = 0;
+      else queued.push(msg);
+      return true;
+    }
     engine.contentWindow.postMessage({ stagebayMedia: msg }, '*');
     return true;
   };
