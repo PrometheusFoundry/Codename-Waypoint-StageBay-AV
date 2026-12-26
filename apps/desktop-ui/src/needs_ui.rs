@@ -198,11 +198,15 @@ pub fn CableNeedsTab(ws: Workspace, ctl: NeedsCtl) -> impl IntoView {
                 Ok(p) => view! { <p class="gear-note" data-testid="needs-export-result"><span class="chip ok">{tr("Export \u{e9}crit")}</span>" "<span class="mono">{p}</span></p> }.into_any(),
                 Err(e) => view! { <p role="alert" class="blockers">{e}</p> }.into_any(),
             })}
-            {move || match ctl.data.get() {
+            {move || {
+                // A change of unit redraws the lengths.
+                ws.units.track();
+                match ctl.data.get() {
                 None => view! { <p class="muted small">{tr("Ouvrez ou actualisez pour calculer les besoins.")}</p> }.into_any(),
                 Some(Err(e)) => view! { <p role="alert" class="blockers" data-testid="needs-error">{e}</p> }.into_any(),
                 Some(Ok(n)) if n.departments.is_empty() => view! { <p class="muted small" data-testid="needs-empty">{tr("Aucun c\u{e2}ble \u{e0} lister pour l'instant.")}</p> }.into_any(),
                 Some(Ok(n)) => view! { <CableNeedsView ws=ws needs=n /> }.into_any(),
+                }
             }}
         </div>
     }
