@@ -135,10 +135,10 @@ fn library_patches_are_drawn_as_a_diagram_with_one_tab_per_sub_diagram() {
         None,
     )
     .unwrap();
-    // No patch yet: the empty hint, no svg.
+    // No patch yet: the empty hint over an empty grid to drop palette devices on.
     let html = render(true, Some(serde_json::to_string(&g).unwrap()));
     assert!(html.contains("diagram-empty"), "{html}");
-    assert!(!html.contains("diagram-svg"));
+    assert!(html.contains("diagram-grid") && html.contains("diagram-palette"), "{html}");
     gear_link::patch(&mut g, end("CAM", "SDI-OUT"), end("PRJ", "SDI-IN"), "V1").unwrap();
     gear_link::patch(&mut g, end("CAM", "LAN"), end("PRJ", "LAN"), "N1").unwrap();
     let html = render(true, Some(serde_json::to_string(&g).unwrap()));
@@ -253,4 +253,28 @@ fn a_device_shows_where_the_rack_and_case_pages_put_it() {
     let t = placement_text(&racks, &list, "e2");
     assert!(t.contains("A") && t.contains("3 U") && t.contains("5 U") && t.contains("2/2") && t.contains("Case 2"), "{t}");
     assert_eq!(placement_text(&racks, &list, "lone"), "");
+}
+
+#[test]
+fn palette_groups_by_department_and_drop_spot_snaps() {
+    use cablepath_desktop_ui::diagram_ui::{drop_spot, next_free_spot};
+    use cablepath_desktop_ui::gear_catalog::{dept_of, entries, grouped};
+    let all = entries(&[]);
+    let groups = grouped(&all, "", "");
+    let keys: Vec<&str> = groups.iter().map(|g| g.0).collect();
+    assert!(keys.contains(&"video") && keys.contains(&"network"), "{keys:?}");
+    // Every entry lands in exactly one department.
+    assert_eq!(groups.iter().map(|g| g.1.len()).sum::<usize>(), all.len());
+    for (d, rows) in &groups {
+        assert!(rows.iter().all(|e| dept_of(e.kind) == *d));
+    }
+    assert!(grouped(&all, "", "audio").iter().all(|g| g.0 == "audio"));
+    assert!(grouped(&all, "zzz-no-such-device", "").is_empty());
+    // Centred on the pointer (150x44 node), snapped to 10, never negative.
+    assert_eq!(drop_spot(400.0, 200.0), (330, 180));
+    assert_eq!(drop_spot(5.0, 5.0), (0, 0));
+    let mut pins = std::collections::BTreeMap::new();
+    assert_eq!(next_free_spot(None), (20, 20));
+    pins.insert("A".to_string(), (20, 20));
+    assert_ne!(next_free_spot(Some(&pins)), (20, 20));
 }

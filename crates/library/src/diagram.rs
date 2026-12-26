@@ -79,3 +79,27 @@ pub fn with_master(wires: &[Wire]) -> Vec<SubDiagram> {
     }
     subs
 }
+
+/// Hand-placed devices of one diagram: device id to top-left corner, per diagram label.
+pub type Pins = BTreeMap<String, BTreeMap<String, (i32, i32)>>;
+
+/// `subs` with the devices the user dropped on each diagram added to it, even when they carry
+/// no wire yet (a palette drop). When there is no sub-diagram at all, an empty MASTER one is
+/// returned so there is always a canvas to drop on.
+pub fn with_pinned(mut subs: Vec<SubDiagram>, pins: &Pins) -> Vec<SubDiagram> {
+    if subs.is_empty() {
+        subs.push(SubDiagram {
+            diagram: Diagram::Master,
+            devices: Vec::new(),
+            groups: Vec::new(),
+        });
+    }
+    for s in &mut subs {
+        if let Some(p) = pins.get(s.diagram.label()) {
+            let mut all: BTreeSet<String> = s.devices.iter().cloned().collect();
+            all.extend(p.keys().cloned());
+            s.devices = all.into_iter().collect();
+        }
+    }
+    subs
+}

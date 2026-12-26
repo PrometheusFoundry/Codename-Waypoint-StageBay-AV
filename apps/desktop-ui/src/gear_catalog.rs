@@ -92,6 +92,55 @@ pub fn kind_label(k: &str) -> &'static str {
     }
 }
 
+/// Department keys in palette order.
+pub const DEPARTMENTS: [&str; 8] = [
+    "video", "led", "audio", "lighting", "network", "power", "control", "other",
+];
+
+/// The department of an entry kind (a `cat_key` or `EQUIPMENT`). There is no rigging
+/// department yet: the library holds no rigging hardware, only the rigging calculator.
+pub fn dept_of(kind: &str) -> &'static str {
+    match kind {
+        "source" | "camera" | "switcher" | "processor" | "media_server" | "display"
+        | "projector" | "converter" | "recorder" | "matrix" | "frame_sync" | "distribution"
+        | "extender" | "screen" | "kvm" => "video",
+        "led_processor" | "led_integration" | "led_panel" => "led",
+        "audio" => "audio",
+        "lighting" | EQUIPMENT => "lighting",
+        "network" => "network",
+        "power" => "power",
+        "control" | "sync" | "camera_control" => "control",
+        _ => "other",
+    }
+}
+
+pub fn dept_label(d: &str) -> &'static str {
+    match d {
+        "video" => tr("Vid\u{e9}o"),
+        "led" => tr("LED"),
+        "audio" => tr("Audio"),
+        "lighting" => tr("\u{c9}clairage"),
+        "network" => tr("R\u{e9}seau"),
+        "power" => tr("Alimentation"),
+        "control" => tr("Contr\u{f4}le et synchro"),
+        _ => tr("Autres"),
+    }
+}
+
+/// The entries of `all` matching `query` and `dept` (empty = all), grouped by department in
+/// palette order; empty departments are left out.
+pub fn grouped<'a>(all: &'a [Entry], query: &str, dept: &str) -> Vec<(&'static str, Vec<&'a Entry>)> {
+    let shown = filter(all, query, "");
+    DEPARTMENTS
+        .iter()
+        .filter(|d| dept.is_empty() || dept == **d)
+        .filter_map(|d| {
+            let rows: Vec<&Entry> = shown.iter().copied().filter(|e| dept_of(e.kind) == *d).collect();
+            (!rows.is_empty()).then_some((*d, rows))
+        })
+        .collect()
+}
+
 /// Every entry: the library models, then the imported fixture types.
 pub fn entries(equipment: &[EquipmentTypeDto]) -> Vec<Entry> {
     let mut out: Vec<Entry> = gear_link::models()
