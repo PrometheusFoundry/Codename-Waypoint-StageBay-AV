@@ -1,0 +1,12 @@
+[package]
+name = "cablepath-intake"
+version = "0.1.0"
+edition = "2024"
+description = "Project intake rules (ADR-0015): what a dropped file is, the equipment lines of a pull sheet, what each one is and which library model it matches (pure, no I/O)"
+publish = false
+
+[dependencies]
+# Tables (CSV, workbook, text PDF), device models and cable product names: workspace crates only.
+cablepath-pullsheet = { path = "../pullsheet" }
+cablepath-inventory = { path = "../inventory" }
+cablepath-library = { path = "../library" }

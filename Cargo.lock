@@ -667,6 +667,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-intake"
+version = "0.1.0"
+dependencies = [
+ "cablepath-inventory",
+ "cablepath-library",
+ "cablepath-pullsheet",
+]
+
+[[package]]
 name = "cablepath-inventory"
 version = "0.1.0"
 dependencies = [

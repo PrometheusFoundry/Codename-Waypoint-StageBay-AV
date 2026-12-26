@@ -499,6 +499,97 @@ pub fn read(bytes: &[u8], options: &ReadOptions) -> Result<PullSheet, PullSheetE
     build(source, options)
 }
 
+/// Lines searched by [`read_raw`] for a header: rental documents print the client, the event
+/// and the dates above the table.
+pub const RAW_HEAD_LINES: usize = 60;
+
+/// Any table as cleaned cells, before its columns mean anything (see [`read_raw`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawTable {
+    /// `PS-` + first 12 hex of the file's SHA-256.
+    pub revision: String,
+    pub encoding: &'static str,
+    /// Worksheet read (workbooks only) and every worksheet of the file.
+    pub sheet: Option<String>,
+    pub sheets: Vec<String>,
+    /// Line of the header, `None` when no line passed the caller's test.
+    pub header_line: Option<usize>,
+    /// Non-blank lines (the header included) with their line number.
+    pub records: Vec<(usize, Vec<String>)>,
+    /// Notes on single cells (dates, errors) and repeated headers, by line.
+    pub notes: Vec<RowIssue>,
+    /// Page of each line (index = line - 1), PDFs only.
+    pages: Vec<u32>,
+}
+
+impl RawTable {
+    /// The PDF page a line is printed on.
+    pub fn page(&self, line: usize) -> Option<u32> {
+        self.pages.get(line.checked_sub(1)?).copied()
+    }
+}
+
+/// Read a CSV, workbook or text PDF as a plain table for another adapter (the equipment
+/// lists of ADR-0015). The header is `header_line`, else the first of the first
+/// [`RAW_HEAD_LINES`] lines that passes `is_header`. A PDF without a header has no columns:
+/// each line is then one cell.
+pub fn read_raw(
+    bytes: &[u8],
+    sheet: Option<&str>,
+    header_line: Option<usize>,
+    is_header: &dyn Fn(&[String]) -> bool,
+) -> Result<RawTable, PullSheetError> {
+    if is_pdf(bytes) {
+        let lines = pdf::pdf_lines(&pdf::pdf_chars(bytes)?);
+        if lines.len() > MAX_ROWS + 1 {
+            return Err(PullSheetError::TooManyRows(lines.len() - 1));
+        }
+        let table = pdf::raw_table(&lines, header_line, is_header)?;
+        return Ok(RawTable {
+            revision: revision(bytes, None),
+            encoding: "PDF (texte)",
+            sheet: None,
+            sheets: Vec::new(),
+            header_line: (table.header_line > 0).then_some(table.header_line),
+            records: table.records,
+            notes: table.notes,
+            pages: table.pages,
+        });
+    }
+    let source = if is_workbook(bytes) {
+        workbook_source(bytes, sheet)?
+    } else {
+        text_source_with(bytes, sniff_table)?
+    };
+    if source.records.len() > MAX_ROWS + 1 {
+        return Err(PullSheetError::TooManyRows(source.records.len() - 1));
+    }
+    let header = match header_line {
+        Some(n) if source.records.iter().any(|(l, _)| *l == n) => Some(n),
+        Some(n) => {
+            return Err(PullSheetError::BadMapping(format!(
+                "ligne d'en-tête {n} introuvable (ligne vide ou hors de la feuille)"
+            )));
+        }
+        None => source
+            .records
+            .iter()
+            .take(RAW_HEAD_LINES)
+            .find(|(_, r)| is_header(r))
+            .map(|(l, _)| *l),
+    };
+    Ok(RawTable {
+        revision: source.revision,
+        encoding: source.encoding,
+        sheet: source.sheet,
+        sheets: source.sheets,
+        header_line: header,
+        records: source.records,
+        notes: source.notes,
+        pages: Vec::new(),
+    })
+}
+
 /// Does this look like a PDF? (`%PDF-` within the first 1024 bytes.)
 pub fn is_pdf(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(1024)]
@@ -604,6 +695,23 @@ struct Source {
 }
 
 fn text_source(bytes: &[u8]) -> Result<Source, PullSheetError> {
+    text_source_with(bytes, sniff)
+}
+
+/// The delimiter of the line that has the most of one, among the first lines: a title above
+/// the table has none.
+fn sniff_table(text: &str) -> char {
+    text.lines()
+        .take(RAW_HEAD_LINES)
+        .map(|l| {
+            let d = sniff(l);
+            (l.matches(d).count(), d)
+        })
+        .fold((0, ','), |best, x| if x.0 > best.0 { x } else { best })
+        .1
+}
+
+fn text_source_with(bytes: &[u8], sniff: fn(&str) -> char) -> Result<Source, PullSheetError> {
     let (text, encoding) = decode(bytes);
     let delimiter = sniff(&text);
     let records = read_records(&text, delimiter)?

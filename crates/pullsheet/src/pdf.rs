@@ -17,7 +17,7 @@
 //!   refused. `pdf-extract` can panic on a malformed file: a panic becomes
 //!   a refusal, never a crash.
 
-use crate::{HEAD_LINES, PullSheetError, RowIssue, auto_mapping};
+use crate::{HEAD_LINES, PullSheetError, RAW_HEAD_LINES, RowIssue, auto_mapping};
 
 /// Largest PDF read, in pages.
 pub const MAX_PAGES: usize = 50;
@@ -251,5 +251,126 @@ pub(crate) fn pdf_table(
         header_line: at + 1,
         notes,
         pages: lines.iter().map(|l| l.page).collect(),
+    })
+}
+
+/// The header's columns as (start, end) spans, split on gaps wider than 0.8 × the font size:
+/// a header printed with wide word spacing stays one column.
+fn header_spans(header: &PdfLine) -> Vec<(f64, f64)> {
+    chunks(header, 0.8)
+        .iter()
+        .map(|c| (c[0].x, c.last().map_or(c[0].x, |l| l.x + l.width)))
+        .collect()
+}
+
+/// A line's characters split where the gap is wider than `em` × the font size.
+fn chunks(line: &PdfLine, em: f64) -> Vec<&[PdfChar]> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    for i in 1..line.chars.len() {
+        let (a, b) = (&line.chars[i - 1], &line.chars[i]);
+        if b.x - (a.x + a.width) > b.size * em {
+            out.push(&line.chars[from..i]);
+            from = i;
+        }
+    }
+    if from < line.chars.len() {
+        out.push(&line.chars[from..]);
+    }
+    out
+}
+
+fn chunk_text(chars: &[PdfChar]) -> String {
+    let mut out = String::new();
+    let mut end = f64::INFINITY;
+    for c in chars {
+        if c.x - end > c.size * 0.15 {
+            out.push(' ');
+        }
+        out.push_str(&c.text);
+        end = c.x + c.width;
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A line's cells against header spans. Text goes to the column whose header is at or left
+/// of its start; when that column already has text on the line, or the text runs under the
+/// next header, a centred or right-aligned value goes to the header it sits under.
+fn span_cells(line: &PdfLine, spans: &[(f64, f64)]) -> Vec<String> {
+    let mut out = vec![String::new(); spans.len()];
+    for ch in chunks(line, 0.8) {
+        let (start, size) = (ch[0].x, ch[0].size);
+        let end = ch.last().map_or(start, |l| l.x + l.width);
+        let left = spans
+            .iter()
+            .rposition(|s| start + size * 0.1 >= s.0)
+            .unwrap_or(0);
+        let next = spans.get(left + 1).filter(|n| end > n.0);
+        let col = match next {
+            Some(n) if !out[left].is_empty() || (start > spans[left].1 && end <= n.1 + size) => {
+                left + 1
+            }
+            _ => left,
+        };
+        if !out[col].is_empty() {
+            out[col].push(' ');
+        }
+        out[col].push_str(&chunk_text(ch));
+    }
+    out
+}
+
+/// [`pdf_table`] for any header test; `header_line` is 0 when no line is a header, and each
+/// line is then one cell.
+pub(crate) fn raw_table(
+    lines: &[PdfLine],
+    header_line: Option<usize>,
+    is_header: &dyn Fn(&[String]) -> bool,
+) -> Result<PdfTable, PullSheetError> {
+    let at = match header_line {
+        Some(n) if n >= 1 && n <= lines.len() => Some(n - 1),
+        Some(n) => {
+            return Err(PullSheetError::BadMapping(format!(
+                "ligne d'en-tête {n} introuvable (ligne vide ou hors de la feuille)"
+            )));
+        }
+        None => lines
+            .iter()
+            .take(RAW_HEAD_LINES)
+            .position(|l| is_header(&span_cells(l, &header_spans(l)))),
+    };
+    let pages = lines.iter().map(|l| l.page).collect();
+    let Some(at) = at else {
+        return Ok(PdfTable {
+            records: lines
+                .iter()
+                .enumerate()
+                .map(|(i, l)| (i + 1, vec![chunk_text(&l.chars)]))
+                .collect(),
+            header_line: 0,
+            notes: Vec::new(),
+            pages,
+        });
+    };
+    let spans = header_spans(&lines[at]);
+    let header = span_cells(&lines[at], &spans);
+    let mut records = Vec::with_capacity(lines.len());
+    let mut notes = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        let row = span_cells(l, &spans);
+        if i > at && row == header {
+            notes.push(RowIssue {
+                row: i + 1,
+                message: format!("page {} : en-tête répété, ignoré", l.page),
+            });
+            continue;
+        }
+        records.push((i + 1, row));
+    }
+    Ok(PdfTable {
+        records,
+        header_line: at + 1,
+        notes,
+        pages,
     })
 }
