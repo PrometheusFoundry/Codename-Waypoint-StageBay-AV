@@ -565,3 +565,28 @@ fn twenty_thousand_lines_read_in_reasonable_time() {
     assert_eq!(products(&[("a", &csv(&t))]).len(), 19_999);
     assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
 }
+
+#[test]
+fn pdf_with_centred_headers_keeps_each_value_in_its_column() {
+    let l = read_list(
+        include_bytes!("fixtures/synthetic-equipment-centred.pdf"),
+        &ListOptions::default(),
+    )
+    .unwrap();
+    let got: Vec<_> = l
+        .lines
+        .iter()
+        .map(|x| (x.quantity.unwrap(), x.name.as_str(), x.manufacturer.as_str(), x.notes.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (2, "Écran", "Exemple", "neuf"),
+            (12, "Projecteur vidéo Barco HDX W20", "", ""),
+            (1, "Console audio numérique 48 voies avec boitier de transport noir", "Zed", ""),
+            (104, "Microphone lavalier", "Exemple", "piles"),
+        ],
+        "{:?}",
+        l.skipped
+    );
+}

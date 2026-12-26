@@ -6,6 +6,8 @@ Needs reportlab. Writes:
 - synthetic-equipment.pdf: 2 pages, a long heading block above the table, department section
   lines, a centred quantity, the header repeated on page 2, "Page N/2" footers.
 - synthetic-equipment-lines.pdf: no table, "2 x Name" lines.
+- synthetic-equipment-centred.pdf: every header centred over left-aligned text and
+  right-aligned quantities, a wide gap inside one name, a name running under the next header.
 """
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
@@ -93,5 +95,25 @@ for t in [
 ]:
     c.drawString(40, y, t)
     y -= 14
+c.showPage()
+c.save()
+
+c = canvas.Canvas(f"{OUT}/synthetic-equipment-centred.pdf", pagesize=letter, invariant=1)
+c.setFont("Helvetica-Bold", 9)
+y = H - 50
+for x, t in [(60, "Quantité"), (250, "Description"), (450, "Fabricant"), (540, "Notes")]:
+    c.drawCentredString(x, y, t)
+c.setFont("Helvetica", 9)
+for qty, name, maker, note in [
+    ("2", "Écran", "Exemple", "neuf"),
+    ("12", "Projecteur vidéo      Barco HDX W20", "", ""),
+    ("1", "Console audio numérique 48 voies avec boitier de transport noir", "Zed", ""),
+    ("104", "Microphone lavalier", "Exemple", "piles"),
+]:
+    y -= 14
+    c.drawRightString(75, y, qty)
+    c.drawString(100, y, name)
+    c.drawString(420, y, maker)
+    c.drawString(520, y, note)
 c.showPage()
 c.save()
