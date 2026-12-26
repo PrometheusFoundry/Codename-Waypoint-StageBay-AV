@@ -32,6 +32,6 @@ Owner: Claude (thread session). Branch `claude/project-thread-4wgbtn`. Skills us
 - Larger fix, not started: read the DWG straight into the plan without the 700 MB DXF round trip.
 
 ## Storage & Cleanup Report
-- Disk space before session: NOT RUN (not measured at start). After: see below (cloud container, 60 GB free at last check).
+- Disk space before session: NOT RUN (not measured at start). After: 49 GB free.
 - Storage recovered: none; build artifacts in `target/` kept for rebuilds (cloud session, no cleanup needed). Synthetic DWGs written to the scratch folder only, never to git.
-- Remaining oversized directories: `target/` not measured above 5 GB flag. Skipped: `cargo clean` (not justified).
+- Remaining oversized directories: `target/` is 10 GB in this cloud container (flag level for total build artifacts); left in place, disk after session 49 GB free of 252 GB.
