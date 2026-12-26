@@ -30,7 +30,7 @@ Run the wasm build and a Playwright drag from a palette row onto the grid, then 
 
 ## Storage & Cleanup Report
 - Disk space before session: 60G free (9.1G used). After: 48G free (22G used).
-- Storage recovered: none; `target/` is 13G (cloud build, below the 5 GB per-directory flag? NO: over 5 GB, under 10 GB total flag not applicable to a cloud checkout; UNVERIFIED).
+- Storage recovered: none. `target/` is 13G, over the 5 GB single-directory flag (cloud container, discarded with the session).
 - Build artifacts removed: none.
 - Remaining oversized directories: `target/` 13G.
 - Skipped: `cargo clean` (would cost a long rebuild, container is ephemeral).
