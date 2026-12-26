@@ -209,22 +209,24 @@ fn an_unreadable_sheet_length_stays_missing_and_is_reported() {
     apply_sheet(
         &mut ws,
         &root,
-        "Câble;De;À;Type;Longueur\nV-1;A;B;SDI;à voir\nV-2;A;C;SDI;0\nV-3;A;D;SDI;\n",
+        "Câble;De;À;Type;Longueur\nV-1;A;B;SDI;à voir\nV-2;A;C;SDI;0\nV-3;A;D;SDI;\nV-4;A;E;SDI;1,000'\n",
     );
     let n = ws.cable_needs().unwrap();
-    assert_eq!((n.totals.cables, n.totals.no_length), (3, 3));
+    assert_eq!((n.totals.cables, n.totals.no_length), (4, 4));
     assert_eq!(n.totals.provisional_um, Some(0));
     let f: Vec<(&str, Option<&str>)> = n
         .findings
         .iter()
         .map(|f| (f.code.as_str(), f.cable_id.as_deref()))
         .collect();
-    // A blank cell is missing, not unreadable.
+    // A blank cell is missing, not unreadable. "1,000" is one or a thousand:
+    // refused, not guessed.
     assert_eq!(
         f,
         [
             ("SHEET_LENGTH_UNREADABLE", Some("V-1")),
-            ("SHEET_LENGTH_UNREADABLE", Some("V-2"))
+            ("SHEET_LENGTH_UNREADABLE", Some("V-2")),
+            ("SHEET_LENGTH_UNREADABLE", Some("V-4"))
         ]
     );
 }
@@ -352,6 +354,19 @@ fn led_wall_cables_are_video_and_electrical_estimates() {
     assert!(known > 0);
     assert_eq!(n.totals.provisional_um, Some(known));
     assert_eq!(n.totals.measured_um, Some(0));
+    // Only lengths the planner's stock has: a warehouse has no others.
+    let stock: std::collections::BTreeMap<String, Vec<i64>> = lines
+        .iter()
+        .map(|l| {
+            let s = cablepath_ledwall::lengths::stock(&p, l.medium);
+            (l.key.clone(), s.iter().map(|x| x.um()).collect())
+        })
+        .collect();
+    for c in &n.cables {
+        for um in &c.pieces_um {
+            assert!(stock[c.led.as_ref().unwrap()].contains(um), "{c:?}");
+        }
+    }
     let keys: Vec<Option<&str>> = n.departments.iter().map(|d| d.key.as_deref()).collect();
     assert_eq!(keys, [Some("electrical"), Some("video")]);
 }
@@ -385,7 +400,7 @@ fn the_needs_are_exported_as_two_csv_files() {
     );
     assert_eq!((s.route_count, s.unresolved_count), (2, 0));
     let text = std::fs::read_to_string(&s.path).unwrap();
-    assert!(text.contains("Project total"), "{text}");
+    assert!(text.contains("Project"), "{text}");
     assert!(
         text.contains("2 on the diagram, 0 on the sheet, 1 traced"),
         "{text}"
@@ -400,4 +415,104 @@ fn the_needs_are_exported_as_two_csv_files() {
     let again = ws.export_cable_needs("cables", at).unwrap();
     assert_ne!(again.path, c.path);
     assert!(ws.export_cable_needs("other", at).is_err());
+}
+
+#[test]
+fn a_diagram_cable_alone_has_no_length_and_no_piece() {
+    let root = tmp("diagram-only");
+    let mut ws = project(&root);
+    set_gear(&mut ws, &diagram("CAM", "SW", 1));
+    let n = ws.cable_needs().unwrap();
+    let c = &n.cables[0];
+    assert_eq!((c.length_from.as_str(), c.length_um), ("none", None));
+    // The category is known; no type is picked for it.
+    assert_eq!(
+        (c.category.as_str(), c.cable_type.as_deref()),
+        ("sdi", None)
+    );
+    assert!(c.pieces_um.is_empty());
+    assert_eq!(c.department.as_deref(), Some("video"));
+    assert_eq!(c.department_from, "signal");
+}
+
+#[test]
+fn a_sheet_length_without_a_unit_is_read_in_the_project_unit() {
+    let root = tmp("unit");
+    let mut ws = project(&root);
+    apply_sheet(&mut ws, &root, "Câble;De;À;Type;Longueur\nV-1;A;B;SDI;40\n");
+    let unit = ws.state().unwrap().measurement.input_unit;
+    let n = ws.cable_needs().unwrap();
+    assert_eq!(cable(&n, "V-1").length_um, Some(40 * FT), "{unit:?}");
+}
+
+#[test]
+fn a_past_the_stock_led_length_is_not_a_piece() {
+    // A typed length nobody stocks: the length counts, the piece does not.
+    use cablepath_ledwall::catalog::{panel_named, processor_named};
+    use cablepath_ledwall::{LedProject, Processor, Wall, analyze, schedule};
+    let root = tmp("led-typed");
+    let mut ws = ProjectWorkspace::create(&root.join("Led.cablepath")).unwrap();
+    let mut wall = Wall::new("Main Wall", 0, 16, 8);
+    wall.processor = Some(1);
+    let mut p = LedProject {
+        panel_types: vec![panel_named("Unilumin UPAD IV 2.6").unwrap()],
+        walls: vec![wall],
+        processors: vec![Processor {
+            id: 1,
+            name: "Processor 1".into(),
+            number: "1".into(),
+            spec: processor_named("Tessera SX40").unwrap(),
+            input_w: 4096,
+            input_h: 2160,
+            distros: 2,
+            auto_distros: false,
+            backup: false,
+            port_pixels_override: 0,
+            receiving_card: String::new(),
+            use_fiber: false,
+            fiber_backup: false,
+            source: None,
+            source_output: 0,
+        }],
+        ..Default::default()
+    };
+    let key = schedule::cables(&p, &analyze(&p), &[0])[0].key.clone();
+    p.settings.cable_lengths = true;
+    p.cable_overrides
+        .insert(key.clone(), cablepath_domain::Length::from_um(37 * FT));
+    ws.set_led_project(Some(&serde_json::to_string(&p).unwrap()))
+        .unwrap();
+    let n = ws.cable_needs().unwrap();
+    let c = n.cables.iter().find(|c| c.led.as_ref() == Some(&key));
+    let c = c.unwrap();
+    assert_eq!(c.length_um, Some(37 * FT));
+    assert!(c.pieces_um.is_empty(), "{c:?}");
+    assert!(n.totals.without_stock >= 1);
+}
+
+#[test]
+fn a_trace_that_is_not_measured_is_said() {
+    let root = tmp("unmeasured");
+    let mut ws = project(&root);
+    trace(&mut ws, "RACK-01", "PJ-01");
+    drop(ws);
+    // The project's own copy of the drawing is damaged: nothing to measure.
+    let dir = root.join("Needs.cablepath");
+    let store = cablepath_project_store::ProjectStore::open(&dir).unwrap();
+    let id = store.sources().unwrap()[0].id.clone();
+    let copy = store.source_with_path(&id).unwrap().1;
+    drop(store);
+    let mut p = std::fs::metadata(&copy).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    p.set_readonly(false);
+    std::fs::set_permissions(&copy, p).unwrap();
+    std::fs::write(&copy, b"changed").unwrap();
+    let ws = ProjectWorkspace::open(&dir).unwrap();
+    let n = ws.cable_needs().unwrap();
+    assert_eq!((n.totals.cables, n.totals.no_length), (1, 1));
+    let f = &n.findings[0];
+    assert_eq!(
+        (f.code.as_str(), f.cable_id.as_deref()),
+        ("TRACE_NOT_MEASURED", Some("C-001"))
+    );
 }

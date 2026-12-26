@@ -147,37 +147,66 @@ fn at<'a>(rows: &'a [Vec<String>], row: usize, name: &str) -> &'a str {
     &rows[row][col.unwrap_or_else(|| panic!("{name} in {:?}", rows[0]))]
 }
 
+/// The blocks of the summary: blank records separate them.
+fn blocks(bytes: Vec<u8>) -> Vec<Vec<Vec<String>>> {
+    rows(bytes)
+        .split(|r| r.iter().all(String::is_empty))
+        .map(<[_]>::to_vec)
+        .collect()
+}
+
 #[test]
-fn the_summary_totals_each_level_and_keeps_provisional_apart() {
-    let r = rows(cable_needs_csv(&needs(), &departments(), &meta(ExportLang::En)).unwrap());
-    let level: Vec<&str> = (1..r.len()).map(|i| at(&r, i, "Row")).collect();
+fn the_summary_keeps_types_totals_and_checks_in_blocks_of_their_own() {
+    let b = blocks(cable_needs_csv(&needs(), &departments(), &meta(ExportLang::En)).unwrap());
+    let [types, totals, checks] = &b[..] else {
+        panic!("{b:?}")
+    };
+    // Summing a column of the first block counts each cable once.
+    assert_eq!(types.len(), 2);
+    assert_eq!(at(types, 1, "Department"), "Video");
+    assert_eq!(at(types, 1, "Category"), "Network (Cat)");
+    assert_eq!(at(types, 1, "Cable type"), "Cat6");
+    assert_eq!(at(types, 1, "Cables"), "2");
     assert_eq!(
-        level,
+        at(types, 1, "Measured pieces"),
+        "1 × 50' 0\" | 1 × 100' 0\""
+    );
+    assert_eq!(at(types, 1, "Provisional pieces"), "1 × 100' 0\"");
+    assert_eq!(at(types, 1, "Rules"), "NEEDS-2026-12-26");
+    // The totals have no piece column: pieces of two types do not add up.
+    assert!(!totals[0].iter().any(|h| h.contains("pieces")));
+    let level: Vec<&str> = (1..totals.len()).map(|i| at(totals, i, "Total")).collect();
+    assert_eq!(level, ["Category", "Department", "Project"]);
+    for (t, i) in [(types, 1), (totals, 1), (totals, 2), (totals, 3)] {
+        assert_eq!(at(t, i, "Measured length (ft-in)"), "120' 0\"");
+        assert_eq!(at(t, i, "Provisional length (ft-in)"), "60' 0\"");
+        assert_eq!(at(t, i, "Measured length (µm)"), (120 * FT).to_string());
+    }
+    assert_eq!(checks[0], ["To check", "Code"]);
+    assert_eq!(
+        checks[1],
         [
-            "Cable type",
-            "Category total",
-            "Department total",
-            "Project total",
-            "To check"
+            "N-1: Network (Cat) on the cable, SDI / BNC on the diagram",
+            "TYPE_CONFLICT"
         ]
     );
-    assert!(r.iter().all(|row| row.len() == r[0].len()));
-    assert_eq!(at(&r, 1, "Department"), "Video");
-    assert_eq!(at(&r, 1, "Category"), "Network (Cat)");
-    assert_eq!(at(&r, 1, "Cable type"), "Cat6");
-    assert_eq!(at(&r, 1, "Cables"), "2");
-    for i in 1..=4 {
-        assert_eq!(at(&r, i, "Measured length (ft-in)"), "120' 0\"");
-        assert_eq!(at(&r, i, "Provisional length (ft-in)"), "60' 0\"");
-        assert_eq!(at(&r, i, "Measured length (µm)"), (120 * FT).to_string());
-    }
-    assert_eq!(at(&r, 1, "Measured pieces"), "1 × 50' 0\" | 1 × 100' 0\"");
-    assert_eq!(at(&r, 1, "Provisional pieces"), "1 × 100' 0\"");
-    assert_eq!(at(&r, 1, "Rules"), "NEEDS-2026-12-26");
-    assert_eq!(
-        at(&r, 5, "Notes"),
-        "N-1: Network (Cat) on the cable, SDI / BNC on the diagram"
-    );
+}
+
+#[test]
+fn a_cable_without_a_piece_is_said_whatever_the_reason() {
+    let mut n = needs();
+    let t = &mut n.departments[0].categories[0].types[0].totals;
+    (t.without_stock, t.in_rack, t.no_length) = (1, 2, 4);
+    let b = blocks(cable_needs_csv(&n, &departments(), &meta(ExportLang::En)).unwrap());
+    assert_eq!(at(&b[0], 1, "Without a stock piece"), "7");
+}
+
+#[test]
+fn no_finding_no_check_block() {
+    let mut n = needs();
+    n.findings.clear();
+    let b = blocks(cable_needs_csv(&n, &departments(), &meta(ExportLang::En)).unwrap());
+    assert_eq!(b.len(), 2);
 }
 
 #[test]
@@ -205,12 +234,12 @@ fn no_department_and_no_type_are_written_not_left_out() {
     n.departments[0].key = None;
     n.departments[0].categories[0].types[0].cable_type = None;
     n.departments[0].totals.measured_um = None;
-    let r = rows(cable_needs_csv(&n, &departments(), &meta(ExportLang::Fr)).unwrap());
-    assert_eq!(at(&r, 1, "Département"), "Sans département");
-    assert_eq!(at(&r, 1, "Type de câble"), "Type non choisi");
+    let b = blocks(cable_needs_csv(&n, &departments(), &meta(ExportLang::Fr)).unwrap());
+    assert_eq!(at(&b[0], 1, "Département"), "Sans département");
+    assert_eq!(at(&b[0], 1, "Type de câble"), "Type non choisi");
     // Past the exact limit: said, never a wrong number.
-    assert_eq!(at(&r, 3, "Longueur mesurée (ft-in)"), "non calculée");
-    assert_eq!(at(&r, 3, "Longueur mesurée (µm)"), "");
+    assert_eq!(at(&b[1], 2, "Longueur mesurée (ft-in)"), "non calculée");
+    assert_eq!(at(&b[1], 2, "Longueur mesurée (µm)"), "");
     // A department the project no longer lists keeps its key.
     n.departments[0].key = Some("rigging".into());
     let r = rows(cable_needs_csv(&n, &departments(), &meta(ExportLang::Fr)).unwrap());

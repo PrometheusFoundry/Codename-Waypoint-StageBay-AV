@@ -34,7 +34,7 @@ const NAMES: &[(Category, &[&str])] = &[
     (
         Category::Network,
         &[
-            "cat5", "cat5e", "cat6", "cat6a", "cat7", "cat 5", "cat 5e", "cat 6", "cat 6a",
+            "cat", "cat5", "cat5e", "cat6", "cat6a", "cat7", "cat 5", "cat 5e", "cat 6", "cat 6a",
             "cat 7", "ethercon", "rj45", "ethernet", "dante",
         ],
     ),
@@ -62,18 +62,21 @@ const NAMES: &[(Category, &[&str])] = &[
     ),
 ];
 
-/// Lower case, French accents removed, `-` and `_` as spaces, single spaces.
+/// Lower case, accents removed, `-` and `_` as spaces, single spaces.
 pub(crate) fn fold(s: &str) -> String {
     let s: String = s
         .to_lowercase()
         .chars()
+        // An accent written as a character of its own.
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
         .map(|c| match c {
-            'à' | 'â' | 'ä' => 'a',
+            'à' | 'â' | 'ä' | 'á' | 'ã' | 'å' => 'a',
             'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
+            'î' | 'ï' | 'í' => 'i',
+            'ô' | 'ö' | 'ó' | 'õ' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' => 'u',
             'ç' => 'c',
+            'ñ' => 'n',
             '-' | '_' => ' ',
             c => c,
         })
@@ -90,6 +93,21 @@ impl Category {
             .iter()
             .find_map(|p| f.strip_prefix(p))
             .unwrap_or(&f);
+        let words = || f.split(' ');
+        if let Some(pins) = f.strip_prefix("xlr") {
+            if words().any(|w| w.starts_with("dmx")) {
+                return Some(Category::Dmx);
+            }
+            // Four pins and more are DMX, intercom or 12 V: the name alone
+            // does not say which.
+            let pins = pins.trim_start().split(' ').next().unwrap_or("");
+            let mark = pins.trim_start_matches(['4', '5', '6', '7']);
+            if pins.len() == mark.len() + 1
+                && matches!(mark, "" | "p" | "pin" | "pins" | "pts" | "broches")
+            {
+                return None;
+            }
+        }
         NAMES
             .iter()
             .find(|(_, names)| {
@@ -99,6 +117,8 @@ impl Category {
                 })
             })
             .map(|(c, _)| c.clone())
+            // "HD-SDI", "12G SDI".
+            .or_else(|| words().any(|w| w == "sdi").then_some(Category::Sdi))
     }
 
     /// The category of a diagram port: its connector, then its signal.
@@ -107,12 +127,8 @@ impl Category {
         let by_signal = || Category::from_name(signal);
         match fold(connector).as_str() {
             // One connector, two cables: the signal says which.
-            "xlr" | "xlr3" | "xlr 3" => {
-                if sig == "controle" || sig.starts_with("dmx") {
-                    Category::Dmx
-                } else {
-                    Category::Audio
-                }
+            c if c.starts_with("xlr") && (sig == "controle" || sig.starts_with("dmx")) => {
+                Category::Dmx
             }
             "usb a" | "usb c" => Category::Usb,
             // A module cage: only a fibre signal says what plugs into it.

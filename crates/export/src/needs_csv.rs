@@ -38,28 +38,47 @@ fn header(out: &mut String, names: &[String]) {
     push_record(out, &cells);
 }
 
-/// What a summary row is about: level, department, category, cable type.
-type Subject<'a> = [&'a str; 4];
+const COUNTS: usize = 7;
 
-fn summary_row(
-    out: &mut String,
-    [level, department, category, cable_type]: Subject<'_>,
-    totals: &NeedsTotalsDto,
-    stock: Option<&[NeedsStockDto]>,
-    rules: &str,
-    meta: &ExportMeta,
-) {
-    let counts = [
-        totals.cables,
-        totals.measured,
-        totals.same_path,
-        totals.sheet,
-        totals.estimated,
-        totals.in_rack,
-        totals.no_length,
+fn count_names(l: ExportLang) -> [&'static str; COUNTS] {
+    [
+        t(l, "Câbles"),
+        t(l, "Mesurés"),
+        t(l, "Même parcours"),
+        t(l, "Selon la feuille"),
+        t(l, "Estimés (mur LED)"),
+        t(l, "Dans une baie"),
+        t(l, "Sans longueur"),
     ]
-    .map(|n| n.to_string());
-    let lengths = [totals.measured_um, totals.provisional_um];
+}
+
+fn length_names(meta: &ExportMeta) -> [String; 4] {
+    let u = meta.length_format.unit_label();
+    let names = [
+        t(meta.lang, "Longueur mesurée"),
+        t(meta.lang, "Longueur provisoire"),
+    ];
+    let [m, p] = names;
+    [
+        format!("{m} ({u})"),
+        format!("{p} ({u})"),
+        format!("{m} (µm)"),
+        format!("{p} (µm)"),
+    ]
+}
+
+/// Counts, then lengths, in the order of [`count_names`] and [`length_names`].
+fn numbers(n: &NeedsTotalsDto, meta: &ExportMeta) -> Vec<String> {
+    let counts = [
+        n.cables,
+        n.measured,
+        n.same_path,
+        n.sheet,
+        n.estimated,
+        n.in_rack,
+        n.no_length,
+    ];
+    let lengths = [n.measured_um, n.provisional_um];
     let text = lengths.map(|v| {
         v.map_or_else(
             || t(meta.lang, "non calculée").to_string(),
@@ -67,40 +86,27 @@ fn summary_row(
         )
     });
     let um = lengths.map(|v| v.map(|n| n.to_string()).unwrap_or_default());
-    let pieces = |count: fn(&NeedsStockDto) -> u32| {
-        let lines = stock.unwrap_or_default().iter();
-        lines
-            .filter(|s| count(s) > 0)
-            .map(|s| {
-                let length = len_text(s.length_um, &meta.length_format);
-                format!("{} × {length}", count(s))
-            })
-            .collect::<Vec<_>>()
-            .join(" | ")
-    };
-    let (measured, provisional) = (pieces(|s| s.measured), pieces(|s| s.provisional));
-    let without_stock = totals.without_stock.to_string();
-    let mut cells = vec![
-        Cell::Raw(level),
-        Cell::Text(department),
-        Cell::Text(category),
-        Cell::Text(cable_type),
-    ];
-    cells.extend(counts.iter().map(|c| Cell::Raw(c)));
-    cells.extend(text.iter().chain(&um).map(|c| Cell::Raw(c)));
-    cells.extend([
-        Cell::Raw(&measured),
-        Cell::Raw(&provisional),
-        Cell::Raw(&without_stock),
-        Cell::Raw(""),
-        Cell::Text(rules),
-    ]);
-    push_record(out, &cells);
+    counts
+        .iter()
+        .map(u32::to_string)
+        .chain(text)
+        .chain(um)
+        .collect()
 }
 
-/// One row per cable type, then the totals of its category, its department
-/// and the project, then one row per point to check. The first column says
-/// which, so one level can be filtered.
+fn pieces(stock: &[NeedsStockDto], count: fn(&NeedsStockDto) -> u32, meta: &ExportMeta) -> String {
+    let lines = stock.iter().filter(|s| count(s) > 0);
+    let text = lines.map(|s| {
+        let length = len_text(s.length_um, &meta.length_format);
+        format!("{} × {length}", count(s))
+    });
+    text.collect::<Vec<_>>().join(" | ")
+}
+
+/// Three blocks with a blank line between them, each with its own header: one
+/// row per cable type with the pieces to pull, where adding up a column counts
+/// each cable once; the totals per category, department and project, which must
+/// not be added to it nor to each other; what to check, when there is something.
 pub fn cable_needs_csv(
     needs: &CableNeedsDto,
     departments: &[CableDepartmentDto],
@@ -108,57 +114,89 @@ pub fn cable_needs_csv(
 ) -> Result<Vec<u8>, ExportError> {
     crate::check_generated_at(&meta.generated_at)?;
     let l = meta.lang;
-    let u = meta.length_format.unit_label();
     let mut out = String::from(BOM);
-    let names = [
-        t(l, "Ligne").to_string(),
-        t(l, "Département").into(),
-        t(l, "Catégorie").into(),
-        t(l, "Type de câble").into(),
-        t(l, "Câbles").into(),
-        t(l, "Mesurés").into(),
-        t(l, "Même parcours").into(),
-        t(l, "Selon la feuille").into(),
-        t(l, "Estimés (mur LED)").into(),
-        t(l, "Dans une baie").into(),
-        t(l, "Sans longueur").into(),
-        format!("{} ({u})", t(l, "Longueur mesurée")),
-        format!("{} ({u})", t(l, "Longueur provisoire")),
-        format!("{} (µm)", t(l, "Longueur mesurée")),
-        format!("{} (µm)", t(l, "Longueur provisoire")),
-        t(l, "Pièces mesurées").into(),
-        t(l, "Pièces provisoires").into(),
-        t(l, "Sans pièce de stock").into(),
-        t(l, "Notes").into(),
-        t(l, "Règles").into(),
-    ];
+    let shared: Vec<String> = count_names(l)
+        .map(String::from)
+        .into_iter()
+        .chain(length_names(meta))
+        .collect();
+
+    let mut names: Vec<String> = [
+        t(l, "Département"),
+        t(l, "Catégorie"),
+        t(l, "Type de câble"),
+    ]
+    .map(String::from)
+    .to_vec();
+    names.extend(shared.iter().cloned());
+    names.extend(
+        [
+            t(l, "Pièces mesurées"),
+            t(l, "Pièces provisoires"),
+            t(l, "Sans pièce de stock"),
+            t(l, "Règles"),
+        ]
+        .map(String::from),
+    );
     header(&mut out, &names);
-    let rules = &needs.rules_version;
+    for d in &needs.departments {
+        for c in &d.categories {
+            for ty in &c.types {
+                let numbers = numbers(&ty.totals, meta);
+                let measured = pieces(&ty.stock, |s| s.measured, meta);
+                let provisional = pieces(&ty.stock, |s| s.provisional, meta);
+                let n = &ty.totals;
+                let without = (n.without_stock + n.in_rack + n.no_length).to_string();
+                let name = ty.cable_type.as_deref();
+                let mut cells = vec![
+                    Cell::Text(department(d.key.as_deref(), departments, l)),
+                    Cell::Text(category(&c.key, needs, l)),
+                    Cell::Text(name.unwrap_or(t(l, "Type non choisi"))),
+                ];
+                cells.extend(numbers.iter().map(|n| Cell::Raw(n)));
+                cells.extend([
+                    Cell::Raw(&measured),
+                    Cell::Raw(&provisional),
+                    Cell::Raw(&without),
+                    Cell::Text(&needs.rules_version),
+                ]);
+                push_record(&mut out, &cells);
+            }
+        }
+    }
+
+    push_record(&mut out, &[]);
+    let mut names: Vec<String> = [t(l, "Total"), t(l, "Département"), t(l, "Catégorie")]
+        .map(String::from)
+        .to_vec();
+    names.extend(shared);
+    header(&mut out, &names);
+    let mut total = |subject: [&str; 3], n: &NeedsTotalsDto| {
+        let numbers = numbers(n, meta);
+        let mut cells = Vec::from(subject.map(Cell::Text));
+        cells.extend(numbers.iter().map(|n| Cell::Raw(n)));
+        push_record(&mut out, &cells);
+    };
     for d in &needs.departments {
         let dep = department(d.key.as_deref(), departments, l);
         for c in &d.categories {
             let cat = category(&c.key, needs, l);
-            for ty in &c.types {
-                let name = ty.cable_type.as_deref();
-                let name = name.unwrap_or(t(l, "Type non choisi"));
-                let subject = [t(l, "Type de câble"), dep, cat, name];
-                summary_row(&mut out, subject, &ty.totals, Some(&ty.stock), rules, meta);
-            }
-            let subject = [t(l, "Total catégorie"), dep, cat, ""];
-            summary_row(&mut out, subject, &c.totals, None, rules, meta);
+            total([t(l, "Catégorie"), dep, cat], &c.totals);
         }
-        let subject = [t(l, "Total département"), dep, "", ""];
-        summary_row(&mut out, subject, &d.totals, None, rules, meta);
+        total([t(l, "Département"), dep, ""], &d.totals);
     }
-    let subject = [t(l, "Total projet"), "", "", ""];
-    summary_row(&mut out, subject, &needs.totals, None, rules, meta);
-    for f in &needs.findings {
-        let message = l.msg(&f.message);
-        let mut cells: Vec<Cell<'_>> = names.iter().map(|_| Cell::Raw("")).collect();
-        cells[0] = Cell::Raw(t(l, "À vérifier"));
-        cells[names.len() - 2] = Cell::Text(&message);
-        cells[names.len() - 1] = Cell::Text(rules);
-        push_record(&mut out, &cells);
+    total([t(l, "Projet"), "", ""], &needs.totals);
+
+    if !needs.findings.is_empty() {
+        push_record(&mut out, &[]);
+        push_record(
+            &mut out,
+            &[Cell::Raw(t(l, "À vérifier")), Cell::Raw(t(l, "Code"))],
+        );
+        for f in &needs.findings {
+            let message = l.msg(&f.message);
+            push_record(&mut out, &[Cell::Text(&message), Cell::Text(&f.code)]);
+        }
     }
     Ok(out.into_bytes())
 }

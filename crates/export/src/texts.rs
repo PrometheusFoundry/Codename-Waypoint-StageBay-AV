@@ -154,7 +154,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("non résolu", "unresolved"),
     // Cable needs (ADR-0015).
     ("Sans département", "No department"),
-    ("Ligne", "Row"),
     ("Catégorie", "Category"),
     ("Mesurés", "Measured"),
     ("Même parcours", "Same path"),
@@ -168,9 +167,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Pièces provisoires", "Provisional pieces"),
     ("Sans pièce de stock", "Without a stock piece"),
     ("Type non choisi", "No type chosen"),
-    ("Total catégorie", "Category total"),
-    ("Total département", "Department total"),
-    ("Total projet", "Project total"),
     ("À vérifier", "To check"),
     ("Parcours tracé", "Traced route"),
     ("Feuille de tirage", "Pull sheet"),
@@ -187,4 +183,5 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Longueur sur la feuille", "Length on the sheet"),
     ("Liens du schéma", "Diagram links"),
     ("Baie", "Rack"),
+    ("Total", "Total"),
 ];

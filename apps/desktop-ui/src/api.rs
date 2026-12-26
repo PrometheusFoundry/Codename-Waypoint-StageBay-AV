@@ -4,7 +4,7 @@
 use cablepath_app_dto::{
     CalculationResultDto, ExportResultDto, InventoryPreviewDto, InventoryStatusDto, PlanStateDto,
     ProjectSnapshotDto, PullSheetPreviewDto, RouteSummary, SheetReadDto, SlackPolicyInputDto,
-    WorkspaceStateDto,
+    WorkspaceStateDto, needs::CableNeedsDto,
 };
 
 /// Strict parse of a `calculate_route` payload (explicit `null` required for
@@ -112,6 +112,11 @@ pub fn parse_workspace_state(json: &str) -> Result<WorkspaceStateDto, String> {
 
 /// Strict parse of `ws_export`'s reply.
 pub fn parse_export_result(json: &str) -> Result<ExportResultDto, String> {
+    serde_json::from_str(json).map_err(|e| e.to_string())
+}
+
+/// Strict parse of `ws_cable_needs`'s reply.
+pub fn parse_cable_needs(json: &str) -> Result<CableNeedsDto, String> {
     serde_json::from_str(json).map_err(|e| e.to_string())
 }
 
@@ -704,6 +709,18 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export_pull_list", serde_json::json!({})).await?)
     }
 
+    /// Cables needed per department and category (ADR-0015).
+    pub async fn ws_cable_needs() -> Result<CableNeedsDto, String> {
+        parse_cable_needs(&invoke_json("ws_cable_needs", serde_json::json!({})).await?)
+    }
+
+    /// CSV of the cable needs: "summary" or "cables".
+    pub async fn ws_export_cable_needs(kind: &str) -> Result<ExportResultDto, String> {
+        parse_export_result(
+            &invoke_json("ws_export_cable_needs", serde_json::json!({ "kind": kind })).await?,
+        )
+    }
+
     /// CSV of a list page: "racks", "ip" or "gearlist".
     pub async fn ws_export_list(kind: &str) -> Result<ExportResultDto, String> {
         parse_export_result(
@@ -1098,11 +1115,11 @@ pub use tauri_ipc::{
     pick_path, plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,
     save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
-    sf_call, today_iso, ws_avoffice_preview, ws_cancel_inventory, ws_cancel_library,
-    ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
+    sf_call, today_iso, ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory,
+    ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
     ws_equipment_apply, ws_equipment_decide, ws_equipment_discard, ws_equipment_library,
     ws_equipment_pending, ws_equipment_stage, ws_export, ws_export_annotated_dxf,
-    ws_export_cue_sheet, ws_export_documentation, ws_export_gear_patch, ws_export_labels,
+    ws_export_cable_needs, ws_export_cue_sheet, ws_export_documentation, ws_export_gear_patch, ws_export_labels,
     ws_export_led, ws_export_library, ws_export_list, ws_export_patch_diagrams,
     ws_export_patch_diagrams_pdf,
     ws_export_pull_list, ws_export_selection, ws_list_backups, ws_mvr_read, ws_preview_inventory,

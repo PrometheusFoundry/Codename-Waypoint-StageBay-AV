@@ -1,6 +1,7 @@
 //! Which records are the same physical cable (ADR-0015 §1 and §2).
 
 use crate::Category;
+use crate::category::fold;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Largest quantity a sheet line can state; above it, it is a typing error.
@@ -26,6 +27,8 @@ pub struct SheetLine {
     pub from: String,
     pub to: String,
     pub cable_type: String,
+    /// Connector of that type, when the library or inventory gives one.
+    pub connector: Option<String>,
     pub quantity: String,
     pub length: String,
     /// Department key read from the line, if it names one.
@@ -34,9 +37,19 @@ pub struct SheetLine {
     pub routes: Vec<String>,
 }
 
+/// The two views of the design. They describe the same cables, so between two
+/// ends the higher of the two counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Origin {
+    #[default]
+    Patch,
+    SignalFlow,
+}
+
 /// A link between two devices of the diagram or the signal flow.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DesignLink {
+    pub origin: Origin,
     /// How to name the link when it has no cable number.
     pub label: String,
     /// Cable number typed on the link (may be empty).
@@ -128,12 +141,37 @@ pub enum Finding {
         /// Cables in the list.
         counted: u32,
     },
-    /// Cables of a category known only by the design, others known only by
-    /// traces or the sheet: perhaps the same ones under other names.
+    /// The sources give other types between these ends, so none was matched:
+    /// perhaps the same cables with a wrong type.
+    TypesDiffer {
+        from: String,
+        to: String,
+        diagram: u32,
+        sheet: u32,
+        traced: u32,
+        counted: u32,
+    },
+    /// Cables of one category that sources place between other ends: perhaps
+    /// the same ones under other names. For [`Category::Unknown`], cables
+    /// without a type and those of any type.
     PossibleDouble {
         category: Category,
         diagram: u32,
-        other: u32,
+        sheet: u32,
+        traced: u32,
+        led: u32,
+    },
+    /// A link has the number of a cable between other ends. `joined`: counted
+    /// as that cable; otherwise counted apart.
+    NumberEndsDiffer {
+        link: String,
+        number: String,
+        cable: String,
+        joined: bool,
+    },
+    /// Several devices of the diagram have this name.
+    AmbiguousName {
+        name: String,
     },
     /// One cable by its number, but two physical types.
     TypeConflict {
@@ -145,12 +183,22 @@ pub enum Finding {
         cable_id: String,
         text: String,
     },
+    /// The sheet states 0. `kept`: cables counted all the same, for the
+    /// routes linked to the line.
+    QuantityZero {
+        cable_id: String,
+        kept: u32,
+    },
 }
 
 impl Finding {
     pub fn code(&self) -> &'static str {
         match self {
             Finding::CountMismatch { .. } => "COUNT_MISMATCH",
+            Finding::TypesDiffer { .. } => "TYPES_DIFFER",
+            Finding::NumberEndsDiffer { .. } => "NUMBER_ENDS_DIFFER",
+            Finding::AmbiguousName { .. } => "AMBIGUOUS_NAME",
+            Finding::QuantityZero { .. } => "QUANTITY_ZERO",
             Finding::PossibleDouble { .. } => "POSSIBLE_DOUBLE",
             Finding::TypeConflict { .. } => "TYPE_CONFLICT",
             Finding::QuantityUnreadable { .. } => "QUANTITY_UNREADABLE",
@@ -161,7 +209,7 @@ impl Finding {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Plan {
     /// Sheet cables in sheet order, then traces, links and LED wall cables
-    /// that matched nothing before them.
+    /// that matched nothing before them. Ids are unique.
     pub cables: Vec<Cable>,
     pub findings: Vec<Finding>,
 }
@@ -169,18 +217,11 @@ pub struct Plan {
 /// Two ends without direction, folded and in a fixed order.
 type Pair = (String, String);
 
-fn norm(s: &str) -> String {
-    s.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
-}
-
 /// Every pair of an end name with the other end's names.
 fn pairs<S: AsRef<str>>(from: &[S], to: &[S]) -> Vec<Pair> {
     let names = |v: &[S]| -> Vec<String> {
         v.iter()
-            .map(|s| norm(s.as_ref()))
+            .map(|s| fold(s.as_ref()))
             .filter(|s| !s.is_empty())
             .collect()
     };
@@ -206,11 +247,19 @@ fn text(s: &str) -> Option<String> {
     (!s.is_empty()).then(|| s.to_string())
 }
 
-fn category_of_type(name: &str) -> Category {
-    match text(name) {
-        None => Category::Unknown,
-        Some(n) => Category::from_name(&n).unwrap_or(Category::Other(n)),
-    }
+/// The category of a type name. One the table does not know may be a library
+/// type with a name of its own: its connector says what it is.
+fn category_of_type(name: Option<&str>, connector: Option<&str>) -> Category {
+    let Some(name) = name.and_then(text) else {
+        return Category::Unknown;
+    };
+    Category::from_name(&name)
+        .or_else(|| Category::from_name(connector?))
+        .unwrap_or(Category::Other(name))
+}
+
+fn compatible(a: &Category, b: &Category) -> bool {
+    a == b || *a == Category::Unknown || *b == Category::Unknown
 }
 
 /// A cable being put together: indexes into [`Inputs`].
@@ -229,38 +278,53 @@ struct Matcher<'a> {
     by_pair: BTreeMap<Pair, BTreeSet<usize>>,
     /// Route id, sheet id or cable number (folded) to slots.
     by_id: BTreeMap<String, BTreeSet<usize>>,
+    /// Folded names that several devices of one view of the design have.
+    ambiguous: BTreeSet<String>,
 }
 
 impl Matcher<'_> {
-    fn trace_category(&self, t: &Trace) -> Category {
-        let Some(name) = t.cable_type.as_deref().and_then(text) else {
-            return Category::Unknown;
-        };
-        // A library type with a name of its own: its connector may say more.
-        Category::from_name(&name)
-            .or_else(|| Category::from_name(t.connector.as_deref()?))
-            .unwrap_or(Category::Other(name))
+    /// Category of each link, and whether it is only a signal word that the
+    /// table does not know: a name for the list, no proof of another cable.
+    fn link_words(&self, s: &Slot) -> impl Iterator<Item = (Category, bool)> {
+        let i = self.i;
+        let links = s.links.clone().into_iter().map(|l| &i.links[l]);
+        links
+            .map(|d| {
+                let c = Category::from_port(&d.connector, &d.signal);
+                let word = d.connector.trim().is_empty() && matches!(c, Category::Other(_));
+                (c, word)
+            })
+            .filter(|(c, _)| *c != Category::Unknown)
     }
 
-    fn link_category(&self, s: &Slot) -> Category {
-        s.links
-            .iter()
-            .map(|&l| Category::from_port(&self.i.links[l].connector, &self.i.links[l].signal))
-            .find(|c| *c != Category::Unknown)
-            .unwrap_or_default()
+    fn link_categories(&self, s: &Slot) -> impl Iterator<Item = Category> {
+        self.link_words(s).filter(|(_, word)| !word).map(|(c, _)| c)
+    }
+
+    /// The category to compare with another record's.
+    fn proven(&self, s: &Slot) -> Category {
+        let word = |c: &Category| self.link_words(s).any(|(w, word)| word && w == *c);
+        let c = self.category(s);
+        if s.trace.is_none() && s.sheet.is_none() && word(&c) {
+            return Category::Unknown;
+        }
+        c
     }
 
     /// The operator's type, then the sheet's, then the diagram's.
     fn category(&self, s: &Slot) -> Category {
-        let trace = s.trace.map(|t| self.trace_category(&self.i.traces[t]));
-        let sheet = s
-            .sheet
-            .map(|(l, _)| category_of_type(&self.i.sheet[l].cable_type));
+        let trace = s.trace.map(|t| &self.i.traces[t]);
+        let trace =
+            trace.map(|t| category_of_type(t.cable_type.as_deref(), t.connector.as_deref()));
+        let sheet = s.sheet.map(|(l, _)| &self.i.sheet[l]);
+        let sheet = sheet.map(|l| category_of_type(Some(&l.cable_type), l.connector.as_deref()));
         [trace, sheet]
             .into_iter()
             .flatten()
             .find(|c| *c != Category::Unknown)
-            .unwrap_or_else(|| self.link_category(s))
+            .or_else(|| self.link_categories(s).next())
+            .or_else(|| self.link_words(s).next().map(|(c, _)| c))
+            .unwrap_or_default()
     }
 
     fn department(&self, s: &Slot) -> (Option<String>, DepartmentFrom) {
@@ -300,7 +364,7 @@ impl Matcher<'_> {
                 self.slots[at].pairs.push(p);
             }
         }
-        for id in ids.iter().map(|s| norm(s)).filter(|s| !s.is_empty()) {
+        for id in ids.iter().map(|s| fold(s)).filter(|s| !s.is_empty()) {
             self.by_id.entry(id).or_default().insert(at);
         }
     }
@@ -339,24 +403,52 @@ impl Matcher<'_> {
     /// The best free slot between the same ends for a record alone in `probe`:
     /// same category before an unknown one, then same department, then first.
     fn best(&self, pairs: &[Pair], probe: &Slot, free: impl Fn(&Slot) -> bool) -> Option<usize> {
-        let (cat, dep) = (self.category(probe), self.department(probe).0);
+        let (cat, dep) = (self.proven(probe), self.department(probe).0);
         self.between(pairs)
             .into_iter()
             .filter(|&s| free(&self.slots[s]))
             .filter_map(|s| {
-                let c = self.category(&self.slots[s]);
-                let exact = c == cat;
-                let compatible = exact || c == Category::Unknown || cat == Category::Unknown;
+                let c = self.proven(&self.slots[s]);
                 let same_dep = self.department(&self.slots[s]).0 == dep;
-                compatible.then_some((!exact, !same_dep, s))
+                compatible(&c, &cat).then_some((c != cat, !same_dep, s))
             })
             .min()
             .map(|(_, _, s)| s)
     }
 
+    /// The cable that has the link's number, and whether their ends agree (or
+    /// one has none). Between other ends the number still joins a trace, a
+    /// sheet line or the other view of the design, whose names may differ,
+    /// unless the types say it is another cable. Links of one number share
+    /// its cables evenly, so one cable takes them all (a multicore).
+    fn numbered(&self, l: usize) -> Option<(usize, bool)> {
+        let d = &self.i.links[l];
+        let ends = pairs(&d.from, &d.to);
+        let probe = Slot {
+            links: vec![l],
+            ..Default::default()
+        };
+        let cat = self.proven(&probe);
+        let known = self.by_id.get(&fold(&d.number))?;
+        known
+            .iter()
+            .filter_map(|&at| {
+                let s = &self.slots[at];
+                let agree = ends.is_empty()
+                    || s.pairs.is_empty()
+                    || ends.iter().any(|p| s.pairs.contains(p));
+                let join = agree
+                    || (!s.links.iter().any(|&o| self.i.links[o].origin == d.origin)
+                        && compatible(&self.proven(s), &cat));
+                join.then_some((!agree, s.links.len(), at))
+            })
+            .min()
+            .map(|(apart, _, at)| (at, !apart))
+    }
+
     /// The measured trace a slot without one follows: a trace linked to its
-    /// sheet line, else one between the same ends (same category first, then
-    /// the longest, then the first).
+    /// sheet line, else one between the same ends. Same category first, then
+    /// the longest, then the first. A name of several devices lends nothing.
     fn path_of(&self, at: usize) -> Option<String> {
         let s = &self.slots[at];
         let measured = |t: &Trace| t.measured_um.filter(|um| *um > 0);
@@ -365,27 +457,32 @@ impl Matcher<'_> {
         {
             return None;
         }
-        let linked = s.sheet.and_then(|(l, _)| {
-            self.i.sheet[l]
-                .routes
-                .iter()
-                .filter_map(|r| self.i.traces.iter().find(|t| t.route_id == *r))
-                .find(|t| measured(t).is_some())
-        });
-        if let Some(t) = linked {
-            return Some(t.route_id.clone());
-        }
         let cat = self.category(s);
-        self.between(&s.pairs)
-            .into_iter()
-            .filter_map(|o| {
-                let t = self.slots[o].trace?;
-                let um = measured(&self.i.traces[t])?;
-                let other = self.category(&self.slots[o]) != cat;
-                Some((other, std::cmp::Reverse(um), t))
-            })
-            .min()
-            .map(|(_, _, t)| self.i.traces[t].route_id.clone())
+        // Every trace has a slot by now.
+        let best = |slots: &mut dyn Iterator<Item = usize>| {
+            slots
+                .filter_map(|o| {
+                    let t = self.slots[o].trace?;
+                    let um = measured(&self.i.traces[t])?;
+                    let other = self.category(&self.slots[o]) != cat;
+                    Some((other, std::cmp::Reverse(um), t))
+                })
+                .min()
+                .map(|(_, _, t)| self.i.traces[t].route_id.clone())
+        };
+        let routes = s.sheet.map(|(l, _)| &self.i.sheet[l].routes);
+        let linked = |o: &usize| {
+            let t = self.slots[*o].trace.map(|t| &self.i.traces[t].route_id);
+            t.is_some_and(|t| routes.is_some_and(|r| r.contains(t)))
+        };
+        let sure: Vec<Pair> = s
+            .pairs
+            .iter()
+            .filter(|(a, b)| !self.ambiguous.contains(a) && !self.ambiguous.contains(b))
+            .cloned()
+            .collect();
+        best(&mut (0..self.slots.len()).filter(linked))
+            .or_else(|| best(&mut self.between(&sure).into_iter()))
     }
 
     fn cable(&self, at: usize) -> Cable {
@@ -438,9 +535,9 @@ impl Matcher<'_> {
         }
     }
 
-    /// Slots of one category between the same ends, by first slot. A slot
-    /// known under two pairs of names joins both.
-    fn groups(&self, cables: &[Cable]) -> Vec<Vec<usize>> {
+    /// Slots between the same ends, by first slot, `split` further by a key.
+    /// A slot known under two pairs of names joins both.
+    fn groups<K: Ord>(&self, split: impl Fn(usize) -> K) -> Vec<Vec<usize>> {
         let mut head: Vec<usize> = (0..self.slots.len()).collect();
         fn root(head: &[usize], mut x: usize) -> usize {
             while head[x] != x {
@@ -448,10 +545,10 @@ impl Matcher<'_> {
             }
             x
         }
-        let mut first: BTreeMap<(&Pair, &Category), usize> = BTreeMap::new();
+        let mut first: BTreeMap<(&Pair, K), usize> = BTreeMap::new();
         for (at, s) in self.slots.iter().enumerate() {
             for p in &s.pairs {
-                let f = *first.entry((p, &cables[at].category)).or_insert(at);
+                let f = *first.entry((p, split(at))).or_insert(at);
                 let (a, b) = (root(&head, f), root(&head, at));
                 head[a.max(b)] = a.min(b);
             }
@@ -464,6 +561,34 @@ impl Matcher<'_> {
     }
 }
 
+/// Names that several devices of one view of the design have, folded, with
+/// the text of the first.
+fn ambiguous_names(links: &[DesignLink]) -> BTreeMap<String, String> {
+    let mut of: BTreeMap<(Origin, String), (BTreeSet<String>, String)> = BTreeMap::new();
+    for l in links {
+        for end in [&l.from, &l.to] {
+            let Some(id) = end.first().map(|id| fold(id)) else {
+                continue;
+            };
+            for name in end.iter().filter(|n| !fold(n).is_empty()) {
+                let e = of.entry((l.origin, fold(name)));
+                let e = e.or_insert_with(|| (BTreeSet::new(), name.trim().to_string()));
+                e.0.insert(id.clone());
+            }
+        }
+    }
+    of.into_iter()
+        .filter(|(_, (ids, _))| ids.len() > 1)
+        .map(|((_, name), (_, text))| (name, text))
+        .collect()
+}
+
+/// Cables per source: design, sheet, traces, LED wall.
+type Sources = [u32; 4];
+
+/// Which sources know a group: patches, signal flow, sheet, traces, LED wall.
+type KnownBy = [bool; 5];
+
 /// How many cables a sheet line asks for: blank is 1, an unreadable or
 /// impossible number is `None`.
 fn quantity(raw: &str) -> Option<usize> {
@@ -474,27 +599,50 @@ fn quantity(raw: &str) -> Option<usize> {
     q.parse().ok().filter(|n| *n <= MAX_SHEET_QUANTITY)
 }
 
-/// Every cable the project needs, each once (ADR-0015).
-pub fn plan(i: &Inputs) -> Plan {
+/// `v` by id, short ids first ("P2" before "P10"), and where each one was.
+fn by_id<T: Clone>(v: &[T], id: impl Fn(&T) -> &str) -> (Vec<T>, Vec<usize>) {
+    let mut at: Vec<usize> = (0..v.len()).collect();
+    at.sort_by_key(|&n| (id(&v[n]).chars().count(), id(&v[n])));
+    (at.iter().map(|&n| v[n].clone()).collect(), at)
+}
+
+/// Every cable the project needs, each once (ADR-0015). Records are matched in
+/// the order of their ids: the order they are given in changes only the order
+/// of the list.
+pub fn plan(given: &Inputs) -> Plan {
+    let (traces, trace_at) = by_id(&given.traces, |t| &t.route_id);
+    let (sheet, sheet_at) = by_id(&given.sheet, |l| &l.cable_id);
+    let (links, link_at) = by_id(&given.links, |l| &l.label);
+    let i = &Inputs {
+        traces,
+        sheet,
+        links,
+        led: given.led.clone(),
+    };
     let mut findings = Vec::new();
+    let ambiguous = ambiguous_names(&i.links);
     let mut m = Matcher {
         i,
         slots: Vec::new(),
         by_pair: BTreeMap::new(),
         by_id: BTreeMap::new(),
+        ambiguous: ambiguous.keys().cloned().collect(),
     };
     let mut used = vec![false; i.traces.len()];
+    // Quantity each line states; `None` when it states none.
+    let mut stated = Vec::new();
 
     // 1. Sheet lines with their linked routes. A line has as many cables as
     // its quantity or its routes, whichever is higher.
     for (l, line) in i.sheet.iter().enumerate() {
-        let asked = quantity(&line.quantity).unwrap_or_else(|| {
+        let read = quantity(&line.quantity);
+        if read.is_none() {
             findings.push(Finding::QuantityUnreadable {
                 cable_id: line.cable_id.clone(),
                 text: line.quantity.trim().to_string(),
             });
-            1
-        });
+        }
+        stated.push(read.filter(|_| !line.quantity.trim().is_empty()));
         let mut own = Vec::new();
         for r in &line.routes {
             if let Some(t) = i.traces.iter().position(|t| t.route_id == *r)
@@ -504,7 +652,13 @@ pub fn plan(i: &Inputs) -> Plan {
                 own.push(t);
             }
         }
-        for n in 0..asked.max(own.len()) {
+        if read == Some(0) {
+            findings.push(Finding::QuantityZero {
+                cable_id: line.cable_id.clone(),
+                kept: own.len() as u32,
+            });
+        }
+        for n in 0..read.unwrap_or(1).max(own.len()) {
             let at = m.new_slot();
             m.slots[at].sheet = Some((l, n + 1));
             m.know(at, pairs(&[&line.from], &[&line.to]), &[&line.cable_id]);
@@ -514,65 +668,118 @@ pub fn plan(i: &Inputs) -> Plan {
         }
     }
 
-    // 2. The other traces: a sheet cable between the same ends, else their own.
-    for (t, r) in i.traces.iter().enumerate() {
-        if used[t] {
-            continue;
-        }
+    // 2. The other traces: a sheet cable between the same ends, else their
+    // own. Typed first: an untyped one can take what they leave.
+    let probe = |t: usize| Slot {
+        trace: Some(t),
+        ..Default::default()
+    };
+    let mut rest: Vec<usize> = (0..i.traces.len()).filter(|&t| !used[t]).collect();
+    rest.sort_by_key(|&t| m.category(&probe(t)) == Category::Unknown);
+    for t in rest {
+        let r = &i.traces[t];
         let ends = |e: &Option<String>| e.clone().unwrap_or_default();
         let p = pairs(&[&ends(&r.from)], &[&ends(&r.to)]);
-        let probe = Slot {
-            trace: Some(t),
-            ..Default::default()
-        };
         let at = m
-            .best(&p, &probe, |s| s.trace.is_none())
+            .best(&p, &probe(t), |s| s.trace.is_none())
             .unwrap_or_else(|| m.new_slot());
         m.put_trace(at, t);
     }
 
-    // 3. Diagram links whose number names a cable. Links of one number share
-    // its cables evenly, so one cable takes them all (a multicore).
-    let mut rest = Vec::new();
-    for (l, d) in i.links.iter().enumerate() {
-        let known = m.by_id.get(&norm(&d.number)).cloned().unwrap_or_default();
-        match known
-            .into_iter()
-            .min_by_key(|&s| (m.slots[s].links.len(), s))
-        {
-            Some(at) => m.put_link(at, l),
-            None => rest.push(l),
-        }
-    }
-    // 4. The others: numbered first, so that the links after a multicore's
-    // first one find its number.
-    rest.sort_by_key(|&l| norm(&i.links[l].number).is_empty());
-    for l in rest {
-        let number = norm(&i.links[l].number);
-        let numbered = m.by_id.get(&number).and_then(|s| {
-            s.iter()
-                .copied()
-                .min_by_key(|&s| (m.slots[s].links.len(), s))
+    // 3. Links whose number names a cable; 4. the others by their ends,
+    // numbered first, so that the links after a multicore's first one find
+    // its number, then typed first.
+    let mut numbers = Vec::new();
+    let mut rest: Vec<usize> = (0..i.links.len()).collect();
+    // The links whose ends agree first: another may not take their place.
+    for ends_agree in [true, false] {
+        rest.retain(|&l| match m.numbered(l) {
+            Some((at, agree)) if agree || !ends_agree => {
+                m.put_link(at, l);
+                if !agree {
+                    numbers.push((l, at, true));
+                }
+                false
+            }
+            _ => true,
         });
-        let probe = Slot {
-            links: vec![l],
-            ..Default::default()
-        };
-        let at = numbered
-            .or_else(|| {
-                m.best(&pairs(&i.links[l].from, &i.links[l].to), &probe, |s| {
-                    s.links.is_empty()
-                })
+    }
+    let probe = |l: usize| Slot {
+        links: vec![l],
+        ..Default::default()
+    };
+    rest.sort_by_key(|&l| {
+        let untyped = m.proven(&probe(l)) == Category::Unknown;
+        (fold(&i.links[l].number).is_empty(), untyped)
+    });
+    for l in rest {
+        let d = &i.links[l];
+        if let Some((at, agree)) = m.numbered(l) {
+            m.put_link(at, l);
+            if !agree {
+                numbers.push((l, at, true));
+            }
+            continue;
+        }
+        let known = m.by_id.get(&fold(&d.number));
+        if let Some(&other) = known.and_then(|s| s.first()) {
+            numbers.push((l, other, false));
+        }
+        let at = m
+            .best(&pairs(&d.from, &d.to), &probe(l), |s| {
+                !s.links.iter().any(|&o| i.links[o].origin == d.origin)
             })
             .unwrap_or_else(|| m.new_slot());
         m.put_link(at, l);
     }
 
     let mut cables: Vec<Cable> = (0..m.slots.len()).map(|at| m.cable(at)).collect();
+    let mut order: Vec<usize> = (0..cables.len()).collect();
+    order.sort_by_key(|&at| {
+        let s = &m.slots[at];
+        let link = s.links.iter().map(|&l| link_at[l]).min();
+        match (s.sheet, s.trace) {
+            (Some((l, n)), _) => (0, sheet_at[l], n),
+            (_, Some(t)) => (1, trace_at[t], 0),
+            _ => (2, link.unwrap_or(usize::MAX), 0),
+        }
+    });
+    let mut ids = BTreeSet::new();
+    for c in &mut cables {
+        if ids.contains(&c.id)
+            && let Some(label) = c.links.first()
+        {
+            c.id = format!("{} ({label})", c.id);
+        }
+        let base = c.id.clone();
+        let mut n = 2;
+        while !ids.insert(c.id.clone()) {
+            c.id = format!("{base} ({n})");
+            n += 1;
+        }
+    }
 
-    for (at, c) in cables.iter().enumerate() {
-        let diagram = m.link_category(&m.slots[at]);
-        if diagram != Category::Unknown && diagram != c.category {
+    findings.extend(
+        ambiguous
+            .into_values()
+            .map(|name| Finding::AmbiguousName { name }),
+    );
+    numbers.sort_unstable();
+    findings.extend(numbers.into_iter().map(|(l, at, joined)| {
+        let d = &i.links[l];
+        Finding::NumberEndsDiffer {
+            link: d.label.clone(),
+            number: d.number.trim().to_string(),
+            cable: cables[at].id.clone(),
+            joined,
+        }
+    }));
+    for &at in &order {
+        let c = &cables[at];
+        if let Some(diagram) = m
+            .link_categories(&m.slots[at])
+            .find(|d| *d != c.category && c.category != Category::Unknown)
+        {
             findings.push(Finding::TypeConflict {
                 id: c.id.clone(),
                 used: c.category.clone(),
@@ -581,40 +788,103 @@ pub fn plan(i: &Inputs) -> Plan {
         }
     }
 
-    // Category -> (cables only the design knows, cables it does not know),
-    // counted between ends where the other side has nothing.
-    let mut apart: BTreeMap<Category, (u32, u32)> = BTreeMap::new();
-    for g in m.groups(&cables) {
-        let count =
-            |f: &dyn Fn(&Cable) -> bool| g.iter().filter(|&&s| f(&cables[s])).count() as u32;
-        let diagram = count(&|c| !c.links.is_empty());
-        let sheet = count(&|c| c.sheet.is_some());
-        let traced = count(&|c| c.trace.is_some());
-        let head = &cables[g[0]];
-        let counts: BTreeSet<u32> = [diagram, sheet, traced]
-            .into_iter()
-            .filter(|n| *n > 0)
-            .collect();
+    let sources = |g: &[usize]| -> Sources {
+        let count = |f: &dyn Fn(&Slot) -> bool| g.iter().filter(|&&s| f(&m.slots[s])).count();
+        [
+            count(&|s| !s.links.is_empty()) as u32,
+            // What the sheet states, not the routes beyond it.
+            count(&|s| {
+                s.sheet
+                    .is_some_and(|(l, n)| stated[l].is_none_or(|q| n <= q))
+            }) as u32,
+            count(&|s| s.trace.is_some()) as u32,
+            0,
+        ]
+    };
+    // The two views of the design are two sources for the doubts below.
+    let views = |g: &[usize]| {
+        [Origin::Patch, Origin::SignalFlow].map(|o| {
+            let has = |s: &usize| m.slots[*s].links.iter().any(|&l| i.links[l].origin == o);
+            g.iter().filter(|s| has(s)).count() as u32
+        })
+    };
+    let ends = |at: usize| {
+        let (c, text) = (&cables[at], |e: &Option<String>| {
+            e.clone().unwrap_or_default()
+        });
+        (text(&c.from), text(&c.to))
+    };
+
+    // An untyped cable counts with the first type found between its ends.
+    let places = m.groups(|_| ());
+    let mut counted_as: Vec<Category> = cables.iter().map(|c| c.category.clone()).collect();
+    for g in &places {
+        let typed = g.iter().map(|&s| &cables[s].category);
+        if let Some(c) = typed.filter(|c| **c != Category::Unknown).min() {
+            for &s in g {
+                if counted_as[s] == Category::Unknown {
+                    counted_as[s] = c.clone();
+                }
+            }
+        }
+    }
+    // Groups for the doubtful doubles: category and sources that know them.
+    let mut known: Vec<(Category, KnownBy, Sources)> = Vec::new();
+    for g in m.groups(|at| counted_as[at].clone()) {
+        let n = sources(&g);
+        let [diagram, sheet, traced, _] = n;
+        let category = counted_as[g[0]].clone();
+        let counts: BTreeSet<u32> = n.into_iter().filter(|n| *n > 0).collect();
         if counts.len() > 1 {
+            let (from, to) = ends(g[0]);
             findings.push(Finding::CountMismatch {
-                from: head.from.clone().unwrap_or_default(),
-                to: head.to.clone().unwrap_or_default(),
-                category: head.category.clone(),
+                from,
+                to,
+                category: category.clone(),
                 diagram,
                 sheet,
                 traced,
                 counted: g.len() as u32,
             });
         }
-        let e = apart.entry(head.category.clone()).or_default();
-        if diagram == 0 {
-            e.1 += g.len() as u32;
-        } else if sheet == 0 && traced == 0 {
-            e.0 += count(&|c| c.rack.is_none());
+        let [patch, flow] = views(&g).map(|n| n > 0);
+        let by = [patch, flow, sheet > 0, traced > 0, false];
+        if sheet > 0 || traced > 0 {
+            known.push((category, by, n));
+            continue;
+        }
+        // A patch cable inside a rack is not drawn nor listed elsewhere.
+        let out = g.iter().filter(|&&s| cables[s].rack.is_none()).count() as u32;
+        if out > 0 {
+            known.push((category, by, [out, 0, 0, 0]));
         }
     }
+    for g in &places {
+        let n = sources(g);
+        let [diagram, sheet, traced, _] = n;
+        let types: BTreeSet<&Category> = g.iter().map(|&s| &counted_as[s]).collect();
+        let [patch, flow] = views(g);
+        let most = patch.max(flow).max(sheet).max(traced);
+        if types.len() > 1 && g.len() as u32 > most {
+            let (from, to) = ends(g[0]);
+            findings.push(Finding::TypesDiffer {
+                from,
+                to,
+                diagram,
+                sheet,
+                traced,
+                counted: g.len() as u32,
+            });
+        }
+    }
+
+    let mut cables: Vec<Cable> = order
+        .into_iter()
+        .map(|at| std::mem::take(&mut cables[at]))
+        .collect();
     for led in &i.led {
-        apart.entry(led.category.clone()).or_default().0 += 1;
+        let by = [false, false, false, false, true];
+        known.push((led.category.clone(), by, [0, 0, 0, 1]));
         cables.push(Cable {
             id: format!("LED {}", led.key),
             from: text(&led.from),
@@ -627,14 +897,56 @@ pub fn plan(i: &Inputs) -> Plan {
             ..Default::default()
         });
     }
-    for (category, (diagram, other)) in apart {
-        if diagram > 0 && other > 0 {
-            findings.push(Finding::PossibleDouble {
-                category,
+    findings.extend(possible_doubles(&known));
+    Plan { cables, findings }
+}
+
+/// Per category, the groups of cables that no source in common knows: they
+/// may be the same ones under other names. An untyped group may be of any
+/// type.
+fn possible_doubles(known: &[(Category, KnownBy, Sources)]) -> Vec<Finding> {
+    // Groups with the same sources behave the same: add them up.
+    let mut of: BTreeMap<&Category, BTreeMap<KnownBy, Sources>> = BTreeMap::new();
+    let add = |to: &mut Sources, n: &Sources| {
+        for (t, n) in to.iter_mut().zip(n) {
+            *t += n;
+        }
+    };
+    for (category, by, n) in known {
+        let sum = of.entry(category).or_default();
+        add(sum.entry(*by).or_default(), n);
+    }
+    let apart = |a: &KnownBy, b: &KnownBy| !a.iter().zip(b).any(|(a, b)| *a && *b);
+    let mut out = Vec::new();
+    for (&category, own) in &of {
+        let mut others = own.clone();
+        if *category == Category::Unknown {
+            for (key, n) in of
+                .iter()
+                .filter(|(c, _)| **c != category)
+                .flat_map(|(_, g)| g)
+            {
+                add(others.entry(*key).or_default(), n);
+            }
+        }
+        let doubtful = |k: &KnownBy| {
+            let of_own = own.contains_key(k) && others.keys().any(|o| apart(k, o));
+            of_own || own.keys().any(|o| apart(k, o))
+        };
+        let mut n = Sources::default();
+        for (_, g) in others.iter().filter(|(k, _)| doubtful(k)) {
+            add(&mut n, g);
+        }
+        if n != [0; 4] {
+            let [diagram, sheet, traced, led] = n;
+            out.push(Finding::PossibleDouble {
+                category: category.clone(),
                 diagram,
-                other,
+                sheet,
+                traced,
+                led,
             });
         }
     }
-    Plan { cables, findings }
+    out
 }

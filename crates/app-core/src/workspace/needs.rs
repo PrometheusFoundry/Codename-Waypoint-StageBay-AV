@@ -10,7 +10,7 @@ use cablepath_domain::{ENGINE_VERSION, Length, RouteSegment, SegmentStatus, Sour
 use cablepath_gear::Gear;
 use cablepath_library::{Diagram, Family};
 use cablepath_needs as needs;
-use needs::{Category, DepartmentFrom, LengthKind};
+use needs::{Category, DepartmentFrom, LengthKind, Origin};
 
 /// A cable's length and pieces, and where they come from.
 struct Size {
@@ -38,6 +38,16 @@ impl Size {
             catalog: r.stock.catalog_revision().map(str::to_string),
         }
     }
+}
+
+/// "1,000" can be one or a thousand: such a cell gives no length.
+fn thousands_or_decimal(text: &str) -> bool {
+    let Some((before, after)) = text.split_once(',') else {
+        return false;
+    };
+    let digits = after.chars().take_while(char::is_ascii_digit).count();
+    let before = before.trim_start();
+    digits == 3 && !before.starts_with('0') && before.chars().all(|c| c.is_ascii_digit())
 }
 
 /// A saved document, or its empty value when the project has none.
@@ -109,16 +119,57 @@ fn finding_dto(f: &needs::Finding) -> NeedsFindingDto {
                 category.names().0
             ),
         ),
-        F::PossibleDouble {
-            category,
+        F::TypesDiffer {
+            from,
+            to,
             diagram,
-            other,
+            sheet,
+            traced,
+            counted,
         } => (
             None,
             format!(
-                "{} : {diagram} câble(s) seulement sur le schéma ou le mur LED et {other} seulement tracé(s) ou sur la feuille ; vérifiez qu'ils ne sont pas les mêmes",
+                "{from} → {to} : types de câble différents selon la source : {diagram} sur le schéma, {sheet} sur la feuille, {traced} tracé(s) ; {counted} câble(s) compté(s)"
+            ),
+        ),
+        F::PossibleDouble {
+            category,
+            diagram,
+            sheet,
+            traced,
+            led,
+        } => (
+            None,
+            format!(
+                "{} : des câbles de sources différentes n'ont aucune extrémité commune ({diagram} schéma, {sheet} feuille, {traced} tracé(s), {led} mur LED) ; vérifiez qu'ils ne sont pas comptés deux fois",
                 category.names().0
             ),
+        ),
+        F::NumberEndsDiffer {
+            link,
+            number,
+            cable,
+            joined,
+        } => (
+            Some(cable.clone()),
+            format!(
+                "Lien {link} : le numéro « {number} » est aussi celui de {cable}, entre d'autres extrémités ; {}",
+                if *joined {
+                    "compté comme le même câble"
+                } else {
+                    "compté à part"
+                }
+            ),
+        ),
+        F::AmbiguousName { name } => (
+            None,
+            format!(
+                "« {name} » : plusieurs appareils du schéma portent ce nom ; aucune longueur n'est empruntée entre eux"
+            ),
+        ),
+        F::QuantityZero { cable_id, kept } => (
+            Some(cable_id.clone()),
+            format!("{cable_id} : quantité 0 sur la feuille, {kept} câble(s) compté(s)"),
         ),
         F::TypeConflict { id, used, diagram } => (
             Some(id.clone()),
@@ -210,6 +261,15 @@ impl ProjectWorkspace {
                 led: c.led.clone(),
             });
         }
+        // No length and no ends: nothing else in the list can recognise it.
+        findings.extend(self.unmeasured().map(|(r, _)| NeedsFindingDto {
+            code: "TRACE_NOT_MEASURED".to_string(),
+            cable_id: Some(r.route_id.clone()),
+            message: format!(
+                "{} : parcours tracé non mesuré ; sa longueur et ses extrémités manquent, il peut être compté deux fois",
+                r.route_id
+            ),
+        }));
         findings.extend(unreadable.into_iter().map(|(id, text)| NeedsFindingDto {
             code: "SHEET_LENGTH_UNREADABLE".to_string(),
             message: format!("{id} : longueur « {text} » illisible sur la feuille"),
@@ -316,7 +376,9 @@ impl ProjectWorkspace {
         }
         if let (Some(id), Some(text)) = (&c.sheet, &c.sheet_length) {
             let read = self.measurement.parse(text).ok();
-            let exact = read.filter(|p| p.exact && p.length.um() > 0);
+            let exact = read
+                .filter(|p| p.exact && p.length.um() > 0)
+                .filter(|_| !thousands_or_decimal(text));
             // The sheet states a cable, not a path: no slack is added.
             match exact.and_then(|p| {
                 sized(
@@ -370,26 +432,27 @@ impl ProjectWorkspace {
     fn needs_sheet(&self, known: &[needs::Department]) -> Vec<needs::SheetLine> {
         self.effective_planned()
             .into_iter()
-            .map(|p| needs::SheetLine {
-                routes: self
-                    .links
-                    .iter()
-                    .filter(|l| l.cable_id == p.cable_id)
-                    .map(|l| l.route_id.clone())
-                    .collect(),
+            .map(|p| {
+                let (types, inventory) = (self.library.types(), self.inventory.applied());
                 // The library's or inventory's own spelling, when it has one.
-                cable_type: crate::library::assignable(
-                    self.library.types(),
-                    self.inventory.applied(),
-                    &p.cable_type,
-                )
-                .unwrap_or(p.cable_type),
-                department: needs::department_key(&p.system, known),
-                cable_id: p.cable_id,
-                from: p.from,
-                to: p.to,
-                quantity: p.quantity_raw,
-                length: p.length_raw,
+                let cable_type = crate::library::assignable(types, inventory, &p.cable_type)
+                    .unwrap_or(p.cable_type);
+                needs::SheetLine {
+                    routes: self
+                        .links
+                        .iter()
+                        .filter(|l| l.cable_id == p.cable_id)
+                        .map(|l| l.route_id.clone())
+                        .collect(),
+                    connector: crate::library::connector(types, inventory, &cable_type),
+                    cable_type,
+                    department: needs::department_key(&p.system, known),
+                    cable_id: p.cable_id,
+                    from: p.from,
+                    to: p.to,
+                    quantity: p.quantity_raw,
+                    length: p.length_raw,
+                }
             })
             .collect()
     }
@@ -419,6 +482,7 @@ impl ProjectWorkspace {
                 .get(a.id.as_str())
                 .filter(|r| rack_of.get(b.id.as_str()) == Some(r));
             out.push(needs::DesignLink {
+                origin: Origin::Patch,
                 label: format!("P{}", n + 1),
                 number: p.cable.clone(),
                 from: names(&a.id, &a.name),
@@ -438,6 +502,7 @@ impl ProjectWorkspace {
         };
         for (n, (cable, from, to, signal)) in flow.links.iter().enumerate() {
             out.push(needs::DesignLink {
+                origin: Origin::SignalFlow,
                 label: format!("F{}", n + 1),
                 number: cable.clone(),
                 from: device(from),
@@ -463,6 +528,10 @@ impl ProjectWorkspace {
         for l in cablepath_ledwall::schedule::cables(&p, &report, &walls) {
             let (name, category, department) = led_medium(l.medium);
             let length = l.estimate.as_ref().map(|e| e.total).or(l.length);
+            // The planner also rounds past its longest stock, and a typed
+            // length can be any: only a length it stocks is a piece to pull.
+            let stock = cablepath_ledwall::lengths::stock(&p, l.medium);
+            let piece = l.length.filter(|l| stock.contains(l));
             sizes.insert(
                 l.key.clone(),
                 Size {
@@ -471,8 +540,8 @@ impl ProjectWorkspace {
                         None => LengthKind::Missing,
                     },
                     length,
-                    pieces: l.length.into_iter().collect(),
-                    catalog: l.length.map(|_| "LED".to_string()),
+                    pieces: piece.into_iter().collect(),
+                    catalog: piece.map(|_| "LED".to_string()),
                 },
             );
             cables.push(needs::LedCable {

@@ -62,8 +62,9 @@ fn the_same_cable_in_three_sources_is_counted_once() {
         )],
         ..Default::default()
     });
-    // The sheet line uses other names and no link: it stays apart.
+    // The sheet line uses other names and no link: it stays apart, and said.
     assert_eq!(p.cables.len(), 2);
+    assert_eq!(codes(&p), ["POSSIBLE_DOUBLE"]);
 
     let mut s = sheet("V12", "Projector 1", "Rack", "sdi", "");
     s.routes = vec!["C-001".into()];
@@ -208,6 +209,8 @@ fn a_cable_number_joins_records_with_other_end_names() {
     });
     assert_eq!(p.cables.len(), 2);
     assert_eq!(p.cables.iter().filter(|c| c.links.len() == 1).count(), 2);
+    // Joined, but the ends do not agree: worth a look.
+    assert_eq!(codes(&p), ["NUMBER_ENDS_DIFFER", "NUMBER_ENDS_DIFFER"]);
 }
 
 #[test]
@@ -308,7 +311,15 @@ fn an_unreadable_or_huge_quantity_counts_one_and_is_reported() {
         ..Default::default()
     });
     assert_eq!(p.cables.len(), 2);
-    assert_eq!(codes(&p), ["QUANTITY_UNREADABLE", "QUANTITY_UNREADABLE"]);
+    // A zero is what the sheet asks for, and is never silent.
+    assert_eq!(
+        codes(&p),
+        [
+            "QUANTITY_UNREADABLE",
+            "QUANTITY_UNREADABLE",
+            "QUANTITY_ZERO"
+        ]
+    );
 }
 
 #[test]
@@ -324,7 +335,9 @@ fn cables_only_on_the_diagram_and_only_elsewhere_may_be_the_same() {
         [Finding::PossibleDouble {
             category: Category::Sdi,
             diagram: 1,
-            other: 1
+            sheet: 0,
+            traced: 1,
+            led: 0,
         }]
     );
 }
@@ -456,4 +469,344 @@ fn the_same_inputs_give_the_same_plan() {
     let (a, b) = (plan(&i), plan(&i));
     assert_eq!(a.cables, b.cables);
     assert_eq!(a.findings, b.findings);
+}
+
+fn flow(l: DesignLink) -> DesignLink {
+    DesignLink {
+        origin: Origin::SignalFlow,
+        ..l
+    }
+}
+
+fn ids(p: &Plan) -> Vec<&str> {
+    p.cables.iter().map(|c| c.id.as_str()).collect()
+}
+
+#[test]
+fn one_number_on_patches_between_other_devices_is_two_cables() {
+    let p = plan(&Inputs {
+        links: vec![
+            numbered("1", link("P1", &["A"], &["B"], "BNC", "SDI")),
+            numbered("1", link("P2", &["C"], &["D"], "BNC", "SDI")),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_ne!(p.cables[0].id, p.cables[1].id);
+    assert_eq!(codes(&p), ["NUMBER_ENDS_DIFFER"]);
+}
+
+#[test]
+fn a_number_never_joins_two_places_and_two_types() {
+    // Sheet line 1 is an audio cable elsewhere; the patch "1" is not it.
+    let p = plan(&Inputs {
+        sheet: vec![sheet("1", "FOH", "STAGE", "XLR3", "")],
+        links: vec![numbered("1", link("P1", &["CAM"], &["SW"], "BNC", "SDI"))],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_ne!(p.cables[0].id, p.cables[1].id);
+    assert_eq!(codes(&p), ["NUMBER_ENDS_DIFFER"]);
+}
+
+#[test]
+fn a_patch_and_a_signal_flow_link_are_two_views_of_one_cable() {
+    let patch = |l: &str| link(l, &["SW"], &["PJ"], "BNC", "SDI");
+    let p = plan(&Inputs {
+        links: vec![patch("P1"), flow(numbered("V1", patch("F1")))],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 1);
+    assert_eq!(p.cables[0].id, "V1");
+    assert!(p.findings.is_empty(), "{:?}", p.findings);
+    // The higher of the two views.
+    let p = plan(&Inputs {
+        links: vec![patch("P1"), patch("P2"), flow(patch("F1"))],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+}
+
+#[test]
+fn sources_that_give_other_types_between_the_same_ends_are_reported() {
+    let p = plan(&Inputs {
+        sheet: vec![sheet("S1", "SW", "PJ", "P4", "")],
+        links: vec![link("P1", &["SW"], &["PJ"], "BNC", "SDI")],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_eq!(
+        p.findings,
+        [Finding::TypesDiffer {
+            from: "SW".into(),
+            to: "PJ".into(),
+            diagram: 1,
+            sheet: 1,
+            traced: 0,
+            counted: 2,
+        }]
+    );
+    // One source that knows both types is no doubt at all.
+    let p = plan(&Inputs {
+        traces: vec![trace("C-001", "SW", "PJ", "SDI", 10)],
+        links: vec![
+            link("P1", &["SW"], &["PJ"], "BNC", "SDI"),
+            link("P2", &["SW"], &["PJ"], "RJ45", "Ethernet"),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert!(p.findings.is_empty(), "{:?}", p.findings);
+}
+
+#[test]
+fn a_sheet_type_may_be_known_by_its_connector() {
+    let mut s = sheet("S1", "SW", "PJ", "House cable", "");
+    s.connector = Some("BNC".into());
+    let p = plan(&Inputs {
+        sheet: vec![s],
+        links: vec![link("P1", &["SW"], &["PJ"], "BNC", "SDI")],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 1);
+    assert_eq!(p.cables[0].category, Category::Sdi);
+}
+
+#[test]
+fn sheet_only_and_trace_only_cables_may_be_the_same() {
+    let p = plan(&Inputs {
+        traces: vec![trace("C-001", "RACK-01", "PJ-01", "", 10)],
+        sheet: vec![sheet("V1", "Projector 1", "Rack", "SDI", "")],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    // The trace has no type: it can be any cable of the sheet.
+    assert_eq!(
+        p.findings,
+        [Finding::PossibleDouble {
+            category: Category::Unknown,
+            diagram: 0,
+            sheet: 1,
+            traced: 1,
+            led: 0,
+        }]
+    );
+}
+
+#[test]
+fn led_wall_cables_on_the_diagram_may_be_doubles() {
+    let led = LedCable {
+        key: "d:0:1".into(),
+        category: Category::Network,
+        ..Default::default()
+    };
+    let p = plan(&Inputs {
+        links: vec![link("P1", &["PROC"], &["XD"], "RJ45", "Ethernet")],
+        led: vec![led.clone()],
+        ..Default::default()
+    });
+    assert_eq!(
+        p.findings,
+        [Finding::PossibleDouble {
+            category: Category::Network,
+            diagram: 1,
+            sheet: 0,
+            traced: 0,
+            led: 1,
+        }]
+    );
+    let p = plan(&Inputs {
+        led: vec![led],
+        ..Default::default()
+    });
+    assert!(p.findings.is_empty());
+}
+
+#[test]
+fn accents_and_dashes_do_not_split_a_name_but_another_number_does() {
+    let one = |a: &str, b: &str| {
+        plan(&Inputs {
+            sheet: vec![sheet("S1", a, "PJ", "SDI", "")],
+            links: vec![link("P1", &[b], &["PJ"], "BNC", "SDI")],
+            ..Default::default()
+        })
+        .cables
+        .len()
+    };
+    assert_eq!(one("Régie", "regie"), 1);
+    assert_eq!(one("Re\u{301}gie", "Régie"), 1);
+    assert_eq!(one("RACK-01", "rack 01"), 1);
+    assert_eq!(one("RACK-01", "RACK-1"), 2);
+    assert_eq!(one("RACK-01", "RACK-011"), 2);
+}
+
+#[test]
+fn an_untraced_piece_follows_the_longest_linked_route() {
+    let mut s = sheet("S1", "SW", "WALL", "SDI", "3");
+    s.routes = vec!["C-001".into(), "C-002".into()];
+    let p = plan(&Inputs {
+        traces: vec![
+            trace("C-001", "A", "B", "SDI", 10),
+            trace("C-002", "A", "B", "SDI", 30),
+        ],
+        sheet: vec![s],
+        ..Default::default()
+    });
+    assert_eq!(p.cables[2].path_of.as_deref(), Some("C-002"));
+}
+
+#[test]
+fn a_name_carried_by_two_devices_never_lends_a_path() {
+    let p = plan(&Inputs {
+        traces: vec![trace("C-001", "SW", "X1", "SDI", 10)],
+        links: vec![
+            link("P1", &["SW"], &["X1", "Projector"], "BNC", "SDI"),
+            link("P2", &["SW"], &["X2", "Projector"], "BNC", "SDI"),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_eq!(p.cables[1].links, ["P2"]);
+    assert_eq!(p.cables[1].path_of, None);
+    assert_eq!(
+        p.findings.iter().find(|f| f.code() == "AMBIGUOUS_NAME"),
+        Some(&Finding::AmbiguousName {
+            name: "Projector".into()
+        })
+    );
+}
+
+#[test]
+fn the_sheet_count_is_the_quantity_it_states() {
+    let mut s = sheet("S1", "SW", "PJ", "SDI", "1");
+    s.routes = vec!["C-001".into(), "C-002".into()];
+    let i = |s: SheetLine| Inputs {
+        traces: vec![
+            trace("C-001", "SW", "PJ", "SDI", 10),
+            trace("C-002", "SW", "PJ", "SDI", 10),
+        ],
+        sheet: vec![s],
+        ..Default::default()
+    };
+    let p = plan(&i(s.clone()));
+    assert_eq!(p.cables.len(), 2);
+    assert!(
+        matches!(
+            p.findings[..],
+            [Finding::CountMismatch {
+                sheet: 1,
+                traced: 2,
+                counted: 2,
+                ..
+            }]
+        ),
+        "{:?}",
+        p.findings
+    );
+    // A blank quantity states nothing: its routes say how many.
+    s.quantity.clear();
+    assert!(plan(&i(s)).findings.is_empty());
+}
+
+#[test]
+fn typed_records_are_matched_before_untyped_ones() {
+    let i = |traces| Inputs {
+        traces,
+        sheet: vec![
+            sheet("S1", "A", "B", "SDI", ""),
+            sheet("S2", "A", "B", "HDMI", ""),
+        ],
+        ..Default::default()
+    };
+    let (any, sdi) = (
+        trace("C-001", "A", "B", "", 10),
+        trace("C-002", "A", "B", "SDI", 10),
+    );
+    for t in [vec![any.clone(), sdi.clone()], vec![sdi, any]] {
+        let p = plan(&i(t));
+        assert_eq!(ids(&p), ["C-002", "C-001"]);
+        assert_eq!(p.cables[1].category, Category::Hdmi);
+    }
+}
+
+#[test]
+fn a_signal_word_alone_does_not_split_a_cable_the_patch_describes() {
+    let p = plan(&Inputs {
+        links: vec![
+            link("P1", &["SW"], &["PJ"], "RJ45", "Données LED"),
+            flow(numbered(
+                "V1",
+                link("F1", &["SW"], &["PJ"], "", "Données LED"),
+            )),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 1);
+    assert_eq!(p.cables[0].category, Category::Network);
+    assert!(p.findings.is_empty(), "{:?}", p.findings);
+}
+
+#[test]
+fn the_two_views_of_the_design_are_compared_like_two_sources() {
+    // Other types between the same ends.
+    let p = plan(&Inputs {
+        links: vec![
+            link("P1", &["SW"], &["PJ"], "DVI-D", "HDMI/DVI"),
+            flow(link("F1", &["SW"], &["PJ"], "", "HDMI/DVI")),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_eq!(codes(&p), ["TYPES_DIFFER"]);
+    // Other names.
+    let p = plan(&Inputs {
+        links: vec![
+            link("P1", &["Switcher"], &["Projector"], "BNC", "SDI"),
+            flow(numbered("V1", link("F1", &["SW"], &["VP"], "", "SDI"))),
+        ],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 2);
+    assert_eq!(
+        p.findings,
+        [Finding::PossibleDouble {
+            category: Category::Sdi,
+            diagram: 2,
+            sheet: 0,
+            traced: 0,
+            led: 0,
+        }]
+    );
+}
+
+#[test]
+fn a_number_goes_first_to_the_link_whose_ends_agree() {
+    let far = |l: &str| numbered("C-001", link(l, &["C"], &["D"], "BNC", "SDI"));
+    let near = |l: &str| numbered("C-001", link(l, &["A"], &["B"], "BNC", "SDI"));
+    for links in [vec![far("P1"), near("P2")], vec![near("P1"), far("P2")]] {
+        let p = plan(&Inputs {
+            traces: vec![trace("C-001", "A", "B", "SDI", 10)],
+            links,
+            ..Default::default()
+        });
+        assert_eq!(p.cables.len(), 2);
+        assert_eq!(codes(&p), ["NUMBER_ENDS_DIFFER"]);
+    }
+}
+
+#[test]
+fn a_zero_quantity_says_how_many_cables_its_routes_keep() {
+    let mut s = sheet("S1", "A", "B", "SDI", "0");
+    s.routes = vec!["C-001".into()];
+    let p = plan(&Inputs {
+        traces: vec![trace("C-001", "A", "B", "SDI", 10)],
+        sheet: vec![s, sheet("S2", "A", "C", "SDI", "0")],
+        ..Default::default()
+    });
+    assert_eq!(p.cables.len(), 1);
+    let zero = |id: &str, kept| Finding::QuantityZero {
+        cable_id: id.into(),
+        kept,
+    };
+    assert_eq!(p.findings, [zero("S1", 1), zero("S2", 0)]);
 }

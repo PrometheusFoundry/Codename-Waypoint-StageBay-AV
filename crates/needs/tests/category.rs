@@ -7,6 +7,11 @@ fn a_type_name_gives_the_physical_cable() {
     for (name, want) in [
         ("SDI", Category::Sdi),
         ("SDI 12G", Category::Sdi),
+        ("HD-SDI", Category::Sdi),
+        ("12G SDI", Category::Sdi),
+        ("Cat", Category::Network),
+        ("XLR DMX", Category::Dmx),
+        ("XLR 5 broches DMX", Category::Dmx),
         ("Bobine SDI", Category::Sdi),
         ("HDMI fibre", Category::Hdmi),
         ("DVI", Category::Dvi),
@@ -16,6 +21,8 @@ fn a_type_name_gives_the_physical_cable() {
         ("Ethercon", Category::Network),
         ("XLR3", Category::Audio),
         ("câble xlr", Category::Audio),
+        ("XLR 3pin", Category::Audio),
+        ("XLR 5m", Category::Audio),
         ("Speakon 4", Category::Speaker),
         ("DMX-5", Category::Dmx),
         ("DMX-3", Category::Dmx),
@@ -30,7 +37,10 @@ fn a_type_name_gives_the_physical_cable() {
 
 #[test]
 fn a_name_the_table_does_not_know_is_never_forced_into_a_category() {
-    for name in ["P4", "337", "XLR5", "", "SDIX", "catering"] {
+    for name in [
+        "P4", "337", "XLR5", "XLR 5", "XLR 4", "XLR 5pin", "XLR-5P", "XLR 5pts", "", "SDIX",
+        "catering",
+    ] {
         assert_eq!(Category::from_name(name), None, "{name}");
     }
 }
@@ -47,6 +57,8 @@ fn a_port_is_read_from_its_connector_then_its_signal() {
         ("XLR 3", "Audio symétrique", Category::Audio),
         ("XLR 3", "Contrôle", Category::Dmx),
         ("XLR", "DMX", Category::Dmx),
+        ("XLR 5", "DMX", Category::Dmx),
+        ("XLR 5", "Intercom", Category::Other("XLR 5".into())),
         ("opticalCON", "Fibre", Category::Fibre),
         ("SFP", "Fibre monomode", Category::Fibre),
         ("powerCON", "Alimentation", Category::Power),

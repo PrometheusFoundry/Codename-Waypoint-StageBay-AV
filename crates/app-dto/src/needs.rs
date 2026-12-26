@@ -98,8 +98,10 @@ pub struct NeedsCableDto {
 /// Something to check. The list still counts the cables concerned.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NeedsFindingDto {
-    /// `COUNT_MISMATCH`, `POSSIBLE_DOUBLE`, `TYPE_CONFLICT`,
-    /// `QUANTITY_UNREADABLE` or `SHEET_LENGTH_UNREADABLE`.
+    /// `COUNT_MISMATCH`, `TYPES_DIFFER`, `POSSIBLE_DOUBLE`,
+    /// `NUMBER_ENDS_DIFFER`, `AMBIGUOUS_NAME`, `TYPE_CONFLICT`,
+    /// `QUANTITY_UNREADABLE`, `QUANTITY_ZERO`, `TRACE_NOT_MEASURED` or
+    /// `SHEET_LENGTH_UNREADABLE` (ADR-0015).
     pub code: String,
     /// The cable or sheet line concerned, when there is one.
     pub cable_id: Option<String>,
