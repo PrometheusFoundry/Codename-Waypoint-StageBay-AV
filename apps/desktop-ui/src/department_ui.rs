@@ -111,3 +111,115 @@ pub fn DepartmentsPanel(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
         </section>
     }
 }
+
+/// What the operator picked in the new-cable pop-up.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeptChoice {
+    /// A listed department, by key.
+    Existing(String),
+    /// "Other": the typed name and its colour (`#rrggbb`).
+    Named(String, String),
+}
+
+/// Pop-up shown when a new cable path is finished: pick its department (one
+/// click, or the number key), or type another name under "Other". Escape
+/// closes it and the points stay on the plan.
+#[component]
+pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl IntoView {
+    let other = RwSignal::new(false);
+    let name = RwSignal::new(String::new());
+    let color = RwSignal::new(String::from("#c084fc"));
+    let close = move || {
+        ws.dept_prompt.set(false);
+        other.set(false);
+        name.set(String::new());
+    };
+    let confirm = move || {
+        let n = name.get_untracked();
+        if n.trim().is_empty() {
+            return;
+        }
+        let c = color.get_untracked();
+        other.set(false);
+        name.set(String::new());
+        on_choose.run(DeptChoice::Named(n.trim().to_string(), c));
+    };
+    let buttons = move || {
+        ws.departments
+            .get()
+            .into_iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let key = d.key.clone();
+                let label = dept_name(&d);
+                let hint = (i < 9).then(|| (i + 1).to_string());
+                view! {
+                    <button type="button" class="btn dept-choice" data-testid="dept-choice"
+                        data-dept=key.clone()
+                        on:click=move |_| on_choose.run(DeptChoice::Existing(key.clone()))>
+                        <span class="dept-swatch" style:background=d.color.clone()></span>
+                        <span class="dept-choice-name">{label}</span>
+                        <kbd class="pal-key">{hint}</kbd>
+                    </button>
+                }
+            })
+            .collect_view()
+    };
+    let on_key = move |ev: leptos::ev::KeyboardEvent| {
+        let typing = other.get_untracked();
+        match ev.key().as_str() {
+            "Escape" => {
+                ev.prevent_default();
+                ev.stop_propagation();
+                close();
+            }
+            "Enter" if typing => {
+                ev.prevent_default();
+                ev.stop_propagation();
+                confirm();
+            }
+            k if !typing && k.len() == 1 => {
+                if let Some(i) = k.chars().next().and_then(|c| c.to_digit(10)) {
+                    let list = ws.departments.get_untracked();
+                    if let Some(d) = (i as usize).checked_sub(1).and_then(|i| list.get(i)) {
+                        ev.prevent_default();
+                        on_choose.run(DeptChoice::Existing(d.key.clone()));
+                    }
+                }
+            }
+            _ => {}
+        }
+    };
+    view! {
+        <div class="pal-backdrop" class:hidden=move || !ws.dept_prompt.get()
+            data-testid="dept-prompt" on:mousedown=move |_| close()>
+            <div class="pal dept-prompt" role="dialog" aria-modal="true"
+                aria-label=tr("D\u{e9}partement du c\u{e2}ble")
+                on:mousedown=|ev| ev.stop_propagation() on:keydown=on_key>
+                <h2 class="pane-title">{tr("\u{c0} quel d\u{e9}partement appartient ce c\u{e2}ble\u{a0}?")}</h2>
+                <div class="dept-choices">{buttons}</div>
+                <button type="button" class="btn dept-choice" data-testid="dept-other"
+                    class:active=move || other.get()
+                    on:click=move |_| other.update(|o| *o = !*o)>
+                    <span class="dept-swatch dept-swatch-other"></span>
+                    <span class="dept-choice-name">{tr("Autre\u{2026}")}</span>
+                </button>
+                {move || other.get().then(|| view! {
+                    <div class="dept-add dept-other-row">
+                        <input type="color" prop:value=move || color.get()
+                            aria-label=tr("Couleur du nouveau d\u{e9}partement")
+                            on:input=move |ev| color.set(event_target_value(&ev)) />
+                        <input type="text" data-testid="dept-other-name" maxlength="40"
+                            placeholder=tr("Nom du d\u{e9}partement")
+                            prop:value=move || name.get()
+                            on:input=move |ev| name.set(event_target_value(&ev)) />
+                        <button type="button" class="btn primary" data-testid="dept-other-ok"
+                            disabled=move || name.with(|n| n.trim().is_empty())
+                            on:click=move |_| confirm()>{tr("Tracer")}</button>
+                    </div>
+                })}
+                <p class="pal-foot muted small">{tr("1 clic ou touche num\u{e9}rique \u{b7} \u{c9}chap : revenir au trac\u{e9}")}</p>
+            </div>
+        </div>
+    }
+}

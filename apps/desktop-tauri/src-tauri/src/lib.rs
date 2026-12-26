@@ -467,6 +467,18 @@ fn ws_trace(
     with_ws(&ws, |w| w.trace_in(&picks, department.as_deref()))
 }
 
+/// Trace a new cable in the department named by the operator ("Other" in
+/// the pop-up); the department is created when it is new.
+#[tauri::command]
+fn ws_trace_named_department(
+    picks: Vec<String>,
+    name: String,
+    color: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.trace_in_named_department(&picks, &name, &color))
+}
+
 /// Re-trace an existing route through edited picks (keeps id, type, notes).
 #[tauri::command]
 fn ws_edit_route(
@@ -1842,6 +1854,7 @@ pub fn run() {
             ws_measure_drawings,
             ws_remove_drawing,
             ws_trace,
+            ws_trace_named_department,
             ws_edit_route,
             ws_create_cable_type,
             ws_update_cable_type,

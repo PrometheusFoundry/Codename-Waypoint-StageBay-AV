@@ -1315,7 +1315,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
-pub use cable_departments::CableDepartmentRecord;
+pub use cable_departments::{CableDepartmentRecord, check_color as check_cable_color};
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};

@@ -2093,6 +2093,31 @@ impl ProjectWorkspace {
         self.trace_in(picks, None)
     }
 
+    /// Trace a new cable in the department a typed name stands for, creating
+    /// it (in `color`) when it does not exist. An invalid name or colour is
+    /// refused before anything is traced or created.
+    pub fn trace_in_named_department(
+        &mut self,
+        picks: &[String],
+        name: &str,
+        color: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 40 {
+            return Err(AppError::Inventory(
+                "nom de département : 1 à 40 caractères".into(),
+            ));
+        }
+        cablepath_project_store::check_cable_color(color).map_err(store_err)?;
+        // Check the picks first so a bad trace leaves no new department.
+        self.plan_mut()?;
+        let dept = self
+            .store
+            .ensure_cable_department(name, color)
+            .map_err(store_err)?;
+        self.trace_in(picks, Some(&dept.key))
+    }
+
     /// Trace a new cable and put it in a department (`None`: unassigned).
     /// An unknown department is refused before anything is traced.
     pub fn trace_in(

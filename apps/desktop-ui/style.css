@@ -1435,3 +1435,12 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .avo-left li > span:only-child { grid-column: 1 / -1; }
 .avo-left { display: grid; gap: var(--s1); padding: var(--s2) var(--s3); background: var(--warn-soft); box-shadow: inset 3px 0 0 var(--warn); }
 .avo-left > strong { color: var(--warn); }
+
+.dept-prompt { padding: var(--s4); gap: var(--s3); }
+.dept-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2); }
+.dept-choice { display: flex; align-items: center; gap: var(--s3); justify-content: flex-start; min-height: 36px; }
+.dept-choice.active { background: var(--bg-3); }
+.dept-choice-name { flex: 1; text-align: left; font-weight: 600; }
+.dept-swatch { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.dept-swatch-other { background: conic-gradient(#ff5c5c, #f2c94c, #3fb950, #2585d8, #c084fc, #ff5c5c); }
+.dept-other-row { margin-top: 0; }

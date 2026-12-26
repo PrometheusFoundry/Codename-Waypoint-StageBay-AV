@@ -216,3 +216,47 @@ fn takeoff_groups_and_exports_carry_the_department() {
     }
     assert!(Path::new(&x.path).starts_with(project.join("exports")));
 }
+
+#[test]
+fn a_typed_department_is_created_once_and_reused() {
+    let root = tmp("named");
+    let (project, mut ws) = build(&root);
+    let picks = vec![snap(&ws, "RACK-01"), snap(&ws, "SPK-R")];
+    let st = ws
+        .trace_in_named_department(&picks, "Pyro", "#ff8800")
+        .unwrap();
+    let pyro = st.departments.iter().find(|d| d.key == "pyro").unwrap();
+    assert_eq!(pyro.color, "#ff8800");
+    assert_eq!(st.departments.len(), 5);
+    // The same name again reuses it, whatever the case, and keeps its colour.
+    let st = ws
+        .trace_in_named_department(&picks, "PYRO", "#00ff00")
+        .unwrap();
+    assert_eq!(st.departments.len(), 5);
+    assert_eq!(
+        st.departments.iter().find(|d| d.key == "pyro").unwrap().color,
+        "#ff8800"
+    );
+    // A built-in name lands in the built-in department.
+    let st = ws
+        .trace_in_named_department(&picks, "Audio", "#00ff00")
+        .unwrap();
+    assert_eq!(st.departments.len(), 5);
+    let n = st
+        .cable_list
+        .routes
+        .iter()
+        .filter(|r| r.department.as_deref() == Some("pyro"))
+        .count();
+    assert_eq!(n, 2);
+    // Bad input traces nothing and creates nothing.
+    let before = st.cable_list.routes.len();
+    assert!(ws.trace_in_named_department(&picks, "  ", "#ff8800").is_err());
+    assert!(ws.trace_in_named_department(&picks, "X", "red").is_err());
+    let st = ws.state().unwrap();
+    assert_eq!(st.cable_list.routes.len(), before);
+    assert_eq!(st.departments.len(), 5);
+    drop(ws);
+    let ws = ProjectWorkspace::open(&project).unwrap();
+    assert!(ws.state().unwrap().departments.iter().any(|d| d.key == "pyro"));
+}
