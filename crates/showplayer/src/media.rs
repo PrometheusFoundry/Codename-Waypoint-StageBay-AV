@@ -243,6 +243,7 @@ impl Media {
         let encodes = job["video"] == "encode";
         if on(&job, "keepAlpha") || on(&job, "flattenAlpha") {
             job["premultiplied"] = json!(self.premultiplied(&ffmpeg, &job));
+            job["alphaMode"] = json!(self.marks_alpha(&ffmpeg));
         }
         let mut hardware = if encodes && !on(&job, "keepAlpha") {
             self.hardware()
@@ -336,6 +337,22 @@ impl Media {
                 });
             }
         }
+    }
+
+    /// Newer FFmpeg versions take every picture for straight unless it is marked
+    /// as premultiplied, and `unpremultiply` then changes nothing. Older ones
+    /// do not know the mark and refuse it.
+    fn marks_alpha(&self, ffmpeg: &Path) -> bool {
+        let mut seen = Vec::new();
+        let mut keep = |b: &[u8]| seen.extend_from_slice(b);
+        let args = strings(&["-hide_banner", "-h", "filter=setparams"]);
+        let done = self.run(
+            ffmpeg,
+            &args,
+            Some(Duration::from_secs(20)),
+            Some(&mut keep),
+        );
+        done.is_ok() && String::from_utf8_lossy(&seen).contains("alpha_mode")
     }
 
     fn premultiplied(&self, ffmpeg: &Path, job: &Value) -> bool {
@@ -642,9 +659,10 @@ fn filters(job: &Value) -> Vec<String> {
     }
     // The WebM copy holds plain colours: the page mixes them with what is below.
     if on(job, "keepAlpha") && on(job, "premultiplied") {
-        // Colour and alpha apart: with both in one picture, newer FFmpeg versions
-        // take it for straight already and change nothing.
-        f.push("format=gbrap,split[c][m];[m]alphaextract,format=gray,split[a1][a2];[c]format=gbrp[c1];[c1][a1]unpremultiply[u];[u][a2]alphamerge".into());
+        if on(job, "alphaMode") {
+            f.push("setparams=alpha_mode=premultiplied".into());
+        }
+        f.push("format=gbrap,unpremultiply=inplace=1".into());
     }
     let sar = n("sar");
     if sar > 0.0 && (sar - 1.0).abs() > 0.01 {
@@ -1141,6 +1159,16 @@ mod tests {
         );
         let keep = filters(&json!({ "keepAlpha": true, "premultiplied": true })).join(",");
         assert!(keep.contains("unpremultiply"), "{keep}");
+        assert!(
+            !keep.contains("alpha_mode"),
+            "an old FFmpeg refuses it: {keep}"
+        );
+        let new = json!({ "keepAlpha": true, "premultiplied": true, "alphaMode": true });
+        let new = filters(&new).join(",");
+        assert!(
+            new.contains("alpha_mode=premultiplied,format=gbrap,unpremultiply"),
+            "{new}"
+        );
         let flat = filters(&json!({ "flattenAlpha": true, "premultiplied": true })).join(",");
         assert!(!flat.contains("premultiply"), "{flat}");
     }
