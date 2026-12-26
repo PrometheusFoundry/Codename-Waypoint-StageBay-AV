@@ -39,3 +39,32 @@ fn one_coloured_button_per_department_and_an_other_button() {
         assert!(!html.contains("dept-other-name"));
     });
 }
+
+#[test]
+fn the_regroup_list_shows_unassigned_cables_with_one_square_per_department() {
+    use cablepath_desktop_ui::department_ui::DepartmentSorter;
+    use cablepath_desktop_ui::project_ui::ProjectCtl;
+    use cablepath_desktop_ui::workspace_state::DeptCable;
+    let owner = Owner::new();
+    owner.with(|| {
+        let ws = Workspace::new();
+        ws.departments.set(vec![
+            d("electrical", "Electricity", "#f2c94c"),
+            d("video", "Video", "#4da3ff"),
+        ]);
+        let c = |id: &str, dept: Option<&str>| DeptCable {
+            id: id.into(),
+            from: Some("A".into()),
+            to: Some("B".into()),
+            department: dept.map(str::to_string),
+        };
+        ws.dept_cables
+            .set(vec![c("C-001", None), c("C-002", Some("video")), c("C-003", None)]);
+        let html = view! { <DepartmentSorter ws=ws ctl=ProjectCtl::inert(true, true) /> }.to_html();
+        // Default view: only the two unassigned cables, each with 2 squares,
+        // plus the "all of these" row.
+        assert_eq!(html.matches("data-testid=\"dept-sort-row\"").count(), 2);
+        assert!(!html.contains("data-route=\"C-002\""));
+        assert_eq!(html.matches("data-testid=\"dept-sq\"").count(), 2 * 2 + 2);
+    });
+}

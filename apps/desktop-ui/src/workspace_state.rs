@@ -199,6 +199,8 @@ pub struct Workspace {
     pub departments: RwSignal<Vec<cablepath_app_dto::CableDepartmentDto>>,
     /// Department key of each cable that has one, by cable id.
     pub route_depts: RwSignal<std::collections::HashMap<String, String>>,
+    /// Every traced cable for the regroup list: (id, from, to, department key).
+    pub dept_cables: RwSignal<Vec<DeptCable>>,
     /// Per department key: cables and the core's total of their resolved
     /// required lengths (µm).
     pub dept_totals: RwSignal<Vec<(String, u32, Option<i64>)>>,
@@ -309,6 +311,7 @@ impl Workspace {
             layer_filter: RwSignal::new(String::new()),
             departments: RwSignal::new(Vec::new()),
             route_depts: RwSignal::new(Default::default()),
+            dept_cables: RwSignal::new(Vec::new()),
             dept_totals: RwSignal::new(Vec::new()),
             active_department: RwSignal::new(None),
             dept_prompt: RwSignal::new(false),
@@ -358,4 +361,13 @@ impl Default for Workspace {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// One traced cable in the department regroup list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeptCable {
+    pub id: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub department: Option<String>,
 }
