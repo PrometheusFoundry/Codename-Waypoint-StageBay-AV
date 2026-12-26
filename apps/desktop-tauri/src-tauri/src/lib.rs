@@ -834,6 +834,19 @@ fn ws_cancel_inventory(ws: State<'_, Workspace>) -> Result<(), AppError> {
     })
 }
 
+/// Set or remove the ceiling height (ADR-0017).
+#[tauri::command]
+fn ws_set_ceiling(
+    height_um: Option<i64>,
+    approved_by: Option<String>,
+    approved_date: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_ceiling(height_um, approved_by.as_deref(), approved_date.as_deref())
+    })
+}
+
 #[tauri::command]
 fn ws_set_slack(
     input: SlackPolicyInputDto,
@@ -2066,6 +2079,7 @@ pub fn run() {
             ws_apply_inventory,
             ws_cancel_inventory,
             ws_set_slack,
+            ws_set_ceiling,
             ws_set_signal_flow,
             ws_set_led_project,
             ws_set_gear,

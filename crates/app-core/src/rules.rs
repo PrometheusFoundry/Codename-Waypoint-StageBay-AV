@@ -4,7 +4,7 @@
 
 use crate::AppError;
 use cablepath_app_dto::{SlackPolicyDto, SlackPolicyInputDto};
-use cablepath_domain::{Approval, Length, SlackPolicy};
+use cablepath_domain::{Approval, Length, RoutingRule, RuleKind, SlackPolicy};
 use std::collections::BTreeMap;
 
 /// Slack policies by cable family (`None` = default policy).
@@ -14,6 +14,18 @@ pub struct SlackSettings {
     /// Highest revision ever used per family, removed policies included, so
     /// a re-added policy never reuses a revision number (CRITIC DT-022 #1).
     marks: BTreeMap<Option<String>, u32>,
+    /// The project's ceiling height (ADR-0017): the plan is 2D, so every
+    /// cable adds it twice (up at one end, down at the other) as its own
+    /// vertical rise line. `None`: nothing is added.
+    ceiling: Option<Ceiling>,
+}
+
+/// The ceiling height rule as saved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ceiling {
+    pub height_um: i64,
+    pub approval: Approval,
+    pub revision: u32,
 }
 
 fn policy_id(family: Option<&str>) -> String {
@@ -33,6 +45,29 @@ fn policy_name(family: Option<&str>) -> String {
 impl SlackSettings {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn ceiling(&self) -> Option<&Ceiling> {
+        self.ceiling.as_ref()
+    }
+
+    pub fn set_ceiling(&mut self, ceiling: Option<Ceiling>) {
+        self.ceiling = ceiling;
+    }
+
+    /// The vertical rise every traced cable is calculated with: twice the
+    /// ceiling height, as a rule the engine adds only once it is approved
+    /// (and warns about while it is not). Never present without a height.
+    pub fn rise_rule(&self) -> Option<RoutingRule> {
+        let c = self.ceiling.as_ref()?;
+        Some(RoutingRule {
+            id: "RISE-CEILING".into(),
+            name: "Hauteur de plafond (aller et retour)".into(),
+            kind: RuleKind::VerticalTransition,
+            length: Length::from_um(c.height_um.saturating_mul(2)),
+            approval: c.approval.clone(),
+            revision: c.revision,
+        })
     }
 
     /// The policy a route of `family` is calculated with: its family's own,

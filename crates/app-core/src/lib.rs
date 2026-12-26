@@ -37,7 +37,7 @@ pub mod workspace;
 pub use inventory::InventoryState;
 pub use library::CableLibrary;
 pub use plan::PlanSession;
-pub use rules::SlackSettings;
+pub use rules::{Ceiling, SlackSettings};
 pub use workspace::ProjectWorkspace;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -291,12 +291,13 @@ fn calculate_domain(
 /// (Mubeen's choice, ADR-0003).
 fn calculate_traced(
     route: &Route,
+    rise: Option<&RoutingRule>,
     slack: Option<&SlackPolicy>,
     catalog: Option<&StockCatalog>,
 ) -> CalculationResult {
     calculate(&CalculationInput {
         route,
-        rules: &[],
+        rules: rise.map_or(&[], std::slice::from_ref),
         slack,
         catalog,
         policy: SelectionPolicy::JoinFewest,

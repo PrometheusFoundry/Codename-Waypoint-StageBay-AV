@@ -114,6 +114,8 @@ pub struct ProjectCtl {
     pub led_export: RwSignal<Option<Result<ExportResultDto, String>>>,
     pub on_export_led: Callback<&'static str>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
+    /// Height in µm (`None` removes it), approver and date (both or neither).
+    pub on_set_ceiling: Callback<(Option<i64>, Option<String>, Option<String>)>,
     pub on_remove_slack: Callback<Option<String>>,
     /// Department colour and visibility: (key, `#rrggbb`, shown).
     pub on_department_style: Callback<(String, Option<String>, Option<bool>)>,
@@ -262,6 +264,7 @@ impl ProjectCtl {
             led_export: RwSignal::new(None),
             on_export_led: Callback::new(|_: &'static str| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
+            on_set_ceiling: Callback::new(|_: (Option<i64>, Option<String>, Option<String>)| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             on_department_style: Callback::new(|_: (String, Option<String>, Option<bool>)| {}),
             on_department_add: Callback::new(|_: (String, String)| {}),
@@ -1938,6 +1941,125 @@ pub fn MeasurementCard(ctl: ProjectCtl) -> impl IntoView {
                     {tr("Annuler")}
                 </button>
             </div>
+        </section>
+    }
+}
+
+/// What to send for the ceiling height form, or a French error naming the
+/// field. The height is the operator's feet-inches text, converted exactly.
+pub fn build_ceiling_input(
+    height: &str,
+    approver: &str,
+    date: &str,
+) -> Result<(Option<i64>, Option<String>, Option<String>), String> {
+    let h = parse_feet_inches(height).map_err(|e| format!("{} : {e}", tr("Hauteur")))?;
+    if h <= 0 {
+        return Err(tr("La hauteur doit \u{ea}tre positive.").to_string());
+    }
+    let (approver, date) = (approver.trim(), date.trim());
+    match (approver.is_empty(), date.is_empty()) {
+        (true, true) => Ok((Some(h), None, None)),
+        (false, false) if valid_iso_date(date) => {
+            Ok((Some(h), Some(approver.to_string()), Some(date.to_string())))
+        }
+        (false, false) => Err(
+            tr("Date d'approbation : utilisez AAAA-MM-JJ (ex. 2026-11-20).").to_string(),
+        ),
+        _ => Err(tr("Approbation incompl\u{e8}te : indiquez le nom ET la date, ou laissez les deux vides (en attente d'approbation).").to_string()),
+    }
+}
+
+/// "Hauteur sous plafond": the plan is 2D, so one height is added twice to
+/// every traced cable (up and down), as a line of its own in its breakdown.
+/// Nothing is added until it is approved (name and date).
+#[component]
+pub fn CeilingCard(ws: crate::workspace_state::Workspace, ctl: ProjectCtl) -> impl IntoView {
+    let saved = ws.ceiling.get_untracked();
+    let height = RwSignal::new(
+        saved
+            .as_ref()
+            .map(|c| feet_inches_field(c.height_um).0)
+            .unwrap_or_default(),
+    );
+    let approver = RwSignal::new(
+        saved
+            .as_ref()
+            .and_then(|c| c.approved_by.clone())
+            .unwrap_or_default(),
+    );
+    let date = RwSignal::new(
+        saved
+            .as_ref()
+            .and_then(|c| c.approved_date.clone())
+            .unwrap_or_else(crate::api::today_iso),
+    );
+    let error: RwSignal<Option<String>> = RwSignal::new(None);
+    let save = move || match build_ceiling_input(
+        &height.get_untracked(),
+        &approver.get_untracked(),
+        &date.get_untracked(),
+    ) {
+        Ok(v) => {
+            error.set(None);
+            ctl.on_set_ceiling.run(v);
+        }
+        Err(e) => error.set(Some(e)),
+    };
+    let status = move || {
+        ws.ceiling.get().map(|c| {
+            let pending = c.approved_by.is_none() || c.approved_date.is_none();
+            let text = format!(
+                "{} {} \u{d7} 2 = {}",
+                tr("Compt\u{e9} :"),
+                format_length(c.height_um, ws.units.get()),
+                format_length(c.height_um * 2, ws.units.get())
+            );
+            view! {
+                <p class="muted small" data-testid="ceiling-status">
+                    {text}" "
+                    {pending.then(|| view! { <span class="chip warn">{tr("en attente d'approbation : rien n'est ajout\u{e9}")}</span> })}
+                </p>
+            }
+        })
+    };
+    view! {
+        <section class="pane-section" data-testid="plan-ceiling">
+            <h2 class="pane-title" title=tr("Le plan est en 2D : cette hauteur est ajout\u{e9}e deux fois \u{e0} chaque c\u{e2}ble trac\u{e9} (mont\u{e9}e et descente), sur une ligne \u{e0} part dans son calcul.")>
+                {tr("Hauteur sous plafond")}
+            </h2>
+            <form class="slack-form" data-testid="ceiling-form"
+                on:submit=move |ev| { ev.prevent_default(); save(); }>
+                <label>
+                    <span class="rd-label">{tr("Hauteur")}</span>
+                    <input type="text" class="field compact" data-testid="ceiling-height"
+                        placeholder="12' 6\""
+                        prop:value=move || height.get()
+                        on:input=move |ev| height.set(event_target_value(&ev)) />
+                </label>
+                <label>
+                    <span class="rd-label">{tr("Approuv\u{e9} par")}</span>
+                    <input type="text" class="field compact" data-testid="ceiling-approver"
+                        prop:value=move || approver.get()
+                        on:input=move |ev| approver.set(event_target_value(&ev)) />
+                </label>
+                <label>
+                    <span class="rd-label">{tr("Date")}</span>
+                    <input type="text" class="field compact" data-testid="ceiling-date"
+                        prop:value=move || date.get()
+                        on:input=move |ev| date.set(event_target_value(&ev)) />
+                </label>
+                <div class="rd-row">
+                    <button type="submit" class="btn primary compact" data-testid="ceiling-save"
+                        disabled=move || ctl.busy.get()>{tr("Appliquer")}</button>
+                    {move || ws.ceiling.get().map(|_| view! {
+                        <button type="button" class="btn compact" data-testid="ceiling-remove"
+                            disabled=move || ctl.busy.get()
+                            on:click=move |_| { height.set(String::new()); ctl.on_set_ceiling.run((None, None, None)) }>{tr("Retirer")}</button>
+                    })}
+                </div>
+            </form>
+            {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="ceiling-error">{e}</p> })}
+            {status}
         </section>
     }
 }

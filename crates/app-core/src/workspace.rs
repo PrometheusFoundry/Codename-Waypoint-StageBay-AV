@@ -385,6 +385,14 @@ impl ProjectWorkspace {
         for (family, rev) in marks {
             ws.slack.restore_mark(family, rev);
         }
+        ws.slack.set_ceiling(ws.store.ceiling()?.map(|c| crate::Ceiling {
+            height_um: c.height_um,
+            approval: match (c.approved_by, c.approved_date) {
+                (Some(by), Some(date)) => cablepath_domain::Approval::Approved { by, date },
+                _ => cablepath_domain::Approval::Pending,
+            },
+            revision: c.revision,
+        }));
         ws.next_route_number = saved.next_route_number.max(1);
         ws.runs = saved.runs.clone();
         ws.library = CableLibrary::restore(saved.cable_types.clone(), saved.next_type_number);
@@ -700,7 +708,12 @@ impl ProjectWorkspace {
             let catalog =
                 family.and_then(|f| crate::library::catalog(self.library.types(), inventory, f));
             let result =
-                crate::calculate_traced(&t.route, self.slack.for_family(family), catalog.as_ref());
+                crate::calculate_traced(
+                    &t.route,
+                    self.slack.rise_rule().as_ref(),
+                    self.slack.for_family(family),
+                    catalog.as_ref(),
+                );
             let id = r.drawing_source_id.as_deref();
             lines.push((
                 self.drawing_position(id),
@@ -1535,6 +1548,20 @@ impl ProjectWorkspace {
             inventory: self.inventory.status(),
             inventory_source_id: self.inventory_source_id.clone(),
             slack: self.slack.list(),
+            ceiling: self.slack.ceiling().map(|c| {
+                let (approved_by, approved_date) = match &c.approval {
+                    cablepath_domain::Approval::Approved { by, date } => {
+                        (Some(by.clone()), Some(date.clone()))
+                    }
+                    cablepath_domain::Approval::Pending => (None, None),
+                };
+                cablepath_app_dto::CeilingDto {
+                    height_um: c.height_um,
+                    approved_by,
+                    approved_date,
+                    revision: c.revision,
+                }
+            }),
             pullsheet_source_id: self.pullsheet_source_id.clone(),
             planned_count: self.planned.len() as u32,
             untraced_count,
@@ -3140,6 +3167,43 @@ impl ProjectWorkspace {
         }
         self.commit()?;
         Ok(dto)
+    }
+
+    /// Set (`height_um` Some) or remove the ceiling height (ADR-0017). A
+    /// height without approver and date is saved but excluded from every
+    /// length, with a warning, like any rule.
+    pub fn set_ceiling(
+        &mut self,
+        height_um: Option<i64>,
+        approved_by: Option<&str>,
+        approved_date: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        const MAX_UM: i64 = 100_000_000; // 100 m
+        if let Some(h) = height_um
+            && !(1..=MAX_UM).contains(&h)
+        {
+            return Err(AppError::Rules(
+                "la hauteur de plafond doit \u{ea}tre comprise entre 0 et 100 m".into(),
+            ));
+        }
+        let clean = |s: Option<&'_ str>| -> Option<String> {
+            s.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+        };
+        let (by, date) = (clean(approved_by), clean(approved_date));
+        let saved = self.store.set_ceiling(height_um, by.as_deref(), date.as_deref())?;
+        self.slack.set_ceiling(saved.map(|c| crate::Ceiling {
+            height_um: c.height_um,
+            approval: match (c.approved_by, c.approved_date) {
+                (Some(by), Some(date)) => cablepath_domain::Approval::Approved { by, date },
+                _ => cablepath_domain::Approval::Pending,
+            },
+            revision: c.revision,
+        }));
+        if let Some(plan) = self.plan.as_mut() {
+            plan.set_slack_settings(self.slack.clone());
+        }
+        self.commit()?;
+        self.state()
     }
 
     pub fn remove_slack(&mut self, family: Option<&str>) -> Result<WorkspaceStateDto, AppError> {

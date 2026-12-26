@@ -247,7 +247,7 @@ fn a_project_saved_before_the_new_kinds_keeps_its_cues_on_upgrade() {
     let db = dir.join("data").join("project.sqlite");
     let conn = Connection::open(&db).unwrap();
     conn.execute_batch(
-        "DROP TABLE intake_project; DROP TABLE audio_strips; ALTER TABLE light_fixtures DROP COLUMN grp; ALTER TABLE light_fixtures DROP COLUMN plot_x_mm; ALTER TABLE light_fixtures DROP COLUMN plot_y_mm; DROP TABLE gear_list_project; DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DROP TABLE IF EXISTS rigging_project; DELETE FROM schema_migrations WHERE version > 28;",
+        "DROP TABLE ceiling_height_history; DROP TABLE ceiling_height; DROP TABLE intake_project; DROP TABLE audio_strips; ALTER TABLE light_fixtures DROP COLUMN grp; ALTER TABLE light_fixtures DROP COLUMN plot_x_mm; ALTER TABLE light_fixtures DROP COLUMN plot_y_mm; DROP TABLE gear_list_project; DROP TABLE show_plan; DROP TABLE ip_plan_project; DROP TABLE rack_project; DROP TABLE stock_item_revisions; DROP TABLE stock_items; DROP TABLE cues; DROP TABLE show_servers; DROP TABLE IF EXISTS rigging_project; DELETE FROM schema_migrations WHERE version > 28;",
     )
     .unwrap();
     conn.execute_batch(

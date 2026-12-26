@@ -79,6 +79,16 @@ pub fn ws_department_style_args(
     serde_json::json!({ "key": key, "color": color, "visible": visible })
 }
 
+/// Arguments of `ws_set_ceiling`: height in µm (`null` removes it) and the
+/// approval (both or neither).
+pub fn ws_set_ceiling_args(
+    height_um: Option<i64>,
+    approved_by: Option<&str>,
+    approved_date: Option<&str>,
+) -> serde_json::Value {
+    serde_json::json!({ "heightUm": height_um, "approvedBy": approved_by, "approvedDate": approved_date })
+}
+
 /// Arguments of `ws_add_department`.
 pub fn ws_add_department_args(name: &str, color: &str) -> serde_json::Value {
     serde_json::json!({ "name": name, "color": color })

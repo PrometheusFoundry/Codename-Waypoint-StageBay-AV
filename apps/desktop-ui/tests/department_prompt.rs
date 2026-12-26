@@ -150,3 +150,20 @@ fn the_needs_of_one_project_never_show_in_another() {
         assert!(ctl.export_note.get_untracked().is_none());
     });
 }
+
+#[test]
+fn the_ceiling_form_checks_the_height_and_the_approval() {
+    use cablepath_desktop_ui::project_ui::build_ceiling_input;
+    // 10 ft = 3 048 000 µm; no approval is a pending rule, not an error.
+    let ok = build_ceiling_input("10'", "", "").unwrap();
+    assert_eq!(ok, (Some(3_048_000), None, None));
+    let ok = build_ceiling_input("10'", "TD", "2026-12-26").unwrap();
+    assert_eq!(
+        ok,
+        (Some(3_048_000), Some("TD".into()), Some("2026-12-26".into()))
+    );
+    assert!(build_ceiling_input("10'", "TD", "").is_err());
+    assert!(build_ceiling_input("10'", "TD", "26/12/2026").is_err());
+    assert!(build_ceiling_input("0'", "", "").is_err());
+    assert!(build_ceiling_input("abc", "", "").is_err());
+}

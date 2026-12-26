@@ -361,6 +361,7 @@ pub fn App() -> impl IntoView {
         needs_ctl.project_seen(&st.project_path);
         inv_status.set(st.inventory.clone());
         slack.set(st.slack.clone());
+        ws.ceiling.set(st.ceiling.clone());
         signal_flow.set(st.signal_flow.clone());
         led_project.set(st.led_project.clone());
         gear.set(st.gear.clone());
@@ -1679,6 +1680,16 @@ pub fn App() -> impl IntoView {
                 true,
             )
         }),
+        on_set_ceiling: Callback::new(
+            move |(h, by, date): (Option<i64>, Option<String>, Option<String>)| {
+                invoke_ws(
+                    "ws_set_ceiling",
+                    crate::api::ws_set_ceiling_args(h, by.as_deref(), date.as_deref()),
+                    slack_error,
+                    true,
+                )
+            },
+        ),
         on_remove_slack: Callback::new(move |family: Option<String>| {
             invoke_ws(
                 "ws_remove_slack",

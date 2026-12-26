@@ -199,6 +199,8 @@ pub struct Workspace {
     pub departments: RwSignal<Vec<cablepath_app_dto::CableDepartmentDto>>,
     /// Department key of each cable that has one, by cable id.
     pub route_depts: RwSignal<std::collections::HashMap<String, String>>,
+    /// The project's ceiling height rule (ADR-0017), `None` until set.
+    pub ceiling: RwSignal<Option<cablepath_app_dto::CeilingDto>>,
     /// Every traced cable for the regroup list: (id, from, to, department key).
     pub dept_cables: RwSignal<Vec<DeptCable>>,
     /// Per department key: cables and the core's total of their resolved
@@ -311,6 +313,7 @@ impl Workspace {
             layer_filter: RwSignal::new(String::new()),
             departments: RwSignal::new(Vec::new()),
             route_depts: RwSignal::new(Default::default()),
+            ceiling: RwSignal::new(None),
             dept_cables: RwSignal::new(Vec::new()),
             dept_totals: RwSignal::new(Vec::new()),
             active_department: RwSignal::new(None),

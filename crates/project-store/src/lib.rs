@@ -1199,6 +1199,27 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        45,
+        "ceiling height (ADR-0017): one project value the plan cannot show; a rule with approval and an append-only history",
+        "
+    -- Zero rows until an operator sets it: no height is ever assumed.
+    CREATE TABLE ceiling_height (
+        id            INTEGER PRIMARY KEY CHECK (id = 1),
+        height_um     INTEGER NOT NULL CHECK (height_um > 0),
+        approved_by   TEXT,
+        approved_date TEXT,
+        revision      INTEGER NOT NULL CHECK (revision >= 1)
+    ) STRICT;
+    -- One row per change, a removal included (height_um NULL).
+    CREATE TABLE ceiling_height_history (
+        revision      INTEGER PRIMARY KEY,
+        height_um     INTEGER,
+        approved_by   TEXT,
+        approved_date TEXT
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1308,6 +1329,7 @@ mod archive;
 mod audio;
 mod backups;
 mod cable_departments;
+mod ceiling;
 mod changes;
 mod cuelist;
 mod deps;
@@ -1334,6 +1356,7 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
+pub use ceiling::CeilingRecord;
 pub use cable_departments::{CableDepartmentRecord, check_color as check_cable_color};
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
