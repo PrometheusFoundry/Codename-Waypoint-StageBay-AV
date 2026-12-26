@@ -419,7 +419,9 @@ fn read_records(text: &str, delim: char) -> Result<Vec<(usize, Vec<String>)>, Pu
             }
             continue;
         }
-        if c == '"' {
+        // A quote opens a quoted cell only at its start: `55"` is an inch mark.
+        if c == '"' && cell.trim().is_empty() {
+            cell.clear();
             in_quotes = true;
             started = true;
         } else if c == delim {
@@ -559,7 +561,7 @@ pub fn read_raw(
     let source = if is_workbook(bytes) {
         workbook_source(bytes, sheet)?
     } else {
-        text_source_with(bytes, sniff_table)?
+        text_source_with(bytes, &|t| sniff_table(t, is_header))?
     };
     if source.records.len() > MAX_ROWS + 1 {
         return Err(PullSheetError::TooManyRows(source.records.len() - 1));
@@ -695,23 +697,40 @@ struct Source {
 }
 
 fn text_source(bytes: &[u8]) -> Result<Source, PullSheetError> {
-    text_source_with(bytes, sniff)
+    text_source_with(bytes, &sniff)
 }
 
-/// The delimiter of the line that has the most of one, among the first lines: a title above
-/// the table has none.
-fn sniff_table(text: &str) -> char {
-    text.lines()
-        .take(RAW_HEAD_LINES)
-        .map(|l| {
-            let d = sniff(l);
-            (l.matches(d).count(), d)
+/// The delimiter that gives a header; without one, the delimiter written on the most of the
+/// first lines (an address or a name with commas is one line among many).
+fn sniff_table(text: &str, is_header: &dyn Fn(&[String]) -> bool) -> char {
+    let candidates = [';', '\t', ','];
+    let gives_header = |d: &char| {
+        read_records(text, *d).is_ok_and(|r| {
+            r.iter()
+                .take(RAW_HEAD_LINES)
+                .any(|(_, r)| is_header(&r.iter().map(|c| clean(c)).collect::<Vec<_>>()))
         })
-        .fold((0, ','), |best, x| if x.0 > best.0 { x } else { best })
-        .1
+    };
+    candidates
+        .into_iter()
+        .find(gives_header)
+        .unwrap_or_else(|| {
+            let lines = |d: char| {
+                text.lines()
+                    .take(RAW_HEAD_LINES)
+                    .filter(|l| l.contains(d))
+                    .count()
+            };
+            // On a tie the first candidate wins.
+            candidates
+                .into_iter()
+                .rev()
+                .max_by_key(|d| lines(*d))
+                .unwrap_or(',')
+        })
 }
 
-fn text_source_with(bytes: &[u8], sniff: fn(&str) -> char) -> Result<Source, PullSheetError> {
+fn text_source_with(bytes: &[u8], sniff: &dyn Fn(&str) -> char) -> Result<Source, PullSheetError> {
     let (text, encoding) = decode(bytes);
     let delimiter = sniff(&text);
     let records = read_records(&text, delimiter)?

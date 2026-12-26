@@ -30,7 +30,7 @@ struct Entry {
 const VARIANT: &[&str] = &[
     "pro", "plus", "extreme", "iso", "mini", "max", "ultra", "light", "compact", "full", "mk2",
     "mkii", "mk3", "mkiii", "ii", "iii", "g2", "g3", "v2", "v3", "gen", "half", "studio", "xl",
-    "jr", "se", "lite", "12g", "8k",
+    "jr", "se", "lite", "12g", "sdi", "hdmi", "ndi", "8k",
 ];
 
 fn words(text: &str) -> Vec<String> {
@@ -159,8 +159,25 @@ fn find(text: &[String], key: &str) -> Option<(usize, usize)> {
     })
 }
 
+/// The name without what it is for: "Télécommande pour ATEM Mini / Exemple R1" keeps
+/// "Télécommande" and "Exemple R1".
+fn own_name(name: &str) -> String {
+    let (what, brand) = name.split_once(" / ").unwrap_or((name, ""));
+    let lower = what.to_lowercase();
+    let cut = [" pour ", " for "]
+        .iter()
+        .filter_map(|w| lower.find(w))
+        .min();
+    // Same byte offsets only when lower-casing kept the length.
+    let what = match cut {
+        Some(i) if lower.len() == what.len() && what.is_char_boundary(i) => &what[..i],
+        _ => what,
+    };
+    format!("{what} / {brand}")
+}
+
 pub fn match_model(name: &str, kind: Kind) -> ModelMatch {
-    let text = words(name);
+    let text = words(&own_name(name));
     // (key length, id, another variant follows)
     let mut hits: Vec<(usize, &str, bool)> = Vec::new();
     for e in index().iter().filter(|e| fits(kind, &e.category)) {

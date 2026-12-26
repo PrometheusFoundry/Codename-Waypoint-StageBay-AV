@@ -294,8 +294,9 @@ fn chunk_text(chars: &[PdfChar]) -> String {
 }
 
 /// A line's cells against header spans. Text goes to the column whose header is at or left
-/// of its start; when that column already has text on the line, or the text runs under the
-/// next header, a centred or right-aligned value goes to the header it sits under.
+/// of its start; a centred or right-aligned value starts left of its header, so when that
+/// column already has text on the line, or its header ends before the value starts, a value
+/// whose middle is under the next header goes there.
 fn span_cells(line: &PdfLine, spans: &[(f64, f64)]) -> Vec<String> {
     let mut out = vec![String::new(); spans.len()];
     for ch in chunks(line, 0.8) {
@@ -305,7 +306,8 @@ fn span_cells(line: &PdfLine, spans: &[(f64, f64)]) -> Vec<String> {
             .iter()
             .rposition(|s| start + size * 0.1 >= s.0)
             .unwrap_or(0);
-        let next = spans.get(left + 1).filter(|n| end > n.0);
+        let middle = (start + end) / 2.0;
+        let next = spans.get(left + 1).filter(|n| middle + size >= n.0);
         let col = match next {
             Some(n) if !out[left].is_empty() || (start > spans[left].1 && end <= n.1 + size) => {
                 left + 1

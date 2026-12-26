@@ -410,3 +410,158 @@ fn an_unknown_word_with_a_library_model_is_ticked() {
     assert_eq!(p.model, ModelMatch::Exact("streamdeck".into()));
     assert!(p.preselected);
 }
+
+// --- review findings, 2026-12-26
+
+fn csv(text: &str) -> cablepath_intake::EquipmentList {
+    read_list(text.as_bytes(), &ListOptions::default()).unwrap()
+}
+
+fn read(text: &str) -> Vec<(u32, String)> {
+    csv(text)
+        .lines
+        .into_iter()
+        .map(|l| (l.quantity.unwrap(), l.name))
+        .collect()
+}
+
+#[test]
+fn commas_inside_names_do_not_change_the_delimiter() {
+    let t = "1 rue X, bureau 2, Montréal, QC\nQté;Description\n1;Console, 32 entrées, 16 sorties, Dante\n2;Écran\n";
+    assert_eq!(read(t).len(), 2);
+}
+
+#[test]
+fn an_inch_mark_does_not_swallow_the_next_lines() {
+    let got = read("Qty,Item\n1,Monitor 55\"\n4,Speaker\n1,Monitor 24\"\n");
+    assert_eq!(
+        got,
+        [
+            (1, "Monitor 55\"".into()),
+            (4, "Speaker".into()),
+            (1, "Monitor 24\"".into())
+        ]
+    );
+    // A properly quoted cell still works.
+    assert_eq!(
+        read("Qty,Item\n1,\"Monitor 55\"\", black\"\n")[0].1,
+        "Monitor 55\", black"
+    );
+}
+
+#[test]
+fn every_line_after_the_header_is_accounted_for() {
+    let t =
+        "Qty,Item\n,HDX-W20\n2,Speaker\n,Sous-basse JBL\nVIDEO,\n,DIVERS\n3,\nTotal,12\n1,Mixer\n";
+    let l = csv(t);
+    let seen: std::collections::BTreeSet<usize> = l
+        .lines
+        .iter()
+        .map(|x| x.row)
+        .chain(l.skipped.iter().map(|s| s.row))
+        .collect();
+    assert_eq!(seen, (2..=9).collect());
+    let one = csv("VIDEO\n1 x Barco HDX W20\n");
+    assert!(one.lines.is_empty());
+    assert!(one.skipped.iter().any(|s| s.text.contains("HDX")));
+}
+
+#[test]
+fn english_and_mixed_names_are_what_their_last_noun_says() {
+    use Kind::*;
+    for (name, want) in [
+        ("Projector screen 9' x 16'", ProjectionScreen),
+        ("Projector lens 1.3-1.8:1", ProjectorLens),
+        ("Mic stand", Accessory),
+        ("Speaker stand", Accessory),
+        ("Projector mount", Accessory),
+        ("Microphone cable 25'", Cable),
+        ("Table de mixage Exemple", AudioConsole),
+        ("Écran DEL 3.9mm", LedTile),
+        ("LED screen", LedTile),
+        ("Écran 55\"", Display),
+        ("Écran trépied 60\"", ProjectionScreen),
+        ("Main speakers", Speaker),
+        ("Main-d'oeuvre", Service),
+        ("SDI 12G distribution amplifier", Converter),
+        ("HDMI 4x4 matrix", Matrix),
+    ] {
+        assert_eq!(kind(name), want, "{name}");
+    }
+}
+
+#[test]
+fn a_model_named_after_pour_is_not_the_product() {
+    let t = "Qté;Description\n1;Télécommande pour Blackmagic ATEM Mini\n";
+    let p = &products(&[("a", &csv(t))])[0];
+    assert_eq!((p.model.clone(), p.preselected), (ModelMatch::None, false));
+    assert!(matches!(
+        model("Blackmagic ATEM Mini SDI Pro ISO"),
+        ModelMatch::Close(_)
+    ));
+}
+
+#[test]
+fn the_part_column_tells_two_products_apart() {
+    let t = "Qty,Description,Part\n2,Video projector,HDX-W20\n1,Video projector,ZZ-4K40\n1,Speaker,1234\n1,Speaker,1235\n";
+    let p = products(&[("a", &csv(t))]);
+    assert_eq!(p.iter().map(|p| p.quantity).collect::<Vec<_>>(), [2, 1, 2]);
+    assert_eq!(p[0].model, ModelMatch::Exact("barco-hdx-w20".into()));
+    assert_eq!(p[0].short, "HDX-W20");
+}
+
+#[test]
+fn names_that_differ_by_a_mark_keep_apart() {
+    let t = "Qté;Description\n1;Pulse 4K\n1;Pulse+ 4K\n1;Écran 9' x 16'\n1;Écran 9\" x 16\"\n1;Zed 1.5\n1;Zed 15\n";
+    assert_eq!(products(&[("a", &csv(t))]).len(), 6);
+}
+
+#[test]
+fn an_unlisted_quantity_header_is_understood_and_two_are_reported() {
+    assert_eq!(read("Qty Shipped,Item\n2,Machin ZX\n3,Speaker\n").len(), 2);
+    let l = csv("Item,Qty Ordered,Qty Shipped\nSpeaker,4,3\n");
+    assert_eq!(l.lines[0].quantity, Some(4));
+    assert!(l.skipped.iter().any(|s| s.reason.contains("deux colonnes")));
+}
+
+#[test]
+fn a_lone_line_ends_the_section() {
+    let l = csv("Qté;Description\n;ÉCLAIRAGE\n1;Lampe\n;Régie\n1;Projecteur 750W\n");
+    assert_eq!(l.lines[1].section, "");
+}
+
+#[test]
+fn a_thousands_separator_is_not_a_decimal() {
+    let l = csv("Qté;Description\n2.000;Haut-parleur\n1,000;Micro\n");
+    assert!(l.lines.is_empty());
+    assert_eq!(l.skipped.len(), 2);
+}
+
+#[test]
+fn a_count_before_a_size_is_not_a_side() {
+    let ft = 304_800;
+    assert_eq!(feet_size("Écran 2 x 10' x 17'"), Some((17 * ft, 10 * ft)));
+}
+
+#[test]
+fn two_files_with_one_name_are_two_files() {
+    let l = csv("Qté;Description\n2;Console X9 audio\n");
+    assert!(products(&[("liste.xlsx", &l), ("liste.xlsx", &l)])[0].in_several_files);
+}
+
+#[test]
+fn an_uncertain_reading_is_not_ticked() {
+    let p = products(&[("a", &csv("Qté;Description\n2;Projecteur 750W\n"))]);
+    assert!(!p[0].identity.sure && !p[0].preselected);
+}
+
+#[test]
+fn twenty_thousand_lines_read_in_reasonable_time() {
+    let mut t = String::from("Qté;Description\n");
+    for i in 0..19_999 {
+        t.push_str(&format!("1;Machin {i} / Blackmagic Z{i} modèle\n"));
+    }
+    let start = std::time::Instant::now();
+    assert_eq!(products(&[("a", &csv(&t))]).len(), 19_999);
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+}

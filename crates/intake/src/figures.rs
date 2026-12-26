@@ -71,9 +71,14 @@ pub fn feet_size(name: &str) -> Option<(i64, i64)> {
         let Some(rest) = rest.strip_prefix('x') else {
             continue;
         };
-        let Some((b, ub, _)) = side(rest.trim_start()) else {
+        let Some((b, ub, after)) = side(rest.trim_start()) else {
             continue;
         };
+        // "2 x 10' x 17'": two screens, not a side of 2.
+        let more = after.trim_start().strip_prefix('x').map(str::trim_start);
+        if ua.is_none() && more.is_some_and(|m| m.starts_with(|c: char| c.is_ascii_digit())) {
+            continue;
+        }
         let (a, b) = match (ua, ub) {
             (Some(_), Some(_)) => (a, b),
             (Some(u), None) => (a, b * u / 1000),

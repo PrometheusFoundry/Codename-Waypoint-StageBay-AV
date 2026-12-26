@@ -3,6 +3,7 @@
 //! Rental names read "what it is / brand and model", so only the part before the slash is
 //! searched, and what comes after "pour" or "avec" says what it is for, not what it is.
 
+use crate::figures::{diagonal_inches, feet_size};
 use cablepath_pullsheet::normalize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -204,7 +205,6 @@ const SERVICE: &[&str] = &[
     "transport",
     "hotel",
     "installation",
-    "main",
     "labour",
     "labor",
     "assurance",
@@ -372,7 +372,8 @@ const WORDS: &[(&[&str], Kind)] = &[
     (&["console", "son"], Kind::AudioConsole),
     (&["console", "numerique"], Kind::AudioConsole),
     (&["console", "mixing"], Kind::AudioConsole),
-    (&["mixer", "audio"], Kind::AudioConsole),
+    (&["mixer", "video"], Kind::Switcher),
+    (&["mixer"], Kind::AudioConsole),
     (&["melangeur", "audio"], Kind::AudioConsole),
     (&["melangeur"], Kind::Switcher),
     (&["switcher"], Kind::Switcher),
@@ -392,6 +393,7 @@ const WORDS: &[(&[&str], Kind)] = &[
     (&["interface", "capture"], Kind::Converter),
     (&["carte", "acquisition", "video"], Kind::Converter),
     (&["multiplicateur", "signal"], Kind::Converter),
+    (&["amplifier", "distribution"], Kind::Converter),
     (&["distributeur", "sdi"], Kind::Converter),
     (&["distributeur", "hdmi"], Kind::Converter),
     (&["distributeur", "video"], Kind::Converter),
@@ -446,6 +448,9 @@ const WORDS: &[(&[&str], Kind)] = &[
     (&["camescope"], Kind::Camera),
     (&["camcorder"], Kind::Camera),
     (&["webcam"], Kind::Camera),
+    (&["ecran", "led"], Kind::LedTile),
+    (&["ecran", "del"], Kind::LedTile),
+    (&["screen", "led"], Kind::LedTile),
     (&["ecran", "lcd"], Kind::Display),
     (&["ecran", "tactile"], Kind::Display),
     (&["ecran", "plat"], Kind::Display),
@@ -521,6 +526,27 @@ fn singular(w: &str) -> &str {
     w.strip_suffix('s').filter(|_| w.len() > 4).unwrap_or(w)
 }
 
+/// English puts the noun last: a "speaker stand" is a stand. Words that carry a figure are
+/// not nouns.
+fn last_noun(words: &[String]) -> Option<Kind> {
+    let last = words
+        .iter()
+        .rev()
+        .find(|w| w.len() > 2 && !w.chars().any(|c| c.is_ascii_digit()))?;
+    if words.first() == Some(last) {
+        return None;
+    }
+    Some(match last.as_str() {
+        "stand" | "mount" | "case" | "cart" | "bag" | "cover" | "remote" | "bracket"
+        | "adapter" => Kind::Accessory,
+        "cable" | "cord" => Kind::Cable,
+        "clamp" => Kind::Rigging,
+        "lens" => Kind::ProjectorLens,
+        "screen" if !words.iter().any(|w| w == "led" || w == "green") => Kind::ProjectionScreen,
+        _ => return None,
+    })
+}
+
 /// The words of the name's head, in the singular.
 fn head_words(name: &str) -> Vec<String> {
     let lower = name.to_lowercase();
@@ -574,7 +600,9 @@ pub fn identify(name: &str, section: Option<Department>) -> Identity {
     let all = normalize(name);
     let anywhere = |w: &str| all.split(' ').any(|x| singular(x) == w);
     let starts = |list: &[&str]| list.iter().any(|w| singular(w) == first);
-    let (kind, sure) = if starts(SERVICE) || all.ends_with(" hr") {
+    let service =
+        starts(SERVICE) || all.starts_with("main d oeuvre") || all.starts_with("main d œuvre");
+    let (kind, sure) = if service || all.ends_with(" hr") {
         (Kind::Service, true)
     } else if matches!(first, "lentille" | "lens" | "objectif") {
         if anywhere("camera") {
@@ -582,11 +610,15 @@ pub fn identify(name: &str, section: Option<Department>) -> Identity {
         } else {
             (Kind::ProjectorLens, true)
         }
+    } else if has("table") && has("mixage") {
+        (Kind::AudioConsole, true)
+    } else if let Some(k) = last_noun(&words) {
+        (k, true)
     } else if starts(ACCESSORY) || has("tape") || has("green") && has("screen") {
         (Kind::Accessory, true)
     } else if starts(RIGGING) {
         (Kind::Rigging, true)
-    } else if starts(CABLE) || cablepath_inventory::family_of(name).is_some() {
+    } else if starts(CABLE) {
         (Kind::Cable, true)
     } else if has("projecteur") || has("projector") || has("videoprojecteur") {
         if has("videoprojecteur") || PROJECTOR_WORDS.iter().any(|w| has(w)) {
@@ -601,10 +633,23 @@ pub fn identify(name: &str, section: Option<Department>) -> Identity {
     } else if let Some((_, k)) = WORDS.iter().find(|(ws, _)| ws.iter().all(|w| has(w))) {
         // "Câblage mur LED", "Marche mur LED": parts of a wall, not tiles.
         let part = *k == Kind::LedTile
-            && !["tuile", "tile", "panel"].iter().any(|w| has(w))
+            && !["tuile", "tile", "panel", "ecran", "screen"]
+                .iter()
+                .any(|w| has(w))
             && !matches!(first, "mur" | "led" | "wall" | "video");
-        (if part { Kind::Accessory } else { *k }, true)
-    } else if starts(CONNECTOR) {
+        // "Écran 55\"" is a display; a tripod screen is also sold by its diagonal.
+        let display = *k == Kind::ProjectionScreen
+            && !anywhere("trepied")
+            && !anywhere("tripod")
+            && feet_size(name).is_none()
+            && diagonal_inches(name).is_some();
+        let kind = match (part, display) {
+            (true, _) => Kind::Accessory,
+            (_, true) => Kind::Display,
+            _ => *k,
+        };
+        (kind, true)
+    } else if starts(CONNECTOR) || cablepath_inventory::family_of(name).is_some() {
         (Kind::Cable, true)
     } else if has("console") {
         match section {

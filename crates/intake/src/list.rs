@@ -144,8 +144,23 @@ fn column(headers: &[String], names: &[&str]) -> Option<usize> {
         .find_map(|n| headers.iter().position(|h| normalize(h) == *n))
 }
 
+/// Every quantity column, best first: a listed name, then any "Qty …" heading.
+fn quantity_columns(headers: &[String]) -> Vec<usize> {
+    let mut out: Vec<usize> = column(headers, QUANTITY).into_iter().collect();
+    for (i, h) in headers.iter().enumerate() {
+        let h = normalize(h);
+        let quantity = ["qte", "qty", "quantite", "quantity"]
+            .iter()
+            .any(|w| h == *w || h.starts_with(&format!("{w} ")));
+        if quantity && !out.contains(&i) {
+            out.push(i);
+        }
+    }
+    out
+}
+
 fn is_header(cells: &[String]) -> bool {
-    matches!((column(cells, QUANTITY), column(cells, NAME)), (Some(a), Some(b)) if a != b)
+    matches!((quantity_columns(cells).first().copied(), column(cells, NAME)), (Some(a), Some(b)) if a != b)
 }
 
 /// A whole count: `2`, `2x`, `x 2`, `2.00`, `2,0`, `2 un`. Anything else is not read.
@@ -156,7 +171,8 @@ fn count(raw: &str) -> Option<u32> {
     let mut rest = &t[digits.len()..];
     if let Some(dec) = rest.strip_prefix(['.', ',']) {
         let zeros = dec.len() - dec.trim_start_matches('0').len();
-        if zeros == 0 {
+        // `2.000` may be two thousand.
+        if !(1..=2).contains(&zeros) {
             return None;
         }
         rest = &dec[zeros..];
@@ -192,11 +208,58 @@ fn leading_count(text: &str) -> Option<(u32, String, bool, &str)> {
 fn is_footer(text: &str) -> bool {
     let t = normalize(text);
     let mut w = t.split(' ');
-    matches!(w.next(), Some("page" | "total" | "totaux" | "sous")) || t.is_empty()
+    matches!(
+        (w.next(), w.next()),
+        (Some("page" | "total" | "totaux"), _) | (Some("sous"), Some("total"))
+    )
 }
 
-/// Read the equipment lines of a CSV, workbook or text PDF.
+/// The reason given for lines that are read, but as something else than equipment.
+const HEADING: &str = "lu comme titre de section";
+const FOOTER: &str = "ligne de total ou de page";
+
+/// Read the equipment lines of a CSV, workbook or text PDF. Every line below the header is
+/// either in `lines` or in `skipped`. Without a chosen worksheet the first one that holds a
+/// list is read, and the others are named in `skipped` (line 0).
 pub fn read_list(bytes: &[u8], options: &ListOptions) -> Result<EquipmentList, PullSheetError> {
+    let mut list = read_sheet(bytes, options)?;
+    if list.sheets.len() < 2 {
+        return Ok(list);
+    }
+    let mut others = Vec::new();
+    for name in list.sheets.clone() {
+        if list.sheet.as_deref() == Some(name.as_str()) {
+            continue;
+        }
+        let Ok(other) = read_sheet(
+            bytes,
+            &ListOptions {
+                sheet: Some(name),
+                ..Default::default()
+            },
+        ) else {
+            continue;
+        };
+        if other.lines.is_empty() {
+            continue;
+        }
+        if options.sheet.is_none() && list.lines.is_empty() {
+            list = other;
+        } else {
+            others.push(other);
+        }
+    }
+    for o in others {
+        list.skipped.push(Skipped {
+            row: 0,
+            text: format!("{} ({})", o.sheet.unwrap_or_default(), o.lines.len()),
+            reason: "autre feuille avec une liste, non lue",
+        });
+    }
+    Ok(list)
+}
+
+fn read_sheet(bytes: &[u8], options: &ListOptions) -> Result<EquipmentList, PullSheetError> {
     let t = read_raw(
         bytes,
         options.sheet.as_deref(),
@@ -217,7 +280,8 @@ pub fn read_list(bytes: &[u8], options: &ListOptions) -> Result<EquipmentList, P
         .and_then(|h| t.records.iter().find(|(l, _)| *l == h))
         .map(|(_, r)| r.clone())
         .unwrap_or_default();
-    let qty = options.quantity.or_else(|| column(&headers, QUANTITY));
+    let quantities = quantity_columns(&headers);
+    let qty = options.quantity.or(quantities.first().copied());
     let name = options.name.or_else(|| column(&headers, NAME));
     let (part, mfr) = (column(&headers, PART), column(&headers, MANUFACTURER));
     let (sec, notes) = (column(&headers, SECTION), column(&headers, NOTES));
@@ -264,44 +328,71 @@ pub fn read_list(bytes: &[u8], options: &ListOptions) -> Result<EquipmentList, P
         }
         // One counted line in a letter is not a list.
         if out.lines.len() < 2 {
-            out.lines.clear();
+            for l in std::mem::take(&mut out.lines) {
+                skip(
+                    &mut out,
+                    l.row,
+                    &l.raw,
+                    "une seule ligne comptée : pas une liste",
+                );
+            }
         }
         return Ok(out);
     };
     out.headers = headers.clone();
     out.quantity_column = Some(qty);
     out.name_column = Some(name);
+    if options.quantity.is_none() && quantities.len() > 1 {
+        let used = headers[qty].clone();
+        skip(
+            &mut out,
+            header_line,
+            &[used],
+            "deux colonnes de quantité, celle-ci est lue",
+        );
+    }
     for (row, r) in t.records.iter().filter(|(l, _)| *l > header_line) {
         let cell = |i: Option<usize>| i.and_then(|i| r.get(i)).cloned().unwrap_or_default();
-        let (q, n) = (cell(Some(qty)), cell(Some(name)));
+        let (mut q, mut n) = (cell(Some(qty)), cell(Some(name)));
         let filled = r.iter().filter(|c| !c.is_empty()).count();
-        if n.is_empty() {
-            // A section heading may sit in another column of a merged row.
-            let alone = r
-                .iter()
-                .find(|c| !c.is_empty())
-                .cloned()
-                .unwrap_or_default();
-            if filled == 1 && department_of(&alone).is_some() {
-                section = alone;
-            } else if !is_footer(&alone) {
-                skip(&mut out, *row, r, "ligne sans produit");
-            }
-            continue;
+        // A short name printed left of its centred header lands beside the quantity.
+        if n.is_empty()
+            && let Some((_, digits, _, rest)) = leading_count(&q)
+        {
+            (q, n) = (digits, rest.to_string());
         }
+        let first = r
+            .iter()
+            .find(|c| !c.is_empty())
+            .cloned()
+            .unwrap_or_default();
         // Rental catalogues print a section as "#### AUDIO ####", at times with a quantity.
         if n.contains("###") {
             section = n.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+            skip(&mut out, *row, r, HEADING);
             continue;
         }
-        if q.is_empty() {
-            let heading = filled == 1
-                && (department_of(&n).is_some()
-                    || n.chars().any(char::is_alphabetic) && n == n.to_uppercase());
-            if heading {
-                section = n.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
-            } else if !is_footer(&n) {
-                skip(&mut out, *row, r, "quantité absente");
+        if n.is_empty() || q.is_empty() {
+            let capitals = first.chars().any(char::is_alphabetic)
+                && !first.chars().any(|c| c.is_ascii_digit())
+                && first == first.to_uppercase();
+            if is_footer(&first) {
+                skip(&mut out, *row, r, FOOTER);
+            } else if filled == 1 && (department_of(&first).is_some() || capitals) {
+                section = first;
+                skip(&mut out, *row, r, HEADING);
+            } else {
+                // A heading in small letters, or a line that wraps: what follows is no longer
+                // surely in the last section.
+                if filled == 1 && first.starts_with(char::is_uppercase) {
+                    section.clear();
+                }
+                let reason = if n.is_empty() {
+                    "ligne sans produit"
+                } else {
+                    "quantité absente"
+                };
+                skip(&mut out, *row, r, reason);
             }
             continue;
         }
