@@ -20,6 +20,9 @@
 .intake-foot .spacer { flex: 1; }
 .intake .avo-group > summary { display: flex; justify-content: flex-start; align-items: center; gap: var(--s2); padding: var(--s1) 0; font-weight: 600; cursor: pointer; }
 .intake .avo-group > summary > span { flex: none; }
+/* A flex summary loses the browser's marker: a triangle without text, so the name is unchanged. */
+.intake .avo-group > summary::before { content: ""; flex: none; border-block: 4px solid transparent; border-inline-start: 6px solid var(--text-2); }
+.intake .avo-group[open] > summary::before { transform: rotate(90deg); }
 /* The rows are a line of parts, not the two columns of the AV OFFICE review; the page scrolls. */
 .intake .avo-group li.intake-product, .intake .avo-group li.intake-preset { display: flex; }
 .intake .avo-group li > label { display: inline-flex; }

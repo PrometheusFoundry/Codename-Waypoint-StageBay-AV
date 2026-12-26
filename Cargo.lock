@@ -513,6 +513,7 @@ dependencies = [
  "cablepath-signalflow",
  "cablepath-view",
  "calamine",
+ "cfb 0.16.0",
  "png",
  "quick-xml",
  "rusqlite",

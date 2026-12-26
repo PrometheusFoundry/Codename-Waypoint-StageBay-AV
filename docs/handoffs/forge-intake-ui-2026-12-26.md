@@ -84,6 +84,25 @@ results shown. The script and `wasm-bindgen-cli` lived in the session scratchpad
 
 None invoked; checks run directly.
 
+## Last review round (page)
+
+FORGE C finished; FORGE (core) took over the page. Not committed. GIDEON reports having driven the page against the
+real core in Chromium with a synthetic show before this round's two additions.
+
+- `.avoffice` cables shown as "liaison(s)"; a document's `note` shown as "Aucun équipement lu : ...".
+- Cancel button while a first upload runs and nothing is listed (`intake-cancel`).
+- When the project cannot be read after an apply, saves stay blocked until it is opened again (or the window is
+  reloaded), and the message says so.
+- Group headers have a drawn triangle (a flex `summary` loses the marker); no text, so the name is unchanged.
+- After projector setups were added, a button to "Gréage et optique".
+
+Each has a failing-then-passing test in `apps/desktop-ui/tests/intake_ui.rs` (the triangle test only reads the CSS;
+the `app.rs` hook is checked by the wasm build, its helper by a test).
+
+Checks: `cargo test -p cablepath-desktop-ui` VERIFIED (450 passed), wasm32 build VERIFIED. The page was NOT RUN in a
+browser after these changes, so the triangle's look and the cancel button mid-upload are UNVERIFIED on screen.
+`app.rs` shows a re-indented `invoke_ws` again (rustfmt).
+
 ## Storage & Cleanup Report
 
 - Disk space before session: 58 G free (first `df` of this task).

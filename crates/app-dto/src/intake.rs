@@ -40,6 +40,9 @@ pub struct IntakeFileDto {
     pub detected: String,
     /// Why the file cannot be read as its kind; empty when it can.
     pub problem: String,
+    /// Why a table or PDF kept as a document gave no equipment (French sentence of the core);
+    /// empty for every other file.
+    pub note: String,
     /// Worksheet read and every worksheet of the file (workbooks).
     pub sheet: Option<String>,
     pub sheets: Vec<String>,
@@ -61,7 +64,8 @@ pub struct IntakeFileDto {
     /// `columns` (the operator chooses the columns), `replaces` (the project already has
     /// planned lines, which that review compares line by line). Empty: the intake applies it.
     pub review: String,
-    /// What an `.avoffice` file would add: `gear`, `racks`, `walls`, `networks` and counts.
+    /// What an `.avoffice` file would add: `gear`, `cables` (diagram patches), `racks`,
+    /// `walls`, `networks` and counts.
     /// Zero counts are left out. Nothing the project has is changed by it.
     pub adds: Vec<(String, u32)>,
     /// The same file is already registered in the project.
@@ -208,7 +212,7 @@ pub struct IntakeWallChoiceDto {
 #[serde(default)]
 pub struct IntakeResultDto {
     pub ok: bool,
-    /// File name, or `gear`, `screens`, `projectors`, `walls`, `microphones`.
+    /// File name, or `gear`, `screens`, `projectors`, `walls`, `microphones`, `intake`.
     pub subject: String,
     /// Things added.
     pub added: u32,

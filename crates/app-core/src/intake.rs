@@ -67,6 +67,8 @@ struct Reading {
     line_count: u32,
     skipped: Vec<IntakeSkippedDto>,
     needs_columns: bool,
+    /// Documents that are tables or PDFs: why they gave no equipment.
+    note: String,
     /// Equipment lists only.
     list: Option<EquipmentList>,
 }
@@ -89,6 +91,11 @@ struct Staged {
 }
 
 impl Staged {
+    /// Ticked, and read without a problem.
+    fn ticked_and_readable(&self) -> bool {
+        self.tick == Some(true) && self.reading.problem.is_empty()
+    }
+
     /// The name of the copy, with its real extension.
     fn file_name(&self) -> String {
         self.path
@@ -388,9 +395,8 @@ impl Staging {
     fn lists<'a>(&'a self, only: Option<&[String]>) -> Vec<(&'a str, &'a EquipmentList)> {
         self.files
             .iter()
-            .filter(|f| f.tick == Some(true))
+            .filter(|f| f.ticked_and_readable())
             .filter(|f| only.is_none_or(|ids| ids.contains(&f.id)))
-            .filter(|f| f.reading.problem.is_empty())
             .filter_map(|f| Some((f.id.as_str(), f.reading.list.as_ref()?)))
             .collect()
     }
@@ -525,7 +531,15 @@ fn read(f: &Staged) -> Reading {
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     let done = guarded(|| -> Result<Reading, String> {
         Ok(match f.kind {
-            FileKind::Document => Reading::default(),
+            FileKind::Document => Reading {
+                // Only for a file the core kept as a document itself.
+                note: if f.detected == FileKind::Document {
+                    unread_list(f)
+                } else {
+                    String::new()
+                },
+                ..Default::default()
+            },
             FileKind::Drawing => {
                 if !matches!(extension(&f.file_name()).as_str(), "dwg" | "dxf") {
                     return Err("un plan doit être un fichier DWG ou DXF".into());
@@ -578,6 +592,7 @@ fn read(f: &Staged) -> Reading {
                         })
                         .collect(),
                     needs_columns: false,
+                    note: String::new(),
                     list: Some(l),
                 }
             }
@@ -638,6 +653,36 @@ fn read(f: &Staged) -> Reading {
         problem,
         ..Default::default()
     })
+}
+
+/// Why a table or a PDF kept as a document gave no equipment; empty for any other file.
+fn unread_list(f: &Staged) -> String {
+    let mut head = Vec::new();
+    let _ = std::fs::File::open(&f.path).and_then(|x| x.take(1024).read_to_end(&mut head));
+    if !cablepath_intake::is_table(&f.file_name(), &head) {
+        return String::new();
+    }
+    if f.size > MAX_TABLE {
+        return "fichier de plus de 32 Mo : non lu".into();
+    }
+    let read = std::fs::read(&f.path)
+        .map_err(|e| format!("lecture impossible ; détail : {e}"))
+        .and_then(|b| {
+            check_workbook(&b)?;
+            cablepath_intake::read_list(&b, &ListOptions::default()).map_err(|e| e.to_string())
+        });
+    match read {
+        Err(why) => why,
+        Ok(l) if l.lines.is_empty() => "aucune liste d’équipement trouvée dans ce fichier".into(),
+        Ok(_) => String::new(),
+    }
+}
+
+/// [`guarded`] for a step of the apply: a parser that panics there fails its file, and the
+/// page still gets its reply.
+fn guarded_apply<T>(run: impl FnOnce() -> Result<T, AppError>) -> Result<T, AppError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
+        .unwrap_or_else(|_| Err(refuse("fichier illisible : structure non prise en charge")))
 }
 
 /// The library models, built once.
@@ -716,11 +761,15 @@ fn review(lists: &[(&str, &EquipmentList)], files: &Staging) -> Review {
     let unit_id =
         |prefix: &str, id: &str| format!("{prefix}{}", id.strip_prefix("ps").unwrap_or(id));
 
-    // The one projector lens and the one screen size of the sheet, never a choice among two.
-    let mut lenses =
-        of(Kind::ProjectorLens).filter_map(|p| Some((p, cablepath_intake::throw_range(&p.name)?)));
-    let lens = match (lenses.next(), lenses.next()) {
-        (Some((p, (min, max))), None) => Lens {
+    // The one projector lens and the one screen size of the sheet, never a choice among two:
+    // a second lens product counts even when its throw cannot be read.
+    let mut lenses = of(Kind::ProjectorLens);
+    let only = match (lenses.next(), lenses.next()) {
+        (Some(p), None) => cablepath_intake::throw_range(&p.name).map(|t| (p, t)),
+        _ => None,
+    };
+    let lens = match only {
+        Some((p, (min, max))) => Lens {
             name: p.name.clone(),
             throw_min_milli: min,
             throw_max_milli: max,
@@ -733,7 +782,7 @@ fn review(lists: &[(&str, &EquipmentList)], files: &Staging) -> Review {
                 .map(|s| format!("{}, ligne {}", files.name_of(&s.file), s.row))
                 .unwrap_or_default(),
         },
-        _ => Lens {
+        None => Lens {
             name: String::new(),
             throw_min_milli: 0,
             throw_max_milli: 0,
@@ -1061,6 +1110,7 @@ impl ProjectWorkspace {
                     kind: f.kind.key().into(),
                     detected: f.detected.key().into(),
                     problem: r.problem.clone(),
+                    note: r.note.clone(),
                     sheet: r.sheet.clone(),
                     sheets: r.sheets.clone(),
                     header_line: r.header_line,
@@ -1070,7 +1120,7 @@ impl ProjectWorkspace {
                     head: r.head.clone(),
                     line_count: r.line_count,
                     skipped: r.skipped.clone(),
-                    ticked: f.tick == Some(true) && self.sheet_review(f).is_empty(),
+                    ticked: self.applies(f),
                     review: self.sheet_review(f).into(),
                     adds: self.adds(f),
                     already_known: known.contains(&f.sha256),
@@ -1210,16 +1260,23 @@ impl ProjectWorkspace {
         }
     }
 
+    /// The one condition of a file that "Apply" writes: its box, the page's count and the
+    /// apply all come from here.
+    fn applies(&self, f: &Staged) -> bool {
+        f.ticked_and_readable() && self.sheet_review(f).is_empty()
+    }
+
     /// What an `.avoffice` file would add now, without the zero counts.
     fn adds(&self, f: &Staged) -> Vec<(String, u32)> {
         if f.kind != FileKind::AvOffice || !f.reading.problem.is_empty() {
             return Vec::new();
         }
-        let Ok(p) = self.avoffice_preview(&f.path) else {
+        let Ok(p) = guarded_apply(|| self.avoffice_preview(&f.path)) else {
             return Vec::new();
         };
         [
             ("gear", p.new_items.len()),
+            ("cables", p.patches.len()),
             ("racks", p.racks.len()),
             ("walls", p.walls.len()),
             ("networks", p.networks.len()),
@@ -1245,7 +1302,7 @@ impl ProjectWorkspace {
                         self.sheet_review(f).is_empty()
                             && !files
                                 .iter()
-                                .any(|x| x.kind == FileKind::CableSheet && x.tick == Some(true))
+                                .any(|x| x.kind == FileKind::CableSheet && self.applies(x))
                     }
                     FileKind::LedWall => !has_led,
                     _ => true,
@@ -1310,7 +1367,16 @@ impl ProjectWorkspace {
             name: name.map(|c| c as usize),
         };
         f.reading = read(f);
-        if !f.by_hand {
+        let f = &self.intake.files[i];
+        let usable = f.reading.problem.is_empty() && self.sheet_review(f).is_empty();
+        let f = &mut self.intake.files[i];
+        if !usable {
+            // It keeps no tick, so it unticks no other sheet either.
+            if f.tick == Some(true) {
+                f.by_hand = false;
+            }
+            f.tick = Some(false);
+        } else if !f.by_hand {
             f.tick = None;
         } else if f.kind == FileKind::CableSheet && f.tick == Some(true) {
             self.intake.untick_other_cables(file);
@@ -1333,6 +1399,9 @@ impl ProjectWorkspace {
             "replaces" if on => return Err(refuse(replaces(&f.name))),
             "columns" if on => return Err(refuse(choose_columns(&f.name))),
             _ => {}
+        }
+        if on && !f.reading.problem.is_empty() {
+            return Err(refuse(f.reading.problem.clone()));
         }
         self.intake.revision += 1;
         let f = &mut self.intake.files[i];
@@ -1480,7 +1549,13 @@ impl ProjectWorkspace {
                 self.store_mut()
                     .register_source(&path, SourcePolicy::Copy)?;
                 self.avoffice_apply(&path, &[])?;
-                count(p.new_items.len() + p.racks.len() + p.walls.len() + p.networks.len())
+                count(
+                    p.new_items.len()
+                        + p.patches.len()
+                        + p.racks.len()
+                        + p.walls.len()
+                        + p.networks.len(),
+                )
             }
             FileKind::LedWall => {
                 let added = self.intake.files[i].reading.line_count;
@@ -1556,7 +1631,7 @@ impl ProjectWorkspace {
                 }
                 continue;
             }
-            let done = self.apply_file(i);
+            let done = guarded_apply(|| self.apply_file(i));
             results.insert(id.clone(), result(&name, done));
         }
 
@@ -1694,9 +1769,17 @@ impl ProjectWorkspace {
                     })
                     .collect::<Vec<_>>()
                     .join("; ");
-                let files: BTreeSet<&String> = p.sources.iter().map(|s| &s.file).collect();
-                for f in files {
-                    *by_file.entry(f.clone()).or_default() += items.len() as u32;
+                // Each item is counted once: to the files in drop order, up to what each asks.
+                let mut left = u32::try_from(items.len()).unwrap_or(u32::MAX);
+                for f in equipment {
+                    let asked = p
+                        .sources
+                        .iter()
+                        .filter(|s| s.file == *f)
+                        .fold(0u32, |n, s| n.saturating_add(s.quantity));
+                    let taken = asked.min(left);
+                    left -= taken;
+                    *by_file.entry(f.clone()).or_default() += taken;
                 }
                 for (id, name) in items {
                     created.gear.push(id.clone());
@@ -2007,6 +2090,12 @@ mod tests {
     fn a_panic_in_a_reader_refuses_the_file() {
         let e = guarded(|| -> Result<(), String> { panic!("boum") }).unwrap_err();
         assert!(e.contains("illisible"), "{e}");
+    }
+
+    #[test]
+    fn a_panic_during_apply_is_an_error_of_that_file() {
+        let e = guarded_apply(|| -> Result<(), AppError> { panic!("boum") }).unwrap_err();
+        assert!(e.to_string().contains("illisible"), "{e}");
     }
 
     #[test]

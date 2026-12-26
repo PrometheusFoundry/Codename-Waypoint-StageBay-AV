@@ -12,6 +12,42 @@
 pub const TEMPLATES: &[(&str, &str)] = &[
     // Project intake (app_core::intake, cablepath_intake reasons).
     (
+        "aucune liste d’équipement trouvée dans ce fichier",
+        "no equipment list found in this file",
+    ),
+    (
+        "PDF sans texte (scan ?) : saisissez les lignes ou demandez le fichier Excel",
+        "PDF without text (a scan?): type the lines or ask for the Excel file",
+    ),
+    (
+        "PDF protégé par mot de passe : demandez une version sans mot de passe",
+        "password-protected PDF: ask for a version without a password",
+    ),
+    (
+        "PDF illisible (structure non prise en charge)",
+        "unreadable PDF (unsupported structure)",
+    ),
+    (
+        "PDF illisible ({})",
+        "unreadable PDF ({})",
+    ),
+    (
+        "trop de pages ({}, limite {})",
+        "too many pages ({}, limit {})",
+    ),
+    (
+        "trop de lignes ({}, limite {})",
+        "too many lines ({}, limit {})",
+    ),
+    (
+        "PDF : {}",
+        "PDF: {}",
+    ),
+    (
+        "classeur refusé : trop de feuilles",
+        "workbook refused: too many sheets",
+    ),
+    (
         "classeur refusé : une feuille couvre une zone de cellules trop grande",
         "workbook refused: a worksheet covers too large an area of cells",
     ),

@@ -4072,4 +4072,24 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Ajout de fichiers en cours : rien n'est enregistr\u{e9}, recommencez dans un instant.",
         "Files are being added: nothing was saved, try again in a moment.",
     ),
+    (
+        "liaison(s)",
+        "link(s)",
+    ),
+    (
+        "Aucun \u{e9}quipement lu",
+        "No equipment read",
+    ),
+    (
+        "Annuler l'envoi",
+        "Cancel the upload",
+    ),
+    (
+        "Les fichiers sont ajout\u{e9}s, mais le projet n'a pas pu \u{ea}tre relu : rouvrez le projet avant de continuer.",
+        "The files were added, but the project could not be read again: reopen the project before going on.",
+    ),
+    (
+        "Le projet n'a pas \u{e9}t\u{e9} relu apr\u{e8}s l'ajout : rouvrez-le. Rien n'est enregistr\u{e9}.",
+        "The project was not read again after the add: reopen it. Nothing is saved.",
+    ),
 ];

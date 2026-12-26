@@ -103,6 +103,50 @@ A reader panic could not be provoked with a synthetic file; only the guard itsel
 - The page: `revision` in the apply choices, `review` and `adds`, the `intake` result subject.
 - Next step: GIDEON reviews, renumbers migration 44 to 44 at merge, then drives the real page against the core.
 
+## Last review round (FORGE, who now owns the whole intake)
+
+The work before this round was committed by GIDEON (`ca68124`), main merged (`a185263`, migration now 44) and the ADR
+renamed `docs/decisions/ADR-0016-project-intake.md`. Where the sections above disagree with this one, this one holds.
+This round is not committed.
+
+| # | Reproduced | Fix and test (`crates/app-core/tests/intake.rs`) |
+|---|---|---|
+| 1 area bound per sheet | yes (100 sheets, `.ods`; also `.xls`, and a zip that names both `.xlsx` and `.ods`) | one bound over all sheets, `.xls` walked, every format a zip could be read as is walked: `many_large_sheets_are_bounded_together`, `a_workbook_is_bounded_whatever_it_says_it_is`. Run under `ulimit -v 3000000` |
+| 1 understated zip sizes | **no**: zip 9.10 fails an entry past its declared size (`types.rs` sets the size limit, `crc32.rs` enforces it) | code unchanged; `a_workbook_that_understates_its_size_is_not_read` guards the assumption |
+| 2 `.avoffice` cables | yes | `cables` in `adds` and in the count: `av_office_cables_are_announced_and_counted` |
+| 3 lens | yes | `a_lens_is_picked_only_when_one_lens_product_is_listed` |
+| 4 tick on a problem file | yes | `applies()`; `intake_set` clears the tick, `intake_tick` refuses a problem file: `a_file_that_cannot_be_applied_keeps_no_tick_and_unticks_nothing` |
+| 5 counts doubled | yes | `a_product_listed_in_two_files_is_counted_once` |
+| 6 silent document | yes | `IntakeFileDto.note`: `a_list_that_could_not_be_read_stays_a_document_that_says_why` |
+| 9 | wording only | ADR sentence corrected, code unchanged |
+| 10 panic inside apply | **no** synthetic file panics a parser there | `guarded_apply` added anyway; only the guard is unit-tested |
+| 11 ADR | - | rewritten to what the code does |
+
+New direct dependency of `app-core`: `cfb` 0.16.0 (walks `.xls`; MIT, offline, already in the lockfile).
+
+### Checks, this round
+
+| Check | Result |
+|---|---|
+| `cargo test -p cablepath-app-core` | VERIFIED: 321 passed; intake (44) and lib (11) re-run after formatting |
+| `cargo test -p cablepath-project-store`, `app-dto`, `intake` | VERIFIED: 182, 31, 34 passed |
+| `cargo test -p cablepath-desktop-ui` | VERIFIED: 50 suites, 450 passed |
+| clippy on app-core, app-dto, project-store, desktop-ui; `-D warnings` on desktop-tauri | VERIFIED; only older warnings (`mvr.rs`, `gear_catalog.rs`, `media_server_ui.rs`, `show_run.rs`, `cablepath-view`) |
+| wasm32 build, webhost build | VERIFIED |
+| Page in a browser after this round; Tauri window; Windows; macOS | NOT RUN |
+
+### Open
+
+- `.xlsb` has no fixture. The existing sheet review (`preview_pullsheet_with`) does not call the workbook check.
+- Parsing still runs under the workspace lock.
+
+### Storage
+
+- Free: 43 GB at the worst point, 50 GB after. `target/` reached 15 GB (over the 10 GB flag); deleted only the
+  cablepath test executables over 20 MB under `target/debug/build/*/out` (148 large ones counted there): 7.9 GB left.
+- Removed this slice's `cpav-intake*` test folders and two `stagebay-intake-*` folders left by its own
+  memory-limit aborts. One folder of a running process was left.
+
 ## Storage & Cleanup Report
 
 - Disk before session: 58 GB free; `target/` 2.4 GB.

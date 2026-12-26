@@ -41,6 +41,7 @@ base64 = "0.22.1"
 # Walk a dropped workbook's cells before it is read, so a tiny file cannot ask for gigabytes.
 # The same crates and versions the pull sheet reader already uses (MIT, offline, pure Rust).
 calamine = "=0.39.0"
+cfb = "0.16.0"
 quick-xml = "0.42.0"
 zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }
 serde = { version = "1.0.229", features = ["derive"] }

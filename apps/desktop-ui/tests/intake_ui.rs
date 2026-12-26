@@ -4,6 +4,7 @@ use cablepath_app_dto::intake::*;
 use cablepath_desktop_ui::i18n::{self, Lang};
 use cablepath_desktop_ui::intake_ui::{self as ui, Marks, ScreenMark, WallMark};
 use cablepath_desktop_ui::project_ui::ProjectCtl;
+use cablepath_desktop_ui::workspace_state::Section;
 use leptos::prelude::*;
 
 fn source(file: &str, quantity: u32) -> IntakeSourceDto {
@@ -473,6 +474,7 @@ fn a_sheet_that_needs_its_own_review_says_why_and_cannot_be_ticked() {
         ticked: true,
         adds: vec![
             ("gear".into(), 3),
+            ("cables".into(), 5),
             ("racks".into(), 1),
             ("walls".into(), 2),
             ("networks".into(), 4),
@@ -484,7 +486,7 @@ fn a_sheet_that_needs_its_own_review_says_why_and_cannot_be_ticked() {
     for text in [
         "a d\u{e9}j\u{e0} des c\u{e2}bles pr\u{e9}vus",
         "Les colonnes de cette feuille",
-        "Ajoutera : 3 appareil(s), 1 baie(s), 2 mur(s) LED, 4 r\u{e9}seau(x)",
+        "Ajoutera : 3 appareil(s), 5 liaison(s), 1 baie(s), 2 mur(s) LED, 4 r\u{e9}seau(x)",
     ] {
         assert!(html.contains(text), "{text} missing in {html}");
     }
@@ -528,4 +530,98 @@ fn apply_waits_for_what_is_still_on_its_way() {
     assert!(ui::wait_reason(false, false).is_none());
     assert!(ui::wait_reason(true, false).unwrap().contains("Envoi"));
     assert!(ui::wait_reason(false, true).unwrap().contains("Lecture"));
+}
+
+fn page() -> String {
+    view! { <ui::IntakeSection ctl=ProjectCtl::inert(true, false) /> }.to_html()
+}
+
+#[test]
+fn a_document_that_gave_no_equipment_says_why() {
+    let owner = Owner::new();
+    owner.set();
+    let _ = any_spawner::Executor::init_futures_executor();
+    let mut st = state();
+    st.session = "s-note".into();
+    st.files[0].note =
+        "PDF sans texte (scan ?) : saisissez les lignes ou demandez le fichier Excel".into();
+    ui::set_state(st);
+    let html = page();
+    assert!(
+        html.contains("Aucun \u{e9}quipement lu") && html.contains("PDF sans texte"),
+        "{html}"
+    );
+}
+
+#[test]
+fn an_upload_can_be_cancelled_before_anything_is_staged() {
+    let owner = Owner::new();
+    owner.set();
+    let _ = any_spawner::Executor::init_futures_executor();
+    ui::set_state(IntakeStateDto {
+        session: "s-cancel".into(),
+        ..Default::default()
+    });
+    assert!(!page().contains("intake-cancel"));
+    ui::set_upload("gros.pdf");
+    let html = page();
+    assert!(!tag(&html, "data-testid=\"intake-cancel\"").contains("disabled"));
+    // Once files are listed, the footer has the one control that removes everything.
+    let mut st = state();
+    st.session = "s-cancel".into();
+    ui::set_state(st);
+    let html = page();
+    assert!(!html.contains("intake-cancel") && html.contains("intake-discard"));
+}
+
+#[test]
+fn saves_stay_blocked_when_the_project_is_not_read_again_after_an_apply() {
+    i18n::set(Lang::Fr);
+    assert!(ui::blocked_reason().is_none());
+    ui::applying_started();
+    assert!(ui::blocked_reason().unwrap().contains("en cours"));
+    let shown = ui::refresh_failed("lecture impossible".into());
+    assert!(
+        shown.contains("rouvrez") && shown.contains("lecture impossible"),
+        "{shown}"
+    );
+    assert!(ui::applying(), "nothing may be saved over what was added");
+    assert!(ui::blocked_reason().unwrap().contains("rouvrez"));
+    // The project is opened again: it is read whole.
+    ui::applied();
+    assert!(!ui::applying() && ui::blocked_reason().is_none());
+}
+
+#[test]
+fn a_closed_group_shows_that_it_opens() {
+    // A flex summary loses the browser's marker: the page draws one, with no text of its own.
+    let css = include_str!("../intake.css");
+    assert!(css.contains(".intake .avo-group > summary::before { content: \"\";"));
+    assert!(css.contains(".intake .avo-group[open] > summary::before"));
+}
+
+#[test]
+fn added_projector_setups_link_to_the_projection_page() {
+    let owner = Owner::new();
+    owner.set();
+    let _ = any_spawner::Executor::init_futures_executor();
+    provide_context(RwSignal::new(Section::Projects));
+    ui::set_state(state());
+    let report = |subject: &str, added: u32| IntakeReportDto {
+        results: vec![IntakeResultDto {
+            ok: true,
+            subject: subject.into(),
+            added,
+            message: String::new(),
+        }],
+        ..Default::default()
+    };
+    let link = "Gr\u{e9}age et optique</button>";
+    ui::set_report(report("projectors", 2));
+    let html = page();
+    assert!(html.contains(link), "{html}");
+    for other in [report("projectors", 0), report("gear", 3)] {
+        ui::set_report(other);
+        assert!(!page().contains(link));
+    }
 }

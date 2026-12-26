@@ -904,15 +904,13 @@ fn avoffice_and_ledwall_files_use_the_existing_imports() {
         ("avoffice", 2, true)
     );
     assert!(!l.problem.is_empty() && !l.ticked);
-    let st = tick(&mut ws, &l.id, true);
+    // A file with a problem cannot be ticked.
+    let session = sid(&ws);
+    assert!(ws.intake_tick(&session, &l.id, true).is_err());
+    let st = ws.intake_state().unwrap();
     let report = ws.intake_apply(&all_of(&st), AT).unwrap();
-    assert_eq!(added(&report, "show.avoffice"), 2);
-    assert!(
-        report
-            .results
-            .iter()
-            .any(|r| r.subject == "bad.ledwall" && !r.ok)
-    );
+    assert_eq!(added(&report, "show.avoffice"), 3);
+    assert_eq!(report.results.len(), 1);
     assert_eq!(gear(&ws).items.len(), 2);
     assert_eq!(report.left.files.len(), 1);
 }
@@ -1234,7 +1232,7 @@ fn a_cable_sheet_that_would_replace_lines_is_never_applied_by_the_intake() {
     translated(&e);
 
     let a = add(&mut ws, &dir, "show.avoffice", AVO.as_bytes());
-    assert_eq!(a.adds, [("gear".to_string(), 2)]);
+    assert_eq!(a.adds, [("gear".to_string(), 2), ("cables".to_string(), 1)]);
     ws.intake_apply(&all_of(&ws.intake_state().unwrap()), AT)
         .unwrap();
     let a = add(&mut ws, &dir, "show.avoffice", AVO.as_bytes());
@@ -1287,7 +1285,11 @@ fn an_av_office_file_is_written_whole_or_not_at_all() {
     let a = add(&mut ws, &dir, "show.avoffice", avo.as_bytes());
     assert_eq!(
         a.adds,
-        [("gear".to_string(), 2), ("networks".to_string(), 1)]
+        [
+            ("gear".to_string(), 2),
+            ("cables".to_string(), 1),
+            ("networks".to_string(), 1)
+        ]
     );
     let st = ws.intake_state().unwrap();
     break_writes(&dir, "INSERT ON ip_plan_project");
@@ -1525,4 +1527,298 @@ fn a_windows_device_name_is_never_a_file_name() {
     ws.intake_write(&session, "u9", "console.txt", 0, &b64(b"x"), true)
         .unwrap();
     assert_eq!(ws.intake_state().unwrap().files[5].name, "console.txt");
+}
+
+/// Stored zip entries (name, body); `understate` writes 10 as the unpacked size of one.
+fn zipped(parts: &[(&str, Vec<u8>)], understate: Option<&str>) -> Vec<u8> {
+    use std::io::Write;
+    let mut out = Vec::new();
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut out));
+    for (name, body) in parts {
+        let method = if body.len() > 1 << 20 {
+            zip::CompressionMethod::Deflated
+        } else {
+            zip::CompressionMethod::Stored
+        };
+        zip.start_file(
+            *name,
+            zip::write::SimpleFileOptions::default().compression_method(method),
+        )
+        .unwrap();
+        zip.write_all(body).unwrap();
+    }
+    zip.finish().unwrap();
+    if let Some(lie) = understate {
+        // The size sits 22 bytes into a local header and 24 into a central one.
+        for (signature, size_at, name_at) in [(b"PK\x03\x04", 22, 30), (b"PK\x01\x02", 24, 46)] {
+            for i in 0..out.len() - 50 {
+                if &out[i..i + 4] == signature && out[i + name_at..].starts_with(lie.as_bytes()) {
+                    out[i + size_at..i + size_at + 4].copy_from_slice(&10u32.to_le_bytes());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// An OpenDocument workbook of `sheets` sheets, each with a text in A1 and in one far cell.
+fn ods_sheets(sheets: u32, across: u32, down: u32) -> Vec<u8> {
+    let cell =
+        "<table:table-cell office:value-type=\"string\"><text:p>x</text:p></table:table-cell>";
+    let ns = "urn:oasis:names:tc:opendocument:xmlns";
+    let tables: String = (0..sheets)
+        .map(|i| {
+            format!("<table:table table:name=\"S{i}\"><table:table-row>{cell}</table:table-row><table:table-row table:number-rows-repeated=\"{down}\"><table:table-cell/></table:table-row><table:table-row><table:table-cell table:number-columns-repeated=\"{across}\"/>{cell}</table:table-row></table:table>")
+        })
+        .collect();
+    let content = format!(
+        "<office:document-content xmlns:office=\"{ns}:office:1.0\" xmlns:table=\"{ns}:table:1.0\" xmlns:text=\"{ns}:text:1.0\"><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"
+    );
+    zipped(
+        &[
+            (
+                "mimetype",
+                b"application/vnd.oasis.opendocument.spreadsheet".to_vec(),
+            ),
+            ("content.xml", content.into_bytes()),
+        ],
+        None,
+    )
+}
+
+/// An Excel 97 workbook of `sheets` sheets, each with a number in A1 and in row/column `far`.
+fn xls(sheets: u16, far: (u16, u16)) -> Vec<u8> {
+    use std::io::Write;
+    fn record(out: &mut Vec<u8>, kind: u16, body: &[u8]) {
+        out.extend(kind.to_le_bytes());
+        out.extend((body.len() as u16).to_le_bytes());
+        out.extend(body);
+    }
+    fn bof(out: &mut Vec<u8>, kind: u16) {
+        let mut b = Vec::new();
+        for v in [0x0600u16, kind, 0x0DBB, 0x07CC, 0, 0, 0x0600, 0] {
+            b.extend(v.to_le_bytes());
+        }
+        record(out, 0x0809, &b);
+    }
+    let mut sheet = Vec::new();
+    bof(&mut sheet, 0x0010);
+    for (row, column) in [(0, 0), far] {
+        let mut b = Vec::new();
+        for v in [row, column, 0u16] {
+            b.extend(v.to_le_bytes());
+        }
+        b.extend(1.0f64.to_le_bytes());
+        record(&mut sheet, 0x0203, &b);
+    }
+    record(&mut sheet, 0x000A, &[]);
+    // Each BOUNDSHEET record is 4 + 6 + 2 + 3 bytes; the globals are BOF (20), them and EOF (4).
+    let first = 20 + u32::from(sheets) * 15 + 4;
+    let mut book = Vec::new();
+    bof(&mut book, 0x0005);
+    for i in 0..sheets {
+        let mut b = Vec::new();
+        b.extend((first + u32::from(i) * sheet.len() as u32).to_le_bytes());
+        b.extend([0, 0, 3, 0]);
+        b.extend(format!("S{i:02}").bytes());
+        record(&mut book, 0x0085, &b);
+    }
+    record(&mut book, 0x000A, &[]);
+    for _ in 0..sheets {
+        book.extend(&sheet);
+    }
+    let mut file = cfb::CompoundFile::create(std::io::Cursor::new(Vec::new())).unwrap();
+    file.create_stream("/Workbook")
+        .unwrap()
+        .write_all(&book)
+        .unwrap();
+    file.flush().unwrap();
+    file.into_inner().into_inner()
+}
+
+/// Run these under a memory limit: a reader that builds what they ask for aborts.
+fn refused_workbook(name: &str, bytes: &[u8], why: &str) {
+    let (dir, mut ws) = project(name.split('.').next().unwrap());
+    let f = add(&mut ws, &dir, name, bytes);
+    assert!(f.problem.contains(why) && !f.ticked, "{name}: {f:?}");
+    translated(&f.problem);
+    assert!(peak_memory() < 2 << 30, "{}", peak_memory());
+}
+
+#[test]
+fn many_large_sheets_are_bounded_together() {
+    refused_workbook("many.ods", &ods_sheets(100, 255, 23_000), "trop grande");
+    refused_workbook("many.xls", &xls(100, (23_000, 255)), "trop grande");
+    let (dir, mut ws) = project("small-xls");
+    let f = add(&mut ws, &dir, "small.xls", &xls(3, (5, 5)));
+    assert!(!f.problem.contains("trop grande"), "{f:?}");
+}
+
+#[test]
+fn a_workbook_is_bounded_whatever_it_says_it_is() {
+    // Both a `.xlsx` and an OpenDocument name list: the reader takes the xlsx one.
+    let mut both = xlsx(&["A1", "XFD6000"]);
+    let mut zip = zip::ZipWriter::new_append(std::io::Cursor::new(&mut both)).unwrap();
+    for (name, body) in [
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+        ("content.xml", "<x/>"),
+    ] {
+        use std::io::Write;
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(body.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    refused_workbook("both.xlsx", &both, "trop grande");
+}
+
+/// The unpacked sizes bound what is read only because the zip reader holds an entry to the
+/// size it declares. This fails if that ever changes.
+#[test]
+fn a_workbook_that_understates_its_size_is_not_read() {
+    let lying = zipped(
+        &[
+            ("xl/workbook.xml", b"<workbook/>".to_vec()),
+            ("xl/sharedStrings.xml", vec![b' '; 257 << 20]),
+        ],
+        Some("xl/sharedStrings.xml"),
+    );
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&lying)).unwrap();
+    let mut entry = zip.by_name("xl/sharedStrings.xml").unwrap();
+    let mut out = Vec::new();
+    assert!(std::io::Read::read_to_end(&mut entry, &mut out).is_err());
+    assert!(out.len() <= 1 << 20, "{}", out.len());
+}
+
+#[test]
+fn av_office_cables_are_announced_and_counted() {
+    let (dir, mut ws) = project("avo-cables");
+    let a = add(&mut ws, &dir, "show.avoffice", AVO.as_bytes());
+    assert_eq!(a.adds, [("gear".to_string(), 2), ("cables".to_string(), 1)]);
+    let st = ws.intake_state().unwrap();
+    let report = ws.intake_apply(&all_of(&st), AT).unwrap();
+    assert_eq!(added(&report, "show.avoffice"), 3);
+}
+
+#[test]
+fn a_lens_is_picked_only_when_one_lens_product_is_listed() {
+    let (dir, mut ws) = project("two-lenses");
+    let st = equipment(
+        &mut ws,
+        &dir,
+        "a.csv",
+        "1;Projecteur vidéo Barco HDX W20\n1;Lentille 1.3@1.8 pour projecteur\n1;Lentille courte focale pour projecteur",
+    );
+    let lenses = st.products.iter().filter(|p| p.kind == "projector_lens");
+    assert_eq!(lenses.count(), 2, "{:?}", st.products);
+    let p = &st.projectors[0];
+    assert_eq!((p.lens_name.as_str(), p.throw_min_milli), ("", 0));
+}
+
+#[test]
+fn a_file_that_cannot_be_applied_keeps_no_tick_and_unticks_nothing() {
+    let (dir, mut ws) = project("no-tick");
+    let good = add(&mut ws, &dir, "cables.csv", CABLES.as_bytes());
+    let notes = add(&mut ws, &dir, "notes.txt", b"bonjour");
+    tick(&mut ws, &notes.id, true);
+    let session = sid(&ws);
+    let st = ws
+        .intake_set(&session, &notes.id, Some("cables"), None, None, None, None)
+        .unwrap();
+    let f = &st.files[1];
+    assert!(!f.problem.is_empty() || !f.review.is_empty(), "{f:?}");
+    assert_eq!(ticked(&st), ["cables.csv"]);
+    let e = ws.intake_tick(&session, &notes.id, true).unwrap_err();
+    translated(&e.to_string());
+    assert_eq!(ticked(&ws.intake_state().unwrap()), [good.name.as_str()]);
+    // Read as a document again, it is ticked as on arrival.
+    let st = ws
+        .intake_set(
+            &session,
+            &notes.id,
+            Some("document"),
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+    assert_eq!(ticked(&st), ["cables.csv", "notes.txt"]);
+}
+
+#[test]
+fn a_product_listed_in_two_files_is_counted_once() {
+    let (dir, mut ws) = project("per-file");
+    let line = "Projecteur vidéo Barco HDX W20";
+    equipment(&mut ws, &dir, "a.csv", &format!("2;{line}"));
+    let st = equipment(&mut ws, &dir, "b.csv", &format!("1;{line}"));
+    let choices = IntakeChoicesDto {
+        projectors: Vec::new(),
+        ..all_of(&st)
+    };
+    let report = ws.intake_apply(&choices, AT).unwrap();
+    assert_eq!(
+        (added(&report, "a.csv"), added(&report, "b.csv")),
+        (2, 1),
+        "{:?}",
+        report.results
+    );
+}
+
+/// A one-page PDF showing `text` (none: a blank page, as a scan reads).
+fn pdf(text: &str) -> Vec<u8> {
+    let content = if text.is_empty() {
+        String::new()
+    } else {
+        format!("BT /F1 12 Tf 72 700 Td ({text}) Tj ET")
+    };
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
+    ];
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes());
+    }
+    let xref = out.len();
+    out.extend(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        out.extend(format!("{o:010} 00000 n \n").bytes());
+    }
+    out.extend(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").bytes());
+    out
+}
+
+#[test]
+fn a_list_that_could_not_be_read_stays_a_document_that_says_why() {
+    let (dir, mut ws) = project("notes");
+    let rows = format!("Qté;Description\n{}", "1;Câble\n".repeat(20_001));
+    for (name, bytes, why) in [
+        ("scan.pdf", pdf(""), "PDF sans texte"),
+        (
+            "plan.pdf",
+            pdf("Plan de la salle"),
+            "aucune liste d’équipement",
+        ),
+        ("long.csv", rows.into_bytes(), "trop de lignes"),
+        ("big.txt", vec![b'x'; (32 << 20) + 1], "32 Mo"),
+    ] {
+        let f = add(&mut ws, &dir, name, &bytes);
+        assert_eq!(
+            (f.kind.as_str(), f.problem.as_str()),
+            ("document", ""),
+            "{name}"
+        );
+        assert!(f.note.contains(why) && f.ticked, "{name}: {:?}", f.note);
+        translated(&f.note);
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+    // Not a table: nothing to say.
+    let f = add(&mut ws, &dir, "notes.docx", b"bonjour");
+    assert_eq!(f.note, "");
 }

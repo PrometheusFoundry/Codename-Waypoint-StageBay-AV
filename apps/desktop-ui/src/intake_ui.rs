@@ -191,6 +191,7 @@ fn adds_text(adds: &[(String, u32)]) -> String {
                 "racks" => tr("baie(s)"),
                 "walls" => tr("mur(s) LED"),
                 "networks" => tr("r\u{e9}seau(x)"),
+                "cables" => tr("liaison(s)"),
                 _ => tr("Inconnu"),
             };
             format!("{n} {word}")
@@ -432,6 +433,8 @@ thread_local! {
     static PROJECT: RefCell<String> = const { RefCell::new(String::new()) };
     /// An apply is writing, or the project is not read again yet.
     static APPLYING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The project could not be read again after an apply.
+    static UNREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// True while the intake writes the project: another page still holds the earlier
@@ -443,6 +446,39 @@ pub fn applying() -> bool {
 /// The project has been read again (or nothing was written).
 pub fn applied() {
     APPLYING.with(|a| a.set(false));
+    UNREAD.with(|u| u.set(false));
+}
+
+/// An apply is about to write.
+pub fn applying_started() {
+    APPLYING.with(|a| a.set(true));
+}
+
+/// The project could not be read again: the pages still hold the earlier documents, so
+/// saves stay blocked until the project is opened again. Returns what to tell the operator.
+pub fn refresh_failed(error: String) -> String {
+    UNREAD.with(|u| u.set(true));
+    format!(
+        "{} ({error})",
+        tr(
+            "Les fichiers sont ajout\u{e9}s, mais le projet n'a pas pu \u{ea}tre relu : rouvrez le projet avant de continuer."
+        )
+    )
+}
+
+/// Why nothing may be saved now, if anything does.
+pub fn blocked_reason() -> Option<&'static str> {
+    if !applying() {
+        None
+    } else if UNREAD.with(std::cell::Cell::get) {
+        Some(tr(
+            "Le projet n'a pas \u{e9}t\u{e9} relu apr\u{e8}s l'ajout : rouvrez-le. Rien n'est enregistr\u{e9}.",
+        ))
+    } else {
+        Some(tr(
+            "Ajout de fichiers en cours : rien n'est enregistr\u{e9}, recommencez dans un instant.",
+        ))
+    }
 }
 
 fn store() -> Store {
@@ -481,6 +517,18 @@ pub fn set_state(state: IntakeStateDto) {
 /// Puts an apply report on the page (tests).
 pub fn set_report(report: IntakeReportDto) {
     store().report.set(Some(report));
+}
+
+/// Puts a file being sent on the page (tests).
+pub fn set_upload(name: &str) {
+    store().uploads.update(|u| {
+        u.push(Upload {
+            id: name.to_string(),
+            name: name.to_string(),
+            total: 1,
+            ..Default::default()
+        })
+    });
 }
 
 /// Changes what the operator chose (tests; the page does it from its fields).
@@ -850,7 +898,7 @@ mod send {
         s.busy.set(true);
         s.report.set(None);
         s.error.set(None);
-        APPLYING.with(|a| a.set(true));
+        applying_started();
         spawn_local(async move {
             let reply = sf_call::<IntakeReportDto>(
                 "ws_intake_apply",
@@ -1076,6 +1124,7 @@ fn file_row(p: Page, ctl: ProjectCtl, dto: IntakeFileDto) -> impl IntoView {
                     }>{tr("Retirer")}</button>
             </div>
             {(!dto.problem.is_empty()).then(|| view! { <p class="blockers" role="alert">{tr_msg(&dto.problem)}</p> })}
+            {(!dto.note.is_empty()).then(|| view! { <p class="muted">{format!("{} : {}", tr("Aucun \u{e9}quipement lu"), tr_msg(&dto.note))}</p> })}
             {columns}
             {adds.map(|text| view! { <p class="muted">{text}</p> })}
             {(dto.kind == "equipment").then(|| reading(p, f))}
@@ -1440,6 +1489,11 @@ fn footer(p: Page) -> impl IntoView {
 fn results(report: IntakeReportDto) -> impl IntoView {
     let section = use_context::<RwSignal<Section>>();
     let done = report.results.iter().any(|r| r.ok && r.added > 0);
+    // The throw distance of a new setup is typed on the projection page.
+    let projectors = report
+        .results
+        .iter()
+        .any(|r| r.ok && r.added > 0 && r.subject == "projectors");
     let rows = report
         .results
         .iter()
@@ -1471,6 +1525,7 @@ fn results(report: IntakeReportDto) -> impl IntoView {
                     {link(Section::Gear, tr("\u{c9}quipement et patch"))}
                     {link(Section::Drawings, tr("Cable Path"))}
                     {link(Section::VideoLed, tr("Vid\u{e9}o et LED"))}
+                    {projectors.then(|| link(Section::Rigging, tr("Gr\u{e9}age et optique")))}
                 </div>
             })}
         </div>
@@ -1571,6 +1626,13 @@ pub fn IntakeSection(ctl: ProjectCtl) -> impl IntoView {
                     }
                 } />
             </ul>
+            // With files listed, the footer removes everything; before that, this does.
+            {move || (!staged.get() && uploads.with(|u| u.iter().any(|x| x.error.is_none()))).then(|| view! {
+                <button type="button" class="btn compact" data-testid="intake-cancel" on:click=move |_| {
+                    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+                    send::discard();
+                }>{tr("Annuler l'envoi")}</button>
+            })}
             {move || error.get().map(|e| view! { <p role="alert" class="blockers">{tr_msg(&e)}</p> })}
             {move || report.get().map(results)}
             {review}

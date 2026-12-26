@@ -506,12 +506,13 @@ pub fn App() -> impl IntoView {
                         if drawing {
                             reset_canvas();
                         }
-                        apply_ws.run(st)
+                        apply_ws.run(st);
+                        crate::intake_ui::applied();
                     }
-                    Ok(None) => {}
-                    Err(e) => toolbar_error.set(Some(e)),
+                    Ok(None) => crate::intake_ui::applied(),
+                    // Saves stay blocked: a page would write its older document back.
+                    Err(e) => toolbar_error.set(Some(crate::intake_ui::refresh_failed(e))),
                 }
-                crate::intake_ui::applied();
             });
         },
     )));
@@ -520,82 +521,78 @@ pub fn App() -> impl IntoView {
     // the previous state stays and the error goes to `err`. `guard` drops the
     // call while another one is in flight (notes are saved on blur and are
     // never dropped).
-    let invoke_ws = move |cmd: &'static str,
-                          args: Value,
-                          err: RwSignal<Option<String>>,
-                          guard: bool| {
-        // A page open now still holds the documents as they were before the intake.
-        if crate::intake_ui::applying() {
-            err.set(Some(
-                    tr("Ajout de fichiers en cours : rien n'est enregistr\u{e9}, recommencez dans un instant.").into(),
-                ));
-            return;
-        }
-        if guard {
-            if busy.get_untracked() {
+    let invoke_ws =
+        move |cmd: &'static str, args: Value, err: RwSignal<Option<String>>, guard: bool| {
+            // A page open now still holds the documents as they were before the intake.
+            if let Some(why) = crate::intake_ui::blocked_reason() {
+                err.set(Some(why.into()));
                 return;
             }
-            busy.set(true);
-        }
-        leptos::task::spawn_local(async move {
-            match crate::api::ws_command(cmd, args).await {
-                Ok(st) => {
-                    err.set(None);
-                    match cmd {
-                        "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
-                        "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
-                            reset_canvas()
-                        }
-                        "ws_trace" => {
-                            picks.set(Vec::new());
-                            ws.tool.set(Tool::Select);
-                            ws.selection.set(Selection::None);
-                        }
-                        "ws_trace_planned" => {
-                            picks.set(Vec::new());
-                            ws.tool.set(Tool::Select);
-                            match planned.get_untracked() {
-                                Some(id) => ws.selection.set(Selection::Route(id)),
-                                None => ws.selection.set(Selection::None),
-                            }
-                            planned.set(None);
-                        }
-                        "ws_edit_route" => {
-                            picks.set(Vec::new());
-                            ws.pick_cursor.set(None);
-                            ws.tool.set(Tool::Select);
-                            match editing.get_untracked() {
-                                Some(id) => ws.selection.set(Selection::Route(id)),
-                                None => ws.selection.set(Selection::None),
-                            }
-                            editing.set(None);
-                        }
-                        "ws_edit_run" => {
-                            picks.set(Vec::new());
-                            ws.pick_cursor.set(None);
-                            ws.tool.set(Tool::Select);
-                            ws.editing_run.set(None);
-                        }
-                        "ws_remove_route" => ws.selection.set(Selection::None),
-                        "ws_calibrate_drawing" => {
-                            ws.calib.set(Vec::new());
-                            ws.tool.set(Tool::Select);
-                        }
-                        "ws_apply_inventory" => inv_preview.set(None),
-                        "ws_apply_pullsheet" => sheet_preview.set(None),
-                        "ws_create_cable_type" | "ws_update_cable_type" => lib_form.set(None),
-                        "ws_apply_library" => lib_preview.set(None),
-                        _ => {}
-                    }
-                    apply_ws.run(st);
-                }
-                Err(e) => err.set(Some(e)),
-            }
             if guard {
-                busy.set(false);
+                if busy.get_untracked() {
+                    return;
+                }
+                busy.set(true);
             }
-        });
-    };
+            leptos::task::spawn_local(async move {
+                match crate::api::ws_command(cmd, args).await {
+                    Ok(st) => {
+                        err.set(None);
+                        match cmd {
+                            "ws_accept_issue" | "ws_withdraw_issue" => review_open.set(None),
+                            "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
+                                reset_canvas()
+                            }
+                            "ws_trace" => {
+                                picks.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                                ws.selection.set(Selection::None);
+                            }
+                            "ws_trace_planned" => {
+                                picks.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                                match planned.get_untracked() {
+                                    Some(id) => ws.selection.set(Selection::Route(id)),
+                                    None => ws.selection.set(Selection::None),
+                                }
+                                planned.set(None);
+                            }
+                            "ws_edit_route" => {
+                                picks.set(Vec::new());
+                                ws.pick_cursor.set(None);
+                                ws.tool.set(Tool::Select);
+                                match editing.get_untracked() {
+                                    Some(id) => ws.selection.set(Selection::Route(id)),
+                                    None => ws.selection.set(Selection::None),
+                                }
+                                editing.set(None);
+                            }
+                            "ws_edit_run" => {
+                                picks.set(Vec::new());
+                                ws.pick_cursor.set(None);
+                                ws.tool.set(Tool::Select);
+                                ws.editing_run.set(None);
+                            }
+                            "ws_remove_route" => ws.selection.set(Selection::None),
+                            "ws_calibrate_drawing" => {
+                                ws.calib.set(Vec::new());
+                                ws.tool.set(Tool::Select);
+                            }
+                            "ws_apply_inventory" => inv_preview.set(None),
+                            "ws_apply_pullsheet" => sheet_preview.set(None),
+                            "ws_create_cable_type" | "ws_update_cable_type" => lib_form.set(None),
+                            "ws_apply_library" => lib_preview.set(None),
+                            _ => {}
+                        }
+                        apply_ws.run(st);
+                    }
+                    Err(e) => err.set(Some(e)),
+                }
+                if guard {
+                    busy.set(false);
+                }
+            });
+        };
     let in_project = move || wst.with_untracked(Option::is_some);
 
     // New / Open go through the project workspace; the demo save keeps the
@@ -648,6 +645,7 @@ pub fn App() -> impl IntoView {
                             path.set(opened.clone());
                             active.set(Some(opened));
                             apply_ws.run(st);
+                            crate::intake_ui::applied();
                         }
                         Err(e) => toolbar_error.set(Some(e)),
                     }
@@ -887,6 +885,7 @@ pub fn App() -> impl IntoView {
                             path.set(saved.clone());
                             active.set(Some(saved));
                             apply_ws.run(st);
+                            crate::intake_ui::applied();
                         }
                         Err(e) => {
                             toolbar_error.set(Some(e.clone()));
@@ -918,6 +917,7 @@ pub fn App() -> impl IntoView {
                     review_error.set(None);
                     reset_view();
                     apply_ws.run(st);
+                    crate::intake_ui::applied();
                     busy.set(false);
                     return;
                 }
