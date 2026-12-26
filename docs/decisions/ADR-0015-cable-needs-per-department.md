@@ -104,7 +104,8 @@ The physical cable: SDI / BNC, HDMI, DVI, DisplayPort, Fibre, Network, Audio
 XLR, Speaker, DMX, USB, Socapex, Power. It is read from the type name (trace,
 then sheet), else from the diagram's connector and signal. A name the table does
 not know takes the connector the library or the inventory gives that type, else
-it is its own category under that name (`P4`, `337`), never forced into another.
+it is its own category under that name (`P4`, `337`), never forced into another;
+case, accents and dashes do not make two names.
 XLR with 4 pins or more is DMX only when the name or the signal says so. No
 information at all is "unknown". Categories hold the cable types, and types hold
 the stock lengths.

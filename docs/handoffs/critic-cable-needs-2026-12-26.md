@@ -3,7 +3,7 @@
 - **Owner:** CRITIC (read-only subagent). It cannot write files, so GIDEON recorded this from its reports.
 - **Date:** 2026-12-26
 - **Scope:** `crates/needs`, `app-core/workspace/needs.rs`, the CSV export and ADR-0015.
-- **Method:** reading only. CRITIC ran nothing. GIDEON turned the findings into tests, saw them fail, then fixed them.
+- **Method:** reading only. CRITIC ran nothing. GIDEON turned the findings into tests before fixing them.
 
 ## Round 1: 15 findings (1 critical, 7 high)
 
