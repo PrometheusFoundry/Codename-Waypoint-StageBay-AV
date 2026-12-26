@@ -37,3 +37,8 @@ Slice 2: easy regroup view (move cables between departments in one click); slice
 Plan pane, Departments section: "Unassigned / All" switch, one row per traced cable with one coloured square per department (one click assigns, one save, all or nothing through the existing bulk assign), and an "All of these →" row of squares for the whole shown list. UI only, no migration, no new command.
 Checks: desktop-ui tests (all pass) incl. `department_prompt.rs`, wasm32 check pass. NOT RUN: real window.
 Slice 3 (cabling list page) waits for the needs thread's `ws_cable_needs` (not on main yet).
+
+## Slice 3: "Besoins en câbles" tab (branch claude/cable-needs-page, stacked on PR 343)
+New bottom tab next to Statistiques: department > category > cable type with stock pieces, measured and provisional lengths in separate columns, findings ("À vérifier") through `tr_msg`, Actualiser, and CSV export (summary / cables). Calls `ws_cable_needs` once when the tab opens and on Actualiser, never per edit. The UI adds up nothing. Files: `apps/desktop-ui/src/needs_ui.rs`, `schedule_tabs.rs`, `takeoff.rs`, `app.rs` (NeedsCtl context), style, English texts, test in `tests/department_prompt.rs`.
+Checks: desktop-ui tests pass (49 test binaries ok), wasm32 check pass. NOT RUN: real window, Tauri crate, Windows; the page has only been rendered with synthetic data in SSR.
+Branch also contains PR 342's commit (regroup list) until that merges.

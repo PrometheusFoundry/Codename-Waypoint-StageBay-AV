@@ -1034,6 +1034,10 @@ pub fn TakeoffPanel(
                                 crate::schedule_tabs::BottomTab::PullSheets => view! { <crate::schedule_tabs::PullSheetsTab entries=extra.clone() /> }.into_any(),
                                 crate::schedule_tabs::BottomTab::Groups => view! { <crate::schedule_tabs::GroupsTab entries=extra.clone() /> }.into_any(),
                                 crate::schedule_tabs::BottomTab::Statistics => view! { <crate::schedule_tabs::StatsTab entries=extra.clone() /> }.into_any(),
+                                crate::schedule_tabs::BottomTab::Needs => match (use_context::<Workspace>(), use_context::<crate::needs_ui::NeedsCtl>()) {
+                                    (Some(ws), Some(ctl)) => view! { <crate::needs_ui::CableNeedsTab ws=ws ctl=ctl /> }.into_any(),
+                                    _ => ().into_any(),
+                                },
                             }}
                         </div>
                         <div class="tk-main" class:hidden=move || tab.get() != crate::schedule_tabs::BottomTab::Schedule>
