@@ -3925,8 +3925,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Choose",
     ),
     (
-        "La distance de projection se saisit sur la page de projection.",
-        "Type the throw distance on the projection page.",
+        "La distance de projection se saisit sur la page Gr\u{e9}age et optique.",
+        "Type the throw distance on the Rigging and optics page.",
     ),
     (
         "Nommer les premi\u{e8}res voies de la console",
@@ -3965,7 +3965,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "audio channel(s)",
     ),
     (
-        "Un \u{e9}cran coch\u{e9} n'a pas sa taille et ses pixels.",
+        "Un \u{e9}cran coch\u{e9} n'a pas sa taille ou ses pixels.",
         "A ticked screen is missing its size or pixels.",
     ),
     (

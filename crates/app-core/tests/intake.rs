@@ -895,6 +895,18 @@ fn a_drawing_already_in_the_project_is_not_added_again() {
 }
 
 #[test]
+fn a_document_already_in_the_project_counts_as_nothing_added() {
+    let (dir, mut ws) = project("document-twice");
+    for expected in [1, 0] {
+        add(&mut ws, &dir, "notes.txt", b"synthetic notes");
+        let st = ws.intake_state().unwrap();
+        let report = ws.intake_apply(&all_of(&st), AT).unwrap();
+        ok(&report);
+        assert_eq!(added(&report, "notes.txt"), expected);
+    }
+}
+
+#[test]
 fn avoffice_and_ledwall_files_use_the_existing_imports() {
     let (dir, mut ws) = project("apps");
     let a = add(&mut ws, &dir, "show.avoffice", AVO.as_bytes());

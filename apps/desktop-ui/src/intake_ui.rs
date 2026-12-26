@@ -459,10 +459,11 @@ pub fn applying_started() {
 pub fn refresh_failed(error: String) -> String {
     UNREAD.with(|u| u.set(true));
     format!(
-        "{} ({error})",
+        "{} ({})",
         tr(
             "Les fichiers sont ajout\u{e9}s, mais le projet n'a pas pu \u{ea}tre relu : rouvrez le projet avant de continuer."
-        )
+        ),
+        tr_msg(&error)
     )
 }
 
@@ -1404,7 +1405,7 @@ fn video_preset(p: Page) -> impl IntoView {
                 <For each=move || p.st.with(|s| s.projectors.clone()) key=|x| format!("{x:?}") children=move |x| projector_row(p, x) />
                 <For each=move || p.st.with(|s| s.led.clone()) key=|x| format!("{x:?}") children=move |x| wall_row(p, x) />
             </ul>
-            {move || projectors.get().then(|| view! { <p class="muted">{tr("La distance de projection se saisit sur la page de projection.")}</p> })}
+            {move || projectors.get().then(|| view! { <p class="muted">{tr("La distance de projection se saisit sur la page Gr\u{e9}age et optique.")}</p> })}
         </details>
     }
 }
@@ -1476,7 +1477,7 @@ fn footer(p: Page) -> impl IntoView {
     view! {
         <div class="intake-foot">
             <span>{counts}</span>
-            {move || blocked.get().then(|| view! { <span class="chip bad">{tr("Un \u{e9}cran coch\u{e9} n'a pas sa taille et ses pixels.")}</span> })}
+            {move || blocked.get().then(|| view! { <span class="chip bad">{tr("Un \u{e9}cran coch\u{e9} n'a pas sa taille ou ses pixels.")}</span> })}
             {move || wait.get().map(|why| view! { <span class="chip warn" role="status">{why}</span> })}
             <span class="spacer"></span>
             <button type="button" class="btn primary" data-testid="intake-apply"

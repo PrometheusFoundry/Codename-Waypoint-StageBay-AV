@@ -1504,9 +1504,10 @@ impl ProjectWorkspace {
             // Equipment lists go with the documents transaction.
             FileKind::EquipmentList => 0,
             FileKind::Document => {
-                self.store_mut()
+                let done = self
+                    .store_mut()
                     .register_source(&path, SourcePolicy::Copy)?;
-                1
+                u32::from(done.newly_registered)
             }
             FileKind::Drawing => {
                 // The same content is one source: a plan the project has is left as it

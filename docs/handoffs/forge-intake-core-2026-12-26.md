@@ -81,7 +81,7 @@ A reader panic could not be provoked with a synthetic file; only the guard itsel
 | `cargo test -p cablepath-app-core` (full) | VERIFIED: all passed, intake 36, lib 10; intake and lib re-run after the last edit |
 | `cargo test -p cablepath-app-dto` | VERIFIED: 31 passed |
 | `cargo test -p cablepath-desktop-ui --test i18n_msg` | VERIFIED: 2 passed |
-| `cargo clippy --no-deps -p app-core -p project-store --all-targets -D warnings` | VERIFIED (existing manifest warning on `cablepath-view`) |
+| `cargo clippy --no-deps -p cablepath-app-core -p cablepath-project-store --all-targets -D warnings` | VERIFIED (existing manifest warning on `cablepath-view`) |
 | `cargo clippy --no-deps -p cablepath-desktop-tauri -D warnings` (Linux) | VERIFIED |
 | `cargo build -p cablepath-app-core --example webhost` | VERIFIED; curl smoke not repeated after this round |
 | Windows and macOS branches of `process_alive` | NOT RUN (no target in the container) |
