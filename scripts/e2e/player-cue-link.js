@@ -59,6 +59,18 @@ const wait = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms; 
       await send({ op: 'update', id: 99, cue: base });
       assert.equal(await pb.evaluate(() => playback.show.cues.some((c) => c.id === 'sb-99')), false);
     });
+    await check('the page can ask for the size of a picture, as it shows', async () => {
+      const pic = at('Pic.mp4'); ff('-i', 'testsrc=size=320x180:rate=10:d=1', '-pix_fmt', 'yuv420p', pic);
+      const page0 = pb.parentFrame();
+      await page0.evaluate(() => { window.__info = []; window.addEventListener('message', (e) => { if (e.data && e.data.stagebayMediaInfo) window.__info.push(e.data.stagebayMediaInfo); }); });
+      await send({ op: 'probe', file: pic });
+      await send({ op: 'probe', file: at('missing.mp4') });
+      await wait('both answers', async () => (await page0.evaluate(() => window.__info.length)) >= 2);
+      const got = await page0.evaluate(() => window.__info);
+      const one = got.find((g) => g.file === pic), none = got.find((g) => /missing/.test(g.file));
+      assert.deepEqual([one.width, one.height], [320, 180]);
+      assert.deepEqual([none.width, none.height], [0, 0], 'a file that cannot be measured says 0, not a guess');
+    });
     await check('stop all ends it', async () => {
       await send({ op: 'stopAll' });
       await wait('silence', async () => !(await runs()).length);

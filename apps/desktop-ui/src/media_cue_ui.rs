@@ -134,6 +134,31 @@ pub fn output_choices() -> Vec<(String, String)> {
     Vec::new()
 }
 
+/// The size in pixels of a picture file as it shows (the player measured it, see `cue-link.js`), or `None`
+/// while that is not known: the player is not running, or the file is not measured yet.
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+pub fn media_size(file: &str) -> Option<(f64, f64)> {
+    let info = js_sys::Reflect::get(&js_sys::global(), &wasm_bindgen::JsValue::from_str("stagebayMediaInfo")).ok()?;
+    let one = js_sys::Reflect::get(&info, &wasm_bindgen::JsValue::from_str(file)).ok()?;
+    let n = |k: &str| js_sys::Reflect::get(&one, &wasm_bindgen::JsValue::from_str(k)).ok()?.as_f64();
+    let (w, h) = (n("width")?, n("height")?);
+    (w > 0.0 && h > 0.0).then_some((w, h))
+}
+
+#[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+pub fn media_size(_file: &str) -> Option<(f64, f64)> {
+    None
+}
+
+/// Ask the player to measure `file`; the answer arrives later (`stagebay-media-info` on the window).
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+pub fn ask_size(file: &str) {
+    let _ = crate::api::media_send(&serde_json::json!({ "op": "probe", "file": file }));
+}
+
+#[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+pub fn ask_size(_file: &str) {}
+
 /// A picture cue whose output the player does not have: it would play to nothing.
 /// Quiet while the player has not told its outputs (`choices` empty) and for sound.
 pub fn output_missing(choices: &[(String, String)], m: &MediaCue) -> bool {

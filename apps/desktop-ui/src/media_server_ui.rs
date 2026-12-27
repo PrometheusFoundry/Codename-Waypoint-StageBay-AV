@@ -599,6 +599,12 @@ fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
     }
 }
 
+/// The file of a video or image cue (a picture the player can measure), or `None`.
+fn picture_file(c: &CueDto) -> Option<String> {
+    let m = showcontrol::media_cue(&c.payload).ok()?;
+    (m.kind != MediaKind::Audio && !m.file.is_empty()).then_some(m.file)
+}
+
 #[component]
 fn Inspector(
     ctl: ProjectCtl,
@@ -608,6 +614,20 @@ fn Inspector(
 ) -> impl IntoView {
     let list = ctl.cue_list;
     let ws = use_context::<Workspace>();
+    // The player measures a picture when asked (`media_cue_ui::ask_size`): the pixel boxes of the crop wait for it.
+    let info_tick = RwSignal::new(0u32);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let handle = leptos::prelude::window_event_listener_untyped("stagebay-media-info", move |_| {
+            info_tick.update(|n| *n += 1);
+        });
+        on_cleanup(move || handle.remove());
+        Effect::new(move |_| {
+            if let Some(file) = current.with(|c| c.as_ref().and_then(|c| picture_file(c))) {
+                crate::media_cue_ui::ask_size(&file);
+            }
+        });
+    }
     let tabs = move || current.get().map(|c| tabs_for(&c)).unwrap_or_default();
     // A tab the cue does not have falls back to Basics.
     let shown = move || {
@@ -664,6 +684,33 @@ fn Inspector(
                                 {opts.iter().map(|o| { let o: &'static str = o; view! { <option value=o selected=move || text() == o>{props_ui::choice_label(o)}</option> } }).collect_view()}
                             </select></label>
                     }.into_any(),
+                    Kind::Num { min, max, step } if props_ui::is_crop(key) => {
+                        // A crop edge is kept in percent; the pixel box beside it counts on the picture's own size.
+                        let size = move || {
+                            info_tick.get();
+                            current.with(|c| c.as_ref().and_then(picture_file)).and_then(|f| crate::media_cue_ui::media_size(&f))
+                        };
+                        let px_text = move || match (size(), now().and_then(|v| v.as_f64())) {
+                            (Some(sz), Some(p)) => props_ui::crop_px(key, p, sz).to_string(),
+                            _ => String::new(),
+                        };
+                        view! {
+                            <label title=format!("{min} \u{2013} {max}")>{props_ui::label(key)}<small class="muted qw-range">{format!(" {min}\u{2013}{max}")}</small>
+                                <input class="field mono" type="number" min=min max=max step=step data-testid=format!("mp-{key}")
+                                    prop:value=text on:change=move |ev| on_change(event_target_value(&ev)) /></label>
+                            <label class="qw-px">{tr("en pixels de l\u{2019}image")}
+                                <input class="field mono" type="text" data-testid=format!("mp-px-{key}")
+                                    placeholder=move || if size().is_some() { "px".to_string() } else { tr("lecteur arr\u{ea}t\u{e9}").to_string() }
+                                    prop:value=px_text
+                                    on:change=move |ev| {
+                                        let input = event_target_value(&ev);
+                                        let sz = size();
+                                        if let Some(id) = id() {
+                                            commit(ctl, id, error, |c| props_ui::set_crop_px(c, key, &input, sz));
+                                        }
+                                    } /></label>
+                        }.into_any()
+                    }
                     Kind::Num { min, max, step } => view! {
                         <label title=format!("{min} \u{2013} {max}")>{props_ui::label(key)}<small class="muted qw-range">{format!(" {min}\u{2013}{max}")}</small>
                             <input class="field mono" type="number" min=min max=max step=step data-testid=format!("mp-{key}")
