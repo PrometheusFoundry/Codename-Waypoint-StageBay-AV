@@ -210,3 +210,14 @@ Throwaway build of origin/main 51b309a (includes PR 321, not PR 334 or 340), own
 
 - Disk space before / after: NOT RUN (cloud session, check build only). Storage recovered: none. Build artifacts removed: none.
 - Remaining oversized directories: UNVERIFIED. Cleanup skipped: all. Recommended: none.
+
+## M16: warning when a picture's output is not in the player
+
+- The output list itself (pick from the player's outputs) was merged in PR 351. This adds the warning: when a video or image cue starts and the player has told its outputs but not the cue's output, the desk shows "Output not in the player: <id>". The cue still starts. Sound cues and a player that has not reported its outputs yet give no warning.
+- Files: `media_cue_ui.rs` (`output_missing`), `show_run.rs` (`run_media`), `i18n_en.rs`.
+- Checks: desktop-ui lib 56 pass (includes a new test), i18n test 7 pass, wasm32 + tauri `cargo check` compiles (all VERIFIED). NOT RUN: a real window with an output removed from the player.
+
+## Storage & Cleanup Report
+
+- Disk space before / after: NOT RUN (cloud session). Storage recovered: none. Build artifacts removed: none.
+- Remaining oversized directories: UNVERIFIED. Cleanup skipped: all. Recommended: none.

@@ -2584,6 +2584,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Sens", "Direction"),
     ("Sortie", "Output"),
     ("introuvable dans le lecteur", "not in the player"),
+    ("Sortie introuvable dans le lecteur :", "Output not in the player:"),
     ("Bidirectionnel", "Bidirectional"),
     ("Ajouter le module", "Add module"),
     ("Retirer le patch", "Remove patch"),
