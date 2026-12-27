@@ -203,3 +203,18 @@ pub fn tally(checks: &[Check]) -> (usize, usize) {
         checks.iter().filter(|c| c.level == Level::Warning).count(),
     )
 }
+
+/// A display of the project the operator can aim a cue at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScreenRow {
+    pub name: String,
+    /// `led-wall` or `screen`.
+    pub kind: &'static str,
+    pub width_px: u64,
+    pub height_px: u64,
+}
+
+/// One line for the list, in the project's own order.
+pub fn screen_summary(r: &ScreenRow) -> String {
+    format!("{} \u{b7} {}\u{d7}{} px", r.name, r.width_px, r.height_px)
+}

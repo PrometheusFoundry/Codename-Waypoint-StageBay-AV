@@ -72,3 +72,21 @@ fn missing_file_answers_become_errors() {
     let en = cablepath_desktop_ui::i18n_msg::to_english(&c[0].text);
     assert_ne!(en, c[0].text);
 }
+
+#[test]
+fn screens_list_custom_screens_and_ignores_bad_input() {
+    use cablepath_desktop_ui::liveops_ui::screens_of;
+    assert!(screens_of(None).is_empty());
+    assert!(screens_of(Some("not json")).is_empty());
+    let mut p = cablepath_ledwall::LedProject::default();
+    let mm = |v| cablepath_domain::Length::from_mm(v).expect("fits");
+    p.screens.push(
+        cablepath_ledwall::screen::Screen::new("Projo", mm(4000), mm(2250), 1920, 1080).unwrap(),
+    );
+    let rows = screens_of(Some(&serde_json::to_string(&p).unwrap()));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].kind, rows[0].width_px, rows[0].height_px),
+        ("screen", 1920, 1080)
+    );
+}
