@@ -1,0 +1,187 @@
+//! Source-to-destination map. A route says *intent*: this destination should
+//! show this source. `check_routes` compares intent with what discovery saw.
+//! It reports; it never invents a source, and it never says "connected".
+
+use crate::mdns::NdiSource;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DestinationKind {
+    Screen,
+    LedProcessor,
+    Projector,
+    ConfidenceMonitor,
+    Recorder,
+    AudioInput,
+}
+
+/// A place a source should land. Comes from the project (gear, LED wall).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Destination {
+    pub id: String,
+    pub name: String,
+    pub kind: DestinationKind,
+}
+
+/// One routed pair. `source` is the NDI sender name as announced.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Route {
+    pub source: String,
+    pub destination: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Finding {
+    /// The route names a destination that is not in the project.
+    UnknownDestination { destination: String },
+    /// The source was not announced on the network (yet).
+    SourceNotSeen { source: String, destination: String },
+    /// One destination has two sources: only one can be on it.
+    DestinationHasTwoSources {
+        destination: String,
+        sources: Vec<String>,
+    },
+    /// A destination of the project has no route at all.
+    DestinationUnrouted { destination: String },
+    /// Two announced senders share one name (the route would be ambiguous).
+    DuplicateSourceName { source: String },
+}
+
+/// Findings in a stable order. `seen` is the latest discovery result.
+pub fn check_routes(
+    destinations: &[Destination],
+    routes: &[Route],
+    seen: &[NdiSource],
+) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for s in seen {
+        *counts.entry(s.name.as_str()).or_default() += 1;
+    }
+    for (name, n) in &counts {
+        if *n > 1 {
+            out.push(Finding::DuplicateSourceName {
+                source: (*name).to_owned(),
+            });
+        }
+    }
+    let mut per_dest: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for r in routes {
+        if !destinations.iter().any(|d| d.id == r.destination) {
+            out.push(Finding::UnknownDestination {
+                destination: r.destination.clone(),
+            });
+            continue;
+        }
+        if !counts.contains_key(r.source.as_str()) {
+            out.push(Finding::SourceNotSeen {
+                source: r.source.clone(),
+                destination: r.destination.clone(),
+            });
+        }
+        let v = per_dest.entry(r.destination.as_str()).or_default();
+        if !v.contains(&r.source.as_str()) {
+            v.push(r.source.as_str());
+        }
+    }
+    for (dest, srcs) in &per_dest {
+        if srcs.len() > 1 {
+            out.push(Finding::DestinationHasTwoSources {
+                destination: (*dest).to_owned(),
+                sources: srcs.iter().map(|s| (*s).to_owned()).collect(),
+            });
+        }
+    }
+    for d in destinations {
+        if !per_dest.contains_key(d.id.as_str()) && !routes.iter().any(|r| r.destination == d.id) {
+            out.push(Finding::DestinationUnrouted {
+                destination: d.id.clone(),
+            });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dest(id: &str) -> Destination {
+        Destination {
+            id: id.into(),
+            name: id.into(),
+            kind: DestinationKind::Screen,
+        }
+    }
+    fn src(name: &str) -> NdiSource {
+        NdiSource {
+            name: name.into(),
+            host: "h.local".into(),
+            port: 5961,
+            addresses: vec![],
+            txt: Default::default(),
+        }
+    }
+    fn route(s: &str, d: &str) -> Route {
+        Route {
+            source: s.into(),
+            destination: d.into(),
+        }
+    }
+
+    #[test]
+    fn clean_map_has_no_findings() {
+        let f = check_routes(&[dest("led")], &[route("CAM1", "led")], &[src("CAM1")]);
+        assert!(f.is_empty());
+    }
+
+    #[test]
+    fn missing_source_is_reported_not_invented() {
+        let f = check_routes(&[dest("led")], &[route("CAM1", "led")], &[]);
+        assert_eq!(
+            f,
+            vec![Finding::SourceNotSeen {
+                source: "CAM1".into(),
+                destination: "led".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn unknown_destination_and_unrouted_destination() {
+        let f = check_routes(
+            &[dest("a"), dest("b")],
+            &[route("S", "zz"), route("S", "a")],
+            &[src("S")],
+        );
+        assert!(f.contains(&Finding::UnknownDestination {
+            destination: "zz".into()
+        }));
+        assert!(f.contains(&Finding::DestinationUnrouted {
+            destination: "b".into()
+        }));
+        assert_eq!(f.len(), 2);
+    }
+
+    #[test]
+    fn two_sources_on_one_destination() {
+        let f = check_routes(
+            &[dest("a")],
+            &[route("S1", "a"), route("S2", "a"), route("S1", "a")],
+            &[src("S1"), src("S2")],
+        );
+        assert_eq!(
+            f,
+            vec![Finding::DestinationHasTwoSources {
+                destination: "a".into(),
+                sources: vec!["S1".into(), "S2".into()]
+            }]
+        );
+    }
+
+    #[test]
+    fn duplicate_sender_names_flagged() {
+        let f = check_routes(&[], &[], &[src("X"), src("X")]);
+        assert_eq!(f, vec![Finding::DuplicateSourceName { source: "X".into() }]);
+    }
+}

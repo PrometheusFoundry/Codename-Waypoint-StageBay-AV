@@ -821,6 +821,10 @@ name = "cablepath-signalflow"
 version = "0.1.0"
 
 [[package]]
+name = "cablepath-signalnet"
+version = "0.1.0"
+
+[[package]]
 name = "cablepath-timing"
 version = "0.1.0"
 
