@@ -2251,6 +2251,7 @@ fn english_mode_shows_no_french_leftovers_on_any_page() {
         Section::Audio,
         Section::IpList,
         Section::Sources,
+        Section::DmxMonitor,
         Section::Racks,
         Section::GearList,
     ] {

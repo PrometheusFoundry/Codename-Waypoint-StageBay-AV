@@ -1253,6 +1253,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE cues_v46 RENAME TO cues;
     ",
     ),
+    (
+        47,
+        "network routes: which source feeds which screen (ADR-0019)",
+        "
+    CREATE TABLE net_routes (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        json TEXT NOT NULL CHECK (json_valid(json))
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1360,6 +1370,7 @@ pub struct ProjectStore {
 
 mod archive;
 mod audio;
+mod net_routes;
 mod backups;
 mod cable_departments;
 mod ceiling;

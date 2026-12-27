@@ -80,6 +80,8 @@
     deessOn: false, deessListen: false, deessThresh: -30, deessFreq: 6500, deessQ: 2, deessHp: 3000, deessLp: 12000,
     compOn: false, compThreshold: -24, compRatio: 4, compAttack: 0.003, compRelease: 0.25, compMakeup: 0,
     compSidechain: '', // id of another cue whose audio drives this compressor (ducking); '' = its own audio
+    // Extra effect slot: fxType 'off' | 'echo' | 'notch'. Echo uses fxTime (s), fxFeedback (%), fxMix (%); notch uses fxFreq (Hz), fxQ.
+    fxType: 'off', fxTime: 0.35, fxFeedback: 35, fxMix: 30, fxFreq: 1000, fxQ: 8,
     // Stereo VST3 insert chain, processed by the native host (native/bin/sp-vsthost.exe).
     vst: { bypass: false, slots: [] },
   };

@@ -36,6 +36,9 @@ fn reply(s: &mut std::net::TcpStream, code: &str, ctype: &str, body: &[u8]) {
 static NDI: std::sync::Mutex<Option<cablepath_app_core::ndiwatch::NdiWatch>> =
     std::sync::Mutex::new(None);
 
+static DMX: std::sync::Mutex<Option<cablepath_app_core::dmxwatch::DmxWatch>> =
+    std::sync::Mutex::new(None);
+
 fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Value, String> {
     let ser = |r: Result<_, cablepath_app_core::AppError>| -> Result<Value, String> {
         r.map_err(|e| e.to_string())
@@ -71,6 +74,10 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
             let w = ws.as_mut().ok_or("aucun projet ouvert")?;
             let p = a.get("project").and_then(Value::as_str);
             ser(w.set_led_project(p))
+        }
+        "ws_set_net_routes" => {
+            let w = ws.as_mut().ok_or("aucun projet ouvert")?;
+            ser(w.set_net_routes(a.get("routes").and_then(Value::as_str)))
         }
         "ws_set_audio_strips" => {
             let w = ws.as_mut().ok_or("aucun projet ouvert")?;
@@ -111,6 +118,27 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
             *g = Some(w);
             serde_json::to_value(st).map_err(|e| e.to_string())
         }
+        "dmx_watch_start" => {
+            let mut g = DMX.lock().map_err(|e| e.to_string())?;
+            *g = None;
+            let first = a.get("first").and_then(Value::as_u64).unwrap_or(1) as u16;
+            let w = cablepath_app_core::dmxwatch::DmxWatch::start(&s("card"), first)?;
+            let st = w.status();
+            *g = Some(w);
+            serde_json::to_value(st).map_err(|e| e.to_string())
+        }
+        "dmx_watch_stop" => {
+            *DMX.lock().map_err(|e| e.to_string())? = None;
+            Ok(Value::Null)
+        }
+        "dmx_watch_status" => serde_json::to_value(
+            DMX.lock()
+                .map_err(|e| e.to_string())?
+                .as_ref()
+                .map(|w| w.status())
+                .unwrap_or_default(),
+        )
+        .map_err(|e| e.to_string()),
         "ndi_stop" => {
             *NDI.lock().map_err(|e| e.to_string())? = None;
             Ok(Value::Null)

@@ -18,6 +18,7 @@ pub mod equipment;
 pub mod grouping;
 mod intake;
 mod intake_bounds;
+pub mod dmxwatch;
 pub mod ndiwatch;
 pub use intake::sweep_intake_staging;
 pub mod inventory;

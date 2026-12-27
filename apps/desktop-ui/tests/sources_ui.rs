@@ -1,5 +1,5 @@
 use cablepath_app_dto::{NdiSourceDto, NdiStatusDto};
-use cablepath_desktop_ui::sources_ui::{SourceList, SourcesSection, address_text};
+use cablepath_desktop_ui::sources_ui::{SourceList, SourcesSection, address_text, route_findings};
 use cablepath_desktop_ui::workspace_state::{Section, Space};
 use leptos::prelude::*;
 
@@ -15,7 +15,7 @@ fn list_html(status: NdiStatusDto) -> String {
 fn page_is_in_the_network_space_and_starts_off() {
     assert_eq!(Space::of(Section::Sources), Some(Space::Network));
     let owner = Owner::new();
-    let html = owner.with(|| view! { <SourcesSection /> }.to_html());
+    let html = owner.with(|| view! { <SourcesSection ctl=None /> }.to_html());
     assert!(html.contains("data-testid=\"ndi-off\""));
     assert!(html.contains("https://ndi.video"));
     assert!(html.contains("registered trademark of Vizrt NDI AB"));
@@ -51,5 +51,30 @@ fn list_shows_announced_sources_only_when_on() {
             ..Default::default()
         })
         .contains("ndi-off")
+    );
+}
+
+#[test]
+fn missing_source_is_only_reported_while_listening() {
+    use cablepath_signalnet::{Destination, DestinationKind, Finding, RouteBook};
+    let screens = vec![Destination {
+        id: "LED".into(),
+        name: "LED".into(),
+        kind: DestinationKind::Screen,
+    }];
+    let mut book = RouteBook::default();
+    book.set("LED", "CAM1");
+    let off = NdiStatusDto::default();
+    assert!(route_findings(&screens, &book, &off).is_empty());
+    let on = NdiStatusDto {
+        on: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        route_findings(&screens, &book, &on),
+        vec![Finding::SourceNotSeen {
+            source: "CAM1".into(),
+            destination: "LED".into()
+        }]
     );
 }

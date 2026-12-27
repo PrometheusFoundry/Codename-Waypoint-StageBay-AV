@@ -53,6 +53,8 @@ pub enum Section {
     LiveOps,
     /// NDI sources announced on the network (ADR-0019).
     Sources,
+    /// Art-Net and sACN heard on the network (ADR-0019).
+    DmxMonitor,
     Settings,
     /// The signal-flow editor.
     SystemDesign,
@@ -119,7 +121,7 @@ impl Space {
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::LiveOps, Section::Lighting, Section::Cues, Section::Live],
-            Space::Network => &[Section::IpList, Section::Sources],
+            Space::Network => &[Section::IpList, Section::Sources, Section::DmxMonitor],
             Space::Documentation => &[Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
         }

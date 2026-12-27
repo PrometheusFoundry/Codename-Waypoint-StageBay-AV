@@ -15,6 +15,7 @@ demo = ["dep:cablepath-cad", "dep:cablepath-inventory", "dep:uuid"]
 tauri = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
 
 [dependencies]
+cablepath-signalnet = { path = "../../crates/signalnet" }
 cablepath-app-dto = { path = "../../crates/app-dto" }
 cablepath-labels = { path = "../../crates/labels" }
 cablepath-signalflow = { path = "../../crates/signalflow" }

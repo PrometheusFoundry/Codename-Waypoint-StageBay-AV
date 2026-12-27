@@ -106,6 +106,7 @@ pub const BLENDS: &[&str] = &[
     "difference",
 ];
 pub const SCALING: &[&str] = &["smooth", "sharp"];
+pub const FX_TYPES: &[&str] = &["off", "echo", "notch"];
 pub const ROUTING: &[&str] = &["stereo", "swap", "mono", "left", "right"];
 
 pub const PROPS: &[Prop] = &[
@@ -160,6 +161,13 @@ pub const PROPS: &[Prop] = &[
     n("deessThresh", AudioFx, -60.0, 0.0, 0.5, -30.0, AV),
     n("deessFreq", AudioFx, 20.0, 20000.0, 10.0, 6500.0, AV),
     n("deessQ", AudioFx, 0.3, 10.0, 0.01, 2.0, AV),
+    // Extra effect slot: echo or notch, off by default.
+    c("fxType", AudioFx, FX_TYPES, "off", AV),
+    n("fxTime", AudioFx, 0.02, 1.5, 0.01, 0.35, AV),
+    n("fxFeedback", AudioFx, 0.0, 90.0, 1.0, 35.0, AV),
+    n("fxMix", AudioFx, 0.0, 100.0, 1.0, 30.0, AV),
+    n("fxFreq", AudioFx, 20.0, 20000.0, 10.0, 1000.0, AV),
+    n("fxQ", AudioFx, 0.3, 30.0, 0.1, 8.0, AV),
     // Display
     n("posX", Display, -100.0, 100.0, 0.5, 0.0, VI),
     n("posY", Display, -100.0, 100.0, 0.5, 0.0, VI),
