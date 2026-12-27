@@ -22,6 +22,7 @@ detection, "Remplacer", per-action reset and reset all. Profile import/export is
 | Shift+?, F1 | Shortcut reference | global |
 | Alt+1 to Alt+8 | Project, Plans, Takeoff, Equipment, Design (signal flow), Video and LED, Network, Documentation | global |
 | Ctrl+Tab, Ctrl+Shift+Tab (also Ctrl+PageDown/PageUp) | Next / previous workspace of the bottom bar | global |
+| Ctrl+Alt+PageDown, Ctrl+Alt+PageUp | Next / previous drawing tab (wraps; nothing with one drawing or while a call runs) | global |
 | [ | Fold the sidebar | global |
 | V, H | Select, Pan | plan |
 | L (also R) | New route | plan |

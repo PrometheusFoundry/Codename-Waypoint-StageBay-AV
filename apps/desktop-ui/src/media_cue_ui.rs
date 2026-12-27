@@ -134,6 +134,14 @@ pub fn output_choices() -> Vec<(String, String)> {
     Vec::new()
 }
 
+/// A picture cue whose output the player does not have: it would play to nothing.
+/// Quiet while the player has not told its outputs (`choices` empty) and for sound.
+pub fn output_missing(choices: &[(String, String)], m: &MediaCue) -> bool {
+    m.kind != MediaKind::Audio
+        && !choices.is_empty()
+        && !choices.iter().any(|(id, _)| *id == m.output)
+}
+
 /// The options of the output list: the player's outputs, plus the cue's own output when
 /// the player does not have it (an old project, an output removed): it is never dropped.
 pub fn output_options(choices: &[(String, String)], current: &str) -> Vec<(String, String)> {
@@ -323,5 +331,18 @@ mod tests {
         );
         assert_ne!(c.payload, before);
         assert_eq!(showcontrol::media_cue(&c.payload).unwrap().start_ms, 0);
+    }
+
+    #[test]
+    fn a_picture_to_an_output_the_player_lacks_is_flagged_but_sound_and_unknown_are_not() {
+        let outs = vec![("main".to_string(), "Main".to_string())];
+        let mut v = MediaCue::new(MediaKind::Video, "v.mp4");
+        assert!(!output_missing(&outs, &v), "main exists");
+        v.output = "wall".into();
+        assert!(output_missing(&outs, &v));
+        assert!(!output_missing(&[], &v), "the player has not told its outputs yet");
+        let mut a = MediaCue::new(MediaKind::Audio, "a.wav");
+        a.output = "wall".into();
+        assert!(!output_missing(&outs, &a), "sound has no picture output");
     }
 }

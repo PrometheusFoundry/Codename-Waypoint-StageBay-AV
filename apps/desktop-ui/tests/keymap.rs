@@ -605,3 +605,14 @@ fn mac_shows_command_and_option_for_the_new_keys() {
         Some("Ctrl+Maj+E")
     );
 }
+
+#[test]
+fn drawing_switch_keys_are_bound_globally() {
+    let km = Keymap::default();
+    let next = Chord::from_event("PageDown", true, true, false).unwrap();
+    let prev = Chord::from_event("PageUp", true, true, false).unwrap();
+    assert_eq!(km.resolve(&next), Some(Action::NextDrawing));
+    assert_eq!(km.resolve(&prev), Some(Action::PrevDrawing));
+    assert_eq!(Action::NextDrawing.scope(), Scope::Global);
+    assert_eq!(Action::from_id("drawing.prev"), Some(Action::PrevDrawing));
+}

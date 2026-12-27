@@ -276,7 +276,19 @@ impl ShowRunner {
             };
             let msg = crate::cue_ui::media_message(f.cue_id, media);
             match crate::api::media_send(&msg) {
-                Ok(true) => {}
+                Ok(true) => {
+                    // The cue starts anyway; the desk says where its picture goes nowhere.
+                    if crate::media_cue_ui::output_missing(
+                        &crate::media_cue_ui::output_choices(),
+                        media,
+                    ) {
+                        self.net_error.set(Some(format!(
+                            "{} {}",
+                            crate::i18n::tr("Sortie introuvable dans le lecteur :"),
+                            media.output
+                        )));
+                    }
+                }
                 Ok(false) => self.net_error.set(Some(
                     crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
                 )),

@@ -1622,6 +1622,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Ouvrir Plans", "Open Drawings"),
     ("L'espace de travail du dessin.", "The drawing workspace."),
     ("Aller \u{e0}", "Go to"),
+    ("Plan suivant", "Next drawing"),
+    ("Plan pr\u{e9}c\u{e9}dent", "Previous drawing"),
     ("Ouvrir Takeoff", "Open Takeoff"),
     (
         "La liste de c\u{e2}bles compl\u{e8}te : tri, groupes, actions en lot.",
@@ -2589,6 +2591,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Sens", "Direction"),
     ("Sortie", "Output"),
     ("introuvable dans le lecteur", "not in the player"),
+    ("Sortie introuvable dans le lecteur :", "Output not in the player:"),
     ("Bidirectionnel", "Bidirectional"),
     ("Ajouter le module", "Add module"),
     ("Retirer le patch", "Remove patch"),
