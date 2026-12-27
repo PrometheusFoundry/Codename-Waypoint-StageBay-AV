@@ -4200,4 +4200,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Arr\u{ea}ter l\u{2019}\u{e9}coute", "Stop listening"),
     ("\u{c9}couter le r\u{e9}seau", "Listen to the network"),
     ("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : StageBay ne re\u{e7}oit pas encore la vid\u{e9}o.", "An announced source is not necessarily readable: StageBay does not receive video yet."),
+    ("Quelle source va sur quel \u{e9}cran", "Which source goes to which screen"),
+    ("aucune source", "no source"),
+    ("\u{e9}cran absent du projet", "screen not in the project"),
+    ("n\u{2019}est pas annonc\u{e9}e", "is not announced"),
+    ("deux sources", "two sources"),
+    ("nom annonc\u{e9} deux fois", "name announced twice"),
+    ("Ouvrez un projet pour choisir la source de chaque \u{e9}cran.", "Open a project to choose the source of each screen."),
 ];

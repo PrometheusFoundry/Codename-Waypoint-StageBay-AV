@@ -24,10 +24,57 @@ pub struct Destination {
 }
 
 /// One routed pair. `source` is the NDI sender name as announced.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Route {
     pub source: String,
     pub destination: String,
+}
+
+/// The saved routes of a project. A destination holds at most one source.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RouteBook {
+    pub routes: Vec<Route>,
+}
+
+impl RouteBook {
+    /// Parse and validate the stored JSON.
+    pub fn parse(json: &str) -> Result<Self, String> {
+        let book: Self = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        for (i, r) in book.routes.iter().enumerate() {
+            if r.source.trim().is_empty() || r.destination.trim().is_empty() {
+                return Err("route sans source ou sans destination".into());
+            }
+            if book.routes[..i]
+                .iter()
+                .any(|o| o.destination == r.destination)
+            {
+                return Err(format!("deux sources pour {}", r.destination));
+            }
+        }
+        Ok(book)
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    /// Put `source` on `destination`; an empty source clears it.
+    pub fn set(&mut self, destination: &str, source: &str) {
+        self.routes.retain(|r| r.destination != destination);
+        if !source.is_empty() {
+            self.routes.push(Route {
+                source: source.to_owned(),
+                destination: destination.to_owned(),
+            });
+        }
+    }
+
+    pub fn source_of(&self, destination: &str) -> Option<&str> {
+        self.routes
+            .iter()
+            .find(|r| r.destination == destination)
+            .map(|r| r.source.as_str())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -177,6 +224,28 @@ mod tests {
                 sources: vec!["S1".into(), "S2".into()]
             }]
         );
+    }
+
+    #[test]
+    fn route_book_set_clear_and_round_trip() {
+        let mut b = RouteBook::default();
+        b.set("LED", "CAM1");
+        b.set("LED", "CAM2");
+        assert_eq!(b.source_of("LED"), Some("CAM2"));
+        assert_eq!(RouteBook::parse(&b.to_json()).unwrap(), b);
+        b.set("LED", "");
+        assert!(b.routes.is_empty());
+    }
+
+    #[test]
+    fn route_book_refuses_bad_documents() {
+        for bad in [
+            "not json",
+            r#"{"routes":[{"source":"","destination":"a"}]}"#,
+            r#"{"routes":[{"source":"x","destination":"a"},{"source":"y","destination":"a"}]}"#,
+        ] {
+            assert!(RouteBook::parse(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

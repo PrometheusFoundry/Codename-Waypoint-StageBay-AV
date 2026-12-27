@@ -871,6 +871,9 @@ pub struct WorkspaceStateDto {
     /// document (`cablepath_audio::scene::Scene`); `None` = none yet.
     #[serde(default)]
     pub audio_strips: Option<String>,
+    /// Saved network routes as JSON (`cablepath_signalnet::RouteBook`); `None` = none yet.
+    #[serde(default)]
+    pub net_routes: Option<String>,
     /// Rack planner as one JSON document (`cablepath-rack`); `None` = none yet.
     #[serde(default)]
     pub racks: Option<String>,

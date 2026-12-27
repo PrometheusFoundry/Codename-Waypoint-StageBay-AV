@@ -610,6 +610,7 @@ dependencies = [
  "cablepath-rigging",
  "cablepath-showctl",
  "cablepath-signalflow",
+ "cablepath-signalnet",
  "cablepath-timing",
  "js-sys",
  "leptos",
@@ -827,6 +828,10 @@ version = "0.1.0"
 [[package]]
 name = "cablepath-signalnet"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cablepath-timing"

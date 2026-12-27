@@ -250,6 +250,8 @@ pub fn App() -> impl IntoView {
     let rigging_error: RwSignal<Option<String>> = RwSignal::new(None);
     let audio_strips: RwSignal<Option<String>> = RwSignal::new(None);
     let audio_strips_error: RwSignal<Option<String>> = RwSignal::new(None);
+    let net_routes: RwSignal<Option<String>> = RwSignal::new(None);
+    let net_routes_error: RwSignal<Option<String>> = RwSignal::new(None);
     let racks: RwSignal<Option<String>> = RwSignal::new(None);
     let racks_error: RwSignal<Option<String>> = RwSignal::new(None);
     let ip_plan: RwSignal<Option<String>> = RwSignal::new(None);
@@ -367,6 +369,7 @@ pub fn App() -> impl IntoView {
         gear.set(st.gear.clone());
         rigging.set(st.rigging.clone());
         audio_strips.set(st.audio_strips.clone());
+        net_routes.set(st.net_routes.clone());
         racks.set(st.racks.clone());
         ip_plan.set(st.ip_plan.clone());
         gear_list.set(st.gear_list.clone());
@@ -1505,6 +1508,16 @@ pub fn App() -> impl IntoView {
         }),
         audio_strips,
         audio_strips_error,
+        net_routes,
+        net_routes_error,
+        on_set_net_routes: Callback::new(move |r: Option<String>| {
+            invoke_ws(
+                "ws_set_net_routes",
+                serde_json::json!({ "routes": r }),
+                net_routes_error,
+                true,
+            )
+        }),
         on_set_audio_strips: Callback::new(move |r: Option<String>| {
             invoke_ws(
                 "ws_set_audio_strips",
@@ -1947,6 +1960,7 @@ pub fn App() -> impl IntoView {
                 gear_list: None,
                 rigging: None,
                 audio_strips: None,
+            net_routes: None,
                 cue_list: Default::default(),
                 cue_problems: Vec::new(),
                 validation: Vec::new(),
