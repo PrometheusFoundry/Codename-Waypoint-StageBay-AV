@@ -837,6 +837,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Ouvrez un projet pour pr\u{e9}parer son spectacle.", "Open a project to prepare its show."),
     ("V\u{e9}rifications avant le spectacle", "Pre-show checks"),
     ("Tout est en ordre.", "All clear."),
+    ("V\u{e9}rifier les fichiers", "Check the files"),
+    ("fichier(s) v\u{e9}rifi\u{e9}(s)", "file(s) checked"),
     ("cue(s)", "cue(s)"),
     ("En cours", "Now"),
     (
