@@ -213,6 +213,7 @@ pub fn target_text(c: &CueDto) -> String {
             .map(|m| format!("{} {}", m.kind.text(), m.file))
             .unwrap_or_default(),
         "lower_third" | "still" => crate::graphics_ui::target(c),
+        "slide" => crate::slides_ui::target(c),
         "countdown" => match sc::countdown_to(&c.payload) {
             Ok(cablepath_showctl::cues::CountdownTo::At(ms)) => {
                 format!("@{:02}:{:02}", ms / 3_600_000, ms / 60_000 % 60)
@@ -341,6 +342,7 @@ pub(crate) fn kind_label(k: &str) -> &'static str {
         "control" => tr("Contr\u{f4}le"),
         "lower_third" => tr("Bandeau"),
         "still" => tr("Image fixe"),
+        "slide" => tr("Diapo"),
         _ => tr("Inconnu"),
     }
 }

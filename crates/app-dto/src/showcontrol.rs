@@ -81,6 +81,16 @@ pub fn still_cue(payload: &str) -> Result<cablepath_showctl::graphics::Still, St
     serde_json::from_str(payload).map_err(|e| format!("image fixe illisible : {e}"))
 }
 
+/// Payload of a `slide` cue.
+pub fn slide_payload(s: &cablepath_showctl::slides::Slide) -> String {
+    serde_json::to_string(s).unwrap_or_default()
+}
+
+/// The slide of a `slide` cue's payload, or the French reason it is unreadable.
+pub fn slide_cue(payload: &str) -> Result<cablepath_showctl::slides::Slide, String> {
+    serde_json::from_str(payload).map_err(|e| format!("diapo illisible : {e}"))
+}
+
 pub fn goto_payload(target: &str) -> String {
     serde_json::to_string(&GotoPayload {
         target: target.trim().into(),
@@ -206,6 +216,9 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                 },
                 "still" => CueKind::Still {
                     still: still_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "slide" => CueKind::Slide {
+                    slide: slide_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
                 "goto" => CueKind::GoTo {
                     target: goto_target(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,

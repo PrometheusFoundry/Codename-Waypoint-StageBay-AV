@@ -80,7 +80,7 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
                 t.push(Tab::VideoFx);
             }
         }
-        "light" | "osc" | "goto" | "countdown" | "control" | "lower_third" | "still" => {
+        "light" | "osc" | "goto" | "countdown" | "control" | "lower_third" | "still" | "slide" => {
             t.push(Tab::Details)
         }
         _ => {}
@@ -359,6 +359,7 @@ fn target_name(c: &CueDto) -> String {
     match (c.kind.as_str(), showcontrol::media_cue(&c.payload)) {
         ("media", Ok(m)) => m.file.rsplit(['/', '\\']).next().unwrap_or("").to_string(),
         ("lower_third" | "still", _) => crate::graphics_ui::target(c),
+        ("slide", _) => crate::slides_ui::target(c),
         _ => target_text(c),
     }
 }
@@ -962,6 +963,7 @@ fn Inspector(
                         Ok(())
                     }))}
                     {matches!(c.kind.as_str(), "lower_third" | "still").then(|| view! { <crate::graphics_ui::GraphicFields ctl=ctl current=current error=error /> })}
+                    {(c.kind == "slide").then(|| view! { <crate::slides_ui::SlideFields ctl=ctl current=current error=error /> })}
                     {(c.kind == "countdown").then(|| view! { <p class="muted">{format!("{} {}", tr("Cible :"), target_text(&c))}</p> })}
                 </div>
             }.into_any(),

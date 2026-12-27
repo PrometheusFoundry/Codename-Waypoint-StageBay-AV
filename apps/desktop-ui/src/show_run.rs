@@ -306,7 +306,9 @@ impl ShowRunner {
         for f in fired {
             if !matches!(
                 f.kind,
-                cablepath_showctl::CueKind::LowerThird { .. } | cablepath_showctl::CueKind::Still { .. }
+                cablepath_showctl::CueKind::LowerThird { .. }
+                    | cablepath_showctl::CueKind::Still { .. }
+                    | cablepath_showctl::CueKind::Slide { .. }
             ) {
                 continue;
             }
@@ -316,7 +318,9 @@ impl ShowRunner {
             else {
                 continue;
             };
-            let Some(msg) = crate::graphics_ui::player_message(&c, f.cue_id) else {
+            let Some(msg) = crate::graphics_ui::player_message(&c, f.cue_id)
+                .or_else(|| crate::slides_ui::player_message(&c))
+            else {
                 continue;
             };
             match crate::api::media_send(&msg) {

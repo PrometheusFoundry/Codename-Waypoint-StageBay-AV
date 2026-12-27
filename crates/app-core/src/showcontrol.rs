@@ -315,6 +315,16 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                     }
                 }
             },
+            "slide" => match cablepath_app_dto::showcontrol::slide_cue(&c.payload) {
+                Err(e) => bad(e),
+                Ok(s) => {
+                    if let Some(p) = s.problem() {
+                        bad(p);
+                    } else if !std::path::Path::new(s.file.trim()).is_file() {
+                        bad(format!("image de diapo introuvable : {}", s.file.trim()));
+                    }
+                }
+            },
             "countdown" => {
                 if let Err(e) = cablepath_app_dto::showcontrol::countdown_to(&c.payload) {
                     bad(e);
