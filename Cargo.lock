@@ -503,6 +503,7 @@ dependencies = [
  "cablepath-labels",
  "cablepath-ledwall",
  "cablepath-library",
+ "cablepath-liveops",
  "cablepath-mvr",
  "cablepath-needs",
  "cablepath-project-store",
@@ -522,6 +523,7 @@ dependencies = [
  "serde",
  "serde_json",
  "socket2",
+ "uuid",
  "zip 9.10.0",
 ]
 

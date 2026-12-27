@@ -101,6 +101,12 @@ pub struct ShowRunner {
     pub macros: RwSignal<[Option<i64>; 4]>,
     /// Ids of the media servers switched on. Empty at every start.
     pub servers_on: RwSignal<Vec<String>>,
+    /// The speaker remote's (address, code) while it is on. Off at every start.
+    pub remote: RwSignal<Option<(String, String)>>,
+    /// The cue id of the slide last shown.
+    pub slide: RwSignal<Option<i64>>,
+    /// Steps counted towards the next exchange with the remote, and whether one is running.
+    remote_wait: StoredValue<(u8, bool)>,
 }
 
 impl Default for ShowRunner {
@@ -133,6 +139,9 @@ impl ShowRunner {
             server_notes: RwSignal::new(Vec::new()),
             macros: RwSignal::new([None; 4]),
             servers_on: RwSignal::new(Vec::new()),
+            remote: RwSignal::new(None),
+            slide: RwSignal::new(None),
+            remote_wait: StoredValue::new((0, false)),
         }
     }
 
@@ -153,7 +162,13 @@ impl ShowRunner {
 
     pub fn start(self) {
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
-        set_interval(move || self.step(), std::time::Duration::from_millis(100));
+        {
+            // A remote left on by a reload of the window is closed.
+            leptos::task::spawn_local(async move {
+                let _ = crate::api::remote_stop().await;
+            });
+            set_interval(move || self.step(), std::time::Duration::from_millis(100));
+        }
     }
 
     /// Take the saved list. The same project keeps its show running; another
@@ -186,6 +201,8 @@ impl ShowRunner {
             self.server_result.set(None);
             self.server_notes.set(Vec::new());
             self.macros.set([None; 4]);
+            self.slide.set(None);
+            self.set_remote(false);
             // Switching a project off must not leave its servers listening.
             for id in self.servers_on.get_untracked() {
                 self.set_server_on(&id, false);
@@ -254,6 +271,11 @@ impl ShowRunner {
                 }
             }
         });
+        for f in fired {
+            if matches!(f.kind, cablepath_showctl::CueKind::Slide { .. }) {
+                self.slide.set(Some(i64::from(f.cue_id)));
+            }
+        }
         if refused.is_some() {
             self.refused.set(refused);
         }
@@ -489,6 +511,74 @@ impl ShowRunner {
         }
     }
 
+    /// The armed slide cues, in list order.
+    fn slides(self) -> Vec<cablepath_liveops::remote::SlideRef> {
+        self.show.with_value(|s| crate::slides_ui::slide_refs(&s.list))
+    }
+
+    /// Show the next or previous slide. Only slides are started: the remote can
+    /// never fire another kind of cue, and it does not move NEXT.
+    pub fn step_slide(self, forward: bool) {
+        let ids: Vec<i64> = self.slides().iter().map(|s| s.id).collect();
+        let Some(id) =
+            cablepath_liveops::remote::step_target(&ids, self.slide.get_untracked(), forward)
+        else {
+            return;
+        };
+        let Ok(id) = u32::try_from(id) else { return };
+        self.act(move |e, now| e.trigger_cue(id, now));
+    }
+
+    /// Switch the speaker remote on or off.
+    #[allow(unused_variables)]
+    pub fn set_remote(self, on: bool) {
+        if !on {
+            self.remote.set(None);
+        }
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            if on {
+                match crate::api::remote_start().await {
+                    Ok(info) => self.remote.set(Some(info)),
+                    Err(e) => self.net_error.set(Some(e)),
+                }
+            } else {
+                let _ = crate::api::remote_stop().await;
+            }
+        });
+    }
+
+    /// Every third step while the remote is on: tell it the slide, do its presses.
+    fn serve_remote(self) {
+        if self.remote.with_untracked(Option::is_none) {
+            return;
+        }
+        let (n, busy) = self.remote_wait.get_value();
+        if busy || n < 2 {
+            self.remote_wait.set_value((n.saturating_add(1), busy));
+            return;
+        }
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        {
+            let state = cablepath_liveops::remote::slide_state(
+                &self.slides(),
+                self.slide.get_untracked(),
+            );
+            self.remote_wait.set_value((0, true));
+            leptos::task::spawn_local(async move {
+                match crate::api::remote_sync(&state).await {
+                    Ok(presses) => {
+                        for p in presses {
+                            self.step_slide(p == "next");
+                        }
+                    }
+                    Err(e) => self.net_error.set(Some(e)),
+                }
+                self.remote_wait.set_value((0, false));
+            });
+        }
+    }
+
     /// Everything that is due by now: chained cues, the timed start, fades.
     pub fn step(self) {
         let Some((now, day)) = clock() else { return };
@@ -533,6 +623,7 @@ impl ShowRunner {
             crate::cue_ui::send_frames(&frames, self.net_error);
         }
         self.refresh();
+        self.serve_remote();
     }
 
     fn act(self, f: impl FnOnce(&mut Engine, i64) -> Vec<Fired>) {
@@ -584,6 +675,7 @@ impl ShowRunner {
     /// Back to the first cue, nothing played.
     pub fn rewind(self) {
         self.server_notes.set(Vec::new());
+        self.slide.set(None);
         self.stop_media();
         self.act(|e, now| e.stop_all(now));
     }

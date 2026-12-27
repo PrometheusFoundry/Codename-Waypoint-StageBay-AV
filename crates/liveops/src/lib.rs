@@ -3,6 +3,8 @@
 //! file or the network, so a missing file on disk is the caller's check.
 //! Messages are French, like the other core crates.
 
+pub mod remote;
+
 use cablepath_showctl::graphics::{LowerThird, Still};
 use cablepath_showctl::media::MediaCue;
 use cablepath_showctl::slides::Slide;

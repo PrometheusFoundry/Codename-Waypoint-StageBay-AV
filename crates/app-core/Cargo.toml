@@ -33,6 +33,9 @@ cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 png = "0.18"
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
+cablepath-liveops = { path = "../liveops" }
+# Random access code of the speaker remote (MIT/Apache-2.0, offline, already in the lockfile).
+uuid = { version = "1", features = ["v4"] }
 cablepath-audio = { path = "../audio", features = ["serde"] }
 cablepath-showfile = { path = "../showfile" }
 cablepath-gdtf = { path = "../gdtf" }

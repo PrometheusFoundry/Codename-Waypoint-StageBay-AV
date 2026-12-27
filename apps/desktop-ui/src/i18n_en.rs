@@ -840,6 +840,20 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("V\u{e9}rifier les fichiers", "Check the files"),
     ("fichier(s) v\u{e9}rifi\u{e9}(s)", "file(s) checked"),
     ("cue(s)", "cue(s)"),
+    (
+        "T\u{e9}l\u{e9}commande de l\u{2019}orateur",
+        "Speaker remote",
+    ),
+    (
+        "Une page sur le r\u{e9}seau local montre les notes et passe \u{e0} la diapo suivante ou pr\u{e9}c\u{e9}dente. Elle est \u{e9}teinte \u{e0} chaque d\u{e9}marrage. La connexion n\u{2019}est pas chiffr\u{e9}e : utilisez un r\u{e9}seau de confiance.",
+        "A page on the local network shows the notes and goes to the next or previous slide. It is off at every start. The connection is not encrypted: use a network you trust.",
+    ),
+    ("Activer la t\u{e9}l\u{e9}commande", "Switch the remote on"),
+    (
+        "Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :",
+        "Address to open on the phone:",
+    ),
+    ("Code :", "Code:"),
     ("Diapo", "Slide"),
     ("Diapos", "Slides"),
     ("Notes de l\u{2019}orateur", "Speaker notes"),

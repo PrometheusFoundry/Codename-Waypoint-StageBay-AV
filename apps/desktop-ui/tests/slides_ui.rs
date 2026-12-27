@@ -1,6 +1,8 @@
 //! Slides (ADR-0018 phase 2): a folder becomes slide cues the engine accepts.
 use cablepath_app_dto::{CueListDto, showcontrol};
-use cablepath_desktop_ui::slides_ui::{add_deck, player_message, set_notes, slide_of, target};
+use cablepath_desktop_ui::slides_ui::{
+    add_deck, player_message, set_notes, slide_of, slide_refs, target,
+};
 
 #[test]
 fn a_folder_becomes_numbered_cues_in_reading_order() {
@@ -38,4 +40,15 @@ fn notes_are_kept_and_slides_replace_each_other_in_the_player() {
     let b = player_message(&l.cues[1]).unwrap();
     assert_eq!(a["id"], b["id"]);
     assert!(!a.to_string().contains("Bienvenue"));
+}
+
+#[test]
+fn the_remote_walks_armed_slides_only() {
+    let mut l = CueListDto::default();
+    add_deck(&mut l, "/d", &["/d/1.png".into(), "/d/2.png".into()]).unwrap();
+    l.cues[0].armed = false;
+    set_notes(&mut l.cues[1], "Merci").unwrap();
+    let r = slide_refs(&l);
+    assert_eq!(r.len(), 1);
+    assert_eq!((r[0].id, r[0].notes.as_str()), (l.cues[1].id, "Merci"));
 }

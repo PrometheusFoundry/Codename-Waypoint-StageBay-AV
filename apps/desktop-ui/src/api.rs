@@ -823,6 +823,29 @@ mod tauri_ipc {
         .map_err(|e| e.to_string())
     }
 
+    /// Switch the speaker remote on: (address, access code).
+    pub async fn remote_start() -> Result<(String, String), String> {
+        serde_json::from_str(&invoke_json("remote_start", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn remote_stop() -> Result<(), String> {
+        tauri_invoke("remote_stop", js_sys::Object::new().into())
+            .await
+            .map(|_| ())
+            .map_err(|e| js_to_string(&e))
+    }
+
+    /// Publish what the remote shows and take its presses.
+    pub async fn remote_sync(
+        state: &cablepath_liveops::remote::SlideState,
+    ) -> Result<Vec<String>, String> {
+        serde_json::from_str(
+            &invoke_json("remote_sync", serde_json::json!({ "state": state })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
     /// The files directly inside a folder of slide pictures.
     pub async fn ws_slide_folder(dir: &str) -> Result<Vec<String>, String> {
         serde_json::from_str(
@@ -1154,7 +1177,7 @@ pub use tauri_ipc::{
     apply_inventory, audio_connect, audio_disconnect, audio_set, audio_snapshot, calculate_route,
     cancel_inventory, close_plan, dmx_send, inventory_status, list_routes, load_export_language,
     load_language, load_last_project, load_layout, load_shortcuts, media_send, ndi_start, ndi_status, ndi_stop, now_iso, osc_send,
-    pick_path, plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
+    pick_path, plan_command, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,
     save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
     sf_call, today_iso, ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory,
