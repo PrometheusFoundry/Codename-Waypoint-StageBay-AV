@@ -100,6 +100,14 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
             serde_json::to_value(w.equipment_library().map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())
         }
+        "ws_files_exist" => {
+            let list = a.get("paths").and_then(Value::as_array).cloned().unwrap_or_default();
+            Ok(Value::Array(
+                list.iter()
+                    .map(|p| Value::Bool(Path::new(p.as_str().unwrap_or("").trim()).exists()))
+                    .collect(),
+            ))
+        }
         "pick_path" => Ok(std::env::var("HARNESS_PICK_PATH")
             .map(Value::String)
             .unwrap_or(Value::Null)),

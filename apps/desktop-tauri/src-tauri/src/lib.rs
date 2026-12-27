@@ -901,6 +901,13 @@ fn ws_equipment_stage(
     with_ws(&ws, |w| w.stage_gdtf(Path::new(path.trim()), &at))
 }
 
+/// Whether each path exists on this computer, in the order given. Only yes or no comes back:
+/// the pre-show check of Live Operations never reads a file (ADR-0018).
+#[tauri::command]
+fn ws_files_exist(paths: Vec<String>) -> Vec<bool> {
+    paths.iter().map(|p| Path::new(p.trim()).exists()).collect()
+}
+
 /// Read an `.mvr` scene into patch rows. The original is copied into the project; the patch is
 /// not touched (the screen plans and applies the accepted rows).
 #[tauri::command]
@@ -2098,6 +2105,7 @@ pub fn run() {
             ws_equipment_library,
             ws_equipment_stage,
             ws_mvr_read,
+            ws_files_exist,
             ws_equipment_pending,
             ws_equipment_decide,
             ws_equipment_apply,

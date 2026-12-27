@@ -37,3 +37,6 @@ Phase 1b: host command that checks media files exist; list project outputs; scre
 - Remaining oversized directories: none over 5 GB.
 - Cleanup actions intentionally skipped: all (a targeted cleanup was not needed).
 - Recommended maintenance: none.
+
+## Slice 1b (same day, draft PR)
+Added: `liveops::media_files` and `missing_checks` (3 tests), host command `ws_files_exist` (yes/no per path only; Tauri `lib.rs`, webhost harness arm, `api.rs`), a "Vérifier les fichiers" button on the page, English text. Results: `cargo test` liveops (10) and desktop-ui liveops_ui (5), i18n: VERIFIED. NOT RUN: Tauri build of `lib.rs` (no gtk in the cloud box, so the new command is uncompiled), real window, Windows run, screenshots. NOT DONE: listing the project's screens/outputs on the page. Next: slides (phase 2), cue kind `slide` reserved in the lower-third thread's migration 46; own tables at 47+.
