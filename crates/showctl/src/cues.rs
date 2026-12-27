@@ -51,6 +51,14 @@ pub enum CueKind {
     Media { media: crate::media::MediaCue },
     /// Starts, stops, pauses or resumes another media cue, by number. Instant.
     Control { control: crate::control::ControlCue },
+    /// A name and title plate over the picture (ADR-0018 phase 3). `duration_ms`
+    /// is how long it stays; 0 = until stopped.
+    LowerThird {
+        lower_third: crate::graphics::LowerThird,
+    },
+    /// A PNG with transparency over the picture (ADR-0018 phase 3). `duration_ms`
+    /// is how long it stays; 0 = until stopped.
+    Still { still: crate::graphics::Still },
     /// Moves NEXT to the cue with this number and restores the state as if the
     /// cues before it had played. With a follow or continue it also starts it,
     /// which makes a loop.
@@ -96,6 +104,7 @@ impl Cue {
             CueKind::Wait | CueKind::Memo => self.duration_ms.max(0),
             CueKind::Osc { .. } | CueKind::GoTo { .. } | CueKind::Control { .. } => 0,
             CueKind::Server { .. } => self.duration_ms.max(0),
+            CueKind::LowerThird { .. } | CueKind::Still { .. } => self.duration_ms.max(0),
             CueKind::Media { media } => {
                 if self.duration_ms > 0 {
                     self.duration_ms

@@ -287,13 +287,31 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
                         bad(p);
                     } else if !l.cues.iter().any(|o| {
                         o.id != c.id
-                            && o.kind == "media"
+                            && matches!(o.kind.as_str(), "media" | "lower_third" | "still")
                             && o.number.trim().eq_ignore_ascii_case(k.target.trim())
                     }) {
                         bad(format!(
-                            "aucune cue m\u{e9}dia num\u{e9}rot\u{e9}e \u{ab}\u{a0}{}\u{a0}\u{bb}",
+                            "aucune cue m\u{e9}dia ou graphique num\u{e9}rot\u{e9}e \u{ab}\u{a0}{}\u{a0}\u{bb}",
                             k.target
                         ));
+                    }
+                }
+            },
+            "lower_third" => match cablepath_app_dto::showcontrol::lower_third_cue(&c.payload) {
+                Err(e) => bad(e),
+                Ok(l) => {
+                    if let Some(p) = l.problem() {
+                        bad(p);
+                    }
+                }
+            },
+            "still" => match cablepath_app_dto::showcontrol::still_cue(&c.payload) {
+                Err(e) => bad(e),
+                Ok(st) => {
+                    if let Some(p) = st.problem() {
+                        bad(p);
+                    } else if let Some(p) = still_file_problem(st.file.trim()) {
+                        bad(p);
                     }
                 }
             },
@@ -306,4 +324,25 @@ pub fn problems(l: &CueListDto) -> Vec<CueProblemDto> {
         }
     }
     out
+}
+
+/// What a still's PNG looks like: size and transparency, read from the start of
+/// the file, or the French reason it cannot be read (missing, not a PNG).
+pub fn still_file_info(path: &str) -> Result<cablepath_showctl::graphics::PngInfo, String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path)
+        .map_err(|_| format!("fichier PNG introuvable : {path}"))?;
+    // Chunk headers up to the pixels sit at the start; 64 KiB is plenty.
+    let mut head = Vec::new();
+    f.by_ref()
+        .take(65_536)
+        .read_to_end(&mut head)
+        .map_err(|_| format!("fichier PNG illisible : {path}"))?;
+    cablepath_showctl::graphics::png_info(&head).map_err(|e| format!("{path} : {e}"))
+}
+
+/// What blocks a still: its file is missing or is not a PNG. A PNG without
+/// transparency is allowed (the Stills page says so).
+pub fn still_file_problem(path: &str) -> Option<String> {
+    still_file_info(path).err()
 }
