@@ -118,6 +118,8 @@ pub const PROPS: &[Prop] = &[
     b("ftbNext", Time, false, VI),
     n("ftbTime", Time, 0.0, 60.0, 0.1, 1.0, VI),
     // Audio
+    // Which sound track of a film with several plays (0 is the first); the player makes a copy for any other.
+    n("soundTrack", Audio, 0.0, 63.0, 1.0, 0.0, V),
     n("pan", Audio, -1.0, 1.0, 0.01, 0.0, AV),
     b("mute", Audio, false, AV),
     b("solo", Audio, false, AV),

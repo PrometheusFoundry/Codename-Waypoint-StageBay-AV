@@ -621,7 +621,11 @@ fn Inspector(
         let handle = leptos::prelude::window_event_listener_untyped("stagebay-media-info", move |_| {
             info_tick.update(|n| *n += 1);
         });
-        on_cleanup(move || handle.remove());
+        let note = leptos::prelude::window_event_listener_untyped("stagebay-media-note", move |_| {
+            let text = crate::media_cue_ui::media_note();
+            error.set((!text.is_empty()).then_some(text));
+        });
+        on_cleanup(move || { handle.remove(); note.remove(); });
         Effect::new(move |_| {
             if let Some(file) = current.with(|c| c.as_ref().and_then(|c| picture_file(c))) {
                 crate::media_cue_ui::ask_size(&file);
@@ -684,6 +688,24 @@ fn Inspector(
                                 {opts.iter().map(|o| { let o: &'static str = o; view! { <option value=o selected=move || text() == o>{props_ui::choice_label(o)}</option> } }).collect_view()}
                             </select></label>
                     }.into_any(),
+                    Kind::Num { .. } if key == "soundTrack" => {
+                        // A film with several sound tracks: pick one. Unknown until the player has listed them.
+                        let tracks = move || {
+                            info_tick.get();
+                            current.with(|c| c.as_ref().and_then(picture_file)).map(|f| crate::media_cue_ui::media_tracks(&f)).unwrap_or_default()
+                        };
+                        view! {
+                            <label>{props_ui::label(key)}
+                                <select class="field" data-testid=format!("mp-{key}") on:change=move |ev| on_change(event_target_value(&ev))>
+                                    {move || {
+                                        let mut list = tracks();
+                                        let cur = text().parse::<usize>().unwrap_or(0);
+                                        while list.len() <= cur.max(0) { list.push(format!("{}", list.len() + 1)); }
+                                        list.into_iter().enumerate().map(|(i, t)| view! { <option value=i.to_string() selected=move || cur == i>{t}</option> }).collect_view()
+                                    }}
+                                </select></label>
+                        }.into_any()
+                    }
                     Kind::Num { min, max, step } if props_ui::is_crop(key) => {
                         // A crop edge is kept in percent; the pixel box beside it counts on the picture's own size.
                         let size = move || {

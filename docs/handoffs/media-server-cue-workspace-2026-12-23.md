@@ -233,3 +233,15 @@ Throwaway build of origin/main 51b309a (includes PR 321, not PR 334 or 340), own
 
 - Disk space before / after: 46 GB free after, `target` 13 GB (flagged: over 10 GB total build artifacts). Storage recovered: none. Build artifacts removed: none (cloud session, targeted cleanup skipped on purpose to keep the dependency cache).
 - Remaining oversized directories: `target` 13 GB. Recommended: delete `target/debug` when the disk fills.
+
+## M18: pick the sound track of a film
+
+- A film with several sound tracks gets a "Film sound track" list on the Levels tab (video cues only). Chromium plays only the first track, so for any other track `crates/showplayer/host/cue-link.js` makes a copy once: picture copied, the chosen sound encoded, saved next to the film in `StageBay Converted` as `<name>-sound<N>.mp4` and reused after. The first GO of such a cue waits for the copy; the desk shows "Making a copy with sound track N…". If FFmpeg is missing, the track does not exist, the picture format needs Media Tools, or the copy fails, the player says so and plays track 1 (never silent, never a guess).
+- Stored as `soundTrack` (0 = first) in the cue's props, the same key and meaning the player already had. Track names come from the same `probe` answer as the picture size (`stagebayMediaInfo[file].tracks`); the note arrives as `stagebayMediaNote`.
+- Files: `crates/showctl/src/media_props.rs`, `media_props_ui.rs`, `media_cue_ui.rs` (`media_tracks`, `media_note`), `media_server_ui.rs`, `i18n_en.rs`, `crates/showplayer/host/cue-link.js`, `apps/desktop-ui/media-server-slot.js`, `scripts/e2e/player-cue-link.js`.
+- Checks (VERIFIED): `player-cue-link.js` with a synthetic film (440 Hz track 1, 1000 Hz track 2, made with FFmpeg): both tracks listed, the copy for track 2 measures about 1000 Hz, track 1 plays the original, track 6 is reported missing and track 1 plays; showctl tests 115 pass; desktop-ui lib 63 pass; wasm32 + tauri build; browser harness (list shows both tracks, pick saves 1, note shown, 0 page errors). i18n test 7 pass. NOT RUN: a real StageBay window with a real two-track film (slot script and cue-link changed: PC check before merge); a live edit of the track while playing (applies at the next GO).
+
+## Storage & Cleanup Report
+
+- Disk space before / after: NOT RUN (cloud session). Storage recovered: none. Build artifacts removed: none (kept for the dependency cache).
+- Remaining oversized directories: `target` about 13 GB (flagged). Recommended: delete `target/debug` when the disk fills.

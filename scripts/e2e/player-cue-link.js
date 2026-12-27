@@ -71,6 +71,33 @@ const wait = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms; 
       assert.deepEqual([one.width, one.height], [320, 180]);
       assert.deepEqual([none.width, none.height], [0, 0], 'a file that cannot be measured says 0, not a guess');
     });
+    await check('a film with two sound tracks lists both, and track 2 plays from a copy that holds that tone', async () => {
+      const film = at('Two.mp4');
+      execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=10:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=2',
+        '-map', '0:v', '-map', '1:a', '-map', '2:a', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', film]);
+      const page0 = pb.parentFrame();
+      await page0.evaluate(() => { window.__tracks = null; window.__note = []; window.addEventListener('message', (e) => { if (e.data && e.data.stagebayMediaInfo && e.data.stagebayMediaInfo.tracks) window.__tracks = e.data.stagebayMediaInfo.tracks; if (e.data && e.data.stagebayMediaNote) window.__note.push(e.data.stagebayMediaNote.text); }); });
+      await send({ op: 'probe', file: film });
+      await wait('the track list', async () => (await page0.evaluate(() => window.__tracks)));
+      assert.equal((await page0.evaluate(() => window.__tracks)).length, 2);
+      await send({ op: 'run', id: 21, cue: { type: 'video', props: { file: film, soundTrack: 1 } } });
+      await wait('it runs', async () => (await runs()).includes('sb-21'), 20000);
+      const played = await pb.evaluate(() => playback.show.cues.find((c) => c.id === 'sb-21').file);
+      assert.ok(/StageBay Converted.+-sound2\.mp4$/.test(played), `plays ${played}`);
+      const pcm = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', played, '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 1 << 26 });
+      let cross = 0; for (let i = 2; i < pcm.length; i += 2) if ((pcm.readInt16LE(i) < 0) !== (pcm.readInt16LE(i - 2) < 0)) cross++;
+      const hz = cross / 2 / (pcm.length / 2 / 8000);
+      assert.ok(hz > 900 && hz < 1100, `the copy holds ${Math.round(hz)} Hz, not the 1000 Hz of track 2`);
+      // Track 1 is played as it is, with no copy.
+      await send({ op: 'run', id: 22, cue: { type: 'video', props: { file: film } } });
+      await wait('it runs', async () => (await runs()).includes('sb-22'));
+      assert.equal(await pb.evaluate(() => playback.show.cues.find((c) => c.id === 'sb-22').file), film);
+      // A track the film does not have: said, and track 1 plays.
+      await send({ op: 'run', id: 23, cue: { type: 'video', props: { file: film, soundTrack: 5 } } });
+      await wait('it runs', async () => (await runs()).includes('sb-23'), 20000);
+      assert.equal(await pb.evaluate(() => playback.show.cues.find((c) => c.id === 'sb-23').file), film);
+      assert.ok((await page0.evaluate(() => window.__note)).some((t) => /track 6 not found/.test(t)));
+    });
     await check('stop all ends it', async () => {
       await send({ op: 'stopAll' });
       await wait('silence', async () => !(await runs()).length);
