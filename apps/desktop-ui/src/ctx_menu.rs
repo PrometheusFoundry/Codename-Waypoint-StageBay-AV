@@ -843,7 +843,7 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
         }
         // Validation lists its issues as rows (each has its own commands); the
         // Media Server page is the player's own window, with its own menus.
-        Section::Validation | Section::MediaServer => {}
+        Section::Validation | Section::MediaServer | Section::LiveOps => {}
     }
     v
 }

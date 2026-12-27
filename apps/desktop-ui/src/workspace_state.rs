@@ -49,6 +49,8 @@ pub enum Section {
     Lighting,
     /// Live Mode: clock and cue countdown for the show.
     Live,
+    /// Live Operations overview and pre-show checks (ADR-0018).
+    LiveOps,
     Settings,
     /// The signal-flow editor.
     SystemDesign,
@@ -114,7 +116,7 @@ impl Space {
             Space::VideoLed => &[Section::VideoLed, Section::Rigging],
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
-            Space::ShowControl => &[Section::Lighting, Section::Cues, Section::Live],
+            Space::ShowControl => &[Section::LiveOps, Section::Lighting, Section::Cues, Section::Live],
             Space::Network => &[Section::IpList],
             Space::Documentation => &[Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],

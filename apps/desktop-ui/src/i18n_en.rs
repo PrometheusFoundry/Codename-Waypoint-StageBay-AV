@@ -833,6 +833,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Open a project to design its signal flow.",
     ),
     ("En direct", "Live"),
+    ("Op\u{e9}rations live", "Live Operations"),
+    ("Ouvrez un projet pour pr\u{e9}parer son spectacle.", "Open a project to prepare its show."),
+    ("V\u{e9}rifications avant le spectacle", "Pre-show checks"),
+    ("Tout est en ordre.", "All clear."),
+    ("cue(s)", "cue(s)"),
     ("En cours", "Now"),
     (
         "Ouvrez un projet pour suivre sa conduite en direct.",

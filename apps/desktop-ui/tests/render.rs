@@ -2243,6 +2243,7 @@ fn english_mode_shows_no_french_leftovers_on_any_page() {
         Section::Reports,
         Section::Validation,
         Section::Live,
+        Section::LiveOps,
         Section::Settings,
         Section::SystemDesign,
         Section::VideoLed,
