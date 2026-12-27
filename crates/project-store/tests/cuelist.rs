@@ -370,3 +370,77 @@ fn triggers_round_trip_and_text_that_is_not_json_is_refused() {
     bad.cues[0].triggers = "{not json".into();
     assert!(store.save_cue_list(&bad).is_err());
 }
+
+#[test]
+fn lower_third_and_still_cues_round_trip_and_slide_is_reserved() {
+    let root = tmp();
+    let mut store = ProjectStore::create(&root.join("p")).unwrap();
+    let cue = |id: i64, kind: &str, payload: &str| CueRecord {
+        id,
+        number: id.to_string(),
+        kind: kind.into(),
+        cont: "none".into(),
+        duration_ms: 5_000,
+        payload: payload.into(),
+        armed: true,
+        ..CueRecord::default()
+    };
+    let r = CueListRecord {
+        cues: vec![
+            cue(1, "lower_third", r#"{"line1":"Ana Roy","line2":"Directrice"}"#),
+            cue(2, "still", r#"{"file":"logo.png","anchor":"top_right"}"#),
+            cue(3, "slide", "{}"),
+        ],
+        ..CueListRecord::default()
+    };
+    store.save_cue_list(&r).unwrap();
+    assert_eq!(store.load_cue_list().unwrap(), r);
+    let mut bad = r.clone();
+    bad.cues[0].kind = "banner".into();
+    assert!(store.save_cue_list(&bad).is_err());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_project_at_version_45_keeps_its_cues_when_the_graphics_kinds_arrive() {
+    use rusqlite::Connection;
+    let root = tmp();
+    let dir = root.join("p");
+    {
+        let mut store = ProjectStore::create(&dir).unwrap();
+        let r = CueListRecord {
+            cues: vec![CueRecord {
+                id: 7,
+                number: "7".into(),
+                name: "Intro".into(),
+                kind: "media".into(),
+                cont: "none".into(),
+                color: "red".into(),
+                notes: "keep me".into(),
+                payload: r#"{"kind":"video","file":"a.mp4"}"#.into(),
+                armed: true,
+                ..CueRecord::default()
+            }],
+            ..CueListRecord::default()
+        };
+        store.save_cue_list(&r).unwrap();
+    }
+    // Back to version 45: the cues table as migration 45 left it (no graphics kinds).
+    let db = dir.join("data").join("project.sqlite");
+    let conn = Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE cues RENAME TO cues_new;
+         CREATE TABLE cues (id INTEGER PRIMARY KEY, position INTEGER NOT NULL UNIQUE, number TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL CHECK (kind IN ('memo','wait','light','osc','server','goto','countdown','media','control')), duration_ms INTEGER NOT NULL DEFAULT 0, pre_wait_ms INTEGER NOT NULL DEFAULT 0, post_wait_ms INTEGER NOT NULL DEFAULT 0, cont TEXT NOT NULL DEFAULT 'none', armed INTEGER NOT NULL DEFAULT 1, protocol TEXT NOT NULL DEFAULT '', universe INTEGER NOT NULL DEFAULT 0, host TEXT NOT NULL DEFAULT '', channels TEXT NOT NULL DEFAULT '', fade_ms INTEGER NOT NULL DEFAULT 0, osc_address TEXT NOT NULL DEFAULT '', osc_args TEXT NOT NULL DEFAULT '', payload TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '', triggers TEXT NOT NULL DEFAULT '') STRICT;
+         INSERT INTO cues SELECT * FROM cues_new;
+         DROP TABLE cues_new;
+         DELETE FROM schema_migrations WHERE version = 46;",
+    )
+    .unwrap();
+    drop(conn);
+    let store = ProjectStore::open(&dir).unwrap();
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
+    let l = store.load_cue_list().unwrap();
+    assert_eq!(l.cues.len(), 1);
+    assert_eq!((l.cues[0].id, l.cues[0].color.as_str(), l.cues[0].notes.as_str()), (7, "red", "keep me"));
+    let _ = std::fs::remove_dir_all(root);
+}

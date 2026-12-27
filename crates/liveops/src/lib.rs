@@ -3,6 +3,7 @@
 //! file or the network, so a missing file on disk is the caller's check.
 //! Messages are French, like the other core crates.
 
+use cablepath_showctl::graphics::{LowerThird, Still};
 use cablepath_showctl::media::MediaCue;
 use std::collections::BTreeMap;
 
@@ -85,13 +86,53 @@ pub fn preflight(cues: &[CueInput]) -> Vec<Check> {
         }
     }
     for c in cues {
-        if c.armed && c.name.trim().is_empty() && c.kind != "media" {
+        if c.armed && c.name.trim().is_empty() && !matches!(c.kind.as_str(), "media" | "lower_third" | "still") {
             out.push(Check {
                 code: "no-name",
                 level: Level::Info,
                 text: format!("{} n\u{2019}a pas de nom.", label(c)),
                 cue_id: Some(c.id),
             });
+        }
+        if c.kind == "lower_third" && c.armed {
+            match serde_json::from_str::<LowerThird>(&c.payload) {
+                Err(_) => out.push(Check {
+                    code: "lower-third-unreadable",
+                    level: Level::Error,
+                    text: format!("{} : r\u{e9}glages du bandeau illisibles.", label(c)),
+                    cue_id: Some(c.id),
+                }),
+                Ok(l) => {
+                    if let Some(p) = l.problem() {
+                        out.push(Check {
+                            code: "lower-third-problem",
+                            level: Level::Error,
+                            text: format!("{} : {p}.", label(c)),
+                            cue_id: Some(c.id),
+                        });
+                    }
+                }
+            }
+        }
+        if c.kind == "still" && c.armed {
+            match serde_json::from_str::<Still>(&c.payload) {
+                Err(_) => out.push(Check {
+                    code: "still-unreadable",
+                    level: Level::Error,
+                    text: format!("{} : r\u{e9}glages de l\u{2019}image fixe illisibles.", label(c)),
+                    cue_id: Some(c.id),
+                }),
+                Ok(st) => {
+                    if let Some(p) = st.problem() {
+                        out.push(Check {
+                            code: "still-problem",
+                            level: Level::Error,
+                            text: format!("{} : {p}.", label(c)),
+                            cue_id: Some(c.id),
+                        });
+                    }
+                }
+            }
         }
         if c.kind == "media" && c.armed {
             match serde_json::from_str::<MediaCue>(&c.payload) {

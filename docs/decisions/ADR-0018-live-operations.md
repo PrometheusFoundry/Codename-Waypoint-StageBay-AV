@@ -44,6 +44,10 @@ notes, `slide` cue). 3 Lower thirds, title cards and a Stills section
 (PNG with alpha). 4 Speaker remote. 5 Inbound OSC/MIDI and a Companion
 module. 6 NDI or key/fill after licence review. 7 Multi-room.
 
+## Status of phases
+Phase 1 (preflight) and phase 3 (lower thirds and stills, `docs/handoffs/claude-liveops-phase3-2026-12-27.md`)
+are built. Phase 3 took migration 46 and reserved the cue kind `slide` in it for phase 2.
+
 ## Consequences
 Existing projects and cue lists are unchanged (no rows, no new kinds until
 used). Each phase ships alone with tests, a screenshot of every panel and a

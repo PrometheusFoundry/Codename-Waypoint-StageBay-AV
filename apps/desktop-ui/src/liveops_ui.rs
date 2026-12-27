@@ -192,6 +192,7 @@ pub fn LiveOpsSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     }.into_any()
                 }
             }}
+            <crate::graphics_ui::StillsPanel ctl=ctl />
         </div>
     }
     .into_any()
