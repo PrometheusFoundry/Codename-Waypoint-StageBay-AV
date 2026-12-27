@@ -140,6 +140,22 @@ const midi = () => {
       await fire(id); await running(id);
       await wait('sound leaves the chain', async () => pb.evaluate((id) => { const g = playback.engine.runs.get(id).g; if (!window.tap) { window.tap = g.ctx.createAnalyser(); g.makeup.connect(window.tap); } const v = new Float32Array(2048); window.tap.getFloatTimeDomainData(v); return v.some((x) => Math.abs(x) > 0.01); }, id));
     });
+    await check('extra effect slot: notch removes the tone, echo sets delay and mix, off is transparent', async () => {
+      const rms = (id) => pb.evaluate(async (id) => {
+        const g = playback.engine.runs.get(id).g, t = g.ctx.createAnalyser(); g.fxOut.connect(t);
+        await new Promise((r) => setTimeout(r, 700)); const v = new Float32Array(2048); t.getFloatTimeDomainData(v);
+        return Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length);
+      }, id);
+      const off = await add('audio', { file: tone, duration: 6 }), notch = await add('audio', { file: tone, duration: 6, fxType: 'notch', fxFreq: 440, fxQ: 30 });
+      await fire(off); await running(off); await fire(notch); await running(notch);
+      const a = await rms(off), b = await rms(notch);
+      assert.ok(a > 0.01, `the tone is audible (${a})`); assert.ok(b < a * 0.15, `the notch removes it (${b} vs ${a})`);
+      const echo = await add('audio', { file: tone, duration: 6, fxType: 'echo', fxTime: 0.2, fxFeedback: 50, fxMix: 60 });
+      await fire(echo); await running(echo); await sleep(300);
+      const v = await pb.evaluate((id) => { const g = playback.engine.runs.get(id).g; return [g.fxDelay.delayTime.value, g.fxFb.gain.value, g.fxWet.gain.value]; }, echo);
+      assert.ok(Math.abs(v[0] - 0.2) < 0.01 && Math.abs(v[1] - 0.5) < 0.01 && Math.abs(v[2] - 0.6) < 0.01, `echo settings reach the chain (${v})`);
+      await ui.evaluate(() => app.pb('hardStop'));
+    });
     await check('pause all, stop all, video black, reset cues', async () => {
       const v = await add('video', { file: clip, duration: 8 });
       await fire(v); await running(v); await wait('the picture', () => layer('video', (e) => e.videoWidth === 640));
