@@ -36,6 +36,9 @@ pub enum Action {
     /// Next / previous workspace of the bottom bar (Ctrl+Tab).
     NextSpace,
     PrevSpace,
+    /// Next / previous drawing tab of the project (ADR-0011).
+    NextDrawing,
+    PrevDrawing,
     Command(CommandId),
 }
 
@@ -90,6 +93,8 @@ impl Action {
             Action::ZoomOut,
             Action::NextSpace,
             Action::PrevSpace,
+            Action::NextDrawing,
+            Action::PrevDrawing,
         ];
         v.extend(BINDABLE_COMMANDS.iter().map(|c| Action::Command(*c)));
         v
@@ -97,9 +102,12 @@ impl Action {
 
     pub fn scope(self) -> Scope {
         match self {
-            Action::Palette | Action::ToggleSidebar | Action::NextSpace | Action::PrevSpace => {
-                Scope::Global
-            }
+            Action::Palette
+            | Action::ToggleSidebar
+            | Action::NextSpace
+            | Action::PrevSpace
+            | Action::NextDrawing
+            | Action::PrevDrawing => Scope::Global,
             Action::Select | Action::Pan | Action::ZoomIn | Action::ZoomOut => Scope::Plan,
             Action::Command(c) if PLAN_COMMANDS.contains(&c) => Scope::Plan,
             Action::Command(_) => Scope::Global,
@@ -117,6 +125,8 @@ impl Action {
             Action::ZoomOut => "plan.zoom_out".into(),
             Action::NextSpace => "space.next".into(),
             Action::PrevSpace => "space.prev".into(),
+            Action::NextDrawing => "drawing.next".into(),
+            Action::PrevDrawing => "drawing.prev".into(),
             Action::Command(c) => format!("cmd.{}", c.as_str()),
         }
     }
@@ -135,6 +145,8 @@ impl Action {
             Action::ZoomOut => tr("Zoom arri\u{e8}re"),
             Action::NextSpace => tr("Espace de travail suivant"),
             Action::PrevSpace => tr("Espace de travail pr\u{e9}c\u{e9}dent"),
+            Action::NextDrawing => tr("Plan suivant"),
+            Action::PrevDrawing => tr("Plan pr\u{e9}c\u{e9}dent"),
             Action::Command(c) => tr(c.command().label),
         }
     }
@@ -142,7 +154,9 @@ impl Action {
     pub fn group(self) -> &'static str {
         match self {
             Action::Palette | Action::ToggleSidebar => tr("G\u{e9}n\u{e9}ral"),
-            Action::NextSpace | Action::PrevSpace => tr("Aller \u{e0}"),
+            Action::NextSpace | Action::PrevSpace | Action::NextDrawing | Action::PrevDrawing => {
+                tr("Aller \u{e0}")
+            }
             _ if self.scope() == Scope::Plan => tr("Plan"),
             Action::Command(c) => tr(c.command().group),
             _ => tr("G\u{e9}n\u{e9}ral"),
@@ -485,6 +499,12 @@ pub fn default_chords(a: Action) -> Vec<Chord> {
             Chord::from_event("Tab", true, false, true).expect("a valid key"),
             Chord::ctrl("PageUp"),
         ],
+        Action::NextDrawing => {
+            vec![Chord::from_event("PageDown", true, true, false).expect("a valid key")]
+        }
+        Action::PrevDrawing => {
+            vec![Chord::from_event("PageUp", true, true, false).expect("a valid key")]
+        }
         Action::ToggleSidebar => vec![Chord::plain("[")],
         Action::Select => vec![Chord::plain("v")],
         Action::Pan => vec![Chord::plain("h")],

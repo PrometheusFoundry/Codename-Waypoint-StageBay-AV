@@ -148,3 +148,26 @@ fn a_cable_of_a_closed_drawing_is_edited_after_opening_it() {
     assert!(!html.contains("edit-route") && html.contains("open-its-drawing"));
     assert!(html.contains("scene.dwg"));
 }
+
+#[test]
+fn next_and_previous_drawing_wrap_round_the_tabs() {
+    use cablepath_desktop_ui::drawing_tabs::neighbour;
+    let l = vec![
+        drawing("a", false, 0),
+        drawing("b", true, 0),
+        drawing("c", false, 0),
+    ];
+    assert_eq!(neighbour(&l, 1).as_deref(), Some("c"));
+    assert_eq!(neighbour(&l, -1).as_deref(), Some("a"));
+    let first = vec![drawing("a", true, 0), drawing("b", false, 0)];
+    assert_eq!(neighbour(&first, -1).as_deref(), Some("b"));
+    let last = vec![drawing("a", false, 0), drawing("b", true, 0)];
+    assert_eq!(neighbour(&last, 1).as_deref(), Some("a"));
+    // One drawing, none, or no open one: nothing to switch to.
+    assert_eq!(neighbour(&[drawing("a", true, 0)], 1), None);
+    assert_eq!(neighbour(&[], 1), None);
+    assert_eq!(
+        neighbour(&[drawing("a", false, 0), drawing("b", false, 0)], 1),
+        None
+    );
+}
