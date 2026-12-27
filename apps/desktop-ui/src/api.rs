@@ -590,6 +590,22 @@ mod tauri_ipc {
         serde_json::from_str(&json).map_err(|e| e.to_string())
     }
 
+    pub async fn ndi_start(card: &str) -> Result<cablepath_app_dto::NdiStatusDto, String> {
+        let json = invoke_json("ndi_start", serde_json::json!({ "card": card })).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    pub async fn ndi_stop() -> Result<(), String> {
+        invoke_json("ndi_stop", serde_json::json!({}))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn ndi_status() -> Result<cablepath_app_dto::NdiStatusDto, String> {
+        let json = invoke_json("ndi_status", serde_json::json!({})).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
     /// `what`: `fader`, `on` (1 open, 0 muted) or `pan`.
     pub async fn audio_set(kind: &str, n: usize, what: &str, value: f32) -> Result<(), String> {
         invoke_json(
@@ -1137,7 +1153,7 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, audio_connect, audio_disconnect, audio_set, audio_snapshot, calculate_route,
     cancel_inventory, close_plan, dmx_send, inventory_status, list_routes, load_export_language,
-    load_language, load_last_project, load_layout, load_shortcuts, media_send, now_iso, osc_send,
+    load_language, load_last_project, load_layout, load_shortcuts, media_send, ndi_start, ndi_status, ndi_stop, now_iso, osc_send,
     pick_path, plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,
     save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,

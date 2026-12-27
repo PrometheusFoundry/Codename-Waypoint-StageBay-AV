@@ -10,6 +10,16 @@
 
 /// (French template, English template). Both have the same number of `{}`.
 pub const TEMPLATES: &[(&str, &str)] = &[
+    // NDI listener (app_core::ndiwatch).
+    (
+        "Adresse « {} » refusée : entrez l’adresse IPv4 d’une carte réseau.",
+        "Address “{}” refused: enter the IPv4 address of a network card.",
+    ),
+    (
+        "Adresse {} refusée : la carte doit être sur le réseau local.",
+        "Address {} refused: the card must be on the local network.",
+    ),
+    ("Écoute impossible : {}", "Cannot listen: {}"),
     // Project intake (app_core::intake, cablepath_intake reasons).
     (
         "aucune liste d’équipement trouvée dans ce fichier",

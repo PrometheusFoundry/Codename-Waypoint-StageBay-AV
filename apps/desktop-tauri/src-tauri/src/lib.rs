@@ -1206,6 +1206,45 @@ fn audio_snapshot(link: State<'_, AudioLink>) -> Result<cablepath_app_dto::Audio
     Ok(g.as_ref().map(|l| l.snapshot()).unwrap_or_default())
 }
 
+/// NDI discovery (ADR-0019). Off at every start.
+struct NdiListener(std::sync::Mutex<Option<cablepath_app_core::ndiwatch::NdiWatch>>);
+
+fn ndi_slot(
+    l: &NdiListener,
+) -> Result<std::sync::MutexGuard<'_, Option<cablepath_app_core::ndiwatch::NdiWatch>>, AppError> {
+    l.0.lock()
+        .map_err(|_| AppError::Network("\u{c9}coute NDI verrouill\u{e9}e.".into()))
+}
+
+/// Switch the NDI listener on. `card` is the local IPv4 of the network card,
+/// empty for the default. A second call replaces the first listener.
+#[tauri::command]
+fn ndi_start(
+    card: String,
+    ndi: State<'_, NdiListener>,
+) -> Result<cablepath_app_dto::NdiStatusDto, AppError> {
+    let mut g = ndi_slot(&ndi)?;
+    *g = None;
+    let new = cablepath_app_core::ndiwatch::NdiWatch::start(&card).map_err(AppError::Network)?;
+    let status = new.status();
+    *g = Some(new);
+    Ok(status)
+}
+
+#[tauri::command]
+fn ndi_stop(ndi: State<'_, NdiListener>) -> Result<(), AppError> {
+    *ndi_slot(&ndi)? = None;
+    Ok(())
+}
+
+#[tauri::command]
+fn ndi_status(ndi: State<'_, NdiListener>) -> Result<cablepath_app_dto::NdiStatusDto, AppError> {
+    Ok(ndi_slot(&ndi)?
+        .as_ref()
+        .map(|w| w.status())
+        .unwrap_or_default())
+}
+
 #[tauri::command]
 fn audio_set(
     kind: String,
@@ -2014,6 +2053,7 @@ pub fn run() {
         .manage(DmxSender::new(lighting.clone()))
         .manage(OscOut(std::sync::Mutex::new(None)))
         .manage(AudioLink(std::sync::Mutex::new(None)))
+        .manage(NdiListener(std::sync::Mutex::new(None)))
         .manage(ServerNetState(std::sync::Mutex::new(
             cablepath_app_core::servernet::ServerNet::new(),
         )))
@@ -2131,6 +2171,9 @@ pub fn run() {
             audio_disconnect,
             audio_snapshot,
             audio_set,
+            ndi_start,
+            ndi_stop,
+            ndi_status,
             server_set_on,
             server_status,
             server_browse,
