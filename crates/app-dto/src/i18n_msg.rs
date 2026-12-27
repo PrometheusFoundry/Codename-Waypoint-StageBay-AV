@@ -527,6 +527,23 @@ pub const TEMPLATES: &[(&str, &str)] = &[
         "gros dessin {} ({} Mo) : la lecture prend plusieurs dizaines de secondes et beaucoup de mémoire",
         "large drawing {} ({} MB): reading it takes tens of seconds and a lot of memory",
     ),
+    // Live Operations pre-show checks (cablepath_liveops).
+    ("La liste de cues est vide.", "The cue list is empty."),
+    (
+        "Aucune cue n’est armée : GO ne fera rien.",
+        "No cue is armed: GO will do nothing.",
+    ),
+    (
+        "Le numéro {} est utilisé par {} cues.",
+        "Number {} is used by {} cues.",
+    ),
+    ("{} n’a pas de nom.", "{} has no name."),
+    (
+        "{} : réglages média illisibles.",
+        "{}: unreadable media settings.",
+    ),
+    ("{} : aucun fichier choisi.", "{}: no file chosen."),
+    ("{} : aucune sortie choisie.", "{}: no output chosen."),
 ];
 
 /// Matches `text` against a template with `{}` slots and returns the values.
