@@ -98,6 +98,21 @@ const wait = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms; 
       assert.equal(await pb.evaluate(() => playback.show.cues.find((c) => c.id === 'sb-23').file), film);
       assert.ok((await page0.evaluate(() => window.__note)).some((t) => /track 6 not found/.test(t)));
     });
+    await check('the second equaliser raises its band and is flat when off, also when bypassed', async () => {
+      const peak = () => pb.evaluate(() => { const r = playback.engine.runs.get('sb-30'); let top = 0; for (let i = 0; i < 12; i++) top = Math.max(top, playback.engine.meter(r) || 0); return top; });
+      const settle = async () => { await sleep(500); let top = 0; for (let i = 0; i < 6; i++) { top = Math.max(top, await peak()); await sleep(40); } return top; };
+      const base = { file: tone, start: 0, end: 0, loops: 0, volume: 0 };
+      await send({ op: 'run', id: 30, cue: { type: 'audio', props: base } });
+      await wait('it runs', async () => (await runs()).includes('sb-30'));
+      const flat = await settle();
+      await send({ op: 'update', id: 30, cue: { type: 'audio', props: { ...base, eq2On: true, eq2MidFreq: 440, eq2Mid: 12 } } });
+      const boosted = await settle();
+      assert.ok(boosted > flat * 3 && boosted < flat * 5, `boosted ${boosted.toFixed(3)} vs flat ${flat.toFixed(3)} (12 dB is about 4x)`);
+      await send({ op: 'update', id: 30, cue: { type: 'audio', props: { ...base, eq2On: true, eq2MidFreq: 440, eq2Mid: 12, afxBypass: true } } });
+      const bypassed = await settle();
+      assert.ok(Math.abs(bypassed - flat) < flat * 0.15, `bypassed ${bypassed.toFixed(3)} vs flat ${flat.toFixed(3)}`);
+      await send({ op: 'stop', id: 30 });
+    });
     await check('stop all ends it', async () => {
       await send({ op: 'stopAll' });
       await wait('silence', async () => !(await runs()).length);

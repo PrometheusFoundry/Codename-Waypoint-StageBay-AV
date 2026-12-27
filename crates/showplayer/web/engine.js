@@ -665,6 +665,9 @@
       g.high = ctx.createBiquadFilter(); g.high.type = 'highshelf'; g.high.frequency.value = 6000;
       // SSL-style shelves: the classic console shelf has a small opposite 'bump' just past the corner
       // (boost the lows → slight dip above; the 'Pultec-ish' musical curve). Two gentle bells add it.
+      g.e2low = ctx.createBiquadFilter(); g.e2low.type = 'lowshelf'; g.e2low.frequency.value = 200;
+      g.e2mid = ctx.createBiquadFilter(); g.e2mid.type = 'peaking'; g.e2mid.Q.value = 0.9;
+      g.e2high = ctx.createBiquadFilter(); g.e2high.type = 'highshelf'; g.e2high.frequency.value = 6000;
       g.lowBump = ctx.createBiquadFilter(); g.lowBump.type = 'peaking';
       g.highBump = ctx.createBiquadFilter(); g.highBump.type = 'peaking';
       g.comp = ctx.createDynamicsCompressor();
@@ -674,7 +677,7 @@
       g.analyser = ctx.createAnalyser(); g.analyser.fftSize = 1024;
       g.src.connect(g.trim); g.trim.connect(g.split);
       g.split.connect(g.gL, 0); g.split.connect(g.gR, 1);
-      g.merge.connect(g.hpf); g.hpf.connect(g.lpf); g.lpf.connect(g.low); g.low.connect(g.lowBump); g.lowBump.connect(g.mid); g.mid.connect(g.highBump); g.highBump.connect(g.high);
+      g.merge.connect(g.hpf); g.hpf.connect(g.lpf); g.lpf.connect(g.e2low); g.e2low.connect(g.e2mid); g.e2mid.connect(g.e2high); g.e2high.connect(g.low); g.low.connect(g.lowBump); g.lowBump.connect(g.mid); g.mid.connect(g.highBump); g.highBump.connect(g.high);
       g.high.connect(g.comp); g.comp.connect(g.makeup); g.pan.connect(g.fader);
       // Cues with VST inserts stay silent until the insert is attached, so no unprocessed audio leaks out.
       if (!(this.host.vst && this.host.vst.active(c))) g.makeup.connect(g.pan);
@@ -816,7 +819,7 @@
     applyAudio(run) {
       const g = run.g; if (!g) return;
       // 'Bypass all effects': every built-in effect reads as off; the cue's settings themselves are untouched.
-      const c = run.cue.afxBypass ? Object.assign(Object.create(run.cue), { hpfOn: false, lpfOn: false, eqOn: false, compOn: false, denoiseOn: false, deessOn: false, deessListen: false }) : run.cue;
+      const c = run.cue.afxBypass ? Object.assign(Object.create(run.cue), { hpfOn: false, lpfOn: false, eqOn: false, eq2On: false, compOn: false, denoiseOn: false, deessOn: false, deessListen: false }) : run.cue;
       const t = g.ctx.currentTime, set = (param, v) => param.setTargetAtTime(v, t, 0.012);
       const nyq = g.ctx.sampleRate / 2 - 100;
       this.route(run);
@@ -837,6 +840,11 @@
       set(g.gR.gain, (c.invertR ? -1 : 1) * k);
       set(g.hpf.frequency, c.hpfOn ? c.hpf : 10);
       set(g.lpf.frequency, Math.min(nyq, c.lpfOn ? c.lpf : nyq));
+      // Second equaliser (before the first): plain shelves and a bell, flat when off.
+      const l2 = c.eq2On ? c.eq2Low : 0, m2 = c.eq2On ? c.eq2Mid : 0, h2 = c.eq2On ? c.eq2High : 0;
+      set(g.e2low.gain, l2); set(g.e2low.frequency, c.eq2LowFreq || 200);
+      set(g.e2mid.gain, m2); set(g.e2mid.frequency, c.eq2MidFreq || 1000); set(g.e2mid.Q, c.eq2MidQ || 0.9);
+      set(g.e2high.gain, h2); set(g.e2high.frequency, Math.min(nyq, c.eq2HighFreq || 6000));
       // EQ voiced after an SSL channel strip (same knobs):
       //  · shelves with the console's 'bump' — an opposite ~18 % bell an octave past the corner
       //  · mid bell with proportional Q: it narrows as you boost / cut harder (gentle small moves, focused big ones)

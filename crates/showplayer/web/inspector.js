@@ -366,6 +366,15 @@
           kn('eqHighFreq', 'High Hz', 2000, 16000, { scale: 'log', step: 10, unit: 'Hz', def: 6000 }),
           kn('eqHigh', 'High', -15, 15, { step: 0.5, unit: 'dB', bipolar: true, def: 0 }),
         ] },
+        { title: 'Equaliser 2 (before the first)', toggle: 'eq2On', knobs: [
+          kn('eq2LowFreq', 'Low Hz', 40, 500, { scale: 'log', step: 1, unit: 'Hz', def: 200 }),
+          kn('eq2Low', 'Low', -15, 15, { step: 0.5, unit: 'dB', bipolar: true, def: 0 }),
+          kn('eq2MidFreq', 'Mid Hz', 200, 8000, { scale: 'log', step: 10, unit: 'Hz', def: 1000 }),
+          kn('eq2Mid', 'Mid', -15, 15, { step: 0.5, unit: 'dB', bipolar: true, def: 0 }),
+          kn('eq2MidQ', 'Mid Q', 0.2, 8, { scale: 'log', step: 0.01, def: 0.9 }),
+          kn('eq2HighFreq', 'High Hz', 2000, 16000, { scale: 'log', step: 10, unit: 'Hz', def: 6000 }),
+          kn('eq2High', 'High', -15, 15, { step: 0.5, unit: 'dB', bipolar: true, def: 0 }),
+        ] },
         { title: 'Compressor', toggle: 'compOn', cls: 'sec-comp', fields: [{ k: 'compSidechain', l: 'Sidechain', t: 'sidechain', title: 'Sidechain: let another cue drive this compressor (e.g. a voice ducking this music). The key cue is used while both play (after its fader).' }], knobs: [
           kn('compThreshold', 'Thresh', -60, 0, { step: 0.5, unit: 'dB', def: -24 }),
           kn('compRatio', 'Ratio', 1, 20, { scale: 'log', step: 0.1, unit: ':1', def: 4 }),

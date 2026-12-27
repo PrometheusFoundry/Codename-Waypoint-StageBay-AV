@@ -75,6 +75,8 @@
     afxBypass: false, // bypass the whole built-in effect chain (settings kept)
     hpfOn: false, hpf: 80, lpfOn: false, lpf: 12000,
     eqOn: false, eqLowFreq: 200, eqLow: 0, eqMidFreq: 1000, eqMid: 0, eqMidQ: 0.9, eqHighFreq: 6000, eqHigh: 0,
+    // A second equaliser, before the first one (StageBay): plain shelves and bell.
+    eq2On: false, eq2LowFreq: 200, eq2Low: 0, eq2MidFreq: 1000, eq2Mid: 0, eq2MidQ: 0.9, eq2HighFreq: 6000, eq2High: 0,
     denoiseOn: false, denoise: 50, // background denoiser on/off + amount, 0–100 %
     // De-esser: sidechain band (high-pass … low-pass), dynamic bell cut at freq/Q above threshold.
     deessOn: false, deessListen: false, deessThresh: -30, deessFreq: 6500, deessQ: 2, deessHp: 3000, deessLp: 12000,

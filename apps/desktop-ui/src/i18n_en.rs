@@ -4186,4 +4186,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Arr\u{ea}ter l\u{2019}\u{e9}coute", "Stop listening"),
     ("\u{c9}couter le r\u{e9}seau", "Listen to the network"),
     ("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : StageBay ne re\u{e7}oit pas encore la vid\u{e9}o.", "An announced source is not necessarily readable: StageBay does not receive video yet."),
+    ("\u{c9}galiseur 2 (avant le premier)", "Equaliser 2 (before the first)"),
+    ("EQ 2 grave : fr\u{e9}quence (Hz)", "EQ 2 low freq (Hz)"),
+    ("EQ 2 grave (dB)", "EQ 2 low (dB)"),
+    ("EQ 2 m\u{e9}dium : fr\u{e9}quence (Hz)", "EQ 2 mid freq (Hz)"),
+    ("EQ 2 m\u{e9}dium (dB)", "EQ 2 mid (dB)"),
+    ("EQ 2 m\u{e9}dium : Q", "EQ 2 mid Q"),
+    ("EQ 2 aigu : fr\u{e9}quence (Hz)", "EQ 2 high freq (Hz)"),
+    ("EQ 2 aigu (dB)", "EQ 2 high (dB)"),
 ];
