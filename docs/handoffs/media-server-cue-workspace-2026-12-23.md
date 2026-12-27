@@ -245,3 +245,16 @@ Throwaway build of origin/main 51b309a (includes PR 321, not PR 334 or 340), own
 
 - Disk space before / after: NOT RUN (cloud session). Storage recovered: none. Build artifacts removed: none (kept for the dependency cache).
 - Remaining oversized directories: `target` about 13 GB (flagged). Recommended: delete `target/debug` when the disk fills.
+
+## M19: extra effect slot (echo or notch)
+
+- Audio cues (and the sound of video cues) get one extra effect slot, "Extra effect", on the Audio Effects tab: Off, Echo or Notch. It sits after pan and before the fader (`fxIn` to `fxOut` in `crates/showplayer/web/engine.js`), so the de-esser, sidechain and VST3 splices are untouched. Off is transparent (no wet signal, a flat peaking filter).
+- Echo: delay time 0.02 to 1.5 s, feedback 0 to 90 %, mix 0 to 100 % (`fxTime`, `fxFeedback`, `fxMix`). Notch: `fxFreq` 20 to 20000 Hz, `fxQ` 0.3 to 30. Defaults in `model.js` (AFX) and `crates/showctl/src/media_props.rs`; "Bypass all effects" also forces the slot off. Live edits apply through the existing `applyAudio` path.
+- Files: `engine.js`, `model.js`, `inspector.js`, `media_props.rs`, `media_props_ui.rs`, `i18n_en.rs`, `scripts/e2e/player-functions.js`.
+- Not the same as the earlier work-in-progress branch (a second equaliser before the first, never finished). That branch is left alone; if a second equaliser is wanted too, it can follow as its own slice.
+- Checks (VERIFIED): `player-functions.js` all 33 pass, including the new check (a 440 Hz tone read at the slot output drops under 15 % with a 440 Hz notch; echo delay, feedback and mix reach the audio nodes); `player-cue-link.js` all pass; showctl tests 120 pass; desktop-ui `media_props` label tests pass; i18n test 7 pass. NOT RUN: a real StageBay window (the sound of the echo by ear); wasm32 build (no Rust UI code changed beyond label tables); a video cue with the slot on.
+
+## Storage & Cleanup Report
+
+- Disk space before / after: 54 GB free after (cloud session), `target` 6.4 GB. Storage recovered: none. Build artifacts removed: none (kept for the dependency cache).
+- Remaining oversized directories: none over 10 GB. Skipped on purpose: cleaning `target`.

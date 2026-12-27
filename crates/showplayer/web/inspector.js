@@ -379,6 +379,14 @@
           kn('deessFreq', 'Freq', 20, 20000, { scale: 'log', step: 10, unit: 'Hz', def: 6500, title: 'Detection and cut frequency: sibilance is detected in a band around here, and that band is turned down' }),
           kn('deessQ', 'Bell Q', 0.3, 10, { scale: 'log', step: 0.01, def: 2, title: 'Width of the bell / notch (higher = narrower)' }),
         ], ds: true },
+        // Extra effect slot: pick Echo or Notch; only that effect's knobs matter.
+        { title: 'Extra effect', fields: [{ k: 'fxType', l: 'Type', t: 'select', opts: { off: 'Off', echo: 'Echo', notch: 'Notch' } }], knobs: [
+          kn('fxTime', 'Echo time', 0.02, 1.5, { scale: 'log', step: 0.01, unit: 's', def: 0.35 }),
+          kn('fxFeedback', 'Feedback', 0, 90, { step: 1, unit: '%', def: 35 }),
+          kn('fxMix', 'Echo mix', 0, 100, { step: 1, unit: '%', def: 30 }),
+          kn('fxFreq', 'Notch Hz', 20, 20000, { scale: 'log', step: 10, unit: 'Hz', def: 1000 }),
+          kn('fxQ', 'Notch Q', 0.3, 30, { scale: 'log', step: 0.1, def: 8 }),
+        ] },
       ] },
     ],
     vst: [{ custom: 'vst' }],

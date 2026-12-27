@@ -671,11 +671,19 @@
       g.makeup = ctx.createGain();
       g.pan = ctx.createStereoPanner();
       g.fader = ctx.createGain();
+      // Extra effect slot (after pan, before the fader): echo or notch, off by default and transparent when off.
+      g.fxIn = ctx.createGain(); g.fxOut = ctx.createGain();
+      g.fxNotch = ctx.createBiquadFilter(); g.fxNotch.type = 'peaking'; g.fxNotch.gain.value = 0;
+      g.fxDelay = ctx.createDelay(1.5); g.fxFb = ctx.createGain(); g.fxWet = ctx.createGain();
+      g.fxFb.gain.value = 0; g.fxWet.gain.value = 0;
       g.analyser = ctx.createAnalyser(); g.analyser.fftSize = 1024;
       g.src.connect(g.trim); g.trim.connect(g.split);
       g.split.connect(g.gL, 0); g.split.connect(g.gR, 1);
       g.merge.connect(g.hpf); g.hpf.connect(g.lpf); g.lpf.connect(g.low); g.low.connect(g.lowBump); g.lowBump.connect(g.mid); g.mid.connect(g.highBump); g.highBump.connect(g.high);
-      g.high.connect(g.comp); g.comp.connect(g.makeup); g.pan.connect(g.fader);
+      g.high.connect(g.comp); g.comp.connect(g.makeup); g.pan.connect(g.fxIn);
+      g.fxIn.connect(g.fxNotch); g.fxNotch.connect(g.fxOut); g.fxNotch.connect(g.fxDelay);
+      g.fxDelay.connect(g.fxFb); g.fxFb.connect(g.fxDelay); g.fxDelay.connect(g.fxWet); g.fxWet.connect(g.fxOut);
+      g.fxOut.connect(g.fader);
       // Cues with VST inserts stay silent until the insert is attached, so no unprocessed audio leaks out.
       if (!(this.host.vst && this.host.vst.active(c))) g.makeup.connect(g.pan);
       g.fader.connect(ctx.destination); g.fader.connect(g.analyser);
@@ -816,7 +824,7 @@
     applyAudio(run) {
       const g = run.g; if (!g) return;
       // 'Bypass all effects': every built-in effect reads as off; the cue's settings themselves are untouched.
-      const c = run.cue.afxBypass ? Object.assign(Object.create(run.cue), { hpfOn: false, lpfOn: false, eqOn: false, compOn: false, denoiseOn: false, deessOn: false, deessListen: false }) : run.cue;
+      const c = run.cue.afxBypass ? Object.assign(Object.create(run.cue), { hpfOn: false, lpfOn: false, eqOn: false, compOn: false, denoiseOn: false, deessOn: false, deessListen: false, fxType: 'off' }) : run.cue;
       const t = g.ctx.currentTime, set = (param, v) => param.setTargetAtTime(v, t, 0.012);
       const nyq = g.ctx.sampleRate / 2 - 100;
       this.route(run);
@@ -868,7 +876,22 @@
         set(g.comp.threshold, 0); set(g.comp.ratio, 1); g.comp.knee.value = 0; set(g.makeup.gain, 1);
       }
       set(g.pan.pan, c.pan || 0);
+      this.applyExtraFx(g, c, nyq, set);
       set(g.fader.gain, this.silenced(run) ? 0 : M.dbToGain(run.levelDb) * run.gainMul);
+    }
+
+    // Extra effect slot: 'echo' (delay with feedback and mix) or 'notch' (narrow cut); anything else is transparent.
+    applyExtraFx(g, c, nyq, set) {
+      const type = c.fxType || 'off';
+      const echo = type === 'echo', notch = type === 'notch';
+      const fb = Math.max(0, Math.min(90, +c.fxFeedback || 0)) / 100;
+      set(g.fxDelay.delayTime, Math.max(0.02, Math.min(1.5, +c.fxTime || 0.35)));
+      set(g.fxFb.gain, echo ? fb : 0);
+      set(g.fxWet.gain, echo ? Math.max(0, Math.min(100, +c.fxMix || 0)) / 100 : 0);
+      g.fxNotch.type = notch ? 'notch' : 'peaking';
+      set(g.fxNotch.frequency, Math.min(nyq, Math.max(20, +c.fxFreq || 1000)));
+      set(g.fxNotch.Q, Math.max(0.3, +c.fxQ || 8));
+      set(g.fxNotch.gain, 0);
     }
 
     meter(run) {
