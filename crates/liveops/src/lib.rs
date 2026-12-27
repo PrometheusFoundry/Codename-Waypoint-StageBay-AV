@@ -126,6 +126,35 @@ pub fn preflight(cues: &[CueInput]) -> Vec<Check> {
     out
 }
 
+/// The media files the armed media cues point at: (cue id, path), in cue order. The caller
+/// asks the host whether each exists and passes the answers to [`missing_checks`].
+pub fn media_files(cues: &[CueInput]) -> Vec<(i64, String)> {
+    cues.iter()
+        .filter(|c| c.armed && c.kind == "media")
+        .filter_map(|c| {
+            let m = serde_json::from_str::<MediaCue>(&c.payload).ok()?;
+            let f = m.file.trim();
+            (!f.is_empty()).then(|| (c.id, f.to_string()))
+        })
+        .collect()
+}
+
+/// An error per file the host did not find. `found` holds (cue id, exists) as answered; a cue
+/// that is not in `found` was not checked and is not reported.
+pub fn missing_checks(cues: &[CueInput], found: &[(i64, bool)]) -> Vec<Check> {
+    found
+        .iter()
+        .filter(|(_, ok)| !ok)
+        .filter_map(|(id, _)| cues.iter().find(|c| c.id == *id))
+        .map(|c| Check {
+            code: "media-missing",
+            level: Level::Error,
+            text: format!("{} : fichier introuvable.", label(c)),
+            cue_id: Some(c.id),
+        })
+        .collect()
+}
+
 /// Counts for the status line: (errors, warnings).
 pub fn tally(checks: &[Check]) -> (usize, usize) {
     (

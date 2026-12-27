@@ -544,6 +544,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ),
     ("{} : aucun fichier choisi.", "{}: no file chosen."),
     ("{} : aucune sortie choisie.", "{}: no output chosen."),
+    ("{} : fichier introuvable.", "{}: file not found."),
 ];
 
 /// Matches `text` against a template with `{}` slots and returns the values.

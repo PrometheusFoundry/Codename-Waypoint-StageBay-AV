@@ -50,3 +50,25 @@ fn messages_have_english() {
         assert_ne!(en, c.text, "no English for {}", c.text);
     }
 }
+
+#[test]
+fn missing_file_answers_become_errors() {
+    use cablepath_desktop_ui::liveops_ui::{checks_with_files, files_to_check};
+    let list = CueListDto {
+        cues: vec![cue(
+            4,
+            "1",
+            "media",
+            true,
+            r#"{"file":"a.mp4","output":"main"}"#,
+        )],
+        ..CueListDto::default()
+    };
+    assert_eq!(files_to_check(&list), vec![(4, "a.mp4".to_string())]);
+    assert!(checks_with_files(&list, &[(4, true)]).is_empty());
+    let c = checks_with_files(&list, &[(4, false)]);
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].code, "media-missing");
+    let en = cablepath_desktop_ui::i18n_msg::to_english(&c[0].text);
+    assert_ne!(en, c[0].text);
+}
