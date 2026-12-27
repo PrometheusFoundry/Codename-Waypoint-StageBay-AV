@@ -840,6 +840,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("V\u{e9}rifier les fichiers", "Check the files"),
     ("fichier(s) v\u{e9}rifi\u{e9}(s)", "file(s) checked"),
     ("cue(s)", "cue(s)"),
+    ("\u{c9}crans du projet", "Project screens"),
+    (
+        "Aucun \u{e9}cran ni mur LED dans ce projet.",
+        "No screen or LED wall in this project.",
+    ),
     ("En cours", "Now"),
     (
         "Ouvrez un projet pour suivre sa conduite en direct.",
