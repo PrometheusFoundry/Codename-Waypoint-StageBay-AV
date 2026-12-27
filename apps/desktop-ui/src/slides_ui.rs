@@ -58,6 +58,42 @@ pub fn player_message(c: &CueDto) -> Option<serde_json::Value> {
     }))
 }
 
+/// The armed slides of the list, in order: what the speaker remote walks through.
+pub fn slide_refs(l: &CueListDto) -> Vec<cablepath_liveops::remote::SlideRef> {
+    l.cues
+        .iter()
+        .filter(|c| c.armed)
+        .filter_map(|c| {
+            slide_of(c).map(|s| cablepath_liveops::remote::SlideRef {
+                id: c.id,
+                name: c.name.clone(),
+                notes: s.notes,
+            })
+        })
+        .collect()
+}
+
+/// The speaker remote's switch, with the address and code while it is on.
+#[component]
+pub fn RemotePanel(ctl: ProjectCtl) -> impl IntoView {
+    let runner = ctl.runner;
+    view! {
+        <section class="lo-remote" data-testid="liveops-remote" aria-label=tr("T\u{e9}l\u{e9}commande de l\u{2019}orateur")>
+            <div class="pane-head"><h2>{tr("T\u{e9}l\u{e9}commande de l\u{2019}orateur")}</h2></div>
+            <p class="muted">{tr("Une page sur le r\u{e9}seau local montre les notes et passe \u{e0} la diapo suivante ou pr\u{e9}c\u{e9}dente. Elle est \u{e9}teinte \u{e0} chaque d\u{e9}marrage. La connexion n\u{2019}est pas chiffr\u{e9}e : utilisez un r\u{e9}seau de confiance.")}</p>
+            <label class="check"><input type="checkbox" data-testid="remote-on"
+                prop:checked=move || runner.remote.with(Option::is_some)
+                on:change=move |ev| runner.set_remote(event_target_checked(&ev)) />
+                " "{tr("Activer la t\u{e9}l\u{e9}commande")}</label>
+            {move || runner.remote.get().map(|(url, code)| view! {
+                <p data-testid="remote-url">{tr("Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :")}" "<span class="mono">{url}</span></p>
+                <p data-testid="remote-code">{tr("Code :")}" "<strong class="mono">{code}</strong></p>
+            })}
+            {move || runner.net_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
+        </section>
+    }
+}
+
 /// Notes of one slide cue, in the cue inspector.
 #[component]
 pub fn SlideFields(

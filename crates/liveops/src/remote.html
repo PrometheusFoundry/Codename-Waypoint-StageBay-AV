@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StageBay remote</title>
+<style>
+  body{margin:0;background:#1b1c1e;color:#eee;font:16px system-ui,sans-serif;display:flex;flex-direction:column;min-height:100vh}
+  header,main,footer{padding:12px}
+  header{color:#9aa}
+  main{flex:1}
+  #notes{font-size:22px;line-height:1.4;white-space:pre-wrap}
+  #upnext{color:#9aa;white-space:pre-wrap;border-top:1px solid #444;margin-top:16px;padding-top:8px}
+  footer{display:flex;gap:8px;position:sticky;bottom:0;background:#1b1c1e}
+  button{font:inherit;border:0;border-radius:10px;padding:22px;background:#333;color:#eee}
+  #next{flex:2;background:#2585d8;font-weight:700}
+  #prev{flex:1}
+  input{font:inherit;padding:10px;width:12ch;text-transform:uppercase}
+</style>
+<header><span id="where">StageBay</span></header>
+<main>
+  <form id="ask" hidden><label>Code <input id="code" autocomplete="off"></label> <button>Connect</button></form>
+  <div id="notes"></div>
+  <div id="upnext"></div>
+</main>
+<footer><button id="prev">Previous</button><button id="next">Next</button></footer>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var code = decodeURIComponent(location.hash.slice(1));
+  function call(method, path) {
+    return fetch(path, { method: method, headers: { 'X-Code': code }, cache: 'no-store' });
+  }
+  function show(s) {
+    $('where').textContent = s.total ? (s.current ? 'Slide ' + s.current + ' / ' + s.total + ' · ' + s.name : 'Not started · ' + s.total + ' slides') : 'No slides';
+    $('notes').textContent = s.notes;
+    $('upnext').textContent = s.next_name ? 'Next: ' + s.next_name + (s.next_notes ? '\n' + s.next_notes : '') : '';
+  }
+  function refresh() {
+    if (!code) { $('ask').hidden = false; return Promise.resolve(); }
+    return call('GET', '/state').then(function (r) {
+      if (r.status === 403 || r.status === 429) {
+        code = ''; $('ask').hidden = false;
+        $('where').textContent = r.status === 429 ? 'Too many wrong codes. Restart the remote in StageBay.' : 'Wrong code';
+        return;
+      }
+      $('ask').hidden = true;
+      return r.json().then(show);
+    }).catch(function () { $('where').textContent = 'Connection lost'; });
+  }
+  $('ask').addEventListener('submit', function (e) { e.preventDefault(); code = $('code').value.trim(); refresh(); });
+  ['next', 'prev'].forEach(function (id) {
+    $(id).addEventListener('click', function () {
+      if (code) call('POST', id === 'next' ? '/next' : '/previous').then(function () { setTimeout(refresh, 400); }).catch(function () { $('where').textContent = 'Connection lost'; });
+    });
+  });
+  (function tick() { refresh().then(function () { setTimeout(tick, 1000); }); })();
+})();
+</script>
+</html>

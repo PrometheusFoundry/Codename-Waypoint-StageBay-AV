@@ -33,6 +33,7 @@ pub mod scratch;
 pub mod servernet;
 pub mod showcontrol;
 pub mod showfile;
+pub mod speaker_remote;
 pub mod stock;
 pub mod validation;
 pub mod workspace;

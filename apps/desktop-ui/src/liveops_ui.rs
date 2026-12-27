@@ -193,6 +193,7 @@ pub fn LiveOpsSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }
             }}
             <crate::slides_ui::SlidesPanel ctl=ctl />
+            <crate::slides_ui::RemotePanel ctl=ctl />
             <crate::graphics_ui::StillsPanel ctl=ctl />
         </div>
     }
