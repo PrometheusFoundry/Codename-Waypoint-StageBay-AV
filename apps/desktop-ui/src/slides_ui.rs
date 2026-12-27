@@ -1,0 +1,181 @@
+//! Slides (ADR-0018 phase 2): bring a folder of slide pictures into the one cue
+//! list, one cue per slide, and write each slide's speaker notes. The rules are
+//! `cablepath_showctl::slides`. Nothing here fires a cue.
+
+use crate::i18n::tr;
+use crate::project_ui::ProjectCtl;
+use cablepath_app_dto::{CueDto, CueListDto, showcontrol};
+use cablepath_showctl::slides::{Slide, deck_from_files};
+use leptos::prelude::*;
+
+/// The slide of a cue; `None` for other kinds or unreadable settings.
+pub fn slide_of(c: &CueDto) -> Option<Slide> {
+    (c.kind == "slide")
+        .then(|| showcontrol::slide_cue(&c.payload).ok())
+        .flatten()
+}
+
+/// What the list's Target column shows.
+pub fn target(c: &CueDto) -> String {
+    slide_of(c)
+        .map(|s| s.file.rsplit(['/', '\\']).next().unwrap_or("").to_string())
+        .unwrap_or_default()
+}
+
+/// The folder's own name, used as the deck's name.
+pub fn deck_name(dir: &str) -> String {
+    dir.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Add one `slide` cue per picture at the end of the list, in reading order.
+/// Returns how many were added; the list is untouched when the folder is refused.
+pub fn add_deck(l: &mut CueListDto, dir: &str, files: &[String]) -> Result<usize, String> {
+    let deck = deck_name(dir);
+    let slides = deck_from_files(&deck, files)?;
+    let n = slides.len();
+    for s in slides {
+        let id = crate::media_server_ui::insert_cue(l, "slide", None);
+        if let Some(c) = l.cues.iter_mut().find(|c| c.id == id) {
+            c.name = format!("{deck} {}", s.number);
+            c.payload = showcontrol::slide_payload(&s);
+        }
+    }
+    Ok(n)
+}
+
+/// The message that shows a slide in the media player. All slides of an output
+/// share one player id, so a slide takes the place of the one showing.
+pub fn player_message(c: &CueDto) -> Option<serde_json::Value> {
+    let s = slide_of(c)?;
+    Some(serde_json::json!({
+        "op": "run",
+        "id": s.player_id(),
+        "cue": s.player_cue(&c.name, c.duration_ms),
+    }))
+}
+
+/// Notes of one slide cue, in the cue inspector.
+#[component]
+pub fn SlideFields(
+    ctl: ProjectCtl,
+    current: Memo<Option<CueDto>>,
+    error: RwSignal<Option<String>>,
+) -> impl IntoView {
+    view! {
+        <div class="side-form qw-form" data-testid="slide-fields">
+            <label>{tr("Notes de l\u{2019}orateur")}
+                <textarea class="field" rows="8" data-testid="slide-notes"
+                    prop:value=move || current.with(|c| c.as_ref().and_then(slide_of).map(|s| s.notes).unwrap_or_default())
+                    on:change=move |ev| {
+                        let text = event_target_value(&ev);
+                        if let Some(id) = current.with(|c| c.as_ref().map(|c| c.id)) {
+                            crate::media_server_ui::commit(ctl, id, error, |c| set_notes(c, &text));
+                        }
+                    }></textarea></label>
+            <p class="muted">{tr("Les notes restent dans StageBay : elles ne sont jamais envoy\u{e9}es \u{e0} la sortie.")}</p>
+        </div>
+    }
+}
+
+/// Change a slide cue's notes. Refused text leaves the cue alone.
+pub fn set_notes(c: &mut CueDto, text: &str) -> Result<(), String> {
+    let mut s = showcontrol::slide_cue(&c.payload)?;
+    s.notes = text.to_string();
+    if s.notes.chars().count() > cablepath_showctl::slides::MAX_NOTES {
+        return Err("notes trop longues".into());
+    }
+    c.payload = showcontrol::slide_payload(&s);
+    Ok(())
+}
+
+/// The Slides section of Live Operations: import a folder, then read the deck
+/// with its notes.
+#[component]
+pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
+    let list = ctl.cue_list;
+    let folder = RwSignal::new(String::new());
+    let error: RwSignal<Option<String>> = RwSignal::new(None);
+    let busy = RwSignal::new(false);
+    let import = move |_| {
+        let dir = folder.get_untracked().trim().to_string();
+        if dir.is_empty() {
+            return;
+        }
+        busy.set(true);
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            match crate::api::ws_slide_folder(&dir).await {
+                Ok(files) => {
+                    let mut l = list.get_untracked();
+                    match add_deck(&mut l, &dir, &files) {
+                        Ok(_) => {
+                            error.set(None);
+                            folder.set(String::new());
+                            ctl.on_set_cue_list.run(l);
+                        }
+                        Err(e) => error.set(Some(e)),
+                    }
+                }
+                Err(e) => error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        {
+            let _ = dir;
+            busy.set(false);
+        }
+    };
+    let browse = move |_| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            match crate::api::pick_path("slides").await {
+                Ok(Some(p)) => folder.set(p),
+                Ok(None) => {}
+                Err(e) => error.set(Some(e)),
+            }
+        });
+    };
+    let rows = move || {
+        list.with(|l| {
+            l.cues
+                .iter()
+                .filter_map(|c| slide_of(c).map(|s| (c.clone(), s)))
+                .map(|(c, s)| {
+                    view! {
+                        <tr data-testid="slide-row">
+                            <td class="num mono">{c.number.clone()}</td>
+                            <td>{c.name.clone()}</td>
+                            <td class="mono">{target(&c)}</td>
+                            <td data-testid="slide-row-notes">{s.notes}</td>
+                        </tr>
+                    }
+                })
+                .collect_view()
+        })
+    };
+    view! {
+        <section class="lo-slides" data-testid="liveops-slides" aria-label=tr("Diapos")>
+            <div class="pane-head"><h2>{tr("Diapos")}</h2></div>
+            <p class="muted">{tr("Choisissez un dossier d\u{2019}images de diapos (PNG ou JPG), par exemple une pr\u{e9}sentation export\u{e9}e en images. Les fichiers PDF et PowerPoint ne sont pas encore lus.")}</p>
+            <div class="side-form">
+                <label>{tr("Dossier des diapos")}<input class="field mono" type="text" data-testid="slides-folder"
+                    prop:value=move || folder.get() on:input=move |ev| folder.set(event_target_value(&ev)) /></label>
+                <button type="button" class="btn" data-testid="slides-browse" on:click=browse>{tr("Parcourir\u{2026}")}</button>
+                <button type="button" class="btn" data-testid="slides-import" prop:disabled=move || busy.get() on:click=import>{tr("Importer les diapos")}</button>
+            </div>
+            {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="slides-error">{e}</p> })}
+            {move || list.with(|l| !l.cues.iter().any(|c| c.kind == "slide")).then(|| view! { <p class="muted" data-testid="slides-empty">{tr("Aucune diapo dans ce spectacle.")}</p> })}
+            <table class="table" data-testid="slides-table">
+                <thead><tr>
+                    <th class="num">{tr("Q")}</th><th>{tr("Nom")}</th><th>{tr("Cible")}</th><th>{tr("Notes de l\u{2019}orateur")}</th>
+                </tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </section>
+    }
+}

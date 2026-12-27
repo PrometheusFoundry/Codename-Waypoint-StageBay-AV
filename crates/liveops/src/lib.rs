@@ -5,6 +5,7 @@
 
 use cablepath_showctl::graphics::{LowerThird, Still};
 use cablepath_showctl::media::MediaCue;
+use cablepath_showctl::slides::Slide;
 use std::collections::BTreeMap;
 
 /// One cue as the page holds it.
@@ -86,7 +87,7 @@ pub fn preflight(cues: &[CueInput]) -> Vec<Check> {
         }
     }
     for c in cues {
-        if c.armed && c.name.trim().is_empty() && !matches!(c.kind.as_str(), "media" | "lower_third" | "still") {
+        if c.armed && c.name.trim().is_empty() && !matches!(c.kind.as_str(), "media" | "lower_third" | "still" | "slide") {
             out.push(Check {
                 code: "no-name",
                 level: Level::Info,
@@ -134,6 +135,26 @@ pub fn preflight(cues: &[CueInput]) -> Vec<Check> {
                 }
             }
         }
+        if c.kind == "slide" && c.armed {
+            match serde_json::from_str::<Slide>(&c.payload) {
+                Err(_) => out.push(Check {
+                    code: "slide-unreadable",
+                    level: Level::Error,
+                    text: format!("{} : r\u{e9}glages de la diapo illisibles.", label(c)),
+                    cue_id: Some(c.id),
+                }),
+                Ok(s) => {
+                    if let Some(p) = s.problem() {
+                        out.push(Check {
+                            code: "slide-problem",
+                            level: Level::Error,
+                            text: format!("{} : {p}.", label(c)),
+                            cue_id: Some(c.id),
+                        });
+                    }
+                }
+            }
+        }
         if c.kind == "media" && c.armed {
             match serde_json::from_str::<MediaCue>(&c.payload) {
                 Err(_) => out.push(Check {
@@ -171,10 +192,15 @@ pub fn preflight(cues: &[CueInput]) -> Vec<Check> {
 /// asks the host whether each exists and passes the answers to [`missing_checks`].
 pub fn media_files(cues: &[CueInput]) -> Vec<(i64, String)> {
     cues.iter()
-        .filter(|c| c.armed && c.kind == "media")
+        .filter(|c| c.armed)
         .filter_map(|c| {
-            let m = serde_json::from_str::<MediaCue>(&c.payload).ok()?;
-            let f = m.file.trim();
+            let f = match c.kind.as_str() {
+                "media" => serde_json::from_str::<MediaCue>(&c.payload).ok()?.file,
+                "still" => serde_json::from_str::<Still>(&c.payload).ok()?.file,
+                "slide" => serde_json::from_str::<Slide>(&c.payload).ok()?.file,
+                _ => return None,
+            };
+            let f = f.trim();
             (!f.is_empty()).then(|| (c.id, f.to_string()))
         })
         .collect()

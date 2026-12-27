@@ -12,6 +12,7 @@ pub mod control;
 pub mod cues;
 pub mod dmx;
 pub mod graphics;
+pub mod slides;
 pub mod lights;
 pub mod live;
 pub mod media;

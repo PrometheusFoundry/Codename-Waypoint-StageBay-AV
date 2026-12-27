@@ -807,6 +807,14 @@ mod tauri_ipc {
         .map_err(|e| e.to_string())
     }
 
+    /// The files directly inside a folder of slide pictures.
+    pub async fn ws_slide_folder(dir: &str) -> Result<Vec<String>, String> {
+        serde_json::from_str(
+            &invoke_json("ws_slide_folder", serde_json::json!({ "dir": dir })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
     pub async fn ws_equipment_stage(
         path: &str,
     ) -> Result<cablepath_app_dto::equipment::StagedEquipmentImportDto, String> {
@@ -1142,6 +1150,7 @@ pub use tauri_ipc::{
     ws_export_patch_diagrams_pdf,
     ws_export_pull_list, ws_export_selection, ws_files_exist, ws_list_backups, ws_mvr_read, ws_preview_inventory,
     ws_preview_library, ws_preview_pullsheet, ws_publish_documentation, ws_restore_backup,
+    ws_slide_folder,
     ws_state, ws_stock_apply, ws_stock_catalogue, ws_stock_decide, ws_stock_discard,
     ws_stock_pending, ws_stock_stage,
 };

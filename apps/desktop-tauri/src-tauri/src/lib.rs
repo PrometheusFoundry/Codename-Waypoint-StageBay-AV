@@ -140,7 +140,7 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "stockcsv" => dialog
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
-        "project" => dialog.blocking_pick_folder(),
+        "project" | "slides" => dialog.blocking_pick_folder(),
         // The filter makes Windows add `.cablepath` to a typed name; the core
         // completes it anyway (`complete_new_project_path`).
         "new-project" => dialog
@@ -906,6 +906,12 @@ fn ws_equipment_stage(
 #[tauri::command]
 fn ws_files_exist(paths: Vec<String>) -> Vec<bool> {
     paths.iter().map(|p| Path::new(p.trim()).exists()).collect()
+}
+
+/// The files directly inside a folder of slide pictures. Names only: nothing is opened.
+#[tauri::command(async)]
+fn ws_slide_folder(dir: String) -> Result<Vec<String>, AppError> {
+    cablepath_app_core::diskcheck::files_in(&dir, 2000).map_err(AppError::Prefs)
 }
 
 /// Read an `.mvr` scene into patch rows. The original is copied into the project; the patch is
@@ -2106,6 +2112,7 @@ pub fn run() {
             ws_equipment_stage,
             ws_mvr_read,
             ws_files_exist,
+            ws_slide_folder,
             ws_equipment_pending,
             ws_equipment_decide,
             ws_equipment_apply,
