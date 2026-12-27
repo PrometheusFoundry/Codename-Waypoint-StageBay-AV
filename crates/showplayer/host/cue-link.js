@@ -6,7 +6,45 @@
   const idOf = (id) => `sb-${id}`;
   const app = () => window.playback;
 
-  function run(id, props) {
+  // A film with several sound tracks: Chromium plays only the first, so another one is played from a converted copy
+  // (picture copied, the chosen sound encoded), made once next to the film in "StageBay Converted" and reused after.
+  // Whatever goes wrong is told to the page and the cue plays with the first track: never silent, never a guess.
+  const pending = new Map(); // cue id -> the start that waits for its copy, so a stop or a newer start cancels it
+  const say = (text) => { try { parent.postMessage({ stagebayMediaNote: { text } }, '*'); } catch (err) { console.error('stagebay cue link:', err); } };
+  const dirOf = (f) => f.slice(0, Math.max(f.lastIndexOf('/'), f.lastIndexOf('\\')));
+  const baseOf = (f) => f.slice(Math.max(f.lastIndexOf('/'), f.lastIndexOf('\\')) + 1).replace(/\.[^.]+$/, '');
+  async function trackCopy(file, n) {
+    const sp = window.sp;
+    if (!sp || !sp.mediaProbe || !sp.mediaConvert || !sp.mediaExists) { say('Sound track: FFmpeg is not available, playing track 1.'); return null; }
+    const info = await sp.mediaProbe(file);
+    const a = info && info.ok && (info.audioTracks || [])[n], v = info && info.video;
+    if (!a || !v) { say(`Sound track ${n + 1} not found in this film, playing track 1.`); return null; }
+    if (!['h264', 'hevc', 'vp9', 'av1'].includes(v.codec)) { say('Sound track: this picture format needs Media Tools first, playing track 1.'); return null; }
+    const sep = file.includes('\\') ? '\\' : '/', dir = dirOf(file);
+    const out = `${dir}${sep}StageBay Converted${sep}${baseOf(file)}-sound${n + 1}.mp4`;
+    if (await sp.mediaExists(out)) return out;
+    say(`Making a copy with sound track ${n + 1}…`);
+    const r = await sp.mediaConvert({ input: file, output: out, video: 'copy', vcodec: v.codec, audio: 'encode', sampleRate: a.sampleRate || null, height: v.height, duration: info.duration, vIndex: v.index, aIndex: a.index, sar: v.sar || 1 });
+    if (!r || !r.ok) { say(`Sound track ${n + 1}: the copy failed (${(r && r.error) || 'unknown'}), playing track 1.`); return null; }
+    say('');
+    return r.output;
+  }
+
+  async function run(id, props) {
+    const n = Number(props.props && props.props.soundTrack) || 0;
+    if (props.type === 'video' && n > 0 && props.props.file) {
+      const token = {};
+      pending.set(id, token);
+      let out = null;
+      try { out = await trackCopy(props.props.file, n); } catch (err) { console.error('stagebay cue link:', err); say(`Sound track ${n + 1}: ${err}, playing track 1.`); }
+      if (pending.get(id) !== token) return false; // stopped or started again meanwhile
+      pending.delete(id);
+      props = { ...props, props: { ...props.props, file: out || props.props.file } };
+    } else pending.delete(id);
+    return start(id, props);
+  }
+
+  function start(id, props) {
     const pb = app(), M = window.Model;
     if (!pb || !M) return false;
     const cid = idOf(id), list = pb.show.cues;
@@ -18,6 +56,7 @@
   }
 
   function stop(id, fade) {
+    pending.delete(id);
     const pb = app();
     if (pb) pb.pbc.exec({ op: 'stop', args: { id: idOf(id), fade: Number(fade) > 0 ? Number(fade) : 0 } });
   }
@@ -67,6 +106,7 @@
     const w = v ? Number(v.width) * (Number(v.sar) || 1) : 0, h = v ? Number(v.height) : 0;
     const turned = v && Math.abs(Number(v.rotation) || 0) % 180 === 90;
     const out = v && w > 0 && h > 0 ? { file, width: Math.round(turned ? h : w), height: Math.round(turned ? w : h) } : { file, width: 0, height: 0 };
+    out.tracks = ((info && info.ok && info.audioTracks) || []).map((t, i) => `${i + 1}: ${t.title || t.language || t.codec || '?'}${t.channels ? ` (${t.channels} ch)` : ''}`);
     try { parent.postMessage({ stagebayMediaInfo: out }, '*'); } catch (err) { console.error('stagebay cue link:', err); }
   }
 

@@ -150,6 +150,31 @@ pub fn media_size(_file: &str) -> Option<(f64, f64)> {
     None
 }
 
+/// The sound tracks of a film as the player listed them ("1: eng (2 ch)"), empty while unknown.
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+pub fn media_tracks(file: &str) -> Vec<String> {
+    let get = |o: &wasm_bindgen::JsValue, k: &str| js_sys::Reflect::get(o, &wasm_bindgen::JsValue::from_str(k)).ok();
+    let list = get(&js_sys::global(), "stagebayMediaInfo")
+        .and_then(|i| get(&i, file))
+        .and_then(|o| get(&o, "tracks"))
+        .map(|v| js_sys::Array::from(&v));
+    list.map(|a| a.iter().filter_map(|t| t.as_string()).collect()).unwrap_or_default()
+}
+
+#[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+pub fn media_tracks(_file: &str) -> Vec<String> {
+    Vec::new()
+}
+
+/// The last line the player said about a cue it started (empty when it has nothing to say).
+#[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+pub fn media_note() -> String {
+    js_sys::Reflect::get(&js_sys::global(), &wasm_bindgen::JsValue::from_str("stagebayMediaNote"))
+        .ok()
+        .and_then(|v| v.as_string())
+        .unwrap_or_default()
+}
+
 /// Ask the player to measure `file`; the answer arrives later (`stagebay-media-info` on the window).
 #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
 pub fn ask_size(file: &str) {

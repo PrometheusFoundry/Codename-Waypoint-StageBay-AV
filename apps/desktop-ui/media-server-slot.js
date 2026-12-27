@@ -32,8 +32,14 @@
     if (Array.isArray(list) && engine && e.source === engine.contentWindow) window.stagebayOutputs = list;
     const info = e.data && e.data.stagebayMediaInfo;
     if (info && typeof info.file === 'string' && engine && e.source === engine.contentWindow) {
-      window.stagebayMediaInfo[info.file] = { width: Number(info.width) || 0, height: Number(info.height) || 0 };
+      window.stagebayMediaInfo[info.file] = { width: Number(info.width) || 0, height: Number(info.height) || 0, tracks: Array.isArray(info.tracks) ? info.tracks.map(String) : [] };
       window.dispatchEvent(new CustomEvent('stagebay-media-info'));
+    }
+    // A line from the player about a cue it started (a sound-track copy being made, or why it plays track 1).
+    const note = e.data && e.data.stagebayMediaNote;
+    if (note && typeof note.text === 'string' && engine && e.source === engine.contentWindow) {
+      window.stagebayMediaNote = note.text;
+      window.dispatchEvent(new CustomEvent('stagebay-media-note'));
     }
   });
   // One pair of ports for each load of either page, tagged with an epoch, as main.js did.
