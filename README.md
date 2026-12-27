@@ -795,7 +795,7 @@ This describes the architecture direction; it is not a claim that every module o
 
 ## Licensing
 
-A repository-wide project licence has not yet been added. Until one is, StageBay's own source is **all rights reserved** even though the repository is public: do not assume it may be reused or redistributed. Third-party dependencies and imported reference formats retain their own licence terms; see the dependency manifests and [`docs/third-party/`](docs/third-party/).
+StageBay's own source and documentation are released under the [MIT licence](LICENSE). The licence covers StageBay's own work only. Third-party dependencies and imported reference formats retain their own licence terms; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), the dependency manifests and [`docs/third-party/`](docs/third-party/).
 
 ### Credits and third-party material
 
