@@ -840,6 +840,21 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("V\u{e9}rifier les fichiers", "Check the files"),
     ("fichier(s) v\u{e9}rifi\u{e9}(s)", "file(s) checked"),
     ("cue(s)", "cue(s)"),
+    ("Diapo", "Slide"),
+    ("Diapos", "Slides"),
+    ("Notes de l\u{2019}orateur", "Speaker notes"),
+    (
+        "Les notes restent dans StageBay : elles ne sont jamais envoy\u{e9}es \u{e0} la sortie.",
+        "Notes stay in StageBay: they are never sent to the output.",
+    ),
+    (
+        "Choisissez un dossier d\u{2019}images de diapos (PNG ou JPG), par exemple une pr\u{e9}sentation export\u{e9}e en images. Les fichiers PDF et PowerPoint ne sont pas encore lus.",
+        "Choose a folder of slide pictures (PNG or JPG), such as a presentation exported as images. PDF and PowerPoint files are not read yet.",
+    ),
+    ("Dossier des diapos", "Slide folder"),
+    ("Parcourir\u{2026}", "Browse\u{2026}"),
+    ("Importer les diapos", "Import slides"),
+    ("Aucune diapo dans ce spectacle.", "No slides in this show."),
     ("\u{c9}crans du projet", "Project screens"),
     (
         "Aucun \u{e9}cran ni mur LED dans ce projet.",
