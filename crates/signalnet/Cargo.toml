@@ -1,0 +1,8 @@
+[package]
+name = "cablepath-signalnet"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline Signal and Control Engine core (ADR-0019): network sources, destinations, routes. No I/O, no clock, no vendor SDK."
+publish = false
+
+[dependencies]
