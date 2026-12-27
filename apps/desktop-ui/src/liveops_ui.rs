@@ -5,7 +5,9 @@
 use crate::i18n::tr;
 use crate::i18n_msg::tr_msg;
 use crate::project_ui::ProjectCtl;
-use cablepath_liveops::{CueInput, Level, media_files, missing_checks, preflight, tally};
+use cablepath_liveops::{
+    CueInput, Level, ScreenRow, media_files, missing_checks, preflight, screen_summary, tally,
+};
 use leptos::prelude::*;
 
 fn inputs(list: &cablepath_app_dto::CueListDto) -> Vec<CueInput> {
@@ -42,6 +44,36 @@ pub fn checks_with_files(
     all.extend(missing_checks(&cues, found));
     all.sort_by(|a, b| b.level.cmp(&a.level));
     all
+}
+
+/// The project's screens: each LED wall (pixels from the analysis), then each custom screen.
+/// An absent or unreadable LED project gives an empty list.
+pub fn screens_of(led_json: Option<&str>) -> Vec<ScreenRow> {
+    use cablepath_ledwall::{LedProject, analyze};
+    let Some(p) = led_json.and_then(|j| serde_json::from_str::<LedProject>(j).ok()) else {
+        return Vec::new();
+    };
+    let report = analyze(&p);
+    let mut out = Vec::new();
+    for (i, w) in p.walls.iter().enumerate() {
+        if let Some(r) = report.walls.get(&i) {
+            out.push(ScreenRow {
+                name: w.name.clone(),
+                kind: "led-wall",
+                width_px: r.res_w,
+                height_px: r.res_h,
+            });
+        }
+    }
+    for s in &p.screens {
+        out.push(ScreenRow {
+            name: s.name.clone(),
+            kind: "screen",
+            width_px: u64::from(s.px_w),
+            height_px: u64::from(s.px_h),
+        });
+    }
+    out
 }
 
 fn level_label(l: Level) -> &'static str {
@@ -106,6 +138,7 @@ pub fn LiveOpsSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         }
     };
     let cues = Memo::new(move |_| ctl.cue_list.with(|l| l.cues.len()));
+    let screens = Memo::new(move |_| ctl.led_project.with(|j| screens_of(j.as_deref())));
     view! {
         <div class="page" data-testid="section-liveops">
             <div class="pane-head"><h2>{tr("V\u{e9}rifications avant le spectacle")}</h2></div>
@@ -135,6 +168,24 @@ pub fn LiveOpsSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             {list.into_iter().map(|c| view! {
                                 <li class=level_class(c.level) data-code=c.code>
                                     <strong>{level_label(c.level)}</strong>" "{tr_msg(&c.text)}
+                                </li>
+                            }).collect_view()}
+                        </ul>
+                    }.into_any()
+                }
+            }}
+            <div class="pane-head"><h2>{tr("\u{c9}crans du projet")}</h2></div>
+            {move || {
+                let list = screens.get();
+                if list.is_empty() {
+                    view! { <p class="muted" data-testid="liveops-no-screens">{tr("Aucun \u{e9}cran ni mur LED dans ce projet.")}</p> }.into_any()
+                } else {
+                    view! {
+                        <ul class="lo-screens" data-testid="liveops-screens">
+                            {list.into_iter().map(|r| view! {
+                                <li data-kind=r.kind>
+                                    <strong>{if r.kind == "led-wall" { tr("Mur LED") } else { tr("\u{c9}cran") }}</strong>
+                                    " "{screen_summary(&r)}
                                 </li>
                             }).collect_view()}
                         </ul>
