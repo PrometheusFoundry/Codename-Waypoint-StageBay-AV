@@ -1659,6 +1659,37 @@ pub struct NdiStatusDto {
     pub sources: Vec<NdiSourceDto>,
 }
 
+/// One universe heard on the network.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DmxUniverseDto {
+    /// `Art-Net` or `sACN`.
+    pub protocol: String,
+    pub universe: u16,
+    pub from: String,
+    /// sACN source name.
+    pub source: String,
+    pub priority: Option<u8>,
+    pub levels: Vec<u8>,
+}
+
+/// One Art-Net node that answered ArtPoll.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DmxNodeDto {
+    pub address: String,
+    pub short_name: String,
+    pub long_name: String,
+}
+
+/// State of the lighting monitor (`on: false` when switched off).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DmxStatusDto {
+    pub on: bool,
+    pub universes: Vec<DmxUniverseDto>,
+    pub nodes: Vec<DmxNodeDto>,
+    /// What could not be opened.
+    pub notes: Vec<String>,
+}
+
 /// State of the console link.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AudioLinkDto {
