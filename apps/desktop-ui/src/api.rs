@@ -606,6 +606,29 @@ mod tauri_ipc {
         serde_json::from_str(&json).map_err(|e| e.to_string())
     }
 
+    pub async fn dmx_watch_start(
+        card: &str,
+        first: u16,
+    ) -> Result<cablepath_app_dto::DmxStatusDto, String> {
+        let json = invoke_json(
+            "dmx_watch_start",
+            serde_json::json!({ "card": card, "first": first }),
+        )
+        .await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
+    pub async fn dmx_watch_stop() -> Result<(), String> {
+        invoke_json("dmx_watch_stop", serde_json::json!({}))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn dmx_watch_status() -> Result<cablepath_app_dto::DmxStatusDto, String> {
+        let json = invoke_json("dmx_watch_status", serde_json::json!({})).await?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())
+    }
+
     /// `what`: `fader`, `on` (1 open, 0 muted) or `pan`.
     pub async fn audio_set(kind: &str, n: usize, what: &str, value: f32) -> Result<(), String> {
         invoke_json(
@@ -1175,7 +1198,7 @@ mod tauri_ipc {
 #[cfg(feature = "tauri")]
 pub use tauri_ipc::{
     apply_inventory, audio_connect, audio_disconnect, audio_set, audio_snapshot, calculate_route,
-    cancel_inventory, close_plan, dmx_send, inventory_status, list_routes, load_export_language,
+    cancel_inventory, close_plan, dmx_send, dmx_watch_start, dmx_watch_status, dmx_watch_stop, inventory_status, list_routes, load_export_language,
     load_language, load_last_project, load_layout, load_shortcuts, media_send, ndi_start, ndi_status, ndi_stop, now_iso, osc_send,
     pick_path, plan_command, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,

@@ -1301,6 +1301,47 @@ fn ndi_status(ndi: State<'_, NdiListener>) -> Result<cablepath_app_dto::NdiStatu
         .unwrap_or_default())
 }
 
+/// Lighting monitor (ADR-0019). Off at every start.
+struct DmxListener(std::sync::Mutex<Option<cablepath_app_core::dmxwatch::DmxWatch>>);
+
+fn dmx_slot(
+    l: &DmxListener,
+) -> Result<std::sync::MutexGuard<'_, Option<cablepath_app_core::dmxwatch::DmxWatch>>, AppError> {
+    l.0.lock()
+        .map_err(|_| AppError::Network("Moniteur DMX verrouill\u{e9}.".into()))
+}
+
+#[tauri::command]
+fn dmx_watch_start(
+    card: String,
+    first: u16,
+    dmx: State<'_, DmxListener>,
+) -> Result<cablepath_app_dto::DmxStatusDto, AppError> {
+    let mut g = dmx_slot(&dmx)?;
+    *g = None;
+    let new =
+        cablepath_app_core::dmxwatch::DmxWatch::start(&card, first).map_err(AppError::Network)?;
+    let status = new.status();
+    *g = Some(new);
+    Ok(status)
+}
+
+#[tauri::command]
+fn dmx_watch_stop(dmx: State<'_, DmxListener>) -> Result<(), AppError> {
+    *dmx_slot(&dmx)? = None;
+    Ok(())
+}
+
+#[tauri::command]
+fn dmx_watch_status(
+    dmx: State<'_, DmxListener>,
+) -> Result<cablepath_app_dto::DmxStatusDto, AppError> {
+    Ok(dmx_slot(&dmx)?
+        .as_ref()
+        .map(|w| w.status())
+        .unwrap_or_default())
+}
+
 #[tauri::command]
 fn audio_set(
     kind: String,
@@ -2111,6 +2152,7 @@ pub fn run() {
         .manage(AudioLink(std::sync::Mutex::new(None)))
         .manage(SpeakerRemote::default())
         .manage(NdiListener(std::sync::Mutex::new(None)))
+        .manage(DmxListener(std::sync::Mutex::new(None)))
         .manage(ServerNetState(std::sync::Mutex::new(
             cablepath_app_core::servernet::ServerNet::new(),
         )))
@@ -2235,6 +2277,9 @@ pub fn run() {
             ndi_start,
             ndi_stop,
             ndi_status,
+            dmx_watch_start,
+            dmx_watch_stop,
+            dmx_watch_status,
             server_set_on,
             server_status,
             server_browse,

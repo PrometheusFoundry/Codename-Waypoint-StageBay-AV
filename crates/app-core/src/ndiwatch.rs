@@ -29,7 +29,7 @@ pub struct NdiWatch {
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
-fn parse_card(card: &str) -> Result<Ipv4Addr, String> {
+pub(crate) fn parse_card(card: &str) -> Result<Ipv4Addr, String> {
     let card = card.trim();
     if card.is_empty() {
         return Ok(Ipv4Addr::UNSPECIFIED);

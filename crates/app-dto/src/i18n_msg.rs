@@ -10,6 +10,14 @@
 
 /// (French template, English template). Both have the same number of `{}`.
 pub const TEMPLATES: &[(&str, &str)] = &[
+    // Lighting monitor (app_core::dmxwatch).
+    ("Univers sACN invalide : de 1 à 63999.", "Invalid sACN universe: 1 to 63999."),
+    ("Art-Net indisponible : {}", "Art-Net unavailable: {}"),
+    ("sACN indisponible : {}", "sACN unavailable: {}"),
+    (
+        "sACN multidiffusion indisponible sur cette carte.",
+        "sACN multicast is not available on this card.",
+    ),
     // NDI listener (app_core::ndiwatch).
     (
         "Adresse « {} » refusée : entrez l’adresse IPv4 d’une carte réseau.",
