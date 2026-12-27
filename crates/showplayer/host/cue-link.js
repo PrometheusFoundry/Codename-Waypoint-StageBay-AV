@@ -57,12 +57,26 @@
   }
   setInterval(publishOutputs, 1500);
 
+  // The size of a picture as it shows (what a crop in pixels is counted on): the page asks, the answer goes back to it.
+  // Sample aspect ratio and a turned picture are counted, as the player's own Media Tools do.
+  async function probe(file) {
+    if (!file || !window.sp || !window.sp.mediaProbe) return;
+    let info = null;
+    try { info = await window.sp.mediaProbe(file); } catch (err) { console.error('stagebay cue link:', err); }
+    const v = info && info.ok && info.video;
+    const w = v ? Number(v.width) * (Number(v.sar) || 1) : 0, h = v ? Number(v.height) : 0;
+    const turned = v && Math.abs(Number(v.rotation) || 0) % 180 === 90;
+    const out = v && w > 0 && h > 0 ? { file, width: Math.round(turned ? h : w), height: Math.round(turned ? w : h) } : { file, width: 0, height: 0 };
+    try { parent.postMessage({ stagebayMediaInfo: out }, '*'); } catch (err) { console.error('stagebay cue link:', err); }
+  }
+
   window.addEventListener('message', (e) => {
     const m = e.data && e.data.stagebayMedia;
     if (!m || e.source !== parent) return;
     try {
       if (m.op === 'run') run(m.id, m.cue);
       else if (m.op === 'update') update(m.id, m.cue);
+      else if (m.op === 'probe') probe(m.file);
       else if (m.op === 'stop') stop(m.id, m.fade);
       else if (m.op === 'pause' || m.op === 'resume') hold(m.op, m.id);
       else if (m.op === 'stopAll' && app()) app().pbc.exec({ op: 'panic' });

@@ -221,3 +221,15 @@ Throwaway build of origin/main 51b309a (includes PR 321, not PR 334 or 340), own
 
 - Disk space before / after: NOT RUN (cloud session). Storage recovered: none. Build artifacts removed: none.
 - Remaining oversized directories: UNVERIFIED. Cleanup skipped: all. Recommended: none.
+
+## M17: crop edges in pixels
+
+- Crop stays stored as percent (the player's own unit). Under each crop box on the Display tab there is now a second box "in picture pixels": it shows the edge in pixels of the picture's own size and, when typed ("192" or "192px"), is turned into the same percent (4 decimals). Position stays percent because a pixel position depends on the output size.
+- The page learns the picture size by asking the player: new `probe` message in `crates/showplayer/host/cue-link.js` (ffprobe through the host bridge; width times pixel aspect, swapped for 90/270 degree rotation; 0 x 0 when unknown) and an answer store `window.stagebayMediaInfo` plus the `stagebay-media-info` event in `apps/desktop-ui/media-server-slot.js`. Without a known size the pixel box is empty with "player not running" and a typed value is refused with a message; nothing is guessed. A `probe` does not start the player.
+- Files: `media_props_ui.rs` (`is_crop`, `crop_px`, `set_crop_px`, tests), `media_cue_ui.rs` (`media_size`, `ask_size`), `media_server_ui.rs`, `i18n_en.rs`, `scripts/e2e/player-cue-link.js`.
+- Checks: desktop-ui lib 63 pass, showplayer lib 69 pass, `player-cue-link.js` all pass including the new probe check (320x180 measured, missing file gives 0 x 0), `media-slot-autostart.js` pass, wasm32 + tauri build compiles, browser harness run (size injected as the player would send it: 192 px of 1920 = 10 %, 108 px of 1080 = 10 %, "wide" refused, 0 page errors) (all VERIFIED). i18n test 7 pass (VERIFIED). NOT RUN: a real StageBay window with a real film (the slot script changed, so this must run on the PC before merge).
+
+## Storage & Cleanup Report
+
+- Disk space before / after: 46 GB free after, `target` 13 GB (flagged: over 10 GB total build artifacts). Storage recovered: none. Build artifacts removed: none (cloud session, targeted cleanup skipped on purpose to keep the dependency cache).
+- Remaining oversized directories: `target` 13 GB. Recommended: delete `target/debug` when the disk fills.

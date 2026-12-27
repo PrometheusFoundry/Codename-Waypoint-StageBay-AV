@@ -143,6 +143,42 @@ pub fn set(c: &mut CueDto, key: &str, input: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A crop edge: its percent is of the picture's width (left, right) or height (top, bottom).
+pub fn is_crop(key: &str) -> bool {
+    matches!(key, "cropL" | "cropR" | "cropT" | "cropB")
+}
+
+/// The length a crop edge is counted on, in pixels: the picture's width or height.
+fn crop_len(key: &str, size: (f64, f64)) -> f64 {
+    if matches!(key, "cropL" | "cropR") { size.0 } else { size.1 }
+}
+
+/// A crop edge in pixels, as the form shows it (whole pixels), from the stored percent.
+pub fn crop_px(key: &str, percent: f64, size: (f64, f64)) -> f64 {
+    (percent / 100.0 * crop_len(key, size)).round()
+}
+
+/// Set a crop edge from pixels (`120` or `120px`) of a picture of `size` (width, height). The cue keeps the
+/// percent it always kept, so nothing else changes. Refused when the size is not known.
+pub fn set_crop_px(c: &mut CueDto, key: &str, input: &str, size: Option<(f64, f64)>) -> Result<(), String> {
+    if !is_crop(key) {
+        return Err(format!("{key} : pas un bord de rognage"));
+    }
+    let (w, h) = size.filter(|s| s.0 > 0.0 && s.1 > 0.0).ok_or_else(|| {
+        tr("Taille de l\u{2019}image inconnue : d\u{e9}marrez le lecteur.").to_string()
+    })?;
+    let t = input.trim().trim_end_matches("px").trim_end_matches("PX").trim();
+    let px = t
+        .replace(',', ".")
+        .parse::<f64>()
+        .map_err(|_| format!("{key} : un nombre de pixels"))?;
+    if px < 0.0 {
+        return Err(format!("{key} : pas n\u{e9}gatif"));
+    }
+    let percent = px / crop_len(key, (w, h)) * 100.0;
+    set(c, key, &format!("{:.4}", (percent * 10000.0).round() / 10000.0))
+}
+
 /// Put every property of `group` back to the player's default.
 pub fn reset_group(c: &mut CueDto, group: media_props::Group) -> Result<(), String> {
     let mut m = showcontrol::media_cue(&c.payload)?;
@@ -223,5 +259,32 @@ mod tests {
         reset_group(&mut c, Group::VideoFx).unwrap();
         let m = showcontrol::media_cue(&c.payload).unwrap();
         assert!(!m.props.contains_key("hue") && m.props.contains_key("rate"));
+    }
+    #[test]
+    fn a_crop_in_pixels_is_kept_as_the_percent_the_cue_always_kept() {
+        let mut c = cue(MediaKind::Video);
+        let size = Some((1920.0, 1080.0));
+        set_crop_px(&mut c, "cropL", "192px", size).unwrap();
+        assert_eq!(current(&c, "cropL"), Some(Value::from(10.0)));
+        set_crop_px(&mut c, "cropT", "108", size).unwrap();
+        assert_eq!(current(&c, "cropT"), Some(Value::from(10.0)), "top counts on the height");
+        assert_eq!(crop_px("cropL", 10.0, (1920.0, 1080.0)), 192.0);
+        assert_eq!(crop_px("cropB", 10.0, (1920.0, 1080.0)), 108.0);
+        // Zero is the default: the property goes away.
+        set_crop_px(&mut c, "cropL", "0", size).unwrap();
+        assert!(showcontrol::media_cue(&c.payload).unwrap().props.get("cropL").is_none());
+    }
+
+    #[test]
+    fn a_crop_in_pixels_is_refused_without_a_known_size_or_with_nonsense() {
+        let mut c = cue(MediaKind::Video);
+        let before = c.payload.clone();
+        assert!(set_crop_px(&mut c, "cropL", "10", None).is_err(), "size unknown");
+        assert!(set_crop_px(&mut c, "cropL", "10", Some((0.0, 0.0))).is_err(), "size 0 means unknown");
+        assert!(set_crop_px(&mut c, "cropL", "wide", Some((1920.0, 1080.0))).is_err());
+        assert!(set_crop_px(&mut c, "cropL", "-5", Some((1920.0, 1080.0))).is_err());
+        assert!(set_crop_px(&mut c, "cropL", "1920", Some((1920.0, 1080.0))).is_err(), "100 % is more than the player allows");
+        assert!(set_crop_px(&mut c, "posX", "10", Some((1920.0, 1080.0))).is_err(), "only crop edges");
+        assert_eq!(c.payload, before);
     }
 }

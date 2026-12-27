@@ -25,9 +25,16 @@
   }
   // The player's video outputs, as its playback page reports them (cue-link.js): the cue inspector picks from them.
   window.stagebayOutputs = [];
+  // The size of each picture the inspector asked about (cue-link.js 'probe'): file -> { width, height }, 0 when unknown.
+  window.stagebayMediaInfo = {};
   window.addEventListener('message', (e) => {
     const list = e.data && e.data.stagebayOutputs;
     if (Array.isArray(list) && engine && e.source === engine.contentWindow) window.stagebayOutputs = list;
+    const info = e.data && e.data.stagebayMediaInfo;
+    if (info && typeof info.file === 'string' && engine && e.source === engine.contentWindow) {
+      window.stagebayMediaInfo[info.file] = { width: Number(info.width) || 0, height: Number(info.height) || 0 };
+      window.dispatchEvent(new CustomEvent('stagebay-media-info'));
+    }
   });
   // One pair of ports for each load of either page, tagged with an epoch, as main.js did.
   window.addEventListener('message', (e) => {
