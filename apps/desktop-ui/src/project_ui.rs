@@ -93,6 +93,10 @@ pub struct ProjectCtl {
     pub audio_strips: RwSignal<Option<String>>,
     pub audio_strips_error: RwSignal<Option<String>>,
     pub on_set_audio_strips: Callback<Option<String>>,
+    /// Network routes document (`cablepath_signalnet::RouteBook`), its last refusal and the save.
+    pub net_routes: RwSignal<Option<String>>,
+    pub net_routes_error: RwSignal<Option<String>>,
+    pub on_set_net_routes: Callback<Option<String>>,
     /// Applies a staged `.avoffice` import: (file path, device ids to leave out).
     pub on_avoffice_apply: Callback<(String, Vec<String>)>,
     /// Rack planner document (`cablepath_rack::Racks`) and IP plan (`cablepath_ipplan::IpPlan`).
@@ -248,6 +252,9 @@ impl ProjectCtl {
             audio_strips: RwSignal::new(None),
             audio_strips_error: RwSignal::new(None),
             on_set_audio_strips: Callback::new(|_: Option<String>| {}),
+            net_routes: RwSignal::new(None),
+            net_routes_error: RwSignal::new(None),
+            on_set_net_routes: Callback::new(|_: Option<String>| {}),
             on_avoffice_apply: Callback::new(|_: (String, Vec<String>)| {}),
             racks: RwSignal::new(None),
             racks_error: RwSignal::new(None),

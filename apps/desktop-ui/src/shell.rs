@@ -1113,7 +1113,7 @@ pub fn AppView(
         Section::Racks => view! { <crate::rack_ui::RacksSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::GearList => view! { <crate::gearlist_ui::GearListSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::IpList => view! { <crate::ip_ui::IpSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
-        Section::Sources => view! { <crate::sources_ui::SourcesSection /> }.into_any(),
+        Section::Sources => view! { <crate::sources_ui::SourcesSection ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::VideoLed => view! { <crate::ledwall_ui::VideoLedWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::MediaServer => view! { <crate::media_server_ui::MediaServerWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
         Section::Audio => view! { <crate::audio_ui::AudioWorkspace ctl=project_ctl.filter(|_| led_open.get()) /> }.into_any(),
