@@ -4186,4 +4186,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Arr\u{ea}ter l\u{2019}\u{e9}coute", "Stop listening"),
     ("\u{c9}couter le r\u{e9}seau", "Listen to the network"),
     ("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : StageBay ne re\u{e7}oit pas encore la vid\u{e9}o.", "An announced source is not necessarily readable: StageBay does not receive video yet."),
+    ("Effet suppl\u{e9}mentaire", "Extra effect"),
+    ("Effet : d\u{e9}lai d\u{2019}\u{e9}cho (s)", "Effect: echo time (s)"),
+    ("Effet : r\u{e9}injection (%)", "Effect: feedback (%)"),
+    ("Effet : mixage \u{e9}cho (%)", "Effect: echo mix (%)"),
+    ("Effet : fr\u{e9}quence du filtre coupe-bande (Hz)", "Effect: notch frequency (Hz)"),
+    ("Effet : Q du filtre coupe-bande", "Effect: notch Q"),
+    ("\u{c9}cho", "Echo"),
+    ("Coupe-bande", "Notch"),
 ];
