@@ -61,6 +61,26 @@ pub fn control_cue(payload: &str) -> Result<cablepath_showctl::control::ControlC
     serde_json::from_str(payload).map_err(|e| format!("cue de contr\u{f4}le illisible : {e}"))
 }
 
+/// Payload of a `lower_third` cue.
+pub fn lower_third_payload(l: &cablepath_showctl::graphics::LowerThird) -> String {
+    serde_json::to_string(l).unwrap_or_default()
+}
+
+/// The lower third of a `lower_third` cue's payload, or the French reason it is unreadable.
+pub fn lower_third_cue(payload: &str) -> Result<cablepath_showctl::graphics::LowerThird, String> {
+    serde_json::from_str(payload).map_err(|e| format!("bandeau illisible : {e}"))
+}
+
+/// Payload of a `still` cue.
+pub fn still_payload(s: &cablepath_showctl::graphics::Still) -> String {
+    serde_json::to_string(s).unwrap_or_default()
+}
+
+/// The still of a `still` cue's payload, or the French reason it is unreadable.
+pub fn still_cue(payload: &str) -> Result<cablepath_showctl::graphics::Still, String> {
+    serde_json::from_str(payload).map_err(|e| format!("image fixe illisible : {e}"))
+}
+
 pub fn goto_payload(target: &str) -> String {
     serde_json::to_string(&GotoPayload {
         target: target.trim().into(),
@@ -180,6 +200,13 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                 "control" => CueKind::Control {
                     control: control_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
+                "lower_third" => CueKind::LowerThird {
+                    lower_third: lower_third_cue(&c.payload)
+                        .map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "still" => CueKind::Still {
+                    still: still_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
                 "goto" => CueKind::GoTo {
                     target: goto_target(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
@@ -253,6 +280,38 @@ mod payload_tests {
         assert!(countdown_to(r#"{"after_ms":-1}"#).is_err());
         assert!(countdown_to(r#"{"at_ms":86400000}"#).is_err());
         assert!(countdown_to(r#"{"after_ms":1,"at_ms":2}"#).is_err());
+    }
+
+    #[test]
+    fn graphics_cues_reach_the_engine_and_their_run_time_is_the_hold() {
+        use cablepath_showctl::graphics::{LowerThird, Still};
+        let l = CueListDto {
+            cues: vec![
+                crate::CueDto {
+                    id: 1,
+                    kind: "lower_third".into(),
+                    duration_ms: 4000,
+                    payload: lower_third_payload(&LowerThird::new("Ana Roy", "Directrice")),
+                    armed: true,
+                    ..crate::CueDto::default()
+                },
+                crate::CueDto {
+                    id: 2,
+                    kind: "still".into(),
+                    payload: still_payload(&Still::new("logo.png")),
+                    armed: true,
+                    ..crate::CueDto::default()
+                },
+            ],
+            ..CueListDto::default()
+        };
+        let cues = engine_cues(&l).unwrap();
+        assert!(matches!(&cues[0].kind, CueKind::LowerThird { lower_third } if lower_third.line1 == "Ana Roy"));
+        assert_eq!(cues[0].run_ms(), 4000);
+        assert!(matches!(&cues[1].kind, CueKind::Still { still } if still.file == "logo.png"));
+        assert_eq!(cues[1].run_ms(), 0, "no hold: stays until stopped");
+        assert!(lower_third_cue("{").is_err());
+        assert!(still_cue(r#"{"anchor":"nowhere"}"#).is_err());
     }
 
     #[test]

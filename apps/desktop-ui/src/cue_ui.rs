@@ -126,6 +126,11 @@ pub fn live_edits(
     out
 }
 
+/// Cues the media player plays: media files and the graphics (lower thirds, stills).
+fn is_playable(c: &CueDto) -> bool {
+    matches!(c.kind.as_str(), "media" | "lower_third" | "still")
+}
+
 /// The message the media player takes for a control cue: it acts on the media
 /// cue numbered `control.target`. `None` when no media cue has that number.
 pub fn control_message(
@@ -136,7 +141,7 @@ pub fn control_message(
     let target = l
         .cues
         .iter()
-        .find(|c| c.kind == "media" && c.number.trim().eq_ignore_ascii_case(t))?;
+        .find(|c| is_playable(c) && c.number.trim().eq_ignore_ascii_case(t))?;
     message_for(target, control)
 }
 
@@ -151,11 +156,13 @@ pub fn control_messages(
     let Some(target) = l
         .cues
         .iter()
-        .find(|c| c.kind == "media" && c.number.trim().eq_ignore_ascii_case(t))
+        .find(|c| is_playable(c) && c.number.trim().eq_ignore_ascii_case(t))
     else {
         return Vec::new();
     };
-    let linked = crate::media_server_ui::linked_audio(l, target.id)
+    let linked = (target.kind == "media")
+        .then(|| crate::media_server_ui::linked_audio(l, target.id))
+        .flatten()
         .and_then(|a| l.cues.iter().find(|c| c.id == a));
     std::iter::once(target)
         .chain(linked)
@@ -170,6 +177,9 @@ fn message_for(
     use cablepath_showctl::control::ControlOp;
     let id = target.id;
     Some(match control.op {
+        ControlOp::Start if target.kind != "media" => {
+            crate::graphics_ui::player_message(target, u32::try_from(id).ok()?)?
+        }
         ControlOp::Start => {
             let m = cablepath_app_dto::showcontrol::media_cue(&target.payload).ok()?;
             serde_json::json!({ "op": "run", "id": id, "cue": m.player_cue("") })
@@ -202,6 +212,7 @@ pub fn target_text(c: &CueDto) -> String {
         "media" => sc::media_cue(&c.payload)
             .map(|m| format!("{} {}", m.kind.text(), m.file))
             .unwrap_or_default(),
+        "lower_third" | "still" => crate::graphics_ui::target(c),
         "countdown" => match sc::countdown_to(&c.payload) {
             Ok(cablepath_showctl::cues::CountdownTo::At(ms)) => {
                 format!("@{:02}:{:02}", ms / 3_600_000, ms / 60_000 % 60)
@@ -328,6 +339,8 @@ pub(crate) fn kind_label(k: &str) -> &'static str {
         "countdown" => tr("Compte \u{e0} rebours"),
         "media" => tr("M\u{e9}dia"),
         "control" => tr("Contr\u{f4}le"),
+        "lower_third" => tr("Bandeau"),
+        "still" => tr("Image fixe"),
         _ => tr("Inconnu"),
     }
 }

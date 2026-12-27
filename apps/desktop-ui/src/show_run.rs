@@ -262,6 +262,7 @@ impl ShowRunner {
         }
         self.run_servers(fired);
         self.run_media(fired);
+        self.run_graphics(fired);
         self.run_control(fired);
     }
 
@@ -289,6 +290,37 @@ impl ShowRunner {
                         )));
                     }
                 }
+                Ok(false) => self.net_error.set(Some(
+                    crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
+                )),
+                Err(e) => self.net_error.set(Some(e)),
+            }
+        }
+    }
+
+    /// Hand the lower thirds and stills that just started to the media player,
+    /// which shows them as text and image cues on their own layer.
+    #[allow(unused_variables)]
+    fn run_graphics(self, fired: &[Fired]) {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        for f in fired {
+            if !matches!(
+                f.kind,
+                cablepath_showctl::CueKind::LowerThird { .. } | cablepath_showctl::CueKind::Still { .. }
+            ) {
+                continue;
+            }
+            let Some(c) = self
+                .show
+                .with_value(|s| s.list.cues.iter().find(|c| c.id == i64::from(f.cue_id)).cloned())
+            else {
+                continue;
+            };
+            let Some(msg) = crate::graphics_ui::player_message(&c, f.cue_id) else {
+                continue;
+            };
+            match crate::api::media_send(&msg) {
+                Ok(true) => {}
                 Ok(false) => self.net_error.set(Some(
                     crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
                 )),

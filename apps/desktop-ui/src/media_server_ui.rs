@@ -80,7 +80,9 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
                 t.push(Tab::VideoFx);
             }
         }
-        "light" | "osc" | "goto" | "countdown" | "control" => t.push(Tab::Details),
+        "light" | "osc" | "goto" | "countdown" | "control" | "lower_third" | "still" => {
+            t.push(Tab::Details)
+        }
         _ => {}
     }
     t.push(Tab::Triggers);
@@ -110,6 +112,9 @@ pub fn insert_cue(l: &mut CueListDto, kind: &str, after: Option<i64>) -> i64 {
         } else if let Some(op) = kind.strip_prefix("control:").and_then(ControlOp::parse) {
             c.name = control_label(op).to_string();
             c.payload = showcontrol::control_payload(&ControlCue::new(op, ""));
+        } else if kind == "lower_third" || kind == "still" {
+            c.name = if kind == "still" { tr("Image fixe") } else { tr("Bandeau") }.to_string();
+            c.payload = crate::graphics_ui::blank_payload(kind);
         } else if kind == "goto" {
             c.name = tr("Aller \u{e0}").to_string();
             c.payload = showcontrol::goto_payload("");
@@ -353,6 +358,7 @@ fn tab_key(t: Tab) -> &'static str {
 fn target_name(c: &CueDto) -> String {
     match (c.kind.as_str(), showcontrol::media_cue(&c.payload)) {
         ("media", Ok(m)) => m.file.rsplit(['/', '\\']).next().unwrap_or("").to_string(),
+        ("lower_third" | "still", _) => crate::graphics_ui::target(c),
         _ => target_text(c),
     }
 }
@@ -424,7 +430,7 @@ fn player_slot() -> impl IntoView {
 }
 
 /// Save a change to cue `id`; a refusal is shown and nothing is saved.
-fn commit(
+pub(crate) fn commit(
     ctl: ProjectCtl,
     id: i64,
     error: RwSignal<Option<String>>,
@@ -565,6 +571,8 @@ fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
             {add_button("image", tr("Image"))}
             {add_button("memo", tr("Note"))}
             {add_button("wait", tr("Attente"))}
+            {add_button("lower_third", tr("Bandeau"))}
+            {add_button("still", tr("Image fixe"))}
             {add_button("goto", tr("Aller \u{e0}"))}
             {add_button("control:start", tr("D\u{e9}marrer"))}
             {add_button("control:stop", tr("Arr\u{ea}ter"))}
@@ -906,6 +914,7 @@ fn Inspector(
                         c.payload = showcontrol::control_payload(&k);
                         Ok(())
                     }))}
+                    {matches!(c.kind.as_str(), "lower_third" | "still").then(|| view! { <crate::graphics_ui::GraphicFields ctl=ctl current=current error=error /> })}
                     {(c.kind == "countdown").then(|| view! { <p class="muted">{format!("{} {}", tr("Cible :"), target_text(&c))}</p> })}
                 </div>
             }.into_any(),

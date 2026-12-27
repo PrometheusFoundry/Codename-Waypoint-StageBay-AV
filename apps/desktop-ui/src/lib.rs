@@ -46,6 +46,7 @@ pub mod lighting_mvr;
 pub mod lighting_plot;
 pub mod lighting_ui;
 pub mod live_ui;
+pub mod graphics_ui;
 pub mod liveops_ui;
 pub mod media_cue_ui;
 pub mod media_props_ui;
