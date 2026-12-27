@@ -4,7 +4,11 @@
 
 use crate::i18n::tr;
 use crate::i18n_msg::tr_msg;
-use cablepath_app_dto::NdiStatusDto;
+use crate::project_ui::ProjectCtl;
+use cablepath_app_dto::{NdiSourceDto, NdiStatusDto};
+use cablepath_signalnet::{
+    Destination, DestinationKind, Finding, NdiSource, RouteBook, check_routes,
+};
 use leptos::prelude::*;
 
 /// "3 s ago" style age of an announcement.
@@ -13,10 +17,156 @@ pub fn seen_text(seconds: u64) -> String {
 }
 
 /// `address:port`, or the host name when no address was announced.
-pub fn address_text(s: &cablepath_app_dto::NdiSourceDto) -> String {
+pub fn address_text(s: &NdiSourceDto) -> String {
     match s.addresses.first() {
         Some(a) => format!("{a}:{}", s.port),
         None => format!("{}:{}", s.host, s.port),
+    }
+}
+
+/// Destinations of the project: its LED walls and screens, by name.
+pub fn destinations_of(led_json: Option<&str>) -> Vec<Destination> {
+    let mut out: Vec<Destination> = Vec::new();
+    for s in crate::liveops_ui::screens_of(led_json) {
+        if !out.iter().any(|d| d.id == s.name) {
+            out.push(Destination {
+                id: s.name.clone(),
+                name: s.name,
+                kind: DestinationKind::Screen,
+            });
+        }
+    }
+    out
+}
+
+/// What is wrong with each destination, given what the network announced.
+/// With the listener off, nothing is known, so no source is called missing.
+pub fn route_findings(
+    destinations: &[Destination],
+    book: &RouteBook,
+    status: &NdiStatusDto,
+) -> Vec<Finding> {
+    let seen: Vec<NdiSource> = status
+        .sources
+        .iter()
+        .map(|s| NdiSource {
+            name: s.name.clone(),
+            host: s.host.clone(),
+            port: s.port,
+            addresses: Vec::new(),
+            txt: Default::default(),
+        })
+        .collect();
+    let mut all = check_routes(destinations, &book.routes, &seen);
+    if !status.on {
+        all.retain(|f| !matches!(f, Finding::SourceNotSeen { .. }));
+    }
+    all
+}
+
+fn finding_text(f: &Finding) -> String {
+    match f {
+        Finding::UnknownDestination { destination } => {
+            format!("{destination} : {}", tr("\u{e9}cran absent du projet"))
+        }
+        Finding::SourceNotSeen {
+            source,
+            destination,
+        } => format!(
+            "{destination} : {source} {}",
+            tr("n\u{2019}est pas annonc\u{e9}e")
+        ),
+        Finding::DestinationHasTwoSources { destination, .. } => {
+            format!("{destination} : {}", tr("deux sources"))
+        }
+        Finding::DestinationUnrouted { destination } => {
+            format!("{destination} : {}", tr("aucune source"))
+        }
+        Finding::DuplicateSourceName { source } => {
+            format!("{source} : {}", tr("nom annonc\u{e9} deux fois"))
+        }
+    }
+}
+
+/// One row per screen with the source it should show, then the warnings.
+#[component]
+pub fn RouteList(
+    status: RwSignal<NdiStatusDto>,
+    led: RwSignal<Option<String>>,
+    routes: RwSignal<Option<String>>,
+    save: Callback<Option<String>>,
+) -> impl IntoView {
+    let destinations = Memo::new(move |_| led.with(|j| destinations_of(j.as_deref())));
+    let book = Memo::new(move |_| {
+        routes.with(|j| {
+            j.as_deref()
+                .and_then(|j| RouteBook::parse(j).ok())
+                .unwrap_or_default()
+        })
+    });
+    // Names offered in the lists: announced now, plus the ones already saved. Memo, so
+    // the one-second refresh does not rebuild an open list.
+    let names = Memo::new(move |_| {
+        let mut n: Vec<String> =
+            status.with(|s| s.sources.iter().map(|x| x.name.clone()).collect());
+        n.extend(book.with(|b| {
+            b.routes
+                .iter()
+                .map(|r| r.source.clone())
+                .collect::<Vec<_>>()
+        }));
+        n.sort();
+        n.dedup();
+        n
+    });
+    view! {
+        <div data-testid="ndi-routes">
+            <h3>{tr("Quelle source va sur quel \u{e9}cran")}</h3>
+            {move || {
+                let list = destinations.get();
+                if list.is_empty() {
+                    return view! { <p class="muted" data-testid="ndi-no-screens">{tr("Aucun \u{e9}cran ni mur LED dans ce projet.")}</p> }.into_any();
+                }
+                let names = names.get();
+                view! {
+                    <table class="table">
+                        <tbody>
+                            {list.into_iter().map(|d| {
+                                let dest = d.id.clone();
+                                let current = book.with(|b| b.source_of(&d.id).unwrap_or("").to_owned());
+                                view! {
+                                    <tr data-testid="ndi-route">
+                                        <td>{d.name.clone()}</td>
+                                        <td>
+                                            <select class="field" aria-label=d.name.clone()
+                                                on:change=move |ev| {
+                                                    let mut b = book.get_untracked();
+                                                    b.set(&dest, &event_target_value(&ev));
+                                                    save.run((!b.routes.is_empty()).then(|| b.to_json()));
+                                                }>
+                                                <option value="" selected=current.is_empty()>{tr("aucune source")}</option>
+                                                {names.iter().map(|n| view! {
+                                                    <option value=n.clone() selected={*n == current}>{n.clone()}</option>
+                                                }).collect_view()}
+                                            </select>
+                                        </td>
+                                    </tr>
+                                }
+                            }).collect_view()}
+                        </tbody>
+                    </table>
+                }.into_any()
+            }}
+            <ul data-testid="ndi-findings">
+                {move || {
+                    let d = destinations.get();
+                    status.with(|s| book.with(|b| route_findings(&d, b, s)))
+                        .iter()
+                        .map(|f| view! { <li>{finding_text(f)}</li> })
+                        .collect_view()
+                }}
+            </ul>
+        </div>
     }
 }
 
@@ -55,7 +205,7 @@ pub fn SourceList(status: RwSignal<NdiStatusDto>) -> impl IntoView {
 }
 
 #[component]
-pub fn SourcesSection() -> impl IntoView {
+pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let status = RwSignal::new(NdiStatusDto::default());
     let card = RwSignal::new(String::new());
     let error: RwSignal<Option<String>> = RwSignal::new(None);
@@ -115,6 +265,13 @@ pub fn SourcesSection() -> impl IntoView {
             </p>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers foot" data-testid="ndi-error">{tr_msg(&e)}</p> })}
             <SourceList status=status />
+            {match ctl {
+                Some(c) => view! {
+                    <RouteList status=status led=c.led_project routes=c.net_routes save=c.on_set_net_routes />
+                    {move || c.net_routes_error.get().map(|e| view! { <p role="alert" class="blockers foot">{tr_msg(&e)}</p> })}
+                }.into_any(),
+                None => view! { <p class="muted" data-testid="ndi-no-project">{tr("Ouvrez un projet pour choisir la source de chaque \u{e9}cran.")}</p> }.into_any(),
+            }}
             <p>{tr("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : StageBay ne re\u{e7}oit pas encore la vid\u{e9}o.")}</p>
             <p data-testid="ndi-legal">
                 <a href="https://ndi.video" target="_blank" rel="noreferrer">"ndi.video"</a>

@@ -914,6 +914,54 @@ fn ws_slide_folder(dir: String) -> Result<Vec<String>, AppError> {
     cablepath_app_core::diskcheck::files_in(&dir, 2000).map_err(AppError::Prefs)
 }
 
+/// The speaker remote, only while the operator has it switched on.
+#[derive(Default)]
+struct SpeakerRemote(std::sync::Mutex<Option<cablepath_app_core::speaker_remote::Remote>>);
+
+/// Switch the speaker remote on: a small web page on the local network. Returns
+/// its address and access code. A new switch-on gives a new code.
+#[tauri::command(async)]
+fn remote_start(remote: State<'_, SpeakerRemote>) -> Result<(String, String), AppError> {
+    use cablepath_app_core::speaker_remote::{Remote, lan_address};
+    let mut slot = remote
+        .0
+        .lock()
+        .map_err(|_| AppError::Network("t\u{e9}l\u{e9}commande verrouill\u{e9}e".into()))?;
+    *slot = None;
+    let r = Remote::start(std::net::Ipv4Addr::UNSPECIFIED.into()).map_err(AppError::Network)?;
+    let host = lan_address().map_or_else(
+        || "<adresse-de-cet-ordinateur>".to_string(),
+        |ip| ip.to_string(),
+    );
+    let answer = (format!("http://{host}:{}/#{}", r.port, r.code), r.code.clone());
+    *slot = Some(r);
+    Ok(answer)
+}
+
+#[tauri::command(async)]
+fn remote_stop(remote: State<'_, SpeakerRemote>) {
+    if let Ok(mut slot) = remote.0.lock() {
+        *slot = None;
+    }
+}
+
+/// Give the remote the slide to show and take its presses (`next`, `previous`).
+#[tauri::command]
+fn remote_sync(
+    state: cablepath_app_core::speaker_remote::SlideState,
+    remote: State<'_, SpeakerRemote>,
+) -> Vec<String> {
+    let Ok(slot) = remote.0.lock() else {
+        return Vec::new();
+    };
+    slot.as_ref().map_or_else(Vec::new, |r| {
+        r.sync(state)
+            .into_iter()
+            .map(|p| p.text().to_string())
+            .collect()
+    })
+}
+
 /// Read an `.mvr` scene into patch rows. The original is copied into the project; the patch is
 /// not touched (the screen plans and applies the accepted rows).
 #[tauri::command]
@@ -1026,6 +1074,14 @@ fn ws_stock_apply(
 fn ws_stock_discard(batch: String, ws: State<'_, Workspace>) -> Result<(), AppError> {
     let at = utc_now()?;
     with_ws(&ws, |w| w.discard_stock_import(&batch, &at))
+}
+
+#[tauri::command]
+fn ws_set_net_routes(
+    routes: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_net_routes(routes.as_deref()))
 }
 
 #[tauri::command]
@@ -2053,6 +2109,7 @@ pub fn run() {
         .manage(DmxSender::new(lighting.clone()))
         .manage(OscOut(std::sync::Mutex::new(None)))
         .manage(AudioLink(std::sync::Mutex::new(None)))
+        .manage(SpeakerRemote::default())
         .manage(NdiListener(std::sync::Mutex::new(None)))
         .manage(ServerNetState(std::sync::Mutex::new(
             cablepath_app_core::servernet::ServerNet::new(),
@@ -2138,6 +2195,7 @@ pub fn run() {
             ws_set_gear,
             ws_set_rigging,
             ws_set_audio_strips,
+            ws_set_net_routes,
             ws_rigging_report,
             ws_avoffice_preview,
             ws_avoffice_apply,
@@ -2153,6 +2211,9 @@ pub fn run() {
             ws_mvr_read,
             ws_files_exist,
             ws_slide_folder,
+            remote_start,
+            remote_stop,
+            remote_sync,
             ws_equipment_pending,
             ws_equipment_decide,
             ws_equipment_apply,

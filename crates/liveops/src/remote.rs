@@ -1,0 +1,156 @@
+//! Speaker remote rules (ADR-0018 phase 4): what the remote page may see and ask.
+//! Pure: it takes a request already read off the network and says what to answer.
+//! The socket lives in `cablepath-app-core`.
+
+use serde::{Deserialize, Serialize};
+
+/// Longest access code accepted from a request.
+const MAX_CODE: usize = 64;
+
+/// What the speaker sees. Never holds file paths or anything else of the project.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SlideState {
+    /// Place of the slide showing, from 1; 0 = none shown yet.
+    pub current: u32,
+    pub total: u32,
+    pub name: String,
+    pub notes: String,
+    pub next_name: String,
+    pub next_notes: String,
+}
+
+/// One slide of the show, as the list holds it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SlideRef {
+    pub id: i64,
+    pub name: String,
+    pub notes: String,
+}
+
+/// The state the remote shows when `current` is the slide on screen.
+pub fn slide_state(slides: &[SlideRef], current: Option<i64>) -> SlideState {
+    let at = current.and_then(|id| slides.iter().position(|s| s.id == id));
+    let next = match at {
+        Some(i) => slides.get(i + 1),
+        None => slides.first(),
+    };
+    let shown = at.map(|i| &slides[i]);
+    SlideState {
+        current: at.map_or(0, |i| i as u32 + 1),
+        total: slides.len() as u32,
+        name: shown.map(|s| s.name.clone()).unwrap_or_default(),
+        notes: shown.map(|s| s.notes.clone()).unwrap_or_default(),
+        next_name: next.map(|s| s.name.clone()).unwrap_or_default(),
+        next_notes: next.map(|s| s.notes.clone()).unwrap_or_default(),
+    }
+}
+
+/// Which slide a Next or Previous press shows. `None` at either end, so a press
+/// too many never wraps the deck around in front of an audience.
+pub fn step_target(slides: &[i64], current: Option<i64>, forward: bool) -> Option<i64> {
+    match current.and_then(|id| slides.iter().position(|s| *s == id)) {
+        None => forward.then(|| slides.first().copied()).flatten(),
+        Some(i) if forward => slides.get(i + 1).copied(),
+        Some(i) => i.checked_sub(1).map(|j| slides[j]),
+    }
+}
+
+/// A press on the remote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    Next,
+    Previous,
+}
+
+impl Press {
+    pub fn text(self) -> &'static str {
+        match self {
+            Press::Next => "next",
+            Press::Previous => "previous",
+        }
+    }
+
+    pub fn parse(t: &str) -> Option<Self> {
+        [Press::Next, Press::Previous]
+            .into_iter()
+            .find(|p| p.text() == t)
+    }
+}
+
+/// What to send back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reply {
+    pub status: u16,
+    pub content_type: &'static str,
+    pub body: String,
+    pub press: Option<Press>,
+    /// The code was wrong: the caller counts these and locks the sender out.
+    pub refused_code: bool,
+}
+
+fn reply(status: u16, body: &str) -> Reply {
+    Reply {
+        status,
+        content_type: "text/plain; charset=utf-8",
+        body: body.into(),
+        press: None,
+        refused_code: false,
+    }
+}
+
+/// Compare without stopping at the first different byte.
+fn same_code(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
+}
+
+/// Answer one request. `code` is the value of the `X-Code` header. The page
+/// itself is public and holds no data; everything else needs the code, and a
+/// press must be a POST (a browser elsewhere on the network cannot send that
+/// header across sites without permission, which is never given).
+pub fn respond(
+    method: &str,
+    path: &str,
+    code: Option<&str>,
+    expected: &str,
+    state: &SlideState,
+) -> Reply {
+    if method == "GET" && path == "/" {
+        return Reply {
+            content_type: "text/html; charset=utf-8",
+            ..reply(200, PAGE)
+        };
+    }
+    let press = match (method, path) {
+        ("GET", "/state") => None,
+        ("POST", p) => match p.strip_prefix('/').and_then(Press::parse) {
+            Some(press) => Some(press),
+            None => return reply(404, "not found"),
+        },
+        _ => return reply(404, "not found"),
+    };
+    let given = code.unwrap_or("").trim();
+    if given.is_empty() || given.len() > MAX_CODE || !same_code(&given.to_uppercase(), expected) {
+        return Reply {
+            refused_code: true,
+            ..reply(403, "wrong code")
+        };
+    }
+    match press {
+        Some(p) => Reply {
+            press: Some(p),
+            ..reply(200, "ok")
+        },
+        None => Reply {
+            content_type: "application/json",
+            ..reply(200, &serde_json::to_string(state).unwrap_or_default())
+        },
+    }
+}
+
+/// The remote page: no outside file, font or script.
+pub const PAGE: &str = include_str!("remote.html");

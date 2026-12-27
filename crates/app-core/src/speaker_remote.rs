@@ -1,0 +1,203 @@
+//! The speaker remote's small web server (ADR-0018 phase 4), on the local
+//! network only. It exists only while the operator has it switched on: nothing
+//! here starts by itself and nothing is saved. Plain HTTP, so the code and the
+//! notes are not encrypted on the wire; use it on a network you trust. The rules
+//! of what it answers are `cablepath_liveops::remote`.
+
+use cablepath_liveops::remote::respond;
+pub use cablepath_liveops::remote::{Press, SlideState};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Wrong codes one address may send before it is shut out.
+const TRIES_PER_ADDRESS: u32 = 10;
+/// Wrong codes from everyone before the remote refuses all new codes.
+const TRIES_IN_ALL: u32 = 100;
+const MAX_CONNECTIONS: usize = 16;
+const MAX_REQUEST: usize = 4096;
+/// A whole request must arrive within this.
+const DEADLINE: Duration = Duration::from_secs(2);
+/// Presses waiting to be taken; more than this are dropped.
+const MAX_WAITING: usize = 4;
+
+#[derive(Default)]
+struct Shared {
+    state: Mutex<SlideState>,
+    presses: Mutex<Vec<Press>>,
+    wrong: Mutex<(HashMap<IpAddr, u32>, u32)>,
+    open: AtomicUsize,
+    stop: AtomicBool,
+}
+
+/// A running remote. Dropping it closes the door.
+pub struct Remote {
+    shared: Arc<Shared>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    pub port: u16,
+    pub code: String,
+}
+
+/// Eight characters with no look-alikes (no 0, O, 1, I, L), about 39 bits.
+fn new_code() -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let bytes = *uuid::Uuid::new_v4().as_bytes();
+    // Bytes 6 and 8 of a v4 UUID carry fixed bits; skip them.
+    bytes
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !matches!(i, 6 | 8))
+        .take(8)
+        .map(|(_, b)| ALPHABET[usize::from(*b) % ALPHABET.len()] as char)
+        .collect()
+}
+
+/// This computer's address on the network it would use to reach others. No
+/// packet is sent. `None` without a network.
+pub fn lan_address() -> Option<IpAddr> {
+    let s = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    // A documentation address: only the route is looked up.
+    s.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    let ip = s.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+}
+
+impl Remote {
+    /// Open the door on `bind` (port 0 = any free port) with a new code.
+    pub fn start(bind: IpAddr) -> Result<Remote, String> {
+        let fail = |e: std::io::Error| {
+            format!("la t\u{e9}l\u{e9}commande ne peut pas s\u{2019}ouvrir : {e}")
+        };
+        let door = TcpListener::bind(SocketAddr::new(bind, 0)).map_err(fail)?;
+        door.set_nonblocking(true).map_err(fail)?;
+        let port = door.local_addr().map_err(fail)?.port();
+        let shared = Arc::new(Shared::default());
+        let code = new_code();
+        let (s, c) = (shared.clone(), code.clone());
+        let thread = std::thread::spawn(move || accept(&door, &s, &c));
+        Ok(Remote {
+            shared,
+            thread: Some(thread),
+            port,
+            code,
+        })
+    }
+
+    /// Show this to the remote, and take the presses made since the last call.
+    pub fn sync(&self, state: SlideState) -> Vec<Press> {
+        if let Ok(mut s) = self.shared.state.lock() {
+            *s = state;
+        }
+        self.shared
+            .presses
+            .lock()
+            .map(|mut p| std::mem::take(&mut *p))
+            .unwrap_or_default()
+    }
+}
+
+impl Drop for Remote {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::SeqCst);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+fn accept(door: &TcpListener, shared: &Arc<Shared>, code: &str) {
+    while !shared.stop.load(Ordering::SeqCst) {
+        let Ok((stream, peer)) = door.accept() else {
+            std::thread::sleep(Duration::from_millis(30));
+            continue;
+        };
+        if shared.open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            shared.open.fetch_sub(1, Ordering::SeqCst);
+            continue;
+        }
+        let (s, code) = (shared.clone(), code.to_string());
+        std::thread::spawn(move || {
+            serve(stream, peer.ip(), &s, &code);
+            s.open.fetch_sub(1, Ordering::SeqCst);
+        });
+    }
+}
+
+/// The request head, or `None` if it is too long or too slow.
+fn read_head(stream: &mut TcpStream) -> Option<String> {
+    let started = Instant::now();
+    let mut head = Vec::new();
+    let mut buf = [0u8; 1024];
+    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+        if head.len() > MAX_REQUEST || started.elapsed() > DEADLINE {
+            return None;
+        }
+        match stream.read(&mut buf) {
+            Ok(0) | Err(_) => return None,
+            Ok(n) => head.extend_from_slice(&buf[..n]),
+        }
+    }
+    String::from_utf8(head).ok()
+}
+
+fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
+    // An accepted socket inherits the listener's non-blocking mode on some systems.
+    if stream.set_nonblocking(false).is_err()
+        || stream.set_read_timeout(Some(DEADLINE)).is_err()
+        || stream.set_write_timeout(Some(DEADLINE)).is_err()
+    {
+        return;
+    }
+    let Some(head) = read_head(&mut stream) else {
+        return;
+    };
+    let mut lines = head.split("\r\n");
+    let mut first = lines.next().unwrap_or("").split(' ');
+    let (method, path) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
+    let given = lines.find_map(|l| {
+        let (name, value) = l.split_once(':')?;
+        name.eq_ignore_ascii_case("x-code").then(|| value.trim())
+    });
+    let shut_out = shared
+        .wrong
+        .lock()
+        .map(|w| w.1 >= TRIES_IN_ALL || w.0.get(&peer).copied().unwrap_or(0) >= TRIES_PER_ADDRESS)
+        .unwrap_or(true);
+    let state = shared.state.lock().map(|s| s.clone()).unwrap_or_default();
+    let mut answer = respond(method, path, given, code, &state);
+    if shut_out && !(method == "GET" && path == "/") {
+        answer.status = 429;
+        answer.content_type = "text/plain; charset=utf-8";
+        answer.body = "too many wrong codes".into();
+        answer.press = None;
+    } else if answer.refused_code
+        && given.is_some()
+        && let Ok(mut w) = shared.wrong.lock()
+    {
+        *w.0.entry(peer).or_insert(0) += 1;
+        w.1 += 1;
+    }
+    if let Some(p) = answer.press
+        && let Ok(mut q) = shared.presses.lock()
+        && q.len() < MAX_WAITING
+    {
+        q.push(p);
+    }
+    let reason = match answer.status {
+        200 => "OK",
+        403 => "Forbidden",
+        429 => "Too Many Requests",
+        _ => "Not Found",
+    };
+    let head = format!(
+        "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
+        answer.status,
+        answer.content_type,
+        answer.body.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(answer.body.as_bytes());
+}

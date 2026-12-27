@@ -1235,6 +1235,23 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Replace the network routes document (`cablepath_signalnet::RouteBook`).
+    /// `None` removes it.
+    pub fn set_net_routes(&mut self, json: Option<&str>) -> Result<WorkspaceStateDto, AppError> {
+        let canonical = match json {
+            None => None,
+            Some(j) => Some(
+                cablepath_signalnet::RouteBook::parse(j)
+                    .map_err(|e| AppError::Rules(format!("routes refus\u{e9}es : {e}")))?
+                    .to_json(),
+            ),
+        };
+        self.store
+            .save_net_routes(canonical.as_deref())
+            .map_err(store_err)?;
+        self.state()
+    }
+
     /// Run every stored rigging setup. Empty report when nothing is stored.
     pub fn rigging_report(&self) -> Result<cablepath_rigging::project::Report, AppError> {
         let doc = match self.store.load_rigging().map_err(store_err)? {
@@ -1612,6 +1629,7 @@ impl ProjectWorkspace {
             gear_list: self.store.load_gear_list().map_err(store_err)?,
             rigging: self.store.load_rigging().map_err(store_err)?,
             audio_strips: self.store.load_audio_strips().map_err(store_err)?,
+            net_routes: self.store.load_net_routes().map_err(store_err)?,
             led_import_notes: self.led_import_notes.clone(),
         };
         st.cue_problems = crate::showcontrol::problems(&st.cue_list);

@@ -10,4 +10,4 @@ pub mod mdns;
 pub mod routes;
 
 pub use mdns::{NDI_SERVICE, NdiSource, ndi_query, parse_ndi_sources};
-pub use routes::{Destination, DestinationKind, Finding, Route, check_routes};
+pub use routes::{Destination, DestinationKind, Finding, Route, RouteBook, check_routes};
