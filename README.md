@@ -10,8 +10,8 @@
 
 <p>
   StageBay is a local-first desktop environment for audiovisual production engineering.
-  It brings drawing-based cable takeoff together with project data, equipment planning,
-  signal-flow modelling, LED-wall tools, show preparation, validation and delivery.
+  It connects drawing-based cable takeoff, project intake, equipment planning, signal-flow
+  and LED-wall design, media cues, show preparation, pre-show checks and delivery.
 </p>
 
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-111827?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
@@ -208,6 +208,7 @@ Current foundations include:
 - Restore a backup as a new project rather than silently overwriting the active project.
 - Archive project data.
 - Track project-level metadata such as client, event and project name.
+- Drop supported pull sheets, plans and project documents into project intake for staged review.
 - Apply schema migrations as the project model evolves.
 
 **Status:** project persistence, storage and backup workflows are implemented in stages. Full lifecycle acceptance and every cross-module workflow still require validation.
@@ -259,6 +260,7 @@ The workflow is intended to support:
 - Cable-family-based calculations.
 - Resolved totals and unresolved route visibility.
 - Takeoff grouping and filtering.
+- Group and regroup cables by department and category, including the built-in Sound / Son department.
 - Route-to-drawing navigation.
 - Reconciliation against imported pull-sheet lines.
 - Export of supported takeoff data.
@@ -402,6 +404,9 @@ The current model and UI work cover areas such as:
 - Data and power run planning.
 - Planning checks and findings.
 - Wall and processor inspection.
+- Editable wall splits and presets, processor input mapping, 2D data and power maps, and 3D scene views.
+- Automatic wiring options with a selectable starting corner and per-run limits.
+- Distribution planning, slice summaries, resource totals and label workflows.
 - Import of `.ledwall` project data (the format of the MIT-licensed ledwalltool; see Credits).
 - CSV planning exports.
 
@@ -415,28 +420,23 @@ The wider direction includes more complete wall geometry, mapping, processor con
 
 The timing and show-control foundations are intended to connect the production plan to the actual schedule.
 
-The Run of Show model supports:
+The Run of Show model supports ordered cues, names, estimated durations, configurable start times, calculated cue timing and schedule progression.
 
-- Ordered cues.
-- Cue names.
-- Estimated durations.
-- A configurable start time.
-- Calculated cue start and end times.
-- Time remaining and schedule progression.
-- Validation of invalid times and incomplete cue information.
+The Live and Media Server workspaces now share the project's cue list and show runner. The Media Server workspace includes:
 
-The Live workspace is designed to focus attention on the current cue and the next cue rather than presenting the full planning interface during operation.
+- Audio, video and image cues in an editable cue list.
+- Cue-level media settings, levels, display options, audio/video effects and triggers where applicable.
+- A built-in player with selectable outputs and a persistent player surface while navigating the workspace.
+- Lower-third graphics and still-image cues, including PNG stills.
+- Warnings when a selected picture output is not available in the player.
+- Media-file existence checks before showtime.
+- Go To and Back behaviour that stops the media player rather than leaving playback running unintentionally.
 
-Show-control foundations include:
+A separate **Live Operations** page provides read-only pre-show checks for the cue list. It can flag an empty cue list, no armed cues, duplicate cue numbers, invalid graphic cues and missing media files. It also summarises the project's LED walls and custom screens. Opening the page does not fire cues or change the show.
 
-- Cue-list and GO-engine logic.
-- Lighting patch data.
-- Channel levels and fades.
-- Art-Net and sACN packet construction.
-- OSC foundations.
-- Local-network output designed to be opt-in.
+Show-control foundations also include lighting patch data, channel levels and fades, Art-Net and sACN packet construction, OSC foundations and opt-in local-network output.
 
-**Status:** timing, cue and show-control foundations exist. Real console, lighting-network and hardware behaviour has not yet completed production acceptance. Do not treat protocol foundations as proof of compatibility with a particular device.
+**Status:** cue editing, the built-in media-player workflow and read-only pre-show checks are implemented in stages. Real console, lighting-network and hardware behaviour has not yet completed production acceptance. Do not treat protocol foundations as proof of compatibility with a particular device.
 
 ### 12. Audio and console foundations
 
@@ -461,7 +461,9 @@ The wider direction includes:
 
 The network workspace is intended to document the infrastructure that connects the AV system.
 
-The planned information model includes:
+The Signal and Control Engine now has an initial NDI discovery reader and a source-to-destination route model. The current slice parses NDI service announcements supplied by the caller and checks route definitions; it does not open network sockets, establish media streams or prove that a source is live.
+
+The broader network-planning information model includes:
 
 - Network devices.
 - Switches.
@@ -476,13 +478,15 @@ The planned information model includes:
 
 This is an important future connection between system design and deployment documentation: knowing which devices exist is useful, but knowing how they are addressed and connected is what makes a network plan actionable.
 
-**Status:** the workspace direction is defined; addressing-plan and topology tools are not yet built out as a complete workflow.
+**Status:** NDI discovery parsing and route validation are early foundations. A complete network inventory, addressing plan, topology editor and live NDI transport are not yet implemented.
 
-### 14. Media-server planning
+### 14. Media Server and show-media playback
 
-The Media Server workspace is intended to support media playback and show-media preparation as part of the wider production workflow. Its architecture, supported formats, operator workflow and hardware integrations remain subject to design review and validation.
+The Media Server is now an implemented, evolving cue workspace rather than only a planned destination. It uses the project's cue list and shared show runner, with a built-in player for audio, video and image media. The cue inspector exposes media-specific settings and supported level, display, effects and trigger controls. Lower-third and still-image cues extend the show beyond conventional media files.
 
-**Status:** planned / partial. No production-ready playback or hardware-control capability is claimed.
+The player is hosted in a persistent surface so playback can survive workspace navigation. Output selection is per media cue, and the interface warns when a picture cue points to an output that the player does not provide. Live Operations adds a separate pre-show check for missing media files.
+
+**Status:** meaningful cue editing and playback workflows are present. Codec coverage, long-duration reliability, external display behaviour, audio-device compatibility and real-show acceptance still need testing on target systems. This is not a claim of compatibility with every media format or output device.
 
 ### 15. Documentation and production records
 
@@ -708,7 +712,9 @@ StageBay/
 - LED-wall planning is not yet a complete design, mapping and drawing environment.
 - Audio-console UI and live hardware control are not complete.
 - Art-Net, sACN and OSC foundations require testing against real network devices and consoles.
-- Network topology, addressing and media-server workflows remain planned or partial.
+- Network topology and addressing remain partial. NDI discovery and route validation are initial software foundations only; no live NDI media transport is claimed.
+- Media Server cue editing, player integration and pre-show checks are implemented in stages, but broad codec, output-device and real-show acceptance remain outstanding.
+- Live Operations checks are read-only preflight checks, not a guarantee that every cue or connected device will work during a show.
 - GDTF and MVR readers are experimental and need real-world interoperability testing.
 - Windows is the primary target. A complete current Windows acceptance pass is still required; macOS has not been validated. The CI workflow is manual-only, so no automated Windows or macOS run backs the main branch.
 
