@@ -77,3 +77,16 @@ fn tab(ctl: ProjectCtl, confirming: RwSignal<Option<String>>, d: DrawingDto) -> 
         </div>
     }
 }
+
+/// The drawing a "next" (+1) or "previous" (-1) key switches to, wrapping
+/// round the list. `None` with fewer than two drawings, or when the open
+/// drawing is not in the list.
+pub fn neighbour(list: &[DrawingDto], step: isize) -> Option<String> {
+    if list.len() < 2 {
+        return None;
+    }
+    let at = list.iter().position(|d| d.active)? as isize;
+    let n = list.len() as isize;
+    let to = (at + step).rem_euclid(n) as usize;
+    Some(list[to].source_id.clone())
+}

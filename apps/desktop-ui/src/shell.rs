@@ -869,6 +869,20 @@ pub fn AppView(
                     ws.view_open.set(false);
                     section.set(Space::ALL[to].sections()[0]);
                 }
+                Action::NextDrawing | Action::PrevDrawing => {
+                    // Same guard as a click on a tab: nothing while a project
+                    // call runs (a trace, an edit or a calibration is cancelled
+                    // by the switch itself).
+                    if let Some(ctl) = project_ctl.filter(|c| !c.busy.get_untracked()) {
+                        let step = if action == Action::NextDrawing { 1 } else { -1 };
+                        let to = ctl
+                            .drawings
+                            .with_untracked(|l| crate::drawing_tabs::neighbour(l, step));
+                        if let Some(id) = to {
+                            ctl.on_activate_drawing.run(id);
+                        }
+                    }
+                }
                 Action::Command(id) => match availability(id, &palette_ctx.get_untracked()) {
                     Ok(()) => {
                         ws.palette_recent

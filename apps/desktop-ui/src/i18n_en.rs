@@ -1617,6 +1617,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Ouvrir Plans", "Open Drawings"),
     ("L'espace de travail du dessin.", "The drawing workspace."),
     ("Aller \u{e0}", "Go to"),
+    ("Plan suivant", "Next drawing"),
+    ("Plan pr\u{e9}c\u{e9}dent", "Previous drawing"),
     ("Ouvrir Takeoff", "Open Takeoff"),
     (
         "La liste de c\u{e2}bles compl\u{e8}te : tri, groupes, actions en lot.",
