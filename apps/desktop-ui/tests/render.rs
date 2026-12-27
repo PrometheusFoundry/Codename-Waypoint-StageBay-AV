@@ -2250,6 +2250,7 @@ fn english_mode_shows_no_french_leftovers_on_any_page() {
         Section::MediaServer,
         Section::Audio,
         Section::IpList,
+        Section::Sources,
         Section::Racks,
         Section::GearList,
     ] {

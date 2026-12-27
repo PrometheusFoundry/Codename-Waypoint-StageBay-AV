@@ -33,6 +33,9 @@ fn reply(s: &mut std::net::TcpStream, code: &str, ctype: &str, body: &[u8]) {
     let _ = s.write_all(body);
 }
 
+static NDI: std::sync::Mutex<Option<cablepath_app_core::ndiwatch::NdiWatch>> =
+    std::sync::Mutex::new(None);
+
 fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Value, String> {
     let ser = |r: Result<_, cablepath_app_core::AppError>| -> Result<Value, String> {
         r.map_err(|e| e.to_string())
@@ -100,6 +103,26 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
             serde_json::to_value(w.equipment_library().map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())
         }
+        "ndi_start" => {
+            let mut g = NDI.lock().map_err(|e| e.to_string())?;
+            *g = None;
+            let w = cablepath_app_core::ndiwatch::NdiWatch::start(&s("card"))?;
+            let st = w.status();
+            *g = Some(w);
+            serde_json::to_value(st).map_err(|e| e.to_string())
+        }
+        "ndi_stop" => {
+            *NDI.lock().map_err(|e| e.to_string())? = None;
+            Ok(Value::Null)
+        }
+        "ndi_status" => serde_json::to_value(
+            NDI.lock()
+                .map_err(|e| e.to_string())?
+                .as_ref()
+                .map(|w| w.status())
+                .unwrap_or_default(),
+        )
+        .map_err(|e| e.to_string()),
         "ws_files_exist" => {
             let list = a.get("paths").and_then(Value::as_array).cloned().unwrap_or_default();
             Ok(Value::Array(

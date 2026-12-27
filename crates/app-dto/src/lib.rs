@@ -1636,6 +1636,26 @@ pub struct AudioStripDto {
     pub params: Vec<(String, f32)>,
 }
 
+/// One NDI sender as announced on the network. Announced is not connected.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NdiSourceDto {
+    pub name: String,
+    pub host: String,
+    pub port: u16,
+    pub addresses: Vec<String>,
+    /// Seconds since it last announced itself.
+    pub seen_ago_s: u64,
+}
+
+/// State of the NDI listener (`on: false` when switched off).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NdiStatusDto {
+    pub on: bool,
+    /// Network card address in use, empty for the default.
+    pub card: String,
+    pub sources: Vec<NdiSourceDto>,
+}
+
 /// State of the console link.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AudioLinkDto {

@@ -6,6 +6,9 @@ description = "Pure-Rust application layer: ProjectSource trait and a synthetic 
 publish = false
 
 [dependencies]
+cablepath-signalnet = { path = "../signalnet" }
+# Picks the network card for mDNS (std cannot). MIT OR Apache-2.0, already in Cargo.lock, offline.
+socket2 = { version = "0.6", features = ["all"] }
 cablepath-domain = { path = "../domain" }
 cablepath-cad = { path = "../cad" }
 # Whole-drawing display list for the plan viewer (display only).

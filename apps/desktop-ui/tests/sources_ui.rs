@@ -1,0 +1,55 @@
+use cablepath_app_dto::{NdiSourceDto, NdiStatusDto};
+use cablepath_desktop_ui::sources_ui::{SourceList, SourcesSection, address_text};
+use cablepath_desktop_ui::workspace_state::{Section, Space};
+use leptos::prelude::*;
+
+fn list_html(status: NdiStatusDto) -> String {
+    let owner = Owner::new();
+    owner.with(|| {
+        let status = RwSignal::new(status);
+        view! { <SourceList status=status /> }.to_html()
+    })
+}
+
+#[test]
+fn page_is_in_the_network_space_and_starts_off() {
+    assert_eq!(Space::of(Section::Sources), Some(Space::Network));
+    let owner = Owner::new();
+    let html = owner.with(|| view! { <SourcesSection /> }.to_html());
+    assert!(html.contains("data-testid=\"ndi-off\""));
+    assert!(html.contains("https://ndi.video"));
+    assert!(html.contains("registered trademark of Vizrt NDI AB"));
+}
+
+#[test]
+fn list_shows_announced_sources_only_when_on() {
+    let source = NdiSourceDto {
+        name: "STUDIO (Cam 1)".into(),
+        host: "studio.local".into(),
+        port: 5961,
+        addresses: vec!["10.0.0.7".into()],
+        seen_ago_s: 3,
+    };
+    assert_eq!(address_text(&source), "10.0.0.7:5961");
+    let on = NdiStatusDto {
+        on: true,
+        card: String::new(),
+        sources: vec![source.clone()],
+    };
+    let html = list_html(on);
+    assert!(html.contains("STUDIO (Cam 1)") && html.contains("10.0.0.7:5961"));
+    assert!(
+        list_html(NdiStatusDto {
+            on: true,
+            ..Default::default()
+        })
+        .contains("ndi-none")
+    );
+    assert!(
+        list_html(NdiStatusDto {
+            sources: vec![source],
+            ..Default::default()
+        })
+        .contains("ndi-off")
+    );
+}

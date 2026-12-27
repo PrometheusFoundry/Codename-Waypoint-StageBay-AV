@@ -51,6 +51,8 @@ pub enum Section {
     Live,
     /// Live Operations overview and pre-show checks (ADR-0018).
     LiveOps,
+    /// NDI sources announced on the network (ADR-0019).
+    Sources,
     Settings,
     /// The signal-flow editor.
     SystemDesign,
@@ -117,7 +119,7 @@ impl Space {
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
             Space::ShowControl => &[Section::LiveOps, Section::Lighting, Section::Cues, Section::Live],
-            Space::Network => &[Section::IpList],
+            Space::Network => &[Section::IpList, Section::Sources],
             Space::Documentation => &[Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
         }
