@@ -2622,6 +2622,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("introuvable dans le lecteur", "not in the player"),
     ("Sortie introuvable dans le lecteur :", "Output not in the player:"),
     ("en pixels de l\u{2019}image", "in picture pixels"),
+    ("Piste son du film", "Film sound track"),
     ("lecteur arr\u{ea}t\u{e9}", "player not running"),
     ("Taille de l\u{2019}image inconnue : d\u{e9}marrez le lecteur.", "Picture size unknown: start the player."),
     ("Bidirectionnel", "Bidirectional"),

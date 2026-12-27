@@ -10,6 +10,7 @@ use serde_json::Value;
 const LABELS: &[(&str, &str)] = &[
     ("endAction", fr!("Fin de lecture")),
     ("rate", fr!("Vitesse")),
+    ("soundTrack", fr!("Piste son du film")),
     ("holdPitch", fr!("Garder la hauteur")),
     ("xfadeNext", fr!("Fondu encha\u{ee}n\u{e9} vers la suivante")),
     ("xfadeTime", fr!("Dur\u{e9}e du fondu encha\u{ee}n\u{e9} (s)")),
