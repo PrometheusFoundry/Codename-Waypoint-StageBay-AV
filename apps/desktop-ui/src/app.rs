@@ -1629,13 +1629,13 @@ pub fn App() -> impl IntoView {
                 true,
             )
         }),
-        on_export_led: Callback::new(move |kind: &'static str| {
+        on_export_led: Callback::new(move |kind: String| {
             if busy.get_untracked() {
                 return;
             }
             busy.set(true);
             leptos::task::spawn_local(async move {
-                led_export.set(Some(crate::api::ws_export_led(kind).await));
+                led_export.set(Some(crate::api::ws_export_led(&kind).await));
                 busy.set(false);
             });
         }),

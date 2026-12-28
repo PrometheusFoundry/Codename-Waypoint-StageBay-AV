@@ -116,7 +116,7 @@ pub struct ProjectCtl {
     pub on_import_ledwall: Callback<(String, bool)>,
     pub led_import_notes: RwSignal<Vec<String>>,
     pub led_export: RwSignal<Option<Result<ExportResultDto, String>>>,
-    pub on_export_led: Callback<&'static str>,
+    pub on_export_led: Callback<String>,
     pub on_set_slack: Callback<SlackPolicyInputDto>,
     /// Height in µm (`None` removes it), approver and date (both or neither).
     pub on_set_ceiling: Callback<(Option<i64>, Option<String>, Option<String>)>,
@@ -269,7 +269,7 @@ impl ProjectCtl {
             on_import_ledwall: Callback::new(|_: (String, bool)| {}),
             led_import_notes: RwSignal::new(Vec::new()),
             led_export: RwSignal::new(None),
-            on_export_led: Callback::new(|_: &'static str| {}),
+            on_export_led: Callback::new(|_: String| {}),
             on_set_slack: Callback::new(|_: SlackPolicyInputDto| {}),
             on_set_ceiling: Callback::new(|_: (Option<i64>, Option<String>, Option<String>)| {}),
             on_remove_slack: Callback::new(|_: Option<String>| {}),

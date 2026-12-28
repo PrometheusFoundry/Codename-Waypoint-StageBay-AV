@@ -163,6 +163,56 @@ fn a_ledwall_file_is_imported_once_and_replaced_only_when_confirmed() {
 }
 
 #[test]
+fn label_exports_follow_the_chosen_template_and_the_drawings_the_revisions() {
+    use cablepath_ledwall::labels::{self, LabelElement, LabelShape};
+    use cablepath_ledwall::lengths::CableMedium;
+    let path = project_dir("labels");
+    let mut ws = ProjectWorkspace::create(&path).unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ledwall/tests/fixtures/ledwalltool/demo-arena-set.ledwall");
+    let st = ws.import_ledwall(&fixture, false).unwrap();
+    let mut p: cablepath_ledwall::LedProject =
+        serde_json::from_str(st.led_project.as_deref().unwrap()).unwrap();
+    let mut t = labels::cable_flag().duplicate("custom-1", "Mine");
+    let mut e = LabelElement::new(LabelShape::Text, 0, 0, 40_000, 8_000);
+    e.text = "CUSTOM {port}".into();
+    t.elements = vec![e];
+    t.media = vec![CableMedium::Power];
+    t.copies = 1;
+    p.label_templates.push(t);
+    p.revisions.push(cablepath_ledwall::TitleRevision {
+        rev: "B".into(),
+        date: "2026-12-28".into(),
+        description: "moved a wall".into(),
+        by: "MM".into(),
+    });
+    ws.set_led_project(Some(&serde_json::to_string(&p).unwrap()))
+        .unwrap();
+    let at = "2026-12-28T00:00:00Z";
+
+    let plain = ws.export_led("labels", at).unwrap();
+    let plain_text = std::fs::read_to_string(&plain.path).unwrap();
+    let csv = ws.export_led("labels:custom-1", at).unwrap();
+    let text = std::fs::read_to_string(&csv.path).unwrap();
+    assert!(text.contains("Power") && !text.contains("Cat5e"), "{text}");
+    assert!(plain_text.contains("Cat5e"), "no template: as before");
+
+    let pdf = ws.export_led("labels-pdf:custom-1", at).unwrap();
+    assert!(pdf.path.ends_with(".pdf"), "{}", pdf.path);
+    assert_eq!(pdf.route_count, csv.route_count, "same labels in both");
+    let body = String::from_utf8_lossy(&std::fs::read(&pdf.path).unwrap()).into_owned();
+    assert!(body.contains("(CUSTOM "), "the custom template is printed");
+    // A built-in template can be printed too; an unknown one is refused.
+    assert!(ws.export_led("labels-pdf:builtin-1", at).is_ok());
+    assert!(ws.export_led("labels-pdf:custom-9", at).is_err());
+    assert!(ws.export_led("labels:custom-9", at).is_err());
+
+    let set = ws.export_led("drawings", at).unwrap();
+    let body = String::from_utf8_lossy(&std::fs::read(&set.path).unwrap()).into_owned();
+    assert!(body.contains("(Rev. B) Tj") && body.contains("(moved a wall) Tj"));
+}
+
+#[test]
 fn the_drawing_set_for_the_upstream_demo_arena_set_has_every_sheet_and_the_upstream_totals() {
     let path = project_dir("drawings");
     let mut ws = ProjectWorkspace::create(&path).unwrap();

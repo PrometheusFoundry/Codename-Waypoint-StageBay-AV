@@ -9,6 +9,7 @@ use cablepath_ledwall::Edge;
 use cablepath_ledwall::StartCorner;
 use cablepath_ledwall::WiringKind;
 use cablepath_ledwall::analysis::{Level, Report, analyze};
+use cablepath_ledwall::attach_edit;
 use cablepath_ledwall::canvas;
 use cablepath_ledwall::catalog;
 use cablepath_ledwall::comp;
@@ -18,10 +19,9 @@ use cablepath_ledwall::labels::{self, Lang as TextLang};
 use cablepath_ledwall::map_svg::{self, Layer};
 use cablepath_ledwall::schedule;
 use cablepath_ledwall::screen::{self, Screen};
+use cablepath_ledwall::split_edit::{self, Axis, SplitError};
 use cablepath_ledwall::text;
 use cablepath_ledwall::view3d;
-use cablepath_ledwall::attach_edit;
-use cablepath_ledwall::split_edit::{self, Axis, SplitError};
 use cablepath_ledwall::wiring_edit;
 use cablepath_ledwall::{Cell, CompPlacement, LedProject, PatternPreset, Processor, RigItem, Wall};
 use leptos::prelude::*;
@@ -51,7 +51,10 @@ fn typed_length(text: &str, imperial: bool) -> Option<cablepath_domain::Length> 
 
 /// A length as the bare number the form field takes.
 fn shown_number(l: cablepath_domain::Length, imperial: bool) -> String {
-    format!("{:.2}", l.um() as f64 / if imperial { 304_800.0 } else { 1_000_000.0 })
+    format!(
+        "{:.2}",
+        l.um() as f64 / if imperial { 304_800.0 } else { 1_000_000.0 }
+    )
 }
 
 /// A length for display in the project's units.
@@ -61,6 +64,13 @@ fn shown_length(l: cablepath_domain::Length, imperial: bool) -> String {
     } else {
         format!("{:.2} m", l.um() as f64 / 1_000_000.0)
     }
+}
+
+/// The template picked on the Labels tab, built-ins first.
+fn chosen_template(p: &LedProject, i: usize) -> labels::LabelTemplate {
+    let mut all = labels::built_ins();
+    all.extend(p.label_templates.iter().cloned());
+    all.into_iter().nth(i).unwrap_or_else(labels::cable_flag)
 }
 
 /// Close the `<details>` menu a click happened in.
@@ -103,7 +113,7 @@ enum View {
     Resources,
 }
 
-fn text_lang() -> TextLang {
+pub(crate) fn text_lang() -> TextLang {
     match crate::i18n::current() {
         crate::i18n::Lang::Fr => TextLang::Fr,
         crate::i18n::Lang::En => TextLang::En,
@@ -407,7 +417,10 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
     };
     let add_attached = move |edge: Edge| {
         let from = sel.get_untracked();
-        let at = parsed.get_untracked().and_then(Result::ok).map_or(0, |p| p.walls.len());
+        let at = parsed
+            .get_untracked()
+            .and_then(Result::ok)
+            .map_or(0, |p| p.walls.len());
         edit(ctl, parsed, |p| {
             attach_edit::add_attached(p, from, edge);
         });
@@ -1485,9 +1498,9 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 <label class="check"><input type="checkbox" data-testid="led-comp-labels" prop:checked=move || comp_labels.get() on:change=move |e| comp_labels.set(event_target_checked(&e))/>{tr("\u{c9}tiquettes")}</label>
                 <details class="led-menu" data-testid="led-comp-export"><summary class="btn">{tr("Exporter")}</summary>
                     <div class="led-menu-pop">
-                        <button type="button" class="btn menu-item" data-testid="led-export-comp-mask" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-mask"); }>{tr("Masque PNG")}</button>
-                        <button type="button" class="btn menu-item" data-testid="led-export-comp-template" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-template"); }>{tr("Gabarit (SVG)")}</button>
-                        <button type="button" class="btn menu-item" data-testid="led-export-comp-slices" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-slices"); }>{tr("Tranches CSV")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-export-comp-mask" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-mask".into()); }>{tr("Masque PNG")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-export-comp-template" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-template".into()); }>{tr("Gabarit (SVG)")}</button>
+                        <button type="button" class="btn menu-item" data-testid="led-export-comp-slices" disabled=move || ctl.busy.get() on:click=move |e| { close_menu(&e); ctl.on_export_led.run("comp-slices".into()); }>{tr("Tranches CSV")}</button>
                     </div></details>
                 {(out > 0).then(|| view! { <span class="led-warn" role="alert" data-testid="led-comp-outside">{format!("{out} {}", tr("mur(s) hors de la composition"))}</span> })}
                 <span class="grow"></span>
@@ -1565,14 +1578,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
             return ().into_any();
         };
         let lang = text_lang();
-        let f = labels::Filter::default();
-        let recs = labels::records(&p, &rep, &f, lang);
-        let mut templates = labels::built_ins();
-        templates.extend(p.label_templates.iter().cloned());
-        let t = templates
-            .get(label_tpl.get())
-            .cloned()
-            .unwrap_or_else(labels::cable_flag);
+        let t = chosen_template(&p, label_tpl.get());
+        let recs = labels::records(&p, &rep, &labels::Filter::for_template(&t), lang);
         let shown = recs
             .get(label_rec.get())
             .cloned()
@@ -1805,6 +1812,7 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
         });
         view! {
             {inspector}
+            <crate::ledwall_revisions::Revisions ctl=ctl parsed=parsed />
         }
         .into_any()
     };
@@ -1932,7 +1940,8 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                 view! { <table class="table" data-testid="led-comp-slices"><thead><tr><th>{tr("Mur")}</th><th>{tr("Tranche")}</th><th>{tr("Position")}</th><th>{tr("Taille")}</th><th>{tr("Processeur")}</th><th>{tr("Serveur \u{b7} sortie")}</th><th>{tr("Bureau")}</th></tr></thead><tbody>{slice_rows}</tbody></table> }.into_any()
             }
             Tab::Records => {
-                let recs = labels::records(&p, &rep, &labels::Filter::default(), lang);
+                let filter = labels::Filter::for_template(&chosen_template(&p, label_tpl.get()));
+                let recs = labels::records(&p, &rep, &filter, lang);
                 let n = recs.len();
                 let rows = recs
                     .iter()
@@ -2051,19 +2060,30 @@ pub fn VideoLedWorkspace(ctl: Option<ProjectCtl>) -> impl IntoView {
                                     Tab::Parts => Some("parts"),
                                     _ => None,
                                 };
+                                // Label exports carry the template chosen on the Labels tab.
+                                let kind_for = move |k: &str| {
+                                    match parsed.get_untracked() {
+                                        Some(Ok(p)) if k.starts_with("labels") => format!("{k}:{}", chosen_template(&p, label_tpl.get_untracked()).id),
+                                        _ => k.to_string(),
+                                    }
+                                };
+                                let sheet_pdf = (tab.get() == Tab::Records).then(|| view! {
+                                    <button type="button" class="btn" data-testid="led-export-labels-pdf"
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(kind_for("labels-pdf"))>{tr("\u{c9}tiquettes (PDF)")}</button>
+                                });
                                 let pix = view! {
                                     <button type="button" class="btn" data-testid="led-export-pixelmap"
-                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("pixelmap")>{tr("Carte de pixels (SVG)")}</button>
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("pixelmap".into())>{tr("Carte de pixels (SVG)")}</button>
                                 };
                                 let csv = kind.map(|k| view! {
                                     <button type="button" class="btn" data-testid=format!("led-export-{k}")
-                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(k)>{tr("Exporter en CSV")}</button>
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run(kind_for(k))>{tr("Exporter en CSV")}</button>
                                 });
                                 let pdf = view! {
                                     <button type="button" class="btn" data-testid="led-export-drawings"
-                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("drawings")>{tr("Jeu de dessins (PDF)")}</button>
+                                        disabled=move || ctl.busy.get() on:click=move |_| ctl.on_export_led.run("drawings".into())>{tr("Jeu de dessins (PDF)")}</button>
                                 };
-                                view! { <span class="led-exports">{csv}{pix}{pdf}</span> }
+                                view! { <span class="led-exports">{csv}{sheet_pdf}{pix}{pdf}</span> }
                             }}
                             {move || ctl.led_export.get().map(|r| match r {
                                 Ok(x) => view! { <span class="muted small mono" data-testid="led-export-done">{format!("{} {}", tr("Export\u{e9} :"), x.path)}</span> }.into_any(),
