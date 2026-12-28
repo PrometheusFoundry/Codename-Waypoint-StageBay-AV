@@ -567,6 +567,51 @@ impl Default for Filter {
     }
 }
 
+impl Filter {
+    /// What printing `t` covers: its media (none listed = every cable) and its copies per cable.
+    pub fn for_template(t: &LabelTemplate) -> Filter {
+        use CableMedium::*;
+        let media = if t.media.is_empty() {
+            BTreeSet::from([Cat, Backfeed, Fiber, FiberBackup, Trunk, Power, Socapex])
+        } else {
+            t.media.iter().copied().collect()
+        };
+        Filter {
+            media,
+            walls: BTreeSet::new(),
+            copies: t.copies.max(1),
+        }
+    }
+}
+
+/// Largest picture a template or logo may hold: it is saved inside the project.
+pub const MAX_IMAGE_BYTES: usize = 256 * 1024;
+/// Largest picture in pixels: a drawing stores it uncompressed.
+pub const MAX_IMAGE_PIXELS: u64 = 1_000_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageError {
+    NotPng,
+    TooLarge,
+}
+
+/// Width and height of a PNG that a label can hold, read from its header.
+pub fn check_image(png: &[u8]) -> Result<(u32, u32), ImageError> {
+    const HEAD: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+    if !png.starts_with(HEAD) || png.len() < 24 {
+        return Err(ImageError::NotPng);
+    }
+    let be = |at: usize| u32::from_be_bytes([png[at], png[at + 1], png[at + 2], png[at + 3]]);
+    let (w, h) = (be(16), be(20));
+    if w == 0 || h == 0 {
+        Err(ImageError::NotPng)
+    } else if png.len() > MAX_IMAGE_BYTES || u64::from(w) * u64::from(h) > MAX_IMAGE_PIXELS {
+        Err(ImageError::TooLarge)
+    } else {
+        Ok((w, h))
+    }
+}
+
 pub fn medium_name(m: CableMedium, lang: Lang) -> &'static str {
     use CableMedium::*;
     match (m, lang) {

@@ -649,6 +649,7 @@ dependencies = [
  "cablepath-ledwall",
  "cablepath-showctl",
  "cablepath-showfile",
+ "png",
  "rust_xlsxwriter",
  "zip 9.10.0",
 ]
