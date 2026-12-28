@@ -12,6 +12,8 @@ cablepath-ledwall = { path = "../ledwall" }
 cablepath-showctl = { path = "../showctl" }
 cablepath-showfile = { path = "../showfile" }
 rust_xlsxwriter = { version = "=0.94.0", default-features = false }
+# Decodes the pictures on label templates for the PDF (MIT/Apache-2.0, offline, already used by app-core).
+png = "0.18"
 
 [dev-dependencies]
 cablepath-app-core = { path = "../app-core" }

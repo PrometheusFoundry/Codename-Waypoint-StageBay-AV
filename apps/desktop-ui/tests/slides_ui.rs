@@ -52,3 +52,11 @@ fn the_remote_walks_armed_slides_only() {
     assert_eq!(r.len(), 1);
     assert_eq!((r[0].id, r[0].notes.as_str()), (l.cues[1].id, "Merci"));
 }
+
+#[test]
+fn a_pdf_path_is_told_apart_from_a_folder() {
+    use cablepath_desktop_ui::slides_ui::is_pdf;
+    assert!(is_pdf("C:\\Gala\\Ouverture.PDF"));
+    assert!(!is_pdf("C:\\Gala\\Ouverture"));
+    assert!(!is_pdf("/shows/pdf"));
+}

@@ -6,7 +6,7 @@
 use crate::pdf::{assemble, escape, fit};
 use cablepath_ledwall::analysis::Report;
 use cablepath_ledwall::labels::{self, Lang};
-use cablepath_ledwall::{Cell, LedProject, schedule, text};
+use cablepath_ledwall::{Cell, LedProject, RigItem, Wall, schedule, text};
 
 const W: i32 = 1224;
 const H: i32 = 792;
@@ -22,7 +22,7 @@ pub struct LedPdfMeta {
 }
 
 /// The built-in fonts have no prime or double prime: feet and inches use the ASCII marks.
-fn plain(s: &str) -> String {
+pub(crate) fn plain(s: &str) -> String {
     s.replace('\u{2032}', "'").replace('\u{2033}', "\"")
 }
 
@@ -143,7 +143,16 @@ fn sheet(
     } else {
         &p.company
     };
-    s.text(false, 9, 640, M + 34, &fit(who, false, 9, 260), "0 0 0");
+    let listed = !p.revisions.is_empty();
+    s.text(
+        false,
+        9,
+        640,
+        M + 34,
+        &fit(who, false, 9, if listed { 130 } else { 260 }),
+        "0 0 0",
+    );
+    revisions(&mut s, p);
     s.text(
         false,
         9,
@@ -162,11 +171,17 @@ fn sheet(
         &format!("{} {n} / {of}", fr(m, "FEUILLE", "SHEET")),
         "0.3 0.3 0.3",
     );
+    // The revisions table takes the disclaimer's place in the title block: it moves just above.
+    let (dx, dy) = if listed {
+        (M + 8, M + TB + 4)
+    } else {
+        (M + 560, M + 46)
+    };
     s.text(
         false,
         7,
-        M + 560,
-        M + 46,
+        dx,
+        dy,
         fr(
             m,
             "Outil de planification : vérifier avec les fiches des fabricants.",
@@ -175,6 +190,102 @@ fn sheet(
         "0.45 0.45 0.45",
     );
     s
+}
+
+/// The latest five revisions, in the title block between the company and the sheet number.
+fn revisions(s: &mut Sheet, p: &LedProject) {
+    if p.revisions.is_empty() {
+        return;
+    }
+    const X: i32 = 780;
+    s.rect(
+        f64::from(X - 6),
+        f64::from(M),
+        232.0,
+        f64::from(TB),
+        None,
+        0.5,
+    );
+    s.text(true, 7, X, M + 45, "REVISIONS", "0 0 0");
+    let latest = &p.revisions[p.revisions.len().saturating_sub(5)..];
+    let mut y = M + 36;
+    for r in latest {
+        for (dx, w, v) in [
+            (0, 22, &r.rev),
+            (24, 50, &r.date),
+            (76, 122, &r.description),
+            (200, 24, &r.by),
+        ] {
+            s.text(false, 7, X + dx, y, &fit(v, false, 7, w), "0 0 0");
+        }
+        y -= 8;
+    }
+}
+
+/// The hardware to tag on a wall, in the same order (and so the same letters) as the screen map.
+fn rigging(wall: &Wall) -> Vec<&RigItem> {
+    wall.rig.iter().filter(|i| i.quantity(wall) > 0).collect()
+}
+
+fn letter(i: usize) -> String {
+    char::from(b'A' + (i % 26) as u8).to_string()
+}
+
+/// Height the rigging schedule needs under the grid.
+fn schedule_height(items: usize) -> f64 {
+    if items == 0 {
+        0.0
+    } else {
+        40.0 + 11.0 * items as f64
+    }
+}
+
+/// The lettered schedule of the tags drawn on the build sheet.
+fn rig_schedule(s: &mut Sheet, wall: &Wall, m: &LedPdfMeta) {
+    let items = rigging(wall);
+    if items.is_empty() {
+        return;
+    }
+    let mut y = M + TB + 6 + schedule_height(items.len()) as i32 - 10;
+    let x = M + 24;
+    s.text(
+        true,
+        9,
+        x,
+        y,
+        fr(m, "QUINCAILLERIE DE SUSPENSION", "RIGGING HARDWARE"),
+        "0 0 0",
+    );
+    y -= 12;
+    for (dx, head) in [
+        (0, fr(m, "REP.", "TAG")),
+        (40, fr(m, "ARTICLE", "ITEM")),
+        (300, fr(m, "QTÉ", "QTY")),
+        (350, fr(m, "COLONNES", "COLUMNS")),
+    ] {
+        s.text(true, 8, x + dx, y, head, "0 0 0");
+    }
+    for (i, it) in items.iter().enumerate() {
+        y -= 11;
+        let name = if it.per_point > 1 {
+            format!("{} (x{})", it.name, it.per_point)
+        } else {
+            it.name.clone()
+        };
+        let columns: Vec<String> = it
+            .attach_columns(wall)
+            .iter()
+            .map(|c| format!("C{}", c + 1))
+            .collect();
+        for (dx, w, v) in [
+            (0, 34, letter(i)),
+            (40, 254, name),
+            (300, 44, it.quantity(wall).to_string()),
+            (350, 700, columns.join(", ")),
+        ] {
+            s.text(false, 8, x + dx, y, &fit(&v, false, 8, w), "0 0 0");
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -188,8 +299,16 @@ enum View {
 fn draw_wall(s: &mut Sheet, p: &LedProject, rep: &Report, wi: usize, view: View) {
     let wall = &p.walls[wi];
     let (cols, rows) = (f64::from(wall.cols.max(1)), f64::from(wall.rows.max(1)));
-    let (ax, ay) = (f64::from(M + 24), f64::from(M + TB + 40));
-    let (aw, ah) = (f64::from(W - 2 * M - 48), f64::from(H - 2 * M - TB - 110));
+    let below = if view == View::Rear {
+        schedule_height(rigging(wall).len())
+    } else {
+        0.0
+    };
+    let (ax, ay) = (f64::from(M + 24), f64::from(M + TB + 40) + below);
+    let (aw, ah) = (
+        f64::from(W - 2 * M - 48),
+        f64::from(H - 2 * M - TB - 110) - below,
+    );
     let cell = (aw / cols).min(ah / rows);
     let (ox, oy) = (ax + (aw - cell * cols) / 2.0, ay + (ah - cell * rows) / 2.0);
     let mirror = view == View::Rear;
@@ -260,6 +379,45 @@ fn draw_wall(s: &mut Sheet, p: &LedProject, rep: &Report, wi: usize, view: View)
                 x as i32 + 2,
                 (y + cell - f64::from(size) - 2.0) as i32,
                 &fit(label, true, size, cell as i32 - 3),
+                "1 1 1",
+            );
+        }
+    }
+    if view == View::Rear {
+        rig_tags(s, wall, cell, pos);
+    }
+}
+
+/// A lettered tag on each attach column: along the top row of a flown wall (hang points), along
+/// the bottom row of a ground stack (base positions).
+fn rig_tags(s: &mut Sheet, wall: &Wall, cell: f64, pos: impl Fn(Cell) -> (f64, f64)) {
+    let items = rigging(wall);
+    let row = if wall.flown {
+        wall.rows.saturating_sub(1)
+    } else {
+        0
+    };
+    let (w, h) = (11.0, 10.0);
+    for (i, it) in items.iter().enumerate() {
+        let dx = (i as f64 - (items.len() as f64 - 1.0) / 2.0) * (w + 2.0);
+        for c in it.attach_columns(wall) {
+            let (x, y) = pos(Cell::new(c, row));
+            let cx = x + cell / 2.0 + dx;
+            let cy = if wall.flown { y + cell - 7.0 } else { y + 7.0 };
+            s.rect(
+                cx - w / 2.0,
+                cy - h / 2.0,
+                w,
+                h,
+                Some("0.122 0.271 0.565"),
+                0.5,
+            );
+            s.text(
+                true,
+                7,
+                (cx - 2.5) as i32,
+                (cy - 2.5) as i32,
+                &letter(i),
                 "1 1 1",
             );
         }
@@ -437,6 +595,9 @@ pub fn led_drawing_set_pdf(p: &LedProject, rep: &Report, m: &LedPdfMeta) -> Opti
             let title = format!("{} - {}", w.name, fr(m, label_fr, label_en));
             let mut s = sheet(p, m, &no, &title, fr(m, view_fr, view_en), 0, 0);
             draw_wall(&mut s, p, rep, wi, view);
+            if view == View::Rear {
+                rig_schedule(&mut s, &p.walls[wi], m);
+            }
             sheets.push((no, title, s));
         }
     }

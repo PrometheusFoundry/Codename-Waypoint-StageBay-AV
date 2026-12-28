@@ -954,9 +954,45 @@ pub struct LedProject {
     /// Custom projection screens shown in the comp beside the walls (no panels, power or data).
     #[cfg_attr(feature = "serde", serde(default))]
     pub screens: Vec<screen::Screen>,
+    /// Issue history printed on the drawing set, oldest first; the last one is current.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub revisions: Vec<TitleRevision>,
+}
+
+/// One line of the drawing set's revisions table. The date is the text the user typed.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleRevision {
+    pub rev: String,
+    pub date: String,
+    pub description: String,
+    pub by: String,
+}
+
+impl TitleRevision {
+    /// The letter after the last revision's: "A" for the first. A revision that is not a single
+    /// letter before Z (a number, say) is followed by nothing, for the user to type.
+    pub fn next_letter(revisions: &[TitleRevision]) -> String {
+        let Some(last) = revisions.last() else {
+            return "A".into();
+        };
+        match last.rev.trim().as_bytes() {
+            [c @ (b'A'..=b'Y' | b'a'..=b'y')] => ((c + 1) as char).to_string(),
+            _ => String::new(),
+        }
+    }
 }
 
 impl LedProject {
+    /// The revision the drawing set is issued at: the last one listed, else "A".
+    pub fn current_revision(&self) -> &str {
+        self.revisions
+            .last()
+            .map(|r| r.rev.trim())
+            .filter(|r| !r.is_empty())
+            .unwrap_or("A")
+    }
+
     pub fn processor(&self, id: Option<u32>) -> Option<&Processor> {
         id.and_then(|i| self.processors.iter().find(|p| p.id == i))
     }
