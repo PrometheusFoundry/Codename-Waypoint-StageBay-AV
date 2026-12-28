@@ -28,6 +28,8 @@ Phoenix) are marked "à confirmer" and never silently accepted as certain.
 | A14 | Software licence lines | gear list, CSV and PDF (PR 311) |
 | A18 | Half to fifth width devices | `rack_parts` from the catalogue fills the Racks form (PR 318) |
 | M19 | Smode bridge script | copy button on the Servers panel (PR 308) |
+| A19 | Stacking racks and cases | `Rack::on`, "Posée sur" on the Racks page (2026-12-28; NOT RUN in a real window) |
+| A20 | Patching from the rear | "Panneau arrière" of the chosen device on the Racks page; same patches as the Gear page. No panel drawing or photo overlay (2026-12-28; NOT RUN) |
 
 ## Already in StageBay (code present, NOT RUN in a real window)
 A1, A3 (project, FR/EN), A15 sub-diagrams and MASTER (PRs 245 to 266), A16 power load percent
@@ -40,7 +42,7 @@ A39 exports, A41 `.avoffice` reader and staged Gear import (PRs 212, 226, 259), 
 | Row | Function | Note |
 |---|---|---|
 | A2 | Locks per area and device | show file ownership exists, not per device |
-| A19 to A21 | Stacking racks, rear-panel patching, rack drawings | not started |
+| A21 | Front/rear rack drawings | not started |
 | A40 | Library overrides across projects | not started |
 | M18 | I MISS CUE show `.json` reader | blocked: no sample file |
 | P1, P2 | Findings model, cross-module sync | see "panels talk to each other" below |

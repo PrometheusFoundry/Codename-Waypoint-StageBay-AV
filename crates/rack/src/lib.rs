@@ -8,7 +8,8 @@
 //! Overlaps, out-of-range placements and unknown or duplicated devices are findings;
 //! the planner refuses to create an overlap, and reports ones that arrive later (an
 //! import, a deleted item). Messages are French, like the other core crates.
-//! Stacking racks, rear-panel editing and drawings are not part of this crate.
+//! A rack can stand on another one (a stack is a single column; AV OFFICE parity A19).
+//! Rear-panel patching lives in `cablepath-library`; drawings are not part of this crate.
 
 use cablepath_gear::Gear;
 use serde::{Deserialize, Serialize};
@@ -105,6 +106,9 @@ pub struct Rack {
     pub notes: String,
     #[serde(default)]
     pub placements: Vec<Placement>,
+    /// Rack this one stands on (distro or UPS case on a rack, rack on a rack).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,12 +160,125 @@ impl Racks {
             units,
             notes: String::new(),
             placements: Vec::new(),
+            on: None,
         });
         Ok(())
     }
 
+    /// Remove a rack. What stood on it now stands on what it stood on.
     pub fn remove_rack(&mut self, id: &str) {
+        let under = self.rack(id).and_then(|r| r.on.clone());
         self.racks.retain(|r| r.id != id);
+        for r in &mut self.racks {
+            if r.on.as_deref() == Some(id) {
+                r.on = under.clone().filter(|u| *u != r.id);
+            }
+        }
+    }
+
+    /// Stand `id` on `on`, or on the floor with `None`. What stands on `id` stays on it.
+    pub fn stack(&mut self, id: &str, on: Option<&str>) -> Result<(), String> {
+        if self.rack(id).is_none() {
+            return Err("Baie introuvable.".into());
+        }
+        if let Some(on) = on {
+            let base = self.rack(on).ok_or("Baie de dessous introuvable.")?;
+            if self.stands_on(on, id) || on == id {
+                return Err("Une baie ne peut pas \u{ea}tre pos\u{e9}e sur elle-m\u{ea}me.".into());
+            }
+            if let Some(o) = self
+                .racks
+                .iter()
+                .find(|r| r.id != id && r.on.as_deref() == Some(on))
+            {
+                return Err(format!(
+                    "{} est d\u{e9}j\u{e0} pos\u{e9}e sur {}.",
+                    o.name, base.name
+                ));
+            }
+        }
+        if let Some(r) = self.racks.iter_mut().find(|r| r.id == id) {
+            r.on = on.map(String::from);
+        }
+        Ok(())
+    }
+
+    /// Whether `target` is somewhere under `id`. Stops on a cycle already in the data.
+    fn stands_on(&self, id: &str, target: &str) -> bool {
+        let mut at = self.rack(id);
+        for _ in 0..self.racks.len() {
+            match at.and_then(|r| r.on.as_deref()) {
+                Some(u) if u == target => return true,
+                Some(u) => at = self.rack(u),
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// Every rack once, grouped in columns listed bottom to top.
+    pub fn stacks(&self) -> Vec<Vec<&Rack>> {
+        let mut done: Vec<&str> = Vec::new();
+        let mut out = Vec::new();
+        let floor = self
+            .racks
+            .iter()
+            .filter(|r| r.on.as_deref().is_none_or(|u| self.rack(u).is_none()));
+        // racks left over after the floor ones sit on a cycle or share a base
+        for base in floor.chain(self.racks.iter()) {
+            let mut column = Vec::new();
+            let mut next = Some(base);
+            while let Some(r) = next.filter(|r| !done.contains(&r.id.as_str())) {
+                done.push(&r.id);
+                column.push(r);
+                next = self.racks.iter().find(|x| {
+                    x.on.as_deref() == Some(r.id.as_str()) && !done.contains(&x.id.as_str())
+                });
+            }
+            if !column.is_empty() {
+                out.push(column);
+            }
+        }
+        out
+    }
+
+    /// Total height in rack units of the column that holds `id`.
+    pub fn units_in_stack(&self, id: &str) -> u16 {
+        self.stacks()
+            .into_iter()
+            .find(|c| c.iter().any(|r| r.id == id))
+            .map(|c| c.iter().map(|r| r.units).sum())
+            .unwrap_or(0)
+    }
+
+    fn check_stacks(&self, out: &mut Vec<Finding>) {
+        for (i, r) in self.racks.iter().enumerate() {
+            let Some(under) = r.on.as_deref() else {
+                continue;
+            };
+            let message = if self.rack(under).is_none() {
+                Some(format!(
+                    "Pos\u{e9}e sur \u{ab}\u{a0}{under}\u{a0}\u{bb}, qui n\u{2019}existe plus."
+                ))
+            } else if under == r.id || self.stands_on(under, &r.id) {
+                Some("Empilement en cycle.".to_string())
+            } else if self.racks[..i]
+                .iter()
+                .any(|x| x.on.as_deref() == Some(under))
+            {
+                Some("Deux baies pos\u{e9}es sur la m\u{ea}me baie.".to_string())
+            } else {
+                None
+            };
+            if let Some(message) = message {
+                out.push(Finding {
+                    severity: Severity::Error,
+                    rack: r.id.clone(),
+                    placements: Vec::new(),
+                    message,
+                });
+            }
+        }
     }
 
     /// Resize a rack. Refused when a placement would end up outside it.
@@ -350,6 +467,7 @@ impl Racks {
                 ),
             });
         }
+        self.check_stacks(&mut out);
         out.sort_by(|a, b| (a.severity, &a.rack).cmp(&(b.severity, &b.rack)));
         out
     }

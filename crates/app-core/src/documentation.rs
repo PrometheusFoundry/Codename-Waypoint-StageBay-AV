@@ -66,7 +66,16 @@ pub fn doc_tables(
             .collect();
         rows.sort_by(|a, b| a[0].cmp(&b[0]));
         out.push(DocTable {
-            title: format!("{} - {} U", r.name, r.units),
+            title: match r.on.as_deref().and_then(|u| racks.rack(u)) {
+                Some(u) => format!(
+                    "{} - {} U ({} {})",
+                    r.name,
+                    r.units,
+                    s(french, "pos\u{e9}e sur", "stacked on"),
+                    u.name
+                ),
+                None => format!("{} - {} U", r.name, r.units),
+            },
             header: vec![
                 s(french, "Unit\u{e9}s", "Units"),
                 s(french, "Appareil", "Device"),

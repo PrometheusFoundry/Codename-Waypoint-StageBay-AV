@@ -499,8 +499,8 @@ fn svg_wraps_long_device_names_to_fit_the_box() {
 }
 
 mod pinned {
-    use crate::diagram::{Pins, sub_diagram, with_pinned};
     use crate::Diagram;
+    use crate::diagram::{Pins, sub_diagram, with_pinned};
 
     #[test]
     fn empty_gear_still_has_a_master_canvas() {
@@ -513,13 +513,77 @@ mod pinned {
     #[test]
     fn pinned_devices_join_only_their_own_diagram() {
         let mut pins = Pins::new();
-        pins.entry("MASTER".into()).or_default().insert("B".into(), (0, 0));
-        pins.entry("VIDEO".into()).or_default().insert("A".into(), (10, 10));
+        pins.entry("MASTER".into())
+            .or_default()
+            .insert("B".into(), (0, 0));
+        pins.entry("VIDEO".into())
+            .or_default()
+            .insert("A".into(), (10, 10));
         let subs = with_pinned(
-            vec![sub_diagram(Diagram::Master, &[]), sub_diagram(Diagram::Video, &[])],
+            vec![
+                sub_diagram(Diagram::Master, &[]),
+                sub_diagram(Diagram::Video, &[]),
+            ],
             &pins,
         );
         assert_eq!(subs[0].devices, vec!["B".to_string()]);
         assert_eq!(subs[1].devices, vec!["A".to_string()]);
+    }
+}
+
+fn sdi_gear() -> cablepath_gear::Gear {
+    use cablepath_gear::{Dir as G, Gear, numbered_ports};
+    let mut g = Gear::default();
+    for (id, dir) in [("cam", G::Out), ("mon", G::In), ("mon2", G::In)] {
+        g.add_item(id, id).unwrap();
+        g.add_module(id, "IO", numbered_ports("P", 2, "SDI", dir, "BNC").unwrap())
+            .unwrap();
+    }
+    g
+}
+
+fn end(i: &str, p: &str) -> cablepath_gear::End {
+    cablepath_gear::End {
+        item: i.into(),
+        port: p.into(),
+    }
+}
+
+#[test]
+fn rear_ports_show_what_each_port_is_patched_to_from_either_side() {
+    let mut g = sdi_gear();
+    gear_link::patch(&mut g, end("cam", "P1"), end("mon", "P1"), "C-01").unwrap();
+    let cam = gear_link::rear_ports(&g, "cam");
+    assert_eq!(cam.len(), 2);
+    assert_eq!(cam[0].links.len(), 1);
+    assert_eq!(cam[0].links[0].other, end("mon", "P1"));
+    assert_eq!(cam[0].links[0].cable, "C-01");
+    assert!(cam[1].links.is_empty());
+    let mon = gear_link::rear_ports(&g, "mon");
+    assert_eq!(mon[0].links[0].other, end("cam", "P1"));
+    assert!(gear_link::rear_ports(&g, "nope").is_empty());
+}
+
+#[test]
+fn targets_are_only_the_ports_a_patch_would_accept_in_the_right_direction() {
+    let mut g = sdi_gear();
+    gear_link::patch(&mut g, end("cam", "P1"), end("mon", "P1"), "").unwrap();
+    // from an input: the outputs of other devices, patched output to input
+    let t = gear_link::patch_targets(&g, &end("mon", "P2"));
+    assert_eq!(
+        t.iter().map(|t| t.other.clone()).collect::<Vec<_>>(),
+        vec![end("cam", "P1"), end("cam", "P2")]
+    );
+    assert_eq!(t[0].from, end("cam", "P1"));
+    assert_eq!(t[0].to, end("mon", "P2"));
+    // a busy input offers nothing
+    assert!(gear_link::patch_targets(&g, &end("mon", "P1")).is_empty());
+    // from an output: free inputs only
+    let t = gear_link::patch_targets(&g, &end("cam", "P2"));
+    assert_eq!(t.len(), 3);
+    assert!(t.iter().all(|t| t.from == end("cam", "P2")));
+    for t in t {
+        let mut h = g.clone();
+        gear_link::patch(&mut h, t.from, t.to, "").unwrap();
     }
 }

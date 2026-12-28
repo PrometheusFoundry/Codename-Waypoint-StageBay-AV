@@ -198,3 +198,77 @@ fn json_round_trip_and_defaults() {
     .unwrap();
     assert_eq!(bare.racks[0].placements[0].parts, 1);
 }
+
+fn three_racks() -> Racks {
+    let mut r = Racks::default();
+    for (id, u) in [("a", 12), ("b", 6), ("c", 4)] {
+        r.add_rack(id, id, u).unwrap();
+    }
+    r
+}
+
+fn stack_ids(r: &Racks) -> Vec<Vec<&str>> {
+    r.stacks()
+        .iter()
+        .map(|s| s.iter().map(|k| k.id.as_str()).collect())
+        .collect()
+}
+
+#[test]
+fn racks_stack_in_one_column_listed_bottom_to_top() {
+    let mut r = three_racks();
+    r.stack("c", Some("b")).unwrap();
+    r.stack("b", Some("a")).unwrap();
+    assert_eq!(stack_ids(&r), vec![vec!["a", "b", "c"]]);
+    assert_eq!(r.units_in_stack("c"), 22);
+    r.stack("b", None).unwrap(); // b keeps what stands on it
+    assert_eq!(stack_ids(&r), vec![vec!["a"], vec!["b", "c"]]);
+}
+
+#[test]
+fn stacking_refuses_itself_a_cycle_an_unknown_rack_and_a_second_rack_on_top() {
+    let mut r = three_racks();
+    assert!(r.stack("a", Some("a")).is_err());
+    assert!(r.stack("a", Some("nope")).is_err());
+    assert!(r.stack("nope", Some("a")).is_err());
+    r.stack("b", Some("a")).unwrap();
+    assert!(r.stack("a", Some("b")).is_err());
+    assert!(r.stack("c", Some("a")).is_err());
+    r.stack("b", Some("a")).unwrap(); // saying it again is fine
+}
+
+#[test]
+fn removing_a_middle_rack_sets_the_upper_one_on_the_lower_one() {
+    let mut r = three_racks();
+    r.stack("b", Some("a")).unwrap();
+    r.stack("c", Some("b")).unwrap();
+    r.remove_rack("b");
+    assert_eq!(stack_ids(&r), vec![vec!["a", "c"]]);
+}
+
+#[test]
+fn a_broken_stack_from_a_file_is_reported_and_still_lists_every_rack() {
+    let mut r = three_racks();
+    r.racks[0].on = Some("b".into());
+    r.racks[1].on = Some("a".into()); // cycle
+    r.racks[2].on = Some("gone".into());
+    let msgs: Vec<String> = r.check(&gear(&[])).into_iter().map(|f| f.message).collect();
+    assert!(msgs.iter().any(|m| m.contains("cycle")), "{msgs:?}");
+    assert!(msgs.iter().any(|m| m.contains("gone")), "{msgs:?}");
+    let mut all: Vec<&str> = stack_ids(&r).into_iter().flatten().collect();
+    all.sort();
+    assert_eq!(all, vec!["a", "b", "c"]);
+}
+
+#[test]
+fn a_stack_survives_the_json_round_trip_and_old_files_have_none() {
+    let mut r = three_racks();
+    r.stack("b", Some("a")).unwrap();
+    let j = serde_json::to_string(&r).unwrap();
+    assert_eq!(serde_json::from_str::<Racks>(&j).unwrap(), r);
+    let old = r#"{"racks":[{"id":"x","name":"x","units":4}]}"#;
+    assert_eq!(
+        serde_json::from_str::<Racks>(old).unwrap().racks[0].on,
+        None
+    );
+}
