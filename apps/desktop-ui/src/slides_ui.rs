@@ -47,9 +47,24 @@ pub fn add_deck(l: &mut CueListDto, dir: &str, files: &[String]) -> Result<usize
     Ok(n)
 }
 
-/// Whether the path given is a PDF rather than a folder of pictures.
-pub fn is_pdf(path: &str) -> bool {
-    path.to_ascii_lowercase().ends_with(".pdf")
+/// Whether the path given is a PDF or PowerPoint rather than a folder.
+pub fn is_document(path: &str) -> bool {
+    let p = path.to_ascii_lowercase();
+    [".pdf", ".pptx", ".ppt", ".ppsx", ".pps", ".pptm"]
+        .iter()
+        .any(|e| p.ends_with(e))
+}
+
+/// Give the slides of these files their notes; `notes` follows `files`.
+pub fn apply_notes(l: &mut CueListDto, files: &[String], notes: &[String]) {
+    for c in &mut l.cues {
+        let Some(s) = slide_of(c) else { continue };
+        let note = files.iter().position(|f| *f == s.file).and_then(|i| notes.get(i));
+        if let Some(n) = note.filter(|n| !n.is_empty()) {
+            // The importer already keeps notes within the limit.
+            let _ = set_notes(c, n);
+        }
+    }
 }
 
 /// The message that shows a slide in the media player. All slides of an output
@@ -149,19 +164,20 @@ pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
         busy.set(true);
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         leptos::task::spawn_local(async move {
-            // A PDF is drawn into pictures first; a folder already holds them.
-            let found = if is_pdf(&dir) {
-                crate::api::ws_slide_pdf(&dir).await
+            // A document is turned into pictures first; a folder holds them.
+            let found = if is_document(&dir) {
+                crate::api::ws_slide_document(&dir).await
             } else {
                 crate::api::ws_slide_folder(&dir)
                     .await
-                    .map(|files| (dir.clone(), files))
+                    .map(|files| (dir.clone(), files, Vec::new()))
             };
             match found {
-                Ok((deck, files)) => {
+                Ok((deck, files, notes)) => {
                     let mut l = list.get_untracked();
                     match add_deck(&mut l, &deck, &files) {
                         Ok(_) => {
+                            apply_notes(&mut l, &files, &notes);
                             error.set(None);
                             folder.set(String::new());
                             ctl.on_set_cue_list.run(l);
@@ -212,12 +228,12 @@ pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
     view! {
         <section class="lo-slides" data-testid="liveops-slides" aria-label=tr("Diapos")>
             <div class="pane-head"><h2>{tr("Diapos")}</h2></div>
-            <p class="muted">{tr("Choisissez un PDF, ou un dossier d\u{2019}images de diapos (PNG ou JPG). Les fichiers PowerPoint ne sont pas encore lus : exportez-les d\u{2019}abord en PDF.")}</p>
+            <p class="muted">{tr("Choisissez un PDF, un PowerPoint ou un dossier d\u{2019}images (PNG ou JPG). Les PowerPoint demandent PowerPoint sous Windows.")}</p>
             <div class="side-form">
-                <label>{tr("Dossier ou fichier PDF")}<input class="field mono" type="text" data-testid="slides-folder"
+                <label>{tr("Dossier ou fichier")}<input class="field mono" type="text" data-testid="slides-folder"
                     prop:value=move || folder.get() on:input=move |ev| folder.set(event_target_value(&ev)) /></label>
                 <button type="button" class="btn" data-testid="slides-browse" on:click=move |_| browse("slides")>{tr("Parcourir\u{2026}")}</button>
-                <button type="button" class="btn" data-testid="slides-browse-pdf" on:click=move |_| browse("slides-pdf")>{tr("Choisir un PDF\u{2026}")}</button>
+                <button type="button" class="btn" data-testid="slides-browse-file" on:click=move |_| browse("slides-file")>{tr("Choisir un fichier\u{2026}")}</button>
                 <button type="button" class="btn" data-testid="slides-import" prop:disabled=move || busy.get() on:click=import>{tr("Importer les diapos")}</button>
             </div>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="slides-error">{e}</p> })}

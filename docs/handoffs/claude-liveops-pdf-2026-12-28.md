@@ -29,11 +29,23 @@
 - The installer does not yet ship the BSD notices for the built-in fonts and character maps.
 - No progress bar during a long import. Password-protected PDFs are refused.
 
+## PowerPoint (added the same day)
+Mubeen chose the installed PowerPoint. `app-core/src/pptx_slides.rs` runs `pptx_export.ps1` with Windows PowerShell; the command is now `ws_slide_document` for both kinds.
+
+- Visible slides become pictures (fit to 1920x1080) and speaker notes come along; notes over the limit are cut with an ellipsis. Hidden slides are skipped.
+- Macros disabled, deck opened read-only with no window, paths passed as environment variables. PowerPoint is quit only if nothing else is open. Stops after 10 minutes without an answer.
+- Checks: Rust tests with a stand-in export; the script run under PowerShell 7 against a fake PowerPoint object (hidden slide skipped, limit refused). VERIFIED for that only.
+- NOT RUN: any real PowerPoint, Windows PowerShell 5.1, Windows. PowerShell execution rules or antivirus on a managed PC could block it.
+- Known: a password-protected deck may leave PowerPoint waiting on a dialog until the timeout.
+
 ## Remaining and next step
-PowerPoint needs a choice from Mubeen (installed PowerPoint, LibreOffice, or PDF export only).
+Try one real deck on the Windows PC (the next step).
 
 ## Storage & Cleanup Report
 - Disk before this work: 45 GB free. After the build: 37 GB free, `target/` 21 GB (over the 5 GB and 10 GB flags).
 - Storage recovered: `cargo clean` run after the push because `target/` was over the flags; see the PR thread for the figure. Sources untouched.
 - Remaining oversized directories: none expected after the clean.
 - Skipped: nothing. A scratch picture folder stays outside the repository.
+
+PowerPoint PR: left to do = one real deck on a Windows PC with PowerPoint; ship the hayro BSD notices in the installer.
+`target/` cleaned with `cargo clean` after the push; sources untouched.

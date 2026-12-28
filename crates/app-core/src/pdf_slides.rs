@@ -25,17 +25,14 @@ pub struct Rendered {
     pub deck: String,
     /// One PNG per page, in page order, as full paths.
     pub files: Vec<String>,
+    /// Speaker notes, in the same order; empty for a PDF.
+    pub notes: Vec<String>,
 }
 
 /// Draw every page of `pdf` into a new folder under `slides_root`, keeping a
 /// copy of the PDF beside the pictures. Nothing is left behind on failure.
 pub fn render_pdf(pdf: &str, slides_root: &Path) -> Result<Rendered, String> {
     let source = Path::new(pdf.trim());
-    let deck = source
-        .file_stem()
-        .map(|s| s.to_string_lossy().trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "PDF".to_string());
     let mut bytes = Vec::new();
     std::fs::File::open(source)
         .map_err(|e| format!("PDF illisible : {e}"))?
@@ -45,20 +42,38 @@ pub fn render_pdf(pdf: &str, slides_root: &Path) -> Result<Rendered, String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("PDF trop gros (plus de 200 Mo)".into());
     }
-    let unique = uuid::Uuid::new_v4().simple().to_string();
-    let folder = slides_root.join(format!("{}-{}", safe_name(&deck), &unique[..8]));
-    std::fs::create_dir_all(&folder).map_err(|e| format!("dossier des diapos : {e}"))?;
+    let (deck, folder) = new_deck_folder(source, slides_root)?;
     // A damaged file must not take the window down with it.
     let drawn = std::panic::catch_unwind(|| draw(bytes, &folder))
         .unwrap_or_else(|_| Err("ce PDF ne peut pas \u{ea}tre dessin\u{e9}".into()));
     match drawn {
-        Ok(files) => Ok(Rendered { deck, files }),
+        Ok(files) => Ok(Rendered {
+            deck,
+            notes: vec![String::new(); files.len()],
+            files,
+        }),
         Err(e) => {
             // Only the folder made just above.
             let _ = std::fs::remove_dir_all(&folder);
             Err(e)
         }
     }
+}
+
+/// The deck's name (the file's, without extension) and a new folder for it.
+pub(crate) fn new_deck_folder(
+    source: &Path,
+    slides_root: &Path,
+) -> Result<(String, PathBuf), String> {
+    let deck = source
+        .file_stem()
+        .map(|s| s.to_string_lossy().trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Diapos".to_string());
+    let unique = uuid::Uuid::new_v4().simple().to_string();
+    let folder = slides_root.join(format!("{}-{}", safe_name(&deck), &unique[..8]));
+    std::fs::create_dir_all(&folder).map_err(|e| format!("dossier des diapos : {e}"))?;
+    Ok((deck, folder))
 }
 
 /// The deck's name as a folder name on any system.
