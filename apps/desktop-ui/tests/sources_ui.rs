@@ -1,5 +1,7 @@
 use cablepath_app_dto::{NdiSourceDto, NdiStatusDto};
-use cablepath_desktop_ui::sources_ui::{SourceList, SourcesSection, address_text, route_findings};
+use cablepath_desktop_ui::sources_ui::{
+    SourceList, SourcesSection, address_text, picture_text, ratio_text, route_findings,
+};
 use cablepath_desktop_ui::workspace_state::{Section, Space};
 use leptos::prelude::*;
 
@@ -7,7 +9,7 @@ fn list_html(status: NdiStatusDto) -> String {
     let owner = Owner::new();
     owner.with(|| {
         let status = RwSignal::new(status);
-        view! { <SourceList status=status /> }.to_html()
+        view! { <SourceList status=status on_preview=Callback::new(|_| {}) /> }.to_html()
     })
 }
 
@@ -77,4 +79,20 @@ fn missing_source_is_only_reported_while_listening() {
             destination: "LED".into()
         }]
     );
+}
+
+#[test]
+fn preview_facts_give_size_ratio_rate_and_transparency() {
+    let p = cablepath_app_dto::NdiPreviewDto {
+        width: 1920,
+        height: 1080,
+        rate_num: 30000,
+        rate_den: 1001,
+        alpha: true,
+        ..Default::default()
+    };
+    let text = picture_text(&p);
+    assert!(text.starts_with("1920 \u{d7} 1080 (16:9)"), "{text}");
+    assert!(text.contains("29.97"), "{text}");
+    assert_eq!(ratio_text(0, 0), "");
 }

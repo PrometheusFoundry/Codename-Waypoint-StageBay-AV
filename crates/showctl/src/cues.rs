@@ -68,6 +68,14 @@ pub enum CueKind {
     GoTo { target: String },
     /// Waits, then starts the next cue. GO arms it.
     Countdown { to: CountdownTo },
+    /// Words on the picture. `duration_ms` is how long they stay; 0 = until stopped.
+    Text { text: crate::stage::TextCue },
+    /// A clock on the picture.
+    Timer { timer: crate::stage::TimerCue },
+    /// Moves the level or picture of another cue, by number, over its own time.
+    Fade { fade: crate::stage::FadeCue },
+    /// Starts other cues of this list with one GO.
+    Group { group: crate::stage::Group },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,6 +132,17 @@ impl Cue {
             CueKind::Countdown {
                 to: CountdownTo::At(_),
             } => 0,
+            CueKind::Text { .. } => self.duration_ms.max(0),
+            CueKind::Timer { timer } => {
+                if self.duration_ms > 0 {
+                    self.duration_ms
+                } else {
+                    timer.length_ms()
+                }
+            }
+            CueKind::Fade { fade } => fade.duration_ms.max(0),
+            // A group lasts as long as its cues.
+            CueKind::Group { .. } => 0,
         }
     }
 }
@@ -226,6 +245,8 @@ pub struct Engine {
     /// (monotonic ms, ms of day) at one moment, to turn clock countdowns into lengths.
     wall: Option<(i64, i64)>,
     notices: Vec<String>,
+    /// Groups that are running: (group index, whether it starts what follows).
+    groups: Vec<(usize, bool)>,
 }
 
 impl Engine {
@@ -244,7 +265,54 @@ impl Engine {
 
     /// The first armed cue at or after `i`.
     fn armed_from(&self, i: usize) -> Option<usize> {
-        (i..self.cues.len()).find(|&k| self.cues[k].armed)
+        (i..self.cues.len()).find(|&k| self.cues[k].armed && self.group_of(k).is_none())
+    }
+
+    /// The group cue that holds cue `i`, when one does.
+    fn group_of(&self, i: usize) -> Option<usize> {
+        let id = self.cues[i].id;
+        self.cues.iter().position(|c| {
+            c.id != id
+                && matches!(&c.kind, CueKind::Group { group } if group.children.contains(&id))
+        })
+    }
+
+    /// The members of group `g` in list order. A group never holds a group.
+    fn members(&self, g: usize) -> Vec<usize> {
+        let CueKind::Group { group } = &self.cues[g].kind else {
+            return Vec::new();
+        };
+        (0..self.cues.len())
+            .filter(|&k| {
+                k != g
+                    && group.children.contains(&self.cues[k].id)
+                    && !matches!(self.cues[k].kind, CueKind::Group { .. })
+            })
+            .collect()
+    }
+
+    fn is_sequence(&self, g: usize) -> bool {
+        matches!(&self.cues[g].kind, CueKind::Group { group } if group.mode == crate::stage::GroupMode::Sequence)
+    }
+
+    /// Schedule a group member without moving the playhead.
+    fn schedule_member(&mut self, idx: usize, at: i64) {
+        self.scheduled
+            .push((at + self.cues[idx].pre_wait_ms.max(0), idx));
+    }
+
+    /// End the groups whose cues have all ended, and start what follows them.
+    fn close_groups(&mut self, at: i64) -> bool {
+        let done = self.groups.iter().position(|&(g, _)| {
+            let m = self.members(g);
+            !self.scheduled.iter().any(|s| m.contains(&s.1))
+                && !self.running.iter().any(|r| m.contains(&r.idx))
+        });
+        let Some(k) = done else { return false };
+        let (g, follow) = self.groups.remove(k);
+        self.ended(g, at);
+        self.after(g, follow, at);
+        true
     }
 
     /// Take an edited list without stopping the show: what runs, waits or
@@ -291,6 +359,10 @@ impl Engine {
         self.history = std::mem::take(&mut self.history)
             .into_iter()
             .filter_map(|i| at(&old, i))
+            .collect();
+        self.groups = std::mem::take(&mut self.groups)
+            .into_iter()
+            .filter_map(|(i, f)| Some((at(&old, i)?, f)))
             .collect();
         self.played
             .retain(|p| cues.iter().any(|c| c.id == p.cue_id));
@@ -705,6 +777,7 @@ impl Engine {
     pub fn panic(&mut self) {
         self.scheduled.clear();
         self.running.clear();
+        self.groups.clear();
         self.lead = None;
         self.paused_at = None;
         self.offset = 0;
@@ -740,6 +813,9 @@ impl Engine {
         }
         let now = self.inner(now_ms);
         for _ in 0..(self.cues.len() * 4 + 16) {
+            if self.close_groups(now) {
+                continue;
+            }
             let sched = self
                 .scheduled
                 .iter()
@@ -755,7 +831,12 @@ impl Engine {
                 .min_by_key(|(_, r)| r.end)
                 .map(|(k, r)| (k, r.end));
             let sched_first = match (sched, end) {
-                (None, None) => break,
+                (None, None) => {
+                    if self.close_groups(now) {
+                        continue;
+                    }
+                    break;
+                }
                 (Some(_), None) => true,
                 (None, Some(_)) => false,
                 (Some((_, at)), Some((_, t))) => at <= t,
@@ -776,6 +857,19 @@ impl Engine {
 
     /// What starts because cue `idx` reached its end at `t`.
     fn after(&mut self, idx: usize, follow: bool, t: i64) {
+        if let Some(g) = self.group_of(idx) {
+            // Inside a group only a sequence moves on, to its next armed cue.
+            if self.is_sequence(g)
+                && self.groups.iter().any(|x| x.0 == g)
+                && let Some(n) = self
+                    .members(g)
+                    .into_iter()
+                    .find(|&k| k > idx && self.cues[k].armed)
+            {
+                self.schedule_member(n, t);
+            }
+            return;
+        }
         let next = if follow {
             self.armed_from(idx + 1)
         } else if self.auto_next
@@ -809,7 +903,8 @@ impl Engine {
         });
         self.track_live(&c.kind);
         let mut run = c.run_ms();
-        let mut follows = self.follows_end(idx);
+        let member = self.group_of(idx).is_some();
+        let mut follows = self.follows_end(idx) && !member;
         match &c.kind {
             CueKind::GoTo { target } => match self.find_number(target) {
                 Some(id) => {
@@ -852,7 +947,10 @@ impl Engine {
         self.played.push(Played {
             cue_id: c.id,
             start_ms: real,
-            end_ms: (run == 0 && c.cont != Continue::Link).then_some(real),
+            end_ms: (run == 0
+                && c.cont != Continue::Link
+                && !matches!(c.kind, CueKind::Group { .. }))
+            .then_some(real),
         });
         // A light or a message in the middle of a note does not take its place.
         let held = self
@@ -870,7 +968,21 @@ impl Engine {
                 end: at + run,
             });
         }
-        if c.cont == Continue::Link && run == 0 {
+        if matches!(c.kind, CueKind::Group { .. }) {
+            let mut members: Vec<usize> = self
+                .members(idx)
+                .into_iter()
+                .filter(|&k| self.cues[k].armed)
+                .collect();
+            if self.is_sequence(idx) {
+                members.truncate(1);
+            }
+            for m in members {
+                self.schedule_member(m, at);
+            }
+            self.groups.retain(|x| x.0 != idx);
+            self.groups.push((idx, follows));
+        } else if c.cont == Continue::Link && run == 0 && !member {
             // No known length: wait for the server to say it ended.
             self.running.push(Run {
                 idx,
@@ -887,10 +999,12 @@ impl Engine {
                 end: at + run,
                 follow: follows,
             });
-        } else if follows {
-            self.after(idx, true, at);
+        } else if follows || member {
+            // A member that ends at once still moves a sequence on.
+            self.after(idx, follows, at);
         }
         if c.cont == Continue::AutoContinue
+            && !member
             && !matches!(c.kind, CueKind::GoTo { .. })
             && let Some(n) = self.armed_from(idx + 1)
         {
@@ -943,7 +1057,7 @@ impl Engine {
     }
 
     pub fn is_idle(&self) -> bool {
-        self.scheduled.is_empty() && self.running.is_empty()
+        self.scheduled.is_empty() && self.running.is_empty() && self.groups.is_empty()
     }
 }
 
@@ -1518,5 +1632,103 @@ mod tests {
         assert_eq!(e.standby_id(), Some(2));
         assert!(!e.set_standby(3));
         assert_eq!(ids(&e.go(0)), vec![2, 4]);
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+    use crate::stage::{Group, GroupMode};
+
+    fn wait(id: u32, ms: i64) -> Cue {
+        let mut c = Cue::new(id, &format!("w{id}"), CueKind::Wait);
+        c.duration_ms = ms;
+        c
+    }
+    fn group(id: u32, mode: GroupMode, children: &[u32]) -> Cue {
+        Cue::new(
+            id,
+            "g",
+            CueKind::Group {
+                group: Group {
+                    mode,
+                    children: children.to_vec(),
+                },
+            },
+        )
+    }
+    fn ids(f: &[Fired]) -> Vec<u32> {
+        f.iter().map(|x| x.cue_id).collect()
+    }
+
+    #[test]
+    fn a_parallel_group_starts_its_cues_together_and_the_playhead_passes_them() {
+        let mut e = Engine::new(vec![
+            group(1, GroupMode::Parallel, &[2, 3]),
+            wait(2, 1000),
+            wait(3, 3000),
+            wait(4, 10),
+        ]);
+        assert_eq!(ids(&e.go(0)), vec![1, 2, 3]);
+        assert_eq!(e.standby_id(), Some(4));
+    }
+
+    #[test]
+    fn a_follow_group_waits_for_its_longest_cue() {
+        let mut g = group(1, GroupMode::Parallel, &[2, 3]);
+        g.cont = Continue::AutoFollow;
+        let mut e = Engine::new(vec![g, wait(2, 1000), wait(3, 3000), wait(4, 10)]);
+        e.go(0);
+        assert!(e.tick(2999).is_empty());
+        let f = e.tick(3000);
+        assert_eq!((ids(&f), f[0].at_ms), (vec![4], 3000));
+        e.tick(4000);
+        assert!(e.is_idle());
+        assert!(e.link_waiting().is_empty());
+    }
+
+    #[test]
+    fn a_sequence_group_plays_its_cues_one_after_the_other() {
+        let mut e = Engine::new(vec![
+            group(1, GroupMode::Sequence, &[2, 3]),
+            wait(2, 1000),
+            wait(3, 500),
+            wait(4, 10),
+        ]);
+        assert_eq!(ids(&e.go(0)), vec![1, 2]);
+        assert!(e.tick(999).is_empty());
+        assert_eq!(ids(&e.tick(1000)), vec![3]);
+        e.tick(1500);
+        assert!(e.is_idle(), "nothing after the group starts by itself");
+        assert_eq!(e.standby_id(), Some(4));
+    }
+
+    #[test]
+    fn the_continue_setting_of_a_cue_inside_a_group_is_ignored() {
+        let mut a = wait(2, 100);
+        a.cont = Continue::AutoFollow;
+        let mut e = Engine::new(vec![group(1, GroupMode::Parallel, &[2]), a, wait(3, 10)]);
+        assert_eq!(ids(&e.go(0)), vec![1, 2]);
+        assert!(e.tick(5000).is_empty());
+        assert_eq!(e.standby_id(), Some(3));
+    }
+
+    #[test]
+    fn a_disarmed_cue_in_a_sequence_is_skipped_and_panic_ends_the_group() {
+        let mut b = wait(3, 100);
+        b.armed = false;
+        let cues = vec![
+            group(1, GroupMode::Sequence, &[2, 3, 4]),
+            wait(2, 100),
+            b,
+            wait(4, 100),
+        ];
+        let mut e = Engine::new(cues);
+        e.go(0);
+        assert_eq!(ids(&e.tick(100)), vec![4]);
+        e.go(150);
+        e.panic();
+        assert!(e.tick(10_000).is_empty());
+        assert!(e.is_idle());
     }
 }

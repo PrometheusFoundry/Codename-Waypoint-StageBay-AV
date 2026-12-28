@@ -151,6 +151,120 @@ pub fn patch(gear: &mut Gear, from: End, to: End, cable: &str) -> Result<Option<
     Ok(adapter)
 }
 
+/// One patch seen from a port of the rear panel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RearLink {
+    /// Index in `Gear::patches`, for `Gear::remove_patch`.
+    pub patch: usize,
+    pub other: End,
+    pub cable: String,
+    pub adapter: String,
+}
+
+/// A connector of the rear panel and what is plugged in it (AV OFFICE parity A20, data side).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RearPort {
+    pub port: String,
+    pub module: String,
+    pub label: String,
+    pub signal: String,
+    pub connector: String,
+    pub dir: GDir,
+    pub links: Vec<RearLink>,
+}
+
+/// Every port of `item`, in the device's own order. Empty for an unknown item.
+pub fn rear_ports(gear: &Gear, item: &str) -> Vec<RearPort> {
+    let Some(i) = gear.item(item) else {
+        return Vec::new();
+    };
+    i.ports()
+        .map(|(m, p)| {
+            let here = End {
+                item: i.id.clone(),
+                port: p.id.clone(),
+            };
+            let links = gear
+                .patches
+                .iter()
+                .enumerate()
+                .filter_map(|(n, x)| {
+                    let other = if x.from == here {
+                        &x.to
+                    } else if x.to == here {
+                        &x.from
+                    } else {
+                        return None;
+                    };
+                    Some(RearLink {
+                        patch: n,
+                        other: other.clone(),
+                        cable: x.cable.clone(),
+                        adapter: x.adapter.clone(),
+                    })
+                })
+                .collect();
+            RearPort {
+                port: p.id.clone(),
+                module: m.name.clone(),
+                label: p.label.clone(),
+                signal: p.signal.clone(),
+                connector: p.connector.clone(),
+                dir: p.dir,
+                links,
+            }
+        })
+        .collect()
+}
+
+/// A patch that would be accepted from a given port.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// The end on the other device.
+    pub other: End,
+    pub from: End,
+    pub to: End,
+    /// Adapter the patch would need.
+    pub adapter: Option<String>,
+}
+
+/// Ports of other devices that `at` can be patched to now, output side first.
+pub fn patch_targets(gear: &Gear, at: &End) -> Vec<Target> {
+    let adapter_for = |from: &End, to: &End| -> Option<Option<String>> {
+        gear.check_patch(from, to).ok()?;
+        match (spec_of(gear, from), spec_of(gear, to)) {
+            (Some(a), Some(b)) => match connect(&a, &b) {
+                Connect::Direct => Some(None),
+                Connect::NeedsAdapter(ad) => Some(Some(ad.name)),
+                Connect::Refused(_) => None,
+            },
+            _ => Some(None),
+        }
+    };
+    gear.items
+        .iter()
+        .filter(|i| i.id != at.item)
+        .flat_map(|i| {
+            i.ports().map(|(_, p)| End {
+                item: i.id.clone(),
+                port: p.id.clone(),
+            })
+        })
+        .filter_map(|other| {
+            let (from, to, adapter) = match adapter_for(at, &other) {
+                Some(a) => (at.clone(), other.clone(), a),
+                None => (other.clone(), at.clone(), adapter_for(&other, at)?),
+            };
+            Some(Target {
+                other,
+                from,
+                to,
+                adapter,
+            })
+        })
+        .collect()
+}
+
 /// Adapters the gear list must carry, counted by name.
 pub fn adapters(gear: &Gear) -> BTreeMap<String, u32> {
     let mut m = BTreeMap::new();

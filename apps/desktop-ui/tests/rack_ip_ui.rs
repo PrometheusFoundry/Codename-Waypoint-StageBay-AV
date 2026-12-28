@@ -185,3 +185,20 @@ fn a_full_depth_device_is_drawn_on_both_faces_and_a_half_width_one_takes_half_th
     // 2 U at U3 in a 12 U rack: rows 9 and 10 from the top.
     assert!(html.contains("9 / span 2"), "{html}");
 }
+
+#[test]
+fn racks_page_shows_which_rack_stands_on_which() {
+    let gear_json = gear_doc();
+    let g: Gear = serde_json::from_str(&gear_json).unwrap();
+    let mut racks: cablepath_rack::Racks = serde_json::from_str(&racks_doc(&g)).unwrap();
+    let base = racks.racks[0].id.clone();
+    racks.add_rack("case", "Caisse distro", 4).unwrap();
+    racks.stack("case", Some(&base)).unwrap();
+    let _owner = executor();
+    let ctl = ProjectCtl::inert(true, true);
+    ctl.gear.set(Some(gear_json));
+    ctl.racks.set(Some(serde_json::to_string(&racks).unwrap()));
+    let html = view! { <RacksSection ctl=Some(ctl) /> }.to_html();
+    assert!(html.contains("data-testid=\"rack-on\""), "{html}");
+    assert!(html.contains("data-testid=\"rack-stack\""), "{html}");
+}

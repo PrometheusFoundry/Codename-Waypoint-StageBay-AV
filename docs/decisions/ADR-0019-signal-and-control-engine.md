@@ -50,7 +50,11 @@ the owner's, later.
    query on the LAN (host command, switch OFF at start), Sources page,
    persistence (migration after the Live Ops ones), destinations from gear.
 2. Resolution/fps/audio facts per source (needs transport or manual entry).
-3. NDI receive for preview and multiview (SDK, dynamic load).
+3. NDI receive for preview and multiview (SDK, dynamic load). **Preview of
+   one source built** (slice 4): the runtime installed on the computer is
+   loaded at run time, inside a helper process (the same program started with
+   `--ndi-preview`) so a library or declaration fault cannot end the show.
+   C layouts UNVERIFIED; never run against real NDI. Multiview not built.
 4. Audio: NDI audio, channel map, Dante/AES67 as separate adapters.
 5. Lighting: Art-Net/sACN input, node discovery, universe monitor, backup.
 6. Cross-department rules: LED wall, projector throw, camera-safe zones.

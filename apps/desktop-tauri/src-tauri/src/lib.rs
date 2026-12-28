@@ -141,8 +141,11 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
         "project" | "slides" => dialog.blocking_pick_folder(),
-        "slides-pdf" => dialog
-            .add_filter("PDF", &["pdf", "PDF"])
+        "slides-file" => dialog
+            .add_filter(
+                "PDF, PowerPoint",
+                &["pdf", "PDF", "pptx", "PPTX", "ppt", "ppsx", "pps", "pptm"],
+            )
             .blocking_pick_file(),
         // The filter makes Windows add `.cablepath` to a typed name; the core
         // completes it anyway (`complete_new_project_path`).
@@ -917,20 +920,26 @@ fn ws_slide_folder(dir: String) -> Result<Vec<String>, AppError> {
     cablepath_app_core::diskcheck::files_in(&dir, 2000).map_err(AppError::Prefs)
 }
 
-/// Turn a PDF into slide pictures inside the open project; returns the deck's
-/// name and one file per page. Off the window's thread: a long deck takes time.
+/// Turn a PDF or PowerPoint deck into slide pictures inside the open project;
+/// returns the deck's name, one file per slide and its notes. Off the window's
+/// thread: a long deck takes time.
 #[tauri::command]
-async fn ws_slide_pdf(
-    pdf: String,
+async fn ws_slide_document(
+    path: String,
     ws: State<'_, Workspace>,
-) -> Result<(String, Vec<String>), AppError> {
+) -> Result<(String, Vec<String>, Vec<String>), AppError> {
+    use cablepath_app_core::{pdf_slides, pptx_slides};
     let root = with_ws(&ws, |w| Ok(w.dir().join("slides")))?;
     tauri::async_runtime::spawn_blocking(move || {
-        cablepath_app_core::pdf_slides::render_pdf(&pdf, &root)
+        if pptx_slides::is_powerpoint(&path) {
+            pptx_slides::render_pptx(&path, &root)
+        } else {
+            pdf_slides::render_pdf(&path, &root)
+        }
     })
     .await
     .map_err(|e| AppError::Prefs(e.to_string()))?
-    .map(|r| (r.deck, r.files))
+    .map(|r| (r.deck, r.files, r.notes))
     .map_err(AppError::Prefs)
 }
 
@@ -1280,6 +1289,48 @@ fn audio_snapshot(link: State<'_, AudioLink>) -> Result<cablepath_app_dto::Audio
         .lock()
         .map_err(|_| AppError::Network("Liaison console verrouill\u{e9}e.".into()))?;
     Ok(g.as_ref().map(|l| l.snapshot()).unwrap_or_default())
+}
+
+/// The one running NDI preview. Its helper process ends when this is dropped.
+struct NdiPreview(std::sync::Mutex<Option<cablepath_app_core::ndirecv::Preview>>);
+
+fn preview_slot(
+    p: &NdiPreview,
+) -> Result<std::sync::MutexGuard<'_, Option<cablepath_app_core::ndirecv::Preview>>, AppError> {
+    p.0.lock()
+        .map_err(|_| AppError::Network("NDI indisponible.".into()))
+}
+
+#[tauri::command]
+fn ndi_preview_start(
+    source: String,
+    address: String,
+    preview: State<'_, NdiPreview>,
+) -> Result<cablepath_app_dto::NdiPreviewDto, AppError> {
+    let mut g = preview_slot(&preview)?;
+    *g = None;
+    let me = std::env::current_exe().map_err(|e| AppError::Network(e.to_string()))?;
+    let mut new = cablepath_app_core::ndirecv::Preview::start(&me, &source, &address)
+        .map_err(AppError::Network)?;
+    let status = new.status();
+    *g = Some(new);
+    Ok(status)
+}
+
+#[tauri::command]
+fn ndi_preview_stop(preview: State<'_, NdiPreview>) -> Result<(), AppError> {
+    *preview_slot(&preview)? = None;
+    Ok(())
+}
+
+#[tauri::command]
+fn ndi_preview_status(
+    preview: State<'_, NdiPreview>,
+) -> Result<cablepath_app_dto::NdiPreviewDto, AppError> {
+    Ok(preview_slot(&preview)?
+        .as_mut()
+        .map(|p| p.status())
+        .unwrap_or_default())
 }
 
 /// NDI discovery (ADR-0019). Off at every start.
@@ -2172,6 +2223,7 @@ pub fn run() {
         .manage(AudioLink(std::sync::Mutex::new(None)))
         .manage(SpeakerRemote::default())
         .manage(NdiListener(std::sync::Mutex::new(None)))
+        .manage(NdiPreview(std::sync::Mutex::new(None)))
         .manage(DmxListener(std::sync::Mutex::new(None)))
         .manage(ServerNetState(std::sync::Mutex::new(
             cablepath_app_core::servernet::ServerNet::new(),
@@ -2273,7 +2325,7 @@ pub fn run() {
             ws_mvr_read,
             ws_files_exist,
             ws_slide_folder,
-            ws_slide_pdf,
+            ws_slide_document,
             remote_start,
             remote_stop,
             remote_sync,
@@ -2298,6 +2350,9 @@ pub fn run() {
             ndi_start,
             ndi_stop,
             ndi_status,
+            ndi_preview_start,
+            ndi_preview_stop,
+            ndi_preview_status,
             dmx_watch_start,
             dmx_watch_stop,
             dmx_watch_status,

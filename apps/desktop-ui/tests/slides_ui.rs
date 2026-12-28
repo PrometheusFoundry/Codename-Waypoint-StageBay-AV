@@ -54,9 +54,16 @@ fn the_remote_walks_armed_slides_only() {
 }
 
 #[test]
-fn a_pdf_path_is_told_apart_from_a_folder() {
-    use cablepath_desktop_ui::slides_ui::is_pdf;
-    assert!(is_pdf("C:\\Gala\\Ouverture.PDF"));
-    assert!(!is_pdf("C:\\Gala\\Ouverture"));
-    assert!(!is_pdf("/shows/pdf"));
+fn documents_are_told_apart_and_their_notes_follow_the_files() {
+    use cablepath_desktop_ui::slides_ui::{add_deck, apply_notes, is_document, slide_of};
+    assert!(is_document("C:\\Gala\\Ouverture.PDF"));
+    assert!(is_document("/shows/Gala.pptx"));
+    assert!(!is_document("C:\\Gala\\Ouverture"));
+    assert!(!is_document("/shows/pdf"));
+    let files: Vec<String> = vec!["/d/page-001.png".into(), "/d/page-002.png".into()];
+    let mut l = cablepath_app_dto::CueListDto::default();
+    add_deck(&mut l, "Gala", &files).unwrap();
+    apply_notes(&mut l, &files, &[String::new(), "Saluer".into()]);
+    let notes: Vec<String> = l.cues.iter().filter_map(slide_of).map(|s| s.notes).collect();
+    assert_eq!(notes, ["", "Saluer"]);
 }

@@ -77,6 +77,7 @@ pub mod servers_ui;
 pub mod shell;
 pub mod shortcut_help;
 pub mod slides_ui;
+pub mod stage_ui;
 pub mod shortcuts_ui;
 pub mod show_run;
 pub mod sidebar_objects;

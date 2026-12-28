@@ -3,6 +3,27 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Minuterie", "Timer"),
+    ("Chronom\u{e8}tre", "Stopwatch"),
+    ("cues", "cues"),
+    ("Taille (% de la hauteur)", "Size (% of height)"),
+    ("Couleur (#rrggbb)", "Colour (#rrggbb)"),
+    ("Mode", "Mode"),
+    ("Jusqu\u{2019}\u{e0} une heure", "Until a time of day"),
+    ("Heure vis\u{e9}e", "Target time"),
+    ("\u{c0} z\u{e9}ro", "At zero"),
+    ("Rester sur 0", "Stay on 0"),
+    ("Compter le d\u{e9}passement", "Count the overtime"),
+    ("Afficher un message", "Show a message"),
+    ("Message de fin", "End message"),
+    ("Texte ({t} = le temps)", "Text ({t} = the time)"),
+    ("Dur\u{e9}e du fondu", "Fade time"),
+    ("Volume vis\u{e9} (dB, vide = inchang\u{e9})", "Target volume (dB, empty = unchanged)"),
+    ("Opacit\u{e9} vis\u{e9}e (0 \u{e0} 1, vide = inchang\u{e9})", "Target opacity (0 to 1, empty = unchanged)"),
+    ("Arr\u{ea}ter la cible \u{e0} la fin", "Stop the target at the end"),
+    ("Tout en m\u{ea}me temps", "All at once"),
+    ("L\u{2019}une apr\u{e8}s l\u{2019}autre", "One after the other"),
+    ("Num\u{e9}ros des cues du groupe", "Numbers of the cues in the group"),
     (
         "Rouge",
         "Red",
@@ -862,11 +883,11 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Notes stay in StageBay: they are never sent to the output.",
     ),
     (
-        "Choisissez un PDF, ou un dossier d\u{2019}images de diapos (PNG ou JPG). Les fichiers PowerPoint ne sont pas encore lus : exportez-les d\u{2019}abord en PDF.",
-        "Choose a PDF, or a folder of slide pictures (PNG or JPG). PowerPoint files are not read yet: export them as PDF first.",
+        "Choisissez un PDF, un PowerPoint ou un dossier d\u{2019}images (PNG ou JPG). Les PowerPoint demandent PowerPoint sous Windows.",
+        "Choose a PDF, a PowerPoint or a folder of pictures (PNG or JPG). PowerPoint decks need PowerPoint on Windows.",
     ),
-    ("Dossier ou fichier PDF", "Folder or PDF file"),
-    ("Choisir un PDF\u{2026}", "Choose a PDF\u{2026}"),
+    ("Dossier ou fichier", "Folder or file"),
+    ("Choisir un fichier\u{2026}", "Choose a file\u{2026}"),
     ("Parcourir\u{2026}", "Browse\u{2026}"),
     ("Importer les diapos", "Import slides"),
     ("Aucune diapo dans ce spectacle.", "No slides in this show."),
@@ -4200,7 +4221,12 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Carte r\u{e9}seau (adresse IPv4, facultatif)", "Network card (IPv4 address, optional)"),
     ("Arr\u{ea}ter l\u{2019}\u{e9}coute", "Stop listening"),
     ("\u{c9}couter le r\u{e9}seau", "Listen to the network"),
-    ("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : StageBay ne re\u{e7}oit pas encore la vid\u{e9}o.", "An announced source is not necessarily readable: StageBay does not receive video yet."),
+    ("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : l\u{2019}aper\u{e7}u demande NDI install\u{e9} sur cet ordinateur.", "An announced source is not necessarily readable: the preview needs NDI installed on this computer."),
+    ("images/s", "frames/s"),
+    ("avec transparence", "with transparency"),
+    ("En attente de la premi\u{e8}re image\u{2026}", "Waiting for the first picture\u{2026}"),
+    ("Aper\u{e7}u r\u{e9}duit, environ 5 images par seconde, sans son.", "Reduced preview, about 5 frames per second, no sound."),
+    ("Arr\u{ea}ter l\u{2019}aper\u{e7}u", "Stop preview"),
     ("Effet suppl\u{e9}mentaire", "Extra effect"),
     ("Effet : d\u{e9}lai d\u{2019}\u{e9}cho (s)", "Effect: echo time (s)"),
     ("Effet : r\u{e9}injection (%)", "Effect: feedback (%)"),
@@ -4254,4 +4280,48 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Retirer le logo", "Remove the logo"),
     ("+ Logo", "+ Logo"),
     ("+ Image (PNG)", "+ Image (PNG)"),
+    (
+        "adaptateur",
+        "adapter",
+    ),
+    (
+        "D\u{e9}brancher",
+        "Unpatch",
+    ),
+    (
+        "Brancher vers\u{2026}",
+        "Patch to\u{2026}",
+    ),
+    (
+        "Brancher",
+        "Patch",
+    ),
+    (
+        "Panneau arri\u{e8}re",
+        "Rear panel",
+    ),
+    (
+        "Aucun port. Ajoutez-en dans \u{c9}quipement.",
+        "No port. Add some on the Equipment page.",
+    ),
+    (
+        "sur",
+        "on",
+    ),
+    (
+        "Pile",
+        "Stack",
+    ),
+    (
+        "De bas en haut",
+        "Bottom to top",
+    ),
+    (
+        "Pos\u{e9}e sur",
+        "Stacked on",
+    ),
+    (
+        "Au sol",
+        "On the floor",
+    ),
 ];
