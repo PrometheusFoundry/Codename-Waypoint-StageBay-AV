@@ -4228,4 +4228,48 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Aucun n\u{153}ud n\u{2019}a r\u{e9}pondu.", "No node answered."),
     ("Premier univers sACN (16 suivis)", "First sACN universe (16 followed)"),
     ("Lecture seule : StageBay demande aux n\u{153}uds Art-Net de se pr\u{e9}senter (ArtPoll) et n\u{2019}envoie aucun niveau.", "Read only: StageBay asks Art-Net nodes to identify themselves (ArtPoll) and sends no levels."),
+    (
+        "adaptateur",
+        "adapter",
+    ),
+    (
+        "D\u{e9}brancher",
+        "Unpatch",
+    ),
+    (
+        "Brancher vers\u{2026}",
+        "Patch to\u{2026}",
+    ),
+    (
+        "Brancher",
+        "Patch",
+    ),
+    (
+        "Panneau arri\u{e8}re",
+        "Rear panel",
+    ),
+    (
+        "Aucun port. Ajoutez-en dans \u{c9}quipement.",
+        "No port. Add some on the Equipment page.",
+    ),
+    (
+        "sur",
+        "on",
+    ),
+    (
+        "Pile",
+        "Stack",
+    ),
+    (
+        "De bas en haut",
+        "Bottom to top",
+    ),
+    (
+        "Pos\u{e9}e sur",
+        "Stacked on",
+    ),
+    (
+        "Au sol",
+        "On the floor",
+    ),
 ];

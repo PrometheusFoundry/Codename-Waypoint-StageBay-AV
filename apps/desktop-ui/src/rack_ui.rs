@@ -7,7 +7,8 @@
 use crate::i18n::tr;
 use crate::keep_focus::restore;
 use crate::project_ui::ProjectCtl;
-use cablepath_gear::Gear;
+use cablepath_gear::{End, Gear};
+use cablepath_library::gear_link;
 use cablepath_rack::{Content, Face, MAX_PARTS, MAX_UNITS, Placement, Racks, Severity};
 use leptos::prelude::*;
 
@@ -183,12 +184,12 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         let h = gear()
             .item(&id)
             .and_then(|i| i.library.as_ref())
-            .and_then(|l| cablepath_library::gear_link::rack_units_of(&l.model));
+            .and_then(|l| gear_link::rack_units_of(&l.model));
         if let Some(h) = h {
             pl_height.set(h.to_string());
         }
         if let Some(l) = gear().item(&id).and_then(|i| i.library.as_ref()) {
-            pl_parts.set(cablepath_library::gear_link::rack_parts_of(&l.model).to_string());
+            pl_parts.set(gear_link::rack_parts_of(&l.model).to_string());
             pl_slot.set("1".into());
         }
         pl_device.set(id);
@@ -237,6 +238,114 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             }
         }
     };
+    // The rear panel patches the equipment list itself, so it shows on the Gear page too.
+    let apply_gear = move |f: &dyn Fn(&mut Gear) -> Result<(), String>| {
+        let mut g = parse::<Gear>(ctl.gear.get_untracked());
+        let done = f(&mut g).and_then(|()| serde_json::to_string(&g).map_err(|e| e.to_string()));
+        match done {
+            Ok(j) => {
+                err.set(None);
+                ctl.on_set_gear.run(Some(j));
+            }
+            Err(e) => err.set(Some(e)),
+        }
+    };
+    // The port whose possible connections are listed, as (device, port).
+    let rear_open = RwSignal::new((String::new(), String::new()));
+    let rear_to = RwSignal::new(String::new());
+    let rear_panel = move |g: &Gear, device: &str| {
+        let name_of = |e: &End| {
+            let item = g.item(&e.item);
+            let port = item
+                .and_then(|i| i.port(&e.port))
+                .map(|(_, p)| p.label.clone());
+            format!(
+                "{} \u{b7} {}",
+                item.map_or(e.item.clone(), |i| i.name.clone()),
+                port.unwrap_or_else(|| e.port.clone())
+            )
+        };
+        let rows = gear_link::rear_ports(g, device)
+            .into_iter()
+            .map(|p| {
+                let here = End {
+                    item: device.to_string(),
+                    port: p.port.clone(),
+                };
+                let key = (here.item.clone(), here.port.clone());
+                let links = p
+                    .links
+                    .iter()
+                    .map(|l| {
+                        let n = l.patch;
+                        let mut text = format!("\u{2192} {}", name_of(&l.other));
+                        if !l.adapter.is_empty() {
+                            text.push_str(&format!(" ({} : {})", tr("adaptateur"), l.adapter));
+                        }
+                        view! {
+                            <div class="side-actions"><span class="grow">{text}</span>
+                                <button type="button" class="btn" data-testid=format!("rear-unpatch-{}", p.port)
+                                    on:click=move |_| apply_gear(&|g| { g.remove_patch(n); Ok(()) })>{tr("D\u{e9}brancher")}</button></div>
+                        }
+                    })
+                    .collect_view();
+                let targets = gear_link::patch_targets(g, &here);
+                let open = {
+                    let key = key.clone();
+                    move || rear_open.with(|o| *o == key)
+                };
+                let chooser = (!targets.is_empty()).then(|| {
+                    let opts = targets
+                        .iter()
+                        .enumerate()
+                        .map(|(n, t)| {
+                            let mut text = name_of(&t.other);
+                            if let Some(a) = &t.adapter {
+                                text.push_str(&format!(" ({} : {a})", tr("adaptateur")));
+                            }
+                            view! { <option value=n.to_string()>{text}</option> }
+                        })
+                        .collect_view();
+                    let targets = StoredValue::new(targets);
+                    let port = p.port.clone();
+                    view! {
+                        <div class="side-actions">
+                            <select class="field grow" data-testid=format!("rear-to-{port}")
+                                on:focus={ let key = key.clone(); move |_| if !rear_open.with_untracked(|o| *o == key) {
+                                    rear_open.set(key.clone());
+                                    rear_to.set(String::new());
+                                } }
+                                on:change=move |e| rear_to.set(event_target_value(&e))>
+                                <option value="" selected=true>{tr("Brancher vers\u{2026}")}</option>{opts}</select>
+                            <button type="button" class="btn" data-testid=format!("rear-patch-{port}")
+                                disabled={ let open = open.clone(); move || !open() || rear_to.with(String::is_empty) }
+                                on:click=move |_| {
+                                    let chosen = num::<usize>(&rear_to.get_untracked())
+                                        .and_then(|n| targets.with_value(|t| t.get(n).cloned()));
+                                    if let Some(t) = chosen {
+                                        rear_to.set(String::new());
+                                        apply_gear(&|g| gear_link::patch(g, t.from.clone(), t.to.clone(), "").map(|_| ()));
+                                    }
+                                }>{tr("Brancher")}</button>
+                        </div>
+                    }
+                });
+                view! {
+                    <li><div class="side-form">
+                        <span class="wide">{format!("{} \u{b7} {} \u{b7} {}", p.label, p.signal, p.connector)}</span>
+                    </div>{links}{chooser}</li>
+                }
+            })
+            .collect::<Vec<_>>();
+        let none = rows.is_empty();
+        view! {
+            <section data-testid="rack-rear">
+                <h3>{tr("Panneau arri\u{e8}re")}</h3>
+                {none.then(|| view! { <p class="muted">{tr("Aucun port. Ajoutez-en dans \u{c9}quipement.")}</p> })}
+                <ul class="gear-list">{rows}</ul>
+            </section>
+        }
+    };
     let move_by = move |id: &str, up: bool| {
         let rack = here();
         apply(&|r, _| {
@@ -266,12 +375,17 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .racks
             .iter()
             .map(|k| {
+                let under =
+                    k.on.as_deref()
+                        .and_then(|u| r.rack(u))
+                        .map(|u| format!("{} {}", tr("sur"), u.name));
                 let (id, id2) = (k.id.clone(), k.id.clone());
                 view! {
                     <li><button type="button" class="nav-row" data-testid=format!("rack-item-{id}")
                         aria-current=move || (current() == id2).then_some("true")
                         on:click=move |_| pick(id.clone())>
                         <span>{k.name.clone()}</span>
+                        {under.map(|t| view! { <span class="muted">{t}</span> })}
                         <span class="muted">{format!("{} / {} U", k.used_units(), k.units)}</span>
                     </button></li>
                 }
@@ -529,6 +643,10 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             .iter()
             .map(|x| view! { <option value=x.id.clone() selected=x.id == rack>{x.name.clone()}</option> })
             .collect_view();
+        let rear = match &p.content {
+            Content::Device(d) if g.item(d).is_some() => Some(rear_panel(&g, d)),
+            _ => None,
+        };
         let (id, rack2) = (p.id.clone(), rack.clone());
         let (name, height, span) = (content_label(&p.content, &g), p.height, span_text(&p));
         let slot = (p.parts > 1).then(|| {
@@ -558,6 +676,7 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <button type="button" class="btn" data-testid="rack-remove" on:click=move |_| remove(&id)>{tr("Retirer")}</button>
                 </div>
             </section>
+            {rear}
         }.into_any())
     };
 
@@ -614,7 +733,32 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         crate::keep_focus::keep_focus();
         let (r, id) = (racks(), current());
         let k = r.rack(&id)?.clone();
-        let (a, b, c, name) = (id.clone(), id.clone(), id, k.name.clone());
+        // Only a rack with nothing on it can take this one, and never one standing on it.
+        let bases = r
+            .racks
+            .iter()
+            .filter(|x| {
+                k.on.as_deref() == Some(x.id.as_str())
+                    || r.clone().stack(&id, Some(&x.id)).is_ok()
+            })
+            .map(|x| view! { <option value=x.id.clone() selected=k.on.as_deref() == Some(x.id.as_str())>{x.name.clone()}</option> })
+            .collect_view();
+        let column = r
+            .stacks()
+            .into_iter()
+            .find(|c| c.iter().any(|x| x.id == id));
+        let stacked = column.filter(|c| c.len() > 1).map(|c| {
+            let names: Vec<&str> = c.iter().map(|x| x.name.as_str()).collect();
+            format!(
+                "{} : {} U. {} : {}",
+                tr("Pile"),
+                r.units_in_stack(&id),
+                tr("De bas en haut"),
+                names.join(", ")
+            )
+        });
+        let was_on = k.on.clone().unwrap_or_default();
+        let (a, b, c, d, name) = (id.clone(), id.clone(), id.clone(), id, k.name.clone());
         Some(view! {
             <section>
                 <h3>{tr("Baie")}</h3>
@@ -627,7 +771,11 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         }) { restore(&e, &name); } } /></label>
                     <label>{tr("Hauteur (U)")}<input class="field" inputmode="numeric" data-testid="rack-rs-units" prop:value=k.units.to_string()
                         on:change=move |e| { let n = num::<u16>(&event_target_value(&e)).unwrap_or(0); if !apply(&|r, _| r.resize(&b, n)) { restore(&e, &k.units.to_string()); } } /></label>
+                    <label class="wide">{tr("Pos\u{e9}e sur")}<select class="field" data-testid="rack-on"
+                        on:change=move |e| { let v = event_target_value(&e); if !apply(&|r, _| r.stack(&d, (!v.is_empty()).then_some(v.as_str()))) { restore(&e, &was_on); } }>
+                        <option value="" selected=k.on.is_none()>{tr("Au sol")}</option>{bases}</select></label>
                 </div>
+                {stacked.map(|t| view! { <p class="muted" data-testid="rack-stack">{t}</p> })}
                 <div class="side-actions">
                     <button type="button" class="btn" data-testid="rack-del"
                         on:click=move |_| { if apply(&|r, _| { r.remove_rack(&c); Ok(()) }) { pick(String::new()); } }>{tr("Supprimer la baie")}</button>
