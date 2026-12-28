@@ -1262,6 +1262,48 @@ fn audio_snapshot(link: State<'_, AudioLink>) -> Result<cablepath_app_dto::Audio
     Ok(g.as_ref().map(|l| l.snapshot()).unwrap_or_default())
 }
 
+/// The one running NDI preview. Its helper process ends when this is dropped.
+struct NdiPreview(std::sync::Mutex<Option<cablepath_app_core::ndirecv::Preview>>);
+
+fn preview_slot(
+    p: &NdiPreview,
+) -> Result<std::sync::MutexGuard<'_, Option<cablepath_app_core::ndirecv::Preview>>, AppError> {
+    p.0.lock()
+        .map_err(|_| AppError::Network("NDI indisponible.".into()))
+}
+
+#[tauri::command]
+fn ndi_preview_start(
+    source: String,
+    address: String,
+    preview: State<'_, NdiPreview>,
+) -> Result<cablepath_app_dto::NdiPreviewDto, AppError> {
+    let mut g = preview_slot(&preview)?;
+    *g = None;
+    let me = std::env::current_exe().map_err(|e| AppError::Network(e.to_string()))?;
+    let mut new = cablepath_app_core::ndirecv::Preview::start(&me, &source, &address)
+        .map_err(AppError::Network)?;
+    let status = new.status();
+    *g = Some(new);
+    Ok(status)
+}
+
+#[tauri::command]
+fn ndi_preview_stop(preview: State<'_, NdiPreview>) -> Result<(), AppError> {
+    *preview_slot(&preview)? = None;
+    Ok(())
+}
+
+#[tauri::command]
+fn ndi_preview_status(
+    preview: State<'_, NdiPreview>,
+) -> Result<cablepath_app_dto::NdiPreviewDto, AppError> {
+    Ok(preview_slot(&preview)?
+        .as_mut()
+        .map(|p| p.status())
+        .unwrap_or_default())
+}
+
 /// NDI discovery (ADR-0019). Off at every start.
 struct NdiListener(std::sync::Mutex<Option<cablepath_app_core::ndiwatch::NdiWatch>>);
 
@@ -2152,6 +2194,7 @@ pub fn run() {
         .manage(AudioLink(std::sync::Mutex::new(None)))
         .manage(SpeakerRemote::default())
         .manage(NdiListener(std::sync::Mutex::new(None)))
+        .manage(NdiPreview(std::sync::Mutex::new(None)))
         .manage(DmxListener(std::sync::Mutex::new(None)))
         .manage(ServerNetState(std::sync::Mutex::new(
             cablepath_app_core::servernet::ServerNet::new(),
@@ -2277,6 +2320,9 @@ pub fn run() {
             ndi_start,
             ndi_stop,
             ndi_status,
+            ndi_preview_start,
+            ndi_preview_stop,
+            ndi_preview_status,
             dmx_watch_start,
             dmx_watch_stop,
             dmx_watch_status,

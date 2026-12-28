@@ -36,6 +36,9 @@ fn reply(s: &mut std::net::TcpStream, code: &str, ctype: &str, body: &[u8]) {
 static NDI: std::sync::Mutex<Option<cablepath_app_core::ndiwatch::NdiWatch>> =
     std::sync::Mutex::new(None);
 
+static PREVIEW: std::sync::Mutex<Option<cablepath_app_core::ndirecv::Preview>> =
+    std::sync::Mutex::new(None);
+
 static DMX: std::sync::Mutex<Option<cablepath_app_core::dmxwatch::DmxWatch>> =
     std::sync::Mutex::new(None);
 
@@ -136,6 +139,28 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
                 .map_err(|e| e.to_string())?
                 .as_ref()
                 .map(|w| w.status())
+                .unwrap_or_default(),
+        )
+        .map_err(|e| e.to_string()),
+        "ndi_preview_start" => {
+            let mut g = PREVIEW.lock().map_err(|e| e.to_string())?;
+            *g = None;
+            let me = std::env::current_exe().map_err(|e| e.to_string())?;
+            let mut new = cablepath_app_core::ndirecv::Preview::start(&me, &s("source"), &s("address"))?;
+            let st = new.status();
+            *g = Some(new);
+            serde_json::to_value(st).map_err(|e| e.to_string())
+        }
+        "ndi_preview_stop" => {
+            *PREVIEW.lock().map_err(|e| e.to_string())? = None;
+            Ok(Value::Null)
+        }
+        "ndi_preview_status" => serde_json::to_value(
+            PREVIEW
+                .lock()
+                .map_err(|e| e.to_string())?
+                .as_mut()
+                .map(|p| p.status())
                 .unwrap_or_default(),
         )
         .map_err(|e| e.to_string()),
@@ -240,7 +265,12 @@ fn intake(w: &mut ProjectWorkspace, cmd: &str, a: &Value) -> Result<Value, Strin
 }
 
 fn main() {
-    let mut args = std::env::args().skip(1);
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    if all.first().map(String::as_str) == Some(cablepath_app_core::ndirecv::HELPER_ARG) {
+        cablepath_app_core::ndirecv::helper_main(&all[1..]);
+        return;
+    }
+    let mut args = all.into_iter();
     let site = args.next().expect("site dir");
     let port = args.next().unwrap_or_else(|| "8765".into());
     let l = TcpListener::bind(format!("127.0.0.1:{port}")).expect("bind");

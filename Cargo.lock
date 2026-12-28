@@ -517,6 +517,7 @@ dependencies = [
  "cablepath-view",
  "calamine",
  "cfb 0.16.0",
+ "libloading",
  "png",
  "quick-xml",
  "rusqlite",

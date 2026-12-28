@@ -31,6 +31,8 @@ cablepath-library = { path = "../library" }
 cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 # Comp mask PNG writer (MIT/Apache-2.0, offline, already in the lockfile through Tauri).
 png = "0.18"
+# Loads the NDI runtime already installed on the computer, in the preview helper process (ISC, offline, already in the lockfile).
+libloading = "0.7.4"
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
 cablepath-liveops = { path = "../liveops" }

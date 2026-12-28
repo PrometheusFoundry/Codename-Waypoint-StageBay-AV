@@ -1659,6 +1659,24 @@ pub struct NdiStatusDto {
     pub sources: Vec<NdiSourceDto>,
 }
 
+/// The picture of one NDI source, as the preview helper last sent it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NdiPreviewDto {
+    /// Source asked for; empty when no preview is running.
+    pub source: String,
+    pub running: bool,
+    pub width: u32,
+    pub height: u32,
+    pub rate_num: u32,
+    pub rate_den: u32,
+    pub alpha: bool,
+    /// Preview pictures received since it started.
+    pub frames: u64,
+    /// Latest picture, reduced, as PNG in base64. Empty until one arrives.
+    pub png_base64: String,
+    pub error: Option<String>,
+}
+
 /// One universe heard on the network.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DmxUniverseDto {
