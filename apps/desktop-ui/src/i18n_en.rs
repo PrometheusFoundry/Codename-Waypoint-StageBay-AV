@@ -4255,6 +4255,31 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Aucun n\u{153}ud n\u{2019}a r\u{e9}pondu.", "No node answered."),
     ("Premier univers sACN (16 suivis)", "First sACN universe (16 followed)"),
     ("Lecture seule : StageBay demande aux n\u{153}uds Art-Net de se pr\u{e9}senter (ArtPoll) et n\u{2019}envoie aucun niveau.", "Read only: StageBay asks Art-Net nodes to identify themselves (ArtPoll) and sends no levels."),
+    ("R\u{e9}vision", "Revision"),
+    ("R\u{e9}visions des dessins", "Drawing revisions"),
+    (
+        "Imprim\u{e9}es dans le cartouche de chaque feuille (les cinq derni\u{e8}res). La derni\u{e8}re est la r\u{e9}vision en cours.",
+        "Printed in every sheet's title block (the latest five). The last one is the current revision.",
+    ),
+    ("Ajouter une r\u{e9}vision", "Add a revision"),
+    ("\u{c9}tiquettes (PDF)", "Labels (PDF)"),
+    (
+        "Image refus\u{e9}e : seuls les fichiers PNG sont accept\u{e9}s.",
+        "Picture refused: only PNG files are accepted.",
+    ),
+    (
+        "Image refus\u{e9}e : 256 Ko et 1 000 000 de pixels au maximum.",
+        "Picture refused: 256 KB and 1,000,000 pixels at most.",
+    ),
+    ("C\u{e2}bles imprim\u{e9}s", "Cables printed"),
+    ("Logo de l\u{2019}entreprise (PNG)", "Company logo (PNG)"),
+    (
+        "Un logo est enregistr\u{e9} dans le projet.",
+        "A logo is saved in the project.",
+    ),
+    ("Retirer le logo", "Remove the logo"),
+    ("+ Logo", "+ Logo"),
+    ("+ Image (PNG)", "+ Image (PNG)"),
     (
         "adaptateur",
         "adapter",

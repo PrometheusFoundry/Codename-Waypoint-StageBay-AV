@@ -926,7 +926,9 @@ impl ProjectWorkspace {
     }
 
     /// Write the LED wall project's cable schedule (`cables`), parts list (`parts`) or cable labels
-    /// (`labels`) as CSV to `<project>/exports/`. Lengths are the planner's, in the project's units;
+    /// (`labels`) as CSV to `<project>/exports/`. `labels:<template id>` prints what that template
+    /// covers (its cables and copies); `labels-pdf:<template id>` draws it, on its label sheet or
+    /// one label per page. Lengths are the planner's, in the project's units;
     /// an unknown length stays empty. Refused when the project has no LED wall data or nothing to list.
     pub fn export_led(&self, kind: &str, generated_at: &str) -> Result<ExportResultDto, AppError> {
         use cablepath_ledwall as led;
@@ -944,7 +946,7 @@ impl ProjectWorkspace {
         if kind == "drawings" {
             let meta = cablepath_export::led_pdf::LedPdfMeta {
                 date: generated_at.chars().take(10).collect(),
-                revision: "A".into(),
+                revision: p.current_revision().to_string(),
                 lang,
             };
             let Some(pdf) = cablepath_export::led_pdf::led_drawing_set_pdf(&p, &rep, &meta) else {
@@ -977,6 +979,43 @@ impl ProjectWorkspace {
         }
         if let Some(done) = self.export_comp(kind, &p, &rep, generated_at)? {
             return Ok(done);
+        }
+        if let Some((what @ ("labels" | "labels-pdf"), id)) = kind.split_once(':') {
+            let Some(t) = led::labels::built_ins()
+                .into_iter()
+                .chain(p.label_templates.iter().cloned())
+                .find(|t| t.id == id)
+            else {
+                return Err(AppError::Export(format!(
+                    "mod\u{e8}le d\u{2019}\u{e9}tiquette inconnu : {id}"
+                )));
+            };
+            let filter = led::labels::Filter::for_template(&t);
+            let recs = led::labels::records(&p, &rep, &filter, lang);
+            if recs.is_empty() {
+                return Err(AppError::Export(
+                    "rien \u{e0} exporter : aucun \u{e9}l\u{e9}ment dans cette liste".into(),
+                ));
+            }
+            let (ext, bytes) = if what == "labels" {
+                ("csv", led::labels::to_csv(&recs).into_bytes())
+            } else {
+                let sheet = t.sheet_id.as_deref().and_then(led::labels::sheet_preset);
+                let pdf = cablepath_export::led_labels_pdf::led_labels_pdf(
+                    &t,
+                    &recs,
+                    sheet.as_ref(),
+                    &p.name,
+                );
+                ("pdf", pdf)
+            };
+            let path = self.write_export("mur-led-etiquettes", ext, generated_at, &bytes)?;
+            return Ok(ExportResultDto {
+                path: path.to_string_lossy().into_owned(),
+                size_bytes: bytes.len() as u64,
+                route_count: recs.len() as u32,
+                unresolved_count: 0,
+            });
         }
         let (name, rows, unknown, text) = match kind {
             "cables" => {

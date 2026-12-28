@@ -176,3 +176,46 @@ fn a_built_in_label_template_is_copied_before_editing_and_a_copy_is_editable() {
     assert!(html.contains("led-label-element"), "{html}");
     assert!(!html.contains("led-label-dup"), "{html}");
 }
+
+#[test]
+fn a_copied_template_offers_pictures_and_the_cables_it_prints() {
+    let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+    p.label_templates
+        .push(cablepath_ledwall::labels::cable_flag().duplicate("custom-1", "Mine"));
+    let html = editor_html(cablepath_ledwall::labels::built_ins().len(), &p);
+    for id in [
+        "led-le-add-image",
+        "led-le-add-logo",
+        "led-lt-logo",
+        "led-lt-media-0",
+        "led-lt-media-6",
+    ] {
+        assert!(html.contains(id), "{id}: {html}");
+    }
+}
+
+#[test]
+fn the_revisions_of_the_drawing_set_can_be_listed_and_added() {
+    let mut p: cablepath_ledwall::LedProject = serde_json::from_str(&json()).unwrap();
+    let html = render(true, Some(json()));
+    assert!(
+        html.contains("led-revisions") && html.contains("led-rev-add"),
+        "{html}"
+    );
+    assert!(!html.contains("led-rev-0-rev"), "{html}");
+    p.revisions = vec![cablepath_ledwall::TitleRevision {
+        rev: "A".into(),
+        description: "Issued for build".into(),
+        ..Default::default()
+    }];
+    let html = render(true, Some(serde_json::to_string(&p).unwrap()));
+    for id in [
+        "led-rev-0-rev",
+        "led-rev-0-date",
+        "led-rev-0-desc",
+        "led-rev-0-by",
+        "led-rev-0-del",
+    ] {
+        assert!(html.contains(id), "{id}: {html}");
+    }
+}

@@ -9,6 +9,7 @@ use cablepath_ledwall::LedProject;
 use cablepath_ledwall::labels::{
     self, LabelAlign, LabelColor, LabelElement, LabelShape, LabelTemplate,
 };
+use cablepath_ledwall::lengths::CableMedium;
 use leptos::prelude::*;
 
 fn fmt_mm(um: i64) -> String {
@@ -56,6 +57,60 @@ fn hex_of(c: &LabelColor) -> String {
     match c {
         LabelColor::Fixed(h) => h.clone(),
         _ => "000000".into(),
+    }
+}
+
+/// Reads the picture chosen in a file field and hands it on; a file a label cannot hold is
+/// refused with a sentence.
+fn read_picture(
+    ev: leptos::ev::Event,
+    note: RwSignal<Option<String>>,
+    then: impl FnOnce(Vec<u8>) + 'static,
+) {
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    {
+        use leptos::wasm_bindgen::JsCast;
+        let input = event_target::<leptos::web_sys::HtmlInputElement>(&ev);
+        let file = input.files().and_then(|f| f.get(0));
+        // Cleared so that choosing the same file again is a change.
+        input.set_value("");
+        let Some(file) = file else { return };
+        let refused = |e: labels::ImageError| {
+            Some(match e {
+                labels::ImageError::NotPng => {
+                    tr("Image refus\u{e9}e : seuls les fichiers PNG sont accept\u{e9}s.")
+                        .to_string()
+                }
+                labels::ImageError::TooLarge => {
+                    tr("Image refus\u{e9}e : 256 Ko et 1 000 000 de pixels au maximum.").to_string()
+                }
+            })
+        };
+        if file.size() > labels::MAX_IMAGE_BYTES as f64 {
+            note.set(refused(labels::ImageError::TooLarge));
+            return;
+        }
+        let file: leptos::web_sys::Blob = file.unchecked_into();
+        leptos::task::spawn_local(async move {
+            let Ok(buffer) = wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await else {
+                note.set(Some(
+                    tr("Fichier illisible par la fen\u{ea}tre.").to_string(),
+                ));
+                return;
+            };
+            let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+            match labels::check_image(&bytes) {
+                Ok(_) => {
+                    note.set(None);
+                    then(bytes);
+                }
+                Err(e) => note.set(refused(e)),
+            }
+        });
+    }
+    #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+    {
+        let _ = (ev, note, then);
     }
 }
 
@@ -119,6 +174,7 @@ pub fn LabelEditor(
     tpl: RwSignal<usize>,
     el: RwSignal<usize>,
 ) -> impl IntoView {
+    let note = RwSignal::new(None::<String>);
     move || {
         crate::keep_focus::keep_focus();
         let Some(Ok(p)) = parsed.get() else {
@@ -189,11 +245,61 @@ pub fn LabelEditor(
                 el.set(n);
             }
         };
+        // Which cables the template prints; unticking the last one is ignored (none means all).
+        let printed = labels::Filter::for_template(&t).media;
+        let media = [
+            CableMedium::Cat,
+            CableMedium::Backfeed,
+            CableMedium::Fiber,
+            CableMedium::FiberBackup,
+            CableMedium::Trunk,
+            CableMedium::Power,
+            CableMedium::Socapex,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let on = printed.contains(&m);
+            let mut next = printed.clone();
+            view! { <label><input type="checkbox" data-testid=format!("led-lt-media-{i}") prop:checked=on
+                on:change=move |ev| {
+                    if event_target_checked(&ev) { next.insert(m); } else { next.remove(&m); }
+                    let list: Vec<CableMedium> = next.iter().copied().collect();
+                    upd(ctl, parsed, ti, |t| if !list.is_empty() { t.media = list; });
+                } /> {labels::medium_name(m, crate::ledwall_ui::text_lang())}</label> }
+        })
+        .collect_view();
+        let has_logo = p.label_logo.is_some();
+        let add_picture = move |ev: leptos::ev::Event| {
+            read_picture(ev, note, move |png| {
+                let mut n = 0;
+                upd(ctl, parsed, ti, |t| {
+                    let (w, h) = (t.width, t.height);
+                    let mut e = LabelElement::new(
+                        LabelShape::Image,
+                        w / 10,
+                        h / 10,
+                        w * 8 / 10,
+                        h * 6 / 10,
+                    );
+                    e.image = Some(png);
+                    t.elements.push(e);
+                    n = t.elements.len() - 1;
+                });
+                el.set(n);
+            })
+        };
+        let set_logo = move |ev: leptos::ev::Event| {
+            read_picture(ev, note, move |png| {
+                edit(ctl, parsed, |p| p.label_logo = Some(png))
+            })
+        };
         let name = t.name.clone();
         let bg = t.background.clone();
         let (w, h, copies) = (t.width, t.height, t.copies);
         let editor = t.elements.get(ei).cloned().map(|e| {
-            let is_text = e.shape == LabelShape::Text;
+            let is_text = matches!(e.shape, LabelShape::Text | LabelShape::Logo);
+            let is_picture = e.shape == LabelShape::Image;
             let mm_field = |key: &'static str, name: String, v: i64, set: fn(&mut LabelElement, i64)| {
                 view! { <label class="concept-row"><span class="grow">{name}</span>
                     <input class="field" inputmode="decimal" data-testid=format!("led-le-{key}") prop:value=fmt_mm(v)
@@ -222,15 +328,17 @@ pub fn LabelEditor(
                         <label class="concept-row"><span class="grow">{tr("Corps (pt)")}</span>
                             <input class="field" inputmode="decimal" data-testid="led-le-font" prop:value=format!("{}", f64::from(e.font_dpt) / 10.0)
                                 on:change=move |ev| { if let Ok(v) = event_target_value(&ev).trim().replace(',', ".").parse::<f64>() { let d = (v.clamp(1.0, 400.0) * 10.0).round() as u32; upd_el(ctl, parsed, ti, ei, |e| e.font_dpt = d); } } /></label>
-                        <label class="concept-row"><span class="grow">{tr("Alignement")}</span>
-                            <select class="field" data-testid="led-le-align"
-                                on:change=move |ev| { let a = match event_target_value(&ev).as_str() { "0" => LabelAlign::Left, "2" => LabelAlign::Right, _ => LabelAlign::Center }; upd_el(ctl, parsed, ti, ei, |e| e.align = a); }>{align}</select></label>
                         <div class="concept-row">
                             <label><input type="checkbox" data-testid="led-le-bold" prop:checked=bold on:change=move |ev| { let on = event_target_checked(&ev); upd_el(ctl, parsed, ti, ei, |e| e.bold = on); } /> {tr("Gras")}</label>
                             <label><input type="checkbox" data-testid="led-le-mono" prop:checked=mono on:change=move |ev| { let on = event_target_checked(&ev); upd_el(ctl, parsed, ti, ei, |e| e.mono = on); } /> {tr("Chasse fixe")}</label>
                             <label><input type="checkbox" data-testid="led-le-shrink" prop:checked=shrink on:change=move |ev| { let on = event_target_checked(&ev); upd_el(ctl, parsed, ti, ei, |e| e.shrink = on); } /> {tr("R\u{e9}duire pour tenir")}</label>
                         </div>
                         {color_ctl(tr("Couleur du texte").to_string(), "led-le-tcolor".into(), e.text_color.clone(), move |c| upd_el(ctl, parsed, ti, ei, |e| e.text_color = c))}
+                    })}
+                    {(is_text || is_picture).then(|| view! {
+                        <label class="concept-row"><span class="grow">{tr("Alignement")}</span>
+                            <select class="field" data-testid="led-le-align"
+                                on:change=move |ev| { let a = match event_target_value(&ev).as_str() { "0" => LabelAlign::Left, "2" => LabelAlign::Right, _ => LabelAlign::Center }; upd_el(ctl, parsed, ti, ei, |e| e.align = a); }>{align}</select></label>
                     })}
                     {color_ctl(tr("Remplissage").to_string(), "led-le-fill".into(), e.fill.clone(), move |c| upd_el(ctl, parsed, ti, ei, |e| e.fill = c))}
                     {color_ctl(tr("Contour").to_string(), "led-le-stroke".into(), e.stroke.clone(), move |c| upd_el(ctl, parsed, ti, ei, |e| e.stroke = c))}
@@ -255,6 +363,14 @@ pub fn LabelEditor(
                 <label class="concept-row"><span class="grow">{tr("Copies par c\u{e2}ble")}</span>
                     <input class="field" inputmode="numeric" data-testid="led-lt-copies" prop:value=copies.to_string()
                         on:change=move |ev| { if let Ok(n) = event_target_value(&ev).trim().parse::<u32>() { upd(ctl, parsed, ti, |t| t.copies = n.clamp(1, 20)); } } /></label>
+                <div class="concept-row" data-testid="led-lt-media"><span class="grow">{tr("C\u{e2}bles imprim\u{e9}s")}</span></div>
+                <div class="concept-row led-media">{media}</div>
+                <label class="concept-row"><span class="grow">{tr("Logo de l\u{2019}entreprise (PNG)")}</span>
+                    <input type="file" accept="image/png" data-testid="led-lt-logo" on:change=set_logo /></label>
+                {has_logo.then(|| view! {
+                    <div class="concept-row"><span class="grow muted small">{tr("Un logo est enregistr\u{e9} dans le projet.")}</span>
+                        <button type="button" class="btn" data-testid="led-lt-logo-del" on:click=move |_| edit(ctl, parsed, |p| p.label_logo = None)>{tr("Retirer le logo")}</button></div>
+                })}
                 {color_ctl(tr("Fond").to_string(), "led-lt-bg".into(), bg, move |c| upd(ctl, parsed, ti, |t| t.background = c))}
                 <div class="led-els" data-testid="led-lel-list">{list}</div>
                 <div class="concept-row">
@@ -262,9 +378,12 @@ pub fn LabelEditor(
                     <button type="button" class="btn" data-testid="led-le-add-rect" on:click=add(LabelShape::Rect)>{tr("+ Rectangle")}</button>
                     <button type="button" class="btn" data-testid="led-le-add-ellipse" on:click=add(LabelShape::Ellipse)>{tr("+ Ellipse")}</button>
                     <button type="button" class="btn" data-testid="led-le-add-line" on:click=add(LabelShape::Line)>{tr("+ Ligne")}</button>
+                    <button type="button" class="btn" data-testid="led-le-add-logo" on:click=add(LabelShape::Logo)>{tr("+ Logo")}</button>
+                    <label class="btn">{tr("+ Image (PNG)")}<input type="file" accept="image/png" hidden data-testid="led-le-add-image" on:change=add_picture /></label>
                     <button type="button" class="btn" data-testid="led-lt-del"
                         on:click=move |_| { edit(ctl, parsed, |p| if ti < p.label_templates.len() { p.label_templates.remove(ti); }); tpl.set(0); el.set(0); }>{tr("Supprimer le mod\u{e8}le")}</button>
                 </div>
+                {move || note.get().map(|n| view! { <p role="alert" class="blockers" data-testid="led-lt-note">{n}</p> })}
                 {editor}
             </div>
         }
