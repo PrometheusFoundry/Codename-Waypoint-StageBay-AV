@@ -141,8 +141,11 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
         "project" | "slides" => dialog.blocking_pick_folder(),
-        "slides-pdf" => dialog
-            .add_filter("PDF", &["pdf", "PDF"])
+        "slides-file" => dialog
+            .add_filter(
+                "PDF, PowerPoint",
+                &["pdf", "PDF", "pptx", "PPTX", "ppt", "ppsx", "pps", "pptm"],
+            )
             .blocking_pick_file(),
         // The filter makes Windows add `.cablepath` to a typed name; the core
         // completes it anyway (`complete_new_project_path`).
@@ -917,20 +920,26 @@ fn ws_slide_folder(dir: String) -> Result<Vec<String>, AppError> {
     cablepath_app_core::diskcheck::files_in(&dir, 2000).map_err(AppError::Prefs)
 }
 
-/// Turn a PDF into slide pictures inside the open project; returns the deck's
-/// name and one file per page. Off the window's thread: a long deck takes time.
+/// Turn a PDF or PowerPoint deck into slide pictures inside the open project;
+/// returns the deck's name, one file per slide and its notes. Off the window's
+/// thread: a long deck takes time.
 #[tauri::command]
-async fn ws_slide_pdf(
-    pdf: String,
+async fn ws_slide_document(
+    path: String,
     ws: State<'_, Workspace>,
-) -> Result<(String, Vec<String>), AppError> {
+) -> Result<(String, Vec<String>, Vec<String>), AppError> {
+    use cablepath_app_core::{pdf_slides, pptx_slides};
     let root = with_ws(&ws, |w| Ok(w.dir().join("slides")))?;
     tauri::async_runtime::spawn_blocking(move || {
-        cablepath_app_core::pdf_slides::render_pdf(&pdf, &root)
+        if pptx_slides::is_powerpoint(&path) {
+            pptx_slides::render_pptx(&path, &root)
+        } else {
+            pdf_slides::render_pdf(&path, &root)
+        }
     })
     .await
     .map_err(|e| AppError::Prefs(e.to_string()))?
-    .map(|r| (r.deck, r.files))
+    .map(|r| (r.deck, r.files, r.notes))
     .map_err(AppError::Prefs)
 }
 
@@ -2273,7 +2282,7 @@ pub fn run() {
             ws_mvr_read,
             ws_files_exist,
             ws_slide_folder,
-            ws_slide_pdf,
+            ws_slide_document,
             remote_start,
             remote_stop,
             remote_sync,

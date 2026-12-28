@@ -27,6 +27,7 @@ pub mod library_csv;
 pub mod memory;
 pub mod mvr_import;
 pub mod pdf_slides;
+pub mod pptx_slides;
 pub mod plan;
 pub mod prefs;
 pub mod reconcile;
