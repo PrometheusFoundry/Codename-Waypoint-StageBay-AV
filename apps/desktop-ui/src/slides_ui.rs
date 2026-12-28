@@ -47,6 +47,11 @@ pub fn add_deck(l: &mut CueListDto, dir: &str, files: &[String]) -> Result<usize
     Ok(n)
 }
 
+/// Whether the path given is a PDF rather than a folder of pictures.
+pub fn is_pdf(path: &str) -> bool {
+    path.to_ascii_lowercase().ends_with(".pdf")
+}
+
 /// The message that shows a slide in the media player. All slides of an output
 /// share one player id, so a slide takes the place of the one showing.
 pub fn player_message(c: &CueDto) -> Option<serde_json::Value> {
@@ -144,10 +149,18 @@ pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
         busy.set(true);
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         leptos::task::spawn_local(async move {
-            match crate::api::ws_slide_folder(&dir).await {
-                Ok(files) => {
+            // A PDF is drawn into pictures first; a folder already holds them.
+            let found = if is_pdf(&dir) {
+                crate::api::ws_slide_pdf(&dir).await
+            } else {
+                crate::api::ws_slide_folder(&dir)
+                    .await
+                    .map(|files| (dir.clone(), files))
+            };
+            match found {
+                Ok((deck, files)) => {
                     let mut l = list.get_untracked();
-                    match add_deck(&mut l, &dir, &files) {
+                    match add_deck(&mut l, &deck, &files) {
                         Ok(_) => {
                             error.set(None);
                             folder.set(String::new());
@@ -166,15 +179,17 @@ pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
             busy.set(false);
         }
     };
-    let browse = move |_| {
+    let browse = move |kind: &'static str| {
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         leptos::task::spawn_local(async move {
-            match crate::api::pick_path("slides").await {
+            match crate::api::pick_path(kind).await {
                 Ok(Some(p)) => folder.set(p),
                 Ok(None) => {}
                 Err(e) => error.set(Some(e)),
             }
         });
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        let _ = kind;
     };
     let rows = move || {
         list.with(|l| {
@@ -197,11 +212,12 @@ pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
     view! {
         <section class="lo-slides" data-testid="liveops-slides" aria-label=tr("Diapos")>
             <div class="pane-head"><h2>{tr("Diapos")}</h2></div>
-            <p class="muted">{tr("Choisissez un dossier d\u{2019}images de diapos (PNG ou JPG), par exemple une pr\u{e9}sentation export\u{e9}e en images. Les fichiers PDF et PowerPoint ne sont pas encore lus.")}</p>
+            <p class="muted">{tr("Choisissez un PDF, ou un dossier d\u{2019}images de diapos (PNG ou JPG). Les fichiers PowerPoint ne sont pas encore lus : exportez-les d\u{2019}abord en PDF.")}</p>
             <div class="side-form">
-                <label>{tr("Dossier des diapos")}<input class="field mono" type="text" data-testid="slides-folder"
+                <label>{tr("Dossier ou fichier PDF")}<input class="field mono" type="text" data-testid="slides-folder"
                     prop:value=move || folder.get() on:input=move |ev| folder.set(event_target_value(&ev)) /></label>
-                <button type="button" class="btn" data-testid="slides-browse" on:click=browse>{tr("Parcourir\u{2026}")}</button>
+                <button type="button" class="btn" data-testid="slides-browse" on:click=move |_| browse("slides")>{tr("Parcourir\u{2026}")}</button>
+                <button type="button" class="btn" data-testid="slides-browse-pdf" on:click=move |_| browse("slides-pdf")>{tr("Choisir un PDF\u{2026}")}</button>
                 <button type="button" class="btn" data-testid="slides-import" prop:disabled=move || busy.get() on:click=import>{tr("Importer les diapos")}</button>
             </div>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="slides-error">{e}</p> })}
