@@ -141,6 +141,9 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
         "project" | "slides" => dialog.blocking_pick_folder(),
+        "slides-pdf" => dialog
+            .add_filter("PDF", &["pdf", "PDF"])
+            .blocking_pick_file(),
         // The filter makes Windows add `.cablepath` to a typed name; the core
         // completes it anyway (`complete_new_project_path`).
         "new-project" => dialog
@@ -912,6 +915,23 @@ fn ws_files_exist(paths: Vec<String>) -> Vec<bool> {
 #[tauri::command(async)]
 fn ws_slide_folder(dir: String) -> Result<Vec<String>, AppError> {
     cablepath_app_core::diskcheck::files_in(&dir, 2000).map_err(AppError::Prefs)
+}
+
+/// Turn a PDF into slide pictures inside the open project; returns the deck's
+/// name and one file per page. Off the window's thread: a long deck takes time.
+#[tauri::command]
+async fn ws_slide_pdf(
+    pdf: String,
+    ws: State<'_, Workspace>,
+) -> Result<(String, Vec<String>), AppError> {
+    let root = with_ws(&ws, |w| Ok(w.dir().join("slides")))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        cablepath_app_core::pdf_slides::render_pdf(&pdf, &root)
+    })
+    .await
+    .map_err(|e| AppError::Prefs(e.to_string()))?
+    .map(|r| (r.deck, r.files))
+    .map_err(AppError::Prefs)
 }
 
 /// The speaker remote, only while the operator has it switched on.
@@ -2253,6 +2273,7 @@ pub fn run() {
             ws_mvr_read,
             ws_files_exist,
             ws_slide_folder,
+            ws_slide_pdf,
             remote_start,
             remote_stop,
             remote_sync,
