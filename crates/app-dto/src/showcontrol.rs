@@ -91,6 +91,46 @@ pub fn slide_cue(payload: &str) -> Result<cablepath_showctl::slides::Slide, Stri
     serde_json::from_str(payload).map_err(|e| format!("diapo illisible : {e}"))
 }
 
+/// Payload of a `text` cue.
+pub fn text_payload(c: &cablepath_showctl::stage::TextCue) -> String {
+    serde_json::to_string(c).unwrap_or_default()
+}
+
+/// The content of a `text` cue's payload, or the French reason it is unreadable.
+pub fn text_cue(payload: &str) -> Result<cablepath_showctl::stage::TextCue, String> {
+    serde_json::from_str(payload).map_err(|e| format!("texte illisible : {e}"))
+}
+
+/// Payload of a `timer` cue.
+pub fn timer_payload(c: &cablepath_showctl::stage::TimerCue) -> String {
+    serde_json::to_string(c).unwrap_or_default()
+}
+
+/// The content of a `timer` cue's payload, or the French reason it is unreadable.
+pub fn timer_cue(payload: &str) -> Result<cablepath_showctl::stage::TimerCue, String> {
+    serde_json::from_str(payload).map_err(|e| format!("minuterie illisible : {e}"))
+}
+
+/// Payload of a `fade` cue.
+pub fn fade_payload(c: &cablepath_showctl::stage::FadeCue) -> String {
+    serde_json::to_string(c).unwrap_or_default()
+}
+
+/// The content of a `fade` cue's payload, or the French reason it is unreadable.
+pub fn fade_cue(payload: &str) -> Result<cablepath_showctl::stage::FadeCue, String> {
+    serde_json::from_str(payload).map_err(|e| format!("fondu illisible : {e}"))
+}
+
+/// Payload of a `group` cue.
+pub fn group_payload(c: &cablepath_showctl::stage::Group) -> String {
+    serde_json::to_string(c).unwrap_or_default()
+}
+
+/// The content of a `group` cue's payload, or the French reason it is unreadable.
+pub fn group_cue(payload: &str) -> Result<cablepath_showctl::stage::Group, String> {
+    serde_json::from_str(payload).map_err(|e| format!("groupe illisible : {e}"))
+}
+
 pub fn goto_payload(target: &str) -> String {
     serde_json::to_string(&GotoPayload {
         target: target.trim().into(),
@@ -225,6 +265,18 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                 },
                 "countdown" => CueKind::Countdown {
                     to: countdown_to(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "text" => CueKind::Text {
+                    text: text_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "timer" => CueKind::Timer {
+                    timer: timer_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "fade" => CueKind::Fade {
+                    fade: fade_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
+                },
+                "group" => CueKind::Group {
+                    group: group_cue(&c.payload).map_err(|e| format!("cue {} : {e}", c.id))?,
                 },
                 k => {
                     return Err(format!(

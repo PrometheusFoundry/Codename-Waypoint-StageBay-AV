@@ -23,6 +23,7 @@ use cablepath_showctl::media::{MediaCue, MediaKind, Slice};
 use cablepath_showctl::media_props::{self, Group, Kind};
 use cablepath_showctl::trigger::{self, Trigger};
 use crate::keymap::Chord;
+use crate::stage_ui::StageFields;
 use crate::workspace_state::Workspace;
 use serde_json::Value;
 use leptos::prelude::*;
@@ -80,7 +81,8 @@ pub fn tabs_for(c: &CueDto) -> Vec<Tab> {
                 t.push(Tab::VideoFx);
             }
         }
-        "light" | "osc" | "goto" | "countdown" | "control" | "lower_third" | "still" | "slide" => {
+        "light" | "osc" | "goto" | "countdown" | "control" | "lower_third" | "still" | "slide"
+        | "text" | "timer" | "fade" | "group" => {
             t.push(Tab::Details)
         }
         _ => {}
@@ -112,6 +114,9 @@ pub fn insert_cue(l: &mut CueListDto, kind: &str, after: Option<i64>) -> i64 {
         } else if let Some(op) = kind.strip_prefix("control:").and_then(ControlOp::parse) {
             c.name = control_label(op).to_string();
             c.payload = showcontrol::control_payload(&ControlCue::new(op, ""));
+        } else if let Some(p) = crate::stage_ui::blank_payload(kind) {
+            c.name = crate::stage_ui::new_name(kind).unwrap_or_default().to_string();
+            c.payload = p;
         } else if kind == "lower_third" || kind == "still" {
             c.name = if kind == "still" { tr("Image fixe") } else { tr("Bandeau") }.to_string();
             c.payload = crate::graphics_ui::blank_payload(kind);
@@ -360,6 +365,7 @@ fn target_name(c: &CueDto) -> String {
         ("media", Ok(m)) => m.file.rsplit(['/', '\\']).next().unwrap_or("").to_string(),
         ("lower_third" | "still", _) => crate::graphics_ui::target(c),
         ("slide", _) => crate::slides_ui::target(c),
+        ("text" | "timer" | "fade" | "group", _) => crate::stage_ui::target(c),
         _ => target_text(c),
     }
 }
@@ -550,7 +556,7 @@ fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
                         style:--p=move || format!("{}%", f64::from(row.get().permille) / 10.0)
                         on:click=move |_| selected.set(Some(id))>
                         <td class="num mono qw-q">{(!section).then(|| c.number.clone())}</td>
-                        <td>{c.name.clone()}
+                        <td>{crate::stage_ui::in_group(&l, id).then(|| view! { <span class="muted" data-testid="ms-in-group">{"\u{2937} "}</span> })}{c.name.clone()}
                             {(!probs.is_empty()).then(|| view! { <div class="bad-text small" data-testid="ms-cue-problem">{probs.join(" \u{b7} ")}</div> })}</td>
                         <td>{type_label(c)}</td>
                         <td class="mono" title=target_text(c)>{target_name(c)}</td>
@@ -574,6 +580,10 @@ fn CueWorkspace(ctl: ProjectCtl) -> impl IntoView {
             {add_button("wait", tr("Attente"))}
             {add_button("lower_third", tr("Bandeau"))}
             {add_button("still", tr("Image fixe"))}
+            {add_button("text", tr("Texte"))}
+            {add_button("timer", tr("Minuterie"))}
+            {add_button("fade", tr("Fondu"))}
+            {add_button("group", tr("Groupe"))}
             {add_button("goto", tr("Aller \u{e0}"))}
             {add_button("control:start", tr("D\u{e9}marrer"))}
             {add_button("control:stop", tr("Arr\u{ea}ter"))}
@@ -770,7 +780,7 @@ fn Inspector(
                     })}
                     {text_field(tr("Nom"), "ms-name", |c| c.name.clone(), |c, t| { c.name = t.trim().into(); Ok(()) })}
                     {text_field(tr("Pr\u{e9}-attente"), "ms-prewait", |c| wait_text(c.pre_wait_ms), |c, t| { c.pre_wait_ms = parse_wait(t)?; Ok(()) })}
-                    {(c.kind == "wait" || c.kind == "memo").then(|| text_field(tr("Dur\u{e9}e"), "ms-duration", |c| wait_text(c.duration_ms), |c, t| { c.duration_ms = parse_wait(t)?; Ok(()) }))}
+                    {matches!(c.kind.as_str(), "wait" | "memo" | "text" | "timer").then(|| text_field(tr("Dur\u{e9}e"), "ms-duration", |c| wait_text(c.duration_ms), |c, t| { c.duration_ms = parse_wait(t)?; Ok(()) }))}
                     {text_field(tr("Post-attente"), "ms-postwait", |c| wait_text(c.post_wait_ms), |c, t| { c.post_wait_ms = parse_wait(t)?; Ok(()) })}
                     <label>{tr("Suite")}
                         <select class="field" data-testid="ms-cont" on:change=move |ev| {
@@ -986,6 +996,7 @@ fn Inspector(
                     }))}
                     {matches!(c.kind.as_str(), "lower_third" | "still").then(|| view! { <crate::graphics_ui::GraphicFields ctl=ctl current=current error=error /> })}
                     {(c.kind == "slide").then(|| view! { <crate::slides_ui::SlideFields ctl=ctl current=current error=error /> })}
+                    {matches!(c.kind.as_str(), "text" | "timer" | "fade" | "group").then(|| view! { <StageFields ctl=ctl current=current error=error /> })}
                     {(c.kind == "countdown").then(|| view! { <p class="muted">{format!("{} {}", tr("Cible :"), target_text(&c))}</p> })}
                 </div>
             }.into_any(),
