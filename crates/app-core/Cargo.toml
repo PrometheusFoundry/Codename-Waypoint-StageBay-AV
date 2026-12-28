@@ -35,6 +35,8 @@ png = "0.18"
 libloading = "0.7.4"
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
+# PDF pages to slide pictures (Apache-2.0 OR MIT, pure Rust, offline, fonts built in).
+hayro = "0.10.0"
 cablepath-liveops = { path = "../liveops" }
 # Random access code of the speaker remote (MIT/Apache-2.0, offline, already in the lockfile).
 uuid = { version = "1", features = ["v4"] }

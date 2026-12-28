@@ -2,8 +2,8 @@
 //! is XML-escaped. The viewBox is in micrometres, the template's own unit.
 
 use crate::labels::{
-    LabelAlign, LabelColor, LabelElement, LabelRecord, LabelShape, LabelTemplate, backdrop, color,
-    contrast_on, fill,
+    LabelAlign, LabelColor, LabelElement, LabelRecord, LabelShape, LabelTemplate, backdrop,
+    check_image, color, contrast_on, fill,
 };
 use std::fmt::Write;
 
@@ -19,6 +19,43 @@ fn esc(s: &str) -> String {
 
 fn hex(c: &LabelColor, r: &LabelRecord) -> String {
     color(c, r).map_or("none".into(), |h| format!("#{}", h.trim_start_matches('#')))
+}
+
+fn base64(data: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = c
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
+        for i in 0..4 {
+            if i <= c.len() {
+                s.push(char::from(ABC[(n >> (18 - 6 * i)) as usize & 63]));
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
+/// A PNG fitted and centered in the element's box, aligned left, center or right.
+fn picture(out: &mut String, e: &LabelElement, png: &[u8], rot: &str) {
+    let fit = match e.align {
+        LabelAlign::Left => "xMinYMid meet",
+        LabelAlign::Center => "xMidYMid meet",
+        LabelAlign::Right => "xMaxYMid meet",
+    };
+    let _ = write!(
+        out,
+        "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"{fit}\" href=\"data:image/png;base64,{}\"{rot}/>",
+        e.x,
+        e.y,
+        e.w,
+        e.h,
+        base64(png)
+    );
 }
 
 fn element(out: &mut String, t: &LabelTemplate, i: usize, e: &LabelElement, r: &LabelRecord) {
@@ -63,8 +100,17 @@ fn element(out: &mut String, t: &LabelTemplate, i: usize, e: &LabelElement, r: &
             );
         }
         LabelShape::Text | LabelShape::Logo => {
-            let text = if e.shape == LabelShape::Logo {
-                String::new()
+            let logo = e.shape == LabelShape::Logo;
+            if logo
+                && let Some(png) = r.logo.as_deref()
+                && check_image(png).is_ok()
+            {
+                picture(out, e, png, &rot);
+                return;
+            }
+            // Without a logo, a logo element prints its own text or the company name.
+            let text = if logo && e.text.is_empty() {
+                fill("{company}", r)
             } else {
                 fill(&e.text, r)
             };
@@ -97,8 +143,20 @@ fn element(out: &mut String, t: &LabelTemplate, i: usize, e: &LabelElement, r: &
                 esc(&text)
             );
         }
-        // Raster images are not drawn in the preview.
-        LabelShape::Image => {}
+        LabelShape::Image => match e.image.as_deref().filter(|p| check_image(p).is_ok()) {
+            Some(png) => picture(out, e, png, &rot),
+            None => {
+                let _ = write!(
+                    out,
+                    "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#868e96\" stroke-width=\"{:.0}\" stroke-dasharray=\"700\"{rot}/>",
+                    e.x,
+                    e.y,
+                    e.w,
+                    e.h,
+                    0.4 * PT_UM
+                );
+            }
+        },
     }
 }
 

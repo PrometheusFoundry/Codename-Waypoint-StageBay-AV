@@ -29,3 +29,6 @@ Check the declarations against the official headers, test on the PC with a real 
 
 ## Storage & Cleanup Report
 Disk before: about 21 GB free of 252 GB. After: about 11 GB. Removed: nothing (cloud box, reclaimed with the session). Oversized: `target/`. Recommended: `cargo clean` before the next large build.
+
+## What is left
+Verify the C layouts against the SDK headers, test with real NDI on the PC, send a source to its screen, NDI audio, then the rest of the NDI, audio and lighting list.

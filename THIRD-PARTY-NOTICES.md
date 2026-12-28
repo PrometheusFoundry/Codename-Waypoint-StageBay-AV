@@ -6,7 +6,7 @@ Scan basis: `cargo metadata --locked` on 2026-12-27 (Cargo.lock at the commit of
 
 ## Rust dependencies (Cargo.lock)
 
-About 610 external crates. All declare permissive terms (MIT, Apache-2.0, BSD, Zlib, ISC, Unicode-3.0, Unlicense, CC0, BSL-1.0, 0BSD) except:
+About 650 external crates. All declare permissive terms (MIT, Apache-2.0, BSD, Zlib, ISC, Unicode-3.0, Unlicense, CC0, BSL-1.0, 0BSD) except:
 
 | Crate(s) | Declared licence | Note |
 |---|---|---|
@@ -35,6 +35,18 @@ No GPL or AGPL crate was found in the lock file.
 | WebView2 (Windows), WebKit (macOS), GTK/WebKitGTK (Linux) | Microsoft terms / LGPL | System components used through Tauri. The Windows installer is set to `offlineInstaller` in `tauri.conf.json`, which bundles the WebView2 runtime under Microsoft's redistribution terms. |
 | `sp-vsthost` (VST3 helper program) | Not in this repository; owner's own helper from Flashback | **Checked 2026-12-27: not shipped in the installer and its source is not in this repository.** `crates/showplayer/src/vst.rs` only starts it as a separate program, found in a `vst` folder beside StageBay or in a Flashback Player install. Only its message protocol is in StageBay's source, and that is the owner's own work. **UNVERIFIED:** what the helper is built from. If it was built with Steinberg's VST3 SDK, the SDK terms depend on the version (older versions: GPL-3.0 or Steinberg's proprietary licence with a VST3 logo licence agreement; recent versions: MIT, which I could not confirm from here). Before the helper is ever added to an installer or to this repository, the owner must state which SDK version was used and keep that SDK's licence file with the helper. "VST" is a trademark of Steinberg Media Technologies GmbH. |
 | VST3 plug-ins | Each vendor's own | Loaded by the operator; not shipped. The sample plug-in from a Flashback Player install is only used if it is already there. |
+
+## Data built into the program by the PDF renderer
+
+`hayro` (Apache-2.0 OR MIT) draws PDF pages for slide import. It compiles these into StageBay, so a release must carry their notices. They are read from the crate sources, not from this repository.
+
+| Data | Licence | Crate |
+|---|---|---|
+| Foxit substitute fonts for the 14 standard PDF fonts (from PDFium) | BSD-3-Clause, copyright The PDFium Authors | `hayro-font`, `assets/LICENSE_FOXIT` |
+| Character maps (from Adobe's `cmap-resources`) | BSD-3-Clause, copyright Adobe | `hayro-cmap`, `assets/LICENSE.txt` |
+| Two colour profiles | CC0-1.0 | `hayro-interpret`, `assets/` |
+
+Full BSD texts: `docs/third-party/hayro-data-NOTICES.txt`. **NOT DONE:** the installer does not yet show or ship these notices.
 
 ## Reference products
 
