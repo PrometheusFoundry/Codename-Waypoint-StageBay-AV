@@ -5,7 +5,7 @@
 use crate::i18n::tr;
 use crate::i18n_msg::tr_msg;
 use crate::project_ui::ProjectCtl;
-use cablepath_app_dto::{NdiSourceDto, NdiStatusDto};
+use cablepath_app_dto::{NdiPreviewDto, NdiSourceDto, NdiStatusDto};
 use cablepath_signalnet::{
     Destination, DestinationKind, Finding, NdiSource, RouteBook, check_routes,
 };
@@ -21,6 +21,67 @@ pub fn address_text(s: &NdiSourceDto) -> String {
     match s.addresses.first() {
         Some(a) => format!("{a}:{}", s.port),
         None => format!("{}:{}", s.host, s.port),
+    }
+}
+
+/// `16:9` style ratio of a picture size.
+pub fn ratio_text(width: u32, height: u32) -> String {
+    let (mut a, mut b) = (width, height);
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    if a == 0 {
+        return String::new();
+    }
+    format!("{}:{}", width / a, height / a)
+}
+
+/// Size, ratio, rate and transparency of the picture being previewed.
+pub fn picture_text(p: &NdiPreviewDto) -> String {
+    let mut out = format!(
+        "{} \u{d7} {} ({})",
+        p.width,
+        p.height,
+        ratio_text(p.width, p.height)
+    );
+    if p.rate_den > 0 {
+        let rate = f64::from(p.rate_num) / f64::from(p.rate_den);
+        out.push_str(&format!(" \u{b7} {rate:.2} {}", tr("images/s")));
+    }
+    if p.alpha {
+        out.push_str(&format!(" \u{b7} {}", tr("avec transparence")));
+    }
+    out
+}
+
+/// The picture of the source being previewed, or why there is none.
+#[component]
+pub fn PreviewPanel(preview: RwSignal<NdiPreviewDto>, stop: Callback<()>) -> impl IntoView {
+    view! {
+        {move || {
+            let p = preview.get();
+            if p.source.is_empty() {
+                return None;
+            }
+            Some(view! {
+                <div data-testid="ndi-preview">
+                    <h3>{p.source.clone()}</h3>
+                    {match (&p.error, p.png_base64.is_empty()) {
+                        (Some(e), _) => view! { <p role="alert" class="blockers foot" data-testid="ndi-preview-error">{tr_msg(e)}</p> }.into_any(),
+                        (None, true) => view! { <p class="muted">{tr("En attente de la premi\u{e8}re image\u{2026}")}</p> }.into_any(),
+                        (None, false) => view! {
+                            <img data-testid="ndi-preview-picture" class="ndi-picture" alt=p.source.clone()
+                                src=format!("data:image/png;base64,{}", p.png_base64) />
+                            <p data-testid="ndi-preview-facts">{picture_text(&p)}</p>
+                        }.into_any(),
+                    }}
+                    <p class="muted">{tr("Aper\u{e7}u r\u{e9}duit, environ 5 images par seconde, sans son.")}</p>
+                    <button type="button" class="btn" data-testid="ndi-preview-stop" on:click=move |_| stop.run(())>
+                        {tr("Arr\u{ea}ter l\u{2019}aper\u{e7}u")}
+                    </button>
+                </div>
+            })
+        }}
     }
 }
 
@@ -172,7 +233,10 @@ pub fn RouteList(
 
 /// The table of announced sources.
 #[component]
-pub fn SourceList(status: RwSignal<NdiStatusDto>) -> impl IntoView {
+pub fn SourceList(
+    status: RwSignal<NdiStatusDto>,
+    on_preview: Callback<(String, String)>,
+) -> impl IntoView {
     view! {
         {move || {
             let st = status.get();
@@ -185,7 +249,7 @@ pub fn SourceList(status: RwSignal<NdiStatusDto>) -> impl IntoView {
                     <table class="table" data-testid="ndi-table">
                         <thead><tr>
                             <th>{tr("Source")}</th><th>{tr("Adresse")}</th>
-                            <th>{tr("Machine")}</th><th>{tr("Derni\u{e8}re annonce")}</th>
+                            <th>{tr("Machine")}</th><th>{tr("Derni\u{e8}re annonce")}</th><th></th>
                         </tr></thead>
                         <tbody>
                             {st.sources.iter().map(|s| view! {
@@ -194,6 +258,15 @@ pub fn SourceList(status: RwSignal<NdiStatusDto>) -> impl IntoView {
                                     <td>{address_text(s)}</td>
                                     <td>{s.host.clone()}</td>
                                     <td>{seen_text(s.seen_ago_s)}</td>
+                                    <td>{
+                                        let pick = (s.name.clone(), address_text(s));
+                                        view! {
+                                            <button type="button" class="btn" data-testid="ndi-preview-start"
+                                                on:click=move |_| on_preview.run(pick.clone())>
+                                                {tr("Aper\u{e7}u")}
+                                            </button>
+                                        }
+                                    }</td>
                                 </tr>
                             }).collect_view()}
                         </tbody>
@@ -230,6 +303,54 @@ pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             on_cleanup(move || h.clear());
         }
     }
+    let preview = RwSignal::new(NdiPreviewDto::default());
+    // The preview costs network and processor time, so it ends with the page.
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    {
+        let refresh = move || {
+            if preview.with_untracked(|p| p.source.is_empty()) {
+                return;
+            }
+            leptos::task::spawn_local(async move {
+                if let Ok(p) = crate::api::ndi_preview_status().await
+                    && preview
+                        .try_with_untracked(|now| now.source == p.source)
+                        .unwrap_or(false)
+                {
+                    let _ = preview.try_set(p);
+                }
+            });
+        };
+        if let Ok(h) = set_interval_with_handle(refresh, std::time::Duration::from_millis(250)) {
+            on_cleanup(move || h.clear());
+        }
+        on_cleanup(|| {
+            leptos::task::spawn_local(async {
+                let _ = crate::api::ndi_preview_stop().await;
+            });
+        });
+    }
+    let on_preview = Callback::new(move |pick: (String, String)| {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            match crate::api::ndi_preview_start(&pick.0, &pick.1).await {
+                Ok(p) => {
+                    preview.set(p);
+                    error.set(None);
+                }
+                Err(e) => error.set(Some(e)),
+            }
+        });
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        let _ = pick;
+    });
+    let stop_preview = Callback::new(move |()| {
+        preview.set(NdiPreviewDto::default());
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async {
+            let _ = crate::api::ndi_preview_stop().await;
+        });
+    });
     let on_switch = move |_| {
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         leptos::task::spawn_local(async move {
@@ -264,7 +385,8 @@ pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 </button>
             </p>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers foot" data-testid="ndi-error">{tr_msg(&e)}</p> })}
-            <SourceList status=status />
+            <SourceList status=status on_preview=on_preview />
+            <PreviewPanel preview=preview stop=stop_preview />
             {match ctl {
                 Some(c) => view! {
                     <RouteList status=status led=c.led_project routes=c.net_routes save=c.on_set_net_routes />
@@ -272,7 +394,7 @@ pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 }.into_any(),
                 None => view! { <p class="muted" data-testid="ndi-no-project">{tr("Ouvrez un projet pour choisir la source de chaque \u{e9}cran.")}</p> }.into_any(),
             }}
-            <p>{tr("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : StageBay ne re\u{e7}oit pas encore la vid\u{e9}o.")}</p>
+            <p>{tr("Une source annonc\u{e9}e n\u{2019}est pas forc\u{e9}ment lisible : l\u{2019}aper\u{e7}u demande NDI install\u{e9} sur cet ordinateur.")}</p>
             <p data-testid="ndi-legal">
                 <a href="https://ndi.video" target="_blank" rel="noreferrer">"ndi.video"</a>
                 " \u{b7} NDI\u{ae} is a registered trademark of Vizrt NDI AB"

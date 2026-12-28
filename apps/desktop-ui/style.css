@@ -1460,3 +1460,6 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .needs-dept-title { display: flex; gap: var(--s2); align-items: center; margin: var(--s3) 0 var(--s2); }
 .needs-cat-title { margin: var(--s2) 0; font-weight: 600; }
 .needs-findings ul { margin: 0; padding: 0; list-style: none; }
+
+/* NDI preview picture (Network > Sources). */
+.ndi-picture { width: 100%; max-width: 480px; background: #000; }

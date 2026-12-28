@@ -580,6 +580,7 @@ dependencies = [
  "calamine",
  "cfb 0.16.0",
  "hayro",
+ "libloading",
  "png",
  "quick-xml",
  "rusqlite",

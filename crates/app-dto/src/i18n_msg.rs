@@ -18,6 +18,17 @@ pub const TEMPLATES: &[(&str, &str)] = &[
         "sACN multidiffusion indisponible sur cette carte.",
         "sACN multicast is not available on this card.",
     ),
+    // NDI preview (app_core::ndirecv).
+    ("Nom de source invalide.", "Invalid source name."),
+    ("Adresse de source invalide.", "Invalid source address."),
+    ("Bibliothèque NDI inutilisable : {}", "NDI library cannot be used: {}"),
+    ("NDI ne démarre pas sur ce processeur.", "NDI does not start on this processor."),
+    ("NDI refuse de créer le récepteur.", "NDI refused to create the receiver."),
+    ("NDI n’est pas installé sur cet ordinateur.", "NDI is not installed on this computer."),
+    ("Source à afficher manquante.", "No source to show."),
+    ("Aperçu impossible : {}", "Preview impossible: {}"),
+    ("L’aperçu s’est arrêté.", "The preview stopped."),
+    ("NDI indisponible.", "NDI unavailable."),
     // NDI listener (app_core::ndiwatch).
     (
         "Adresse « {} » refusée : entrez l’adresse IPv4 d’une carte réseau.",
