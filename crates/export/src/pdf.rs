@@ -546,11 +546,52 @@ pub fn to_pdf(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u8
 
 /// Wrap page content streams in a PDF 1.4 file (catalog, pages, two fonts, info).
 pub(crate) fn assemble(pages: &[String], page_w: i32, page_h: i32, title: &str) -> Vec<u8> {
+    let (w, h) = (f64::from(page_w), f64::from(page_h));
+    assemble_with(pages, w, h, title, false, &[])
+}
+
+/// A picture for a page, as raw 8-bit RGB with an optional alpha mask.
+pub(crate) struct PdfImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgb: Vec<u8>,
+    pub alpha: Option<Vec<u8>>,
+}
+
+fn image_object(width: u32, height: u32, space: &str, extra: &str, data: &[u8]) -> Vec<u8> {
+    let mut o = format!(
+        "<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /{space} \
+         /BitsPerComponent 8{extra} /Length {} >>\nstream\n",
+        data.len()
+    )
+    .into_bytes();
+    o.extend_from_slice(data);
+    o.extend_from_slice(b"\nendstream");
+    o
+}
+
+/// [`assemble`] with what only some documents need: Courier (`/F3`, `/F4`) and pictures
+/// (`/Im1`, `/Im2`, ... in the order given).
+pub(crate) fn assemble_with(
+    pages: &[String],
+    page_w: f64,
+    page_h: f64,
+    title: &str,
+    mono: bool,
+    images: &[PdfImage],
+) -> Vec<u8> {
     // Objects: 1 catalog, 2 pages, 3 F1, 4 F2, 5 info, then page/content pairs.
     let mut objs: Vec<Vec<u8>> = Vec::new();
     objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+    // Objects after the fixed five: the Courier fonts, each picture (and its mask), the pages.
+    let courier = if mono { 2 } else { 0 };
+    let picture_objects: usize = images
+        .iter()
+        .map(|i| 1 + usize::from(i.alpha.is_some()))
+        .sum();
+    let first_page = 6 + courier + picture_objects;
     let kids = (0..pages.len())
-        .map(|i| format!("{} 0 R", 6 + 2 * i))
+        .map(|i| format!("{} 0 R", first_page + 2 * i))
         .collect::<Vec<_>>()
         .join(" ");
     objs.push(format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", pages.len()).into_bytes());
@@ -563,12 +604,48 @@ pub(crate) fn assemble(pages: &[String], page_w: i32, page_h: i32, title: &str) 
         );
     }
     objs.push(format!("<< /Title ({}) /Producer (StageBay) >>", escape(title)).into_bytes());
+    let mut fonts = "/F1 3 0 R /F2 4 0 R".to_string();
+    if mono {
+        for font in ["Courier", "Courier-Bold"] {
+            objs.push(
+                format!(
+                    "<< /Type /Font /Subtype /Type1 /BaseFont /{font} /Encoding /WinAnsiEncoding >>"
+                )
+                .into_bytes(),
+            );
+        }
+        fonts.push_str(" /F3 6 0 R /F4 7 0 R");
+    }
+    let mut xobjects = String::new();
+    for (i, img) in images.iter().enumerate() {
+        let id = objs.len() + 1;
+        xobjects.push_str(&format!(" /Im{} {id} 0 R", i + 1));
+        let mask = match &img.alpha {
+            Some(_) => format!(" /SMask {} 0 R", id + 1),
+            None => String::new(),
+        };
+        objs.push(image_object(
+            img.width,
+            img.height,
+            "DeviceRGB",
+            &mask,
+            &img.rgb,
+        ));
+        if let Some(a) = &img.alpha {
+            objs.push(image_object(img.width, img.height, "DeviceGray", "", a));
+        }
+    }
+    let xobjects = if xobjects.is_empty() {
+        xobjects
+    } else {
+        format!(" /XObject <<{xobjects} >>")
+    };
     for (i, content) in pages.iter().enumerate() {
         objs.push(
             format!(
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_w} {page_h}] \
-                 /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
-                7 + 2 * i
+                 /Resources << /Font << {fonts} >>{xobjects} >> /Contents {} 0 R >>",
+                first_page + 1 + 2 * i
             )
             .into_bytes(),
         );
