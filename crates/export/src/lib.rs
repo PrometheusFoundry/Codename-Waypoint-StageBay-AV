@@ -24,6 +24,7 @@ pub mod cue_sheet;
 pub mod diagram_pdf;
 pub mod docs_pdf;
 mod labels;
+pub mod led_labels_pdf;
 pub mod led_pdf;
 mod needs_csv;
 mod pdf;
