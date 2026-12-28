@@ -128,44 +128,58 @@ pub fn live_edits(
 
 /// Cues the media player plays: media files and the graphics (lower thirds, stills).
 fn is_playable(c: &CueDto) -> bool {
-    matches!(c.kind.as_str(), "media" | "lower_third" | "still")
+    matches!(c.kind.as_str(), "media" | "lower_third" | "still" | "text" | "timer")
 }
 
-/// The message the media player takes for a control cue: it acts on the media
-/// cue numbered `control.target`. `None` when no media cue has that number.
+/// The cues the media player runs for the cue numbered `target`: that cue and a
+/// video's linked audio, or every such member of a group.
+pub fn played_by<'a>(l: &'a CueListDto, target: &str) -> Vec<&'a CueDto> {
+    let t = target.trim();
+    let Some(found) = l
+        .cues
+        .iter()
+        .find(|c| (is_playable(c) || c.kind == "group") && c.number.trim().eq_ignore_ascii_case(t))
+    else {
+        return Vec::new();
+    };
+    let roots = if found.kind == "group" {
+        crate::stage_ui::members(l, found)
+    } else {
+        vec![found]
+    };
+    let mut out: Vec<&CueDto> = Vec::new();
+    for c in roots.into_iter().filter(|c| is_playable(c)) {
+        let linked = (c.kind == "media")
+            .then(|| crate::media_server_ui::linked_audio(l, c.id))
+            .flatten()
+            .and_then(|a| l.cues.iter().find(|x| x.id == a));
+        for x in std::iter::once(c).chain(linked) {
+            if !out.iter().any(|o| o.id == x.id) {
+                out.push(x);
+            }
+        }
+    }
+    out
+}
+
+/// The first message a control cue sends; `None` when its target number names
+/// nothing the media player runs.
 pub fn control_message(
     l: &CueListDto,
     control: &cablepath_showctl::control::ControlCue,
 ) -> Option<serde_json::Value> {
-    let t = control.target.trim();
-    let target = l
-        .cues
-        .iter()
-        .find(|c| is_playable(c) && c.number.trim().eq_ignore_ascii_case(t))?;
-    message_for(target, control)
+    control_messages(l, control).into_iter().next()
 }
 
-/// Every message a control cue sends: one for the numbered media cue and, when
-/// a video has an audio track linked to it, the same for that track, so Pause,
-/// Resume, Stop and Start act on picture and sound together.
+/// Every message a control cue sends: one for each cue the player runs for the
+/// numbered cue (see [`played_by`]), so picture, sound and group members act
+/// together.
 pub fn control_messages(
     l: &CueListDto,
     control: &cablepath_showctl::control::ControlCue,
 ) -> Vec<serde_json::Value> {
-    let t = control.target.trim();
-    let Some(target) = l
-        .cues
-        .iter()
-        .find(|c| is_playable(c) && c.number.trim().eq_ignore_ascii_case(t))
-    else {
-        return Vec::new();
-    };
-    let linked = (target.kind == "media")
-        .then(|| crate::media_server_ui::linked_audio(l, target.id))
-        .flatten()
-        .and_then(|a| l.cues.iter().find(|c| c.id == a));
-    std::iter::once(target)
-        .chain(linked)
+    played_by(l, &control.target)
+        .into_iter()
         .filter_map(|c| message_for(c, control))
         .collect()
 }
@@ -177,6 +191,9 @@ fn message_for(
     use cablepath_showctl::control::ControlOp;
     let id = target.id;
     Some(match control.op {
+        ControlOp::Start if matches!(target.kind.as_str(), "text" | "timer") => {
+            crate::stage_ui::player_messages(&CueListDto::default(), target).pop()?
+        }
         ControlOp::Start if target.kind != "media" => {
             crate::graphics_ui::player_message(target, u32::try_from(id).ok()?)?
         }
@@ -214,6 +231,7 @@ pub fn target_text(c: &CueDto) -> String {
             .unwrap_or_default(),
         "lower_third" | "still" => crate::graphics_ui::target(c),
         "slide" => crate::slides_ui::target(c),
+        "text" | "timer" | "fade" | "group" => crate::stage_ui::target(c),
         "countdown" => match sc::countdown_to(&c.payload) {
             Ok(cablepath_showctl::cues::CountdownTo::At(ms)) => {
                 format!("@{:02}:{:02}", ms / 3_600_000, ms / 60_000 % 60)
@@ -343,6 +361,10 @@ pub(crate) fn kind_label(k: &str) -> &'static str {
         "lower_third" => tr("Bandeau"),
         "still" => tr("Image fixe"),
         "slide" => tr("Diapo"),
+        "text" => tr("Texte"),
+        "timer" => tr("Minuterie"),
+        "fade" => tr("Fondu"),
+        "group" => tr("Groupe"),
         _ => tr("Inconnu"),
     }
 }
@@ -472,6 +494,10 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     return;
                 }
             },
+            // Set up in the Media Server inspector; the list says what is missing.
+            "text" | "timer" | "fade" | "group" => {
+                c.payload = crate::stage_ui::blank_payload(&kind).unwrap_or_default();
+            }
             _ => c.osc_address = address.get_untracked().trim().to_string(),
         }
         form_error.set(None);
@@ -660,6 +686,10 @@ pub fn CuesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                                 <option value="image">{tr("Image")}</option>
                                 <option value="goto">{tr("Aller \u{e0}")}</option>
                                 <option value="countdown">{tr("Compte \u{e0} rebours")}</option>
+                                <option value="text">{tr("Texte")}</option>
+                                <option value="timer">{tr("Minuterie")}</option>
+                                <option value="fade">{tr("Fondu")}</option>
+                                <option value="group">{tr("Groupe")}</option>
                                 <option value=SECTION>{tr("Section")}</option>
                             </select></td>
                             <td><input class="field mono" type="text" data-testid="cue-len" aria-label=tr("Dur\u{e9}e ou fondu") title=tr("Dur\u{e9}e ou fondu (30 ou 12:30)") placeholder="12:30" disabled=move || is("osc") || is("goto") || is(SECTION)

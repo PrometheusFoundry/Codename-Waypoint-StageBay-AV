@@ -326,6 +326,27 @@ impl ShowRunner {
     fn run_graphics(self, fired: &[Fired]) {
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         for f in fired {
+            if matches!(
+                f.kind,
+                cablepath_showctl::CueKind::Text { .. }
+                    | cablepath_showctl::CueKind::Timer { .. }
+                    | cablepath_showctl::CueKind::Fade { .. }
+            ) {
+                let list = self.show.with_value(|s| s.list.clone());
+                let Some(c) = list.cues.iter().find(|c| c.id == i64::from(f.cue_id)) else {
+                    continue;
+                };
+                for msg in crate::stage_ui::player_messages(&list, c) {
+                    match crate::api::media_send(&msg) {
+                        Ok(true) => {}
+                        Ok(false) => self.net_error.set(Some(
+                            crate::i18n::tr("Le lecteur m\u{e9}dia n\u{2019}est pas d\u{e9}marr\u{e9} : ouvrez la page Serveur m\u{e9}dia une fois.").into(),
+                        )),
+                        Err(e) => self.net_error.set(Some(e)),
+                    }
+                }
+                continue;
+            }
             if !matches!(
                 f.kind,
                 cablepath_showctl::CueKind::LowerThird { .. }

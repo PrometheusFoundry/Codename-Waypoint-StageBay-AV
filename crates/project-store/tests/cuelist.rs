@@ -444,3 +444,28 @@ fn a_project_at_version_45_keeps_its_cues_when_the_graphics_kinds_arrive() {
     assert_eq!((l.cues[0].id, l.cues[0].color.as_str(), l.cues[0].notes.as_str()), (7, "red", "keep me"));
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn the_text_timer_fade_and_group_kinds_are_stored() {
+    let root = tmp();
+    let dir = root.join("p");
+    let mut store = ProjectStore::create(&dir).unwrap();
+    let r = CueListRecord {
+        cues: ["text", "timer", "fade", "group"]
+            .iter()
+            .enumerate()
+            .map(|(i, k)| CueRecord {
+                id: i as i64 + 1,
+                kind: (*k).into(),
+                cont: "none".into(),
+                payload: "{}".into(),
+                armed: true,
+                ..CueRecord::default()
+            })
+            .collect(),
+        ..CueListRecord::default()
+    };
+    store.save_cue_list(&r).unwrap();
+    assert_eq!(store.load_cue_list().unwrap().cues, r.cues);
+    let _ = std::fs::remove_dir_all(root);
+}

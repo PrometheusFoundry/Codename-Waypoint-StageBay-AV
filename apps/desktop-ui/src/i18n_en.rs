@@ -3,6 +3,27 @@
 //! wrapped in `tr(..)`; `tests/i18n.rs` fails otherwise.
 
 pub const ENTRIES: &[(&str, &str)] = &[
+    ("Minuterie", "Timer"),
+    ("Chronom\u{e8}tre", "Stopwatch"),
+    ("cues", "cues"),
+    ("Taille (% de la hauteur)", "Size (% of height)"),
+    ("Couleur (#rrggbb)", "Colour (#rrggbb)"),
+    ("Mode", "Mode"),
+    ("Jusqu\u{2019}\u{e0} une heure", "Until a time of day"),
+    ("Heure vis\u{e9}e", "Target time"),
+    ("\u{c0} z\u{e9}ro", "At zero"),
+    ("Rester sur 0", "Stay on 0"),
+    ("Compter le d\u{e9}passement", "Count the overtime"),
+    ("Afficher un message", "Show a message"),
+    ("Message de fin", "End message"),
+    ("Texte ({t} = le temps)", "Text ({t} = the time)"),
+    ("Dur\u{e9}e du fondu", "Fade time"),
+    ("Volume vis\u{e9} (dB, vide = inchang\u{e9})", "Target volume (dB, empty = unchanged)"),
+    ("Opacit\u{e9} vis\u{e9}e (0 \u{e0} 1, vide = inchang\u{e9})", "Target opacity (0 to 1, empty = unchanged)"),
+    ("Arr\u{ea}ter la cible \u{e0} la fin", "Stop the target at the end"),
+    ("Tout en m\u{ea}me temps", "All at once"),
+    ("L\u{2019}une apr\u{e8}s l\u{2019}autre", "One after the other"),
+    ("Num\u{e9}ros des cues du groupe", "Numbers of the cues in the group"),
     (
         "Rouge",
         "Red",
