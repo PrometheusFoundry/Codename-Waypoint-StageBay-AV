@@ -65,7 +65,7 @@ staged review.
   - A wrapped cell is fixed with a manual edit (9f).
   - A table split across pages horizontally: a page after the header's page where no line gives a cable id, an origin and a destination together is left out whole and named ("page 2 : aucune ligne avec n° de câble, origine et destination (tableau coupé en largeur ?) : page ignorée"). Its text is never read as cable ids.
   - Header lines repeated on later pages are recognised and skipped.
-- **Limits:** 16 MB, 50 pages, 20 000 lines. A panic inside the reader becomes "PDF illisible" and nothing is staged.
+- **Limits:** 16 MB, 150 pages (was 50; a real 56-page pull sheet was refused, 2026-12-31), 20 000 lines. A panic inside the reader becomes "PDF illisible" and nothing is staged.
 - **Provenance:** the original file is registered as a read-only copy, as for CSV. The revision hash covers the bytes.
 - **Status:** `docs/format-support-matrix.md` moves to **Experimental**, demonstrated on synthetic fixtures only, until an authorised real pull sheet PDF is tested on the PC.
 

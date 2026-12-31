@@ -20,7 +20,7 @@
 use crate::{HEAD_LINES, PullSheetError, RAW_HEAD_LINES, RowIssue, auto_mapping};
 
 /// Largest PDF read, in pages.
-pub const MAX_PAGES: usize = 50;
+pub const MAX_PAGES: usize = 150;
 
 /// One character placed on a page (PDF units, y up).
 #[derive(Clone, Debug, PartialEq)]
