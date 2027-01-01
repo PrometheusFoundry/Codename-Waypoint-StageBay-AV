@@ -46,3 +46,12 @@ Synthetic fixtures only. Deterministic output. Migration for any stored field. R
 
 ## Steps
 0 this ADR. 1 typed kinds plus physical fields. 2 port-level signal flow. 3 `compat`. 4 rack links. 5 `depgraph`.
+
+## Amendment 2027-01-01: identity, physical detail, standards (slice A)
+Owner approved the plan for the designer, racks and equipment fields on 2027-01-01.
+`gear::Item` (still the only device record) gains, all optional and unknown-stays-unknown:
+- `identity`: serial, asset ID, firmware, image reference (text, never generated). Two items cannot share a non-empty serial or asset ID (case-insensitive).
+- `physical` gains front and rear clearance (mm), mounting, orientation, cooling. A stated size, weight or rack height must be above zero.
+- `standards`: list of stated standards (HDCP, Dante, NDI, AES67, SDI, HDMI, DisplayPort, Art-Net, sACN, OSC, MIDI, GPIO, timecode). Absent means not stated, never "not supported".
+No SQL migration: the gear document is stored as JSON and every new field has a serde default, so old projects load unchanged.
+Not in this slice: EDID (raw file kept as imported, only fixture-proven fields parsed; next step), UI forms, rack checks that read these fields (slice B), designer (slice C).

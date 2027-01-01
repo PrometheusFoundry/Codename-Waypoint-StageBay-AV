@@ -84,6 +84,14 @@ pub struct Item {
     /// Datasheet reference (file name or URL) the physical and power figures come from.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub datasheet: String,
+    /// Serial, asset ID, firmware and picture of this unit (ADR-0021 amendment). `None` means
+    /// not stated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<Identity>,
+    /// Standards and protocols the device is stated to support (ADR-0021 amendment). Only what
+    /// was stated is listed: a standard that is absent is *not stated*, never "not supported".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub standards: Vec<Standard>,
     /// Locked against changes by accident (AV OFFICE parity A2). Not a security boundary:
     /// anyone can unlock it, then change it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -104,9 +112,111 @@ pub struct Physical {
     /// Rack height in rack units (1U = 1).
     #[serde(default)]
     pub rack_u: Option<u16>,
+    /// Free space the maker asks for at the front and at the rear, in mm. `None` = not stated.
+    #[serde(default)]
+    pub clearance_front_mm: Option<u32>,
+    #[serde(default)]
+    pub clearance_rear_mm: Option<u32>,
+    /// How it mounts ("rack ears", "shelf", "truss clamp"...), free text typed or from a datasheet.
+    #[serde(default)]
+    pub mounting: String,
+    /// Allowed orientation ("upright only", "any"...), free text.
+    #[serde(default)]
+    pub orientation: String,
+    /// Cooling ("front to rear", "side", "passive"...), free text.
+    #[serde(default)]
+    pub cooling: String,
     /// Where the figures come from (datasheet, measurement, user).
     #[serde(default)]
     pub source: String,
+}
+
+/// Who this unit is. Every field is free text typed or imported; an empty one is not stated.
+/// Nothing here is ever generated.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Identity {
+    #[serde(default)]
+    pub serial: String,
+    /// The owner's asset tag (inventory label).
+    #[serde(default)]
+    pub asset_id: String,
+    #[serde(default)]
+    pub firmware: String,
+    /// File name or URL of a picture of the device. Reference only; the file is not stored here.
+    #[serde(default)]
+    pub image: String,
+}
+
+impl Identity {
+    pub fn is_empty(&self) -> bool {
+        self.serial.is_empty()
+            && self.asset_id.is_empty()
+            && self.firmware.is_empty()
+            && self.image.is_empty()
+    }
+}
+
+/// A standard or protocol a device is stated to support.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Standard {
+    Hdcp,
+    Dante,
+    Ndi,
+    Aes67,
+    Sdi,
+    Hdmi,
+    DisplayPort,
+    ArtNet,
+    Sacn,
+    Osc,
+    Midi,
+    Gpio,
+    Timecode,
+}
+
+impl Standard {
+    pub const ALL: [Standard; 13] = [
+        Standard::Hdcp,
+        Standard::Dante,
+        Standard::Ndi,
+        Standard::Aes67,
+        Standard::Sdi,
+        Standard::Hdmi,
+        Standard::DisplayPort,
+        Standard::ArtNet,
+        Standard::Sacn,
+        Standard::Osc,
+        Standard::Midi,
+        Standard::Gpio,
+        Standard::Timecode,
+    ];
+
+    /// Stable lowercase code (as stored and typed).
+    pub fn code(self) -> &'static str {
+        match self {
+            Standard::Hdcp => "hdcp",
+            Standard::Dante => "dante",
+            Standard::Ndi => "ndi",
+            Standard::Aes67 => "aes67",
+            Standard::Sdi => "sdi",
+            Standard::Hdmi => "hdmi",
+            Standard::DisplayPort => "displayport",
+            Standard::ArtNet => "artnet",
+            Standard::Sacn => "sacn",
+            Standard::Osc => "osc",
+            Standard::Midi => "midi",
+            Standard::Gpio => "gpio",
+            Standard::Timecode => "timecode",
+        }
+    }
+
+    /// Standard of typed text, ignoring case, spaces and punctuation ("Art-Net" = `ArtNet`).
+    /// Unknown text is `None`: it is never guessed.
+    pub fn from_text(text: &str) -> Option<Standard> {
+        let n = norm(text);
+        Standard::ALL.into_iter().find(|s| s.code() == n)
+    }
 }
 
 /// Normalized signal family of a port, read from the free text the user typed. `Other`
@@ -508,6 +618,94 @@ impl Gear {
             name: name.into(),
             ports,
         });
+        Ok(())
+    }
+
+    fn item_mut(&mut self, item: &str) -> Result<&mut Item, String> {
+        self.items
+            .iter_mut()
+            .find(|i| i.id == item)
+            .ok_or_else(|| format!("Appareil \u{ab}\u{a0}{item}\u{a0}\u{bb} inconnu."))
+    }
+
+    /// Set serial, asset ID, firmware and picture of `item`. Values are trimmed; an all-empty
+    /// record clears the field. Refused when the item does not exist or another item already
+    /// carries the same non-empty serial or asset ID (two units cannot share one).
+    pub fn set_identity(&mut self, item: &str, mut id: Identity) -> Result<(), String> {
+        for f in [
+            &mut id.serial,
+            &mut id.asset_id,
+            &mut id.firmware,
+            &mut id.image,
+        ] {
+            *f = f.trim().to_string();
+        }
+        self.item_mut(item)?;
+        for (label, mine, of) in [
+            ("Num\u{e9}ro de s\u{e9}rie", &id.serial, 0),
+            ("Asset ID", &id.asset_id, 1),
+        ] {
+            if mine.is_empty() {
+                continue;
+            }
+            let clash = self.items.iter().find(|o| {
+                o.id != item
+                    && o.identity.as_ref().is_some_and(|x| {
+                        let v = if of == 0 { &x.serial } else { &x.asset_id };
+                        v.eq_ignore_ascii_case(mine)
+                    })
+            });
+            if let Some(o) = clash {
+                return Err(format!(
+                    "{label} \u{ab}\u{a0}{mine}\u{a0}\u{bb} d\u{e9}j\u{e0} utilis\u{e9} par {}.",
+                    o.id
+                ));
+            }
+        }
+        self.item_mut(item)?.identity = if id.is_empty() { None } else { Some(id) };
+        Ok(())
+    }
+
+    /// Set the physical facts of `item`. A stated number must be above zero (zero is not a
+    /// size: leave the field empty instead). Text is trimmed. An all-empty record clears it.
+    pub fn set_physical(&mut self, item: &str, mut p: Physical) -> Result<(), String> {
+        for (label, v) in [
+            ("Poids", p.weight_g),
+            ("Largeur", p.width_mm),
+            ("Hauteur", p.height_mm),
+            ("Profondeur", p.depth_mm),
+        ] {
+            if v == Some(0) {
+                return Err(format!(
+                    "{label} : 0 n\u{2019}est pas une valeur, laissez vide."
+                ));
+            }
+        }
+        if p.rack_u == Some(0) {
+            return Err("Hauteur en U : 0 n\u{2019}est pas une valeur, laissez vide.".into());
+        }
+        for f in [
+            &mut p.source,
+            &mut p.mounting,
+            &mut p.orientation,
+            &mut p.cooling,
+        ] {
+            *f = f.trim().to_string();
+        }
+        let it = self.item_mut(item)?;
+        it.physical = if p == Physical::default() {
+            None
+        } else {
+            Some(p)
+        };
+        Ok(())
+    }
+
+    /// Set the standards `item` is stated to support. Sorted and de-duplicated.
+    pub fn set_standards(&mut self, item: &str, mut list: Vec<Standard>) -> Result<(), String> {
+        list.sort();
+        list.dedup();
+        self.item_mut(item)?.standards = list;
         Ok(())
     }
 
@@ -1113,7 +1311,11 @@ mod lock_tests {
         before.set_locked("cam", true).unwrap();
         let mut after = before.clone();
         after.remove_item("cam");
-        assert!(Gear::check_locks(&before, &after).unwrap_err().contains("cam"));
+        assert!(
+            Gear::check_locks(&before, &after)
+                .unwrap_err()
+                .contains("cam")
+        );
         assert!(before.set_locked("nope", true).is_err());
         let old = r#"{"items":[{"id":"a","name":"a","modules":[]}],"patches":[]}"#;
         assert!(!serde_json::from_str::<Gear>(old).unwrap().items[0].locked);
