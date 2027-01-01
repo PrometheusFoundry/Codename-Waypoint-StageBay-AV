@@ -116,3 +116,37 @@ fn publishing_needs_a_master_then_adds_updates_and_removes_index_records() {
     );
     assert!(!st.records.iter().any(|r| r.kind == "rack" && !r.deleted));
 }
+
+#[test]
+fn the_revision_moves_only_when_the_data_changes_and_stale_is_reported() {
+    use cablepath_showfile::docstamp::DocState;
+    let mut w = open();
+    assert_eq!(w.documentation_state().unwrap(), DocState::NeverGenerated);
+    let (g, _) = fill(&mut w);
+    w.export_documentation("2026-12-23T10:00:00Z").unwrap();
+    assert_eq!(
+        w.documentation_state().unwrap(),
+        DocState::Current { revision: 1 }
+    );
+    // Same data again: still revision 1 (letter A).
+    w.export_documentation("2026-12-24T10:00:00Z").unwrap();
+    assert_eq!(
+        w.documentation_state().unwrap(),
+        DocState::Current { revision: 1 }
+    );
+    // Change the data: stale until regenerated, then revision 2 (letter B).
+    let mut l = GearList::default();
+    l.add_case("c2", "Caisse 2", "Rack").unwrap();
+    l.add_line("c2", GC::Device("SW".into()), 3, &g).unwrap();
+    w.set_gear_list(Some(&serde_json::to_string(&l).unwrap()))
+        .unwrap();
+    assert_eq!(
+        w.documentation_state().unwrap(),
+        DocState::Stale { revision: 1 }
+    );
+    w.export_documentation("2026-12-25T10:00:00Z").unwrap();
+    assert_eq!(
+        w.documentation_state().unwrap(),
+        DocState::Current { revision: 2 }
+    );
+}

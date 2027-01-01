@@ -1296,6 +1296,25 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE cues_v48 RENAME TO cues;
     ",
     ),
+    (
+        49,
+        "document stamps: revision and source hash of each generated document (ideas phase 4, S1)",
+        "
+    CREATE TABLE doc_stamp (
+        doc          TEXT NOT NULL CHECK (doc <> ''),
+        revision     INTEGER NOT NULL CHECK (revision >= 1),
+        source_hash  TEXT NOT NULL CHECK (length(source_hash) = 64),
+        generated_at TEXT NOT NULL,
+        units        TEXT NOT NULL DEFAULT '',
+        unresolved   INTEGER NOT NULL DEFAULT 0 CHECK (unresolved >= 0),
+        PRIMARY KEY (doc, revision)
+    ) STRICT;
+    CREATE TRIGGER doc_stamp_no_update BEFORE UPDATE ON doc_stamp
+        BEGIN SELECT RAISE(ABORT, 'doc_stamp is append-only'); END;
+    CREATE TRIGGER doc_stamp_no_delete BEFORE DELETE ON doc_stamp
+        BEGIN SELECT RAISE(ABORT, 'doc_stamp is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1403,19 +1422,20 @@ pub struct ProjectStore {
 
 mod archive;
 mod audio;
-mod net_routes;
 mod backups;
 mod cable_departments;
 mod ceiling;
 mod changes;
 mod cuelist;
 mod deps;
+mod docstamps;
 mod drawings;
 mod equipment;
 mod gear;
 mod intake;
 mod ledwall;
 mod measurement;
+mod net_routes;
 mod package_file;
 mod permissions;
 mod reports;
@@ -1433,11 +1453,12 @@ pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
     restore_backup,
 };
-pub use ceiling::CeilingRecord;
 pub use cable_departments::{CableDepartmentRecord, check_color as check_cable_color};
+pub use ceiling::CeilingRecord;
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
+pub use docstamps::{DocStamp, source_hash as doc_source_hash};
 pub use drawings::{Clash, OverlayItem};
 pub use equipment::{
     ApplySummary, EquipmentError, EquipmentRecord, ImportBatch, StagedRow, StagedStatus,

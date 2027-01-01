@@ -12,6 +12,10 @@ use cablepath_gear::Gear;
 use cablepath_gearlist::{GearList, gear_list_rows};
 use cablepath_ipplan::{IpPlan, Severity as IpSeverity, sorted};
 use cablepath_project_store::{RecordFilter, SfWrite};
+use cablepath_showfile::docstamp::{DocState, revision_label};
+
+/// Stamp key of the racks, IP and gear documentation set.
+const DOC_SET: &str = "documentation";
 use cablepath_rack::{Content, Face, Racks, Severity as RackSeverity};
 
 fn s(french: bool, fr: &str, en: &str) -> String {
@@ -290,8 +294,40 @@ impl ProjectWorkspace {
         ))
     }
 
-    /// The documentation set as one PDF in the project's exports folder.
-    pub fn export_documentation(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+    /// Text the documentation is built from, independent of language and date,
+    /// so the same data always gives the same stamp.
+    fn doc_source_text(&self) -> Result<String, AppError> {
+        let (gear, racks, ip, list) = self.doc_inputs()?;
+        let mut out = String::new();
+        for t in doc_tables(&gear, &racks, &ip, &list, false) {
+            out.push_str(&t.title);
+            out.push('\n');
+            out.push_str(&t.header.join("\t"));
+            out.push('\n');
+            for r in &t.rows {
+                out.push_str(&r.join("\t"));
+                out.push('\n');
+            }
+            out.push('\u{1e}');
+        }
+        Ok(out)
+    }
+
+    /// Is the documentation PDF up to date with the project data right now?
+    pub fn documentation_state(&self) -> Result<DocState, AppError> {
+        let src = self.doc_source_text()?;
+        self.store_ref()
+            .doc_staleness(DOC_SET, &src)
+            .map_err(|e| AppError::Export(e.to_string()))
+    }
+
+    /// The documentation set as one PDF in the project's exports folder. Its
+    /// revision letter moves only when the source data changed since the last
+    /// export.
+    pub fn export_documentation(
+        &mut self,
+        generated_at: &str,
+    ) -> Result<ExportResultDto, AppError> {
         let french = matches!(self.export_lang(), ExportLang::Fr);
         let (gear, racks, ip, list) = self.doc_inputs()?;
         let tables = doc_tables(&gear, &racks, &ip, &list, french);
@@ -300,10 +336,15 @@ impl ProjectWorkspace {
                 "rien \u{e0} exporter : aucune baie, adresse IP ou liste de mat\u{e9}riel".into(),
             ));
         }
+        let src = self.doc_source_text()?;
+        let stamp = self
+            .store_mut()
+            .record_doc_generation(DOC_SET, &src, generated_at, "", 0)
+            .map_err(|e| AppError::Export(e.to_string()))?;
         let meta = DocsMeta {
             title: self.name().to_string(),
             date: generated_at.chars().take(10).collect(),
-            revision: "A".into(),
+            revision: revision_label(stamp.revision),
             french,
         };
         let pdf = documentation_pdf(&tables, &meta);
