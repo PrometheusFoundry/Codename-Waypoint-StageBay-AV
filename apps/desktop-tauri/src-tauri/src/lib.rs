@@ -1703,6 +1703,14 @@ fn ws_produce_package(
     with_ws(&ws, |w| w.produce_package(&at).map(Into::into))
 }
 
+/// Which generated documents still match the project data.
+#[tauri::command]
+fn ws_document_states(
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::showfile::DocStateDto>, AppError> {
+    with_ws(&ws, |w| w.document_states())
+}
+
 /// Compatibility findings (rack and port-level included) and what depends on each device.
 #[tauri::command]
 fn ws_equipment_checks(
@@ -2476,6 +2484,7 @@ pub fn run() {
             sf_revert_record,
             ws_produce_package,
             ws_equipment_checks,
+            ws_document_states,
             sf_export_report,
             ws_remove_slack,
             ws_confirm_drawing_units,

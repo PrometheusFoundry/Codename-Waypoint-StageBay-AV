@@ -175,3 +175,25 @@ impl From<PackageReport> for cablepath_app_dto::showfile::PackageReportDto {
         }
     }
 }
+
+impl ProjectWorkspace {
+    /// Which generated documents are up to date with the project data right
+    /// now. Only documents whose source can be recomputed are listed (today:
+    /// the documentation set); nothing is guessed for the others.
+    pub fn document_states(
+        &self,
+    ) -> Result<Vec<cablepath_app_dto::showfile::DocStateDto>, AppError> {
+        use cablepath_app_dto::showfile::DocStateDto;
+        use cablepath_showfile::docstamp::DocState;
+        let (state, revision) = match self.documentation_state()? {
+            DocState::NeverGenerated => ("never", None),
+            DocState::Current { revision } => ("current", Some(revision_label(revision))),
+            DocState::Stale { revision } => ("stale", Some(revision_label(revision))),
+        };
+        Ok(vec![DocStateDto {
+            document: "documentation".into(),
+            state: state.into(),
+            revision,
+        }])
+    }
+}

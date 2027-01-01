@@ -141,9 +141,14 @@ fn an_error_is_shown_as_is() {
 }
 
 fn package(r: Option<PackageReportDto>, busy: bool) -> String {
+    package_with(r, busy, vec![])
+}
+
+fn package_with(r: Option<PackageReportDto>, busy: bool, docs: Vec<DocStateDto>) -> String {
     let r = RwSignal::new(r);
+    let docs = RwSignal::new(docs);
     view! {
-        <PackageView report=r.into() busy=Signal::derive(move || busy) error=Signal::derive(|| None::<String>)
+        <PackageView report=r.into() docs=docs.into() busy=Signal::derive(move || busy) error=Signal::derive(|| None::<String>)
             on_produce=Callback::new(|_| {}) />
     }
     .to_html()
@@ -195,4 +200,20 @@ fn sizes_read_plainly() {
     assert_eq!(size_text(812), "812 o");
     assert_eq!(size_text(4300), "4.2 Ko");
     assert_eq!(size_text(1_363_149), "1.3 Mo");
+}
+
+#[test]
+fn a_stale_document_is_flagged_and_a_current_one_is_not() {
+    let d = |state: &str, rev: Option<&str>| DocStateDto {
+        document: "documentation".into(),
+        state: state.into(),
+        revision: rev.map(String::from),
+    };
+    let h = package_with(None, false, vec![d("stale", Some("B"))]);
+    assert!(h.contains("data-state=\"stale\""), "{h}");
+    assert!(h.contains("donn\u{e9}es ont chang\u{e9}") || h.contains("données ont changé"), "{h}");
+    let h = package_with(None, false, vec![d("current", Some("A"))]);
+    assert!(h.contains("data-state=\"current\"") && !h.contains("ont chang"), "{h}");
+    let h = package_with(None, false, vec![d("never", None)]);
+    assert!(h.contains("Jamais"), "{h}");
 }

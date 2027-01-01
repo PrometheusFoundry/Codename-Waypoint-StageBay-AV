@@ -179,3 +179,24 @@ fn the_package_copies_what_can_be_made_lists_the_rest_and_numbers_itself() {
     assert_eq!(again.revision, "B");
     assert_ne!(again.folder, p.folder);
 }
+
+#[test]
+fn the_screens_see_never_current_and_stale_with_the_revision_letter() {
+    let mut w = open();
+    let s = w.document_states().unwrap();
+    assert_eq!(
+        (s[0].document.as_str(), s[0].state.as_str(), s[0].revision.clone()),
+        ("documentation", "never", None)
+    );
+    let (g, _) = fill(&mut w);
+    w.export_documentation("2026-12-23T10:00:00Z").unwrap();
+    let s = w.document_states().unwrap();
+    assert_eq!((s[0].state.as_str(), s[0].revision.as_deref()), ("current", Some("A")));
+    let mut l = GearList::default();
+    l.add_case("c2", "Caisse 2", "Rack").unwrap();
+    l.add_line("c2", GC::Device("SW".into()), 3, &g).unwrap();
+    w.set_gear_list(Some(&serde_json::to_string(&l).unwrap()))
+        .unwrap();
+    let s = w.document_states().unwrap();
+    assert_eq!((s[0].state.as_str(), s[0].revision.as_deref()), ("stale", Some("A")));
+}
