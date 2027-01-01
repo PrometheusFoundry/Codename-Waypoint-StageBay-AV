@@ -302,6 +302,7 @@ pub fn engine_cues(l: &CueListDto) -> Result<Vec<Cue>, String> {
                 post_wait_ms: c.post_wait_ms,
                 cont,
                 armed: c.armed,
+                meta: Default::default(),
             })
         })
         .collect()

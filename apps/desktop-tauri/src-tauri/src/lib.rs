@@ -2119,6 +2119,21 @@ fn save_shortcuts(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
     cablepath_app_core::prefs::save_text(&shortcuts_path(&app)?, &text)
 }
 
+/// Library corrections of this computer (never project data).
+fn library_overrides_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    Ok(shortcuts_path(app)?.with_file_name("library-overrides.json"))
+}
+
+#[tauri::command]
+fn load_library_overrides(app: tauri::AppHandle) -> Result<Option<String>, AppError> {
+    cablepath_app_core::prefs::load_library_overrides(&library_overrides_path(&app)?)
+}
+
+#[tauri::command]
+fn save_library_overrides(text: String, app: tauri::AppHandle) -> Result<(), AppError> {
+    cablepath_app_core::prefs::save_library_overrides(&library_overrides_path(&app)?, &text)
+}
+
 /// Language of exported files, an operator preference (0 French, 1 English, default English).
 /// Applied to every workspace as it opens and to the open one when changed.
 static EXPORT_LANG: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
@@ -2299,11 +2314,18 @@ pub fn run() {
         .setup(move |app| {
             // Copies of dropped files left by a run that did not end normally.
             cablepath_app_core::sweep_intake_staging(&std::env::temp_dir(), &process_alive);
+            // So imports see the corrections before the first page asks for them. An
+            // unreadable file is reported when the UI loads it.
+            if let Ok(path) = library_overrides_path(app.handle()) {
+                let _ = cablepath_app_core::prefs::load_library_overrides(&path);
+            }
             player::set_up(app, lighting)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             list_routes,
+            load_library_overrides,
+            save_library_overrides,
             calculate_route,
             project_snapshot,
             create_project,

@@ -43,6 +43,7 @@ pub mod ledwall_label_editor;
 pub mod ledwall_resources;
 pub mod ledwall_revisions;
 pub mod ledwall_ui;
+pub mod library_fix_ui;
 pub mod library_ui;
 pub mod lighting_mvr;
 pub mod lighting_plot;

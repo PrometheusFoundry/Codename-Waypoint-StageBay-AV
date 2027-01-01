@@ -1,0 +1,28 @@
+# Runs the privacy and secrets gate on every pull request and push to main, so a
+# skipped local hook (--no-verify) is still caught. See docs/security/privacy-gate.md.
+# No secrets, no third-party services: the gate is a local shell script.
+name: privacy-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Whole tree
+        run: bash scripts/security/privacy-gate.sh tree
+      - name: Added lines and commit messages of this change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/security/privacy-gate.sh range "$BASE_SHA..$HEAD_SHA"

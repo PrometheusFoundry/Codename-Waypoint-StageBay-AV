@@ -20,6 +20,7 @@ pub mod builtin;
 pub mod diagram;
 pub mod gear_link;
 pub mod layout;
+pub mod overrides;
 pub mod power;
 pub mod svg;
 
