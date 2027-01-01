@@ -4486,4 +4486,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("VLAN transport\u{e9}s", "Carried VLANs"),
     ("Ajouter la liaison", "Add the link"),
     ("Une case vide veut dire \u{ab} non indiqu\u{e9} \u{bb}, jamais une valeur par d\u{e9}faut. Les constats (port hors limite, VLAN non transport\u{e9}, PoE d\u{e9}pass\u{e9}\u{2026}) apparaissent \u{e0} droite.", "An empty box means \u{ab}not stated\u{bb}, never a default value. Findings (port out of range, VLAN not carried, PoE over budget\u{2026}) appear on the right."),
+    ("Plan (SVG)", "Plan (SVG)"),
+    ("Plan (PNG)", "Plan (PNG)"),
 ];
