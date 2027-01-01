@@ -719,3 +719,36 @@ fn json_is_versioned_exact_and_deterministic() {
     bad.results.pop();
     assert!(cablepath_export::to_json(&bad, &meta()).is_err());
 }
+
+#[test]
+fn five_lengths_add_up_for_resolved_cables_and_stay_empty_otherwise() {
+    let snap = sample();
+    let mut resolved = 0;
+    for r in &snap.results {
+        let f = cablepath_export::five_lengths(r);
+        if r.resolved {
+            resolved += 1;
+            assert_eq!(f.measured_um, r.measured_path_um);
+            assert_eq!(f.required_um, r.required_length_um);
+            assert_eq!(
+                f.measured_um.unwrap() + f.allowance_um.unwrap() + f.slack_um.unwrap(),
+                f.required_um.unwrap(),
+                "{}",
+                r.route_id
+            );
+        } else {
+            assert_eq!(f, Default::default(), "unresolved stays empty, never 0");
+        }
+    }
+    assert!(resolved > 0);
+    // JSON carries them and the XLSX has the extra sheet last.
+    let v: serde_json::Value =
+        serde_json::from_slice(&cablepath_export::to_json(&snap, &meta()).unwrap()).unwrap();
+    assert_eq!(
+        v["five_lengths"].as_array().unwrap().len(),
+        snap.results.len()
+    );
+    let bytes = to_xlsx(&snap, &meta()).unwrap();
+    let wb = zip_entry(&bytes, "xl/workbook.xml");
+    assert!(wb.contains("name=\"Cinq longueurs\""), "{wb}");
+}

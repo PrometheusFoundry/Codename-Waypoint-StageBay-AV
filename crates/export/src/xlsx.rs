@@ -290,6 +290,53 @@ fn stock_sheet(
     Ok(())
 }
 
+/// One row per cable: the five lengths side by side, in the display format
+/// and in exact micrometres. An unresolved cable has empty cells.
+fn five_lengths_sheet(
+    ws: &mut Worksheet,
+    snapshot: &ProjectSnapshotDto,
+    fmt: &LengthFormat,
+    bold: &Format,
+    l: ExportLang,
+) -> Result<(), ExportError> {
+    ws.set_name(t(l, "Cinq longueurs")).map_err(xe)?;
+    let u = fmt.unit_label();
+    let names = [
+        t(l, "Parcours mesuré"),
+        t(l, "Majoration de parcours"),
+        t(l, "Mou"),
+        t(l, "Longueur requise"),
+        t(l, "Stock standard"),
+    ];
+    let mut headers: Vec<String> = vec![t(l, "Câble").into()];
+    headers.extend(names.iter().map(|n| format!("{n} ({u})")));
+    headers.extend(names.iter().map(|n| format!("{n} (µm)")));
+    let hs: Vec<&str> = headers.iter().map(String::as_str).collect();
+    let mut widths = vec![14.0];
+    widths.extend([20.0; 5]);
+    widths.extend([16.0; 5]);
+    header_row(ws, &hs, &widths, bold)?;
+    for (i, (route, r)) in snapshot.routes.iter().zip(&snapshot.results).enumerate() {
+        let row = i as u32 + 1;
+        let f = crate::five_lengths(r);
+        let vals = [
+            f.measured_um,
+            f.allowance_um,
+            f.slack_um,
+            f.required_um,
+            f.stock_um,
+        ];
+        write_text(ws, row, 0, &route.route_id)?;
+        for (k, v) in vals.iter().enumerate() {
+            if let Some(um) = v {
+                write_text(ws, row, 1 + k as u16, &len_text(*um, fmt))?;
+            }
+            write_um(ws, row, 6 + k as u16, *v)?;
+        }
+    }
+    Ok(())
+}
+
 fn info_sheet(
     ws: &mut Worksheet,
     snapshot: &ProjectSnapshotDto,
@@ -363,5 +410,6 @@ pub fn to_xlsx(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u
     findings_sheet(wb.add_worksheet(), snapshot, &bold, meta.lang)?;
     stock_sheet(wb.add_worksheet(), snapshot, fmt, &bold, meta.lang)?;
     info_sheet(wb.add_worksheet(), snapshot, meta, &bold)?;
+    five_lengths_sheet(wb.add_worksheet(), snapshot, fmt, &bold, meta.lang)?;
     wb.save_to_buffer().map_err(xe)
 }
