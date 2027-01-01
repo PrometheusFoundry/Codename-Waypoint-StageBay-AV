@@ -225,6 +225,7 @@ pub fn App() -> impl IntoView {
     let ws = Workspace::new();
     provide_context(ws);
     crate::shortcuts_ui::load(ws);
+    crate::library_fix_ui::load();
     crate::layout_prefs::install(ws);
     let section = RwSignal::new(crate::workspace_state::first_section());
     let vb: RwSignal<Option<crate::canvas::ViewBox>> = RwSignal::new(None);

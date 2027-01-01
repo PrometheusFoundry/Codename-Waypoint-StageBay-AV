@@ -192,6 +192,8 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         let (x, y) = crate::diagram_ui::next_free_spot(g.diagram_pos.get(label));
         place_at(entry, label.to_string(), x, y);
     };
+    // Bumped when a library correction is saved, so model lists are read again.
+    let lib_rev = RwSignal::new(0u32);
     let sel = RwSignal::new(SELECTED.with(|s| s.borrow().clone()));
     let pick = move |id: String| {
         SELECTED.with(|s| *s.borrow_mut() = id.clone());
@@ -330,6 +332,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             }) />
             <div class="pane-head"><h2>{tr("Ajouter un appareil")}</h2></div>
             {move || {
+                lib_rev.track();
                 let models = gear_link::models();
                 let chosen = models.iter().find(|m| m.id == lib_model.get()).cloned();
                 let details = chosen.map(|m| {
@@ -378,6 +381,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     };
 
     let centre = move || {
+        lib_rev.track();
         let g = gear();
         let Some(it) = g
             .item(&sel.get())
@@ -506,6 +510,8 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             </div>
             {mods}
             {routing}
+            {it.library.as_ref().map(|l| view! { <crate::library_fix_ui::LibraryFix model=l.model.clone()
+                on_change=Callback::new(move |()| lib_rev.update(|r| *r += 1)) /> })}
             <section>
                 <div class="card-head"><h3>{tr("Ajouter un module")}</h3></div>
                 <div class="gear-line" data-testid="gear-new-module">

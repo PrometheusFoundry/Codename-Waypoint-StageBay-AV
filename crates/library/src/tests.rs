@@ -587,3 +587,62 @@ fn targets_are_only_the_ports_a_patch_would_accept_in_the_right_direction() {
         gear_link::patch(&mut h, t.from, t.to, "").unwrap();
     }
 }
+
+#[test]
+fn a_users_correction_replaces_only_what_it_states_and_says_so_in_the_source() {
+    use crate::overrides::{Override, Overrides};
+    let mut o = Overrides::default();
+    o.set(
+        "barco-e2",
+        Override {
+            rack_units: Some(5),
+            weight_g: Some(30_000),
+            ..Override::default()
+        },
+    )
+    .unwrap();
+    let before = crate::gear_link::models();
+    let after = o.apply(before.clone());
+    let pick = |v: &[DeviceModel]| v.iter().find(|m| m.id == "barco-e2").unwrap().clone();
+    let (a, b) = (pick(&before), pick(&after));
+    assert_eq!((b.rack_units, b.weight_g), (Some(5), Some(30_000)));
+    assert_eq!((&b.name, &b.ports), (&a.name, &a.ports));
+    assert!(b.source.starts_with(&a.source) && b.source.contains("corrig"));
+    assert_eq!(after.len(), before.len());
+}
+
+#[test]
+fn an_empty_correction_removes_it_and_bad_values_are_refused() {
+    use crate::overrides::{Override, Overrides};
+    let mut o = Overrides::default();
+    let named = |n: &str| Override {
+        name: Some(n.into()),
+        ..Override::default()
+    };
+    o.set("barco-e2", named("E2 maison")).unwrap();
+    o.set("barco-e2", named("  ")).unwrap();
+    assert!(o.models.is_empty());
+    let tall = Override {
+        rack_units: Some(0),
+        ..Override::default()
+    };
+    assert!(o.set("barco-e2", tall).is_err());
+    assert!(o.set(" ", named("x")).is_err());
+}
+
+#[test]
+fn corrections_survive_the_file_and_a_broken_file_is_an_error_not_a_loss() {
+    use crate::overrides::{Override, Overrides};
+    let mut o = Overrides::default();
+    o.set(
+        "barco-e2",
+        Override {
+            manufacturer: Some("Barco".into()),
+            ..Override::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(Overrides::parse(&o.to_text()).unwrap(), o);
+    assert_eq!(Overrides::parse("").unwrap(), Overrides::default());
+    assert!(Overrides::parse("{oops").is_err());
+}

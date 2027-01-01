@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 pub fn models() -> Vec<DeviceModel> {
     let mut all = builtin::models();
     all.extend(avoffice::models());
-    all
+    crate::overrides::current().apply(all)
 }
 
 /// Rack units the catalogue gives for a placed library model; `None` for a model that is not
