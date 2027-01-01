@@ -4401,6 +4401,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     (
         "Le paquet de production est disponible dans l\u{2019}application de bureau.",
         "The production package is available in the desktop app.",
+    ),
     (
         "Corriger le mod\u{e8}le de biblioth\u{e8}que",
         "Correct the library model",
