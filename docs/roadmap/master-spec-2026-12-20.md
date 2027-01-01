@@ -5,6 +5,24 @@ Source: "CABLEPATH AV – Complete Functional Specification" (20 sections) sent 
 
 Nothing here is built by this change. It maps the spec onto the repository and proposes an order. Statuses come from the crates and UI modules present on `main` (4cb03d1) plus the language selector in PR 88. DONE means a tested, merged feature. Real-client-file, real macOS and external-product claims are marked separately.
 
+## 0. Status update, 2027-01-01 (main bb73461)
+
+The table in section 1 is the 2026-12-20 snapshot and is kept for history. Since then the following were merged (read from the code on main; nothing here was run in a real window unless a handoff says so).
+
+| Spec section | Now |
+|---|---|
+| 2 System Designer | Gear page with a 431-model catalogue, ports, matrix routing, groups, patch diagrams (`crates/gear`, `crates/library`, `gear_ui.rs`, `diagram_ui.rs`); rack planner with stacking and rear-panel patching (`crates/rack`); IP list (`crates/ipplan`); gear list with cases, bundles, spares (`crates/gearlist`) |
+| 4 LED Wall Designer | ledwalltool port in `crates/ledwall` and `ledwall_ui.rs` (parity matrix `docs/design/ledwalltool-parity-matrix-2026-12-20.md`), with label templates, label pictures, rigging tags and a drawing-revisions table |
+| 5 Projection | throw, lens and camera cones in `crates/rigging`. No edge-blend or warp calculator |
+| 6, 8, 10 Media server, playback | Flashback engine hosted in `crates/showplayer` on the Media Server page, with a cue workspace (`media_server_ui.rs`) |
+| 7 Audio console | Audio page (`audio_ui.rs`, `crates/audio`): strips, processing, scenes, OSC link |
+| 9 Show control | `crates/showctl` Cues page: memo, wait, light, OSC, server, media, control, lower third, still, slide, text, timer, fade, group, go to, countdown; hotkey and clock triggers |
+| 11, 13 Network | IP list, NDI source discovery and preview, Art-Net and sACN monitor (`crates/signalnet`). AES67 not present |
+| 14 Documentation | label sheets, cue sheet PDF, LED drawing set PDF, documentation PDF with document stamps |
+| 19 Navigation | ten workspaces on a bottom bar (`workspace_state.rs`) |
+
+Still missing on main: carts in the project cue list (the player pane has its own), a docked preview in the Media Server cue workspace, per-device locks in the show file, equipment asset register / check-out / maintenance (ADR-0021 plans compatibility rules only), library overrides across projects, AES67, control surfaces. Left out by the owner: MIDI and timecode triggers (2026-12-27), CAD drawing editor and deliveries from AV OFFICE (2026-12-22).
+
 ## 1. Spec sections against the repository
 
 | # | Spec section | Status | What exists / what is missing |
