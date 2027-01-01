@@ -60,6 +60,17 @@ the owner's, later.
 6. Cross-department rules: LED wall, projector throw, camera-safe zones.
 7. Live Operations panel shows state; cues can switch routes.
 
+### Slice 6: output plan (built, pure)
+`signalnet::output::plan_outputs` says, per destination, whether its routed
+source may be sent to a computer monitor (`Ready`) or why not (no route, not a
+screen kind, source not announced, no monitor assigned, monitor missing,
+monitor already used). It opens no window. The full-rate output is the next
+slice: a second helper process (`--ndi-output`) with its own borderless
+window on the assigned monitor, fed by the NDI receiver at source rate, so a
+fault there cannot end the show. The preview path (480 px, 5 images a second)
+is not used for output. Monitor assignments will be saved with the routes.
+NOT RUN: no real monitor, no real NDI.
+
 ## Not decided
 Where routes are saved (own table vs show-file kind), migration number
 (coordinate with slides and lower-thirds threads), SDK shipping.

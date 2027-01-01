@@ -7,7 +7,9 @@
 //! "connected" or "live" until a transport (a later slice) proves it.
 
 pub mod mdns;
+pub mod output;
 pub mod routes;
 
 pub use mdns::{NDI_SERVICE, NdiSource, ndi_query, parse_ndi_sources};
+pub use output::{Assignment, Monitor, OutputPlan, OutputState, plan_outputs};
 pub use routes::{Destination, DestinationKind, Finding, Route, RouteBook, check_routes};
