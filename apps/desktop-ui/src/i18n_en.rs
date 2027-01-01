@@ -4344,4 +4344,24 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Verrouiller la zone",
         "Lock the area",
     ),
+    (
+        "Corriger le mod\u{e8}le de biblioth\u{e8}que",
+        "Correct the library model",
+    ),
+    (
+        "Corrig\u{e9}",
+        "Corrected",
+    ),
+    (
+        "Vaut pour tous les projets sur cet ordinateur. Un champ vide garde la valeur du catalogue.",
+        "Applies to every project on this computer. An empty field keeps the catalogue value.",
+    ),
+    (
+        "Enregistrer la correction",
+        "Save the correction",
+    ),
+    (
+        "Revenir au catalogue",
+        "Back to the catalogue",
+    ),
 ];

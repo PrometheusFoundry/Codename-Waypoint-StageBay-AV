@@ -1139,6 +1139,23 @@ mod tauri_ipc {
             .map_err(|e| js_to_string(&e))
     }
 
+    /// The library corrections of this computer, `None` before the first one.
+    pub async fn load_library_overrides() -> Result<Option<String>, String> {
+        let out = tauri_invoke("load_library_overrides", js_sys::Object::new().into())
+            .await
+            .map_err(|e| js_to_string(&e))?;
+        Ok(out.as_string())
+    }
+
+    pub async fn save_library_overrides(text: &str) -> Result<(), String> {
+        let args = js_sys::JSON::parse(&serde_json::json!({ "text": text }).to_string())
+            .map_err(|e| js_to_string(&e))?;
+        tauri_invoke("save_library_overrides", args)
+            .await
+            .map(|_| ())
+            .map_err(|e| js_to_string(&e))
+    }
+
     /// The saved language text of this computer, `None` before any choice.
     pub async fn load_language() -> Result<Option<String>, String> {
         let out = tauri_invoke("load_language", js_sys::Object::new().into())
@@ -1232,11 +1249,11 @@ mod tauri_ipc {
 pub use tauri_ipc::{
     apply_inventory, audio_connect, audio_disconnect, audio_set, audio_snapshot, calculate_route,
     cancel_inventory, close_plan, dmx_send, dmx_watch_start, dmx_watch_status, dmx_watch_stop, inventory_status, list_routes, load_export_language,
-    load_language, load_last_project, load_layout, load_shortcuts, media_send, ndi_preview_start, ndi_preview_status, ndi_preview_stop, ndi_start,
+    load_language, load_last_project, load_library_overrides, load_layout, load_shortcuts, media_send, ndi_preview_start, ndi_preview_status, ndi_preview_stop, ndi_start,
     ndi_status, ndi_stop, now_iso, osc_send,
     pick_path, plan_command, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,
-    save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
+    save_library_overrides, save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
     sf_call, today_iso, ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory,
     ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
     ws_equipment_apply, ws_equipment_decide, ws_equipment_discard, ws_equipment_library,

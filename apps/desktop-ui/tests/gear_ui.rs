@@ -294,3 +294,23 @@ fn a_locked_device_says_so_and_offers_to_unlock_it_and_its_area() {
     assert!(html.contains("data-testid=\"gear-locked\""), "{html}");
     assert!(html.contains("Déverrouiller la zone FOH"), "{html}");
 }
+
+#[test]
+fn a_library_device_offers_to_correct_its_model_for_every_project() {
+    let mut g = Gear::default();
+    cablepath_library::gear_link::place_device(
+        &mut g,
+        "CAM1",
+        "Cam 1",
+        "gen-sdi-camera",
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(html.contains("data-testid=\"gear-libfix\""), "{html}");
+    assert!(html.contains("data-testid=\"libfix-save\""), "{html}");
+    // a hand-typed device has no library model to correct
+    let html = render(true, Some(rig()));
+    assert!(!html.contains("data-testid=\"gear-libfix\""), "{html}");
+}
