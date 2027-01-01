@@ -1097,7 +1097,12 @@ pub fn App() -> impl IntoView {
         }
         busy.set(true);
         leptos::task::spawn_local(async move {
-            export_result.set(Some(crate::api::ws_export(format).await));
+            // The plan picture is its own command; the rest are takeoff formats.
+            let r = match format {
+                "svg" | "png" => crate::api::ws_export_plan(format).await,
+                _ => crate::api::ws_export(format).await,
+            };
+            export_result.set(Some(r));
             busy.set(false);
             after_export();
         });

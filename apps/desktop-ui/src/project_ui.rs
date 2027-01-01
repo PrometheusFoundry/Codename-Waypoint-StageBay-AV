@@ -126,7 +126,7 @@ pub struct ProjectCtl {
     /// New department: (name, `#rrggbb`).
     pub on_department_add: Callback<(String, String)>,
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
-    /// `"csv"`, `"xlsx"` or `"pdf"`.
+    /// `"csv"`, `"xlsx"`, `"pdf"`, `"json"`, or the plan picture `"svg"` / `"png"`.
     pub on_export: Callback<&'static str>,
     /// Takeoff bulk actions (spec §10).
     pub takeoff: crate::takeoff::TakeoffCtl,
@@ -1128,6 +1128,9 @@ pub fn ExportBody(ctl: ProjectCtl) -> impl IntoView {
                 {button("csv", "CSV", "export-csv")}
                 {button("xlsx", "Excel", "export-xlsx")}
                 {button("pdf", "PDF", "export-pdf")}
+                {button("json", "JSON", "export-json")}
+                {button("svg", tr("Plan (SVG)"), "export-svg")}
+                {button("png", tr("Plan (PNG)"), "export-png")}
             </div>
             {move || why().map(|w| view! { <p class="muted small" data-testid="export-why">{w}</p> })}
             {move || ctl.export_ready.get().then(|| {
