@@ -168,6 +168,7 @@ fn tab_label(s: Section) -> &'static str {
         Section::MediaServer => tr("Serveur m\u{e9}dia"),
         Section::Audio => tr("Audio"),
         Section::Production => tr("Production"),
+        Section::Checks => tr("V\u{e9}rifications"),
     }
 }
 
@@ -1122,6 +1123,10 @@ pub fn AppView(
         Section::Production => {
             let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
             view! { <crate::production_ui::ProductionSection open=open /> }.into_any()
+        }
+        Section::Checks => {
+            let open = Signal::derive(move || project_ctl.is_some_and(|c| c.open.get()));
+            view! { <crate::checks_ui::ChecksSection open=open /> }.into_any()
         }
         Section::Settings => view! { <SettingsSection units=units stock=stock project=project_ctl keys=Some(ws) /> }.into_any(),
     }

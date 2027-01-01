@@ -553,6 +553,8 @@ dependencies = [
  "cablepath-avoffice",
  "cablepath-avolib",
  "cablepath-cad",
+ "cablepath-compat",
+ "cablepath-depgraph",
  "cablepath-domain",
  "cablepath-equipment",
  "cablepath-export",

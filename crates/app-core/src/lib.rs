@@ -9,6 +9,7 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod audiolink;
+pub mod checks;
 pub mod avoffice_import;
 pub mod diag;
 pub mod diskcheck;

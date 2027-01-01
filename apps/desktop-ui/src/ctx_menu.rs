@@ -810,6 +810,9 @@ fn page_items(ws: Workspace, s: Section) -> Vec<Item> {
                 "audio-link-toggle",
             ])
         }
+        Section::Checks => {
+            v = press_btns(&["checks-reload"]);
+        }
         Section::Production => {
             v = press_btns(&["prod-refresh"]);
             fields(&mut v, vec![type_in(tr("Nouveau spectacle"), "prod-name")]);

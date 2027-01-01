@@ -1703,6 +1703,14 @@ fn ws_produce_package(
     with_ws(&ws, |w| w.produce_package(&at).map(Into::into))
 }
 
+/// Compatibility findings (rack and port-level included) and what depends on each device.
+#[tauri::command]
+fn ws_equipment_checks(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::checks::ChecksDto, AppError> {
+    with_ws(&ws, |w| w.equipment_checks())
+}
+
 #[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
@@ -2467,6 +2475,7 @@ pub fn run() {
             sf_preview_revert,
             sf_revert_record,
             ws_produce_package,
+            ws_equipment_checks,
             sf_export_report,
             ws_remove_slack,
             ws_confirm_drawing_units,

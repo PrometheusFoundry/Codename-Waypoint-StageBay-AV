@@ -4,6 +4,7 @@
 //! (`*_um`); unresolved values are `null`. `resolved` comes from the core's
 //! `is_resolved()`, never from the UI.
 
+pub mod checks;
 pub mod equipment;
 pub mod i18n_msg;
 pub mod intake;

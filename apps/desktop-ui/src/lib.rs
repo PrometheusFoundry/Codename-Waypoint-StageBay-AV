@@ -9,6 +9,7 @@ pub mod audio_ui;
 pub mod avoffice_ui;
 pub mod backups_ui;
 pub mod canvas;
+pub mod checks_ui;
 pub mod components;
 pub mod concept_ui;
 pub mod ctx_menu;
