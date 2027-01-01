@@ -7,4 +7,5 @@ publish = false
 
 [dependencies]
 cablepath-gear = { path = "../gear" }
+cablepath-rack = { path = "../rack" }
 cablepath-signalflow = { path = "../signalflow" }
