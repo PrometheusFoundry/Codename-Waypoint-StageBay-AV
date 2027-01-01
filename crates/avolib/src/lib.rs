@@ -74,6 +74,15 @@ mod tests {
     }
 
     #[test]
+    fn no_unresolved_template_ids_or_names() {
+        for (id, name, _) in devices::DEVICES {
+            assert!(!id.contains('$') && !name.contains('$'), "template token in {id}");
+        }
+        assert_eq!(rack_units("aw-zenith100"), Some(3));
+        assert_eq!(rack_units("bm-vhm-8x4"), Some(1));
+    }
+
+    #[test]
     fn lookups_answer_known_ids_and_refuse_unknown_ones() {
         assert_eq!(rack_units("acc-drawer3"), Some(3));
         assert_eq!(rack_units("bm-vh-40"), Some(2));
