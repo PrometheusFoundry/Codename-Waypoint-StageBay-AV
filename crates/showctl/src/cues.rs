@@ -91,6 +91,8 @@ pub struct Cue {
     pub post_wait_ms: i64,
     pub cont: Continue,
     pub armed: bool,
+    /// Optional descriptive fields; metadata only.
+    pub meta: crate::cue_meta::CueMeta,
 }
 
 impl Cue {
@@ -105,6 +107,7 @@ impl Cue {
             post_wait_ms: 0,
             cont: Continue::None,
             armed: true,
+            meta: Default::default(),
         }
     }
 
