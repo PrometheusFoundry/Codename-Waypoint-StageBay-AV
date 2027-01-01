@@ -231,9 +231,15 @@ fn a_stale_document_is_flagged_and_a_current_one_is_not() {
     };
     let h = package_with(None, false, vec![d("stale", Some("B"))]);
     assert!(h.contains("data-state=\"stale\""), "{h}");
-    assert!(h.contains("donn\u{e9}es ont chang\u{e9}") || h.contains("données ont changé"), "{h}");
+    assert!(
+        h.contains("donn\u{e9}es ont chang\u{e9}") || h.contains("données ont changé"),
+        "{h}"
+    );
     let h = package_with(None, false, vec![d("current", Some("A"))]);
-    assert!(h.contains("data-state=\"current\"") && !h.contains("ont chang"), "{h}");
+    assert!(
+        h.contains("data-state=\"current\"") && !h.contains("ont chang"),
+        "{h}"
+    );
     let h = package_with(None, false, vec![d("never", None)]);
     assert!(h.contains("Jamais"), "{h}");
 }
@@ -241,12 +247,21 @@ fn a_stale_document_is_flagged_and_a_current_one_is_not() {
 #[test]
 fn a_free_record_can_be_claimed_my_own_can_be_returned_and_a_colleagues_needs_a_reason() {
     let h = history_held(None, vec![], None, None, None, "dee");
-    assert!(h.contains("checkout-out") && !h.contains("checkout-in"), "{h}");
+    assert!(
+        h.contains("checkout-out") && !h.contains("checkout-in"),
+        "{h}"
+    );
     let h = history_held(None, vec![], None, None, Some("dee"), "dee");
-    assert!(h.contains("checkout-mine") && h.contains("checkout-in"), "{h}");
+    assert!(
+        h.contains("checkout-mine") && h.contains("checkout-in"),
+        "{h}"
+    );
     let h = history_held(None, vec![], None, None, Some("amy"), "dee");
     assert!(h.contains("checkout-other") && h.contains("amy"), "{h}");
     let btn = &h[h.find("checkout-take").unwrap()..];
-    assert!(btn[..btn.find('>').unwrap()].contains("disabled"), "no reason yet: {h}");
+    assert!(
+        btn[..btn.find('>').unwrap()].contains("disabled"),
+        "no reason yet: {h}"
+    );
     assert!(h.contains("checkout-reason"));
 }

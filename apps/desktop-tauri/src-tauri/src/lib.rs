@@ -1475,6 +1475,14 @@ fn server_run(
     with_net(&st, |n| n.run(&servers, &items))
 }
 
+/// Commands run so far this session and how far each got (newest first).
+#[tauri::command]
+fn server_ledger(
+    st: State<'_, ServerNetState>,
+) -> Result<Vec<cablepath_app_dto::showcontrol::CommandRecordDto>, AppError> {
+    with_net(&st, |n| n.ledger_rows())
+}
+
 /// The lazily opened OSC output.
 struct OscOut(std::sync::Mutex<Option<cablepath_app_core::dmxout::OscSender>>);
 
@@ -2529,6 +2537,7 @@ pub fn run() {
             ws_equipment_checks,
             ws_document_states,
             sf_checkouts,
+            server_ledger,
             sf_checkout_of,
             sf_check_out,
             sf_check_in,

@@ -304,6 +304,36 @@ impl ServerNet {
         &self.ledger
     }
 
+    /// The ledger as the screen shows it, newest first.
+    pub fn ledger_rows(&self) -> Vec<cablepath_app_dto::showcontrol::CommandRecordDto> {
+        let mut rows: Vec<_> = self
+            .ledger
+            .records()
+            .iter()
+            .map(|r| cablepath_app_dto::showcontrol::CommandRecordDto {
+                id: r.id,
+                cue_id: r.cue_id,
+                adapter: r.adapter.clone(),
+                state: match r.state {
+                    CommandState::Planned => "planned",
+                    CommandState::Ready => "ready",
+                    CommandState::Triggered => "triggered",
+                    CommandState::Sent => "sent",
+                    CommandState::Acknowledged => "acknowledged",
+                    CommandState::Failed => "failed",
+                    CommandState::Unknown => "unknown",
+                }
+                .into(),
+                confirmed: r.state.is_confirmed(),
+                can_acknowledge: r.can_acknowledge,
+                reason: r.reason.clone(),
+                at_ms: r.at_ms,
+            })
+            .collect();
+        rows.reverse();
+        rows
+    }
+
     /// Say which cue and moment the next commands belong to.
     pub fn set_context(&mut self, cue_id: u32, now_ms: i64) {
         self.cue_id = cue_id;

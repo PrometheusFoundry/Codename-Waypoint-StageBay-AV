@@ -456,7 +456,10 @@ pub fn PackageView(
             .map(|d| {
                 let (label, cls) = match d.state.as_str() {
                     "current" => (tr("\u{c0} jour"), "chip mini"),
-                    "stale" => (tr("P\u{e9}rim\u{e9} : les donn\u{e9}es ont chang\u{e9}"), "chip mini warn"),
+                    "stale" => (
+                        tr("P\u{e9}rim\u{e9} : les donn\u{e9}es ont chang\u{e9}"),
+                        "chip mini warn",
+                    ),
                     _ => (tr("Jamais g\u{e9}n\u{e9}r\u{e9}"), "chip mini"),
                 };
                 view! {
@@ -704,7 +707,8 @@ pub mod connected {
         let error: RwSignal<Option<String>> = RwSignal::new(None);
         let load_docs = move || {
             leptos::task::spawn_local(async move {
-                match sf_call::<Vec<DocStateDto>>("ws_document_states", serde_json::json!({})).await {
+                match sf_call::<Vec<DocStateDto>>("ws_document_states", serde_json::json!({})).await
+                {
                     Ok(d) => docs.set(d),
                     Err(e) => error.set(Some(e)),
                 }

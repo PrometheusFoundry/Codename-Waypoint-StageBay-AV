@@ -362,3 +362,28 @@ fn simulation_commands_stay_sent_never_confirmed() {
     assert_eq!(r.state, CommandState::Sent);
     assert!(!r.can_acknowledge);
 }
+
+#[test]
+fn ledger_rows_for_the_screen_list_newest_first_and_only_acknowledged_is_confirmed() {
+    let (port, _log) = resolume();
+    let mut net = ServerNet::new();
+    let servers = [srv("r", "resolume", port)];
+    net.set_context(7, 1000);
+    net.run(
+        &servers,
+        &[clip("r", "3001", "Ocean v2", "Fond", Action::On)],
+    );
+    net.set_on("r", true);
+    net.set_context(7, 2000);
+    net.run(
+        &servers,
+        &[clip("r", "3001", "Ocean v2", "Fond", Action::On)],
+    );
+    let rows = net.ledger_rows();
+    assert_eq!(rows.len(), 2);
+    // newest first
+    assert_eq!((rows[0].state.as_str(), rows[0].confirmed), ("acknowledged", true));
+    assert_eq!((rows[1].state.as_str(), rows[1].confirmed), ("failed", false));
+    assert!(rows[1].reason.as_deref().is_some_and(|s| !s.is_empty()));
+    assert_eq!(rows[0].cue_id, 7);
+}

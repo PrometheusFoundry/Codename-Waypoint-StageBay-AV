@@ -190,7 +190,10 @@ fn checkouts_are_advisory_need_write_and_taking_over_needs_a_reason() {
     assert!(w.sf_checkout_of("dee", "amp-1").unwrap().is_none());
     w.sf_check_out("amp-1", "dee", "patch de la salle").unwrap();
     let c = w.sf_checkout_of("vic", "amp-1").unwrap().unwrap();
-    assert_eq!((c.person.as_str(), c.note.as_str()), ("dee", "patch de la salle"));
+    assert_eq!(
+        (c.person.as_str(), c.note.as_str()),
+        ("dee", "patch de la salle")
+    );
     assert_eq!(w.sf_checkouts("vic").unwrap().len(), 1);
     // a viewer cannot claim a record; the holder is named when someone else tries
     assert!(w.sf_check_out("amp-1", "vic", "").is_err());
@@ -202,9 +205,15 @@ fn checkouts_are_advisory_need_write_and_taking_over_needs_a_reason() {
     assert!(w.sf_check_in("amp-1", "amy").is_err());
     assert!(w.sf_take_over("amp-1", "amy", "  ").is_err());
     w.sf_take_over("amp-1", "amy", "dee est parti").unwrap();
-    assert_eq!(w.sf_checkout_of("dee", "amp-1").unwrap().unwrap().person, "amy");
+    assert_eq!(
+        w.sf_checkout_of("dee", "amp-1").unwrap().unwrap().person,
+        "amy"
+    );
     w.sf_check_in("amp-1", "amy").unwrap();
     assert!(w.sf_checkouts("dee").unwrap().is_empty());
     // the record was never locked: writes still go through while it was held
-    assert!(w.sf_put_record(&rec("{\"gain\":9}", Some(3)), "dee").is_ok());
+    assert!(
+        w.sf_put_record(&rec("{\"gain\":9}", Some(3)), "dee")
+            .is_ok()
+    );
 }

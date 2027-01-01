@@ -189,11 +189,7 @@ impl ProjectWorkspace {
     }
 
     /// Who holds a record, if anyone (needs Read on the record).
-    pub fn sf_checkout_of(
-        &self,
-        person: &str,
-        id: &str,
-    ) -> Result<Option<CheckoutDto>, AppError> {
+    pub fn sf_checkout_of(&self, person: &str, id: &str) -> Result<Option<CheckoutDto>, AppError> {
         self.sf_need_record_read(person, id)?;
         Ok(self
             .store_ref()
