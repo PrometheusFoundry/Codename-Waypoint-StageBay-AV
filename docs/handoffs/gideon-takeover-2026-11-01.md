@@ -2,7 +2,7 @@
 
 - **Date:** 2026-11-01
 - **From:** Claude Code (orchestrator for Phase 0 through the Tauri shell)
-- **To:** GIDEON on the PC (`C:\Users\m.ahmed\gideon`), which manages the project from now on
+- **To:** GIDEON on the PC (`C:\Users\<user>\gideon`), which manages the project from now on
 - **Requested by:** Mubeen, 2026-11-01: "send the entire project to gideon and gideon will manage from there"
 
 ## 1. What the project is
@@ -15,7 +15,7 @@ stays **unresolved** and is never estimated. All lengths are integer micrometres
 
 | Thing | Location |
 |---|---|
-| Working copy (PC) | `C:\Users\m.ahmed\CablePath-AV` |
+| Working copy (PC) | `C:\Users\<user>\CablePath-AV` |
 | GitHub | https://github.com/ahmedibnmubeen-ops/Codename-Waypoint---CablePath-AV |
 | Default branch | `main` (108830f) |
 | Active branch | `feat/tauri-shell`, draft **PR #1** "Tauri 2 desktop shell and UI review fixes" |
@@ -27,8 +27,8 @@ stays **unresolved** and is never estimated. All lengths are integer micrometres
 | Obsidian | `Gideon/Projects.md`, `Waypoint - CablePath AV/Home.md`, `Waypoint - CablePath AV/CablePath Status.md` |
 | Windows build output | `target\release\cablepath-desktop-tauri.exe`, `target\release\bundle\nsis\`, `target\release\bundle\msi\` |
 
-The user's other clone `C:\Users\m.ahmed\Codename-Waypoint---CablePath-AV` is theirs. Leave it alone.
-`C:\Users\m.ahmed\paddock` is a different app. Do not modify it.
+The user's other clone `C:\Users\<user>\Codename-Waypoint---CablePath-AV` is theirs. Leave it alone.
+`C:\Users\<user>\paddock` is a different app. Do not modify it.
 
 ## 3. Architecture (as built)
 
@@ -55,7 +55,7 @@ The user's other clone `C:\Users\m.ahmed\Codename-Waypoint---CablePath-AV` is th
 
 ## 5. Open items for GIDEON (priority order)
 
-1. **Register on the Gideon board.** The user does Open project on `C:\Users\m.ahmed\CablePath-AV`.
+1. **Register on the Gideon board.** The user does Open project on `C:\Users\<user>\CablePath-AV`.
    Edit `boards.json` only with Gideon closed and from outside the Claude package.
 2. **PR #1.** Run a CRITIC review of DT-014 and 84d4ece (not by the worker who wrote them).
    Answer the review comments. The user merges; never merge it yourself.

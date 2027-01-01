@@ -67,5 +67,5 @@ CRITIC findings that affect behaviour.
 - The toolbar is crowded at 1208 px while routing (from FORGE A).
 
 ## Next step
-Run the PC demo of this branch in the `C:\Users\m.ahmed\CablePath-AV-pr4`
+Run the PC demo of this branch in the `C:\Users\<user>\CablePath-AV-pr4`
 worktree, then address F6 and F9.

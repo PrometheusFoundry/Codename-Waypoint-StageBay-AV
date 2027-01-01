@@ -34,7 +34,7 @@ See the results block at the end of this file.
 - With a path left in the project field, "New project" reuses the field and skips the save window. This is existing design; clear the field to get the window.
 - The error text for an existing folder is French from the store ("existe déjà").
 - `origin/main` 6e13587 did not build the desktop crate (missing `cablepath_showctl`); fixed on main by #233, which this branch includes.
-- The user's own checkout `C:\Users\m.ahmed\StageBay` is 30 commits behind with uncommitted edits in `components.rs` and `render.rs`; it was not touched. Work was done in worktree `C:\Users\m.ahmed\StageBay-create-project`.
+- The user's own checkout `C:\Users\<user>\StageBay` is 30 commits behind with uncommitted edits in `components.rs` and `render.rs`; it was not touched. Work was done in worktree `C:\Users\<user>\StageBay-create-project`.
 
 ## Next step
 Review the draft PR; then walk cancel, read-only and moved-folder cases in the Windows app.
