@@ -689,6 +689,18 @@ pub fn label_sheet_pdf(
     start_slot: u32,
     title: &str,
 ) -> Vec<u8> {
+    let lines = ["{cable}", "{from} > {to}", "{length}  {type}"].map(String::from);
+    label_sheet_pdf_with(records, sheet, start_slot, title, &lines)
+}
+
+/// Label sheet with the project's three template lines (first line bold).
+pub fn label_sheet_pdf_with(
+    records: &[cablepath_labels::LabelRecord],
+    sheet: &cablepath_labels::LabelSheet,
+    start_slot: u32,
+    title: &str,
+    template: &[String; 3],
+) -> Vec<u8> {
     let pt = |inches: f64| (inches * 72.0).round() as i32;
     let (pw, ph) = (pt(sheet.page_w), pt(sheet.page_h));
     let placed = cablepath_labels::layout(records, sheet, start_slot);
@@ -698,9 +710,9 @@ pub fn label_sheet_pdf(
     for pl in &placed {
         let rec = &records[pl.record];
         let lines = [
-            ("{cable}", true, 10),
-            ("{from} > {to}", false, 8),
-            ("{length}  {type}", false, 8),
+            (template[0].as_str(), true, 10),
+            (template[1].as_str(), false, 8),
+            (template[2].as_str(), false, 8),
         ];
         let (x, w, h) = (pt(pl.frame.x), pt(pl.frame.w), pt(pl.frame.h));
         let top = ph - pt(pl.frame.y);

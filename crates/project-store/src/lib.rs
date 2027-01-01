@@ -1355,6 +1355,20 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ) STRICT;
     ",
     ),
+    (
+        53,
+        "cable label template: three text lines per label (ADR-0022)",
+        "
+    CREATE TABLE cable_label_template (
+        id    INTEGER PRIMARY KEY CHECK (id = 1),
+        line1 TEXT NOT NULL,
+        line2 TEXT NOT NULL,
+        line3 TEXT NOT NULL
+    ) STRICT;
+    INSERT INTO cable_label_template (id, line1, line2, line3)
+        VALUES (1, '{cable}', '{from} > {to}', '{length}  {type}');
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1466,6 +1480,7 @@ mod audio;
 mod backups;
 mod cable_departments;
 pub mod cable_ids;
+mod label_template;
 mod ceiling;
 mod changes;
 mod checkouts;
@@ -1503,6 +1518,7 @@ pub use cable_departments::{CableDepartmentRecord, check_color as check_cable_co
 pub use ceiling::CeilingRecord;
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use checkouts::Checkout;
+pub use label_template::{DEFAULT_LABEL_LINES, check_label_lines};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use docstamps::{DocStamp, source_hash as doc_source_hash};

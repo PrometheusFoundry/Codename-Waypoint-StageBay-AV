@@ -2268,6 +2268,28 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// The three lines printed on each cable label.
+    pub fn label_template(&self) -> Result<Vec<String>, AppError> {
+        Ok(self.store.label_lines().map_err(store_err)?.to_vec())
+    }
+
+    /// Set the label lines (1 to 80 characters each; first line is bold).
+    /// A `{field}` that labels do not have is refused, so a typo never
+    /// prints as literal text.
+    pub fn set_label_template(&mut self, lines: &[String]) -> Result<Vec<String>, AppError> {
+        for l in lines {
+            let unknown = cablepath_export::unknown_fields(l);
+            if !unknown.is_empty() {
+                return Err(AppError::Export(format!(
+                    "champ d'étiquette inconnu : {} (champs : {})",
+                    unknown.join(", "),
+                    cablepath_export::LABEL_FIELDS.join(", ")
+                )));
+            }
+        }
+        Ok(self.store.set_label_lines(lines).map_err(store_err)?.to_vec())
+    }
+
     /// The project's cable ID pattern (empty = `C-nnn`).
     pub fn cable_id_pattern(&self) -> Result<String, AppError> {
         self.store.cable_id_pattern().map_err(store_err)
@@ -3896,8 +3918,14 @@ impl ProjectWorkspace {
         };
         let records = cablepath_export::label_records(&snap, &meta, copies)
             .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
-        let bytes =
-            cablepath_export::label_sheet_pdf(&records, sheet, start_slot, &meta.project_name);
+        let template = self.store.label_lines().map_err(store_err)?;
+        let bytes = cablepath_export::label_sheet_pdf_with(
+            &records,
+            sheet,
+            start_slot,
+            &meta.project_name,
+            &template,
+        );
         let path = self.write_export("etiquettes", "pdf", generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),

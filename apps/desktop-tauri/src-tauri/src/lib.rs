@@ -493,6 +493,22 @@ fn ws_trace_typed(
     })
 }
 
+/// The three lines printed on each cable label.
+#[tauri::command]
+fn ws_label_template(ws: State<'_, Workspace>) -> Result<Vec<String>, AppError> {
+    with_ws(&ws, |w| w.label_template())
+}
+
+/// Set the cable label lines (fields: cable, from, to, type, connector,
+/// length, status, notes, department, route_type).
+#[tauri::command]
+fn ws_set_label_template(
+    lines: Vec<String>,
+    ws: State<'_, Workspace>,
+) -> Result<Vec<String>, AppError> {
+    with_ws(&ws, |w| w.set_label_template(&lines))
+}
+
 /// The project's cable ID pattern (empty = `C-nnn`).
 #[tauri::command]
 fn ws_cable_id_pattern(ws: State<'_, Workspace>) -> Result<String, AppError> {
@@ -2472,6 +2488,8 @@ pub fn run() {
             ws_trace,
             ws_trace_typed,
             ws_cable_id_pattern,
+            ws_label_template,
+            ws_set_label_template,
             ws_set_cable_id_pattern,
             ws_trace_named_department,
             ws_edit_route,

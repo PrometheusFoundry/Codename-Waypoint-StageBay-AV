@@ -124,3 +124,37 @@ fn ids_follow_the_pattern_and_are_never_reused() {
     assert!(ws.trace_with_rule(&p, Some("audio"), Some("NOPE")).is_err());
     assert_eq!(ids(&ws).len(), n);
 }
+
+#[test]
+fn label_template_is_checked_saved_and_survives_reopening() {
+    let root = tmp("label");
+    let (project, mut ws) = build(&root);
+    assert_eq!(
+        ws.label_template().unwrap(),
+        ["{cable}", "{from} > {to}", "{length}  {type}"]
+    );
+    let lines = |a: &str, b: &str, c: &str| vec![a.to_string(), b.to_string(), c.to_string()];
+    // Unknown field, wrong line count, empty or too long line: refused, nothing changes.
+    assert!(
+        ws.set_label_template(&lines("{cable}", "{oops}", "{to}"))
+            .is_err()
+    );
+    assert!(ws.set_label_template(&["{cable}".to_string()]).is_err());
+    assert!(
+        ws.set_label_template(&lines("{cable}", "", "{to}"))
+            .is_err()
+    );
+    assert!(
+        ws.set_label_template(&lines("{cable}", &"x".repeat(81), "{to}"))
+            .is_err()
+    );
+    assert_eq!(ws.label_template().unwrap()[1], "{from} > {to}");
+    ws.set_label_template(&lines("{cable}", "{department} / {route_type}", "{to}"))
+        .unwrap();
+    drop(ws);
+    let ws = ProjectWorkspace::open(&project).unwrap();
+    assert_eq!(
+        ws.label_template().unwrap()[1],
+        "{department} / {route_type}"
+    );
+}

@@ -59,3 +59,31 @@ fn label_sheet_pdf_is_a_valid_deterministic_pdf_with_the_cables() {
     let f = sheet.frame(4);
     assert!(f.y > sheet.frame(0).y);
 }
+
+#[test]
+fn a_custom_template_prints_department_and_route_type_and_the_default_is_unchanged() {
+    use cablepath_export::{LABEL_FIELDS, label_sheet_pdf, label_sheet_pdf_with, unknown_fields};
+    let mut snap = snapshot(&SyntheticProject::new()).unwrap();
+    snap.routes[0].department = Some("Audio".into());
+    snap.routes[0].route_type = Some("tray".into());
+    let recs = label_records(&snap, &meta(), 1).unwrap();
+    assert_eq!(recs[0].values["route_type"], "tray");
+    assert_eq!(recs[0].values["department"], "Audio");
+    let sheet = preset("avery-5160").unwrap();
+    // Default lines give the same bytes as the fixed layout.
+    let dflt = ["{cable}", "{from} > {to}", "{length}  {type}"].map(String::from);
+    assert_eq!(
+        label_sheet_pdf(&recs, sheet, 0, "T"),
+        label_sheet_pdf_with(&recs, sheet, 0, "T", &dflt)
+    );
+    let custom = ["{cable}", "{department} / {route_type}", "{to}"].map(String::from);
+    let pdf = label_sheet_pdf_with(&recs, sheet, 0, "T", &custom);
+    assert!(String::from_utf8_lossy(&pdf).contains("(Audio / tray)"));
+    // Unknown fields are found; known ones are not.
+    assert_eq!(unknown_fields("{cable} {oops} {to}"), ["oops"]);
+    assert!(
+        LABEL_FIELDS
+            .iter()
+            .all(|f| unknown_fields(&format!("{{{f}}}")).is_empty())
+    );
+}

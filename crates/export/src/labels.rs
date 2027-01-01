@@ -9,6 +9,36 @@ use crate::{ExportError, ExportMeta, cable_rows};
 use cablepath_app_dto::ProjectSnapshotDto;
 use cablepath_labels::LabelRecord;
 
+/// The fields a label template may use.
+pub const LABEL_FIELDS: [&str; 10] = [
+    "cable",
+    "from",
+    "to",
+    "type",
+    "connector",
+    "length",
+    "status",
+    "notes",
+    "department",
+    "route_type",
+];
+
+/// The `{field}` names in a template line that are not known fields.
+pub fn unknown_fields(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = line;
+    while let Some(open) = rest.find('{') {
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else { break };
+        let key = &after[..close];
+        if !LABEL_FIELDS.contains(&key) {
+            out.push(key.to_string());
+        }
+        rest = &after[close + 1..];
+    }
+    out
+}
+
 /// One record per cable, in snapshot order, `copies` labels each.
 pub fn label_records(
     snapshot: &ProjectSnapshotDto,
@@ -17,7 +47,8 @@ pub fn label_records(
 ) -> Result<Vec<LabelRecord>, ExportError> {
     Ok(cable_rows(snapshot, meta)?
         .into_iter()
-        .map(|r| {
+        .zip(&snapshot.routes)
+        .map(|(r, route)| {
             let length = if !r.resolved {
                 "?".to_string()
             } else if !r.stock_txt.is_empty() {
@@ -39,6 +70,8 @@ pub fn label_records(
                 ("length", length),
                 ("status", status.to_string()),
                 ("notes", r.notes),
+                ("department", r.department),
+                ("route_type", route.route_type.clone().unwrap_or_default()),
             ]
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
