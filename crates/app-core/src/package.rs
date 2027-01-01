@@ -150,3 +150,28 @@ impl ProjectWorkspace {
         })
     }
 }
+
+impl From<PackageReport> for cablepath_app_dto::showfile::PackageReportDto {
+    fn from(r: PackageReport) -> Self {
+        use cablepath_app_dto::showfile::{PackageFileDto, PackageSkipDto};
+        Self {
+            folder: r.folder,
+            revision: r.revision,
+            included: r
+                .included
+                .into_iter()
+                .map(|(document, file, bytes, sha256)| PackageFileDto {
+                    document,
+                    file,
+                    bytes,
+                    sha256,
+                })
+                .collect(),
+            skipped: r
+                .skipped
+                .into_iter()
+                .map(|(document, reason)| PackageSkipDto { document, reason })
+                .collect(),
+        }
+    }
+}

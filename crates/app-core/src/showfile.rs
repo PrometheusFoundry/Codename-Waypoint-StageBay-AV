@@ -199,7 +199,7 @@ fn change_dto(c: cablepath_project_store::ChangeRecord) -> ChangeDto {
 impl ProjectWorkspace {
     /// Look for changes written since the last sweep and raise the notices.
     /// Called after every record write; the actor is the writer.
-    fn sf_sweep(&mut self, actor: &str) -> Result<(), AppError> {
+    pub(crate) fn sf_sweep(&mut self, actor: &str) -> Result<(), AppError> {
         self.store_mut().raise_pending_changes(actor).map_err(err)?;
         Ok(())
     }

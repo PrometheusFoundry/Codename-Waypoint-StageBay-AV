@@ -19,6 +19,10 @@ pub enum Tab {
     Departments,
     Changes,
     Reports,
+    /// Project-wide timeline, and the history of a record (compare, restore).
+    Activity,
+    /// One-click production package.
+    Package,
 }
 
 /// A department's name in the interface language; `None` is the Master.
@@ -179,6 +183,8 @@ pub fn ProductionView(
             Tab::Departments => departments_tab(&st, &inbox.get(), sel).into_any(),
             Tab::Changes => changes_tab(&st, &inbox.get(), note, on_ack).into_any(),
             Tab::Reports => reports_tab(&st, on_report).into_any(),
+            Tab::Activity => activity_tab(&st, person).into_any(),
+            Tab::Package => package_tab().into_any(),
         }
     };
 
@@ -191,6 +197,8 @@ pub fn ProductionView(
                         {tab_btn(Tab::Departments, tr("D\u{e9}partements"), "prod-tab-departments")}
                         {tab_btn(Tab::Changes, tr("Changements"), "prod-tab-changes")}
                         {tab_btn(Tab::Reports, tr("Rapports"), "prod-tab-reports")}
+                        {tab_btn(Tab::Activity, tr("Activit\u{e9}"), "prod-tab-activity")}
+                        {tab_btn(Tab::Package, tr("Paquet"), "prod-tab-package")}
                     </div>
                 })}
                 <span class="spacer"></span>
@@ -490,6 +498,33 @@ fn reports_tab(
             <p class="muted">{tr("Les rapports sont \u{e9}crits dans le dossier exports du projet ; un fichier existant n\u{2019}est jamais remplac\u{e9}.")}</p>
         </div>
     }
+}
+
+/// Timeline and record history: they read the backend, so the browser demo
+/// only says so.
+#[cfg(feature = "tauri")]
+fn activity_tab(st: &ShowFileStateDto, person: RwSignal<String>) -> impl IntoView {
+    let departments: Vec<(String, String)> = st
+        .departments
+        .iter()
+        .map(|d| (d.id.clone(), dept_label(st, &Some(d.id.clone()))))
+        .collect();
+    view! { <crate::history_ui::connected::ActivityPanel person=person departments=departments /> }
+}
+
+#[cfg(not(feature = "tauri"))]
+fn activity_tab(_st: &ShowFileStateDto, _person: RwSignal<String>) -> impl IntoView {
+    view! { <p class="muted split-main" data-testid="prod-activity-desktop-only">{tr("L\u{2019}activit\u{e9} est disponible dans l\u{2019}application de bureau.")}</p> }
+}
+
+#[cfg(feature = "tauri")]
+fn package_tab() -> impl IntoView {
+    view! { <crate::history_ui::connected::PackagePanel /> }
+}
+
+#[cfg(not(feature = "tauri"))]
+fn package_tab() -> impl IntoView {
+    view! { <p class="muted split-main" data-testid="prod-package-desktop-only">{tr("Le paquet de production est disponible dans l\u{2019}application de bureau.")}</p> }
 }
 
 /// The section as the shell shows it. In the desktop build it talks to the
