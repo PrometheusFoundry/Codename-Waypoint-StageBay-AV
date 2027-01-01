@@ -96,3 +96,11 @@ fn preview_facts_give_size_ratio_rate_and_transparency() {
     assert!(text.contains("29.97"), "{text}");
     assert_eq!(ratio_text(0, 0), "");
 }
+
+/// The preview picture is a `data:` image; the app's security rule must let it
+/// through (the browser test harness has no such rule).
+#[test]
+fn the_app_security_rule_allows_the_preview_picture() {
+    let conf = include_str!("../../desktop-tauri/src-tauri/tauri.conf.json");
+    assert!(conf.contains("img-src 'self' data:;"));
+}
