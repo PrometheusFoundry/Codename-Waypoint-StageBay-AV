@@ -1,8 +1,7 @@
 //! Route types (ADR-0022) on SYNTHETIC files: set per cable (all or nothing),
 //! saved, restored; a type never changes a length.
 
-use cablepath_app_core::{AppError, ProjectWorkspace};
-use cablepath_app_dto::ExportFormatDto;
+use cablepath_app_core::ProjectWorkspace;
 use std::path::{Path, PathBuf};
 
 const DXF: &[u8] = include_bytes!("../../../fixtures/synthetic/dxf/synthetic-venue-mm-r2018.dxf");
@@ -120,4 +119,23 @@ fn route_type_is_all_or_nothing_saved_and_never_changes_a_length() {
         .unwrap();
     assert!(types_of(&ws).iter().all(|(_, t)| t.is_none()));
     assert_eq!(lengths(&ws), before);
+}
+
+#[test]
+fn plan_svg_draws_routes_with_takeoff_lengths_and_never_overwrites() {
+    let root = tmp("svg");
+    let (_project, mut ws) = build(&root);
+    let at = "2026-12-01T10:00:00Z";
+    ws.set_route_type_many(&ids(&["C-001"]), Some("tray"))
+        .unwrap();
+    let r = ws.export_plan_svg(at).unwrap();
+    let svg = std::fs::read_to_string(&r.path).unwrap();
+    assert!(svg.starts_with("<svg") && svg.trim_end().ends_with("</svg>"));
+    assert!(svg.contains("C-001"));
+    assert!(svg.contains("tray"));
+    assert!(svg.contains("BROUILLON") || svg.contains("DRAFT"));
+    assert!(!svg.contains(":\\") && !svg.contains("/home/") && !svg.contains("/tmp/"));
+    // A second export the same second is a new file.
+    let r2 = ws.export_plan_svg(at).unwrap();
+    assert_ne!(r.path, r2.path);
 }

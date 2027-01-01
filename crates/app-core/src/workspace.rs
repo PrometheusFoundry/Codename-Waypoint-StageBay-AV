@@ -4082,6 +4082,40 @@ impl ProjectWorkspace {
         })
     }
 
+    /// Write the open plan with its traced routes as one SVG to
+    /// `<project>/exports/<name>-plan-<stamp>.svg`. Refused when no drawing is
+    /// open or no cable is traced; never replaces a file. Lengths are the
+    /// takeoff's; an unresolved cable is dashed and marked `?`.
+    pub fn export_plan_svg(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        let state = self
+            .plan()
+            .ok_or_else(|| AppError::Export("aucun plan ouvert".into()))?
+            .state()?;
+        if state.traced.is_empty() {
+            return Err(AppError::Export(
+                "rien à exporter : tracez au moins un câble".into(),
+            ));
+        }
+        let meta = ExportMeta {
+            project_name: self.name(),
+            generated_at: generated_at.to_string(),
+            synthetic: state.synthetic,
+            approved: false,
+            length_format: *self.measurement.display(),
+            lang: self.export_lang,
+            validation: Vec::new(),
+        };
+        let svg = cablepath_export::plan_svg(&state, &meta)
+            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let path = self.write_export("plan", "svg", generated_at, svg.as_bytes())?;
+        Ok(ExportResultDto {
+            path: path.to_string_lossy().into_owned(),
+            size_bytes: svg.len() as u64,
+            route_count: state.snapshot.summary.route_count,
+            unresolved_count: state.snapshot.summary.unresolved_route_ids.len() as u32,
+        })
+    }
+
     /// Write every sub-diagram of the equipment patch (VIDEO, NETWORK, ...) as one SVG sheet to
     /// `<project>/exports/schemas-de-patch-<stamp>.svg`. Refused when no patch joins library
     /// ports; never replaces a file. `route_count` is the number of sub-diagrams.
