@@ -10,6 +10,7 @@
 pub mod channels;
 pub mod command;
 pub mod control;
+pub mod cue_meta;
 pub mod cues;
 pub mod dmx;
 pub mod dmxin;
