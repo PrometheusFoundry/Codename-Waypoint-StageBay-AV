@@ -1,0 +1,48 @@
+# ADR-0020: Equipment intelligence and compatibility
+
+- Status: PROPOSED (awaiting owner approval). Plan only, no code.
+- Date: 2027-01-01.
+
+## Context
+Ideas phase 1: one device record, port-level signal flow, a compatibility
+engine, rack links, and a dependency graph. The repo already holds most pieces
+in separate crates (read 2027-01-01 at main 3adfa87; tests not run for this ADR).
+
+## What exists (do not duplicate)
+- `gear::Item`: project device instance. Modules with `Port { id, label, signal, dir, connector }`,
+  `PowerSpec { draw_w, capacity_w, source }` (None = unknown, never zero), per-port `PortInfo`
+  (ip, resolution, rate), matrix `routes`, `LibraryRef`. `Patch` joins two `End { item, port }`
+  with an optional takeoff cable id.
+- `equipment::EquipmentType`: library type built from GDTF (weight g, body mm, modes). No ports.
+- `avolib`: AV OFFICE device and LED tile spec data. `rack`: placements. `ipplan`: networks.
+- `signalflow`: device-to-device links and length limits supplied by the caller.
+
+## Gaps
+1. `signal` and `connector` are free text, so "HDMI" and "hdmi " cannot be checked reliably.
+2. `signalflow::Link` is device-level; it does not use `gear::Patch` port ends.
+3. No weight, size, rack height or datasheet reference on `gear::Item`; these live in `equipment`/`avolib`.
+4. No compatibility rules, no findings model shared across crates, no dependency graph.
+
+## Decision (proposed)
+1. `gear::Item` stays the single project-level device record. `equipment` and `avolib` stay catalogue
+   sources that fill it through `LibraryRef`; no second device type is added.
+2. Add optional, sourced fields to the record: physical (weight g, size mm, rack U), datasheet reference,
+   and per-port normalized `signal_kind` and `connector_kind` alongside the user's typed text (typed text
+   kept as raw). Each value carries a source; unknown stays unknown.
+3. `signalflow` reads `gear::Patch` port ends. Checks: direction, connector, format, port already used.
+   Length limits remain caller data; no built-in limit is invented.
+4. New pure crate `compat`: rules as versioned data (rule id, version, inputs), findings at
+   Error / Warning / Information / Accepted exception, with reviewer history on exceptions.
+5. `rack` and `ipplan` consume the device record; their findings use the same finding type.
+6. New pure crate `depgraph`: edges device to patch, cable takeoff, rack, power, network, LED. A device
+   change marks dependents "needs review". It never rewrites their values.
+
+## Non-goals
+Simulation, network health, documentation generator, UI (later ADRs). No GPL/AGPL code
+(EasySchematic and SoundDocs are AGPL: ideas only). No runtime dependency on Gideon.
+
+## Acceptance (per step)
+Synthetic fixtures only. Deterministic output. Migration for any stored field. Report checks not run.
+
+## Steps
+0 this ADR. 1 typed kinds plus physical fields. 2 port-level signal flow. 3 `compat`. 4 rack links. 5 `depgraph`.
