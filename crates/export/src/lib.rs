@@ -28,6 +28,7 @@ mod labels;
 pub mod led_labels_pdf;
 pub mod led_pdf;
 mod needs_csv;
+mod plan_svg;
 mod pdf;
 mod report;
 mod xlsx;
@@ -37,6 +38,7 @@ pub use json::{JSON_SCHEMA_VERSION, to_json};
 pub use labels::{LABEL_FIELDS, label_records, unknown_fields};
 pub use needs_csv::{cable_needs_cables_csv, cable_needs_csv};
 pub use pdf::{label_sheet_pdf, label_sheet_pdf_with, to_pdf};
+pub use plan_svg::plan_svg;
 pub use report::{report_pdf, report_xlsx};
 pub use xlsx::to_xlsx;
 
