@@ -280,3 +280,12 @@ pub struct DocStateDto {
     /// Revision letter of the latest generation, when there is one.
     pub revision: Option<String>,
 }
+
+/// Who is working on a record right now (advisory; it blocks nothing).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckoutDto {
+    pub record_id: String,
+    pub person: String,
+    pub at: String,
+    pub note: String,
+}

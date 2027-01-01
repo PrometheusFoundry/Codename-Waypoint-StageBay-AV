@@ -1703,6 +1703,49 @@ fn ws_produce_package(
     with_ws(&ws, |w| w.produce_package(&at).map(Into::into))
 }
 
+#[tauri::command]
+fn sf_checkouts(
+    person: String,
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::showfile::CheckoutDto>, AppError> {
+    with_ws(&ws, |w| w.sf_checkouts(&person))
+}
+
+#[tauri::command]
+fn sf_checkout_of(
+    person: String,
+    id: String,
+    ws: State<'_, Workspace>,
+) -> Result<Option<cablepath_app_dto::showfile::CheckoutDto>, AppError> {
+    with_ws(&ws, |w| w.sf_checkout_of(&person, &id))
+}
+
+/// Advisory "I am working on this record" note; blocks nobody.
+#[tauri::command]
+fn sf_check_out(
+    person: String,
+    id: String,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<(), AppError> {
+    with_ws(&ws, |w| w.sf_check_out(&id, &person, &note))
+}
+
+#[tauri::command]
+fn sf_check_in(person: String, id: String, ws: State<'_, Workspace>) -> Result<(), AppError> {
+    with_ws(&ws, |w| w.sf_check_in(&id, &person))
+}
+
+#[tauri::command]
+fn sf_take_over(
+    person: String,
+    id: String,
+    reason: String,
+    ws: State<'_, Workspace>,
+) -> Result<(), AppError> {
+    with_ws(&ws, |w| w.sf_take_over(&id, &person, &reason))
+}
+
 /// Which generated documents still match the project data.
 #[tauri::command]
 fn ws_document_states(
@@ -2485,6 +2528,11 @@ pub fn run() {
             ws_produce_package,
             ws_equipment_checks,
             ws_document_states,
+            sf_checkouts,
+            sf_checkout_of,
+            sf_check_out,
+            sf_check_in,
+            sf_take_over,
             sf_export_report,
             ws_remove_slack,
             ws_confirm_drawing_units,

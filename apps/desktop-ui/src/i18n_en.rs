@@ -4442,4 +4442,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("P\u{e9}rim\u{e9} : les donn\u{e9}es ont chang\u{e9}", "Out of date: the data has changed"),
     ("Jamais g\u{e9}n\u{e9}r\u{e9}", "Never generated"),
     ("Documentation (baies, liste IP, liste mat\u{e9}riel)", "Documentation (racks, IP list, gear list)"),
+    ("En cours de travail", "Being worked on"),
+    ("Indicatif : cela ne bloque personne, cela dit aux autres de demander d\u{2019}abord.", "Advisory: it blocks nobody, it tells others to ask first."),
+    ("Je travaille dessus", "I am working on it"),
+    ("Vous avez cet objet depuis", "You have had this since"),
+    ("Le rendre", "Give it back"),
+    ("Quelqu\u{2019}un travaille dessus :", "Someone is working on it:"),
 ];

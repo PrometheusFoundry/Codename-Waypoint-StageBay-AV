@@ -74,6 +74,8 @@ pub fn size_text(bytes: u64) -> String {
 #[component]
 pub fn ActivityView(
     events: Signal<Vec<ActivityEventDto>>,
+    /// Records someone says they are working on now (advisory).
+    checkouts: Signal<Vec<CheckoutDto>>,
     departments: Vec<(String, String)>,
     kind: RwSignal<String>,
     dept: RwSignal<String>,
@@ -130,8 +132,36 @@ pub fn ActivityView(
             .collect_view()
             .into_any()
     };
+    let held = move || {
+        let c = checkouts.get();
+        (!c.is_empty()).then(|| {
+            let rows = c
+                .into_iter()
+                .map(|x| {
+                    let id = x.record_id.clone();
+                    view! {
+                        <tr data-testid="checkout-row">
+                            <td><button type="button" class="link" on:click=move |_| on_history.run(id.clone())>{x.record_id.clone()}</button></td>
+                            <td>{x.person.clone()}</td><td class="mono">{x.at.clone()}</td><td>{x.note.clone()}</td>
+                        </tr>
+                    }
+                })
+                .collect_view();
+            view! {
+                <section data-testid="checkouts">
+                    <h4>{tr("En cours de travail")}</h4>
+                    <table class="table">
+                        <thead><tr><th>{tr("Objet")}</th><th>{tr("Personne")}</th><th>{tr("Date")}</th><th>{tr("Note")}</th></tr></thead>
+                        <tbody>{rows}</tbody>
+                    </table>
+                    <p class="muted">{tr("Indicatif : cela ne bloque personne, cela dit aux autres de demander d\u{2019}abord.")}</p>
+                </section>
+            }
+        })
+    };
     view! {
         <div class="split-main" data-testid="prod-activity">
+            {held}
             <div class="btn-row">
                 <label>{tr("Type")}
                     <select class="field" data-testid="activity-kind"
@@ -180,6 +210,14 @@ pub fn HistoryView(
     diff: Signal<Vec<FieldDiffDto>>,
     preview: Signal<Option<RevertPreviewDto>>,
     note: RwSignal<String>,
+    /// Who holds the record now, if anyone, and who is using the screen.
+    checkout: Signal<Option<CheckoutDto>>,
+    person: Signal<String>,
+    /// Note for "I am working on this".
+    on_check_out: Callback<String>,
+    on_check_in: Callback<()>,
+    /// Reason for taking it from its holder.
+    on_take_over: Callback<String>,
     #[prop(into)] error: Signal<Option<String>>,
     #[prop(into)] message: Signal<Option<String>>,
     on_pick: Callback<i64>,
@@ -188,6 +226,43 @@ pub fn HistoryView(
     on_close: Callback<()>,
 ) -> impl IntoView {
     let confirming = RwSignal::new(false);
+    let co_text = RwSignal::new(String::new());
+    let checkout_block = move || {
+        let me = person.get();
+        let body = match checkout.get() {
+            None => view! {
+                <div class="btn-row">
+                    <input class="field" data-testid="checkout-note" placeholder=tr("Note (facultatif)")
+                        prop:value=move || co_text.get() on:input=move |e| co_text.set(event_target_value(&e)) />
+                    <button type="button" class="btn" data-testid="checkout-out"
+                        on:click=move |_| on_check_out.run(co_text.get_untracked())>{tr("Je travaille dessus")}</button>
+                </div>
+            }.into_any(),
+            Some(c) if !me.is_empty() && c.person == me => view! {
+                <div class="btn-row">
+                    <span data-testid="checkout-mine">{tr("Vous avez cet objet depuis")}" "{c.at.clone()}</span>
+                    <button type="button" class="btn" data-testid="checkout-in"
+                        on:click=move |_| on_check_in.run(())>{tr("Le rendre")}</button>
+                </div>
+            }.into_any(),
+            Some(c) => view! {
+                <div class="btn-row">
+                    <span data-testid="checkout-other">{tr("Quelqu\u{2019}un travaille dessus :")}" "{c.person.clone()}" \u{b7} "{c.at.clone()}" "{c.note.clone()}</span>
+                    <input class="field" data-testid="checkout-reason" placeholder=tr("Raison")
+                        prop:value=move || co_text.get() on:input=move |e| co_text.set(event_target_value(&e)) />
+                    <button type="button" class="btn" data-testid="checkout-take"
+                        disabled=move || co_text.get().trim().is_empty()
+                        on:click=move |_| on_take_over.run(co_text.get_untracked())>{tr("Reprendre")}</button>
+                </div>
+            }.into_any(),
+        };
+        view! {
+            <section data-testid="checkout-block">
+                {body}
+                <p class="muted">{tr("Indicatif : cela ne bloque personne, cela dit aux autres de demander d\u{2019}abord.")}</p>
+            </section>
+        }
+    };
     let rev_rows = move || {
         let revs = revisions.get();
         let latest = revs.last().map(|r| r.revision);
@@ -308,6 +383,7 @@ pub fn HistoryView(
                 <span class="spacer"></span>
                 <button type="button" class="btn" data-testid="history-close" on:click=move |_| on_close.run(())>{tr("Retour \u{e0} l\u{2019}activit\u{e9}")}</button>
             </div>
+            {checkout_block}
             {move || error.get().map(|e| view! { <p class="error" role="alert" data-testid="history-error">{e}</p> })}
             {move || message.get().map(|m| view! { <p class="muted" role="status" data-testid="history-message">{m}</p> })}
             <table class="table">
@@ -430,9 +506,23 @@ pub mod connected {
         let actor = RwSignal::new(String::new());
         let error: RwSignal<Option<String>> = RwSignal::new(None);
         let open: RwSignal<Option<String>> = RwSignal::new(None);
+        let checkouts: RwSignal<Vec<CheckoutDto>> = RwSignal::new(Vec::new());
 
         let reload = move || {
             let p = person.get_untracked();
+            {
+                let p = p.clone();
+                leptos::task::spawn_local(async move {
+                    if let Ok(c) = sf_call::<Vec<CheckoutDto>>(
+                        "sf_checkouts",
+                        serde_json::json!({ "person": p }),
+                    )
+                    .await
+                    {
+                        checkouts.set(c);
+                    }
+                });
+            }
             let opt = |s: String| (!s.trim().is_empty()).then_some(s);
             let filter = ActivityFilterDto {
                 dept: opt(dept.get_untracked()),
@@ -460,7 +550,7 @@ pub mod connected {
             {move || match open.get() {
                 Some(id) => view! { <HistoryPanel person=person record_id=id on_close=Callback::new(move |_| { open.set(None); reload() }) /> }.into_any(),
                 None => view! {
-                    <ActivityView events=events.into() departments=departments.clone() kind=kind dept=dept actor=actor
+                    <ActivityView events=events.into() checkouts=checkouts.into() departments=departments.clone() kind=kind dept=dept actor=actor
                         error=error on_reload=Callback::new(move |_| reload())
                         on_history=Callback::new(move |id: String| open.set(Some(id))) />
                 }.into_any(),
@@ -482,11 +572,25 @@ pub mod connected {
         let note = RwSignal::new(String::new());
         let error: RwSignal<Option<String>> = RwSignal::new(None);
         let message: RwSignal<Option<String>> = RwSignal::new(None);
+        let checkout: RwSignal<Option<CheckoutDto>> = RwSignal::new(None);
 
         let id = StoredValue::new(record_id.clone());
         let load = move || {
             let p = person.get_untracked();
             let rid = id.get_value();
+            {
+                let (p, rid) = (p.clone(), rid.clone());
+                leptos::task::spawn_local(async move {
+                    if let Ok(c) = sf_call::<Option<CheckoutDto>>(
+                        "sf_checkout_of",
+                        serde_json::json!({ "person": p, "id": rid }),
+                    )
+                    .await
+                    {
+                        checkout.set(c);
+                    }
+                });
+            }
             leptos::task::spawn_local(async move {
                 match sf_call::<Vec<RevisionDto>>(
                     "sf_record_revisions",
@@ -562,9 +666,30 @@ pub mod connected {
                 }
             });
         };
+        let co = move |cmd: &'static str, extra: serde_json::Value| {
+            let p = person.get_untracked();
+            let rid = id.get_value();
+            leptos::task::spawn_local(async move {
+                let mut args = serde_json::json!({ "person": p, "id": rid });
+                if let (Some(a), Some(e)) = (args.as_object_mut(), extra.as_object()) {
+                    a.extend(e.clone());
+                }
+                match sf_call::<serde_json::Value>(cmd, args).await {
+                    Ok(_) => {
+                        error.set(None);
+                        load();
+                    }
+                    Err(e) => error.set(Some(e)),
+                }
+            });
+        };
         view! {
             <HistoryView record_id=record_id revisions=revisions.into() picked=picked diff=diff.into()
                 preview=preview.into() note=note error=error message=message
+                checkout=checkout.into() person=Signal::derive(move || person.get())
+                on_check_out=Callback::new(move |n: String| co("sf_check_out", serde_json::json!({ "note": n })))
+                on_check_in=Callback::new(move |_| co("sf_check_in", serde_json::json!({})))
+                on_take_over=Callback::new(move |r: String| co("sf_take_over", serde_json::json!({ "reason": r })))
                 on_pick=Callback::new(move |n| pick(n)) on_restore=Callback::new(move |_| restore())
                 on_close=on_close />
         }
