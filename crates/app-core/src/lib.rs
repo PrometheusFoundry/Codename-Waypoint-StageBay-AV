@@ -26,6 +26,7 @@ pub mod inventory;
 pub mod library;
 pub mod library_csv;
 pub mod memory;
+pub mod package;
 pub mod mvr_import;
 pub mod pdf_slides;
 pub mod pptx_slides;

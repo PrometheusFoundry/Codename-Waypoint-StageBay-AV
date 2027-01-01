@@ -6,6 +6,8 @@ description = "Pure-Rust application layer: ProjectSource trait and a synthetic 
 publish = false
 
 [dependencies]
+# SHA-256 of package files (MIT/Apache-2.0, pure Rust, offline; already used by project-store).
+sha2 = "0.10.9"
 cablepath-signalnet = { path = "../signalnet" }
 # Picks the network card for mDNS (std cannot). MIT OR Apache-2.0, already in Cargo.lock, offline.
 socket2 = { version = "0.6", features = ["all"] }
