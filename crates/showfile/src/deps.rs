@@ -53,6 +53,14 @@ pub fn check_rule(r: &Rule) -> Result<(), WriteError> {
     Ok(())
 }
 
+/// JSON text of one top-level field of a payload, `None` when the payload is
+/// not a JSON object or has no such field.
+pub fn field_json(payload: &str, field: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(payload)
+        .ok()
+        .and_then(|v| v.get(field).map(|x| x.to_string()))
+}
+
 /// Top-level payload fields whose value differs between two JSON objects
 /// (added, removed or changed), sorted. Anything that is not a JSON object
 /// counts as empty, so a malformed side shows every field of the other.

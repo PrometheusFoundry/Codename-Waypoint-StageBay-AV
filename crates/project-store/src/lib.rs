@@ -1420,6 +1420,7 @@ pub struct ProjectStore {
     dir: PathBuf,
 }
 
+mod activity;
 mod archive;
 mod audio;
 mod backups;
@@ -1439,6 +1440,7 @@ mod net_routes;
 mod package_file;
 mod permissions;
 mod reports;
+mod revisions;
 mod rigging;
 mod show;
 mod showfile;
@@ -1448,6 +1450,7 @@ mod stock;
 mod sync;
 mod validation;
 mod workspace;
+pub use activity::{ActivityEvent, ActivityFilter};
 pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, publish_new_file, verify_archive};
 pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
@@ -1466,6 +1469,7 @@ pub use equipment::{
 pub use intake::IntakeDocs;
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use permissions::GrantRecord;
+pub use revisions::{FieldDiff, RevertPreview, version_label};
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,

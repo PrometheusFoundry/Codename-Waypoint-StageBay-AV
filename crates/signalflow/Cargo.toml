@@ -6,3 +6,4 @@ description = "Pure, offline signal flow model: devices, links and per-signal le
 publish = false
 
 [dependencies]
+cablepath-gear = { path = "../gear" }

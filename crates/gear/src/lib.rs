@@ -78,10 +78,120 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub routes: BTreeMap<String, String>,
     pub modules: Vec<Module>,
+    /// Size, weight and rack height with their source (ADR-0021). `None` means not stated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physical: Option<Physical>,
+    /// Datasheet reference (file name or URL) the physical and power figures come from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub datasheet: String,
     /// Locked against changes by accident (AV OFFICE parity A2). Not a security boundary:
     /// anyone can unlock it, then change it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+}
+
+/// Physical facts about a device. Every field is `None` until stated: never read as zero.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Physical {
+    #[serde(default)]
+    pub weight_g: Option<u32>,
+    #[serde(default)]
+    pub width_mm: Option<u32>,
+    #[serde(default)]
+    pub height_mm: Option<u32>,
+    #[serde(default)]
+    pub depth_mm: Option<u32>,
+    /// Rack height in rack units (1U = 1).
+    #[serde(default)]
+    pub rack_u: Option<u16>,
+    /// Where the figures come from (datasheet, measurement, user).
+    #[serde(default)]
+    pub source: String,
+}
+
+/// Normalized signal family of a port, read from the free text the user typed. `Other`
+/// keeps text that is not recognised: it is never guessed into a family.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SignalKind {
+    Hdmi,
+    Sdi,
+    DisplayPort,
+    Ethernet,
+    Dante,
+    Ndi,
+    AudioAnalog,
+    AudioDigital,
+    Dmx,
+    Power,
+    Other,
+}
+
+/// Normalized connector family, read from typed text. See [`SignalKind`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ConnectorKind {
+    Hdmi,
+    Bnc,
+    DisplayPort,
+    Rj45,
+    Xlr,
+    Iec,
+    Nema,
+    Other,
+}
+
+fn norm(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Signal family of typed text, ignoring case, spaces and punctuation. Empty text is `None`.
+pub fn signal_kind(text: &str) -> Option<SignalKind> {
+    let n = norm(text);
+    if n.is_empty() {
+        return None;
+    }
+    Some(match n.as_str() {
+        "hdmi" => SignalKind::Hdmi,
+        "sdi" | "3gsdi" | "6gsdi" | "12gsdi" | "hdsdi" => SignalKind::Sdi,
+        "displayport" | "dp" => SignalKind::DisplayPort,
+        "ethernet" | "rj45" | "lan" => SignalKind::Ethernet,
+        "dante" => SignalKind::Dante,
+        "ndi" => SignalKind::Ndi,
+        "xlranalog" | "analog" | "analogaudio" | "line" | "mic" => SignalKind::AudioAnalog,
+        "aes" | "aesebu" | "aes3" | "adat" | "spdif" => SignalKind::AudioDigital,
+        "dmx" | "dmx512" => SignalKind::Dmx,
+        "alimentation" | "power" | "ac" => SignalKind::Power,
+        _ => SignalKind::Other,
+    })
+}
+
+/// Connector family of typed text, ignoring case, spaces and punctuation. Empty text is `None`.
+pub fn connector_kind(text: &str) -> Option<ConnectorKind> {
+    let n = norm(text);
+    if n.is_empty() {
+        return None;
+    }
+    Some(match n.as_str() {
+        "hdmi" => ConnectorKind::Hdmi,
+        "bnc" => ConnectorKind::Bnc,
+        "displayport" | "dp" => ConnectorKind::DisplayPort,
+        "rj45" | "ethercon" => ConnectorKind::Rj45,
+        "xlr" | "xlr3" | "xlr5" => ConnectorKind::Xlr,
+        "iec" | "c13" | "c14" => ConnectorKind::Iec,
+        s if s.starts_with("nema") => ConnectorKind::Nema,
+        _ => ConnectorKind::Other,
+    })
+}
+
+impl Port {
+    pub fn signal_kind(&self) -> Option<SignalKind> {
+        signal_kind(&self.signal)
+    }
+    pub fn connector_kind(&self) -> Option<ConnectorKind> {
+        connector_kind(&self.connector)
+    }
 }
 
 /// What the user states about one port (AV OFFICE parity A11): its IP address, the picture
@@ -100,7 +210,10 @@ pub struct PortInfo {
 
 impl PortInfo {
     pub fn is_empty(&self) -> bool {
-        self.ip.is_empty() && self.resolution.is_empty() && self.rate.is_empty() && self.note.is_empty()
+        self.ip.is_empty()
+            && self.resolution.is_empty()
+            && self.rate.is_empty()
+            && self.note.is_empty()
     }
 }
 
@@ -332,8 +445,15 @@ impl Gear {
         y: i32,
         current: &BTreeMap<String, (i32, i32)>,
     ) -> Result<usize, String> {
-        let group = self.item(item).ok_or("Appareil introuvable.")?.group.trim().to_string();
-        let from = *current.get(item).ok_or("Position de l\u{2019}appareil inconnue.")?;
+        let group = self
+            .item(item)
+            .ok_or("Appareil introuvable.")?
+            .group
+            .trim()
+            .to_string();
+        let from = *current
+            .get(item)
+            .ok_or("Position de l\u{2019}appareil inconnue.")?;
         let (dx, dy) = (x - from.0, y - from.1);
         let members: Vec<String> = self
             .items
@@ -393,16 +513,28 @@ impl Gear {
 
     /// Set the per-port information of `port` on `item`. Values are trimmed; an all-empty
     /// record is removed. Refused when the item or the port does not exist.
-    pub fn set_port_info(&mut self, item: &str, port: &str, mut info: PortInfo) -> Result<(), String> {
+    pub fn set_port_info(
+        &mut self,
+        item: &str,
+        port: &str,
+        mut info: PortInfo,
+    ) -> Result<(), String> {
         let it = self
             .items
             .iter_mut()
             .find(|i| i.id == item)
             .ok_or_else(|| format!("Appareil \u{ab}\u{a0}{item}\u{a0}\u{bb} inconnu."))?;
         if it.port(port).is_none() {
-            return Err(format!("Port \u{ab}\u{a0}{port}\u{a0}\u{bb} inconnu sur {item}."));
+            return Err(format!(
+                "Port \u{ab}\u{a0}{port}\u{a0}\u{bb} inconnu sur {item}."
+            ));
         }
-        for f in [&mut info.ip, &mut info.resolution, &mut info.rate, &mut info.note] {
+        for f in [
+            &mut info.ip,
+            &mut info.resolution,
+            &mut info.rate,
+            &mut info.note,
+        ] {
             *f = f.trim().to_string();
         }
         if info.is_empty() {
@@ -423,8 +555,16 @@ impl Gear {
             .ok_or_else(|| format!("Appareil \u{ab}\u{a0}{item}\u{a0}\u{bb} inconnu."))?;
         match it.port(output) {
             Some((_, p)) if p.dir != Dir::In => {}
-            Some(_) => return Err(format!("Le port \u{ab}\u{a0}{output}\u{a0}\u{bb} est une entr\u{e9}e.")),
-            None => return Err(format!("Port \u{ab}\u{a0}{output}\u{a0}\u{bb} inconnu sur {item}.")),
+            Some(_) => {
+                return Err(format!(
+                    "Le port \u{ab}\u{a0}{output}\u{a0}\u{bb} est une entr\u{e9}e."
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "Port \u{ab}\u{a0}{output}\u{a0}\u{bb} inconnu sur {item}."
+                ));
+            }
         }
         if input.is_empty() {
             it.routes.remove(output);
@@ -432,8 +572,16 @@ impl Gear {
         }
         match it.port(input) {
             Some((_, p)) if p.dir != Dir::Out => {}
-            Some(_) => return Err(format!("Le port \u{ab}\u{a0}{input}\u{a0}\u{bb} est une sortie.")),
-            None => return Err(format!("Port \u{ab}\u{a0}{input}\u{a0}\u{bb} inconnu sur {item}.")),
+            Some(_) => {
+                return Err(format!(
+                    "Le port \u{ab}\u{a0}{input}\u{a0}\u{bb} est une sortie."
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "Port \u{ab}\u{a0}{input}\u{a0}\u{bb} inconnu sur {item}."
+                ));
+            }
         }
         it.routes.insert(output.to_string(), input.to_string());
         Ok(())
@@ -486,7 +634,8 @@ impl Gear {
             .collect();
         it.modules.retain(|m| m.id != module);
         it.port_info.retain(|k, _| !gone.contains(k));
-        it.routes.retain(|o, i| !gone.contains(o) && !gone.contains(i));
+        it.routes
+            .retain(|o, i| !gone.contains(o) && !gone.contains(i));
         self.patches.retain(|p| {
             !(p.from.item == item && gone.contains(&p.from.port)
                 || p.to.item == item && gone.contains(&p.to.port))
@@ -682,6 +831,44 @@ pub fn patch_list_csv(rows: &[Row]) -> String {
         out.push('\n');
     }
     out
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::*;
+
+    #[test]
+    fn kinds_ignore_case_space_and_punctuation() {
+        assert_eq!(signal_kind(" hdmi "), Some(SignalKind::Hdmi));
+        assert_eq!(signal_kind("HDMI"), Some(SignalKind::Hdmi));
+        assert_eq!(signal_kind("12G-SDI"), Some(SignalKind::Sdi));
+        assert_eq!(signal_kind("XLR analog"), Some(SignalKind::AudioAnalog));
+        assert_eq!(connector_kind("NEMA 5-15"), Some(ConnectorKind::Nema));
+        assert_eq!(connector_kind("RJ-45"), Some(ConnectorKind::Rj45));
+    }
+
+    #[test]
+    fn empty_is_none_and_unknown_is_other_never_guessed() {
+        assert_eq!(signal_kind("  "), None);
+        assert_eq!(connector_kind(""), None);
+        assert_eq!(signal_kind("Flux capacitor"), Some(SignalKind::Other));
+        assert_eq!(connector_kind("Speakon"), Some(ConnectorKind::Other));
+    }
+
+    #[test]
+    fn old_item_json_without_new_fields_still_loads() {
+        let it: Item = serde_json::from_str(r#"{"id":"a","name":"A","modules":[]}"#).unwrap();
+        assert!(it.physical.is_none() && it.datasheet.is_empty());
+        let back = serde_json::to_string(&it).unwrap();
+        assert!(!back.contains("physical") && !back.contains("datasheet"));
+    }
+
+    #[test]
+    fn unstated_physical_is_none_not_zero() {
+        let p = Physical::default();
+        assert_eq!(p.weight_g, None);
+        assert_eq!(p.rack_u, None);
+    }
 }
 
 #[cfg(test)]
