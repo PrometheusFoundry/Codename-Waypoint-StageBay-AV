@@ -188,3 +188,82 @@ fn only_pdf_bytes_are_read_as_pdf() {
     assert!(!is_pdf(include_bytes!("fixtures/synthetic-pull.xlsx")));
     assert!(is_pdf(SCAN) && is_pdf(LOCKED) && is_pdf(SPLIT));
 }
+
+/// A synthetic text PDF of `pages` pages, each with a header line and one cable line, built in
+/// memory (no fixture file). Columns start at x = 50, 150 and 250.
+fn pdf_of_pages(pages: usize) -> Vec<u8> {
+    let mut out: Vec<u8> = b"%PDF-1.4\n".to_vec();
+    let mut offsets: Vec<usize> = Vec::new();
+    let mut add = |out: &mut Vec<u8>, body: Vec<u8>| {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n", offsets.len()).as_bytes());
+        out.extend_from_slice(&body);
+        out.extend_from_slice(b"\nendobj\n");
+    };
+    let kids: String = (0..pages).map(|p| format!("{} 0 R ", 4 + 2 * p)).collect();
+    add(&mut out, b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+    add(
+        &mut out,
+        format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>").into_bytes(),
+    );
+    add(
+        &mut out,
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+            .to_vec(),
+    );
+    for p in 0..pages {
+        let row = |y: u32, a: &str, b: &str, c: &str| {
+            format!(
+                "BT /F1 10 Tf 50 {y} Td ({a}) Tj ET BT /F1 10 Tf 150 {y} Td ({b}) Tj ET \
+                 BT /F1 10 Tf 250 {y} Td ({c}) Tj ET\n"
+            )
+        };
+        let mut content = String::new();
+        content += &row(740, "Item #", "D\\351part", "Arriv\\351e");
+        content += &row(720, &format!("C-{p:03}"), "RACK-01", "SPK-L");
+        let page_obj = 4 + 2 * p;
+        add(
+            &mut out,
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] \
+                 /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>",
+                page_obj + 1
+            )
+            .into_bytes(),
+        );
+        let mut stream = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+        stream.extend_from_slice(content.as_bytes());
+        stream.extend_from_slice(b"endstream");
+        add(&mut out, stream);
+    }
+    let xref = out.len();
+    out.extend_from_slice(
+        format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1).as_bytes(),
+    );
+    for o in &offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            offsets.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+#[test]
+fn a_56_page_sheet_is_read_and_a_151_page_one_is_refused() {
+    // A rental pull sheet can run past 50 pages (a real one had 56); ADR-0006 allows 150.
+    let long = pdf_of_pages(56);
+    let s = read(&long, &ReadOptions::default()).unwrap();
+    assert!(s.missing.is_empty(), "{:?}", s.missing);
+    assert_eq!(s.header_line, 1);
+    // The header repeats on every later page and is noted, not read as a cable.
+    assert_eq!(s.rows.len(), 56);
+    assert_eq!(s.rows[55].cable_id, "C-055");
+    let too_long = pdf_of_pages(151);
+    let e = read(&too_long, &ReadOptions::default()).unwrap_err();
+    assert!(e.to_string().contains("151"), "{e}");
+}
