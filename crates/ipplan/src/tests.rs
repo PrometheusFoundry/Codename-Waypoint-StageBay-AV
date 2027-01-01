@@ -224,3 +224,191 @@ fn a_port_ip_typed_on_the_gear_page_is_listed_edited_and_checked() {
     assert_eq!(g.item("a").unwrap().port_info["eth2"].ip, "10.0.1.6");
     assert_eq!(g.item("a").unwrap().port_info["eth2"].rate, "1G", "other fields are kept");
 }
+
+// ---- topology (network plan slice 1) ----
+
+use crate::topology::{Addressing, PortLink, Switch, Uplink};
+
+fn sw(id: &str, vlans: &[u16]) -> Switch {
+    Switch {
+        id: id.into(),
+        name: id.to_uppercase(),
+        port_count: Some(24),
+        max_speed_mbps: Some(1000),
+        vlans: vlans.to_vec(),
+        ..Default::default()
+    }
+}
+
+fn link(id: &str, device: &str, s: &str, port: &str) -> PortLink {
+    PortLink {
+        id: id.into(),
+        device: device.into(),
+        switch: s.into(),
+        port: port.into(),
+        ..Default::default()
+    }
+}
+
+fn keys(p: &IpPlan, g: &Gear) -> Vec<String> {
+    p.check(g).into_iter().map(|f| f.key).collect()
+}
+
+#[test]
+fn old_plans_without_topology_load_and_stay_quiet() {
+    let p: IpPlan = serde_json::from_str(r#"{"networks":[],"entries":[]}"#).unwrap();
+    assert!(p.switches.is_empty() && p.links.is_empty() && p.uplinks.is_empty());
+    // Devices with an address are not nagged about ports until a switch exists.
+    assert!(keys(&p, &gear(&[("A", "10.0.1.5")])).is_empty());
+    let back: IpPlan = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+}
+
+#[test]
+fn add_refuses_bad_input() {
+    let mut p = plan();
+    assert!(p.add_switch(Switch::default()).is_err());
+    p.add_switch(sw("s1", &[10])).unwrap();
+    assert!(p.add_switch(sw("s1", &[])).is_err());
+    assert!(p.add_link(link("l1", "A", "nope", "1")).is_err());
+    assert!(p.add_link(link("l1", "A", "s1", " ")).is_err());
+    p.add_link(link("l1", "A", "s1", "1")).unwrap();
+    assert!(p.add_link(link("l1", "B", "s1", "2")).is_err());
+    assert!(
+        p.add_uplink(Uplink {
+            id: "u".into(),
+            a_switch: "s1".into(),
+            b_switch: "s1".into(),
+            ..Default::default()
+        })
+        .is_err()
+    );
+}
+
+#[test]
+fn port_reused_and_noport_and_switch_removal() {
+    let g = gear(&[("A", "10.0.1.5"), ("B", "10.0.1.6"), ("C", "10.0.1.7")]);
+    let mut p = plan();
+    p.add_switch(sw("s1", &[10])).unwrap();
+    p.add_link(link("l1", "A", "s1", "Gi1")).unwrap();
+    p.add_link(link("l2", "B", "s1", "gi1")).unwrap();
+    let k = keys(&p, &g);
+    assert!(k.contains(&"net-port:s1:gi1".to_string()));
+    assert!(k.contains(&"net-noport:C".to_string()));
+    assert!(!k.contains(&"net-noport:A".to_string()));
+    p.remove_switch("s1");
+    assert!(p.links.is_empty() && keys(&p, &g).is_empty());
+}
+
+#[test]
+fn speed_portno_vlan_and_network_vlan_mismatch() {
+    let g = gear(&[("A", "10.0.2.5")]); // network "vid" is VLAN 20
+    let mut p = plan();
+    p.add_switch(sw("s1", &[10])).unwrap();
+    let mut l = link("l1", "A", "s1", "40");
+    l.speed_mbps = Some(10000);
+    l.vlan = Some(10);
+    p.add_link(l).unwrap();
+    let k = keys(&p, &g);
+    for want in ["net-speed:l1", "net-portno:l1"] {
+        assert!(k.contains(&want.to_string()), "{want} in {k:?}");
+    }
+    // VLAN 10 is declared on the switch, but the address lives on VLAN 20.
+    assert!(k.iter().any(|x| x.starts_with("net-vlanmix:l1")));
+    assert!(!k.contains(&"net-vlan:l1".to_string()));
+    p.links[0].vlan = Some(99);
+    assert!(keys(&p, &g).contains(&"net-vlan:l1".to_string()));
+}
+
+#[test]
+fn poe_sums_only_known_draws_and_never_invents() {
+    let g = gear(&[]);
+    let mut p = plan();
+    let mut s = sw("s1", &[]);
+    s.poe_budget_w = Some(60);
+    p.add_switch(s).unwrap();
+    for (i, w) in [Some(30), Some(25), None].into_iter().enumerate() {
+        let mut l = link(&format!("l{i}"), "", "s1", &format!("{}", i + 1));
+        l.label = format!("cam{i}");
+        l.poe_w = w;
+        p.add_link(l).unwrap();
+    }
+    assert!(!keys(&p, &g).contains(&"net-poe:s1".to_string())); // 55 W of 60 W
+    p.links[1].poe_w = Some(35);
+    assert!(keys(&p, &g).contains(&"net-poe:s1".to_string())); // 65 W
+}
+
+#[test]
+fn duplicate_mac_ignores_case_and_separators_and_bad_macs() {
+    let g = gear(&[]);
+    let mut p = plan();
+    p.add_switch(sw("s1", &[])).unwrap();
+    for (i, m) in ["AA:BB:CC:00:11:22", "aabb.cc00.1122", "zz", "zz"]
+        .iter()
+        .enumerate()
+    {
+        let mut l = link(&format!("l{i}"), "", "s1", &format!("{}", i + 1));
+        l.label = format!("d{i}");
+        l.mac = (*m).into();
+        l.addressing = Addressing::Dhcp;
+        p.add_link(l).unwrap();
+    }
+    let k = keys(&p, &g);
+    assert_eq!(k.iter().filter(|x| x.starts_with("net-mac:")).count(), 1);
+}
+
+#[test]
+fn vlan_must_be_carried_between_switches() {
+    let g = gear(&[]);
+    let mut p = plan();
+    p.add_switch(sw("s1", &[10, 20])).unwrap();
+    p.add_switch(sw("s2", &[10, 20])).unwrap();
+    p.add_switch(sw("s3", &[10])).unwrap();
+    for (i, (s, v)) in [("s1", 10), ("s2", 10), ("s3", 10), ("s1", 20), ("s2", 20)]
+        .iter()
+        .enumerate()
+    {
+        let mut l = link(&format!("l{i}"), "", s, &format!("{}", i + 1));
+        l.label = format!("d{i}");
+        l.vlan = Some(*v);
+        p.add_link(l).unwrap();
+    }
+    // Trunk s1-s2 carries only VLAN 10; s3 hangs off s2 and carries 10.
+    p.add_uplink(Uplink {
+        id: "u1".into(),
+        a_switch: "s1".into(),
+        a_port: "47".into(),
+        b_switch: "s2".into(),
+        b_port: "47".into(),
+        speed_mbps: Some(10000),
+        vlans: vec![10],
+    })
+    .unwrap();
+    p.add_uplink(Uplink {
+        id: "u2".into(),
+        a_switch: "s2".into(),
+        a_port: "48".into(),
+        b_switch: "s3".into(),
+        b_port: "48".into(),
+        speed_mbps: Some(1000),
+        vlans: vec![10],
+    })
+    .unwrap();
+    let k = keys(&p, &g);
+    assert!(k.contains(&"net-trunk:20:s2".to_string()), "{k:?}"); // 20 not on the trunk
+    assert!(!k.iter().any(|x| x.starts_with("net-trunk:10")));
+    assert!(k.contains(&"net-uplink-speed:u1:s1".to_string())); // 10G on a 1G-limited switch
+    // Accepting needs a written reason and then marks the finding.
+    assert!(p.accept("net-trunk:20:s2", " ").is_err());
+    p.accept(
+        "net-trunk:20:s2",
+        "VLAN 20 isol\u{e9}e sur s1 et s2 : voulu",
+    )
+    .unwrap();
+    let f = p
+        .check(&g)
+        .into_iter()
+        .find(|f| f.key == "net-trunk:20:s2")
+        .unwrap();
+    assert!(f.accepted.is_some());
+}

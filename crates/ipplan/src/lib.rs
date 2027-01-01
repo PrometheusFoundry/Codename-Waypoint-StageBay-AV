@@ -10,6 +10,8 @@
 //! Findings are never dismissed automatically; acceptance needs a written reason.
 //! Messages are French, like the other core crates.
 
+pub mod topology;
+
 use cablepath_gear::Gear;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -59,6 +61,13 @@ pub struct IpPlan {
     pub entries: Vec<Entry>,
     #[serde(default)]
     pub accepted: Vec<Acceptance>,
+    /// Switches, port links and uplinks (see [`topology`]).
+    #[serde(default)]
+    pub switches: Vec<topology::Switch>,
+    #[serde(default)]
+    pub links: Vec<topology::PortLink>,
+    #[serde(default)]
+    pub uplinks: Vec<topology::Uplink>,
 }
 
 /// Where a row of the list is stored, so an edit goes to the right place.
@@ -403,6 +412,9 @@ impl IpPlan {
                 });
             }
         }
+        if self.has_topology() || !self.links.is_empty() || !self.uplinks.is_empty() {
+            out.extend(self.check_topology(gear));
+        }
         for f in &mut out {
             f.accepted = self
                 .accepted
@@ -415,7 +427,7 @@ impl IpPlan {
     }
 }
 
-fn ref_key(r: &RowRef) -> String {
+pub(crate) fn ref_key(r: &RowRef) -> String {
     match r {
         RowRef::Item(i) => format!("item:{i}"),
         RowRef::Entry(e) => format!("entry:{e}"),
