@@ -33,6 +33,68 @@ fn kind_name(id: &str) -> &'static str {
     }
 }
 
+/// Words for a command state; "sent" never reads as done, and a state that
+/// cannot be proven says so.
+pub fn command_state_label(state: &str, can_acknowledge: bool) -> String {
+    match (state, can_acknowledge) {
+        ("planned", _) => tr("Pr\u{e9}vu"),
+        ("ready", _) => tr("Pr\u{ea}t"),
+        ("triggered", _) => tr("D\u{e9}clench\u{e9}"),
+        ("sent", true) => tr("Envoy\u{e9}, en attente de r\u{e9}ponse"),
+        ("sent", false) => tr("Envoy\u{e9}, non confirm\u{e9}"),
+        ("acknowledged", _) => tr("Confirm\u{e9}"),
+        ("failed", _) => tr("\u{c9}chec"),
+        ("unknown", _) => tr("Inconnu"),
+        _ => return state.to_string(),
+    }
+    .to_string()
+}
+
+/// The commands run this session and how far each got. A command sent over
+/// a protocol that cannot answer stays "sent, not confirmed".
+#[component]
+pub fn CommandLedgerView(
+    rows: Signal<Vec<cablepath_app_dto::showcontrol::CommandRecordDto>>,
+    on_reload: Callback<()>,
+) -> impl IntoView {
+    let body = move || {
+        let r = rows.get();
+        if r.is_empty() {
+            return view! { <tr><td colspan="5" class="muted" data-testid="ledger-empty">{tr("Aucune commande envoy\u{e9}e depuis le d\u{e9}marrage.")}</td></tr> }.into_any();
+        }
+        r.into_iter()
+            .map(|c| {
+                view! {
+                    <tr data-testid="ledger-row" data-state=c.state.clone()>
+                        <td>{c.id}</td>
+                        <td>{if c.cue_id == 0 { "\u{2014}".to_string() } else { c.cue_id.to_string() }}</td>
+                        <td>{c.adapter.clone()}</td>
+                        <td>{command_state_label(&c.state, c.can_acknowledge)}</td>
+                        <td>{c.reason.clone().unwrap_or_default()}</td>
+                    </tr>
+                }
+            })
+            .collect_view()
+            .into_any()
+    };
+    view! {
+        <section data-testid="command-ledger">
+            <div class="btn-row">
+                <h4>{tr("Commandes envoy\u{e9}es")}</h4>
+                <span class="spacer"></span>
+                <button type="button" class="btn" data-testid="ledger-reload" on:click=move |_| on_reload.run(())>{tr("Actualiser")}</button>
+            </div>
+            <table class="table">
+                <thead><tr>
+                    <th>"#"</th><th>{tr("Cue")}</th><th>{tr("Sortie")}</th><th>{tr("\u{c9}tat")}</th><th>{tr("Raison")}</th>
+                </tr></thead>
+                <tbody>{body}</tbody>
+            </table>
+            <p class="muted small">{tr("Seule une r\u{e9}ponse du serveur compte comme confirmation. OSC, Art-Net, sACN et la simulation restent \u{ab} envoy\u{e9}, non confirm\u{e9} \u{bb}.")}</p>
+        </section>
+    }
+}
+
 #[component]
 pub fn ServersPanel(ctl: ProjectCtl) -> impl IntoView {
     let list = ctl.cue_list;
@@ -44,6 +106,23 @@ pub fn ServersPanel(ctl: ProjectCtl) -> impl IntoView {
     // The server being browsed, and what it answered.
     let browsing: RwSignal<Option<String>> = RwSignal::new(None);
     let found: RwSignal<Vec<BrowseElementDto>> = RwSignal::new(Vec::new());
+
+    let ledger: RwSignal<Vec<cablepath_app_dto::showcontrol::CommandRecordDto>> =
+        RwSignal::new(Vec::new());
+    let reload_ledger = move || {
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            if let Ok(r) = crate::api::sf_call::<Vec<cablepath_app_dto::showcontrol::CommandRecordDto>>(
+                "server_ledger",
+                serde_json::json!({}),
+            )
+            .await
+            {
+                ledger.set(r);
+            }
+        });
+    };
+    reload_ledger();
 
     let add = move |_| {
         let Some(k) = ServerKind::from_id(&kind.get_untracked()) else {
@@ -223,6 +302,7 @@ pub fn ServersPanel(ctl: ProjectCtl) -> impl IntoView {
             </div>
             {move || error.get().map(|e| view! { <p role="alert" class="blockers" data-testid="server-error">{e}</p> })}
             {elements}
+            <CommandLedgerView rows=ledger.into() on_reload=Callback::new(move |_| reload_ledger()) />
         </section>
     }
 }

@@ -269,3 +269,23 @@ pub struct RevertPreviewDto {
     /// The refusal, in the app's words, when `allowed` is false.
     pub denied_reason: Option<String>,
 }
+
+/// Whether a generated document still matches the project data.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocStateDto {
+    /// Document key, for example `documentation`.
+    pub document: String,
+    /// `never`, `current` or `stale`.
+    pub state: String,
+    /// Revision letter of the latest generation, when there is one.
+    pub revision: Option<String>,
+}
+
+/// Who is working on a record right now (advisory; it blocks nothing).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckoutDto {
+    pub record_id: String,
+    pub person: String,
+    pub at: String,
+    pub note: String,
+}

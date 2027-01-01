@@ -18,7 +18,7 @@ fn ev(kind: &str, subject: &str) -> ActivityEventDto {
 fn activity(events: Vec<ActivityEventDto>) -> String {
     let events = RwSignal::new(events);
     view! {
-        <ActivityView events=events.into() departments=vec![("dept-audio".to_string(), "Audio".to_string())]
+        <ActivityView events=events.into() checkouts=Signal::derive(|| Vec::<CheckoutDto>::new()) departments=vec![("dept-audio".to_string(), "Audio".to_string())]
             kind=RwSignal::new(String::new()) dept=RwSignal::new(String::new()) actor=RwSignal::new(String::new())
             error=Signal::derive(|| None::<String>) on_reload=Callback::new(|_| {}) on_history=Callback::new(|_| {}) />
     }
@@ -61,6 +61,24 @@ fn history(
     preview: Option<RevertPreviewDto>,
     err: Option<&str>,
 ) -> String {
+    history_held(picked, diff, preview, err, None, "")
+}
+
+fn history_held(
+    picked: Option<i64>,
+    diff: Vec<FieldDiffDto>,
+    preview: Option<RevertPreviewDto>,
+    err: Option<&str>,
+    holder: Option<&str>,
+    me: &str,
+) -> String {
+    let holder = holder.map(|p| CheckoutDto {
+        record_id: "amp-1".into(),
+        person: p.into(),
+        at: "2027-01-02".into(),
+        note: "patch".into(),
+    });
+    let me = me.to_string();
     let revisions = RwSignal::new(revs());
     let picked = RwSignal::new(picked);
     let diff = RwSignal::new(diff);
@@ -68,6 +86,8 @@ fn history(
     view! {
         <HistoryView record_id="amp-1".to_string() revisions=revisions.into() picked=picked diff=diff.into()
             preview=preview.into() note=RwSignal::new(String::new())
+            checkout=Signal::derive(move || holder.clone()) person=Signal::derive(move || me.clone())
+            on_check_out=Callback::new(|_| {}) on_check_in=Callback::new(|_| {}) on_take_over=Callback::new(|_| {})
             error=Signal::derive({ let e = err.map(String::from); move || e.clone() })
             message=Signal::derive(|| None::<String>)
             on_pick=Callback::new(|_| {}) on_restore=Callback::new(|_| {}) on_close=Callback::new(|_| {}) />
@@ -141,9 +161,14 @@ fn an_error_is_shown_as_is() {
 }
 
 fn package(r: Option<PackageReportDto>, busy: bool) -> String {
+    package_with(r, busy, vec![])
+}
+
+fn package_with(r: Option<PackageReportDto>, busy: bool, docs: Vec<DocStateDto>) -> String {
     let r = RwSignal::new(r);
+    let docs = RwSignal::new(docs);
     view! {
-        <PackageView report=r.into() busy=Signal::derive(move || busy) error=Signal::derive(|| None::<String>)
+        <PackageView report=r.into() docs=docs.into() busy=Signal::derive(move || busy) error=Signal::derive(|| None::<String>)
             on_produce=Callback::new(|_| {}) />
     }
     .to_html()
@@ -195,4 +220,48 @@ fn sizes_read_plainly() {
     assert_eq!(size_text(812), "812 o");
     assert_eq!(size_text(4300), "4.2 Ko");
     assert_eq!(size_text(1_363_149), "1.3 Mo");
+}
+
+#[test]
+fn a_stale_document_is_flagged_and_a_current_one_is_not() {
+    let d = |state: &str, rev: Option<&str>| DocStateDto {
+        document: "documentation".into(),
+        state: state.into(),
+        revision: rev.map(String::from),
+    };
+    let h = package_with(None, false, vec![d("stale", Some("B"))]);
+    assert!(h.contains("data-state=\"stale\""), "{h}");
+    assert!(
+        h.contains("donn\u{e9}es ont chang\u{e9}") || h.contains("données ont changé"),
+        "{h}"
+    );
+    let h = package_with(None, false, vec![d("current", Some("A"))]);
+    assert!(
+        h.contains("data-state=\"current\"") && !h.contains("ont chang"),
+        "{h}"
+    );
+    let h = package_with(None, false, vec![d("never", None)]);
+    assert!(h.contains("Jamais"), "{h}");
+}
+
+#[test]
+fn a_free_record_can_be_claimed_my_own_can_be_returned_and_a_colleagues_needs_a_reason() {
+    let h = history_held(None, vec![], None, None, None, "dee");
+    assert!(
+        h.contains("checkout-out") && !h.contains("checkout-in"),
+        "{h}"
+    );
+    let h = history_held(None, vec![], None, None, Some("dee"), "dee");
+    assert!(
+        h.contains("checkout-mine") && h.contains("checkout-in"),
+        "{h}"
+    );
+    let h = history_held(None, vec![], None, None, Some("amy"), "dee");
+    assert!(h.contains("checkout-other") && h.contains("amy"), "{h}");
+    let btn = &h[h.find("checkout-take").unwrap()..];
+    assert!(
+        btn[..btn.find('>').unwrap()].contains("disabled"),
+        "no reason yet: {h}"
+    );
+    assert!(h.contains("checkout-reason"));
 }

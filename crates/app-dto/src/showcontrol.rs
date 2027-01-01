@@ -451,3 +451,21 @@ mod frame_tests {
         assert_eq!(super::spec(&d.protocol, d.universe, &d.host), Some(spec));
     }
 }
+
+/// One command sent to a server or output and how far it got (ADR-0020).
+/// `Sent` is never confirmed; only `acknowledged` is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandRecordDto {
+    pub id: u32,
+    /// 0 when the command did not come from a cue.
+    pub cue_id: u32,
+    pub adapter: String,
+    /// `planned`, `ready`, `triggered`, `sent`, `acknowledged`, `failed` or `unknown`.
+    pub state: String,
+    /// True only for `acknowledged`.
+    pub confirmed: bool,
+    /// Whether this adapter can ever prove delivery.
+    pub can_acknowledge: bool,
+    pub reason: Option<String>,
+    pub at_ms: i64,
+}

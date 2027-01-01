@@ -339,6 +339,7 @@ pub fn IpSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <button type="button" class="btn wide" data-testid="ip-add-network" disabled=move || nn_cidr.with(|c| c.trim().is_empty())
                         on:click=add_network>{tr("Ajouter le r\u{e9}seau")}</button>
                 </div>
+                <crate::switch_ui::SwitchPanel ctl=ctl />
             </div>
             <div class="cw-pane">
                 {centre}
