@@ -12,7 +12,7 @@ pub struct ActivityEvent {
     /// ISO date-time as stored.
     pub at: String,
     /// `revision`, `change`, `acknowledged`, `grant`, `revoke`, `conflict`,
-    /// `conflict_resolved`, `document`.
+    /// `conflict_resolved`, `document`, `checkout`.
     pub kind: String,
     /// Person who did it; empty when the source row does not name one.
     pub actor: String,
@@ -59,6 +59,8 @@ SELECT created_at, 'conflict', '', dept_id, record_id, reason FROM sf_conflict
 UNION ALL
 SELECT resolved_at, 'conflict_resolved', COALESCE(resolved_by, ''), dept_id, record_id, status
   FROM sf_conflict WHERE resolved_at IS NOT NULL
+UNION ALL
+SELECT at, 'checkout', person, NULL, record_id, action || CASE WHEN note <> '' THEN ': ' || note ELSE '' END FROM sf_checkout_log
 UNION ALL
 SELECT generated_at, 'document', '', NULL, doc, 'rev ' || revision FROM doc_stamp
 ";
