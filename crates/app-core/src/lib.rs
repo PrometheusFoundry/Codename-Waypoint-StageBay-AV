@@ -9,18 +9,18 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod audiolink;
-pub mod checks;
 pub mod avoffice_import;
+pub mod checks;
 pub mod diag;
 pub mod diskcheck;
 pub mod dmxout;
+pub mod dmxwatch;
 pub mod documentation;
 pub mod equipment;
 pub mod grouping;
 pub mod history;
 mod intake;
 mod intake_bounds;
-pub mod dmxwatch;
 pub mod ndirecv;
 pub mod ndiwatch;
 pub use intake::sweep_intake_staging;
@@ -28,11 +28,11 @@ pub mod inventory;
 pub mod library;
 pub mod library_csv;
 pub mod memory;
-pub mod package;
 pub mod mvr_import;
+pub mod package;
 pub mod pdf_slides;
-pub mod pptx_slides;
 pub mod plan;
+pub mod pptx_slides;
 pub mod prefs;
 pub mod reconcile;
 pub mod rules;
@@ -256,6 +256,7 @@ impl ProjectSource for SyntheticProject {
                 sheet_length: None,
                 drawing: None,
                 department: None,
+                route_type: None,
             })
             .collect()
     }
@@ -462,6 +463,7 @@ impl ProjectSource for StoreProject {
                 sheet_length: None,
                 drawing: None,
                 department: None,
+                route_type: None,
             })
             .collect()
     }

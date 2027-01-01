@@ -1333,6 +1333,13 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'sf_checkout_log is append-only'); END;
     ",
     ),
+    (
+        51,
+        "route type on each traced route: tray, conduit, rack-to-rack, room-to-room, other (ADR-0022)",
+        "
+    ALTER TABLE traced_routes ADD COLUMN route_type TEXT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1461,6 +1468,7 @@ mod permissions;
 mod reports;
 mod revisions;
 mod rigging;
+mod route_type;
 mod show;
 mod showfile;
 mod signal;
@@ -1490,6 +1498,7 @@ pub use intake::IntakeDocs;
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use permissions::GrantRecord;
 pub use revisions::{FieldDiff, RevertPreview, version_label};
+pub use route_type::{ROUTE_TYPES, check_route_type};
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,

@@ -37,6 +37,8 @@ pub struct PlanSession {
     /// Department of each traced route (same order as `traced`), by
     /// `cable_departments.key`; `None` while unassigned (ADR-0012).
     departments: Vec<Option<String>>,
+    /// Route type per route (ADR-0022); `None` = not set.
+    route_types: Vec<Option<String>>,
     /// The applied stock inventory, when there is one.
     inventory: Option<Inventory>,
     /// Percentage slack per cable type (ADR-0003).
@@ -97,6 +99,7 @@ impl PlanSession {
             picks: Vec::new(),
             notes: Vec::new(),
             departments: Vec::new(),
+            route_types: Vec::new(),
             inventory: None,
             slack: SlackSettings::new(),
             runs: Vec::new(),
@@ -304,6 +307,7 @@ impl PlanSession {
         self.picks.push(picks.to_vec());
         self.notes.push(String::new());
         self.departments.push(None);
+        self.route_types.push(None);
         Ok(())
     }
 
@@ -465,6 +469,7 @@ impl PlanSession {
         self.picks.pop();
         self.notes.pop();
         self.departments.pop();
+        self.route_types.pop();
     }
 
     /// Remove one traced route by id.
@@ -475,6 +480,7 @@ impl PlanSession {
         self.picks.remove(i);
         self.notes.remove(i);
         self.departments.remove(i);
+        self.route_types.remove(i);
         Ok(())
     }
 
@@ -513,6 +519,23 @@ impl PlanSession {
         Ok(())
     }
 
+    /// Set the route type of the listed routes (`None` = not set). The value
+    /// is checked by the workspace.
+    pub(crate) fn set_route_types(
+        &mut self,
+        route_ids: &[String],
+        value: Option<&str>,
+    ) -> Result<(), AppError> {
+        let idx = route_ids
+            .iter()
+            .map(|id| self.index(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        for i in idx {
+            self.route_types[i] = value.map(str::to_string);
+        }
+        Ok(())
+    }
+
     /// The traced routes alone, without the drawing: what is needed to
     /// calculate them again once this drawing is closed (ADR-0011).
     pub(crate) fn into_traced(self) -> Vec<TracedRoute> {
@@ -529,6 +552,7 @@ impl PlanSession {
                 notes: self.notes[i].clone(),
                 drawing_source_id: None,
                 department: self.departments[i].clone(),
+                route_type: self.route_types[i].clone(),
             })
             .collect()
     }
@@ -547,6 +571,7 @@ impl PlanSession {
         self.picks.clear();
         self.notes.clear();
         self.departments.clear();
+        self.route_types.clear();
         self.restore(&records)
     }
 
@@ -566,6 +591,7 @@ impl PlanSession {
                     self.cable_types[i] = r.cable_type.clone();
                     self.notes[i] = r.notes.clone();
                     self.departments[i] = r.department.clone();
+                    self.route_types[i] = r.route_type.clone();
                 }
                 Err(e) => failed.push((r.clone(), e.to_string())),
             }
@@ -602,26 +628,30 @@ impl ProjectSource for PlanSession {
             .zip(&self.cable_types)
             .zip(&self.notes)
             .zip(&self.departments)
-            .map(|(((t, cable_type), notes), department)| RouteSummary {
-                route_id: t.route.id.clone(),
-                label: if self.synthetic {
-                    format!("SYNTHETIC: {}", t.label)
-                } else {
-                    t.label.clone()
+            .zip(&self.route_types)
+            .map(
+                |((((t, cable_type), notes), department), route_type)| RouteSummary {
+                    route_id: t.route.id.clone(),
+                    label: if self.synthetic {
+                        format!("SYNTHETIC: {}", t.label)
+                    } else {
+                        t.label.clone()
+                    },
+                    synthetic: self.synthetic,
+                    from: t.from_tag.clone(),
+                    to: t.to_tag.clone(),
+                    cable_type: cable_type.clone(),
+                    connector: cable_type.as_ref().and_then(|f| {
+                        crate::library::connector(&self.library, self.inventory.as_ref(), f)
+                    }),
+                    notes: notes.clone(),
+                    traced: true,
+                    sheet_length: None,
+                    drawing: None,
+                    department: department.clone(),
+                    route_type: route_type.clone(),
                 },
-                synthetic: self.synthetic,
-                from: t.from_tag.clone(),
-                to: t.to_tag.clone(),
-                cable_type: cable_type.clone(),
-                connector: cable_type.as_ref().and_then(|f| {
-                    crate::library::connector(&self.library, self.inventory.as_ref(), f)
-                }),
-                notes: notes.clone(),
-                traced: true,
-                sheet_length: None,
-                drawing: None,
-                department: department.clone(),
-            })
+            )
             .collect()
     }
 

@@ -72,6 +72,7 @@ fn record() -> WorkspaceRecord {
                 notes: "via passerelle, \"court\"".into(),
                 drawing_source_id: None,
                 department: Some("audio".into()),
+                route_type: None,
             },
             TracedRecord {
                 route_id: "C-002".into(),
@@ -80,6 +81,7 @@ fn record() -> WorkspaceRecord {
                 notes: String::new(),
                 drawing_source_id: None,
                 department: None,
+                route_type: None,
             },
         ],
         slack: vec![

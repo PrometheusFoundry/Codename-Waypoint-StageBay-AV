@@ -311,6 +311,7 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         sheet_length: None,
         drawing: None,
         department: None,
+        route_type: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -471,6 +472,7 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 sheet_length: None,
                 drawing: None,
                 department: None,
+                route_type: None,
             })
             .collect(),
         results: result_ids
