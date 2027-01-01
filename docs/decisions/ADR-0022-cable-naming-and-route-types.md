@@ -1,6 +1,6 @@
 # ADR-0022: Cable naming and route types
 
-Status: ACCEPTED for route types (slice 1); cable ID rule and five-length columns follow.
+Status: ACCEPTED. Route types (PR 411), JSON export (PR 412) and the cable ID rule are built; five-length columns follow.
 
 ## Decisions
 - Route type is one optional value per traced route: `tray`, `conduit`,

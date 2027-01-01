@@ -2268,6 +2268,104 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// The project's cable ID pattern (empty = `C-nnn`).
+    pub fn cable_id_pattern(&self) -> Result<String, AppError> {
+        self.store.cable_id_pattern().map_err(store_err)
+    }
+
+    /// Set the cable ID pattern, e.g. `{DEPT}-{TYPE}-{nnn}`. Cables that
+    /// already have an id keep it.
+    pub fn set_cable_id_pattern(&mut self, pattern: &str) -> Result<String, AppError> {
+        self.store.set_cable_id_pattern(pattern).map_err(store_err)
+    }
+
+    /// Trace a new cable with its department and cable type known, issuing
+    /// its id from the project's pattern (`AUD-XLR-001`). Without a pattern,
+    /// or when the pattern needs a department or type that is not given, the
+    /// cable gets the next `C-nnn` (the type is still applied). Everything is
+    /// checked before anything is traced.
+    pub fn trace_with_rule(
+        &mut self,
+        picks: &[String],
+        department: Option<&str>,
+        cable_type: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        use cablepath_project_store::cable_ids;
+        let pattern = self.store.cable_id_pattern().map_err(store_err)?;
+        let mut dept_code = None;
+        if let Some(key) = department {
+            let known = self.store.cable_departments().map_err(store_err)?;
+            let d = known
+                .iter()
+                .find(|d| d.key == key)
+                .ok_or_else(|| AppError::Inventory(format!("département inconnu : {key}")))?;
+            dept_code = Some(d.key.clone());
+        }
+        let family = match cable_type.map(str::trim).filter(|t| !t.is_empty()) {
+            Some(t) => self.plan_mut()?.check_cable_type(t)?,
+            None => None,
+        };
+        let prefix = if pattern.is_empty() {
+            None
+        } else {
+            cable_ids::prefix_of(&pattern, dept_code.as_deref(), family.as_deref())
+        };
+        let Some(prefix) = prefix else {
+            self.trace_in(picks, department)?;
+            if let Some(f) = &family {
+                // the cable just traced is the last one of the open plan
+                let id = self
+                    .plan_mut()?
+                    .records()
+                    .last()
+                    .map(|r| r.route_id.clone())
+                    .ok_or_else(|| AppError::Plan("aucun câble tracé".into()))?;
+                self.plan_mut()?.set_route_cable_type(&id, Some(f))?;
+                self.commit()?;
+            }
+            return self.state();
+        };
+        let mut reserved: Vec<String> = self
+            .unrestored
+            .iter()
+            .map(|(r, _)| r.route_id.clone())
+            .collect();
+        reserved.extend(self.planned.iter().map(|p| p.cable_id.clone()));
+        let traced: Vec<String> = self
+            .plan_mut()?
+            .records()
+            .into_iter()
+            .map(|r| r.route_id)
+            .collect();
+        let floor = reserved
+            .iter()
+            .chain(traced.iter())
+            .filter_map(|id| {
+                let rest = id.strip_prefix(prefix.as_str())?;
+                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                digits.parse::<u32>().ok()
+            })
+            .max()
+            .unwrap_or(0);
+        let mut floor = floor;
+        let id = loop {
+            let n = self.store.issue_cable_number(&prefix, floor).map_err(store_err)?;
+            let id = cable_ids::render(&pattern, &prefix, n);
+            if !reserved.contains(&id) && !self.plan_mut()?.has_route(&id) {
+                break id;
+            }
+            floor = n;
+        };
+        let plan = self.plan_mut()?;
+        plan.trace_as(&id, picks)?;
+        plan.set_departments(std::slice::from_ref(&id), department)?;
+        if let Some(f) = &family {
+            plan.set_route_cable_type(&id, Some(f))?;
+        }
+        self.commit()?;
+        self.state()
+    }
+
     /// Trace a pull sheet line: the route takes the sheet's cable id, its
     /// notes, and its cable type when that exact family (ignoring case) is
     /// in the applied inventory; otherwise the type is left for the

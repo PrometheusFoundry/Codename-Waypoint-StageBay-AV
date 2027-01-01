@@ -479,6 +479,35 @@ fn ws_trace(
     with_ws(&ws, |w| w.trace_in(&picks, department.as_deref()))
 }
 
+/// Trace a new cable with department and cable type; its id follows the
+/// project's ID rule when one is set (ADR-0022).
+#[tauri::command]
+fn ws_trace_typed(
+    picks: Vec<String>,
+    department: Option<String>,
+    cable_type: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.trace_with_rule(&picks, department.as_deref(), cable_type.as_deref())
+    })
+}
+
+/// The project's cable ID pattern (empty = `C-nnn`).
+#[tauri::command]
+fn ws_cable_id_pattern(ws: State<'_, Workspace>) -> Result<String, AppError> {
+    with_ws(&ws, |w| w.cable_id_pattern())
+}
+
+/// Set the cable ID pattern, e.g. `{DEPT}-{TYPE}-{nnn}`.
+#[tauri::command]
+fn ws_set_cable_id_pattern(
+    pattern: String,
+    ws: State<'_, Workspace>,
+) -> Result<String, AppError> {
+    with_ws(&ws, |w| w.set_cable_id_pattern(&pattern))
+}
+
 /// Trace a new cable in the department named by the operator ("Other" in
 /// the pop-up); the department is created when it is new.
 #[tauri::command]
@@ -2441,6 +2470,9 @@ pub fn run() {
             ws_measure_drawings,
             ws_remove_drawing,
             ws_trace,
+            ws_trace_typed,
+            ws_cable_id_pattern,
+            ws_set_cable_id_pattern,
             ws_trace_named_department,
             ws_edit_route,
             ws_create_cable_type,
