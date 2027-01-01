@@ -881,9 +881,15 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Copier l\u{2019}adresse", "Copy the address"),
     (
-        "Le t\u{e9}l\u{e9}phone ne se connecte pas ? Le pare-feu de Windows bloque peut-\u{ea}tre la page.",
-        "The phone will not connect? Windows Firewall may be blocking the page.",
+        "Pare-feu : la r\u{e8}gle est en place (r\u{e9}seau local seulement).",
+        "Firewall: the rule is in place (local network only).",
     ),
+    ("Retirer la r\u{e8}gle du pare-feu", "Remove the firewall rule"),
+    (
+        "Le t\u{e9}l\u{e9}phone ne se connecte pas ? Le pare-feu de Windows bloque peut-\u{ea}tre la page. Ce bouton ajoute une r\u{e8}gle pour ce programme, r\u{e9}seau local seulement. Windows demandera votre permission.",
+        "The phone will not connect? Windows Firewall may be blocking the page. This button adds a rule for this program, local network only. Windows will ask for your permission.",
+    ),
+    ("Autoriser dans le pare-feu", "Allow in the firewall"),
     (
         "Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :",
         "Address to open on the phone:",

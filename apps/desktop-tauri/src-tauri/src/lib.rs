@@ -1049,6 +1049,22 @@ fn remote_stop(remote: State<'_, SpeakerRemote>) {
     }
 }
 
+/// Is the firewall rule for the remote in place? "allowed", "missing" or
+/// "unsupported" (not Windows). Changes nothing.
+#[tauri::command(async)]
+fn remote_firewall_status() -> String {
+    cablepath_app_core::remote_firewall::status().code().to_string()
+}
+
+/// Add or remove the firewall rule for the remote. Only ever called from the
+/// operator's own click; Windows shows its administrator prompt.
+#[tauri::command(async)]
+fn remote_firewall_set(add: bool) -> Result<String, AppError> {
+    cablepath_app_core::remote_firewall::set(add)
+        .map(|s| s.code().to_string())
+        .map_err(AppError::Network)
+}
+
 /// Give the remote the slide to show and take its presses (`next`, `previous`).
 #[tauri::command]
 fn remote_sync(
@@ -2567,6 +2583,8 @@ pub fn run() {
             remote_start,
             remote_stop,
             remote_sync,
+            remote_firewall_status,
+            remote_firewall_set,
             ws_equipment_pending,
             ws_equipment_decide,
             ws_equipment_apply,
