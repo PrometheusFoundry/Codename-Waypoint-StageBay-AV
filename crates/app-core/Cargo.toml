@@ -37,6 +37,8 @@ cablepath-ledwall = { path = "../ledwall", features = ["serde", "import"] }
 png = "0.18"
 # Loads the NDI runtime already installed on the computer, in the preview helper process (ISC, offline, already in the lockfile).
 libloading = "0.7.4"
+# Lists network adapters so the speaker remote shows the LAN address, not a VPN's (MIT OR BSD-3-Clause, offline).
+if-addrs = "0.16.0"
 cablepath-pullsheet = { path = "../pullsheet" }
 cablepath-showctl = { path = "../showctl" }
 # PDF pages to slide pictures (Apache-2.0 OR MIT, pure Rust, offline, fonts built in).

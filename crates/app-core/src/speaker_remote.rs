@@ -55,14 +55,84 @@ fn new_code() -> String {
         .collect()
 }
 
-/// This computer's address on the network it would use to reach others. No
-/// packet is sent. `None` without a network.
-pub fn lan_address() -> Option<IpAddr> {
+/// One address of one network adapter.
+struct Card {
+    name: String,
+    ip: Ipv4Addr,
+    tunnel: bool,
+}
+
+/// Words in an adapter name that mean VPN or virtual machine, not the venue LAN.
+const NOT_THE_LAN: [&str; 18] = [
+    "vpn",
+    "tun",
+    "tap",
+    "wg",
+    "wireguard",
+    "ppp",
+    "tailscale",
+    "zerotier",
+    "nordlynx",
+    "forti",
+    "anyconnect",
+    "virtual",
+    "vethernet",
+    "vmware",
+    "docker",
+    "veth",
+    "br-",
+    "wsl",
+];
+
+/// The address a phone on the venue network can most likely reach. VPN and
+/// virtual adapters come last; then 192.168 before 172.16 before 10; then the
+/// one the system routes through.
+fn pick_lan(cards: &[Card], routed: Option<Ipv4Addr>) -> Option<Ipv4Addr> {
+    cards
+        .iter()
+        .filter(|c| c.ip.is_private())
+        .max_by_key(|c| {
+            let name = c.name.to_lowercase();
+            let real = !c.tunnel && !NOT_THE_LAN.iter().any(|w| name.contains(w));
+            let range = match c.ip.octets()[0] {
+                192 => 2,
+                172 => 1,
+                _ => 0,
+            };
+            (real, range, routed == Some(c.ip))
+        })
+        .map(|c| c.ip)
+}
+
+/// The address the system would use to reach others. No packet is sent.
+fn routed_address() -> Option<Ipv4Addr> {
     let s = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     // A documentation address: only the route is looked up.
     s.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
-    let ip = s.local_addr().ok()?.ip();
-    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+    match s.local_addr().ok()?.ip() {
+        IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() => Some(ip),
+        _ => None,
+    }
+}
+
+/// This computer's address on the local network, to show to the remote's user.
+/// `None` without a network.
+pub fn lan_address() -> Option<IpAddr> {
+    let cards: Vec<Card> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| !matches!(i.oper_status, if_addrs::IfOperStatus::Down))
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(ref a) => Some(Card {
+                ip: a.ip,
+                tunnel: i.is_p2p,
+                name: i.name,
+            }),
+            _ => None,
+        })
+        .collect();
+    let routed = routed_address();
+    pick_lan(&cards, routed).or(routed).map(IpAddr::V4)
 }
 
 impl Remote {
@@ -200,4 +270,49 @@ fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     );
     let _ = stream.write_all(head.as_bytes());
     let _ = stream.write_all(answer.body.as_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(name: &str, ip: [u8; 4], tunnel: bool) -> Card {
+        Card {
+            name: name.into(),
+            ip: ip.into(),
+            tunnel,
+        }
+    }
+
+    #[test]
+    fn the_wifi_address_wins_over_the_vpn_even_when_the_vpn_has_the_route() {
+        let wifi = Ipv4Addr::new(192, 168, 1, 20);
+        let vpn = Ipv4Addr::new(10, 8, 0, 2);
+        for name in ["NordLynx", "Corp VPN", "Ethernet 3"] {
+            let cards = [
+                card(name, vpn.octets(), false),
+                card("Wi-Fi", wifi.octets(), false),
+            ];
+            assert_eq!(pick_lan(&cards, Some(vpn)), Some(wifi), "{name}");
+        }
+        let cards = [
+            card("tun0", [192, 168, 9, 9], true),
+            card("vEthernet (WSL)", [172, 20, 0, 1], false),
+            card("eth0", [10, 0, 0, 5], false),
+        ];
+        assert_eq!(pick_lan(&cards, None), Some(Ipv4Addr::new(10, 0, 0, 5)));
+    }
+
+    #[test]
+    fn equal_adapters_follow_the_route_and_public_addresses_are_not_offered() {
+        let a = Ipv4Addr::new(192, 168, 1, 2);
+        let b = Ipv4Addr::new(192, 168, 2, 2);
+        let cards = [
+            card("Ethernet", a.octets(), false),
+            card("Wi-Fi", b.octets(), false),
+        ];
+        assert_eq!(pick_lan(&cards, Some(a)), Some(a));
+        assert_eq!(pick_lan(&cards, Some(b)), Some(b));
+        assert_eq!(pick_lan(&[card("eth0", [8, 8, 8, 8], false)], None), None);
+    }
 }
