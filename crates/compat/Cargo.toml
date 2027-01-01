@@ -1,0 +1,10 @@
+[package]
+name = "cablepath-compat"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline compatibility findings for the gear model: versioned rules, severity levels, reviewed exceptions (ADR-0021)"
+publish = false
+
+[dependencies]
+cablepath-gear = { path = "../gear" }
+cablepath-signalflow = { path = "../signalflow" }

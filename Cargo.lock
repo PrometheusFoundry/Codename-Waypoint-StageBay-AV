@@ -634,6 +634,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cablepath-compat"
+version = "0.1.0"
+dependencies = [
+ "cablepath-gear",
+ "cablepath-signalflow",
+]
+
+[[package]]
 name = "cablepath-desktop-tauri"
 version = "0.1.0"
 dependencies = [
