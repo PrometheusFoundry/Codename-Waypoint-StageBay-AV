@@ -171,3 +171,23 @@ fn patch_diagrams_are_exported_as_one_svg_and_none_is_refused() {
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.contains("/Count 3") && text.contains("MASTER") && text.contains("VIDEO"));
 }
+
+#[test]
+fn saving_over_a_locked_device_is_refused_until_it_is_unlocked() {
+    let mut ws = ProjectWorkspace::create(&project_path()).unwrap();
+    let mut g = cablepath_gear::Gear::default();
+    g.add_item("CONSOLE", "Console").unwrap();
+    g.set_locked("CONSOLE", true).unwrap();
+    let json = |g: &cablepath_gear::Gear| serde_json::to_string(g).unwrap();
+    ws.set_gear(Some(&json(&g))).unwrap();
+
+    let mut changed = g.clone();
+    changed.items[0].name = "Other".into();
+    assert!(ws.set_gear(Some(&json(&changed))).is_err());
+    assert!(ws.set_gear(None).is_err());
+    assert_eq!(ws.state().unwrap().gear.as_deref(), Some(json(&g).as_str()));
+
+    g.set_locked("CONSOLE", false).unwrap();
+    ws.set_gear(Some(&json(&g))).unwrap();
+    ws.set_gear(None).unwrap();
+}

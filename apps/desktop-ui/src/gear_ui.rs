@@ -141,7 +141,8 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     // Returns whether the change was accepted.
     let apply = move |f: &dyn Fn(&mut Gear) -> Result<(), String>| -> bool {
         let mut g = gear();
-        match f(&mut g) {
+        let before = g.clone();
+        match f(&mut g).and_then(|()| Gear::check_locks(&before, &g)) {
             Ok(()) => {
                 err.set(None);
                 match serde_json::to_string(&g) {
@@ -476,6 +477,17 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         });
         view! {
             <div class="pane-head"><h2>{it.name.clone()}</h2>
+                {it.locked.then(|| view! { <span class="chip warn" data-testid="gear-locked">{tr("Verrouill\u{e9}")}</span> })}
+                <button type="button" class="btn ghost" data-testid="gear-lock" aria-pressed=it.locked.to_string()
+                    on:click={ let (id, to) = (it.id.clone(), !it.locked); move |_| { apply(&|g| g.set_locked(&id, to)); } }>
+                    {if it.locked { tr("D\u{e9}verrouiller") } else { tr("Verrouiller") }}</button>
+                {(!it.group.trim().is_empty()).then(|| {
+                    let area = it.group.trim().to_string();
+                    let all = g.items.iter().filter(|i| i.group.trim() == area).all(|i| i.locked);
+                    let label = format!("{} {area}", if all { tr("D\u{e9}verrouiller la zone") } else { tr("Verrouiller la zone") });
+                    view! { <button type="button" class="btn ghost" data-testid="gear-lock-area"
+                        on:click=move |_| { apply(&|g| { g.set_area_locked(&area, !all); Ok(()) }); }>{label}</button> }
+                })}
                 <button type="button" class="btn ghost" data-testid="gear-del-item"
                     on:click=move |_| { let id = current(); apply(&|g| { g.remove_item(&id); Ok(()) }); pick(String::new()); }>{tr("Supprimer l\u{2019}appareil")}</button>
             </div>

@@ -4324,4 +4324,24 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Au sol",
         "On the floor",
     ),
+    (
+        "Verrouill\u{e9}",
+        "Locked",
+    ),
+    (
+        "D\u{e9}verrouiller",
+        "Unlock",
+    ),
+    (
+        "Verrouiller",
+        "Lock",
+    ),
+    (
+        "D\u{e9}verrouiller la zone",
+        "Unlock the area",
+    ),
+    (
+        "Verrouiller la zone",
+        "Lock the area",
+    ),
 ];
