@@ -1,4 +1,4 @@
-//! NDI® video preview (ADR-0019 slice 4).
+//! NDI® preview: picture (ADR-0019 slice 4) and sound levels (slice 5).
 //!
 //! StageBay ships no NDI file. It loads the NDI runtime already installed on
 //! the computer, and only inside a **helper process** (the same program started
@@ -27,8 +27,15 @@ const MAX_RECORD: usize = 4 * 1024 * 1024;
 
 const REC_FRAME: u8 = 1;
 const REC_ERROR: u8 = 2;
+const REC_AUDIO: u8 = 3;
+/// Channels metered; more are counted but not shown.
+const METERS: usize = 16;
+/// Level shown for silence.
+const SILENCE_DBFS: f32 = -90.0;
 
 const FRAME_VIDEO: i32 = 1;
+const FRAME_AUDIO: i32 = 2;
+const FOURCC_FLTP: u32 = u32::from_le_bytes(*b"FLTp");
 const FOURCC_BGRA: u32 = u32::from_le_bytes(*b"BGRA");
 const FOURCC_BGRX: u32 = u32::from_le_bytes(*b"BGRX");
 const COLOR_BGRX_BGRA: i32 = 0;
@@ -63,6 +70,79 @@ struct VideoFrame {
     line_stride: i32,
     metadata: *const c_char,
     timestamp: i64,
+}
+
+#[repr(C)]
+struct AudioFrame {
+    sample_rate: i32,
+    channels: i32,
+    samples: i32,
+    timecode: i64,
+    fourcc: u32,
+    data: *const u8,
+    channel_stride: i32,
+    metadata: *const c_char,
+    timestamp: i64,
+}
+
+/// Peaks since the last report, one per metered channel.
+#[derive(Default)]
+struct Sound {
+    rate: u32,
+    channels: u32,
+    peaks: [f32; METERS],
+}
+
+impl Sound {
+    /// # Safety
+    /// `data` must point to `channels` planes of `samples` floats, `channel_stride` apart.
+    unsafe fn hear(&mut self, f: &AudioFrame) {
+        let plausible = !f.data.is_null()
+            && f.fourcc == FOURCC_FLTP
+            && (1..=768_000).contains(&f.sample_rate)
+            && (1..=64).contains(&f.channels)
+            && (1..=192_000).contains(&f.samples)
+            && f.channel_stride >= f.samples * 4
+            && f.channel_stride <= 192_000 * 4;
+        if !plausible {
+            return;
+        }
+        self.rate = f.sample_rate as u32;
+        self.channels = f.channels as u32;
+        for (c, peak) in self.peaks.iter_mut().take(f.channels as usize).enumerate() {
+            for i in 0..f.samples as usize {
+                // SAFETY: inside plane `c`, as the caller guarantees.
+                let v = unsafe {
+                    let plane = f.data.add(c * f.channel_stride as usize);
+                    plane.cast::<f32>().add(i).read_unaligned()
+                };
+                if v.is_finite() {
+                    *peak = peak.max(v.abs());
+                }
+            }
+        }
+    }
+
+    /// The record for the parent; peaks start over.
+    fn take(&mut self) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&self.rate.to_le_bytes());
+        out.extend_from_slice(&self.channels.to_le_bytes());
+        for p in self.peaks.iter().take(self.channels as usize) {
+            out.extend_from_slice(&dbfs(*p).to_le_bytes());
+        }
+        self.peaks = [0.0; METERS];
+        out
+    }
+}
+
+/// NDI floating-point level to dBFS, with the SMPTE reference the NDI notes
+/// give: 1.0 is -20 dBFS.
+fn dbfs(peak: f32) -> f32 {
+    if peak <= 0.0 {
+        return SILENCE_DBFS;
+    }
+    (20.0 * peak.log10() - 20.0).max(SILENCE_DBFS)
 }
 
 fn library_file() -> &'static str {
@@ -162,13 +242,15 @@ pub fn run_helper(
             unsafe extern "C" fn(
                 *mut c_void,
                 *mut VideoFrame,
-                *mut c_void,
+                *mut AudioFrame,
                 *mut c_void,
                 u32,
             ) -> i32,
         > = lib.get(b"NDIlib_recv_capture_v3\0").map_err(fail)?;
         let free_video: libloading::Symbol<unsafe extern "C" fn(*mut c_void, *const VideoFrame)> =
             lib.get(b"NDIlib_recv_free_video_v2\0").map_err(fail)?;
+        let free_audio: libloading::Symbol<unsafe extern "C" fn(*mut c_void, *const AudioFrame)> =
+            lib.get(b"NDIlib_recv_free_audio_v3\0").map_err(fail)?;
 
         if !initialize() {
             return Err("NDI ne d\u{e9}marre pas sur ce processeur.".into());
@@ -189,15 +271,25 @@ pub fn run_helper(
             return Err("NDI refuse de cr\u{e9}er le r\u{e9}cepteur.".into());
         }
         let mut sent: Option<Instant> = None;
+        let mut sound = Sound::default();
+        let mut sound_sent = Instant::now();
         while !stop() {
+            // Levels go out on their own clock, so silence and sound-only
+            // sources are reported too.
+            if sound.rate > 0 && sound_sent.elapsed() >= FRAME_EVERY {
+                if record(out, REC_AUDIO, &sound.take()).is_err() {
+                    break;
+                }
+                sound_sent = Instant::now();
+            }
             let mut f: VideoFrame = std::mem::zeroed();
-            let kind = capture(
-                recv,
-                &mut f,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                250,
-            );
+            let mut a: AudioFrame = std::mem::zeroed();
+            let kind = capture(recv, &mut f, &mut a, std::ptr::null_mut(), 250);
+            if kind == FRAME_AUDIO {
+                sound.hear(&a);
+                free_audio(recv, &a);
+                continue;
+            }
             if kind != FRAME_VIDEO {
                 continue;
             }
@@ -278,6 +370,16 @@ fn read_record(r: &mut impl Read) -> Option<(u8, Vec<u8>)> {
 fn apply(state: &mut NdiPreviewDto, kind: u8, payload: &[u8]) {
     if kind == REC_ERROR {
         state.error = Some(String::from_utf8_lossy(payload).into_owned());
+        return;
+    }
+    if kind == REC_AUDIO && payload.len() >= 8 {
+        let four = |i: usize| [payload[i], payload[i + 1], payload[i + 2], payload[i + 3]];
+        state.sample_rate = u32::from_le_bytes(four(0));
+        state.channels = u32::from_le_bytes(four(4));
+        state.levels_dbfs = (8..payload.len() / 4 * 4)
+            .step_by(4)
+            .map(|i| f32::from_le_bytes(four(i)))
+            .collect();
         return;
     }
     if kind != REC_FRAME || payload.len() < 17 {

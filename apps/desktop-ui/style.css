@@ -1463,3 +1463,5 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 
 /* NDI preview picture (Network > Sources). */
 .ndi-picture { width: 100%; max-width: 480px; background: #000; }
+.ndi-meter { display: flex; align-items: center; gap: var(--s2); margin: 0; }
+.ndi-meter meter { width: 320px; max-width: 60%; }
