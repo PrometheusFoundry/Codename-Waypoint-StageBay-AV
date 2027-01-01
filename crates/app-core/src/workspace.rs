@@ -4183,6 +4183,7 @@ impl ProjectWorkspace {
             ExportFormatDto::Csv => (cablepath_export::to_csv(snap, &meta), "csv"),
             ExportFormatDto::Xlsx => (cablepath_export::to_xlsx(snap, &meta), "xlsx"),
             ExportFormatDto::Pdf => (cablepath_export::to_pdf(snap, &meta), "pdf"),
+            ExportFormatDto::Json => (cablepath_export::to_json(snap, &meta), "json"),
         };
         let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
         let path = self.write_export(kind, ext, generated_at, &bytes)?;

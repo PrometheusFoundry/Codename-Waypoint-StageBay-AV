@@ -320,6 +320,11 @@ impl ProjectWorkspace {
             F::Csv => (Ok(cablepath_showfile::report::to_csv(&report)), "csv"),
             F::Xlsx => (cablepath_export::report_xlsx(&report), "xlsx"),
             F::Pdf => (cablepath_export::report_pdf(&report), "pdf"),
+            F::Json => {
+                return Err(AppError::Export(
+                    "le rapport n'existe pas en JSON (CSV, XLSX ou PDF)".into(),
+                ));
+            }
         };
         let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
         let kind = match dept {

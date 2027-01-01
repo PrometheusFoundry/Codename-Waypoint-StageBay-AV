@@ -690,3 +690,32 @@ fn pdf_has_a_validation_report() {
     let clean = String::from_utf8_lossy(&to_pdf(&snap, &meta()).unwrap()).into_owned();
     assert!(clean.contains("(Rapport de validation)"));
 }
+
+#[test]
+fn json_is_versioned_exact_and_deterministic() {
+    let snap = sample();
+    let a = cablepath_export::to_json(&snap, &meta()).unwrap();
+    let b = cablepath_export::to_json(&snap, &meta()).unwrap();
+    assert_eq!(a, b);
+    let v: serde_json::Value = serde_json::from_slice(&a).unwrap();
+    assert_eq!(v["schema"], "stagebay.takeoff");
+    assert_eq!(v["schema_version"], 1);
+    assert_eq!(v["status"], "draft");
+    assert_eq!(v["length_unit"], "micrometre");
+    assert_eq!(v["cables"].as_array().unwrap().len(), snap.routes.len());
+    assert_eq!(v["results"].as_array().unwrap().len(), snap.results.len());
+    // exact micrometres, and unresolved stays null (never 0)
+    for (i, r) in snap.results.iter().enumerate() {
+        match r.required_length_um {
+            Some(um) => assert_eq!(v["results"][i]["required_length_um"], um),
+            None => assert!(v["results"][i]["required_length_um"].is_null()),
+        }
+    }
+    // no absolute paths
+    let text = String::from_utf8(a).unwrap();
+    assert!(!text.contains(":\\") && !text.contains("/home/"));
+    // refuses a mismatched snapshot like the other formats
+    let mut bad = sample();
+    bad.results.pop();
+    assert!(cablepath_export::to_json(&bad, &meta()).is_err());
+}

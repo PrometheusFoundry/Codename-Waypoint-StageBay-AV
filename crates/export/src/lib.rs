@@ -18,6 +18,7 @@
 //!   only, so a route served by several joined cables is a one-place change.
 
 mod csv;
+mod json;
 pub mod texts;
 use texts::t;
 pub mod cue_sheet;
@@ -32,6 +33,7 @@ mod report;
 mod xlsx;
 
 pub use csv::{pull_list_to_csv, to_csv};
+pub use json::{JSON_SCHEMA_VERSION, to_json};
 pub use labels::label_records;
 pub use needs_csv::{cable_needs_cables_csv, cable_needs_csv};
 pub use pdf::{label_sheet_pdf, to_pdf};
