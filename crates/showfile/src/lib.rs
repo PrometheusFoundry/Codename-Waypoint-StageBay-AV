@@ -9,6 +9,7 @@
 use std::fmt;
 
 pub mod deps;
+pub mod docstamp;
 pub mod drawing;
 pub mod package;
 pub mod perm;
