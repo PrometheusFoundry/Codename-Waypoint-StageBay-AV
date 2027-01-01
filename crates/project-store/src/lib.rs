@@ -1315,6 +1315,24 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         BEGIN SELECT RAISE(ABORT, 'doc_stamp is append-only'); END;
     ",
     ),
+    (
+        50,
+        "checked-out-by notes: advisory, append-only log (ideas phase 4, S5)",
+        "
+    CREATE TABLE sf_checkout_log (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id TEXT NOT NULL REFERENCES sf_record(id),
+        person    TEXT NOT NULL CHECK (length(trim(person)) > 0),
+        action    TEXT NOT NULL CHECK (action IN ('out', 'in', 'taken')),
+        note      TEXT NOT NULL DEFAULT '',
+        at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+    CREATE TRIGGER sf_checkout_log_no_update BEFORE UPDATE ON sf_checkout_log
+        BEGIN SELECT RAISE(ABORT, 'sf_checkout_log is append-only'); END;
+    CREATE TRIGGER sf_checkout_log_no_delete BEFORE DELETE ON sf_checkout_log
+        BEGIN SELECT RAISE(ABORT, 'sf_checkout_log is append-only'); END;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1427,6 +1445,7 @@ mod backups;
 mod cable_departments;
 mod ceiling;
 mod changes;
+mod checkouts;
 mod cuelist;
 mod deps;
 mod docstamps;
@@ -1459,6 +1478,7 @@ pub use backups::{
 pub use cable_departments::{CableDepartmentRecord, check_color as check_cable_color};
 pub use ceiling::CeilingRecord;
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
+pub use checkouts::Checkout;
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use docstamps::{DocStamp, source_hash as doc_source_hash};
