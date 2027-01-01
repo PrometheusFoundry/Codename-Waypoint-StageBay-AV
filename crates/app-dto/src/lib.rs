@@ -1510,6 +1510,8 @@ pub enum ExportFormatDto {
     Csv,
     Xlsx,
     Pdf,
+    /// Versioned machine-readable takeoff (ADR-0022).
+    Json,
 }
 
 /// A written export: where it is and how big.

@@ -735,6 +735,7 @@ dependencies = [
  "cablepath-showfile",
  "png",
  "rust_xlsxwriter",
+ "serde_json",
  "zip 9.10.0",
 ]
 
