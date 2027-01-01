@@ -84,6 +84,12 @@ const NOT_THE_LAN: [&str; 18] = [
     "wsl",
 ];
 
+/// Only a running adapter can be reached. On macOS and Linux the adapter list
+/// reports `Unknown` for one that is not running.
+fn is_usable(status: &if_addrs::IfOperStatus) -> bool {
+    matches!(status, if_addrs::IfOperStatus::Up)
+}
+
 /// The address a phone on the venue network can most likely reach. VPN and
 /// virtual adapters come last; then 192.168 before 172.16 before 10; then the
 /// one the system routes through.
@@ -121,7 +127,7 @@ pub fn lan_address() -> Option<IpAddr> {
     let cards: Vec<Card> = if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
-        .filter(|i| !matches!(i.oper_status, if_addrs::IfOperStatus::Down))
+        .filter(|i| is_usable(&i.oper_status))
         .filter_map(|i| match i.addr {
             if_addrs::IfAddr::V4(ref a) => Some(Card {
                 ip: a.ip,
@@ -314,5 +320,14 @@ mod tests {
         assert_eq!(pick_lan(&cards, Some(a)), Some(a));
         assert_eq!(pick_lan(&cards, Some(b)), Some(b));
         assert_eq!(pick_lan(&[card("eth0", [8, 8, 8, 8], false)], None), None);
+    }
+
+    #[test]
+    fn adapters_that_are_not_running_are_left_out() {
+        use if_addrs::IfOperStatus::*;
+        assert!(is_usable(&Up));
+        for s in [Down, Testing, Unknown, Dormant, NotPresent, LowerLayerDown] {
+            assert!(!is_usable(&s), "{s:?}");
+        }
     }
 }
