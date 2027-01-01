@@ -199,6 +199,10 @@ pub struct RouteSummary {
     /// `video`, `lighting` or one the project added); `None` = unassigned.
     #[serde(default)]
     pub department: Option<String>,
+    /// How the cable travels: `tray`, `conduit`, `rack_to_rack`,
+    /// `room_to_room` or `other:<text>`; `None` = not set (ADR-0022).
+    #[serde(default)]
+    pub route_type: Option<String>,
 }
 
 /// The drawing of a cable, to show beside it.

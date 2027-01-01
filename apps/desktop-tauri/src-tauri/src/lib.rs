@@ -788,6 +788,19 @@ fn ws_set_department_many(
     })
 }
 
+/// Set how cables travel (tray, conduit, rack-to-rack, room-to-room, other),
+/// all or nothing (ADR-0022). `None` = not set.
+#[tauri::command]
+fn ws_set_route_type_many(
+    route_ids: Vec<String>,
+    route_type: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| {
+        w.set_route_type_many(&route_ids, route_type.as_deref())
+    })
+}
+
 /// A department's colour and/or visibility on the plan (display only).
 #[tauri::command]
 fn ws_set_department_style(
@@ -962,7 +975,10 @@ fn remote_start(remote: State<'_, SpeakerRemote>) -> Result<(String, String), Ap
         || "<adresse-de-cet-ordinateur>".to_string(),
         |ip| ip.to_string(),
     );
-    let answer = (format!("http://{host}:{}/#{}", r.port, r.code), r.code.clone());
+    let answer = (
+        format!("http://{host}:{}/#{}", r.port, r.code),
+        r.code.clone(),
+    );
     *slot = Some(r);
     Ok(answer)
 }
@@ -1690,7 +1706,9 @@ fn sf_revert_record(
     note: String,
     ws: State<'_, Workspace>,
 ) -> Result<i64, AppError> {
-    with_ws(&ws, |w| w.sf_revert_record(&id, to_revision, &person, &note))
+    with_ws(&ws, |w| {
+        w.sf_revert_record(&id, to_revision, &person, &note)
+    })
 }
 
 /// One-click production package: copies what the exporters can produce now
@@ -2390,6 +2408,7 @@ pub fn run() {
             ws_set_cable_type,
             ws_set_cable_type_many,
             ws_set_department_many,
+            ws_set_route_type_many,
             ws_set_department_style,
             ws_add_department,
             ws_set_notes,

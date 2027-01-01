@@ -22,6 +22,9 @@ pub struct TracedRecord {
     /// The department whose cable path this is (`cable_departments.key`),
     /// `None` while unassigned (ADR-0012).
     pub department: Option<String>,
+    /// How the cable travels (`tray`, `conduit`, `rack_to_rack`,
+    /// `room_to_room` or `other:<text>`); `None` = not set (ADR-0022).
+    pub route_type: Option<String>,
 }
 
 /// A shared run (migration 7): a stretch of route saved once, used by
@@ -444,15 +447,16 @@ impl ProjectStore {
         tx.execute("DELETE FROM traced_routes", [])?;
         for (pos, r) in w.routes.iter().enumerate() {
             tx.execute(
-                "INSERT INTO traced_routes (position, route_id, cable_type, notes, drawing_source_id, department)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO traced_routes (position, route_id, cable_type, notes, drawing_source_id, department, route_type)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     pos as i64,
                     r.route_id,
                     r.cable_type,
                     r.notes,
                     r.drawing_source_id,
-                    r.department
+                    r.department,
+                    r.route_type
                 ],
             )?;
             for (i, pick) in r.picks.iter().enumerate() {
@@ -602,7 +606,7 @@ impl ProjectStore {
         };
         let mut routes = {
             let mut stmt = self.conn.prepare(
-                "SELECT position, route_id, cable_type, notes, drawing_source_id, department
+                "SELECT position, route_id, cable_type, notes, drawing_source_id, department, route_type
                  FROM traced_routes ORDER BY position",
             )?;
             let rows = stmt.query_map([], |row| {
@@ -615,6 +619,7 @@ impl ProjectStore {
                         notes: row.get(3)?,
                         drawing_source_id: row.get(4)?,
                         department: row.get(5)?,
+                        route_type: row.get(6)?,
                     },
                 ))
             })?;

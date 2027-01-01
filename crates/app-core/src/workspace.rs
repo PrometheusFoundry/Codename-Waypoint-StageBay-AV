@@ -385,14 +385,15 @@ impl ProjectWorkspace {
         for (family, rev) in marks {
             ws.slack.restore_mark(family, rev);
         }
-        ws.slack.set_ceiling(ws.store.ceiling()?.map(|c| crate::Ceiling {
-            height_um: c.height_um,
-            approval: match (c.approved_by, c.approved_date) {
-                (Some(by), Some(date)) => cablepath_domain::Approval::Approved { by, date },
-                _ => cablepath_domain::Approval::Pending,
-            },
-            revision: c.revision,
-        }));
+        ws.slack
+            .set_ceiling(ws.store.ceiling()?.map(|c| crate::Ceiling {
+                height_um: c.height_um,
+                approval: match (c.approved_by, c.approved_date) {
+                    (Some(by), Some(date)) => cablepath_domain::Approval::Approved { by, date },
+                    _ => cablepath_domain::Approval::Pending,
+                },
+                revision: c.revision,
+            }));
         ws.next_route_number = saved.next_route_number.max(1);
         ws.runs = saved.runs.clone();
         ws.library = CableLibrary::restore(saved.cable_types.clone(), saved.next_type_number);
@@ -600,6 +601,7 @@ impl ProjectWorkspace {
                     sheet_length: sheet.and_then(|s| non_empty(&s.length_raw)),
                     drawing: self.route_drawing(r.drawing_source_id.as_deref()),
                     department: r.department.clone(),
+                    route_type: r.route_type.clone(),
                 },
                 no_route_result(
                     &r.route_id,
@@ -652,6 +654,7 @@ impl ProjectWorkspace {
                     sheet_length: non_empty(&p.length_raw),
                     drawing: None,
                     department: None,
+                    route_type: None,
                 });
                 core.push(no_route_result(
                     &p.cable_id,
@@ -707,13 +710,12 @@ impl ProjectWorkspace {
             let family = r.cable_type.as_deref();
             let catalog =
                 family.and_then(|f| crate::library::catalog(self.library.types(), inventory, f));
-            let result =
-                crate::calculate_traced(
-                    &t.route,
-                    self.slack.rise_rule().as_ref(),
-                    self.slack.for_family(family),
-                    catalog.as_ref(),
-                );
+            let result = crate::calculate_traced(
+                &t.route,
+                self.slack.rise_rule().as_ref(),
+                self.slack.for_family(family),
+                catalog.as_ref(),
+            );
             let id = r.drawing_source_id.as_deref();
             lines.push((
                 self.drawing_position(id),
@@ -732,6 +734,7 @@ impl ProjectWorkspace {
                     sheet_length: None,
                     drawing: self.route_drawing(id),
                     department: r.department.clone(),
+                    route_type: r.route_type.clone(),
                 },
                 result,
             ));
@@ -1229,8 +1232,7 @@ impl ProjectWorkspace {
             Some(j) => serde_json::from_str(j)
                 .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?,
         };
-        cablepath_gear::Gear::check_locks(&self.stored_gear()?, &next)
-            .map_err(AppError::Rules)?;
+        cablepath_gear::Gear::check_locks(&self.stored_gear()?, &next).map_err(AppError::Rules)?;
         self.store
             .save_gear(canonical.as_deref())
             .map_err(store_err)?;
@@ -3182,6 +3184,40 @@ impl ProjectWorkspace {
         self.state()
     }
 
+    /// Set how cables travel (`tray`, `conduit`, `rack_to_rack`,
+    /// `room_to_room`, `other:<text>`, or `None` for not set), in one save.
+    /// All or nothing: an empty selection, an unknown cable or an invalid
+    /// value is refused and nothing changes.
+    pub fn set_route_type_many(
+        &mut self,
+        route_ids: &[String],
+        route_type: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if route_ids.is_empty() {
+            return Err(AppError::Inventory("aucun câble sélectionné".into()));
+        }
+        let value = cablepath_project_store::check_route_type(route_type).map_err(store_err)?;
+        let (parked, open): (Vec<String>, Vec<String>) = route_ids
+            .iter()
+            .cloned()
+            .partition(|id| self.unrestored.iter().any(|(r, _)| &r.route_id == id));
+        for id in &open {
+            if !self.plan.as_ref().is_some_and(|p| p.has_route(id)) {
+                return Err(AppError::UnknownRoute(id.clone()));
+            }
+        }
+        if !open.is_empty() {
+            self.plan_mut()?.set_route_types(&open, value.as_deref())?;
+        }
+        for (r, _) in &mut self.unrestored {
+            if parked.contains(&r.route_id) {
+                r.route_type = value.clone();
+            }
+        }
+        self.commit()?;
+        self.state()
+    }
+
     /// Colour and visibility of a department (display only).
     pub fn set_department_style(
         &mut self,
@@ -3253,10 +3289,14 @@ impl ProjectWorkspace {
             ));
         }
         let clean = |s: Option<&'_ str>| -> Option<String> {
-            s.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+            s.map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
         };
         let (by, date) = (clean(approved_by), clean(approved_date));
-        let saved = self.store.set_ceiling(height_um, by.as_deref(), date.as_deref())?;
+        let saved = self
+            .store
+            .set_ceiling(height_um, by.as_deref(), date.as_deref())?;
         self.slack.set_ceiling(saved.map(|c| crate::Ceiling {
             height_um: c.height_um,
             approval: match (c.approved_by, c.approved_date) {
