@@ -892,6 +892,20 @@ mod tauri_ipc {
             .map_err(|e| js_to_string(&e))
     }
 
+    /// "allowed", "missing" or "unsupported": is the firewall rule in place?
+    pub async fn remote_firewall_status() -> Result<String, String> {
+        serde_json::from_str(&invoke_json("remote_firewall_status", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Add or remove the firewall rule (Windows asks for administrator rights).
+    pub async fn remote_firewall_set(add: bool) -> Result<String, String> {
+        serde_json::from_str(
+            &invoke_json("remote_firewall_set", serde_json::json!({ "add": add })).await?,
+        )
+        .map_err(|e| e.to_string())
+    }
+
     /// Publish what the remote shows and take its presses.
     pub async fn remote_sync(
         state: &cablepath_liveops::remote::SlideState,
@@ -1261,7 +1275,7 @@ pub use tauri_ipc::{
     cancel_inventory, close_plan, dmx_send, dmx_watch_start, dmx_watch_status, dmx_watch_stop, inventory_status, list_routes, load_export_language,
     load_language, load_last_project, load_library_overrides, load_layout, load_shortcuts, media_send, ndi_preview_start, ndi_preview_status, ndi_preview_stop, ndi_start,
     ndi_status, ndi_stop, now_iso, osc_send,
-    pick_path, plan_command, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
+    pick_path, plan_command, remote_firewall_set, remote_firewall_status, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,
     save_library_overrides, save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
     sf_call, today_iso, ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory,
