@@ -576,17 +576,72 @@ fn pdf_with_centred_headers_keeps_each_value_in_its_column() {
     let got: Vec<_> = l
         .lines
         .iter()
-        .map(|x| (x.quantity.unwrap(), x.name.as_str(), x.manufacturer.as_str(), x.notes.as_str()))
+        .map(|x| {
+            (
+                x.quantity.unwrap(),
+                x.name.as_str(),
+                x.manufacturer.as_str(),
+                x.notes.as_str(),
+            )
+        })
         .collect();
     assert_eq!(
         got,
         [
             (2, "Écran", "Exemple", "neuf"),
             (12, "Projecteur vidéo Barco HDX W20", "", ""),
-            (1, "Console audio numérique 48 voies avec boitier de transport noir", "Zed", ""),
+            (
+                1,
+                "Console audio numérique 48 voies avec boitier de transport noir",
+                "Zed",
+                ""
+            ),
             (104, "Microphone lavalier", "Exemple", "piles"),
         ],
         "{:?}",
         l.skipped
     );
+}
+
+// --- a packing checklist made of blocks (cable prep form)
+
+#[test]
+fn a_checklist_of_blocks_reads_each_block_with_its_title() {
+    // Two blocks side by side: quantity, OUT, item. Titles repeat down the sheet; a block
+    // heading with no title ends the section above it.
+    let csv = "\
+QTÉ,OUT,CAT-6,,QTY,OUT,GAFFER\n\
+,,Cat 6 - 10',,2,,GAFFER NOIR 2\"\n\
+4,x,Cat 6 - 25',,,,GAFFER BLANC 2\"\n\
+0,,Cat 6 - 50',,1,,GAFFER ROUGE 2\"\n\
+QTÉ,OUT,,,,,\n\
+3,,xlr 25',,,,\n";
+    let l = read_list(csv.as_bytes(), &ListOptions::default()).unwrap();
+    assert_eq!(l.header_line, Some(1));
+    let got: Vec<_> = l
+        .lines
+        .iter()
+        .map(|x| (x.section.as_str(), x.name.as_str(), x.quantity.unwrap()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("CAT-6", "Cat 6 - 25'", 4),
+            ("", "xlr 25'", 3),
+            ("GAFFER", "GAFFER NOIR 2\"", 2),
+            ("GAFFER", "GAFFER ROUGE 2\"", 1),
+        ]
+    );
+    // Every item is read or named in the skipped lines with its reason.
+    let why = |name: &str| l.skipped.iter().find(|s| s.text == name).map(|s| s.reason);
+    assert_eq!(why("Cat 6 - 10'"), Some("quantité absente"));
+    assert_eq!(why("Cat 6 - 50'"), Some("quantité 0"));
+    assert_eq!(why("GAFFER BLANC 2\""), Some("quantité absente"));
+    // One block heading alone is no checklist: the usual reading applies.
+    let one = read_list(
+        b"QT\xc9,OUT,CAT-6\n2,,Cat 6 - 25'\n",
+        &ListOptions::default(),
+    )
+    .unwrap();
+    assert!(one.lines.is_empty());
 }
