@@ -278,3 +278,19 @@ fn palette_groups_by_department_and_drop_spot_snaps() {
     pins.insert("A".to_string(), (20, 20));
     assert_ne!(next_free_spot(Some(&pins)), (20, 20));
 }
+
+#[test]
+fn a_locked_device_says_so_and_offers_to_unlock_it_and_its_area() {
+    let mut g: Gear = serde_json::from_str(&rig()).unwrap();
+    for i in &mut g.items {
+        i.group = "FOH".into();
+    }
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(html.contains("data-testid=\"gear-lock\""), "{html}");
+    assert!(!html.contains("data-testid=\"gear-locked\""), "{html}");
+    assert!(html.contains("Verrouiller la zone FOH"), "{html}");
+    g.set_area_locked("FOH", true);
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(html.contains("data-testid=\"gear-locked\""), "{html}");
+    assert!(html.contains("Déverrouiller la zone FOH"), "{html}");
+}

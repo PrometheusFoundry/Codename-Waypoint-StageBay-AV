@@ -78,6 +78,10 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub routes: BTreeMap<String, String>,
     pub modules: Vec<Module>,
+    /// Locked against changes by accident (AV OFFICE parity A2). Not a security boundary:
+    /// anyone can unlock it, then change it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 /// What the user states about one port (AV OFFICE parity A11): its IP address, the picture
@@ -234,6 +238,53 @@ impl Gear {
             },
             ..Item::default()
         });
+        Ok(())
+    }
+
+    pub fn set_locked(&mut self, id: &str, locked: bool) -> Result<(), String> {
+        let item = self.items.iter_mut().find(|i| i.id == id);
+        item.ok_or("Appareil introuvable.")?.locked = locked;
+        Ok(())
+    }
+
+    /// Lock or unlock every device of an area (`Item::group`). Returns how many.
+    pub fn set_area_locked(&mut self, area: &str, locked: bool) -> usize {
+        let area = area.trim();
+        let mut n = 0;
+        for i in &mut self.items {
+            if !area.is_empty() && i.group.trim() == area {
+                i.locked = locked;
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// Refuse a change from `before` to `after` that alters a device locked in `before`,
+    /// removes it, or changes the patches on it. Unlocking alone is allowed. Diagram
+    /// positions are presentation and stay free.
+    pub fn check_locks(before: &Gear, after: &Gear) -> Result<(), String> {
+        fn on<'a>(g: &'a Gear, id: &'a str) -> impl Iterator<Item = &'a Patch> {
+            g.patches
+                .iter()
+                .filter(move |p| p.from.item == id || p.to.item == id)
+        }
+        for old in before.items.iter().filter(|i| i.locked) {
+            let same = after.item(&old.id).is_some_and(|new| {
+                let unlocked_only = !new.locked && {
+                    let mut back = new.clone();
+                    back.locked = true;
+                    back == *old
+                };
+                unlocked_only || new == old
+            });
+            if !same || !on(before, &old.id).eq(on(after, &old.id)) {
+                return Err(format!(
+                    "\u{ab}\u{a0}{}\u{a0}\u{bb} est verrouill\u{e9}. D\u{e9}verrouillez-le d\u{2019}abord.",
+                    old.name
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -801,5 +852,83 @@ mod diagram_pos_tests {
         assert!(!serde_json::to_string(&old).unwrap().contains("diagram_pos"));
         g.remove_item("A");
         assert!(g.diagram_pos.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    fn rig() -> Gear {
+        let mut g = Gear::default();
+        for (id, area) in [("foh", "FOH"), ("amp", "FOH"), ("cam", "Video")] {
+            g.add_item(id, id).unwrap();
+            g.items.last_mut().unwrap().group = area.into();
+        }
+        for (id, dir) in [("foh", Dir::Out), ("amp", Dir::In), ("cam", Dir::Out)] {
+            g.add_module(id, "IO", numbered_ports("P", 2, "SDI", dir, "BNC").unwrap())
+                .unwrap();
+        }
+        g
+    }
+
+    fn end(i: &str) -> End {
+        End {
+            item: i.into(),
+            port: "P1".into(),
+        }
+    }
+
+    #[test]
+    fn an_area_locks_and_unlocks_all_its_devices_and_no_other() {
+        let mut g = rig();
+        assert_eq!(g.set_area_locked("FOH", true), 2);
+        assert!(g.item("foh").unwrap().locked && g.item("amp").unwrap().locked);
+        assert!(!g.item("cam").unwrap().locked);
+        assert_eq!(g.set_area_locked("FOH", false), 2);
+        assert!(!g.item("amp").unwrap().locked);
+        assert_eq!(g.set_area_locked(" ", true), 0); // no area is not an area
+    }
+
+    #[test]
+    fn a_locked_device_cannot_be_edited_removed_or_repatched() {
+        let mut before = rig();
+        before.add_patch(end("foh"), end("amp"), "").unwrap();
+        before.set_locked("amp", true).unwrap();
+        let refused = |f: &dyn Fn(&mut Gear)| {
+            let mut after = before.clone();
+            f(&mut after);
+            Gear::check_locks(&before, &after).is_err()
+        };
+        assert!(refused(&|g| g.items[1].name = "x".into()));
+        assert!(refused(&|g| g.remove_item("amp")));
+        assert!(refused(&|g| g.remove_patch(0)));
+        assert!(refused(&|g| g.remove_item("foh"))); // takes the patch with it
+        assert!(refused(&|g| {
+            let mut p = g.patches[0].clone();
+            p.cable = "C-9".into();
+            g.patches[0] = p;
+        }));
+        // unlocking and editing in one save is refused; unlocking alone is not
+        assert!(refused(&|g| {
+            g.set_locked("amp", false).unwrap();
+            g.items[1].name = "x".into();
+        }));
+        assert!(!refused(&|g| g.set_locked("amp", false).unwrap()));
+        // the rest of the equipment stays editable
+        assert!(!refused(&|g| g.items[2].name = "x".into()));
+        assert!(!refused(&|g| g.add_item("new", "new").unwrap()));
+    }
+
+    #[test]
+    fn the_refusal_names_the_device_and_old_files_are_unlocked() {
+        let mut before = rig();
+        before.set_locked("cam", true).unwrap();
+        let mut after = before.clone();
+        after.remove_item("cam");
+        assert!(Gear::check_locks(&before, &after).unwrap_err().contains("cam"));
+        assert!(before.set_locked("nope", true).is_err());
+        let old = r#"{"items":[{"id":"a","name":"a","modules":[]}],"patches":[]}"#;
+        assert!(!serde_json::from_str::<Gear>(old).unwrap().items[0].locked);
     }
 }

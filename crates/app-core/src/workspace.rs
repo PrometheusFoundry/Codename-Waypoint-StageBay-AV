@@ -1223,6 +1223,14 @@ impl ProjectWorkspace {
                 )
             }
         };
+        // Locked devices refuse changes whatever page sent them.
+        let next = match &canonical {
+            None => Default::default(),
+            Some(j) => serde_json::from_str(j)
+                .map_err(|e| AppError::Rules(format!("\u{e9}quipement : {e}")))?,
+        };
+        cablepath_gear::Gear::check_locks(&self.stored_gear()?, &next)
+            .map_err(AppError::Rules)?;
         self.store
             .save_gear(canonical.as_deref())
             .map_err(store_err)?;
@@ -1456,6 +1464,7 @@ impl ProjectWorkspace {
         pv.patches
             .retain(|p| !skip.contains(&p.from.item) && !skip.contains(&p.to.item));
         crate::avoffice_import::apply(&pv, &mut gear);
+        cablepath_gear::Gear::check_locks(&self.stored_gear()?, &gear).map_err(AppError::Rules)?;
         let mut racks = self.stored_racks()?;
         let mut plan = self.stored_ip_plan()?;
         let mut led = self.stored_led_project(&project.info.name)?;
