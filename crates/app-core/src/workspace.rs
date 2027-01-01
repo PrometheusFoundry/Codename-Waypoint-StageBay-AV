@@ -4087,6 +4087,17 @@ impl ProjectWorkspace {
     /// open or no cable is traced; never replaces a file. Lengths are the
     /// takeoff's; an unresolved cable is dashed and marked `?`.
     pub fn export_plan_svg(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        self.export_plan_as(generated_at, false)
+    }
+
+    /// The same drawing as a PNG picture (`<name>-plan-<stamp>.png`, 2000 px on the
+    /// longer side at most), drawn offline from the SVG. Text uses the fonts
+    /// installed on the machine.
+    pub fn export_plan_png(&self, generated_at: &str) -> Result<ExportResultDto, AppError> {
+        self.export_plan_as(generated_at, true)
+    }
+
+    fn export_plan_as(&self, generated_at: &str, png: bool) -> Result<ExportResultDto, AppError> {
         let state = self
             .plan()
             .ok_or_else(|| AppError::Export("aucun plan ouvert".into()))?
@@ -4105,12 +4116,22 @@ impl ProjectWorkspace {
             lang: self.export_lang,
             validation: Vec::new(),
         };
-        let svg = cablepath_export::plan_svg(&state, &meta)
-            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
-        let path = self.write_export("plan", "svg", generated_at, svg.as_bytes())?;
+        let fail = |e: cablepath_export::ExportError| {
+            AppError::Export(format!("export impossible : {e:?}"))
+        };
+        let svg = cablepath_export::plan_svg(&state, &meta).map_err(fail)?;
+        let (bytes, ext) = if png {
+            (
+                cablepath_export::plan_png(&svg, 2000).map_err(fail)?,
+                "png",
+            )
+        } else {
+            (svg.into_bytes(), "svg")
+        };
+        let path = self.write_export("plan", ext, generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),
-            size_bytes: svg.len() as u64,
+            size_bytes: bytes.len() as u64,
             route_count: state.snapshot.summary.route_count,
             unresolved_count: state.snapshot.summary.unresolved_route_ids.len() as u32,
         })

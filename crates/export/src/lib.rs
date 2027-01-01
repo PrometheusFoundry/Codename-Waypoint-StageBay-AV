@@ -38,7 +38,7 @@ pub use json::{JSON_SCHEMA_VERSION, to_json};
 pub use labels::{LABEL_FIELDS, label_records, unknown_fields};
 pub use needs_csv::{cable_needs_cables_csv, cable_needs_csv};
 pub use pdf::{label_sheet_pdf, label_sheet_pdf_with, to_pdf};
-pub use plan_svg::plan_svg;
+pub use plan_svg::{plan_png, plan_svg};
 pub use report::{report_pdf, report_xlsx};
 pub use xlsx::to_xlsx;
 
@@ -80,6 +80,8 @@ pub enum ExportError {
     InvalidGeneratedAt(String),
     /// The XLSX writer refused the workbook.
     Xlsx(String),
+    /// The SVG could not be drawn to a picture.
+    Render(String),
 }
 
 impl std::fmt::Display for ExportError {
@@ -90,6 +92,7 @@ impl std::fmt::Display for ExportError {
                 write!(f, "date de génération invalide (AAAA-MM-JJThh:mm:ss): {v}")
             }
             ExportError::Xlsx(m) => write!(f, "écriture XLSX impossible: {m}"),
+            ExportError::Render(m) => write!(f, "dessin impossible: {m}"),
         }
     }
 }

@@ -13,6 +13,8 @@ About 650 external crates. All declare permissive terms (MIT, Apache-2.0, BSD, Z
 | `acadrust`, `cssparser`, `cssparser-macros`, `selectors`, `dtoa-short`, `option-ext` | MPL-2.0 | File-level copyleft. Allowed with an MIT project while the crates are used unmodified as dependencies. If a file of these crates is ever modified or vendored, that file stays under MPL-2.0 and its source must be offered. |
 | `r-efi` 5.3.0, 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | StageBay uses it under MIT. |
 
+`resvg` 0.51 and its `usvg`, `tiny-skia` (BSD-3-Clause) and font crates (added 2027-01-01 for the plan PNG export) declare `Apache-2.0 OR MIT` or BSD-3-Clause, used offline with no network call. Text in the PNG uses the fonts installed on the machine. Status: PARTIALLY VERIFIED (declared licences only; re-run the scan to refresh the crate count above).
+
 No GPL or AGPL crate was found in the lock file.
 
 ## Material kept in this repository
