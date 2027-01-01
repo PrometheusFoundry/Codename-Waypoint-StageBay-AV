@@ -308,3 +308,57 @@ fn manual_osc_commands_go_to_the_server_as_osc() {
     let n = rx.recv(&mut buf).unwrap();
     assert!(buf[..n].starts_with(b"/scene/1/go\0"));
 }
+
+#[test]
+fn ledger_keeps_sent_apart_from_acknowledged() {
+    use cablepath_showctl::command::CommandState;
+    let (port, _log) = resolume();
+    let mut net = ServerNet::new();
+    let servers = [srv("r", "resolume", port)];
+    net.set_context(7, 1000);
+
+    // Off: nothing sent, Failed with a reason.
+    net.run(
+        &servers,
+        &[clip("r", "3001", "Ocean v2", "Fond", Action::On)],
+    );
+    let r = &net.ledger().records()[0];
+    assert_eq!((r.cue_id, r.state), (7, CommandState::Failed));
+    assert!(r.reason.as_deref().is_some_and(|s| !s.is_empty()));
+
+    // On: an HTTP 2xx answer is the only thing that confirms.
+    net.set_on("r", true);
+    net.set_context(7, 2000);
+    let o = net.run(
+        &servers,
+        &[clip("r", "3001", "Ocean v2", "Fond", Action::On)],
+    );
+    assert_eq!(o[0].status, "sent", "{}", o[0].message);
+    let r = &net.ledger().records()[1];
+    assert_eq!(r.state, CommandState::Acknowledged);
+    assert_eq!(r.at_ms, 2000);
+}
+
+#[test]
+fn simulation_commands_stay_sent_never_confirmed() {
+    use cablepath_showctl::command::CommandState;
+    let mut net = ServerNet::new();
+    let mut m = srv("m", "simulation", 0);
+    m.host = String::new();
+    m.elements = r#"[{"kind":"clip","uuid":"c1","label":"Demo"}]"#.into();
+    let servers = [m];
+    net.set_on("m", true);
+    let o = net.run(
+        &servers,
+        &[
+            clip("m", "c1", "Demo", "", Action::On),
+            clip("m", "c2", "Lost", "", Action::On),
+        ],
+    );
+    assert_eq!(o[0].status, "simulated", "{}", o[0].message);
+    assert_eq!(o[1].status, "not_found");
+    assert_eq!(net.ledger().records()[1].state, CommandState::Failed);
+    let r = &net.ledger().records()[0];
+    assert_eq!(r.state, CommandState::Sent);
+    assert!(!r.can_acknowledge);
+}

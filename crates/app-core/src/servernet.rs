@@ -11,6 +11,7 @@ use crate::dmxout::OscSender;
 use cablepath_app_dto::{
     BrowseElementDto, DmxOrderDto, ItemOutcomeDto, ServerDto, ServerStatusDto,
 };
+use cablepath_showctl::command::{CommandState, Ledger};
 use cablepath_showctl::servers::{
     self, Browse, HttpRequest, Item, Method, Order, Resolution, ServerKind, parse_elements,
 };
@@ -32,6 +33,15 @@ pub struct ServerNet {
     osc: Option<OscSender>,
     /// What the simulation server received, newest last.
     pub simulated: Vec<String>,
+    /// Every command run through here and how far it got (ADR-0020).
+    ledger: Ledger,
+    /// The cue the next commands belong to; 0 when not set.
+    cue_id: u32,
+    /// Set by the last command: every order was an HTTP call whose status
+    /// answered, so the server proved it acted. OSC and DMX have no reply.
+    last_replied: bool,
+    /// Moment given by the caller for ledger records, ms.
+    now_ms: i64,
 }
 
 fn kind_of(s: &ServerDto) -> Result<ServerKind, String> {
@@ -289,7 +299,62 @@ impl ServerNet {
         Ok(())
     }
 
+    /// The commands run so far, for the cue list to show.
+    pub fn ledger(&self) -> &Ledger {
+        &self.ledger
+    }
+
+    /// Say which cue and moment the next commands belong to.
+    pub fn set_context(&mut self, cue_id: u32, now_ms: i64) {
+        self.cue_id = cue_id;
+        self.now_ms = now_ms;
+    }
+
+    /// Run one item and record how far it got. "Sent" is never shown as done:
+    /// only an HTTP answer in the 2xx range is Acknowledged.
     fn run_one(&mut self, servers_: &[ServerDto], index: usize, item: &Item) -> ItemOutcomeDto {
+        self.last_replied = false;
+        let o = self.run_one_inner(servers_, index, item);
+        let replied = self.last_replied && o.status == "sent";
+        let id = self
+            .ledger
+            .plan(self.cue_id, &item.server, replied, self.now_ms);
+        let t = self.now_ms;
+        let l = &mut self.ledger;
+        let steps: &[CommandState] = match o.status.as_str() {
+            "sent" if replied => &[
+                CommandState::Ready,
+                CommandState::Triggered,
+                CommandState::Sent,
+                CommandState::Acknowledged,
+            ],
+            "sent" | "simulated" => &[
+                CommandState::Ready,
+                CommandState::Triggered,
+                CommandState::Sent,
+            ],
+            _ => &[],
+        };
+        for st in steps {
+            let _ = l.advance(id, *st, None, t);
+        }
+        if steps.is_empty() {
+            let why = if o.message.trim().is_empty() {
+                "refus\u{e9}"
+            } else {
+                o.message.as_str()
+            };
+            let _ = l.advance(id, CommandState::Failed, Some(why), t);
+        }
+        o
+    }
+
+    fn run_one_inner(
+        &mut self,
+        servers_: &[ServerDto],
+        index: usize,
+        item: &Item,
+    ) -> ItemOutcomeDto {
         let out = |status: &str, message: String| ItemOutcomeDto {
             index,
             status: status.into(),
@@ -353,7 +418,11 @@ impl ServerNet {
         let mut o = out("sent", String::new());
         o.followed = followed;
         let mut sent = 0;
+        let mut all_http = true;
         for order in orders {
+            if !matches!(order, Order::Http(_)) {
+                all_http = false;
+            }
             match order {
                 Order::Http(req) => {
                     let sent_ok = address(s).and_then(|ip| {
@@ -402,6 +471,7 @@ impl ServerNet {
         if kind == ServerKind::Simulation {
             o.status = "simulated".into();
         }
+        self.last_replied = sent > 0 && all_http && kind != ServerKind::Simulation;
         o.message = if sent == 0 {
             "rien \u{e0} envoyer (OFF d\u{2019}un d\u{e9}clencheur)".into()
         } else {
