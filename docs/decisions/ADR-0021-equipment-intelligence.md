@@ -1,6 +1,6 @@
 # ADR-0021: Equipment intelligence and compatibility
 
-- Status: PROPOSED (awaiting owner approval). Plan only, no code.
+- Status: ACCEPTED (owner approved 2027-01-01). Plan only: no code yet.
 - Date: 2027-01-01.
 
 ## Context
