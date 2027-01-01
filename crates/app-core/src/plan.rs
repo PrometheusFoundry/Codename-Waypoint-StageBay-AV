@@ -519,6 +519,12 @@ impl PlanSession {
         Ok(())
     }
 
+    /// The stored name for a cable type (library or inventory family), or an
+    /// error when it is unknown or archived. Used to refuse before tracing.
+    pub(crate) fn check_cable_type(&self, family: &str) -> Result<Option<String>, AppError> {
+        assignable_type(&self.library, self.inventory.as_ref(), Some(family))
+    }
+
     /// Set the route type of the listed routes (`None` = not set). The value
     /// is checked by the workspace.
     pub(crate) fn set_route_types(

@@ -1340,6 +1340,21 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     ALTER TABLE traced_routes ADD COLUMN route_type TEXT;
     ",
     ),
+    (
+        52,
+        "cable id rule: optional pattern and one high-water counter per prefix (ADR-0022)",
+        "
+    CREATE TABLE cable_id_rule (
+        id      INTEGER PRIMARY KEY CHECK (id = 1),
+        pattern TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    INSERT INTO cable_id_rule (id, pattern) VALUES (1, '');
+    CREATE TABLE cable_id_counter (
+        prefix TEXT PRIMARY KEY,
+        last   INTEGER NOT NULL CHECK (last >= 0)
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1450,6 +1465,7 @@ mod archive;
 mod audio;
 mod backups;
 mod cable_departments;
+pub mod cable_ids;
 mod ceiling;
 mod changes;
 mod checkouts;
