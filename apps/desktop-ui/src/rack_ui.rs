@@ -241,7 +241,10 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     // The rear panel patches the equipment list itself, so it shows on the Gear page too.
     let apply_gear = move |f: &dyn Fn(&mut Gear) -> Result<(), String>| {
         let mut g = parse::<Gear>(ctl.gear.get_untracked());
-        let done = f(&mut g).and_then(|()| serde_json::to_string(&g).map_err(|e| e.to_string()));
+        let before = g.clone();
+        let done = f(&mut g)
+            .and_then(|()| Gear::check_locks(&before, &g))
+            .and_then(|()| serde_json::to_string(&g).map_err(|e| e.to_string()));
         match done {
             Ok(j) => {
                 err.set(None);

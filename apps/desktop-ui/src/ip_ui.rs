@@ -52,15 +52,17 @@ pub fn IpSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         let mut g = parse::<Gear>(ctl.gear.get_untracked());
         let (p0, g0) = (p.clone(), g.clone());
         let text = |r: serde_json::Result<String>| r.map_err(|e| e.to_string());
-        let saved = f(&mut p, &mut g).and_then(|()| {
-            let pj = (p != p0)
-                .then(|| text(serde_json::to_string(&p)))
-                .transpose()?;
-            let gj = (g != g0)
-                .then(|| text(serde_json::to_string(&g)))
-                .transpose()?;
-            Ok((pj, gj))
-        });
+        let saved = f(&mut p, &mut g)
+            .and_then(|()| Gear::check_locks(&g0, &g))
+            .and_then(|()| {
+                let pj = (p != p0)
+                    .then(|| text(serde_json::to_string(&p)))
+                    .transpose()?;
+                let gj = (g != g0)
+                    .then(|| text(serde_json::to_string(&g)))
+                    .transpose()?;
+                Ok((pj, gj))
+            });
         match saved {
             Ok((pj, gj)) => {
                 err.set(None);
