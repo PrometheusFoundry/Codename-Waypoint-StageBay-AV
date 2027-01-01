@@ -890,6 +890,9 @@ dependencies = [
 [[package]]
 name = "cablepath-signalflow"
 version = "0.1.0"
+dependencies = [
+ "cablepath-gear",
+]
 
 [[package]]
 name = "cablepath-signalnet"

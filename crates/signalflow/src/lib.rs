@@ -6,6 +6,8 @@
 //! built-in limit, so no figure is ever invented. A cable with no measured
 //! length is reported as unmeasured, never checked against a guess.
 
+pub mod ports;
+
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
