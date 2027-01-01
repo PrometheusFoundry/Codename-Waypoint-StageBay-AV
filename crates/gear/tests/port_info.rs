@@ -49,15 +49,7 @@ fn unknown_item_or_port_is_refused_and_old_files_still_load() {
 #[test]
 fn removing_a_module_drops_its_port_info() {
     let mut g = gear();
-    g.set_port_info(
-        "SW1",
-        "P1",
-        PortInfo {
-            rate: "50".into(),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    g.set_port_info("SW1", "P1", PortInfo { rate: "50".into(), ..Default::default() }).unwrap();
     let mid = g.item("SW1").unwrap().modules[0].id.clone();
     g.remove_module("SW1", &mid);
     assert!(g.item("SW1").unwrap().port_info.is_empty());
