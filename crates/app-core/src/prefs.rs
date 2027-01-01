@@ -63,6 +63,30 @@ pub fn save_text(path: &Path, text: &str) -> Result<(), AppError> {
     })
 }
 
+/// The user's library corrections on this computer (`library-overrides.json`): read,
+/// applied from now on, and returned. `None` before the first one.
+pub fn load_library_overrides(path: &Path) -> Result<Option<String>, AppError> {
+    use cablepath_library::overrides::{self, Overrides};
+    let text = load_text(path)?;
+    if let Some(t) = &text {
+        overrides::set_current(Overrides::parse(t).map_err(AppError::Prefs)?);
+    }
+    Ok(text)
+}
+
+/// Replace the library corrections. Refused while the stored file is unreadable, so it is
+/// never lost under a new one.
+pub fn save_library_overrides(path: &Path, text: &str) -> Result<(), AppError> {
+    use cablepath_library::overrides::{self, Overrides};
+    let next = Overrides::parse(text).map_err(AppError::Prefs)?;
+    if let Some(old) = load_text(path)? {
+        Overrides::parse(&old).map_err(AppError::Prefs)?;
+    }
+    save_text(path, &next.to_text())?;
+    overrides::set_current(next);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
