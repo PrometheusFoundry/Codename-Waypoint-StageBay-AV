@@ -150,3 +150,32 @@ fn the_revision_moves_only_when_the_data_changes_and_stale_is_reported() {
         DocState::Current { revision: 2 }
     );
 }
+
+#[test]
+fn the_package_copies_what_can_be_made_lists_the_rest_and_numbers_itself() {
+    let mut w = open();
+    assert!(
+        w.produce_package("2027-01-01T10:00:00Z").is_err(),
+        "empty project"
+    );
+    fill(&mut w);
+    let p = w.produce_package("2027-01-01T10:00:00Z").unwrap();
+    assert_eq!(p.revision, "A");
+    assert!(p.included.iter().any(|i| i.0 == "documentation"));
+    assert!(
+        p.skipped.iter().any(|s| s.0 == "cue-sheet"),
+        "no cues: skipped, not filled"
+    );
+    let dir = std::path::Path::new(&p.folder);
+    let manifest = std::fs::read_to_string(dir.join("MANIFEST.txt")).unwrap();
+    assert!(manifest.contains("Package revision: A"));
+    for (_, name, size, hash) in &p.included {
+        assert!(dir.join(name).exists());
+        assert!(manifest.contains(hash));
+        assert!(*size > 0);
+    }
+    // Next package: next letter, a new folder (never overwritten).
+    let again = w.produce_package("2027-01-02T10:00:00Z").unwrap();
+    assert_eq!(again.revision, "B");
+    assert_ne!(again.folder, p.folder);
+}
