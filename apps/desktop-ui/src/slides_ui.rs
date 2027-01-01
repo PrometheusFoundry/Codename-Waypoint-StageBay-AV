@@ -105,9 +105,24 @@ pub fn RemotePanel(ctl: ProjectCtl) -> impl IntoView {
                 prop:checked=move || runner.remote.with(Option::is_some)
                 on:change=move |ev| runner.set_remote(event_target_checked(&ev)) />
                 " "{tr("Activer la t\u{e9}l\u{e9}commande")}</label>
-            {move || runner.remote.get().map(|(url, code)| view! {
-                <p data-testid="remote-url">{tr("Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :")}" "<span class="mono">{url}</span></p>
-                <p data-testid="remote-code">{tr("Code :")}" "<strong class="mono">{code}</strong></p>
+            {move || runner.remote.get().map(|(url, code)| {
+                let qr = cablepath_liveops::remote::qr_svg(&url).unwrap_or_default();
+                let copy_url = url.clone();
+                view! {
+                    <p class="remote-status" data-testid="remote-status" role="status">
+                        <strong>{tr("La t\u{e9}l\u{e9}commande est allum\u{e9}e.")}</strong></p>
+                    <ol class="remote-steps">
+                        <li>{tr("Branchez le t\u{e9}l\u{e9}phone sur le m\u{ea}me Wi-Fi que cet ordinateur.")}</li>
+                        <li>{tr("Scannez ce code avec l\u{2019}appareil photo : le code d\u{2019}acc\u{e8}s est d\u{e9}j\u{e0} dedans.")}</li>
+                    </ol>
+                    <div class="remote-qr" data-testid="remote-qr" inner_html=qr
+                        style="width:200px;height:200px;background:#fff"></div>
+                    <p data-testid="remote-url">{tr("Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :")}" "<span class="mono">{url}</span>
+                        " "<button class="btn" data-testid="remote-copy"
+                            on:click=move |_| crate::ctx_menu::copy_text(&copy_url)>{tr("Copier l\u{2019}adresse")}</button></p>
+                    <p data-testid="remote-code">{tr("Code :")}" "<strong class="mono">{code}</strong></p>
+                    <p class="muted">{tr("Le t\u{e9}l\u{e9}phone ne se connecte pas ? Le pare-feu de Windows bloque peut-\u{ea}tre la page.")}</p>
+                }
             })}
             {move || runner.net_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
         </section>
