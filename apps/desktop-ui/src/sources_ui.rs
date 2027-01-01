@@ -54,6 +54,35 @@ pub fn picture_text(p: &NdiPreviewDto) -> String {
     out
 }
 
+/// `48.0 kHz` and the channel count of the sound being metered.
+pub fn sound_text(p: &NdiPreviewDto) -> String {
+    format!(
+        "{:.1} kHz \u{b7} {} {}",
+        f64::from(p.sample_rate) / 1000.0,
+        p.channels,
+        tr("canaux")
+    )
+}
+
+/// One meter per channel, -60 to 0 dBFS.
+#[component]
+pub fn SoundMeters(preview: NdiPreviewDto) -> impl IntoView {
+    (preview.sample_rate > 0).then(|| {
+        view! {
+            <div data-testid="ndi-sound">
+                <p data-testid="ndi-sound-facts">{sound_text(&preview)}</p>
+                {preview.levels_dbfs.iter().enumerate().map(|(i, db)| view! {
+                    <p class="ndi-meter" data-testid="ndi-meter">
+                        <span>{format!("{} {}", tr("Canal"), i + 1)}</span>
+                        <meter min="-60" max="0" low="-18" high="-6" optimum="-30" value=format!("{db:.1}")></meter>
+                        <span>{format!("{db:.0} dBFS")}</span>
+                    </p>
+                }).collect_view()}
+            </div>
+        }
+    })
+}
+
 /// The picture of the source being previewed, or why there is none.
 #[component]
 pub fn PreviewPanel(preview: RwSignal<NdiPreviewDto>, stop: Callback<()>) -> impl IntoView {
@@ -75,7 +104,8 @@ pub fn PreviewPanel(preview: RwSignal<NdiPreviewDto>, stop: Callback<()>) -> imp
                             <p data-testid="ndi-preview-facts">{picture_text(&p)}</p>
                         }.into_any(),
                     }}
-                    <p class="muted">{tr("Aper\u{e7}u r\u{e9}duit, environ 5 images par seconde, sans son.")}</p>
+                    <SoundMeters preview=p.clone() />
+                    <p class="muted">{tr("Aper\u{e7}u r\u{e9}duit, environ 5 images par seconde. Le son est mesur\u{e9}, pas jou\u{e9} (r\u{e9}f\u{e9}rence SMPTE).")}</p>
                     <button type="button" class="btn" data-testid="ndi-preview-stop" on:click=move |_| stop.run(())>
                         {tr("Arr\u{ea}ter l\u{2019}aper\u{e7}u")}
                     </button>

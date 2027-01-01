@@ -1673,6 +1673,11 @@ pub struct NdiPreviewDto {
     pub alpha: bool,
     /// Preview pictures received since it started.
     pub frames: u64,
+    /// Sound sample rate in hertz; 0 until sound arrives.
+    pub sample_rate: u32,
+    pub channels: u32,
+    /// Peak per channel since the last report, in dBFS (first 16 channels).
+    pub levels_dbfs: Vec<f32>,
     /// Latest picture, reduced, as PNG in base64. Empty until one arrives.
     pub png_base64: String,
     pub error: Option<String>,
