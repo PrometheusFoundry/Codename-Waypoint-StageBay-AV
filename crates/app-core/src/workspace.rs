@@ -1324,7 +1324,7 @@ impl ProjectWorkspace {
         }
     }
 
-    fn stored_racks(&self) -> Result<cablepath_rack::Racks, AppError> {
+    pub(crate) fn stored_racks(&self) -> Result<cablepath_rack::Racks, AppError> {
         match self.store.load_racks().map_err(store_err)? {
             None => Ok(cablepath_rack::Racks::default()),
             Some(j) => serde_json::from_str(&j)

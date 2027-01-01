@@ -9,6 +9,7 @@ use serde::{Serialize, Serializer};
 pub use cablepath_app_dto::RouteSummary;
 
 pub mod audiolink;
+pub mod checks;
 pub mod avoffice_import;
 pub mod diag;
 pub mod diskcheck;
@@ -16,6 +17,7 @@ pub mod dmxout;
 pub mod documentation;
 pub mod equipment;
 pub mod grouping;
+pub mod history;
 mod intake;
 mod intake_bounds;
 pub mod dmxwatch;

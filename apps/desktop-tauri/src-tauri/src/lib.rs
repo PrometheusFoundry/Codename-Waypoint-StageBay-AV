@@ -1640,6 +1640,78 @@ fn sf_export_report(
 }
 
 #[tauri::command]
+fn sf_activity(
+    person: String,
+    filter: cablepath_app_dto::showfile::ActivityFilterDto,
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::showfile::ActivityEventDto>, AppError> {
+    with_ws(&ws, |w| w.sf_activity(&person, &filter))
+}
+
+#[tauri::command]
+fn sf_record_revisions(
+    person: String,
+    id: String,
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::showfile::RevisionDto>, AppError> {
+    with_ws(&ws, |w| w.sf_record_revisions(&person, &id))
+}
+
+#[tauri::command]
+fn sf_diff_revisions(
+    person: String,
+    id: String,
+    a: i64,
+    b: i64,
+    ws: State<'_, Workspace>,
+) -> Result<Vec<cablepath_app_dto::showfile::FieldDiffDto>, AppError> {
+    with_ws(&ws, |w| w.sf_diff_revisions(&person, &id, a, b))
+}
+
+/// What restoring a past revision would change and who may be affected, and
+/// whether `person` may do it. Writes nothing.
+#[tauri::command]
+fn sf_preview_revert(
+    person: String,
+    id: String,
+    to_revision: i64,
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::RevertPreviewDto, AppError> {
+    with_ws(&ws, |w| w.sf_preview_revert(&person, &id, to_revision))
+}
+
+/// Restore a past revision as a new one (history is kept). Returns the new
+/// revision number.
+#[tauri::command]
+fn sf_revert_record(
+    person: String,
+    id: String,
+    to_revision: i64,
+    note: String,
+    ws: State<'_, Workspace>,
+) -> Result<i64, AppError> {
+    with_ws(&ws, |w| w.sf_revert_record(&id, to_revision, &person, &note))
+}
+
+/// One-click production package: copies what the exporters can produce now
+/// into `exports/package-<stamp>/` with a hashed manifest.
+#[tauri::command(async)]
+fn ws_produce_package(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::showfile::PackageReportDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.produce_package(&at).map(Into::into))
+}
+
+/// Compatibility findings (rack and port-level included) and what depends on each device.
+#[tauri::command]
+fn ws_equipment_checks(
+    ws: State<'_, Workspace>,
+) -> Result<cablepath_app_dto::checks::ChecksDto, AppError> {
+    with_ws(&ws, |w| w.equipment_checks())
+}
+
+#[tauri::command]
 fn ws_remove_slack(
     family: Option<String>,
     ws: State<'_, Workspace>,
@@ -2397,6 +2469,13 @@ pub fn run() {
             sf_revoke_grant,
             sf_change_inbox,
             sf_acknowledge,
+            sf_activity,
+            sf_record_revisions,
+            sf_diff_revisions,
+            sf_preview_revert,
+            sf_revert_record,
+            ws_produce_package,
+            ws_equipment_checks,
             sf_export_report,
             ws_remove_slack,
             ws_confirm_drawing_units,

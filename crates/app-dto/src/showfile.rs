@@ -182,3 +182,90 @@ pub struct ImportReportDto {
     pub unchanged: usize,
     pub conflicts: usize,
 }
+
+/// One file of a production package.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageFileDto {
+    pub document: String,
+    pub file: String,
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+/// A document the package could not make, with the reason as the exporter said it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageSkipDto {
+    pub document: String,
+    pub reason: String,
+}
+
+/// What `Produce package` wrote. Skipped documents are listed, never filled.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageReportDto {
+    pub folder: String,
+    pub revision: String,
+    pub included: Vec<PackageFileDto>,
+    pub skipped: Vec<PackageSkipDto>,
+}
+
+/// One line of the project activity timeline (read-only).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivityEventDto {
+    pub at: String,
+    pub kind: String,
+    pub actor: String,
+    pub dept: Option<String>,
+    pub subject: String,
+    pub detail: String,
+}
+
+/// Filter of the timeline; every field optional.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivityFilterDto {
+    #[serde(default)]
+    pub dept: Option<String>,
+    #[serde(default)]
+    pub actor: Option<String>,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+/// One stored revision of a record.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RevisionDto {
+    pub revision: i64,
+    pub at: String,
+    pub actor: String,
+    pub note: String,
+    pub deleted: bool,
+}
+
+/// One field that differs between two revisions. `None` = absent on that side.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldDiffDto {
+    pub field: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+/// What restoring a past revision would do, and whether `person` may do it.
+/// Nothing is written by asking.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RevertPreviewDto {
+    pub record_id: String,
+    pub current_revision: i64,
+    pub target_revision: i64,
+    pub new_revision: i64,
+    /// "Version 7, restored from version 5".
+    pub label: String,
+    pub diffs: Vec<FieldDiffDto>,
+    /// Departments that may be affected (they get a notice; nothing is assumed).
+    pub departments: Vec<String>,
+    /// Rule notes and referencing records, as plain lines.
+    pub impact_lines: Vec<String>,
+    pub allowed: bool,
+    /// The refusal, in the app's words, when `allowed` is false.
+    pub denied_reason: Option<String>,
+}

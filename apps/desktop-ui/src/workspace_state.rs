@@ -73,6 +73,8 @@ pub enum Section {
     Audio,
     /// Unified show file: Master dashboard, departments, change inbox (ADR-0010).
     Production,
+    /// Equipment checks: compatibility findings and dependencies (read-only).
+    Checks,
 }
 
 /// The ten workspaces of the bottom bar (master UI prompt, section 4). Each
@@ -115,7 +117,7 @@ impl Space {
                 Section::Equipment,
                 Section::Stock,
             ],
-            Space::SystemDesign => &[Section::SystemDesign, Section::Gear],
+            Space::SystemDesign => &[Section::SystemDesign, Section::Gear, Section::Checks],
             Space::CablePath => &[Section::Drawings, Section::Takeoff, Section::Library],
             Space::VideoLed => &[Section::VideoLed, Section::Rigging],
             Space::MediaServer => &[Section::MediaServer],
