@@ -500,6 +500,13 @@ fn ws_export_plan_svg(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppEr
     with_ws(&ws, |w| w.export_plan_svg(&at))
 }
 
+/// Write the open plan with its traced routes as a PNG picture (ADR-0022).
+#[tauri::command(async)]
+fn ws_export_plan_png(ws: State<'_, Workspace>) -> Result<ExportResultDto, AppError> {
+    let at = utc_now()?;
+    with_ws(&ws, |w| w.export_plan_png(&at))
+}
+
 /// The three lines printed on each cable label.
 #[tauri::command]
 fn ws_label_template(ws: State<'_, Workspace>) -> Result<Vec<String>, AppError> {
@@ -2497,6 +2504,7 @@ pub fn run() {
             ws_cable_id_pattern,
             ws_label_template,
             ws_export_plan_svg,
+            ws_export_plan_png,
             ws_set_label_template,
             ws_set_cable_id_pattern,
             ws_trace_named_department,

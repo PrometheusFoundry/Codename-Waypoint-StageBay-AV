@@ -161,23 +161,64 @@ pub fn plan_svg(state: &PlanStateDto, meta: &ExportMeta) -> Result<String, Expor
         let len = f
             .required_um
             .map_or_else(|| "?".to_string(), |um| len_text(um, &meta.length_format));
-        let ty = route.route_type.as_deref().unwrap_or("");
-        let dep = route.department.as_deref().unwrap_or("");
+        let ends = format!(
+            "{} → {}",
+            route.from.as_deref().unwrap_or(""),
+            route.to.as_deref().unwrap_or("")
+        );
+        let parts: Vec<&str> = [
+            route.route_id.as_str(),
+            ends.as_str(),
+            route.department.as_deref().unwrap_or(""),
+            route.route_type.as_deref().unwrap_or(""),
+            len.as_str(),
+        ]
+        .into_iter()
+        .filter(|p| !p.is_empty())
+        .collect();
         let _ = writeln!(
             s,
-            "<rect x=\"{}\" y=\"{}\" width=\"14\" height=\"4\" fill=\"{color}\"/><text x=\"{}\" y=\"{}\" font-size=\"11\">{} · {} → {} · {} · {} · {}</text>",
+            "<rect x=\"{}\" y=\"{}\" width=\"14\" height=\"4\" fill=\"{color}\"/><text x=\"{}\" y=\"{}\" font-size=\"11\">{}</text>",
             num(MARGIN),
             num(y - 5.0),
             num(MARGIN + 22.0),
             num(y),
-            esc(&route.route_id),
-            esc(route.from.as_deref().unwrap_or("")),
-            esc(route.to.as_deref().unwrap_or("")),
-            esc(dep),
-            esc(ty),
-            esc(&len)
+            esc(&parts.join(" · "))
         );
     }
     s.push_str("</svg>\n");
     Ok(s)
+}
+
+/// Draw an SVG (from [`plan_svg`]) to a PNG, offline, with a white background.
+/// Text uses the fonts installed on the machine; with none, the lines and
+/// colours are still drawn and the text is left out. Pixels can differ a
+/// little between machines (fonts), so this output is not byte-golden.
+/// `max_px` limits the longer side of the picture.
+pub fn plan_png(svg: &str, max_px: u32) -> Result<Vec<u8>, ExportError> {
+    use resvg::{tiny_skia, usvg};
+    let err = |m: String| ExportError::Render(m);
+    let fonts = usvg::FontdbResolver::system();
+    let resolvers = usvg::Resolvers {
+        font: &fonts,
+        ..Default::default()
+    };
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers)
+        .map_err(|e| err(e.to_string()))?;
+    let size = tree.size();
+    let longest = size.width().max(size.height()).max(1.0);
+    let k = (max_px.clamp(64, 8192) as f32 / longest).min(2.0);
+    let (w, h) = (
+        (size.width() * k).ceil() as u32,
+        (size.height() * k).ceil() as u32,
+    );
+    let mut pixmap = tiny_skia::Pixmap::new(w.max(1), h.max(1))
+        .ok_or_else(|| err("image trop grande".into()))?;
+    pixmap.fill(tiny_skia::Color::WHITE);
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(k, k),
+        &mut pixmap.as_mut(),
+    );
+    pixmap.encode_png().map_err(|e| err(e.to_string()))
 }

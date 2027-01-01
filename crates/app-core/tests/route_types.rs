@@ -139,3 +139,19 @@ fn plan_svg_draws_routes_with_takeoff_lengths_and_never_overwrites() {
     let r2 = ws.export_plan_svg(at).unwrap();
     assert_ne!(r.path, r2.path);
 }
+
+#[test]
+fn plan_png_is_a_real_picture_drawn_offline() {
+    let root = tmp("png");
+    let (_project, ws) = build(&root);
+    let r = ws.export_plan_png("2026-12-01T10:00:00Z").unwrap();
+    assert!(r.path.ends_with(".png"));
+    let b = std::fs::read(&r.path).unwrap();
+    assert_eq!(&b[..8], b"\x89PNG\r\n\x1a\n");
+    // IHDR width and height are real and within the limit.
+    let (w, h) = (
+        u32::from_be_bytes(b[16..20].try_into().unwrap()),
+        u32::from_be_bytes(b[20..24].try_into().unwrap()),
+    );
+    assert!(w > 100 && h > 100 && w.max(h) <= 2000, "{w}x{h}");
+}
