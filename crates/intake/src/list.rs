@@ -218,6 +218,98 @@ fn is_footer(text: &str) -> bool {
 const HEADING: &str = "lu comme titre de section";
 const FOOTER: &str = "ligne de total ou de page";
 
+/// A block of a packing checklist: a quantity heading (`QTÉ`, `OUT`, then the block's title)
+/// repeated down and across the sheet, as in a cable prep form with several columns of items.
+struct Block {
+    row: usize,
+    /// Column of the quantity heading; the product name is two columns right.
+    col: usize,
+    title: String,
+}
+
+fn cell_at(r: &[String], i: usize) -> &str {
+    r.get(i).map_or("", |c| c.trim())
+}
+
+/// Every block heading of the table. A heading is a quantity word with `OUT` (or nothing) next
+/// to it and a text, not a number, two columns right.
+fn block_headers(records: &[(usize, Vec<String>)]) -> Vec<Block> {
+    let mut out = Vec::new();
+    for (row, r) in records {
+        for (c, cell) in r.iter().enumerate() {
+            let is_qty = matches!(
+                normalize(cell).as_str(),
+                "qte" | "qty" | "quantite" | "quantity"
+            );
+            let next = normalize(cell_at(r, c + 1));
+            let title = cell_at(r, c + 2);
+            let named = title.chars().any(char::is_alphabetic) && count(title).is_none();
+            // A block may print `QTÉ | OUT` with no title: its items have no section.
+            let untitled = title.is_empty() && matches!(next.as_str(), "out" | "sortie");
+            if is_qty && matches!(next.as_str(), "out" | "sortie" | "") && (named || untitled) {
+                out.push(Block {
+                    row: *row,
+                    col: c,
+                    title: title.to_string(),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Lines of a table made of blocks: in each block's quantity column, a counted line is read
+/// with the block's latest title as its section. Lines are numbered by sheet row (two blocks
+/// can share one row: the cells kept in `raw` say which).
+fn read_blocks(t: &cablepath_pullsheet::RawTable, blocks: &[Block], out: &mut EquipmentList) {
+    let mut cols: Vec<usize> = blocks.iter().map(|b| b.col).collect();
+    cols.sort_unstable();
+    cols.dedup();
+    out.header_line = blocks.iter().map(|b| b.row).min();
+    for col in cols {
+        let mut section = String::new();
+        for (row, r) in &t.records {
+            let at = |i| cell_at(r, i);
+            if let Some(b) = blocks.iter().find(|b| b.col == col && b.row == *row) {
+                section = b.title.clone();
+                out.skipped.push(Skipped {
+                    row: *row,
+                    text: b.title.clone(),
+                    reason: "titre de bloc",
+                });
+                continue;
+            }
+            let (q, name) = (at(col), at(col + 2));
+            if name.is_empty() {
+                continue;
+            }
+            let reason = match count(q) {
+                Some(0) => "quantité 0",
+                Some(n) => {
+                    out.lines.push(EquipmentLine {
+                        row: *row,
+                        page: None,
+                        quantity: Some(n),
+                        quantity_raw: q.to_string(),
+                        name: name.to_string(),
+                        section: section.clone(),
+                        raw: r.clone(),
+                        ..Default::default()
+                    });
+                    continue;
+                }
+                None if q.is_empty() => "quantité absente",
+                None => "quantité illisible",
+            };
+            out.skipped.push(Skipped {
+                row: *row,
+                text: name.to_string(),
+                reason,
+            });
+        }
+    }
+}
+
 /// Read the equipment lines of a CSV, workbook or text PDF. Every line below the header is
 /// either in `lines` or in `skipped`. Without a chosen worksheet the first one that holds a
 /// list is read, and the others are named in `skipped` (line 0).
@@ -295,6 +387,13 @@ fn read_sheet(bytes: &[u8], options: &ListOptions) -> Result<EquipmentList, Pull
         out.skipped.push(Skipped { row, text, reason });
     };
     let mut section = String::new();
+    if t.header_line.is_none() {
+        let blocks = block_headers(&t.records);
+        if blocks.len() >= 2 {
+            read_blocks(&t, &blocks, &mut out);
+            return Ok(out);
+        }
+    }
     let (Some(qty), Some(name), Some(header_line)) = (qty, name, t.header_line) else {
         for (row, r) in &t.records {
             let text = r
