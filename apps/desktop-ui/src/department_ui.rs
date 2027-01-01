@@ -306,6 +306,11 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
                             on:click=move |_| confirm()>{tr("Tracer")}</button>
                     </div>
                 })}
+                <label class="bulk-field dept-route-type">
+                    <span>{tr("Type de parcours (facultatif)")}</span>
+                    <crate::route_type_ui::RouteTypePicker choice=ws.trace_route_type
+                        disabled=false allow_clear=false testid="trace-route-type" />
+                </label>
                 <p class="pal-foot muted small">{tr("1 clic ou touche num\u{e9}rique \u{b7} \u{c9}chap : revenir au trac\u{e9}")}</p>
             </div>
         </div>
