@@ -4440,4 +4440,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("V\u{e9}rifications de l\u{2019}\u{e9}quipement", "Equipment checks"),
     ("Ouvrez un projet pour v\u{e9}rifier son \u{e9}quipement.", "Open a project to check its equipment."),
     ("Les v\u{e9}rifications sont disponibles dans l\u{2019}application de bureau.", "Checks are available in the desktop app."),
+    ("\u{c0} jour", "Up to date"),
+    ("P\u{e9}rim\u{e9} : les donn\u{e9}es ont chang\u{e9}", "Out of date: the data has changed"),
+    ("Jamais g\u{e9}n\u{e9}r\u{e9}", "Never generated"),
+    ("Documentation (baies, liste IP, liste mat\u{e9}riel)", "Documentation (racks, IP list, gear list)"),
 ];

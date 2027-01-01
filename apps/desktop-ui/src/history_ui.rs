@@ -51,6 +51,14 @@ pub fn version_text(revision: i64) -> String {
     format!("{} {revision}", tr("Version"))
 }
 
+/// Name of a generated document by its key; an unknown key is shown as it is.
+pub fn doc_name(key: &str) -> String {
+    match key {
+        "documentation" => tr("Documentation (baies, liste IP, liste mat\u{e9}riel)").to_string(),
+        _ => key.to_string(),
+    }
+}
+
 /// A byte count for a table: "812 o", "4.2 Ko", "1.3 Mo".
 pub fn size_text(bytes: u64) -> String {
     if bytes < 1024 {
@@ -318,6 +326,8 @@ pub fn HistoryView(
 #[component]
 pub fn PackageView(
     report: Signal<Option<PackageReportDto>>,
+    /// Whether each generated document still matches the project data.
+    docs: Signal<Vec<DocStateDto>>,
     #[prop(into)] busy: Signal<bool>,
     #[prop(into)] error: Signal<Option<String>>,
     on_produce: Callback<()>,
@@ -364,8 +374,31 @@ pub fn PackageView(
             }
         })
     };
+    let doc_rows = move || {
+        docs.get()
+            .into_iter()
+            .map(|d| {
+                let (label, cls) = match d.state.as_str() {
+                    "current" => (tr("\u{c0} jour"), "chip mini"),
+                    "stale" => (tr("P\u{e9}rim\u{e9} : les donn\u{e9}es ont chang\u{e9}"), "chip mini warn"),
+                    _ => (tr("Jamais g\u{e9}n\u{e9}r\u{e9}"), "chip mini"),
+                };
+                view! {
+                    <tr data-testid="doc-state" data-state=d.state.clone()>
+                        <td>{doc_name(&d.document)}</td>
+                        <td>{d.revision.clone().unwrap_or_else(|| "\u{2014}".into())}</td>
+                        <td><span class=cls>{label}</span></td>
+                    </tr>
+                }
+            })
+            .collect_view()
+    };
     view! {
         <div class="split-main" data-testid="prod-package">
+            <table class="table">
+                <thead><tr><th>{tr("Document")}</th><th>{tr("R\u{e9}vision")}</th><th>{tr("\u{c9}tat")}</th></tr></thead>
+                <tbody>{doc_rows}</tbody>
+            </table>
             <p>{tr("Produit d\u{2019}un coup les documents que le projet peut g\u{e9}n\u{e9}rer maintenant, les copie dans un dossier et \u{e9}crit un manifeste avec la taille et l\u{2019}empreinte de chaque fichier. Un document sans donn\u{e9}es est list\u{e9} comme non produit, jamais invent\u{e9}.")}</p>
             <div class="btn-row">
                 <button type="button" class="btn primary" data-testid="package-produce"
@@ -541,16 +574,26 @@ pub mod connected {
     #[component]
     pub fn PackagePanel() -> impl IntoView {
         let report: RwSignal<Option<PackageReportDto>> = RwSignal::new(None);
+        let docs: RwSignal<Vec<DocStateDto>> = RwSignal::new(Vec::new());
         let busy = RwSignal::new(false);
         let error: RwSignal<Option<String>> = RwSignal::new(None);
+        let load_docs = move || {
+            leptos::task::spawn_local(async move {
+                match sf_call::<Vec<DocStateDto>>("ws_document_states", serde_json::json!({})).await {
+                    Ok(d) => docs.set(d),
+                    Err(e) => error.set(Some(e)),
+                }
+            });
+        };
+        load_docs();
         view! {
-            <PackageView report=report.into() busy=busy error=error
+            <PackageView report=report.into() docs=docs.into() busy=busy error=error
                 on_produce=Callback::new(move |_| {
                     if busy.get_untracked() { return; }
                     busy.set(true);
                     leptos::task::spawn_local(async move {
                         match sf_call::<PackageReportDto>("ws_produce_package", serde_json::json!({})).await {
-                            Ok(r) => { report.set(Some(r)); error.set(None); }
+                            Ok(r) => { report.set(Some(r)); error.set(None); load_docs(); }
                             Err(e) => error.set(Some(e)),
                         }
                         busy.set(false);
