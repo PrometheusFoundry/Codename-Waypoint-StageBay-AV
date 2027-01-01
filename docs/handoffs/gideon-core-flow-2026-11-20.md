@@ -56,7 +56,7 @@ Get the user's answer on merging #16→#19, then retarget PR #21 and run the Win
 - Checks: `cargo test --workspace` 337 passed, 0 failed; clippy `-D warnings` (all targets + wasm tauri UI) clean; fmt clean. Tauri window E2E not re-run for these display-only changes (NOT RUN).
 
 ## Update 2026-11-22 (Windows run on the PC, then fixes)
-Windows run at ddb4aad (Remote Control on the user's PC, worktree `C:\Users\m.ahmed\CablePath-AV-pr21`, -j 1 for memory):
+Windows run at ddb4aad (Remote Control on the user's PC, worktree `C:\Users\<user>\CablePath-AV-pr21`, -j 1 for memory):
 - Tests: 336 of 337 passed. FAILED: `inventory_session::preview_path_reads_a_csv_without_changing_it`. `canonicalize()` gives `\\?\C:\…` and the `starts_with(r"\\")` check refused it as a network path.
 - Build: trunk + `cargo tauri build` VERIFIED; NSIS and MSI installers produced. The release exe starts and renders (Engine 0.2.0).
 - Smoke test through `ProjectWorkspace` (not UI clicks): synthetic DXF, trace RACK-01 → SPK-L, CSV/XLSX/PDF exported. The XLSX opens in Excel with no repair prompt, and the PDF opens. VERIFIED.

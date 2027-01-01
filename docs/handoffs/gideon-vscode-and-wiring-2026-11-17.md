@@ -67,7 +67,7 @@ The files contain no absolute or user paths, and `.gitignore` does not exclude `
 
 ## Next step
 
-1. Mubeen: in Gideon, Open project, then pick `C:\Users\m.ahmed\CablePath-AV`.
+1. Mubeen: in Gideon, Open project, then pick `C:\Users\<user>\CablePath-AV`.
 2. Push `feat/vscode-workspace` and `feat/project-store-wiring` once approved, and open draft PRs stacked on PR #5.
 3. Add a minimal UI: "Open project…" and "Save demo as project…". This needs a native folder picker, so decide between `tauri-plugin-dialog` (a new permission) and a path text field.
 4. Run a CRITIC review of PR #5 and of this branch.

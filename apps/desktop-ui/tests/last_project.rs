@@ -4,7 +4,7 @@ use cablepath_desktop_ui::last_project::{
 
 #[test]
 fn the_saved_path_round_trips_with_spaces_and_accents() {
-    let p = "C:\\Users\\m.ahmed\\Projets\\Salle 710 \u{e9}t\u{e9}.cablepath";
+    let p = "C:\\Users\\td\\Projets\\Salle 710 \u{e9}t\u{e9}.cablepath";
     assert_eq!(from_text(&to_text(p)).as_deref(), Some(p));
     assert_eq!(
         from_text(&to_text("  /tmp/a.cablepath  ")).as_deref(),

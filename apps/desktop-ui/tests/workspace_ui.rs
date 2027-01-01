@@ -51,7 +51,7 @@ fn policy(family: Option<&str>, approved: bool) -> SlackPolicyDto {
         percent_bp: 1050,
         min_um: 914_400,
         max_um: 3_048_000,
-        approved_by: approved.then(|| "M. Ahmed".to_string()),
+        approved_by: approved.then(|| "A. Reviewer".to_string()),
         approved_date: approved.then(|| "2026-11-20".to_string()),
         revision: 3,
     }
@@ -165,13 +165,13 @@ fn percent_parses_to_basis_points_with_a_french_comma() {
 
 #[test]
 fn slack_input_is_built_from_the_typed_fields() {
-    let i = build_slack_input("", "10,5", "3'", "10'", "M. Ahmed", "2026-11-20").unwrap();
+    let i = build_slack_input("", "10,5", "3'", "10'", "A. Reviewer", "2026-11-20").unwrap();
     assert_eq!(i.family, None);
     assert_eq!(
         (i.percent_bp, i.min_um, i.max_um),
         (1050, 914_400, 3_048_000)
     );
-    assert_eq!(i.approved_by.as_deref(), Some("M. Ahmed"));
+    assert_eq!(i.approved_by.as_deref(), Some("A. Reviewer"));
     let pending = build_slack_input("HDMI", "5", "1'", "2'", "", "").unwrap();
     assert_eq!(pending.family.as_deref(), Some("HDMI"));
     assert_eq!((pending.approved_by, pending.approved_date), (None, None));
@@ -322,7 +322,7 @@ fn slack_card_lists_policies_with_pending_and_approved_states() {
     assert!(html.contains("3' 0\"") && html.contains("10' 0\""));
     assert!(html.contains("en attente d'approbation"));
     assert!(html.matches("data-testid=\"slack-pending\"").count() == 1);
-    assert!(html.contains("M. Ahmed") && html.contains("2026-11-20"));
+    assert!(html.contains("A. Reviewer") && html.contains("2026-11-20"));
     assert!(html.contains("R\u{e9}vision des r\u{e8}gles : 3"));
     assert!(html.contains("data-testid=\"slack-form\""));
     assert!(slack_pending(&policy(None, false)) && !slack_pending(&policy(None, true)));

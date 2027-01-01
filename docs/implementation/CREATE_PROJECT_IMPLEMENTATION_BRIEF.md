@@ -2,7 +2,7 @@
 
 **Date:** 22 December 2026  
 **Repository:** `PrometheusFoundry/Codename-Waypoint-StageBay-AV`  
-**Primary working copy:** `C:\Users\m.ahmed\StageBay`  
+**Primary working copy:** `C:\Users\<user>\StageBay`  
 **Scope:** Diagnose, complete, and verify the end-to-end named-project creation workflow.
 
 ## Mission
