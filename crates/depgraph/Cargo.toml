@@ -1,0 +1,10 @@
+[package]
+name = "cablepath-depgraph"
+version = "0.1.0"
+edition = "2024"
+description = "Pure, offline dependency graph: which patches, cables and racks depend on a device, and what a device change puts under review (ADR-0021)"
+publish = false
+
+[dependencies]
+cablepath-gear = { path = "../gear" }
+cablepath-rack = { path = "../rack" }

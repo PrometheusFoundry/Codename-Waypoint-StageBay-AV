@@ -7,6 +7,7 @@
 //! reviewer's name, so nothing is hidden. The evaluation is pure and deterministic.
 
 use cablepath_gear::{Dir, Gear};
+use cablepath_rack::Racks;
 use cablepath_signalflow::ports::{self, PortFinding};
 
 pub const RULESET_VERSION: &str = "COMPAT-2027-01-01";
@@ -131,6 +132,54 @@ pub fn evaluate(g: &Gear, exceptions: &[Exception]) -> Vec<Finding> {
             ));
         }
     }
+    finish(out, exceptions)
+}
+
+/// Rack rules, on top of [`evaluate`]: the rack planner's own findings (overlap, out of range)
+/// and a height check against the rack height the device record states. Nothing stated means
+/// nothing compared.
+pub fn evaluate_racks(g: &Gear, racks: &Racks, exceptions: &[Exception]) -> Vec<Finding> {
+    let mut out = evaluate(g, &[]);
+    for rf in racks.check(g) {
+        let severity = match rf.severity {
+            cablepath_rack::Severity::Error => Severity::Error,
+            cablepath_rack::Severity::Warning => Severity::Warning,
+        };
+        out.push(f(
+            "COMPAT-RACK",
+            severity,
+            format!("rack:{}:{}", rf.rack, rf.placements.join(",")),
+            rf.message,
+        ));
+    }
+    for r in &racks.racks {
+        for pl in &r.placements {
+            let cablepath_rack::Content::Device(item) = &pl.content else {
+                continue;
+            };
+            let stated = g
+                .item(item)
+                .and_then(|it| it.physical.as_ref())
+                .and_then(|p| p.rack_u);
+            if let Some(u) = stated
+                && u != pl.height
+            {
+                out.push(f(
+                    "COMPAT-RACK-U",
+                    Severity::Warning,
+                    format!("rack:{}:{}", r.id, pl.id),
+                    format!(
+                        "{item} is stated as {u} U but occupies {} U in rack {}",
+                        pl.height, r.id
+                    ),
+                ));
+            }
+        }
+    }
+    finish(out, exceptions)
+}
+
+fn finish(mut out: Vec<Finding>, exceptions: &[Exception]) -> Vec<Finding> {
     out.sort_by(|a, b| {
         (a.severity, a.rule_id, &a.subject).cmp(&(b.severity, b.rule_id, &b.subject))
     });
@@ -251,6 +300,41 @@ mod tests {
         assert_eq!(f[0].accepted_by, Some(ex));
         assert!(f[0].message.contains("3840x2160"));
         assert!(!has_errors(&f));
+    }
+
+    #[test]
+    fn rack_height_mismatch_and_planner_findings() {
+        use cablepath_gear::Physical;
+        use cablepath_rack::{Content, Face, Placement};
+        let mut g = model();
+        g.items[1].physical = Some(Physical {
+            rack_u: Some(2),
+            ..Default::default()
+        });
+        let mut racks = Racks::default();
+        racks.add_rack("R1", "R1", 10).unwrap();
+        let pl = |id: &str, ru| Placement {
+            id: id.into(),
+            content: Content::Device("mon".into()),
+            face: Face::Front,
+            ru,
+            height: 1,
+            parts: 1,
+            slot: 0,
+        };
+        racks.racks[0].placements = vec![pl("a", 1), pl("b", 1)];
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(
+            f.iter()
+                .any(|x| x.rule_id == "COMPAT-RACK-U" && x.severity == Severity::Warning)
+        );
+        assert!(f.iter().any(|x| x.rule_id == "COMPAT-RACK"));
+        g.items[1].physical = None;
+        assert!(
+            !evaluate_racks(&g, &racks, &[])
+                .iter()
+                .any(|x| x.rule_id == "COMPAT-RACK-U")
+        );
     }
 
     #[test]
