@@ -18,7 +18,7 @@ fn ev(kind: &str, subject: &str) -> ActivityEventDto {
 fn activity(events: Vec<ActivityEventDto>) -> String {
     let events = RwSignal::new(events);
     view! {
-        <ActivityView events=events.into() departments=vec![("dept-audio".to_string(), "Audio".to_string())]
+        <ActivityView events=events.into() checkouts=Signal::derive(|| Vec::<CheckoutDto>::new()) departments=vec![("dept-audio".to_string(), "Audio".to_string())]
             kind=RwSignal::new(String::new()) dept=RwSignal::new(String::new()) actor=RwSignal::new(String::new())
             error=Signal::derive(|| None::<String>) on_reload=Callback::new(|_| {}) on_history=Callback::new(|_| {}) />
     }
@@ -61,6 +61,24 @@ fn history(
     preview: Option<RevertPreviewDto>,
     err: Option<&str>,
 ) -> String {
+    history_held(picked, diff, preview, err, None, "")
+}
+
+fn history_held(
+    picked: Option<i64>,
+    diff: Vec<FieldDiffDto>,
+    preview: Option<RevertPreviewDto>,
+    err: Option<&str>,
+    holder: Option<&str>,
+    me: &str,
+) -> String {
+    let holder = holder.map(|p| CheckoutDto {
+        record_id: "amp-1".into(),
+        person: p.into(),
+        at: "2027-01-02".into(),
+        note: "patch".into(),
+    });
+    let me = me.to_string();
     let revisions = RwSignal::new(revs());
     let picked = RwSignal::new(picked);
     let diff = RwSignal::new(diff);
@@ -68,6 +86,8 @@ fn history(
     view! {
         <HistoryView record_id="amp-1".to_string() revisions=revisions.into() picked=picked diff=diff.into()
             preview=preview.into() note=RwSignal::new(String::new())
+            checkout=Signal::derive(move || holder.clone()) person=Signal::derive(move || me.clone())
+            on_check_out=Callback::new(|_| {}) on_check_in=Callback::new(|_| {}) on_take_over=Callback::new(|_| {})
             error=Signal::derive({ let e = err.map(String::from); move || e.clone() })
             message=Signal::derive(|| None::<String>)
             on_pick=Callback::new(|_| {}) on_restore=Callback::new(|_| {}) on_close=Callback::new(|_| {}) />
@@ -216,4 +236,17 @@ fn a_stale_document_is_flagged_and_a_current_one_is_not() {
     assert!(h.contains("data-state=\"current\"") && !h.contains("ont chang"), "{h}");
     let h = package_with(None, false, vec![d("never", None)]);
     assert!(h.contains("Jamais"), "{h}");
+}
+
+#[test]
+fn a_free_record_can_be_claimed_my_own_can_be_returned_and_a_colleagues_needs_a_reason() {
+    let h = history_held(None, vec![], None, None, None, "dee");
+    assert!(h.contains("checkout-out") && !h.contains("checkout-in"), "{h}");
+    let h = history_held(None, vec![], None, None, Some("dee"), "dee");
+    assert!(h.contains("checkout-mine") && h.contains("checkout-in"), "{h}");
+    let h = history_held(None, vec![], None, None, Some("amy"), "dee");
+    assert!(h.contains("checkout-other") && h.contains("amy"), "{h}");
+    let btn = &h[h.find("checkout-take").unwrap()..];
+    assert!(btn[..btn.find('>').unwrap()].contains("disabled"), "no reason yet: {h}");
+    assert!(h.contains("checkout-reason"));
 }
