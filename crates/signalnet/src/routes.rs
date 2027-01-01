@@ -3,6 +3,7 @@
 //! It reports; it never invents a source, and it never says "connected".
 
 use crate::mdns::NdiSource;
+use crate::output::Assignment;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +35,9 @@ pub struct Route {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RouteBook {
     pub routes: Vec<Route>,
+    /// Which computer monitor shows which destination (older documents have none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assignments: Vec<Assignment>,
 }
 
 impl RouteBook {
@@ -49,6 +53,17 @@ impl RouteBook {
                 .any(|o| o.destination == r.destination)
             {
                 return Err(format!("deux sources pour {}", r.destination));
+            }
+        }
+        for (i, a) in book.assignments.iter().enumerate() {
+            if a.monitor.trim().is_empty() || a.destination.trim().is_empty() {
+                return Err("monitor sans destination ou destination vide".into());
+            }
+            if book.assignments[..i]
+                .iter()
+                .any(|o| o.destination == a.destination)
+            {
+                return Err(format!("deux moniteurs pour {}", a.destination));
             }
         }
         Ok(book)
@@ -67,6 +82,24 @@ impl RouteBook {
                 destination: destination.to_owned(),
             });
         }
+    }
+
+    /// Show `destination` on `monitor`; an empty monitor clears it.
+    pub fn set_monitor(&mut self, destination: &str, monitor: &str) {
+        self.assignments.retain(|a| a.destination != destination);
+        if !monitor.is_empty() {
+            self.assignments.push(Assignment {
+                destination: destination.to_owned(),
+                monitor: monitor.to_owned(),
+            });
+        }
+    }
+
+    pub fn monitor_of(&self, destination: &str) -> Option<&str> {
+        self.assignments
+            .iter()
+            .find(|a| a.destination == destination)
+            .map(|a| a.monitor.as_str())
     }
 
     pub fn source_of(&self, destination: &str) -> Option<&str> {
@@ -252,5 +285,26 @@ mod tests {
     fn duplicate_sender_names_flagged() {
         let f = check_routes(&[], &[], &[src("X"), src("X")]);
         assert_eq!(f, vec![Finding::DuplicateSourceName { source: "X".into() }]);
+    }
+
+    #[test]
+    fn monitor_assignments_round_trip_and_old_documents_still_load() {
+        let mut b = RouteBook::default();
+        b.set("LED", "CAM1");
+        b.set_monitor("LED", "m1");
+        b.set_monitor("LED", "m2");
+        assert_eq!(b.monitor_of("LED"), Some("m2"));
+        assert_eq!(RouteBook::parse(&b.to_json()).unwrap(), b);
+        let old = RouteBook::parse(r#"{"routes":[{"source":"a","destination":"b"}]}"#).unwrap();
+        assert!(old.assignments.is_empty());
+        b.set_monitor("LED", "");
+        assert!(b.assignments.is_empty());
+        assert!(!b.to_json().contains("assignments"));
+    }
+
+    #[test]
+    fn two_monitors_for_one_destination_refused() {
+        let bad = r#"{"routes":[],"assignments":[{"destination":"a","monitor":"m1"},{"destination":"a","monitor":"m2"}]}"#;
+        assert!(RouteBook::parse(bad).is_err());
     }
 }
