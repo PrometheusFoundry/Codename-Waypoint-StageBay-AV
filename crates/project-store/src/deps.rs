@@ -357,16 +357,36 @@ impl ProjectStore {
         let prev = hist.iter().find(|r| r.revision == revision - 1);
         let whole = prev.is_none() || this.deleted || prev.is_some_and(|p| p.deleted);
         let fields = changed_fields(prev.map(|p| p.payload.as_str()), Some(&this.payload));
+        self.impact_from(
+            record_id,
+            revision,
+            this.owner_dept.clone(),
+            &this.kind,
+            whole,
+            fields,
+        )
+    }
+
+    /// Impact of a change described by its parts. Shared by `impact_of` (a revision
+    /// that was written) and the revert preview (one that would be).
+    pub(crate) fn impact_from(
+        &self,
+        record_id: &str,
+        revision: i64,
+        owner: Option<String>,
+        kind: &str,
+        whole: bool,
+        fields: Vec<String>,
+    ) -> Result<Impact, StoreError> {
         let change = if whole {
             Change::Whole
         } else {
             Change::Fields(fields.clone())
         };
-        let owner = this.owner_dept.clone();
         let mut rules = Vec::new();
         if let Some(o) = &owner {
             for r in self.list_rules()? {
-                if rule_matches(&r.rule, o, &this.kind, &change) {
+                if rule_matches(&r.rule, o, kind, &change) {
                     rules.push(RuleHit {
                         rule_id: r.rule.id,
                         to_dept: r.rule.to_dept,

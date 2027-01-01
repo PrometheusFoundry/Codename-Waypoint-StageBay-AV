@@ -1440,6 +1440,7 @@ mod net_routes;
 mod package_file;
 mod permissions;
 mod reports;
+mod revisions;
 mod rigging;
 mod show;
 mod showfile;
@@ -1468,6 +1469,7 @@ pub use equipment::{
 pub use intake::IntakeDocs;
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use permissions::GrantRecord;
+pub use revisions::{FieldDiff, RevertPreview, version_label};
 pub use show::ShowRecord;
 pub use showfile::{
     DepartmentWorkspace, MasterSummary, RecordFilter, SfDepartment, SfDepartmentRevision, SfRecord,
