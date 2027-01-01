@@ -5,7 +5,7 @@
 //! 0. Display formatting is left to the reader. Deterministic: keys are
 //! sorted and the only clock is `generated_at`.
 
-use crate::{ExportError, ExportMeta, cable_rows};
+use crate::{ExportError, ExportMeta, cable_rows, five_lengths};
 use cablepath_app_dto::ProjectSnapshotDto;
 use serde_json::json;
 
@@ -27,6 +27,21 @@ pub fn to_json(snapshot: &ProjectSnapshotDto, meta: &ExportMeta) -> Result<Vec<u
         "summary": snapshot.summary,
         "cables": snapshot.routes,
         "results": snapshot.results,
+        "five_lengths": snapshot
+            .results
+            .iter()
+            .map(|r| {
+                let f = five_lengths(r);
+                json!({
+                    "route_id": r.route_id,
+                    "measured_um": f.measured_um,
+                    "routing_allowance_um": f.allowance_um,
+                    "slack_um": f.slack_um,
+                    "required_um": f.required_um,
+                    "standard_stock_um": f.stock_um,
+                })
+            })
+            .collect::<Vec<_>>(),
         "validation": meta.validation,
     });
     let mut out =

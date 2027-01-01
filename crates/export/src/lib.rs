@@ -287,6 +287,49 @@ pub(crate) fn stock_total_um(stock: &StockSelectionDto) -> Option<i64> {
     lengths.iter().try_fold(0i64, |a, l| a.checked_add(*l))
 }
 
+/// The five lengths of one cable, read from its calculation result only
+/// (nothing is calculated or filled here). Every value is exact micrometres;
+/// `None` when the cable is unresolved or the value does not exist (no
+/// stock chosen). `measured + allowance + slack = required` for a resolved
+/// cable.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FiveLengths {
+    pub measured_um: Option<i64>,
+    /// Approved rules other than slack (vertical transition, service loop, allowance).
+    pub allowance_um: Option<i64>,
+    /// Approved slack rules.
+    pub slack_um: Option<i64>,
+    /// Final required length.
+    pub required_um: Option<i64>,
+    /// Sum of the chosen standard stock lengths.
+    pub stock_um: Option<i64>,
+}
+
+pub fn five_lengths(r: &CalculationResultDto) -> FiveLengths {
+    use cablepath_app_dto::RuleKindDto;
+    if !r.resolved {
+        return FiveLengths::default();
+    }
+    let sum = |slack: bool| {
+        r.contributions
+            .iter()
+            .filter_map(|c| match &c.source {
+                ContributionSourceDto::Rule { kind, .. } if (*kind == RuleKindDto::Slack) == slack => {
+                    Some(c.length_um)
+                }
+                _ => None,
+            })
+            .try_fold(0i64, |a, l| a.checked_add(l))
+    };
+    FiveLengths {
+        measured_um: r.measured_path_um,
+        allowance_um: sum(false),
+        slack_um: sum(true),
+        required_um: r.required_length_um,
+        stock_um: stock_total_um(&r.stock),
+    }
+}
+
 /// Each stock length in the project's format, joined as `100' 0" + 50' 0"`.
 pub(crate) fn stock_text(stock: &StockSelectionDto, fmt: &LengthFormat) -> String {
     stock_lengths(stock)
