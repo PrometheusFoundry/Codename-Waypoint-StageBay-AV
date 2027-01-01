@@ -1420,6 +1420,7 @@ pub struct ProjectStore {
     dir: PathBuf,
 }
 
+mod activity;
 mod archive;
 mod audio;
 mod backups;
@@ -1448,6 +1449,7 @@ mod stock;
 mod sync;
 mod validation;
 mod workspace;
+pub use activity::{ActivityEvent, ActivityFilter};
 pub use archive::{ARCHIVE_DIR, ArchiveInfo, MANIFEST, publish_new_file, verify_archive};
 pub use backups::{
     BACKUP_DIR, BACKUP_EXT, BackupInfo, RestoreReport, check_backup, list_backups_in,
