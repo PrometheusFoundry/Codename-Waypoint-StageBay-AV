@@ -11,7 +11,7 @@ use crate::vst::Vst;
 use crate::{shows, synctest, web};
 use cablepath_showctl::wire;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
@@ -144,6 +144,9 @@ pub struct Host {
     vst: Arc<Vst>,
     vst_plugins: Vec<PathBuf>,
     drops: (Mutex<Drops>, Condvar),
+    /// Files the operator picked or dropped this session. They may be served
+    /// whatever their extension (the picker offers "All files").
+    chosen: Mutex<HashSet<String>>,
     fonts: Mutex<Option<Value>>,
     closing: Mutex<Closing>,
     safety: safety::Safety,
@@ -199,6 +202,18 @@ fn byte_range(h: &str, size: u64) -> Option<(u64, u64)> {
         (a, b) => (a.parse().ok()?, b.parse::<u64>().ok()?.min(last)),
     };
     (from <= to && from < size).then_some((from, to))
+}
+
+/// A file name with a media extension, by the same list as the media picker.
+fn is_media_name(file: &str) -> bool {
+    let ext = Path::new(file)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
+    MEDIA[0]
+        .extensions
+        .iter()
+        .any(|m| m.eq_ignore_ascii_case(ext))
 }
 
 /// By its name only.
@@ -286,6 +301,7 @@ impl Host {
             }),
             vst_plugins: tools.vst_plugins,
             drops: Default::default(),
+            chosen: Mutex::default(),
             fonts: Mutex::default(),
             closing: Mutex::default(),
             safety: Default::default(),
@@ -360,6 +376,15 @@ impl Host {
         };
         if !m.is_file() {
             return Reply::missing();
+        }
+        // Only media files, or a file the operator picked or dropped this
+        // session. A page cannot use this door to read a document or a key.
+        if !is_media_name(file) && !lock(&self.chosen).contains(file) {
+            self.log.write(
+                "WARN",
+                "Refused a file that is not media and was not picked",
+            );
+            return Reply::new(403, "text/plain", vec![]);
         }
         let size = m.len();
         let part = match range {
@@ -918,10 +943,15 @@ impl Host {
         r
     }
 
+    fn remember(&self, paths: &[String]) {
+        lock(&self.chosen).extend(paths.iter().cloned());
+    }
+
     /// The shell found where the files of one drop are on disk.
     pub fn dropped(&self, id: &str, paths: Vec<String>) {
         let mut d = lock(&self.drops.0);
         d.retain(|_, (t, _)| t.elapsed() < Duration::from_secs(60));
+        self.remember(&paths);
         d.insert(id.into(), (Instant::now(), paths));
         self.drops.1.notify_all();
     }
@@ -1139,8 +1169,22 @@ impl Host {
                 Value::Null
             }
             // Dialogs
-            "dialog:media" => json!(paths(self.platform.pick_files("Add media", MEDIA, true))),
-            "dialog:file" => paths(self.platform.pick_files("", &[], false)).pop().into(),
+            "dialog:media" => {
+                let l = paths(self.platform.pick_files("Add media", MEDIA, true));
+                self.remember(
+                    &l.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect::<Vec<_>>(),
+                );
+                json!(l)
+            }
+            "dialog:file" => {
+                let f = paths(self.platform.pick_files("", &[], false)).pop();
+                if let Some(f) = f.as_ref().and_then(Value::as_str) {
+                    self.remember(&[f.to_string()]);
+                }
+                f.into()
+            }
             "dialog:folder" => self
                 .platform
                 .pick_folder("")

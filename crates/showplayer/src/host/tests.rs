@@ -691,3 +691,34 @@ fn a_double_clicked_show_waits_for_the_page() {
     h.open_show(Path::new("b"));
     assert_eq!(heard(at).1, ["b"]);
 }
+
+#[test]
+fn media_door_serves_media_and_picked_files_only() {
+    let (h, _f, d) = host("media-door");
+    let clip = d.join("clip.MP4");
+    let note = d.join("notes.txt");
+    let odd = d.join("footage.xyz");
+    for p in [&clip, &note, &odd] {
+        fs::write(p, b"data").unwrap();
+    }
+    let path = |p: &PathBuf| p.to_string_lossy().to_string();
+    assert_eq!(
+        h.media(&path(&clip), None).status,
+        200,
+        "media extension, any case"
+    );
+    assert_eq!(
+        h.media(&path(&note), None).status,
+        403,
+        "a document is refused"
+    );
+    assert_eq!(
+        h.media(&path(&odd), None).status,
+        403,
+        "an unknown extension is refused"
+    );
+    // A file the operator drops (or picks in a dialog) is served whatever its name.
+    h.dropped("d1", vec![path(&odd)]);
+    assert_eq!(h.media(&path(&odd), None).status, 200);
+    assert_eq!(h.media(&path(&note), None).status, 403, "still refused");
+}
