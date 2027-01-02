@@ -4,8 +4,8 @@
 //! notes are not encrypted on the wire; use it on a network you trust. The rules
 //! of what it answers are `cablepath_liveops::remote`.
 
-use cablepath_liveops::remote::respond;
-pub use cablepath_liveops::remote::{Press, SlideState};
+use cablepath_liveops::remote::{device_label, respond};
+pub use cablepath_liveops::remote::{DeviceInfo, Press, SlideState};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
@@ -26,8 +26,41 @@ const DEADLINE: Duration = Duration::from_secs(2);
 /// Presses waiting to be taken; more than this are dropped.
 const MAX_WAITING: usize = 4;
 
+/// What the operator decided about one device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    /// Waiting for the operator: it sees and does nothing yet.
+    Pending,
+    Allowed,
+    Refused,
+}
+
+impl Verdict {
+    const fn code(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Allowed => "allowed",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+struct Device {
+    first: Instant,
+    last: Instant,
+    label: String,
+    verdict: Verdict,
+}
+
+/// Devices the remote will remember at once; more are refused unseen.
+const MAX_DEVICES: usize = 16;
+
 #[derive(Default)]
 struct Shared {
+    /// Devices that sent the right code, by address.
+    devices: Mutex<HashMap<IpAddr, Device>>,
+    /// Let new devices in without asking (the operator's switch; off at start).
+    auto_allow: AtomicBool,
     state: Mutex<SlideState>,
     presses: Mutex<Vec<Press>>,
     wrong: Mutex<(HashMap<IpAddr, u32>, u32)>,
@@ -164,6 +197,39 @@ impl Remote {
         })
     }
 
+    /// The devices that reached the remote with the right code, oldest first.
+    pub fn devices(&self) -> Vec<DeviceInfo> {
+        let Ok(map) = self.shared.devices.lock() else {
+            return Vec::new();
+        };
+        let now = Instant::now();
+        let mut all: Vec<(&IpAddr, &Device)> = map.iter().collect();
+        all.sort_by_key(|(_, d)| d.first);
+        all.into_iter()
+            .map(|(ip, d)| DeviceInfo {
+                ip: ip.to_string(),
+                label: d.label.clone(),
+                verdict: d.verdict.code().into(),
+                seen_ago: now.saturating_duration_since(d.last).as_secs(),
+            })
+            .collect()
+    }
+
+    /// The operator's answer for one device: allow it or refuse it.
+    pub fn decide(&self, ip: &str, allow: bool) {
+        let Ok(ip) = ip.parse::<IpAddr>() else { return };
+        if let Ok(mut map) = self.shared.devices.lock()
+            && let Some(d) = map.get_mut(&ip)
+        {
+            d.verdict = if allow { Verdict::Allowed } else { Verdict::Refused };
+        }
+    }
+
+    /// Let new devices in without asking. Devices waiting now are not changed.
+    pub fn set_auto_allow(&self, on: bool) {
+        self.shared.auto_allow.store(on, Ordering::SeqCst);
+    }
+
     /// Show this to the remote, and take the presses made since the last call.
     pub fn sync(&self, state: SlideState) -> Vec<Press> {
         if let Ok(mut s) = self.shared.state.lock() {
@@ -233,6 +299,30 @@ fn read_picture(file: &str) -> Option<(&'static str, Vec<u8>)> {
     Some((kind, std::fs::read(file).ok()?))
 }
 
+/// Note a request from a device that sent the right code and say whether the
+/// operator has let it in.
+fn admit(shared: &Shared, peer: IpAddr, user_agent: &str) -> Verdict {
+    let Ok(mut map) = shared.devices.lock() else {
+        return Verdict::Refused;
+    };
+    let now = Instant::now();
+    if !map.contains_key(&peer) && map.len() >= MAX_DEVICES {
+        return Verdict::Refused;
+    }
+    let d = map.entry(peer).or_insert_with(|| Device {
+        first: now,
+        last: now,
+        label: device_label(user_agent),
+        verdict: if shared.auto_allow.load(Ordering::SeqCst) {
+            Verdict::Allowed
+        } else {
+            Verdict::Pending
+        },
+    });
+    d.last = now;
+    d.verdict
+}
+
 fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     // An accepted socket inherits the listener's non-blocking mode on some systems.
     if stream.set_nonblocking(false).is_err()
@@ -247,10 +337,14 @@ fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     let mut lines = head.split("\r\n");
     let mut first = lines.next().unwrap_or("").split(' ');
     let (method, path) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
-    let given = lines.find_map(|l| {
-        let (name, value) = l.split_once(':')?;
-        name.eq_ignore_ascii_case("x-code").then(|| value.trim())
-    });
+    let headers: Vec<&str> = lines.collect();
+    let header = |wanted: &str| {
+        headers.iter().find_map(|l| {
+            let (name, value) = l.split_once(':')?;
+            name.eq_ignore_ascii_case(wanted).then(|| value.trim())
+        })
+    };
+    let given = header("x-code");
     let shut_out = shared
         .wrong
         .lock()
@@ -269,6 +363,18 @@ fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     {
         *w.0.entry(peer).or_insert(0) += 1;
         w.1 += 1;
+    }
+    // A device with the right code still waits for the operator's yes. Wrong
+    // codes never reach here (403), so guessers do not appear in the list.
+    if answer.status == 200 && !(method == "GET" && path == "/") {
+        let verdict = admit(shared, peer, header("user-agent").unwrap_or(""));
+        if verdict != Verdict::Allowed {
+            answer.status = if verdict == Verdict::Pending { 202 } else { 423 };
+            answer.content_type = "text/plain; charset=utf-8";
+            answer.body = verdict.code().into();
+            answer.press = None;
+            answer.picture = false;
+        }
     }
     if let Some(p) = answer.press
         && let Ok(mut q) = shared.presses.lock()
@@ -293,6 +399,8 @@ fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     let reason = match answer.status {
         200 => "OK",
         403 => "Forbidden",
+        202 => "Accepted",
+        423 => "Locked",
         429 => "Too Many Requests",
         _ => "Not Found",
     };

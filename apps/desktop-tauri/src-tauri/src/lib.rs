@@ -1049,6 +1049,40 @@ fn remote_stop(remote: State<'_, SpeakerRemote>) {
     }
 }
 
+/// The devices that reached the remote with the right code, with the
+/// operator's verdict on each ("pending", "allowed" or "refused").
+#[tauri::command]
+fn remote_devices(
+    remote: State<'_, SpeakerRemote>,
+) -> Vec<cablepath_app_core::speaker_remote::DeviceInfo> {
+    remote
+        .0
+        .lock()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(cablepath_app_core::speaker_remote::Remote::devices))
+        .unwrap_or_default()
+}
+
+/// The operator's answer for one waiting or known device.
+#[tauri::command]
+fn remote_decide(ip: String, allow: bool, remote: State<'_, SpeakerRemote>) {
+    if let Ok(slot) = remote.0.lock()
+        && let Some(r) = slot.as_ref()
+    {
+        r.decide(&ip, allow);
+    }
+}
+
+/// Let new devices in without asking (off every time the remote is switched on).
+#[tauri::command]
+fn remote_set_auto(on: bool, remote: State<'_, SpeakerRemote>) {
+    if let Ok(slot) = remote.0.lock()
+        && let Some(r) = slot.as_ref()
+    {
+        r.set_auto_allow(on);
+    }
+}
+
 /// Is the firewall rule for the remote in place? "allowed", "missing" or
 /// "unsupported" (not Windows). Changes nothing.
 #[tauri::command(async)]
@@ -2583,6 +2617,9 @@ pub fn run() {
             remote_start,
             remote_stop,
             remote_sync,
+            remote_devices,
+            remote_decide,
+            remote_set_auto,
             remote_firewall_status,
             remote_firewall_set,
             ws_equipment_pending,
