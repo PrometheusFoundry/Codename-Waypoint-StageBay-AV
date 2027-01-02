@@ -762,7 +762,8 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         });
         let was_on = k.on.clone().unwrap_or_default();
         let (depth0, load0) = (k.depth_mm, k.max_load_g);
-        let (f, g2) = (id.clone(), id.clone());
+        let (f, g2, pw) = (id.clone(), id.clone(), id.clone());
+        let power0 = k.max_power_w;
         let (a, b, c, d, name) = (id.clone(), id.clone(), id.clone(), id, k.name.clone());
         Some(view! {
             <section>
@@ -787,6 +788,10 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                             let v = if t.is_empty() { Ok(None) } else { t.parse::<f64>().ok().filter(|k| k.is_finite() && *k >= 0.0 && *k <= 4.0e6).map(|k| Some((k * 1000.0).round() as u32)).ok_or(()) };
                             let keep_d = depth0;
                             if !v.is_ok_and(|v| apply(&|r, _| r.set_limits(&g2, keep_d, v))) { restore(&e, &load0.map(|x| (f64::from(x) / 1000.0).to_string()).unwrap_or_default()); } } /></label>
+                    <label>{tr("Puissance max. (W)")}<input class="field" inputmode="numeric" data-testid="rack-power" placeholder=tr("Non indiqu\u{e9}e") prop:value=k.max_power_w.map(|v| v.to_string()).unwrap_or_default()
+                        on:change=move |e| { let t = event_target_value(&e); let t = t.trim();
+                            let v = if t.is_empty() { Ok(None) } else { num::<u32>(t).map(Some).ok_or(()) };
+                            if !v.is_ok_and(|v| apply(&|r, _| r.set_max_power(&pw, v))) { restore(&e, &power0.map(|x| x.to_string()).unwrap_or_default()); } } /></label>
                     <label class="wide">{tr("Pos\u{e9}e sur")}<select class="field" data-testid="rack-on"
                         on:change=move |e| { let v = event_target_value(&e); if !apply(&|r, _| r.stack(&d, (!v.is_empty()).then_some(v.as_str()))) { restore(&e, &was_on); } }>
                         <option value="" selected=k.on.is_none()>{tr("Au sol")}</option>{bases}</select></label>

@@ -739,6 +739,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Profondeur utile (mm)", "Usable depth (mm)"),
     ("Charge max. (kg)", "Max load (kg)"),
+    ("Puissance max. (W)", "Max power (W)"),
     ("Non indiqu\u{e9}e", "Not stated"),
     ("Langue", "Language"),
     ("Typographie", "Typography"),
