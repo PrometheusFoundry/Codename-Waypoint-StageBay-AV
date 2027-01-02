@@ -821,6 +821,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Palette d\u{2019}\u{e9}quipement", "Equipment palette"),
     ("Chercher un appareil", "Search a device"),
     ("Tous les d\u{e9}partements", "All departments"),
+    ("Tous les groupes", "All groups"),
     ("LED", "LED"),
     ("Contr\u{f4}le et synchro", "Control and sync"),
     ("Appareil de la palette introuvable.", "Palette device not found."),

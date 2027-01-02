@@ -247,6 +247,8 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         sel.set(id);
     };
     let move_group = RwSignal::new(false);
+    let dev_q = RwSignal::new(String::new());
+    let dev_group = RwSignal::new(String::new());
     let ni_id = RwSignal::new(String::new());
     let ni_name = RwSignal::new(String::new());
     let nm_name = RwSignal::new(String::new());
@@ -350,26 +352,70 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
 
     let left = move || {
         let g = gear();
-        let rows = g
-            .items
+        // Every device sits in a category: its group, or "Autres" when none is typed.
+        let cat = |i: &Item| match i.group.trim() {
+            "" => tr("Autres").to_string(),
+            t => t.to_string(),
+        };
+        let mut cats: Vec<String> = g.items.iter().map(&cat).collect();
+        cats.sort();
+        cats.dedup();
+        let q = dev_q.get().trim().to_lowercase();
+        let only = dev_group.get();
+        let filtering = !q.is_empty() || !only.is_empty();
+        let blocks = cats
             .iter()
-            .map(|i| {
-                let id = i.id.clone();
-                let id2 = id.clone();
-                let n: usize = i.modules.iter().map(|m| m.ports.len()).sum();
-                view! {
-                    <li><button type="button" class="nav-row" data-testid=format!("gear-item-{id}")
-                        aria-current=move || { sel.track(); (current() == id2).then_some("true") }
-                        on:click=move |_| pick(id.clone())>
-                        <span>{i.name.clone()}</span>
-                        <span class="muted">{format!("{n} {}", tr("ports"))}</span>
-                    </button></li>
-                }
+            .filter(|c| only.is_empty() || **c == only)
+            .filter_map(|c| {
+                let rows = g
+                    .items
+                    .iter()
+                    .filter(|i| cat(i) == *c)
+                    .filter(|i| {
+                        q.is_empty()
+                            || [&i.name, &i.mfr, &i.model, &i.id, &i.group]
+                                .iter()
+                                .any(|f| f.to_lowercase().contains(&q))
+                    })
+                    .map(|i| {
+                        let id = i.id.clone();
+                        let id2 = id.clone();
+                        let n: usize = i.modules.iter().map(|m| m.ports.len()).sum();
+                        view! {
+                            <li><button type="button" class="nav-row" data-testid=format!("gear-item-{id}")
+                                aria-current=move || { sel.track(); (current() == id2).then_some("true") }
+                                on:click=move |_| pick(id.clone())>
+                                <span>{i.name.clone()}</span>
+                                <span class="muted">{format!("{n} {}", tr("ports"))}</span>
+                            </button></li>
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                (!rows.is_empty()).then(|| {
+                    let count = rows.len();
+                    view! {
+                        <details class="dg-dept" data-testid="gear-cat" open=filtering || cats.len() == 1>
+                            <summary>{c.clone()}<span class="muted small">{format!(" \u{b7} {count}")}</span></summary>
+                            <ul class="gear-items">{rows}</ul>
+                        </details>
+                    }
+                })
             })
             .collect_view();
+        let options = cats.iter().map(|c| view! { <option value=c.clone() selected=*c == only>{c.clone()}</option> }).collect_view();
+        let rows = view! {
+            <input class="field" type="search" placeholder=tr("Chercher un appareil") aria-label=tr("Chercher un appareil")
+                data-testid="gear-search" prop:value=move || dev_q.get()
+                on:input=move |e| dev_q.set(event_target_value(&e)) />
+            <select class="field" aria-label=tr("Groupe") data-testid="gear-filter"
+                on:change=move |e| dev_group.set(event_target_value(&e))>
+                <option value="">{tr("Tous les groupes")}</option>{options}
+            </select>
+            <div data-testid="gear-items">{blocks}</div>
+        };
         view! {
             <div class="pane-head"><h2>{tr("Appareils")}</h2></div>
-            <ul class="gear-items" data-testid="gear-items">{rows}</ul>
+            {rows}
             <div class="pane-head"><h2>{tr("Catalogue")}</h2></div>
             <crate::gear_catalog::GearCatalog equipment=equipment.into() on_add=Callback::new(move |e: crate::gear_catalog::Entry| {
                 let added = std::cell::RefCell::new(String::new());
