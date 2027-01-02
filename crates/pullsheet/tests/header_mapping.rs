@@ -56,10 +56,10 @@ fn the_operator_can_name_the_header_line() {
 
 #[test]
 fn unknown_headers_return_the_first_lines_to_map_by_hand() {
-    let csv = b"Ref,Start,End,Kind\nX-1,RACK-01,PJ-01,SDI\nX-2,RACK-01,SPK-L,XLR\n";
+    let csv = b"Ref,Alpha,Omega,Kind\nX-1,RACK-01,PJ-01,SDI\nX-2,RACK-01,SPK-L,XLR\n";
     let s = read(csv, &ReadOptions::default()).unwrap();
     assert_eq!(s.header_line, 1);
-    assert_eq!(s.headers, ["Ref", "Start", "End", "Kind"]);
+    assert_eq!(s.headers, ["Ref", "Alpha", "Omega", "Kind"]);
     assert_eq!(s.missing.len(), 3);
     assert!(s.rows.is_empty());
     assert_eq!(s.head.len(), 3);
@@ -164,4 +164,62 @@ fn a_workbook_sheet_without_known_headers_is_offered_for_mapping() {
     assert_eq!(s.sheets, ["Tirage", "Notes", "Résumé"]);
     assert!(!s.missing.is_empty() && s.rows.is_empty());
     assert!(!s.head.is_empty());
+}
+
+/// Headers as rental companies and venues write them: none of these may read as zero cables.
+#[test]
+fn common_header_wordings_map_without_a_manual_choice() {
+    let cases: [(&str, &str); 12] = [
+        (
+            "Cable ID;Type;Source Location;Destination Location;Length",
+            ";",
+        ),
+        ("Label,Type,From Location,To Location,Length", ","),
+        ("Label,Type,Loc A,Loc B,Length", ","),
+        ("Tag,Type,Start,End,Length", ","),
+        ("Numéro,Type,De,Vers,Longueur", ","),
+        ("Line,Signal,From,To,Length", ","),
+        ("Cable Name,Type,From,To,Length", ","),
+        ("Run,Type,From,To,Length", ","),
+        (
+            "Cable #,Cable Type,From (Source),To (Dest),Length (ft)",
+            ",",
+        ),
+        ("Cable #,Cable Type,From Device,To Device,Length", ","),
+        (
+            "Cable #,Type,Source Equipment,Destination Equipment,Length",
+            ",",
+        ),
+        ("Cable #,Type,Origine,Destination,Longueur", ","),
+    ];
+    for (header, d) in cases {
+        let csv = format!("{header}\nC1{d}XLR{d}Stage{d}FOH{d}50\n");
+        let s = read(csv.as_bytes(), &ReadOptions::default()).unwrap();
+        assert!(s.missing.is_empty(), "{header}: {:?}", s.missing);
+        assert_eq!(s.rows.len(), 1, "{header}");
+        assert_eq!(
+            (s.rows[0].from.as_str(), s.rows[0].to.as_str()),
+            ("Stage", "FOH"),
+            "{header}"
+        );
+    }
+}
+
+#[test]
+fn a_quantity_to_pull_column_is_never_the_destination() {
+    let csv = b"Cable #,Type,Qty to pull,From,To\nC1,XLR,2,Stage,FOH\n";
+    let s = read(csv, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        (s.rows[0].from.as_str(), s.rows[0].to.as_str()),
+        ("Stage", "FOH")
+    );
+}
+
+#[test]
+fn with_no_mappable_line_the_guess_is_the_line_naming_the_most_columns() {
+    // A title block, then a header that lacks the origin and the destination.
+    let csv = b"ACME Productions,Gala 2027\nPrepared by: crew\nCable #,Type,Length\nC1,XLR,50\n";
+    let s = read(csv, &ReadOptions::default()).unwrap();
+    assert_eq!(s.header_line, 3);
+    assert_eq!(s.missing.len(), 2, "{:?}", s.missing);
 }
