@@ -9,6 +9,7 @@
 pub mod audiomap;
 pub mod mdns;
 pub mod output;
+pub mod present;
 pub mod routes;
 
 pub use mdns::{NDI_SERVICE, NdiSource, ndi_query, parse_ndi_sources};
