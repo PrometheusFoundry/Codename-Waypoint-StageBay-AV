@@ -104,3 +104,37 @@ fn the_app_security_rule_allows_the_preview_picture() {
     let conf = include_str!("../../desktop-tauri/src-tauri/tauri.conf.json");
     assert!(conf.contains("img-src 'self' data:;"));
 }
+
+#[test]
+fn mapped_levels_follow_the_saved_map_and_default_to_straight() {
+    use cablepath_app_dto::NdiPreviewDto;
+    use cablepath_desktop_ui::sources_ui::{map_finding_text, mapped_levels};
+    use cablepath_signalnet::audiomap::Finding;
+    use cablepath_signalnet::{AudioMap, RouteBook};
+    let p = NdiPreviewDto {
+        source: "CAM1".into(),
+        sample_rate: 48000,
+        channels: 2,
+        levels_dbfs: vec![-10.0, -30.0],
+        ..Default::default()
+    };
+    let mut book = RouteBook::default();
+    let (map, lv) = mapped_levels(&book, &p).unwrap();
+    assert_eq!(map.outputs.len(), 2);
+    assert_eq!(lv, vec![-10.0, -30.0]);
+    let mut m = AudioMap::straight(2);
+    m.outputs[0].source = Some(2);
+    m.outputs[0].gain_db = 6.0;
+    m.outputs[1].mute = true;
+    book.set_audio("CAM1", Some(m));
+    assert_eq!(mapped_levels(&book, &p).unwrap().1, vec![-24.0, -90.0]);
+    // No sound yet: nothing to show.
+    assert!(mapped_levels(&book, &NdiPreviewDto::default()).is_none());
+    assert!(
+        map_finding_text(&Finding::SourceChannelMissing {
+            output: "L".into(),
+            channel: 3
+        })
+        .contains("canal 3")
+    );
+}
