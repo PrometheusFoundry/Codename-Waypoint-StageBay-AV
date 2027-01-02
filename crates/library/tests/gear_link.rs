@@ -110,3 +110,35 @@ fn patches_become_sub_diagrams() {
     assert_eq!(subs[0].groups.len(), 2);
     assert_eq!(subs[0].groups.iter().map(|g| g.wires.len()).max(), Some(2));
 }
+
+#[test]
+fn the_audio_templates_patch_from_stage_box_to_speaker_without_adapters() {
+    let mut g = Gear::default();
+    for (id, model) in [
+        ("SB", "gen-stage-box"),
+        ("CON", "gen-audio-console"),
+        ("AMP", "gen-amp-2ch"),
+        ("SPK", "gen-speaker-passive"),
+        ("ASPK", "gen-speaker-active"),
+    ] {
+        place_device(&mut g, id, id, model, Default::default(), None).unwrap();
+    }
+    // Stage box output to console input is XLR to XLR, the amp drives a passive speaker over
+    // speakON, and a console output can feed the active speaker. No adapter is needed.
+    let pairs = [
+        (("SB", "OUT1"), ("CON", "IN1")),
+        (("CON", "OUT1"), ("AMP", "IN1")),
+        (("AMP", "OUT1"), ("SPK", "IN")),
+        (("CON", "OUT2"), ("ASPK", "IN1")),
+    ];
+    for (i, (a, b)) in pairs.iter().enumerate() {
+        let cable = format!("A-{i}");
+        assert_eq!(
+            patch(&mut g, end(a.0, a.1), end(b.0, b.1), &cable),
+            Ok(None)
+        );
+    }
+    let r = patch(&mut g, end("AMP", "OUT2"), end("CON", "IN2"), "A-9");
+    assert!(r.is_err_and(|e| e.contains("speakON")), "no known adapter");
+    assert_eq!(g.patches.len(), 4);
+}

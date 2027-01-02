@@ -188,10 +188,12 @@ pub enum Connector {
     Tl5,
     Socapex,
     P530,
+    /// Loudspeaker connector (Neutrik speakON type).
+    Speakon,
 }
 
 impl Connector {
-    pub const ALL: [Connector; 31] = [
+    pub const ALL: [Connector; 32] = [
         Connector::Bnc,
         Connector::Hdmi,
         Connector::MiniHdmi,
@@ -223,6 +225,7 @@ impl Connector {
         Connector::Tl5,
         Connector::Socapex,
         Connector::P530,
+        Connector::Speakon,
     ];
 
     pub fn from_label(s: &str) -> Option<Connector> {
@@ -262,6 +265,7 @@ impl Connector {
             Connector::Tl5 => "TL5",
             Connector::Socapex => "Socapex",
             Connector::P530 => "P530",
+            Connector::Speakon => "speakON",
         }
     }
 }
