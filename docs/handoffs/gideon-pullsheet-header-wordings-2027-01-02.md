@@ -34,3 +34,12 @@ Headers were matched by exact name only.
 - Disk space before: 60 GB available. After: not re-measured (NOT RUN).
 - Build artifacts removed: none. `target/` kept for rebuild speed.
 - Skipped: `cargo clean` (not justified).
+
+## Addendum: Cable Path sections and department pop-up (same day)
+- Migration 54 (`cable_sections`, `traced_routes.section`); `trace_with_section`, `add_section`, `set_section_many` in app-core; Tauri commands `ws_add_section`, `ws_set_section_many`, `ws_trace_typed` takes `section`.
+- UI: department pop-up opens when the route tool starts, then asks the section; "You are making cables for" bar; sections listed under each department; ceiling height card has a help line. Exports write `Department > Section`.
+- Checks: tests pass for pullsheet, intake, project-store, app-core (`sections.rs`), export, app-dto, desktop-ui (VERIFIED, Linux). Real Tauri window in Xvfb (tauri-driver): create project, import synthetic DXF, start path, pick Sound, type a new section, trace, no second pop-up: VERIFIED. Windows, macOS, real client files: NOT RUN.
+- Not done: assigning a section to an already traced cable from the takeoff table; per-section ceiling height (one project height only).
+
+## Storage & Cleanup Report (addendum)
+- Disk: 60 GB free at start; the volume filled once during UI test builds (`target/debug` reached 49 GB). Removed with `cargo clean -p` for desktop-ui, app-core, project-store, export and the incremental cache (about 43 GB). 39 GB free at the end. `target/` remains the largest directory (over the 5 GB flag).
