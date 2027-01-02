@@ -1480,6 +1480,13 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .working-for { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .working-for .small { flex-basis: 100%; margin: 0; }
 .working-for-name { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 700; }
-.section-list { list-style: none; margin: 0 0 0 var(--s4); padding: 0; }
+.section-block { grid-column: 1 / -1; margin: 0 0 var(--s2) var(--s5, 24px); }
+.section-list { list-style: none; margin: 0; padding: 0; }
+.section-row { padding: 2px 0; font-weight: 600; }
 .section-row::before { content: "\203a\00a0"; color: var(--fg-3, #888); }
-.section-add { margin-left: var(--s4); }
+.section-add { display: flex; gap: var(--s2); margin-top: var(--s1, 4px); }
+.section-add input { flex: 1; min-width: 0; }
+.section-add-popup { margin: var(--s3) 0; }
+.section-add-popup input { padding: var(--s2); }
+.start-guide { margin: var(--s3) 0; padding-left: var(--s5, 24px); display: grid; gap: var(--s2); font-size: 1.05rem; line-height: 1.35; }
+.start-guide li::marker { font-weight: 700; color: var(--accent, #2585d8); }

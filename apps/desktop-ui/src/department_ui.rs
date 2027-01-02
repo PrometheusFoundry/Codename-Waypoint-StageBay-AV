@@ -391,7 +391,7 @@ pub fn DepartmentPrompt(
                                 on:click=move |_| finish_section(None)>
                                 <span class="dept-choice-name">{tr("Aucune section")}</span>
                             </button>
-                            <div class="dept-add dept-other-row">
+                            <div class="section-add section-add-popup">
                                 <input type="text" data-testid="section-new-name" maxlength="40"
                                     placeholder=tr("Nouvelle section (ex. Sc\u{e8}ne principale)")
                                     prop:value=move || new_section.get()
@@ -483,8 +483,9 @@ pub fn SectionList(ws: Workspace, ctl: ProjectCtl, department: String) -> impl I
     };
     let add2 = add.clone();
     view! {
+        <div class="section-block">
         <ul class="section-list">{names}</ul>
-        <div class="dept-add section-add">
+        <div class="section-add">
             <input type="text" data-testid="section-pane-name" maxlength="40"
                 placeholder=tr("Nouvelle section")
                 prop:value=move || name.get()
@@ -495,6 +496,7 @@ pub fn SectionList(ws: Workspace, ctl: ProjectCtl, department: String) -> impl I
             <button type="button" class="btn" data-testid="section-pane-add"
                 disabled=move || name.with(|n| n.trim().is_empty())
                 on:click=move |_| add()>{tr("+ Section")}</button>
+        </div>
         </div>
     }
 }
