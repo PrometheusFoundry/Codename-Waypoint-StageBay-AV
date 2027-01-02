@@ -100,3 +100,33 @@ fn wrong_extension_and_garbage_are_refused() {
     assert!(e.contains("refusé"), "{e}");
     assert!(ws.pending_equipment_import().unwrap().is_none());
 }
+
+#[test]
+fn inventory_csv_stages_and_applies_with_department() {
+    let dir = project_dir("inventory");
+    let mut ws = ProjectWorkspace::create(&dir).unwrap();
+    let csv = dir.parent().unwrap().join("synthetic-inventory.csv");
+    std::fs::write(
+        &csv,
+        "\"Product Id\",\"Product Name\",\"Manufacturer\",\"Part #\",\"Owned\",\"Weight (Kg)\",\"Is Package\"\n\
+         \"1\",\"Synthetic XLR cable\",\"\",\"SYN-1\",\"4\",\"0.3\",\"No\"\n\
+         \"2\",\"Synthetic HDMI hub\",\"Acme\",\"\",\"1\",\"0\",\"No\"\n",
+    )
+    .unwrap();
+    let staged = ws.stage_gdtf(&csv, "2027-01-02T10:00:00Z").unwrap();
+    assert_eq!(staged.rows.len(), 2);
+    ws.decide_equipment_all(&staged.batch_id, true).unwrap();
+    ws.apply_equipment_import(&staged.batch_id, "2027-01-02T10:01:00Z")
+        .unwrap();
+    let lib = ws.equipment_library().unwrap();
+    let dept = |n: &str| lib.iter().find(|t| t.name == n).unwrap().department.clone();
+    assert_eq!(dept("Synthetic XLR cable"), "audio");
+    assert_eq!(dept("Synthetic HDMI hub"), "video");
+    assert_eq!(
+        lib.iter()
+            .find(|t| t.name == "Synthetic HDMI hub")
+            .unwrap()
+            .weight_g,
+        None
+    );
+}

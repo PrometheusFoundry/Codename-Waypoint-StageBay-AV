@@ -61,6 +61,7 @@ fn type_dto(rec: &EquipmentRecord) -> Result<EquipmentTypeDto, AppError> {
         source_kind: rec.source_kind.clone(),
         applied_at: rec.applied_at.clone(),
         weight_g: t.weight_g,
+        department: cablepath_equipment::inventory::department_of_type(&t).unwrap_or_default(),
         modes: t
             .modes
             .iter()
@@ -119,11 +120,15 @@ impl ProjectWorkspace {
         path: &Path,
         at: &str,
     ) -> Result<StagedEquipmentImportDto, AppError> {
-        if path
+        let is_csv = path
             .extension()
-            .is_none_or(|e| !e.eq_ignore_ascii_case("gdtf"))
+            .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+        if !is_csv
+            && path
+                .extension()
+                .is_none_or(|e| !e.eq_ignore_ascii_case("gdtf"))
         {
-            return Err(rules("fichier .gdtf attendu"));
+            return Err(rules("fichier .gdtf ou inventaire .csv attendu"));
         }
         let meta = std::fs::metadata(path).map_err(|e| {
             rules(format!(
@@ -138,9 +143,17 @@ impl ProjectWorkspace {
         }
         let bytes = crate::read_capped(path, MAX_GDTF)
             .map_err(|e| rules(format!("lecture impossible (détail : {e})")))?;
-        let ft = cablepath_gdtf::read_gdtf(&bytes)
-            .map_err(|e| rules(format!("fichier .gdtf refusé : {e}")))?;
-        let incoming = vec![from_gdtf(&ft)];
+        let (incoming, mut file_notes) = if is_csv {
+            cablepath_equipment::inventory::from_inventory_csv(&bytes)
+                .map_err(|e| rules(format!("inventaire .csv refusé : {e}")))?
+        } else {
+            let ft = cablepath_gdtf::read_gdtf(&bytes)
+                .map_err(|e| rules(format!("fichier .gdtf refusé : {e}")))?;
+            (vec![from_gdtf(&ft)], Vec::new())
+        };
+        if incoming.is_empty() {
+            return Err(rules("aucun équipement dans ce fichier"));
+        }
         let dups = duplicates(&incoming);
 
         let current = self.store_ref().list_equipment().map_err(AppError::from)?;
@@ -184,7 +197,7 @@ impl ProjectWorkspace {
         let sha = incoming[0].source_sha256.clone();
         let batch = ImportBatch {
             id: format!("imp-{digits}-{}", &sha[..sha.len().min(8)]),
-            kind: "gdtf".into(),
+            kind: if is_csv { "inventory" } else { "gdtf" }.into(),
             source_name: path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -196,6 +209,7 @@ impl ProjectWorkspace {
             .stage_equipment_import(&batch, &rows)
             .map_err(eq_err)?;
         let mut dto = self.staged_dto(&batch.id)?;
+        dto.notes.append(&mut file_notes);
         dto.notes.extend(
             dups.into_iter()
                 .map(|d| format!("doublon dans le fichier : {d}")),

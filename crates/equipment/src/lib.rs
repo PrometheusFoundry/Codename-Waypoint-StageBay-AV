@@ -10,6 +10,8 @@
 //! simply not mentioned. Every change is a proposal; applying it is the store's
 //! job, under the user's per-row decision (ADR-0013).
 
+pub mod inventory;
+
 use std::collections::BTreeMap;
 
 use cablepath_gdtf::FixtureType;

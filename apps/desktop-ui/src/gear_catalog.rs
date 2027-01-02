@@ -23,6 +23,8 @@ pub struct Entry {
     pub name: String,
     /// `cat_key` of the library category, or `EQUIPMENT`.
     pub kind: &'static str,
+    /// Department key (one of `DEPARTMENTS`): from the kind, or the inventory guess.
+    pub dept: &'static str,
     /// Fixed ports of a library model; 0 for an imported fixture type (no port list in GDTF).
     pub ports: usize,
 }
@@ -135,7 +137,7 @@ pub fn grouped<'a>(all: &'a [Entry], query: &str, dept: &str) -> Vec<(&'static s
         .iter()
         .filter(|d| dept.is_empty() || dept == **d)
         .filter_map(|d| {
-            let rows: Vec<&Entry> = shown.iter().copied().filter(|e| dept_of(e.kind) == *d).collect();
+            let rows: Vec<&Entry> = shown.iter().copied().filter(|e| e.dept == *d).collect();
             (!rows.is_empty()).then_some((*d, rows))
         })
         .collect()
@@ -151,6 +153,7 @@ pub fn entries(equipment: &[EquipmentTypeDto]) -> Vec<Entry> {
             manufacturer: m.manufacturer,
             name: m.name,
             kind: cat_key(m.category),
+            dept: dept_of(cat_key(m.category)),
             ports: m.ports.len(),
         })
         .collect();
@@ -160,6 +163,11 @@ pub fn entries(equipment: &[EquipmentTypeDto]) -> Vec<Entry> {
         manufacturer: t.manufacturer.clone(),
         name: t.name.clone(),
         kind: EQUIPMENT,
+        dept: DEPARTMENTS
+            .iter()
+            .copied()
+            .find(|d| *d == t.department)
+            .unwrap_or_else(|| dept_of(EQUIPMENT)),
         ports: 0,
     }));
     out

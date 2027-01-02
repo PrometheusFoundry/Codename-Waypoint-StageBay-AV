@@ -16,6 +16,9 @@ pub struct EquipmentTypeDto {
     pub applied_at: String,
     /// `None` when the file gave no usable weight (never filled in).
     pub weight_g: Option<i64>,
+    /// Department key of an inventory item (keyword guess); empty for other sources.
+    #[serde(default)]
+    pub department: String,
     /// Modes as `(name, channel count)`.
     pub modes: Vec<(String, u32)>,
     /// Slot names per mode, as `(mode, names)`. A mode of a type stored before names were kept has
