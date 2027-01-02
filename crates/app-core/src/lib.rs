@@ -80,7 +80,7 @@ impl std::fmt::Display for AppError {
             AppError::UnknownRoute(id) => write!(f, "câble inconnu : {id}"),
             AppError::InvalidProjectPath(p) => write!(
                 f,
-                "chemin de projet refusé : il doit être un dossier local absolu se terminant par .cablepath ({p})"
+                "chemin de projet refusé : il faut le chemin complet d'un dossier local (ex. C:\\Shows\\Alpha) ; .cablepath est ajouté s'il manque ({p})"
             ),
             AppError::Store(m)
             | AppError::Plan(m)

@@ -101,7 +101,7 @@ pub fn ProjectToolbar(
             <details class="by-path">
                 <summary>{tr("Par chemin")}</summary>
                 <input type="text" class="mono" data-testid="project-path" aria-label=tr("Projet (.cablepath)")
-                    placeholder=tr("Chemin absolu du projet, se terminant par .cablepath")
+                    placeholder=tr("Chemin complet du dossier du projet (.cablepath ajout\u{e9} s'il manque)")
                     value=path.get_untracked() prop:value=move || path.get()
                     on:input=move |ev| path.set(event_target_value(&ev)) />
                 {typed(ProjectAction::New, "project-path-new", tr("Cr\u{e9}er"))}

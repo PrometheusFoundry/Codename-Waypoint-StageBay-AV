@@ -3917,7 +3917,7 @@ impl ProjectWorkspace {
             validation: Vec::new(),
         };
         let records = cablepath_export::label_records(&snap, &meta, copies)
-            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+            .map_err(|e| AppError::Export(format!("export impossible : {e}")))?;
         let template = self.store.label_lines().map_err(store_err)?;
         let bytes = cablepath_export::label_sheet_pdf_with(
             &records,
@@ -3974,7 +3974,7 @@ impl ProjectWorkspace {
             validation: Vec::new(),
         };
         let bytes = cablepath_export::pull_list_to_csv(&list, &meta)
-            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+            .map_err(|e| AppError::Export(format!("export impossible : {e}")))?;
         let path = self.write_export("liste-de-sortie", "csv", generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),
@@ -4117,7 +4117,7 @@ impl ProjectWorkspace {
             validation: Vec::new(),
         };
         let fail = |e: cablepath_export::ExportError| {
-            AppError::Export(format!("export impossible : {e:?}"))
+            AppError::Export(format!("export impossible : {e}"))
         };
         let svg = cablepath_export::plan_svg(&state, &meta).map_err(fail)?;
         let (bytes, ext) = if png {
@@ -4385,7 +4385,7 @@ impl ProjectWorkspace {
             ExportFormatDto::Pdf => (cablepath_export::to_pdf(snap, &meta), "pdf"),
             ExportFormatDto::Json => (cablepath_export::to_json(snap, &meta), "json"),
         };
-        let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e}")))?;
         let path = self.write_export(kind, ext, generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),

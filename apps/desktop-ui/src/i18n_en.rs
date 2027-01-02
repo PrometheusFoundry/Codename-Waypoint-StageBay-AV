@@ -2078,8 +2078,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Unit\u{e9}s d'affichage", "Display units"),
     ("Projet (.cablepath)", "Project (.cablepath)"),
     (
-        "Chemin absolu du projet, se terminant par .cablepath",
-        "Absolute path of the project, ending in .cablepath",
+        "Chemin complet du dossier du projet (.cablepath ajout\u{e9} s'il manque)",
+        "Full path of the project folder (.cablepath is added if missing)",
     ),
     ("StageBay", "StageBay"),
     (
@@ -3392,6 +3392,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Baie", "Rack"),
     ("Faire une caisse de la baie", "Make a case from the rack"),
     ("Mur LED", "LED wall"),
+    ("Mur principal", "Main wall"),
     ("Dalles par caisse", "Tiles per case"),
     ("Ajouter les caisses de dalles", "Add the tile cases"),
     (
