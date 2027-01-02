@@ -218,6 +218,9 @@ pub struct Workspace {
     pub active_department: RwSignal<Option<String>>,
     /// The "which department?" pop-up is open for the cable being finished.
     pub dept_prompt: RwSignal<bool>,
+    /// Route type picked in the new-cable pop-up (`""` = not set): applied
+    /// to the cable right after it is traced (ADR-0022).
+    pub trace_route_type: RwSignal<String>,
     /// The whole drawing read for the viewer (layers with their colours),
     /// once the backend has built it; `None` shows only the traceable lines.
     pub view: RwSignal<Option<crate::plan_view::ViewInfo>>,
@@ -326,6 +329,7 @@ impl Workspace {
             dept_totals: RwSignal::new(Vec::new()),
             active_department: RwSignal::new(None),
             dept_prompt: RwSignal::new(false),
+            trace_route_type: RwSignal::new(String::new()),
             view: RwSignal::new(None),
             view_key: RwSignal::new(String::new()),
             view_state: RwSignal::new(String::new()),

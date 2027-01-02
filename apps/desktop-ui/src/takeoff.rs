@@ -1075,6 +1075,8 @@ pub struct TakeoffCtl {
     pub on_assign: Callback<(Vec<String>, Option<String>)>,
     /// (cable ids, department key or `None` to clear): one save, all or nothing.
     pub on_assign_department: Callback<(Vec<String>, Option<String>)>,
+    /// (cable ids, route type or `None` to clear): one save, all or nothing.
+    pub on_assign_route_type: Callback<(Vec<String>, Option<String>)>,
     /// (`"csv"`, `"xlsx"` or `"pdf"`, cable ids in list order).
     pub on_export: Callback<(&'static str, Vec<String>)>,
     /// (cable id, notes): inline notes of a traced row.
@@ -1103,6 +1105,7 @@ impl TakeoffCtl {
             exported: RwSignal::new(None),
             on_assign: Callback::new(|_: (Vec<String>, Option<String>)| {}),
             on_assign_department: Callback::new(|_: (Vec<String>, Option<String>)| {}),
+            on_assign_route_type: Callback::new(|_: (Vec<String>, Option<String>)| {}),
             on_export: Callback::new(|_: (&'static str, Vec<String>)| {}),
             on_set_notes: Callback::new(|_: (String, String)| {}),
             sheet_ids: Signal::stored(Vec::new()),
@@ -1193,6 +1196,20 @@ pub fn BulkBar(
             || dept_choice.with(String::is_empty)
             || !untraced().is_empty()
     };
+    // Route type of the selection (how the cables travel; display only).
+    let rt_choice = RwSignal::new(String::new());
+    let assign_rt = move |_| {
+        let c = rt_choice.get_untracked();
+        let value = crate::route_type_ui::route_type_of(&c);
+        ctl.on_assign_route_type.run((ids(), value));
+    };
+    let rt_blocked = move || {
+        let c = rt_choice.get();
+        ctl.busy.get()
+            || count() == 0
+            || (c.is_empty() || c == "other")
+            || !untraced().is_empty()
+    };
     // "Valider la sélection": show the ticked cables' issues (live).
     let checked = RwSignal::new(false);
     // Bulk De/À: sheet lines only.
@@ -1260,6 +1277,14 @@ pub fn BulkBar(
                 </label>
                 <button type="button" class="btn" data-testid="tk-bulk-department-assign"
                     disabled=dept_blocked on:click=assign_dept>{tr("Attribuer")}</button>
+                <label class="bulk-field">
+                    <span>{tr("Parcours")}</span>
+                    <crate::route_type_ui::RouteTypePicker choice=rt_choice
+                        disabled=Signal::derive(move || ctl.busy.get())
+                        allow_clear=true testid="tk-bulk-route-type" />
+                </label>
+                <button type="button" class="btn" data-testid="tk-bulk-route-type-assign"
+                    disabled=rt_blocked on:click=assign_rt>{tr("Attribuer")}</button>
                 <button type="button" class="btn" data-testid="tk-validate"
                     aria-pressed=move || checked.get().to_string()
                     disabled=move || count() == 0
