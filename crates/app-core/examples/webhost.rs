@@ -164,6 +164,10 @@ fn invoke(ws: &mut Option<ProjectWorkspace>, cmd: &str, a: &Value) -> Result<Val
                 .unwrap_or_default(),
         )
         .map_err(|e| e.to_string()),
+        "list_monitors" => Ok(serde_json::json!([
+            {"id": "\\\\.\\DISPLAY1", "width": 1920, "height": 1080, "primary": true},
+            {"id": "\\\\.\\DISPLAY2", "width": 1280, "height": 720, "primary": false}
+        ])),
         "ndi_stop" => {
             *NDI.lock().map_err(|e| e.to_string())? = None;
             Ok(Value::Null)

@@ -1706,6 +1706,16 @@ pub struct NdiPreviewDto {
     pub error: Option<String>,
 }
 
+/// A monitor the computer reports (for sending a source to a screen).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonitorDto {
+    /// Name the system gives it; what a saved choice is matched on.
+    pub id: String,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}
+
 /// One universe heard on the network.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DmxUniverseDto {

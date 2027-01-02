@@ -343,7 +343,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-fn displays(app: &AppHandle) -> Vec<Display> {
+pub(crate) fn displays(app: &AppHandle) -> Vec<Display> {
     let all = app.available_monitors().unwrap_or_default();
     let primary = app.primary_monitor().ok().flatten();
     all.iter()

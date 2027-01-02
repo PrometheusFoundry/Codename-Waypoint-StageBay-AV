@@ -5,7 +5,7 @@
 use crate::i18n::tr;
 use crate::i18n_msg::tr_msg;
 use crate::project_ui::ProjectCtl;
-use cablepath_app_dto::{NdiPreviewDto, NdiSourceDto, NdiStatusDto};
+use cablepath_app_dto::{MonitorDto, NdiPreviewDto, NdiSourceDto, NdiStatusDto};
 use cablepath_signalnet::{
     Destination, DestinationKind, Finding, NdiSource, RouteBook, check_routes,
 };
@@ -236,12 +236,9 @@ pub fn destinations_of(led_json: Option<&str>) -> Vec<Destination> {
 
 /// What is wrong with each destination, given what the network announced.
 /// With the listener off, nothing is known, so no source is called missing.
-pub fn route_findings(
-    destinations: &[Destination],
-    book: &RouteBook,
-    status: &NdiStatusDto,
-) -> Vec<Finding> {
-    let seen: Vec<NdiSource> = status
+/// The announced sources as the core wants them.
+pub fn sources_of(status: &NdiStatusDto) -> Vec<NdiSource> {
+    status
         .sources
         .iter()
         .map(|s| NdiSource {
@@ -251,7 +248,15 @@ pub fn route_findings(
             addresses: Vec::new(),
             txt: Default::default(),
         })
-        .collect();
+        .collect()
+}
+
+pub fn route_findings(
+    destinations: &[Destination],
+    book: &RouteBook,
+    status: &NdiStatusDto,
+) -> Vec<Finding> {
+    let seen = sources_of(status);
     let mut all = check_routes(destinations, &book.routes, &seen);
     if !status.on {
         all.retain(|f| !matches!(f, Finding::SourceNotSeen { .. }));
@@ -283,6 +288,37 @@ fn finding_text(f: &Finding) -> String {
     }
 }
 
+/// French text of what the output pre-flight says about one screen.
+pub fn output_text(state: &cablepath_signalnet::OutputState) -> String {
+    use cablepath_signalnet::OutputState as O;
+    match state {
+        O::Ready { monitor, .. } => format!("{} {monitor}", tr("pr\u{ea}t pour")),
+        O::NoRoute => tr("pas de source").to_owned(),
+        O::NotAScreen => String::new(),
+        O::SourceNotSeen { .. } => tr("source non vue sur le r\u{e9}seau").to_owned(),
+        O::NoMonitor => tr("choisir un moniteur").to_owned(),
+        O::MonitorMissing { monitor } => format!("{monitor} : {}", tr("moniteur absent")),
+        O::MonitorTaken { monitor, other } => {
+            format!(
+                "{monitor} : {} {other}",
+                tr("d\u{e9}j\u{e0} utilis\u{e9} par")
+            )
+        }
+    }
+}
+
+/// The computer's monitors as the pre-flight wants them.
+pub fn core_monitors(list: &[MonitorDto]) -> Vec<cablepath_signalnet::Monitor> {
+    list.iter()
+        .map(|m| cablepath_signalnet::Monitor {
+            id: m.id.clone(),
+            name: m.id.clone(),
+            width: m.width,
+            height: m.height,
+        })
+        .collect()
+}
+
 /// One row per screen with the source it should show, then the warnings.
 #[component]
 pub fn RouteList(
@@ -290,6 +326,8 @@ pub fn RouteList(
     led: RwSignal<Option<String>>,
     routes: RwSignal<Option<String>>,
     save: Callback<Option<String>>,
+    /// Monitors the computer reports now.
+    monitors: RwSignal<Vec<MonitorDto>>,
 ) -> impl IntoView {
     let destinations = Memo::new(move |_| led.with(|j| destinations_of(j.as_deref())));
     let book = Memo::new(move |_| {
@@ -323,12 +361,22 @@ pub fn RouteList(
                     return view! { <p class="muted" data-testid="ndi-no-screens">{tr("Aucun \u{e9}cran ni mur LED dans ce projet.")}</p> }.into_any();
                 }
                 let names = names.get();
+                let mons = monitors.get();
+                let plans = status.with(|st| book.with(|b| {
+                    cablepath_signalnet::plan_outputs(&list, &b.routes, &b.assignments, &core_monitors(&mons), &sources_of(st))
+                }));
                 view! {
                     <table class="table">
                         <tbody>
                             {list.into_iter().map(|d| {
                                 let dest = d.id.clone();
                                 let current = book.with(|b| b.source_of(&d.id).unwrap_or("").to_owned());
+                                let dest2 = d.id.clone();
+                                let current_monitor = book.with(|b| b.monitor_of(&d.id).unwrap_or("").to_owned());
+                                // Only while listening: off, "not seen" would be a guess.
+                                let listening = status.with(|st| st.on);
+                                let plan = plans.iter().find(|p| p.destination == d.id).filter(|_| listening).map(|p| output_text(&p.state)).unwrap_or_default();
+                                let mons = mons.clone();
                                 view! {
                                     <tr data-testid="ndi-route">
                                         <td>{d.name.clone()}</td>
@@ -345,6 +393,20 @@ pub fn RouteList(
                                                 }).collect_view()}
                                             </select>
                                         </td>
+                                        <td>
+                                            <select class="field" data-testid="ndi-monitor" aria-label=format!("{} {}", tr("Moniteur"), d.name)
+                                                on:change=move |ev| {
+                                                    let mut b = book.get_untracked();
+                                                    b.set_monitor(&dest2, &event_target_value(&ev));
+                                                    save.run(Some(b.to_json()));
+                                                }>
+                                                <option value="" selected=current_monitor.is_empty()>{tr("aucun moniteur")}</option>
+                                                {mons.iter().map(|m| view! {
+                                                    <option value=m.id.clone() selected={m.id == current_monitor}>{format!("{} \u{b7} {}\u{d7}{}", m.id, m.width, m.height)}</option>
+                                                }).collect_view()}
+                                            </select>
+                                        </td>
+                                        <td data-testid="ndi-output-state">{plan}</td>
                                     </tr>
                                 }
                             }).collect_view()}
@@ -415,6 +477,13 @@ pub fn SourceList(
 pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     let status = RwSignal::new(NdiStatusDto::default());
     let card = RwSignal::new(String::new());
+    let monitors: RwSignal<Vec<MonitorDto>> = RwSignal::new(Vec::new());
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    leptos::task::spawn_local(async move {
+        if let Ok(m) = crate::api::list_monitors().await {
+            let _ = monitors.try_set(m);
+        }
+    });
     let error: RwSignal<Option<String>> = RwSignal::new(None);
     // The switch lives in the host, so it survives leaving the page: ask again
     // every second while the page is shown.
@@ -524,7 +593,7 @@ pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             {match ctl {
                 Some(c) => view! {
                     <SoundMap preview=preview routes=c.net_routes save=c.on_set_net_routes />
-                    <RouteList status=status led=c.led_project routes=c.net_routes save=c.on_set_net_routes />
+                    <RouteList status=status led=c.led_project routes=c.net_routes save=c.on_set_net_routes monitors=monitors />
                     {move || c.net_routes_error.get().map(|e| view! { <p role="alert" class="blockers foot">{tr_msg(&e)}</p> })}
                 }.into_any(),
                 None => view! { <p class="muted" data-testid="ndi-no-project">{tr("Ouvrez un projet pour choisir la source de chaque \u{e9}cran.")}</p> }.into_any(),
