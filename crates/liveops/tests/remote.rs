@@ -113,3 +113,10 @@ fn a_device_is_named_from_its_browser_and_nothing_else() {
     assert_eq!(device_label(""), "Unknown device");
     assert_eq!(device_label("curl/8"), "Unknown device");
 }
+
+#[test]
+fn the_page_keeps_a_hidden_picture_hidden() {
+    // `display:block` on the picture would otherwise beat the `hidden` attribute
+    // and show a broken-image box when there is no preview.
+    assert!(PAGE.contains("#nextpic[hidden]{display:none}"));
+}
