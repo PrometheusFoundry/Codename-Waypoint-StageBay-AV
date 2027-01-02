@@ -296,3 +296,39 @@ pub fn wires(gear: &Gear) -> Vec<Wire> {
         })
         .collect()
 }
+
+/// Take `item` out of diagram `diagram`: forget its hand-placed spot there and remove the
+/// patches that touch it and are drawn there (every patch of the device for MASTER).
+pub fn remove_from_diagram(gear: &mut Gear, diagram: crate::Diagram, item: &str) {
+    let keep: Vec<bool> = gear
+        .patches
+        .iter()
+        .map(|p| {
+            let drawn_here = diagram == crate::Diagram::Master
+                || spec_of(gear, &p.from).is_some_and(|s| s.family.diagram() == diagram);
+            !(drawn_here && (p.from.item == item || p.to.item == item))
+        })
+        .collect();
+    let mut keep = keep.into_iter();
+    gear.patches.retain(|_| keep.next().unwrap_or(true));
+    if let Some(m) = gear.diagram_pos.get_mut(diagram.label()) {
+        m.remove(item);
+        if m.is_empty() {
+            gear.diagram_pos.remove(diagram.label());
+        }
+    }
+}
+
+/// Remove every patch of `family` between devices `a` and `b` (the link drawn in a diagram).
+pub fn remove_link(gear: &mut Gear, a: &str, b: &str, family: Family) {
+    let keep: Vec<bool> = gear
+        .patches
+        .iter()
+        .map(|p| {
+            let ends = (p.from.item == a && p.to.item == b) || (p.from.item == b && p.to.item == a);
+            !(ends && spec_of(gear, &p.from).is_some_and(|s| s.family == family))
+        })
+        .collect();
+    let mut keep = keep.into_iter();
+    gear.patches.retain(|_| keep.next().unwrap_or(true));
+}
