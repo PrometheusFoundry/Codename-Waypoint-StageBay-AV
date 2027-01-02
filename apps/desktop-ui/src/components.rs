@@ -198,6 +198,15 @@ pub fn RouteList(
     view! {
         <nav aria-label=tr("C\u{e2}bles") class="pane-section">
             <h2 class="pane-title">{tr("C\u{e2}bles du projet")}" "<span class="muted">{count}</span></h2>
+            {(count == 0).then(|| view! {
+                <ol class="start-guide" data-testid="start-guide">
+                    <li>{tr("Ouvrez votre plan (bouton \u{ab}\u{a0}Ouvrir un DWG ou DXF\u{a0}\u{bb}).")}</li>
+                    <li>{tr("Cliquez l'outil Parcours, puis choisissez le d\u{e9}partement.")}</li>
+                    <li>{tr("Cliquez l'\u{e9}quipement de d\u{e9}part, puis celui d'arriv\u{e9}e.")}</li>
+                    <li>{tr("Appuyez sur Terminer : la longueur s'affiche.")}</li>
+                    <li>{tr("Choisissez le type de c\u{e2}ble, puis exportez.")}</li>
+                </ol>
+            })}
             <ul class="route-list">{items}</ul>
         </nav>
     }

@@ -4595,6 +4595,26 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("+ Section", "+ Section"),
     ("Changer", "Change"),
     (
+        "Ouvrez votre plan (bouton \u{ab}\u{a0}Ouvrir un DWG ou DXF\u{a0}\u{bb}).",
+        "Open your plan (the \"Open a DWG or DXF\" button).",
+    ),
+    (
+        "Cliquez l'outil Parcours, puis choisissez le d\u{e9}partement.",
+        "Click the Path tool, then choose the department.",
+    ),
+    (
+        "Cliquez l'\u{e9}quipement de d\u{e9}part, puis celui d'arriv\u{e9}e.",
+        "Click the starting equipment, then the end equipment.",
+    ),
+    (
+        "Appuyez sur Terminer : la longueur s'affiche.",
+        "Press Finish: the length appears.",
+    ),
+    (
+        "Choisissez le type de c\u{e2}ble, puis exportez.",
+        "Choose the cable type, then export.",
+    ),
+    (
         "Le plan est plat : entrez la hauteur de la salle, puis votre nom. Cette hauteur est ajout\u{e9}e deux fois \u{e0} chaque c\u{e2}ble (monter et redescendre).",
         "The plan is flat: enter the room height, then your name. This height is added twice to every cable (up and back down).",
     ),

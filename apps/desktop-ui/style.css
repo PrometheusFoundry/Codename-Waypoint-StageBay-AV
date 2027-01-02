@@ -1488,3 +1488,5 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .section-add input { flex: 1; min-width: 0; }
 .section-add-popup { margin: var(--s3) 0; }
 .section-add-popup input { padding: var(--s2); }
+.start-guide { margin: var(--s3) 0; padding-left: var(--s5, 24px); display: grid; gap: var(--s2); font-size: 1.05rem; line-height: 1.35; }
+.start-guide li::marker { font-weight: 700; color: var(--accent, #2585d8); }
