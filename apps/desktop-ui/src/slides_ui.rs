@@ -105,9 +105,24 @@ pub fn RemotePanel(ctl: ProjectCtl) -> impl IntoView {
                 prop:checked=move || runner.remote.with(Option::is_some)
                 on:change=move |ev| runner.set_remote(event_target_checked(&ev)) />
                 " "{tr("Activer la t\u{e9}l\u{e9}commande")}</label>
-            {move || runner.remote.get().map(|(url, code)| view! {
-                <p data-testid="remote-url">{tr("Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :")}" "<span class="mono">{url}</span></p>
-                <p data-testid="remote-code">{tr("Code :")}" "<strong class="mono">{code}</strong></p>
+            {move || runner.remote.get().map(|(url, code)| {
+                let qr = cablepath_liveops::remote::qr_svg(&url).unwrap_or_default();
+                let copy_url = url.clone();
+                view! {
+                    <p class="remote-status" data-testid="remote-status" role="status">
+                        <strong>{tr("La t\u{e9}l\u{e9}commande est allum\u{e9}e.")}</strong></p>
+                    <ol class="remote-steps">
+                        <li>{tr("Branchez le t\u{e9}l\u{e9}phone sur le m\u{ea}me Wi-Fi que cet ordinateur.")}</li>
+                        <li>{tr("Scannez ce code avec l\u{2019}appareil photo : le code d\u{2019}acc\u{e8}s est d\u{e9}j\u{e0} dedans.")}</li>
+                    </ol>
+                    <div class="remote-qr" data-testid="remote-qr" inner_html=qr
+                        style:width="200px" style:height="200px" style:background="#fff"></div>
+                    <p data-testid="remote-url">{tr("Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :")}" "<span class="mono">{url}</span>
+                        " "<button class="btn" data-testid="remote-copy"
+                            on:click=move |_| crate::ctx_menu::copy_text(&copy_url)>{tr("Copier l\u{2019}adresse")}</button></p>
+                    <p data-testid="remote-code">{tr("Code :")}" "<strong class="mono">{code}</strong></p>
+                    <FirewallHelp ctl=ctl />
+                }
             })}
             {move || runner.net_error.get().map(|e| view! { <p role="alert" class="blockers">{e}</p> })}
         </section>
@@ -245,5 +260,55 @@ pub fn SlidesPanel(ctl: ProjectCtl) -> impl IntoView {
                 <tbody>{rows}</tbody>
             </table>
         </section>
+    }
+}
+
+/// The Windows Firewall step: shows whether the rule is in place and lets the
+/// operator add or remove it with a click. Nothing changes without the click;
+/// Windows then shows its own administrator prompt.
+#[component]
+fn FirewallHelp(ctl: ProjectCtl) -> impl IntoView {
+    // "allowed", "missing", "unsupported" or "" while unknown.
+    let status = RwSignal::new(String::new());
+    let busy = RwSignal::new(false);
+    let runner = ctl.runner;
+    #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+    leptos::task::spawn_local(async move {
+        if let Ok(s) = crate::api::remote_firewall_status().await {
+            status.set(s);
+        }
+    });
+    let change = move |add: bool| {
+        busy.set(true);
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            match crate::api::remote_firewall_set(add).await {
+                Ok(s) => status.set(s),
+                Err(e) => runner.net_error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+        #[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+        {
+            let _ = (add, runner);
+            busy.set(false);
+        }
+    };
+    view! {
+        <div class="remote-firewall" data-testid="remote-firewall">
+            {move || match status.get().as_str() {
+                "allowed" => view! {
+                    <p data-testid="firewall-allowed">{tr("Pare-feu : la r\u{e8}gle est en place (r\u{e9}seau local seulement).")}</p>
+                    <button class="btn" data-testid="firewall-remove" prop:disabled=move || busy.get()
+                        on:click=move |_| change(false)>{tr("Retirer la r\u{e8}gle du pare-feu")}</button>
+                }.into_any(),
+                "missing" => view! {
+                    <p class="muted">{tr("Le t\u{e9}l\u{e9}phone ne se connecte pas ? Le pare-feu de Windows bloque peut-\u{ea}tre la page. Ce bouton ajoute une r\u{e8}gle pour ce programme, r\u{e9}seau local seulement. Windows demandera votre permission.")}</p>
+                    <button class="btn" data-testid="firewall-add" prop:disabled=move || busy.get()
+                        on:click=move |_| change(true)>{tr("Autoriser dans le pare-feu")}</button>
+                }.into_any(),
+                _ => ().into_any(),
+            }}
+        </div>
     }
 }

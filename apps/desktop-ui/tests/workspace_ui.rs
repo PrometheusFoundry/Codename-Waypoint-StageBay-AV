@@ -342,13 +342,20 @@ fn slack_card_without_a_project_explains_and_has_no_form() {
 #[test]
 fn export_card_is_disabled_with_a_reason_and_enabled_with_a_drawing() {
     let off = view! { <ExportBody ctl=ProjectCtl::inert(false, false) /> }.to_html();
-    assert_eq!(off.matches("disabled").count(), 3, "{off}");
+    assert_eq!(off.matches("disabled").count(), 6, "{off}");
     assert!(off.contains("Ouvrez un projet"));
     let no_drawing = view! { <ExportBody ctl=ProjectCtl::inert(true, false) /> }.to_html();
     assert!(no_drawing.contains("Importez un dessin"));
     let on = view! { <ExportBody ctl=ProjectCtl::inert(true, true) /> }.to_html();
     assert_eq!(on.matches("disabled").count(), 0);
-    for id in ["export-csv", "export-xlsx", "export-pdf"] {
+    for id in [
+        "export-csv",
+        "export-xlsx",
+        "export-pdf",
+        "export-json",
+        "export-svg",
+        "export-png",
+    ] {
         assert!(on.contains(id), "{id}");
     }
     assert!(!on.contains("export-why"));

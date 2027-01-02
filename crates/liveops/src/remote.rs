@@ -154,3 +154,49 @@ pub fn respond(
 
 /// The remote page: no outside file, font or script.
 pub const PAGE: &str = include_str!("remote.html");
+
+/// The address as a QR code, drawn as an SVG, so the phone camera opens the
+/// remote with its code already in the address and nothing is typed. `None`
+/// when the text is too long for a code. Pure: no network, no image library.
+pub fn qr_svg(text: &str) -> Option<String> {
+    use qrcode::{Color, EcLevel, QrCode};
+    let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::M).ok()?;
+    let n = code.width();
+    let quiet = 4; // the white border a camera needs
+    let size = n + 2 * quiet;
+    let mut path = String::new();
+    for (i, c) in code.to_colors().into_iter().enumerate() {
+        if c == Color::Dark {
+            let (x, y) = (i % n + quiet, i / n + quiet);
+            path.push_str(&format!("M{x} {y}h1v1h-1z"));
+        }
+    }
+    Some(format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {size} {size}\" shape-rendering=\"crispEdges\">\
+         <rect width=\"{size}\" height=\"{size}\" fill=\"#fff\"/><path d=\"{path}\" fill=\"#000\"/></svg>"
+    ))
+}
+
+#[cfg(test)]
+mod qr_tests {
+    use super::qr_svg;
+
+    #[test]
+    fn a_remote_address_becomes_an_svg() {
+        let svg = qr_svg("http://192.168.1.20:43210/#ABCD2345").expect("fits");
+        assert!(svg.starts_with("<svg"));
+        assert!(svg.contains("<path"));
+    }
+
+    #[test]
+    fn same_text_gives_same_picture() {
+        let a = qr_svg("http://10.0.0.5:1234/#ZZZZ2222");
+        assert_eq!(a, qr_svg("http://10.0.0.5:1234/#ZZZZ2222"));
+        assert_ne!(a, qr_svg("http://10.0.0.5:1234/#ZZZZ2223"));
+    }
+
+    #[test]
+    fn text_too_long_gives_none() {
+        assert!(qr_svg(&"x".repeat(5000)).is_none());
+    }
+}

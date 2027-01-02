@@ -870,6 +870,26 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "A page on the local network shows the notes and goes to the next or previous slide. It is off at every start. The connection is not encrypted: use a network you trust.",
     ),
     ("Activer la t\u{e9}l\u{e9}commande", "Switch the remote on"),
+    ("La t\u{e9}l\u{e9}commande est allum\u{e9}e.", "The remote is on."),
+    (
+        "Branchez le t\u{e9}l\u{e9}phone sur le m\u{ea}me Wi-Fi que cet ordinateur.",
+        "Connect the phone to the same Wi-Fi as this computer.",
+    ),
+    (
+        "Scannez ce code avec l\u{2019}appareil photo : le code d\u{2019}acc\u{e8}s est d\u{e9}j\u{e0} dedans.",
+        "Scan this code with the camera: the access code is already inside.",
+    ),
+    ("Copier l\u{2019}adresse", "Copy the address"),
+    (
+        "Pare-feu : la r\u{e8}gle est en place (r\u{e9}seau local seulement).",
+        "Firewall: the rule is in place (local network only).",
+    ),
+    ("Retirer la r\u{e8}gle du pare-feu", "Remove the firewall rule"),
+    (
+        "Le t\u{e9}l\u{e9}phone ne se connecte pas ? Le pare-feu de Windows bloque peut-\u{ea}tre la page. Ce bouton ajoute une r\u{e8}gle pour ce programme, r\u{e9}seau local seulement. Windows demandera votre permission.",
+        "The phone will not connect? Windows Firewall may be blocking the page. This button adds a rule for this program, local network only. Windows will ask for your permission.",
+    ),
+    ("Autoriser dans le pare-feu", "Allow in the firewall"),
     (
         "Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :",
         "Address to open on the phone:",
@@ -4494,4 +4514,6 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Retirer le type de parcours", "Clear route type"),
     ("Type de parcours (1 \u{e0} 40 caract\u{e8}res)", "Route type (1 to 40 characters)"),
     ("Type de parcours (facultatif)", "Route type (optional)"),
+    ("Plan (SVG)", "Plan (SVG)"),
+    ("Plan (PNG)", "Plan (PNG)"),
 ];

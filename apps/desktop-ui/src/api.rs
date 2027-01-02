@@ -349,7 +349,7 @@ pub fn parse_library_export(json: &str) -> Result<cablepath_app_dto::LibraryExpo
     serde_json::from_str(json).map_err(|e| e.to_string())
 }
 
-/// Arguments of `ws_export`: `"csv"`, `"xlsx"` or `"pdf"`.
+/// Arguments of `ws_export`: `"csv"`, `"xlsx"`, `"pdf"` or `"json"`.
 pub fn ws_export_args(format: &str) -> serde_json::Value {
     serde_json::json!({ "format": format })
 }
@@ -762,6 +762,16 @@ mod tauri_ipc {
         parse_export_result(&invoke_json("ws_export", ws_export_args(format)).await?)
     }
 
+    /// The plan with its traced routes as a picture: `svg` or `png`.
+    pub async fn ws_export_plan(kind: &str) -> Result<ExportResultDto, String> {
+        let cmd = if kind == "png" {
+            "ws_export_plan_png"
+        } else {
+            "ws_export_plan_svg"
+        };
+        parse_export_result(&invoke_json(cmd, serde_json::json!({})).await?)
+    }
+
     pub async fn ws_export_selection(
         format: &str,
         route_ids: &[String],
@@ -888,6 +898,20 @@ mod tauri_ipc {
             .await
             .map(|_| ())
             .map_err(|e| js_to_string(&e))
+    }
+
+    /// "allowed", "missing" or "unsupported": is the firewall rule in place?
+    pub async fn remote_firewall_status() -> Result<String, String> {
+        serde_json::from_str(&invoke_json("remote_firewall_status", serde_json::json!({})).await?)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Add or remove the firewall rule (Windows asks for administrator rights).
+    pub async fn remote_firewall_set(add: bool) -> Result<String, String> {
+        serde_json::from_str(
+            &invoke_json("remote_firewall_set", serde_json::json!({ "add": add })).await?,
+        )
+        .map_err(|e| e.to_string())
     }
 
     /// Publish what the remote shows and take its presses.
@@ -1259,7 +1283,7 @@ pub use tauri_ipc::{
     cancel_inventory, close_plan, dmx_send, dmx_watch_start, dmx_watch_status, dmx_watch_stop, inventory_status, list_routes, load_export_language,
     load_language, load_last_project, load_library_overrides, load_layout, load_shortcuts, media_send, ndi_preview_start, ndi_preview_status, ndi_preview_stop, ndi_start,
     ndi_status, ndi_stop, now_iso, osc_send,
-    pick_path, plan_command, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
+    pick_path, plan_command, remote_firewall_set, remote_firewall_status, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
     project_command, project_snapshot, save_language, save_last_project, save_layout,
     save_library_overrides, save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
     sf_call, today_iso, ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory,
@@ -1269,7 +1293,7 @@ pub use tauri_ipc::{
     ws_export_cable_needs, ws_export_cue_sheet, ws_export_documentation, ws_export_gear_patch, ws_export_labels,
     ws_export_led, ws_export_library, ws_export_list, ws_export_patch_diagrams,
     ws_export_patch_diagrams_pdf,
-    ws_export_pull_list, ws_export_selection, ws_files_exist, ws_list_backups, ws_mvr_read, ws_preview_inventory,
+    ws_export_plan, ws_export_pull_list, ws_export_selection, ws_files_exist, ws_list_backups, ws_mvr_read, ws_preview_inventory,
     ws_preview_library, ws_preview_pullsheet, ws_publish_documentation, ws_restore_backup,
     ws_slide_folder, ws_slide_document,
     ws_state, ws_stock_apply, ws_stock_catalogue, ws_stock_decide, ws_stock_discard,

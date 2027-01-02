@@ -175,6 +175,11 @@ pub fn media_note() -> String {
         .unwrap_or_default()
 }
 
+#[cfg(not(all(feature = "tauri", target_arch = "wasm32")))]
+pub fn media_note() -> String {
+    String::new()
+}
+
 /// Ask the player to measure `file`; the answer arrives later (`stagebay-media-info` on the window).
 #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
 pub fn ask_size(file: &str) {
