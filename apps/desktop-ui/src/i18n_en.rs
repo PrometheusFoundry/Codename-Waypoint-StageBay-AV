@@ -768,9 +768,9 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Afficher ou masquer les pistes", "Show or hide the tracks"),
     (
         "Afficher ou masquer l'inspecteur",
-        "Show or hide the inspector",
+        "Show or hide the details panel",
     ),
-    ("R\u{e9}initialiser les panneaux", "Reset the panels"),
+    ("R\u{e9}initialiser les panneaux", "Put the panels back as they were"),
     ("Total r\u{e9}solu", "Resolved total"),
     ("Longueur de stock", "Stock length"),
     (
@@ -786,7 +786,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Affichage", "View"),
     ("Ouvrir", "Open"),
-    ("Dispositions", "Layouts"),
+    ("Dispositions", "Saved layouts"),
     ("Nom de la disposition", "Layout name"),
     ("Supprimer la disposition", "Delete layout"),
     (
@@ -815,7 +815,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Espace de travail", "Workspace"),
     ("Menu de l'application", "Application menu"),
-    ("Replier le menu lat\u{e9}ral", "Fold the sidebar"),
+    ("Replier le menu lat\u{e9}ral", "Hide the side menu"),
     ("Texte compact", "Compact text"),
     ("Texte grand", "Large text"),
     ("Texte standard", "Standard text"),
@@ -1125,13 +1125,13 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("non r\u{e9}solu(s)", "unresolved"),
     ("Aper\u{e7}u du projet", "Project overview"),
     ("c\u{e2}bles r\u{e9}solus", "cables resolved"),
-    ("Ouvrir un DWG ou DXF", "Open a DWG or DXF"),
+    ("Ouvrir un DWG ou DXF", "Open a drawing file (DWG or DXF)"),
     (
         "Ouvrir un DWG ou DXF : pas de source de plans dans cette version",
         "Import a DXF: no drawing source in this version",
     ),
     ("Actions rapides", "Quick actions"),
-    ("Palette de commandes (Ctrl+K)", "Command palette (Ctrl+K)"),
+    ("Palette de commandes (Ctrl+K)", "Find a command (Ctrl+K)"),
     ("Nouveau projet", "New project"),
     ("Exporter le rapport", "Export the report"),
     (
@@ -1822,7 +1822,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "Aucune commande ni aucun c\u{e2}ble ne correspond.",
         "No command or cable matches.",
     ),
-    ("Palette de commandes", "Command palette"),
+    ("Palette de commandes", "Find a command"),
     (
         "Commande, n\u{b0} de c\u{e2}ble, \u{e9}quipement\u{2026}",
         "Command, cable no., equipment\u{2026}",
@@ -1896,7 +1896,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Fermer le projet", "Close the project"),
     (
         "Enregistrer comme projet\u{2026}",
-        "Save as a project\u{2026}",
+        "Save as a new project\u{2026}",
     ),
     ("Sans projet", "No project"),
     ("Importer un fichier .ledwall", "Import a .ledwall file"),
