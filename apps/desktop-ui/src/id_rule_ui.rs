@@ -79,23 +79,39 @@ pub fn IdPatternForm(
 }
 
 /// The card wired to the desktop backend (loads and saves the project's rule).
+/// `shared_busy` is the project-wide busy flag: nothing is saved while a
+/// project opens or saves, and the rule is read again when that ends, so the
+/// card never writes one project's pattern into another.
 #[cfg(feature = "tauri")]
 #[component]
-pub fn IdPatternCard() -> impl IntoView {
+pub fn IdPatternCard(#[prop(into)] shared_busy: Signal<bool>) -> impl IntoView {
     use crate::api::sf_call;
     let pattern = RwSignal::new(String::new());
     let saved = RwSignal::new(String::new());
     let error: RwSignal<Option<String>> = RwSignal::new(None);
-    let busy = RwSignal::new(true);
-    leptos::task::spawn_local(async move {
-        if let Ok(p) = sf_call::<String>("ws_cable_id_pattern", serde_json::json!({})).await {
-            pattern.set(p.clone());
-            saved.set(p);
+    let own = RwSignal::new(true);
+    Effect::new(move |_| {
+        if shared_busy.get() {
+            return;
         }
-        busy.set(false);
+        own.set(true);
+        leptos::task::spawn_local(async move {
+            if let Ok(p) = sf_call::<String>("ws_cable_id_pattern", serde_json::json!({})).await {
+                // An untouched draft follows the project; a typed one is kept.
+                if pattern.get_untracked() == saved.get_untracked() {
+                    pattern.set(p.clone());
+                }
+                saved.set(p);
+            }
+            own.set(false);
+        });
     });
+    let busy = Signal::derive(move || own.get() || shared_busy.get());
     let on_save = Callback::new(move |p: String| {
-        busy.set(true);
+        if shared_busy.get_untracked() {
+            return;
+        }
+        own.set(true);
         leptos::task::spawn_local(async move {
             match sf_call::<String>(
                 "ws_set_cable_id_pattern",
@@ -110,7 +126,7 @@ pub fn IdPatternCard() -> impl IntoView {
                 }
                 Err(e) => error.set(Some(e)),
             }
-            busy.set(false);
+            own.set(false);
         });
     });
     view! { <IdPatternForm pattern=pattern saved=saved error=error busy=busy on_save=on_save /> }
@@ -119,6 +135,7 @@ pub fn IdPatternCard() -> impl IntoView {
 /// Browser demo: no backend.
 #[cfg(not(feature = "tauri"))]
 #[component]
-pub fn IdPatternCard() -> impl IntoView {
+pub fn IdPatternCard(#[prop(into)] shared_busy: Signal<bool>) -> impl IntoView {
+    let _ = shared_busy;
     ().into_view()
 }

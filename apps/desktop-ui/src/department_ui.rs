@@ -111,7 +111,7 @@ pub fn DepartmentsPanel(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
             <DepartmentSorter ws=ws ctl=ctl />
         </section>
         <crate::project_ui::CeilingCard ws=ws ctl=ctl />
-        <crate::id_rule_ui::IdPatternCard />
+        <crate::id_rule_ui::IdPatternCard shared_busy=ctl.busy />
     }
 }
 
