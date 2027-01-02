@@ -18,6 +18,33 @@ pub struct SlideState {
     pub notes: String,
     pub next_name: String,
     pub next_notes: String,
+    /// Picture file of the next slide. Only the host reads it: the phone is
+    /// never told this path (see `PhoneState`).
+    pub next_file: String,
+}
+
+/// What the phone is told: the same as `SlideState`, but with a yes or no for
+/// the next slide's picture instead of its file path.
+#[derive(Serialize)]
+struct PhoneState<'a> {
+    current: u32,
+    total: u32,
+    name: &'a str,
+    notes: &'a str,
+    next_name: &'a str,
+    next_notes: &'a str,
+    next_picture: bool,
+}
+
+/// Picture file types the remote will hand to the phone.
+pub fn picture_type(file: &str) -> Option<&'static str> {
+    match file.rsplit('.').next()?.to_ascii_lowercase().as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        _ => None,
+    }
 }
 
 /// One slide of the show, as the list holds it.
@@ -26,6 +53,8 @@ pub struct SlideRef {
     pub id: i64,
     pub name: String,
     pub notes: String,
+    /// Picture path as the cue holds it (never sent to the phone).
+    pub file: String,
 }
 
 /// The state the remote shows when `current` is the slide on screen.
@@ -43,6 +72,7 @@ pub fn slide_state(slides: &[SlideRef], current: Option<i64>) -> SlideState {
         notes: shown.map(|s| s.notes.clone()).unwrap_or_default(),
         next_name: next.map(|s| s.name.clone()).unwrap_or_default(),
         next_notes: next.map(|s| s.notes.clone()).unwrap_or_default(),
+        next_file: next.map(|s| s.file.clone()).unwrap_or_default(),
     }
 }
 
@@ -85,6 +115,9 @@ pub struct Reply {
     pub content_type: &'static str,
     pub body: String,
     pub press: Option<Press>,
+    /// The phone asked for the next slide's picture (right code): the caller
+    /// reads `SlideState::next_file` and answers with the file.
+    pub picture: bool,
     /// The code was wrong: the caller counts these and locks the sender out.
     pub refused_code: bool,
 }
@@ -95,6 +128,7 @@ fn reply(status: u16, body: &str) -> Reply {
         content_type: "text/plain; charset=utf-8",
         body: body.into(),
         press: None,
+        picture: false,
         refused_code: false,
     }
 }
@@ -126,7 +160,7 @@ pub fn respond(
         };
     }
     let press = match (method, path) {
-        ("GET", "/state") => None,
+        ("GET", "/state") | ("GET", "/next-picture") => None,
         ("POST", p) => match p.strip_prefix('/').and_then(Press::parse) {
             Some(press) => Some(press),
             None => return reply(404, "not found"),
@@ -145,9 +179,22 @@ pub fn respond(
             press: Some(p),
             ..reply(200, "ok")
         },
+        None if path == "/next-picture" => Reply {
+            picture: true,
+            ..reply(200, "")
+        },
         None => Reply {
             content_type: "application/json",
-            ..reply(200, &serde_json::to_string(state).unwrap_or_default())
+            ..reply(200, &serde_json::to_string(&PhoneState {
+                current: state.current,
+                total: state.total,
+                name: &state.name,
+                notes: &state.notes,
+                next_name: &state.next_name,
+                next_notes: &state.next_notes,
+                next_picture: picture_type(&state.next_file).is_some(),
+            })
+            .unwrap_or_default())
         },
     }
 }

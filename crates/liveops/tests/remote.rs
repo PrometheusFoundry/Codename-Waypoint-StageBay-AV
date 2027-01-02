@@ -7,6 +7,7 @@ fn slides() -> Vec<SlideRef> {
             id,
             name: name.into(),
             notes: notes.into(),
+            file: if id == 3 { "C:\\deck\\c.txt".into() } else { format!("C:\\deck\\{name}.png") },
         })
         .collect()
 }
@@ -68,4 +69,37 @@ fn the_right_code_reads_and_presses() {
         respond("POST", "/go", Some("SECRET22"), "SECRET22", &st).status,
         404
     );
+}
+
+#[test]
+fn the_phone_learns_of_a_next_picture_but_never_its_path() {
+    let state = slide_state(&slides(), Some(1));
+    assert_eq!(state.next_file, "C:\\deck\\B.png");
+    let r = respond("GET", "/state", Some("CODE"), "CODE", &state);
+    assert_eq!(r.status, 200);
+    assert!(r.body.contains("\"next_picture\":true"));
+    assert!(!r.body.contains("deck"), "no path on the wire: {}", r.body);
+    // Slide 3's file is not a picture type: no preview is offered.
+    let last = slide_state(&slides(), Some(2));
+    let r = respond("GET", "/state", Some("CODE"), "CODE", &last);
+    assert!(r.body.contains("\"next_picture\":false"));
+}
+
+#[test]
+fn the_picture_needs_the_code_and_is_only_read_by_get() {
+    let state = slide_state(&slides(), Some(1));
+    let no = respond("GET", "/next-picture", None, "CODE", &state);
+    assert_eq!((no.status, no.picture, no.refused_code), (403, false, true));
+    let ok = respond("GET", "/next-picture", Some("code"), "CODE", &state);
+    assert_eq!((ok.status, ok.picture), (200, true));
+    assert_eq!(respond("POST", "/next-picture", Some("CODE"), "CODE", &state).status, 404);
+}
+
+#[test]
+fn picture_types_are_a_short_list() {
+    assert_eq!(picture_type("x/a.JPG"), Some("image/jpeg"));
+    assert_eq!(picture_type("a.webp"), Some("image/webp"));
+    assert_eq!(picture_type("a.svg"), None);
+    assert_eq!(picture_type("a.html"), None);
+    assert_eq!(picture_type("noextension"), None);
 }

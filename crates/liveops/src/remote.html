@@ -9,6 +9,7 @@
   header{color:#9aa}
   main{flex:1}
   #notes{font-size:22px;line-height:1.4;white-space:pre-wrap}
+  #nextpic{display:block;max-width:100%;max-height:30vh;margin-top:10px;border-radius:6px;border:1px solid #444}
   #upnext{color:#9aa;white-space:pre-wrap;border-top:1px solid #444;margin-top:16px;padding-top:8px}
   footer{display:flex;gap:8px;position:sticky;bottom:0;background:#1b1c1e}
   button{font:inherit;border:0;border-radius:10px;padding:22px;background:#333;color:#eee}
@@ -21,6 +22,7 @@
   <form id="ask" hidden><label>Code <input id="code" autocomplete="off"></label> <button>Connect</button></form>
   <div id="notes"></div>
   <div id="upnext"></div>
+  <img id="nextpic" alt="Next slide" hidden>
 </main>
 <footer><button id="prev">Previous</button><button id="next">Next</button></footer>
 <script>
@@ -30,9 +32,26 @@
   function call(method, path) {
     return fetch(path, { method: method, headers: { 'X-Code': code }, cache: 'no-store' });
   }
+  var picKey = '', picUrl = '';
+  // The next slide's picture: fetched again only when the next slide changes.
+  function picture(s) {
+    var img = $('nextpic');
+    if (!s.next_picture) { picKey = ''; img.hidden = true; return; }
+    var key = s.current + ':' + s.next_name;
+    if (key === picKey) return;
+    picKey = key;
+    call('GET', '/next-picture').then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+      if (picKey !== key) return;
+      if (!b) { img.hidden = true; return; }
+      if (picUrl) URL.revokeObjectURL(picUrl);
+      picUrl = URL.createObjectURL(b);
+      img.src = picUrl; img.hidden = false;
+    }).catch(function () { img.hidden = true; });
+  }
   function show(s) {
     $('where').textContent = s.total ? (s.current ? 'Slide ' + s.current + ' / ' + s.total + ' · ' + s.name : 'Not started · ' + s.total + ' slides') : 'No slides';
     $('notes').textContent = s.notes;
+    picture(s);
     $('upnext').textContent = s.next_name ? 'Next: ' + s.next_name + (s.next_notes ? '\n' + s.next_notes : '') : '';
   }
   function refresh() {
