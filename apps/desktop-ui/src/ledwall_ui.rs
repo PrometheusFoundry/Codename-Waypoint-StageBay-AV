@@ -2169,7 +2169,7 @@ fn LedImport(ctl: ProjectCtl, has_project: bool) -> impl IntoView {
             <button type="button" class="btn" data-testid="led-import-browse" disabled=move || ctl.busy.get() on:click=browse
                 title=tr("Importer un fichier .ledwall (LED Wall Tool). L\u{2019}original est conserv\u{e9} dans le projet.")>{tr("Ouvrir un fichier .ledwall")}</button>
             <details class="by-path">
-                <summary>{tr("Par chemin")}</summary>
+                <summary>{tr("Saisir l'emplacement du fichier")}</summary>
                 <input class="field mono" data-testid="led-import-path" placeholder=tr("Chemin du fichier .ledwall") aria-label=tr("Chemin du fichier .ledwall")
                     prop:value=move || path.get() on:input=move |e| path.set(event_target_value(&e)) />
                 <button type="button" class="btn" data-testid="led-import-go" disabled=move || ctl.busy.get() on:click=go>{tr("Importer")}</button>

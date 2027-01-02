@@ -51,7 +51,7 @@ pub fn KpiRibbon(summary: Option<TakeoffSummaryDto>, units: Signal<UnitMode>) ->
             <div class="kpi-card blocked">
                 <span class="label">{tr("Non r\u{e9}solus")}</span>
                 <span class="value" data-testid="takeoff-unresolved">{unresolved}</span>
-                <span class="hint">{tr("exclus du total")}</span>
+                <span class="hint">{tr("pas encore mesur\u{e9}s")}</span>
             </div>
             <div class="kpi-card overall"><span class="label">{tr("Total requis (r\u{e9}solus)")}</span>{total}</div>
             <div class="kpi-card proposed"><span class="label">{tr("Stock requis")}</span><span class="value small-value mono" data-testid="takeoff-stock">{stock}</span></div>

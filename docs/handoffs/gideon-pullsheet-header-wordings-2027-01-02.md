@@ -43,3 +43,15 @@ Headers were matched by exact name only.
 
 ## Storage & Cleanup Report (addendum)
 - Disk: 60 GB free at start; the volume filled once during UI test builds (`target/debug` reached 49 GB). Removed with `cargo clean -p` for desktop-ui, app-core, project-store, export and the incremental cache (about 43 GB). 39 GB free at the end. `target/` remains the largest directory (over the 5 GB flag).
+
+## Addendum: plain words pass
+
+Scope: wording only, no calculation or storage change.
+
+- Cable list and details badge: a cable whose drawing is fully measured and whose only blocking finding is `STOCK_CATALOG_MISSING` now shows "Type de câble requis" / "Needs a cable type". Any other cause keeps NON RÉSOLU / UNRESOLVED (unchanged in exports, inspector and rigging).
+- Takeoff summary hint "exclus du total" becomes "pas encore mesurés" / "not measured yet".
+- "Par chemin" becomes "Saisir l'emplacement du fichier" / "Type the file location" (project, drawing and LED wall pages).
+- Checks: desktop-ui `render` 108, `workspace_ui` 28, `i18n_msg` 5, `start_guide` 1, `department_prompt` 6, lib 67 all passed (debug info off, -j2). NOT RUN: export tests (no export text changed), real window, Windows.
+
+### Storage & Cleanup Report
+- Disk before/after: UNVERIFIED (cloud session, not measured at start). Build artifacts removed: `cargo clean -p cablepath-desktop-ui`. Skipped: full `cargo clean` (policy). Recommended: keep using `cargo clean -p` after UI test runs.

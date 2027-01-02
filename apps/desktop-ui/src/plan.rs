@@ -1136,7 +1136,7 @@ pub fn PlanThumb(plan: PlanDto, #[prop(optional_no_strip)] ws: Option<Workspace>
 pub fn DrawingPathField(path: RwSignal<String>, children: Children) -> impl IntoView {
     view! {
         <details class="by-path">
-            <summary>{tr("Par chemin")}</summary>
+            <summary>{tr("Saisir l'emplacement du fichier")}</summary>
             <input type="text" class="mono" data-testid="dxf-path" aria-label=tr("Plan (.dxf ou .dwg)")
                 placeholder=tr("Chemin absolu du fichier .dxf ou .dwg")
                 prop:value=move || path.get()
