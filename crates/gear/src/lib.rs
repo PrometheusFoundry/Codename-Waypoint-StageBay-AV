@@ -7,6 +7,7 @@
 //! catalog import) supplies items, and templates only generate numbered ports.
 //! Messages are French, like the other core crates.
 
+pub mod edid;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -92,6 +93,9 @@ pub struct Item {
     /// was stated is listed: a standard that is absent is *not stated*, never "not supported".
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub standards: Vec<Standard>,
+    /// EDID block as imported with what was read from it. `None` means none imported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edid: Option<edid::Edid>,
     /// Locked against changes by accident (AV OFFICE parity A2). Not a security boundary:
     /// anyone can unlock it, then change it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -698,6 +702,13 @@ impl Gear {
         } else {
             Some(p)
         };
+        Ok(())
+    }
+
+    /// Keep an imported EDID on `item` (`None` removes it). The block is already validated by
+    /// [`edid::parse`]; this only stores it.
+    pub fn set_edid(&mut self, item: &str, e: Option<edid::Edid>) -> Result<(), String> {
+        self.item_mut(item)?.edid = e;
         Ok(())
     }
 
