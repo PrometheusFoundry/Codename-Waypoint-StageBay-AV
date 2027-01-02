@@ -62,3 +62,24 @@ fn switching_it_off_closes_the_door_and_the_next_code_differs() {
         code
     );
 }
+
+#[test]
+fn the_next_picture_goes_to_the_phone_with_the_code_and_no_path() {
+    let dir = std::env::temp_dir().join(format!("sb-remote-e2e-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let pic = dir.join("next.png");
+    std::fs::write(&pic, b"PNGDATA").unwrap();
+    let r = Remote::start(Ipv4Addr::LOCALHOST.into()).unwrap();
+    r.sync(SlideState {
+        next_file: pic.to_string_lossy().into_owned(),
+        ..state()
+    });
+    let (s, body) = ask(r.port, "GET", "/state", Some(&r.code));
+    assert!(s == 200 && body.contains("\"next_picture\":true") && !body.contains("sb-remote-e2e"));
+    assert_eq!(ask(r.port, "GET", "/next-picture", None).0, 403);
+    assert_eq!(ask(r.port, "GET", "/next-picture", Some(&r.code)), (200, "PNGDATA".into()));
+    // Without a picture file the phone gets a plain refusal, not a crash.
+    r.sync(state());
+    assert_eq!(ask(r.port, "GET", "/next-picture", Some(&r.code)).0, 404);
+    let _ = std::fs::remove_dir_all(&dir);
+}

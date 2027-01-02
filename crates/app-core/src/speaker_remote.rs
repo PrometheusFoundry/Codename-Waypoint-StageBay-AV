@@ -19,6 +19,8 @@ const TRIES_PER_ADDRESS: u32 = 10;
 const TRIES_IN_ALL: u32 = 100;
 const MAX_CONNECTIONS: usize = 16;
 const MAX_REQUEST: usize = 4096;
+/// Largest picture handed to the phone.
+const MAX_PICTURE: u64 = 8 * 1024 * 1024;
 /// A whole request must arrive within this.
 const DEADLINE: Duration = Duration::from_secs(2);
 /// Presses waiting to be taken; more than this are dropped.
@@ -219,6 +221,18 @@ fn read_head(stream: &mut TcpStream) -> Option<String> {
     String::from_utf8(head).ok()
 }
 
+/// The next slide's picture for the phone: only a picture file type, only up
+/// to `MAX_PICTURE`. The path comes from the host's own slide list, never from
+/// the phone.
+fn read_picture(file: &str) -> Option<(&'static str, Vec<u8>)> {
+    let kind = cablepath_liveops::remote::picture_type(file)?;
+    let meta = std::fs::metadata(file).ok()?;
+    if !meta.is_file() || meta.len() > MAX_PICTURE {
+        return None;
+    }
+    Some((kind, std::fs::read(file).ok()?))
+}
+
 fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     // An accepted socket inherits the listener's non-blocking mode on some systems.
     if stream.set_nonblocking(false).is_err()
@@ -262,6 +276,20 @@ fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
     {
         q.push(p);
     }
+    let mut bytes = std::mem::take(&mut answer.body).into_bytes();
+    if answer.picture {
+        match read_picture(&state.next_file) {
+            Some((kind, data)) => {
+                answer.content_type = kind;
+                bytes = data;
+            }
+            None => {
+                answer.status = 404;
+                answer.content_type = "text/plain; charset=utf-8";
+                bytes = b"no picture".to_vec();
+            }
+        }
+    }
     let reason = match answer.status {
         200 => "OK",
         403 => "Forbidden",
@@ -272,15 +300,34 @@ fn serve(mut stream: TcpStream, peer: IpAddr, shared: &Shared, code: &str) {
         "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
         answer.status,
         answer.content_type,
-        answer.body.len()
+        bytes.len()
     );
     let _ = stream.write_all(head.as_bytes());
-    let _ = stream.write_all(answer.body.as_bytes());
+    let _ = stream.write_all(&bytes);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_small_pictures_of_known_types_are_read() {
+        let dir = std::env::temp_dir().join(format!("sb-remote-pic-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = dir.join("a.PNG");
+        std::fs::write(&png, b"png-bytes").unwrap();
+        let text = dir.join("notes.txt");
+        std::fs::write(&text, b"secret").unwrap();
+        let big = dir.join("big.jpg");
+        std::fs::write(&big, vec![0u8; MAX_PICTURE as usize + 1]).unwrap();
+        let (kind, data) = read_picture(png.to_str().unwrap()).unwrap();
+        assert_eq!((kind, data.as_slice()), ("image/png", &b"png-bytes"[..]));
+        assert!(read_picture(text.to_str().unwrap()).is_none(), "not a picture type");
+        assert!(read_picture(big.to_str().unwrap()).is_none(), "too large");
+        assert!(read_picture(dir.join("missing.png").to_str().unwrap()).is_none());
+        assert!(read_picture(dir.to_str().unwrap()).is_none(), "a folder");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn card(name: &str, ip: [u8; 4], tunnel: bool) -> Card {
         Card {

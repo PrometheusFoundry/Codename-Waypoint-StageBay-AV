@@ -88,6 +88,7 @@ pub fn slide_refs(l: &CueListDto) -> Vec<cablepath_liveops::remote::SlideRef> {
                 id: c.id,
                 name: c.name.clone(),
                 notes: s.notes,
+                file: s.file,
             })
         })
         .collect()
