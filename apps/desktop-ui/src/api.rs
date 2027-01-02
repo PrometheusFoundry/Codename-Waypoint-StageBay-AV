@@ -56,6 +56,16 @@ pub fn ws_trace_args(picks: &[String], department: Option<&str>) -> serde_json::
     serde_json::json!({ "picks": picks, "department": department })
 }
 
+/// Arguments of `ws_trace_typed`: like `ws_trace`, and the id follows the
+/// project's ID rule (ADR-0022); `cable_type` is optional.
+pub fn ws_trace_typed_args(
+    picks: &[String],
+    department: Option<&str>,
+    cable_type: Option<&str>,
+) -> serde_json::Value {
+    serde_json::json!({ "picks": picks, "department": department, "cableType": cable_type })
+}
+
 /// Arguments of `ws_trace_named_department`: the cable goes in the department
 /// the operator typed (created in `color` if new).
 pub fn ws_trace_named_args(picks: &[String], name: &str, color: &str) -> serde_json::Value {

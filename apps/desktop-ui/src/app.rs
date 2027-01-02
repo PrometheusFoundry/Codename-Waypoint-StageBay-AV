@@ -598,7 +598,7 @@ pub fn App() -> impl IntoView {
                             "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
                                 reset_canvas()
                             }
-                            "ws_trace" => {
+                            "ws_trace" | "ws_trace_typed" => {
                                 picks.set(Vec::new());
                                 ws.tool.set(Tool::Select);
                                 ws.selection.set(Selection::None);
@@ -642,7 +642,7 @@ pub fn App() -> impl IntoView {
                         // The route type picked while tracing goes on the new cable
                         // (ADR-0022): a second, separate save; a refusal is shown
                         // and the traced cable stays.
-                        let st = if matches!(cmd, "ws_trace" | "ws_trace_named_department") {
+                        let st = if matches!(cmd, "ws_trace" | "ws_trace_typed" | "ws_trace_named_department") {
                             let typed = crate::route_type_ui::route_type_of(
                                 &ws.trace_route_type.get_untracked(),
                             );
@@ -934,8 +934,8 @@ pub fn App() -> impl IntoView {
             crate::department_ui::DeptChoice::Existing(key) => {
                 ws.active_department.set(Some(key.clone()));
                 invoke_ws(
-                    "ws_trace",
-                    crate::api::ws_trace_args(&p, Some(&key)),
+                    "ws_trace_typed",
+                    crate::api::ws_trace_typed_args(&p, Some(&key), None),
                     plan_error,
                     true,
                 );
