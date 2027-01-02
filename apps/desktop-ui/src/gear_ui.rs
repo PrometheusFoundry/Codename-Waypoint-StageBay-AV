@@ -15,6 +15,8 @@ thread_local! {
     static SELECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
+type DiagramPos = BTreeMap<String, BTreeMap<String, (i32, i32)>>;
+
 fn parse(doc: Option<String>) -> Gear {
     doc.and_then(|j| serde_json::from_str(&j).ok())
         .unwrap_or_default()
@@ -171,6 +173,10 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     };
     let gear = move || parse(ctl.gear.get());
     let err: RwSignal<Option<String>> = RwSignal::new(None);
+    // Diagram positions before each change to them (newest last), for "Annuler le d\u{e9}placement".
+    // Only positions are put back, never other fields, so it cannot undo someone else's edit.
+    let dg_history: RwSignal<Vec<DiagramPos>> = RwSignal::new(Vec::new());
+    let undoing: RwSignal<bool> = RwSignal::new(false);
     // Apply a change; show its refusal, or save the result.
     // Returns whether the change was accepted.
     let apply = move |f: &dyn Fn(&mut Gear) -> Result<(), String>| -> bool {
@@ -179,6 +185,13 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         match f(&mut g).and_then(|()| Gear::check_locks(&before, &g)) {
             Ok(()) => {
                 err.set(None);
+                if !undoing.get_untracked() && before.diagram_pos != g.diagram_pos {
+                    dg_history.update(|h| {
+                        h.push(before.diagram_pos.clone());
+                        let extra = h.len().saturating_sub(50);
+                        h.drain(..extra);
+                    });
+                }
                 match serde_json::to_string(&g) {
                     Ok(j) => {
                         ctl.on_set_gear.run(Some(j));
@@ -745,6 +758,14 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         <button type="button" class="btn" data-testid="gear-export-diagrams-pdf" disabled=move || ctl.busy.get()
                             on:click=move |_| ctl.on_export_diagrams.run(true)>{tr("Exporter (PDF)")}</button></div>
                     <crate::diagram_ui::PowerLoads gear=Signal::derive(gear) />
+                    <button type="button" class="btn ghost" data-testid="diagram-undo"
+                        disabled=move || dg_history.with(Vec::is_empty)
+                        on:click=move |_| {
+                            let Some(back) = dg_history.try_update(|h| h.pop()).flatten() else { return };
+                            undoing.set(true);
+                            apply(&|g| { g.diagram_pos = back.clone(); Ok(()) });
+                            undoing.set(false);
+                        }>{tr("Annuler le d\u{e9}placement")}</button>
                     <label class="check"><input type="checkbox" data-testid="diagram-move-group"
                         prop:checked=move || move_group.get() on:change=move |e| move_group.set(event_target_checked(&e)) />
                         {tr("D\u{e9}placer le groupe ensemble")}</label>

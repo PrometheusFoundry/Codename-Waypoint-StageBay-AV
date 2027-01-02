@@ -338,3 +338,26 @@ fn identity_physical_detail_and_standards_fields_are_on_the_page() {
         assert!(html.contains(id), "{id} missing: {html}");
     }
 }
+
+#[test]
+fn a_group_gets_a_frame_in_the_diagram_and_undo_starts_disabled() {
+    use cablepath_gear::{Dir, numbered_ports};
+    let mut g = Gear::default();
+    for (id, grp) in [("A", "FOH"), ("B", "FOH"), ("C", "")] {
+        g.add_item(id, id).unwrap();
+        g.items.iter_mut().find(|i| i.id == id).unwrap().group = grp.into();
+    }
+    let o = numbered_ports("OUT", 1, "SDI", Dir::Out, "BNC").unwrap();
+    let i = numbered_ports("IN", 1, "SDI", Dir::In, "BNC").unwrap();
+    g.add_module("A", "o", o).unwrap();
+    g.add_module("B", "i", i).unwrap();
+    for (id, x) in [("A", 20), ("B", 400), ("C", 700)] {
+        g.set_diagram_pos("MASTER", id, x, 20).unwrap();
+    }
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(html.contains("diagram-frame-FOH"), "{html}");
+    assert!(!html.contains("diagram-frame-Stage"));
+    let at = html.find("data-testid=\"diagram-undo\"").unwrap();
+    let tag = &html[at..at + html[at..].find('>').unwrap()];
+    assert!(tag.contains("disabled"), "{tag}");
+}

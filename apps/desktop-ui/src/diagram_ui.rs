@@ -8,7 +8,7 @@ use cablepath_gear::Gear;
 use cablepath_library::Diagram;
 use cablepath_library::diagram::{SubDiagram, with_master, with_pinned};
 use cablepath_library::gear_link;
-use cablepath_library::layout::{NODE_H, NODE_W, layout_with};
+use cablepath_library::layout::{NODE_H, NODE_W, frames, layout_with};
 use cablepath_library::power;
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
@@ -51,11 +51,23 @@ fn draw(
     sub: &SubDiagram,
     names: &BTreeMap<String, String>,
     pins: &BTreeMap<String, (i32, i32)>,
+    groups: &BTreeMap<String, String>,
     drag: RwSignal<Option<Drag>>,
     on_move: Callback<(String, String, i32, i32)>,
 ) -> AnyView {
     let l = layout_with(sub, names, pins);
     let diagram = sub.diagram;
+    let frames = frames(&l.nodes, groups)
+        .into_iter()
+        .map(|f| {
+            view! {
+                <g data-testid=format!("diagram-frame-{}", f.label) pointer-events="none">
+                    <rect x=f.x y=f.y width=f.w height=f.h rx="4" fill="none" stroke="var(--line)" stroke-dasharray="6 4" />
+                    <text x=f.x + 6 y=f.y + 13 font-size="11" fill="var(--text-2)">{f.label.clone()}</text>
+                </g>
+            }
+        })
+        .collect_view();
     let edges = l
         .edges
         .iter()
@@ -112,7 +124,7 @@ fn draw(
                 </pattern>
             </defs>
             <rect width=w height=h fill="url(#dg-grid)" data-testid="diagram-grid" />
-            {edges}{nodes}
+            {frames}{edges}{nodes}
         </svg>
     }
     .into_any()
@@ -197,6 +209,7 @@ pub fn PatchDiagram(
                 let g = gear.get();
                 let subs = subs_of(&g);
                 let names: BTreeMap<String, String> = g.items.iter().map(|i| (i.id.clone(), i.name.clone())).collect();
+                let groups: BTreeMap<String, String> = g.items.iter().map(|i| (i.id.clone(), i.group.clone())).collect();
                 let cur = shown_diagram(&subs, chosen.get());
                 let tabs = subs.iter().map(|s| {
                     let d = s.diagram;
@@ -234,7 +247,7 @@ pub fn PatchDiagram(
                             let r = svg.get_bounding_client_rect();
                             let (x, y) = drop_spot(f64::from(ev.client_x()) - r.left(), f64::from(ev.client_y()) - r.top());
                             on_drop.run((id.to_string(), cur.label().into(), x, y));
-                        }>{draw(sub, &names, &pins, drag, on_move)}</div>
+                        }>{draw(sub, &names, &pins, &groups, drag, on_move)}</div>
                 }.into_any()
             }}
         </div>
