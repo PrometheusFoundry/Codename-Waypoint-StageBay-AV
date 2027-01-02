@@ -118,6 +118,9 @@ pub struct Rack {
     /// Power the rack's feed can carry in watts, when stated. `None` means not stated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_power_w: Option<u32>,
+    /// Free space in front of the mounting rails in mm (to the door or the wall), when stated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub front_space_mm: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,11 +176,26 @@ impl Racks {
             depth_mm: None,
             max_load_g: None,
             max_power_w: None,
+            front_space_mm: None,
         });
         Ok(())
     }
 
     /// Remove a rack. What stood on it now stands on what it stood on.
+    /// State the free space in front of a rack in mm (`None` clears it). Zero is refused.
+    pub fn set_front_space(&mut self, id: &str, front_space_mm: Option<u32>) -> Result<(), String> {
+        if front_space_mm == Some(0) {
+            return Err("Espace avant : 0 n\u{2019}est pas une valeur, laissez vide.".into());
+        }
+        let r = self
+            .racks
+            .iter_mut()
+            .find(|r| r.id == id)
+            .ok_or_else(|| format!("Baie \u{ab}\u{a0}{id}\u{a0}\u{bb} inconnue."))?;
+        r.front_space_mm = front_space_mm;
+        Ok(())
+    }
+
     /// State the power limit of a rack in watts (`None` clears it). A stated number must be above
     /// zero.
     pub fn set_max_power(&mut self, id: &str, max_power_w: Option<u32>) -> Result<(), String> {

@@ -762,7 +762,8 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         });
         let was_on = k.on.clone().unwrap_or_default();
         let (depth0, load0) = (k.depth_mm, k.max_load_g);
-        let (f, g2, pw) = (id.clone(), id.clone(), id.clone());
+        let (f, g2, pw, fr) = (id.clone(), id.clone(), id.clone(), id.clone());
+        let front0 = k.front_space_mm;
         let power0 = k.max_power_w;
         let (a, b, c, d, name) = (id.clone(), id.clone(), id.clone(), id, k.name.clone());
         Some(view! {
@@ -792,6 +793,10 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         on:change=move |e| { let t = event_target_value(&e); let t = t.trim();
                             let v = if t.is_empty() { Ok(None) } else { num::<u32>(t).map(Some).ok_or(()) };
                             if !v.is_ok_and(|v| apply(&|r, _| r.set_max_power(&pw, v))) { restore(&e, &power0.map(|x| x.to_string()).unwrap_or_default()); } } /></label>
+                    <label>{tr("Espace libre devant (mm)")}<input class="field" inputmode="numeric" data-testid="rack-front" placeholder=tr("Non indiqu\u{e9}e") prop:value=k.front_space_mm.map(|v| v.to_string()).unwrap_or_default()
+                        on:change=move |e| { let t = event_target_value(&e); let t = t.trim();
+                            let v = if t.is_empty() { Ok(None) } else { num::<u32>(t).map(Some).ok_or(()) };
+                            if !v.is_ok_and(|v| apply(&|r, _| r.set_front_space(&fr, v))) { restore(&e, &front0.map(|x| x.to_string()).unwrap_or_default()); } } /></label>
                     <label class="wide">{tr("Pos\u{e9}e sur")}<select class="field" data-testid="rack-on"
                         on:change=move |e| { let v = event_target_value(&e); if !apply(&|r, _| r.stack(&d, (!v.is_empty()).then_some(v.as_str()))) { restore(&e, &was_on); } }>
                         <option value="" selected=k.on.is_none()>{tr("Au sol")}</option>{bases}</select></label>

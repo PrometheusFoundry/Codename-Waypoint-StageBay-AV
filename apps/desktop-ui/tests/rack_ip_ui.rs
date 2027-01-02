@@ -204,4 +204,5 @@ fn racks_page_shows_which_rack_stands_on_which() {
     assert!(html.contains("data-testid=\"rack-depth\""), "{html}");
     assert!(html.contains("data-testid=\"rack-load\""), "{html}");
     assert!(html.contains("data-testid=\"rack-power\""), "{html}");
+    assert!(html.contains("data-testid=\"rack-front\""), "{html}");
 }

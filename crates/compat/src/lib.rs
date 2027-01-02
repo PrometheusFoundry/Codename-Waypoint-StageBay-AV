@@ -207,6 +207,19 @@ fn rack_limits(g: &Gear, r: &cablepath_rack::Rack, out: &mut Vec<Finding>) {
             Some(w) => total_g += u64::from(w),
             None => unknown.push(item),
         }
+        if let (Some(space), Some(c)) = (r.front_space_mm, phys.and_then(|p| p.clearance_front_mm))
+            && c > space
+        {
+            out.push(f(
+                "COMPAT-RACK-FRONT",
+                Severity::Warning,
+                format!("rack:{}:{}", r.id, pl.id),
+                format!(
+                    "{item} needs {c} mm in front of it, only {space} mm are free in front of rack {}",
+                    r.id
+                ),
+            ));
+        }
         let (Some(rack_d), Some(p)) = (r.depth_mm, phys) else {
             continue;
         };
@@ -491,6 +504,18 @@ mod tests {
         g.items[1].physical.as_mut().unwrap().weight_g = None;
         let f = evaluate_racks(&g, &racks, &[]);
         assert!(has(&f, "COMPAT-RACK-WEIGHT", Severity::Information));
+        // Front clearance: only compared when the rack states its free front space.
+        g.items[1].physical.as_mut().unwrap().clearance_front_mm = Some(800);
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(!f.iter().any(|x| x.rule_id == "COMPAT-RACK-FRONT"));
+        racks.set_front_space("R1", Some(600)).unwrap();
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(has(&f, "COMPAT-RACK-FRONT", Severity::Warning));
+        racks.set_front_space("R1", Some(900)).unwrap();
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(!f.iter().any(|x| x.rule_id == "COMPAT-RACK-FRONT"));
+        assert!(racks.set_front_space("R1", Some(0)).is_err());
+        assert!(racks.set_front_space("nope", None).is_err());
         // Power: over the feed is an error; an unstated draw is a lower bound, said so.
         g.items[1].power = Some(cablepath_gear::PowerSpec {
             draw_w: Some(900),
