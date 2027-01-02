@@ -115,6 +115,9 @@ pub struct Rack {
     /// Load the rack may carry in grams, when stated. `None` means not stated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_load_g: Option<u32>,
+    /// Power the rack's feed can carry in watts, when stated. `None` means not stated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_power_w: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,11 +172,27 @@ impl Racks {
             on: None,
             depth_mm: None,
             max_load_g: None,
+            max_power_w: None,
         });
         Ok(())
     }
 
     /// Remove a rack. What stood on it now stands on what it stood on.
+    /// State the power limit of a rack in watts (`None` clears it). A stated number must be above
+    /// zero.
+    pub fn set_max_power(&mut self, id: &str, max_power_w: Option<u32>) -> Result<(), String> {
+        if max_power_w == Some(0) {
+            return Err("Puissance : 0 n\u{2019}est pas une valeur, laissez vide.".into());
+        }
+        let r = self
+            .racks
+            .iter_mut()
+            .find(|r| r.id == id)
+            .ok_or_else(|| format!("Baie \u{ab}\u{a0}{id}\u{a0}\u{bb} inconnue."))?;
+        r.max_power_w = max_power_w;
+        Ok(())
+    }
+
     /// State the depth and load limit of a rack (`None` clears one). A stated number must be
     /// above zero.
     pub fn set_limits(

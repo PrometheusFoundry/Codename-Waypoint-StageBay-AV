@@ -188,11 +188,21 @@ pub fn evaluate_racks(g: &Gear, racks: &Racks, exceptions: &[Exception]) -> Vec<
 fn rack_limits(g: &Gear, r: &cablepath_rack::Rack, out: &mut Vec<Finding>) {
     let mut total_g: u64 = 0;
     let mut unknown: Vec<&str> = Vec::new();
+    let mut total_w: u64 = 0;
+    let mut unknown_w: Vec<&str> = Vec::new();
     for pl in &r.placements {
         let cablepath_rack::Content::Device(item) = &pl.content else {
             continue;
         };
         let phys = g.item(item).and_then(|it| it.physical.as_ref());
+        match g
+            .item(item)
+            .and_then(|it| it.power.as_ref())
+            .and_then(|p| p.draw_w)
+        {
+            Some(w) => total_w += u64::from(w),
+            None => unknown_w.push(item),
+        }
         match phys.and_then(|p| p.weight_g) {
             Some(w) => total_g += u64::from(w),
             None => unknown.push(item),
@@ -223,6 +233,32 @@ fn rack_limits(g: &Gear, r: &cablepath_rack::Rack, out: &mut Vec<Finding>) {
                     ),
                 ));
             }
+        }
+    }
+    if let Some(max) = r.max_power_w {
+        let subject = format!("rack:{}", r.id);
+        if total_w > u64::from(max) {
+            out.push(f(
+                "COMPAT-RACK-POWER",
+                Severity::Error,
+                subject,
+                format!(
+                    "rack {} draws at least {total_w} W, its limit is {max} W",
+                    r.id
+                ),
+            ));
+        } else if !unknown_w.is_empty() {
+            out.push(f(
+                "COMPAT-RACK-POWER",
+                Severity::Information,
+                subject,
+                format!(
+                    "rack {}: {total_w} W of {max} W counted, {} without a stated draw ({})",
+                    r.id,
+                    unknown_w.len(),
+                    unknown_w.join(", ")
+                ),
+            ));
         }
     }
     let Some(max) = r.max_load_g else { return };
@@ -455,6 +491,25 @@ mod tests {
         g.items[1].physical.as_mut().unwrap().weight_g = None;
         let f = evaluate_racks(&g, &racks, &[]);
         assert!(has(&f, "COMPAT-RACK-WEIGHT", Severity::Information));
+        // Power: over the feed is an error; an unstated draw is a lower bound, said so.
+        g.items[1].power = Some(cablepath_gear::PowerSpec {
+            draw_w: Some(900),
+            ..Default::default()
+        });
+        racks.set_max_power("R1", Some(500)).unwrap();
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(has(&f, "COMPAT-RACK-POWER", Severity::Error));
+        racks.set_max_power("R1", Some(2000)).unwrap();
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(
+            !f.iter()
+                .any(|x| x.rule_id == "COMPAT-RACK-POWER" && x.severity == Severity::Error)
+        );
+        g.items[1].power = None;
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(has(&f, "COMPAT-RACK-POWER", Severity::Information));
+        assert!(racks.set_max_power("R1", Some(0)).is_err());
+        assert!(racks.set_max_power("nope", None).is_err());
         assert!(racks.set_limits("R1", Some(0), None).is_err());
         assert!(racks.set_limits("nope", None, None).is_err());
     }
