@@ -199,5 +199,126 @@ pub fn models() -> Vec<DeviceModel> {
         v
     };
 
-    vec![hdmi_src, cam, sw, srv, proj, led, net]
+    // Audio chain templates: what a drawing needs to show a show's sound path. Port counts are
+    // typical for the kind of device, not for a vendor model; a real model is added with its
+    // own source. No power draw or weight is stated: both stay unknown.
+    let xlr_in =
+        |prefix: &str, n| numbered(prefix, n, Dir::In, Family::AudioBalanced, Connector::Xlr3);
+    let xlr_out =
+        |prefix: &str, n| numbered(prefix, n, Dir::Out, Family::AudioBalanced, Connector::Xlr3);
+    let iec = || p("PWR", "POWER", Dir::In, Family::Power, Connector::Iec);
+
+    let mut console = model(
+        "gen-audio-console",
+        "Console audio num\u{e9}rique",
+        Category::Audio,
+        None,
+    );
+    console.ports = {
+        let mut v = xlr_in("IN", 16);
+        v.extend(xlr_out("OUT", 8));
+        v.push(p(
+            "NET",
+            "R\u{c9}SEAU",
+            Dir::Io,
+            Family::Ethernet,
+            Connector::EtherCon,
+        ));
+        v.push(iec());
+        v
+    };
+
+    let mut stage_box = model(
+        "gen-stage-box",
+        "Bo\u{ee}te de sc\u{e8}ne 16/8",
+        Category::Audio,
+        Some(3),
+    );
+    stage_box.ports = {
+        let mut v = xlr_in("IN", 16);
+        v.extend(xlr_out("OUT", 8));
+        v.push(p(
+            "NET",
+            "R\u{c9}SEAU",
+            Dir::Io,
+            Family::Ethernet,
+            Connector::EtherCon,
+        ));
+        v.push(iec());
+        v
+    };
+
+    let mut amp = model(
+        "gen-amp-2ch",
+        "Amplificateur 2 canaux",
+        Category::Audio,
+        Some(2),
+    );
+    amp.ports = {
+        let mut v = xlr_in("IN", 2);
+        v.extend(numbered(
+            "OUT",
+            2,
+            Dir::Out,
+            Family::AudioBalanced,
+            Connector::Speakon,
+        ));
+        v.push(iec());
+        v
+    };
+
+    let mut wireless = model(
+        "gen-wireless-rx",
+        "R\u{e9}cepteur micro HF 2 voies",
+        Category::Audio,
+        Some(1),
+    );
+    wireless.ports = {
+        let mut v = xlr_out("OUT", 2);
+        v.push(iec());
+        v
+    };
+
+    let mut spk_passive = model(
+        "gen-speaker-passive",
+        "Enceinte passive",
+        Category::Audio,
+        None,
+    );
+    spk_passive.ports = vec![p(
+        "IN",
+        "IN",
+        Dir::In,
+        Family::AudioBalanced,
+        Connector::Speakon,
+    )];
+
+    let mut spk_active = model(
+        "gen-speaker-active",
+        "Enceinte amplifi\u{e9}e",
+        Category::Audio,
+        None,
+    );
+    spk_active.ports = {
+        let mut v = xlr_in("IN", 1);
+        v.extend(xlr_out("THRU", 1));
+        v.push(iec());
+        v
+    };
+
+    vec![
+        hdmi_src,
+        cam,
+        sw,
+        srv,
+        proj,
+        led,
+        net,
+        console,
+        stage_box,
+        amp,
+        wireless,
+        spk_passive,
+        spk_active,
+    ]
 }
