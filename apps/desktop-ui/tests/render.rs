@@ -2290,7 +2290,7 @@ fn english_mode_translates_the_path_placeholders_and_the_bare_labels() {
         "{plan}"
     );
     assert!(
-        project.contains("placeholder=\"Absolute path of the project, ending in .cablepath\""),
+        project.contains("placeholder=\"Full path of the project folder (.cablepath is added if missing)\""),
         "{project}"
     );
     assert!(
