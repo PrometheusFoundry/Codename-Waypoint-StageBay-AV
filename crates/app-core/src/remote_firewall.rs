@@ -48,19 +48,35 @@ pub fn delete_args() -> String {
     format!("advfirewall firewall delete rule name=\"{RULE_NAME}\"")
 }
 
-/// Does `netsh ... show rule` output describe a rule for this program,
-/// limited to the local subnet?
+/// PowerShell that prints the rule as JSON. Property names and values come
+/// from Windows' own objects (`Enabled`, `Program`, `RemoteAddress`), which are
+/// the same on every display language, unlike the text `netsh` prints.
+pub const STATUS_SCRIPT: &str = "$r = Get-NetFirewallRule -DisplayName 'StageBay speaker remote' -ErrorAction SilentlyContinue; \
+if (-not $r) { '[]'; exit 0 }; \
+ConvertTo-Json -Compress -InputObject @($r | ForEach-Object { \
+  [pscustomobject]@{ enabled = [string]$_.Enabled; direction = [string]$_.Direction; action = [string]$_.Action; \
+    program = [string]($_ | Get-NetFirewallApplicationFilter).Program; \
+    remote = [string](($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ',') } })";
+
+/// Does the JSON from `STATUS_SCRIPT` hold an enabled inbound allow rule for
+/// this program, limited to the local subnet?
 #[must_use]
-pub fn rule_matches(output: &str, exe: &str) -> bool {
-    let value = |key: &str| {
-        output
-            .lines()
-            .find_map(|l| l.trim().strip_prefix(key))
-            .map(|v| v.trim().to_string())
+pub fn rule_matches(json: &str, exe: &str) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json.trim()) else {
+        return false;
     };
-    value("Program:").is_some_and(|p| p.eq_ignore_ascii_case(exe))
-        && value("RemoteIP:").is_some_and(|r| r.eq_ignore_ascii_case("LocalSubnet"))
-        && value("Enabled:").is_some_and(|e| e.eq_ignore_ascii_case("Yes"))
+    let one = |r: &serde_json::Value| {
+        let text = |k: &str| r.get(k).and_then(|v| v.as_str()).unwrap_or("");
+        text("enabled").eq_ignore_ascii_case("true")
+            && text("direction").eq_ignore_ascii_case("inbound")
+            && text("action").eq_ignore_ascii_case("allow")
+            && text("program").eq_ignore_ascii_case(exe)
+            && text("remote").eq_ignore_ascii_case("LocalSubnet")
+    };
+    match &value {
+        serde_json::Value::Array(rules) => rules.iter().any(one),
+        other => one(other),
+    }
 }
 
 /// The command line (run by `cmd /c`) for an add or a remove. An add removes
@@ -117,8 +133,8 @@ pub fn status() -> Status {
         let Ok(exe) = this_program() else {
             return Status::Missing;
         };
-        let shown = Command::new("netsh")
-            .args(["advfirewall", "firewall", "show", "rule", &format!("name={RULE_NAME}"), "verbose"])
+        let shown = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", STATUS_SCRIPT])
             .creation_flags(0x0800_0000)
             .output();
         match shown {
@@ -193,15 +209,28 @@ mod tests {
     }
 
     #[test]
-    fn show_output_is_read() {
-        let out = format!(
-            "Rule Name:   {RULE_NAME}\nEnabled:     Yes\nProgram:     c:\\program files\\stagebay\\stagebay.exe\nRemoteIP:    LocalSubnet\n"
+    fn the_rule_is_read_the_same_on_any_windows_language() {
+        // The script's JSON uses Windows' own English property values, so a
+        // French or other display language gives the same text.
+        let one = format!(
+            r#"{{"enabled":"True","direction":"Inbound","action":"Allow","program":"c:\\program files\\stagebay\\STAGEBAY.EXE","remote":"LocalSubnet"}}"#
         );
-        assert!(rule_matches(&out, EXE));
-        assert!(!rule_matches(&out, r"C:\other.exe"));
-        assert!(!rule_matches(&out.replace("LocalSubnet", "Any"), EXE));
-        assert!(!rule_matches(&out.replace("Yes", "No"), EXE));
+        assert!(rule_matches(&format!("[{one}]"), EXE));
+        assert!(rule_matches(&one, EXE), "PowerShell prints a lone object without brackets");
+        assert!(!rule_matches(&format!("[{one}]"), r"C:\\other.exe"));
+        for (from, to) in [
+            ("LocalSubnet", "Any"),
+            ("\"True\"", "\"False\""),
+            ("Inbound", "Outbound"),
+            ("Allow", "Block"),
+        ] {
+            assert!(!rule_matches(&format!("[{}]", one.replace(from, to)), EXE), "{from}");
+        }
+        assert!(!rule_matches("[]", EXE));
         assert!(!rule_matches("", EXE));
+        assert!(!rule_matches("not json", EXE));
+        // One good rule among others is enough.
+        assert!(rule_matches(&format!("[{},{one}]", one.replace("Allow", "Block")), EXE));
     }
 
     #[cfg(not(windows))]
