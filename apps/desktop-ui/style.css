@@ -1469,3 +1469,9 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 /* Speaker remote QR code: a fixed, scannable size that no other SVG rule can stretch. */
 .remote-qr { width: 240px; height: 240px; flex: none; }
 .remote-qr > svg { display: block; width: 240px !important; height: 240px !important; max-width: none; }
+
+/* Speaker remote: waiting and approval rows. */
+.spinner { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--border, #444); border-top-color: var(--accent, #2585d8); border-radius: 50%; animation: sb-spin 0.9s linear infinite; }
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+.remote-ask { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--accent, #2585d8); border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }

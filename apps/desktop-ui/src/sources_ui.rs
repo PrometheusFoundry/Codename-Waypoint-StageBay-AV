@@ -83,6 +83,110 @@ pub fn SoundMeters(preview: NdiPreviewDto) -> impl IntoView {
     })
 }
 
+/// The sound map in force for a source (saved one, else straight through) and
+/// the level each output would read. `None` until sound arrives.
+pub fn mapped_levels(
+    book: &RouteBook,
+    p: &NdiPreviewDto,
+) -> Option<(cablepath_signalnet::AudioMap, Vec<f32>)> {
+    if p.source.is_empty() || p.sample_rate == 0 || p.channels == 0 {
+        return None;
+    }
+    let map = book
+        .audio_of(&p.source)
+        .cloned()
+        .unwrap_or_else(|| cablepath_signalnet::AudioMap::straight(p.channels.min(16)));
+    let levels = map.output_levels(&p.levels_dbfs);
+    Some((map, levels))
+}
+
+/// Outputs of the sound map: source channel, gain and mute, each with its meter.
+/// Changes are saved with the routes; nothing here plays or changes a sample.
+#[component]
+pub fn SoundMap(
+    preview: RwSignal<NdiPreviewDto>,
+    routes: RwSignal<Option<String>>,
+    save: Callback<Option<String>>,
+) -> impl IntoView {
+    view! {
+        {move || {
+            let p = preview.get();
+            let book = routes.with(|j| j.as_deref().and_then(|j| RouteBook::parse(j).ok()).unwrap_or_default());
+            let (map, levels) = mapped_levels(&book, &p)?;
+            let source = p.source.clone();
+            let channels = p.channels;
+            let findings = map.check(channels);
+            let edit = std::rc::Rc::new(move |i: usize, f: Box<dyn Fn(&mut cablepath_signalnet::OutputChannel)>| {
+                let mut b = routes.with_untracked(|j| j.as_deref().and_then(|j| RouteBook::parse(j).ok()).unwrap_or_default());
+                let mut m = b.audio_of(&source).cloned().unwrap_or_else(|| cablepath_signalnet::AudioMap::straight(channels.min(16)));
+                if let Some(o) = m.outputs.get_mut(i) { f(o); }
+                b.set_audio(&source, Some(m));
+                save.run(Some(b.to_json()));
+            });
+            Some(view! {
+                <div data-testid="ndi-soundmap">
+                    <h4>{tr("Carte des canaux de sortie")}</h4>
+                    {map.outputs.iter().enumerate().map(|(i, o)| {
+                        let db = levels[i];
+                        let (e1, e2, e3) = (edit.clone(), edit.clone(), edit.clone());
+                        view! {
+                            <p class="ndi-meter" data-testid="ndi-map-row">
+                                <span>{o.name.clone()}</span>
+                                <label>{tr("Canal source")}" "
+                                    <input class="field" type="number" min="1" data-testid="ndi-map-source"
+                                        prop:value=o.source.map(|c| c.to_string()).unwrap_or_default()
+                                        on:change=move |ev| {
+                                            let v = event_target_value(&ev).trim().parse::<u32>().ok();
+                                            e1(i, Box::new(move |o| o.source = v));
+                                        } />
+                                </label>
+                                <label>{tr("Gain (dB)")}" "
+                                    <input class="field" type="number" step="0.5" min="-60" max="12" data-testid="ndi-map-gain"
+                                        prop:value=format!("{}", o.gain_db)
+                                        on:change=move |ev| {
+                                            let v = event_target_value(&ev).trim().parse::<f32>().unwrap_or(0.0);
+                                            e2(i, Box::new(move |o| o.gain_db = v));
+                                        } />
+                                </label>
+                                <label>
+                                    <input type="checkbox" data-testid="ndi-map-mute" prop:checked=o.mute
+                                        on:change=move |ev| {
+                                            let v = event_target_checked(&ev);
+                                            e3(i, Box::new(move |o| o.mute = v));
+                                        } />
+                                    " "{tr("Muet")}
+                                </label>
+                                <meter min="-60" max="0" low="-18" high="-6" optimum="-30" value=format!("{db:.1}")></meter>
+                                <span>{format!("{db:.0} dBFS")}</span>
+                            </p>
+                        }
+                    }).collect_view()}
+                    <ul data-testid="ndi-map-findings">
+                        {findings.iter().map(|f| view! { <li>{map_finding_text(f)}</li> }).collect_view()}
+                    </ul>
+                    <p class="muted">{tr("Les niveaux montrent ce que donnerait ce r\u{e9}glage ; aucun son n\u{2019}est jou\u{e9} ni modifi\u{e9}.")}</p>
+                </div>
+            })
+        }}
+    }
+}
+
+/// French text for one sound map problem.
+pub fn map_finding_text(f: &cablepath_signalnet::audiomap::Finding) -> String {
+    use cablepath_signalnet::audiomap::Finding as F;
+    match f {
+        F::SourceChannelMissing { output, channel } => {
+            format!("{output} : la source n\u{2019}a pas de canal {channel}")
+        }
+        F::SourceChannelZero { output } => format!("{output} : les canaux commencent \u{e0} 1"),
+        F::GainOutOfRange { output, gain_db } => {
+            format!("{output} : gain {gain_db} dB hors de -60 \u{e0} +12 dB")
+        }
+        F::DuplicateOutputName { name } => format!("deux sorties se nomment {name}"),
+        F::EmptyOutputName => "une sortie n\u{2019}a pas de nom".to_owned(),
+    }
+}
+
 /// The picture of the source being previewed, or why there is none.
 #[component]
 pub fn PreviewPanel(preview: RwSignal<NdiPreviewDto>, stop: Callback<()>) -> impl IntoView {
@@ -419,6 +523,7 @@ pub fn SourcesSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             <PreviewPanel preview=preview stop=stop_preview />
             {match ctl {
                 Some(c) => view! {
+                    <SoundMap preview=preview routes=c.net_routes save=c.on_set_net_routes />
                     <RouteList status=status led=c.led_project routes=c.net_routes save=c.on_set_net_routes />
                     {move || c.net_routes_error.get().map(|e| view! { <p role="alert" class="blockers foot">{tr_msg(&e)}</p> })}
                 }.into_any(),

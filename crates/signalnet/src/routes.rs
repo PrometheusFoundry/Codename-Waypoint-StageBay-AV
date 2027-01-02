@@ -2,6 +2,7 @@
 //! show this source. `check_routes` compares intent with what discovery saw.
 //! It reports; it never invents a source, and it never says "connected".
 
+use crate::audiomap::AudioMap;
 use crate::mdns::NdiSource;
 use crate::output::Assignment;
 use std::collections::BTreeMap;
@@ -32,12 +33,15 @@ pub struct Route {
 }
 
 /// The saved routes of a project. A destination holds at most one source.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RouteBook {
     pub routes: Vec<Route>,
     /// Which computer monitor shows which destination (older documents have none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assignments: Vec<Assignment>,
+    /// Sound channel map per source name (none = straight through).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub audio: BTreeMap<String, AudioMap>,
 }
 
 impl RouteBook {
@@ -64,6 +68,11 @@ impl RouteBook {
                 .any(|o| o.destination == a.destination)
             {
                 return Err(format!("deux moniteurs pour {}", a.destination));
+            }
+        }
+        for (source, map) in &book.audio {
+            if !map.check(0).is_empty() {
+                return Err(format!("carte de canaux invalide pour {source}"));
             }
         }
         Ok(book)
@@ -93,6 +102,22 @@ impl RouteBook {
                 monitor: monitor.to_owned(),
             });
         }
+    }
+
+    /// Keep `map` for `source`; `None` goes back to straight through.
+    pub fn set_audio(&mut self, source: &str, map: Option<AudioMap>) {
+        match map {
+            Some(m) => {
+                self.audio.insert(source.to_owned(), m);
+            }
+            None => {
+                self.audio.remove(source);
+            }
+        }
+    }
+
+    pub fn audio_of(&self, source: &str) -> Option<&AudioMap> {
+        self.audio.get(source)
     }
 
     pub fn monitor_of(&self, destination: &str) -> Option<&str> {
@@ -305,6 +330,18 @@ mod tests {
     #[test]
     fn two_monitors_for_one_destination_refused() {
         let bad = r#"{"routes":[],"assignments":[{"destination":"a","monitor":"m1"},{"destination":"a","monitor":"m2"}]}"#;
+        assert!(RouteBook::parse(bad).is_err());
+    }
+
+    #[test]
+    fn audio_maps_round_trip_and_bad_ones_are_refused() {
+        let mut b = RouteBook::default();
+        b.set_audio("CAM1 (A)", Some(AudioMap::straight(2)));
+        assert_eq!(RouteBook::parse(&b.to_json()).unwrap(), b);
+        b.set_audio("CAM1 (A)", None);
+        assert!(!b.to_json().contains("audio"));
+        let bad =
+            r#"{"routes":[],"audio":{"S":{"outputs":[{"name":"L","source":1,"gain_db":40.0}]}}}"#;
         assert!(RouteBook::parse(bad).is_err());
     }
 }
