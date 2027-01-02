@@ -44,7 +44,7 @@ pub fn EquipmentView(
     error: RwSignal<Option<String>>,
     busy: RwSignal<bool>,
     done: RwSignal<Option<EquipmentApplyDto>>,
-    on_pick: Callback<()>,
+    on_pick: Callback<String>,
     /// (position or `None` for all, accept).
     on_decide: Callback<(Option<i64>, bool)>,
     on_apply: Callback<()>,
@@ -149,7 +149,7 @@ pub fn EquipmentView(
             <aside class="split-side">
                 <section class="card" aria-label=tr("Importer un fichier GDTF")>
                     <h3>{tr("Importer un fichier GDTF")}</h3>
-                    <crate::components::Help text=tr("Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}.") />
+                    <crate::components::Help text=tr("Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}. Un inventaire .csv reste dans ce projet, sur cet ordinateur : rien n'en est publi\u{e9}. Le d\u{e9}partement est une estimation d\u{e9}duite du nom.") />
                     {move || error.get().map(|e| view! { <p class="chip warn" role="alert" data-testid="equip-error">{e}</p> })}
                     {move || done.get().map(|d| view! {
                         <p class="chip ok" role="status" data-testid="equip-done">
@@ -159,7 +159,10 @@ pub fn EquipmentView(
                     <div class="row">
                         <button type="button" class="btn primary" data-testid="equip-pick"
                             disabled=move || !open.get() || busy.get() || staged.with(Option::is_some)
-                            on:click=move |_| on_pick.run(())>{tr("Choisir un fichier .gdtf\u{2026}")}</button>
+                            on:click=move |_| on_pick.run("gdtf".to_string())>{tr("Choisir un fichier .gdtf\u{2026}")}</button>
+                        <button type="button" class="btn" data-testid="equip-pick-inventory"
+                            disabled=move || !open.get() || busy.get() || staged.with(Option::is_some)
+                            on:click=move |_| on_pick.run("inventory".to_string())>{tr("Importer un inventaire (.csv)\u{2026}")}</button>
                     </div>
                     {review}
                 </section>
@@ -196,13 +199,14 @@ pub fn EquipmentSection(open: Signal<bool>) -> impl IntoView {
             staged.set(None);
         }
     });
-    let on_pick = Callback::new(move |()| {
+    let on_pick = Callback::new(move |kind: String| {
+        let _ = &kind;
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         {
             busy.set(true);
             done.set(None);
             leptos::task::spawn_local(async move {
-                match crate::api::pick_path("gdtf").await {
+                match crate::api::pick_path(&kind).await {
                     Ok(Some(p)) => match crate::api::ws_equipment_stage(&p).await {
                         Ok(s) => {
                             staged.set(Some(s));

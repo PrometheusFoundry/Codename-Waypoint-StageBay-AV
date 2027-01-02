@@ -137,7 +137,7 @@ fn pick_path(kind: String, window: tauri::Window) -> Result<Option<String>, AppE
         "avoffice" => dialog
             .add_filter("AV OFFICE", &["avoffice", "AVOFFICE"])
             .blocking_pick_file(),
-        "stockcsv" => dialog
+        "stockcsv" | "inventory" => dialog
             .add_filter("CSV", &["csv", "CSV"])
             .blocking_pick_file(),
         "project" | "slides" => dialog.blocking_pick_folder(),

@@ -723,8 +723,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Modes", "Modes"),
     ("Importer un fichier GDTF", "Import a GDTF file"),
     (
-        "Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}.",
-        "The file is read as data (nothing is executed), copied unchanged into the project, then compared with the library. A missing weight stays unknown: it is never made up.",
+        "Le fichier est lu comme des donn\u{e9}es (rien n'est ex\u{e9}cut\u{e9}), copi\u{e9} tel quel dans le projet, puis compar\u{e9} \u{e0} la biblioth\u{e8}que. Un poids absent reste inconnu : il n'est jamais invent\u{e9}. Un inventaire .csv reste dans ce projet, sur cet ordinateur : rien n'en est publi\u{e9}. Le d\u{e9}partement est une estimation d\u{e9}duite du nom.",
+        "The file is read as data (nothing is executed), copied unchanged into the project, then compared with the library. A missing weight stays unknown: it is never made up. An inventory .csv stays in this project, on this computer: nothing is published. The department is a guess from the name.",
     ),
     (" ajout\u{e9}(s), ", " added, "),
     (" r\u{e9}vis\u{e9}(s), ", " revised, "),
@@ -732,6 +732,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     (
         "Choisir un fichier .gdtf\u{2026}",
         "Choose a .gdtf file\u{2026}",
+    ),
+    (
+        "Importer un inventaire (.csv)\u{2026}",
+        "Import an inventory (.csv)\u{2026}",
     ),
     ("Langue", "Language"),
     ("Typographie", "Typography"),
