@@ -1465,3 +1465,7 @@ th.num .th-sort { display: block; width: 100%; text-align: right; }
 .ndi-picture { width: 100%; max-width: 480px; background: #000; }
 .ndi-meter { display: flex; align-items: center; gap: var(--s2); margin: 0; }
 .ndi-meter meter { width: 320px; max-width: 60%; }
+
+/* Speaker remote QR code: a fixed, scannable size that no other SVG rule can stretch. */
+.remote-qr { width: 240px; height: 240px; flex: none; }
+.remote-qr > svg { display: block; width: 240px !important; height: 240px !important; max-width: none; }
