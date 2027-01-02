@@ -138,3 +138,29 @@ fn mapped_levels_follow_the_saved_map_and_default_to_straight() {
         .contains("canal 3")
     );
 }
+
+#[test]
+fn output_state_has_words_and_monitors_reach_the_core() {
+    use cablepath_app_dto::MonitorDto;
+    use cablepath_desktop_ui::sources_ui::{core_monitors, output_text};
+    use cablepath_signalnet::OutputState;
+    assert_eq!(
+        output_text(&OutputState::Ready {
+            source: "CAM1".into(),
+            monitor: "D1".into()
+        }),
+        "pr\u{ea}t pour D1"
+    );
+    assert_eq!(output_text(&OutputState::NoMonitor), "choisir un moniteur");
+    assert!(output_text(&OutputState::NotAScreen).is_empty());
+    let m = core_monitors(&[MonitorDto {
+        id: "D1".into(),
+        width: 1920,
+        height: 1080,
+        primary: true,
+    }]);
+    assert_eq!(
+        (m[0].id.as_str(), m[0].width, m[0].height),
+        ("D1", 1920, 1080)
+    );
+}

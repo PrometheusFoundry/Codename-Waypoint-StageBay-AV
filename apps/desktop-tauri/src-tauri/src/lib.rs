@@ -1468,6 +1468,20 @@ fn ndi_preview_start(
     Ok(status)
 }
 
+/// Monitors the computer reports now (read only).
+#[tauri::command]
+fn list_monitors(app: tauri::AppHandle) -> Vec<cablepath_app_dto::MonitorDto> {
+    player::displays(&app)
+        .into_iter()
+        .map(|d| cablepath_app_dto::MonitorDto {
+            id: d.id,
+            width: d.width,
+            height: d.height,
+            primary: d.primary,
+        })
+        .collect()
+}
+
 #[tauri::command]
 fn ndi_preview_stop(preview: State<'_, NdiPreview>) -> Result<(), AppError> {
     *preview_slot(&preview)? = None;
@@ -2671,6 +2685,7 @@ pub fn run() {
             ndi_start,
             ndi_stop,
             ndi_status,
+            list_monitors,
             ndi_preview_start,
             ndi_preview_stop,
             ndi_preview_status,
