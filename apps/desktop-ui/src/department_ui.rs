@@ -219,6 +219,8 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
     let color = RwSignal::new(String::from("#c084fc"));
     let close = move || {
         ws.dept_prompt.set(false);
+        // An abandoned cable keeps no route type for the next one.
+        ws.trace_route_type.set(String::new());
         other.set(false);
         name.set(String::new());
     };

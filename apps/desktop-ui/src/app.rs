@@ -473,6 +473,8 @@ pub fn App() -> impl IntoView {
         planned.set(None);
         editing.set(None);
         ws.editing_run.set(None);
+        ws.dept_prompt.set(false);
+        ws.trace_route_type.set(String::new());
         ws.runs.set(Vec::new());
         traced_picks.set(Vec::new());
         ws.pick_cursor.set(None);
