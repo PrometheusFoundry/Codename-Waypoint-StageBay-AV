@@ -2310,8 +2310,8 @@ fn typography_readouts_change_with_the_text_size() {
     typography::set(TextSize::Large);
     let html = section_html(Section::Settings, None);
     typography::set(TextSize::Standard);
-    assert!(html.contains("14 px") && html.contains("15 px"), "{html}");
-    assert!(!html.contains(">12 px<"), "{html}");
+    assert!(html.contains("18 px") && html.contains("19 px"), "{html}");
+    assert!(!html.contains(">14 px<"), "{html}");
 }
 
 /// A venue-sized drawing (the real one has 92 000 snap dots and 40 000

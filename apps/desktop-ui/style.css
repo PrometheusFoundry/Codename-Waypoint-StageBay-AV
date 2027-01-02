@@ -73,7 +73,7 @@
 .cc {
   --type-scale: 1;
   --fs-menu: calc(15px * var(--type-scale)); --fs-title: calc(16px * var(--type-scale));
-  --fs-table: calc(15px * var(--type-scale)); --fs-sec: calc(13.5px * var(--type-scale)); --fs-micro: calc(12.5px * var(--type-scale));
+  --fs-table: calc(15px * var(--type-scale)); --fs-sec: calc(14px * var(--type-scale)); --fs-micro: calc(13px * var(--type-scale));
   font-size: var(--fs-menu);
 }
 .cc[data-text="compact"] { --type-scale: 0.9167; }
@@ -962,9 +962,9 @@ p.chip { white-space: normal; align-items: baseline; }
 .sc-actions .btn:disabled { visibility: hidden; }
 .type-scale { display: grid; gap: var(--s1); }
 .type-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--bg-2); }
-.type-sample.role-13 { font-size: var(--fs-menu); }
-.type-sample.role-14 { font-size: var(--fs-title); }
-.type-sample.role-12 { font-size: var(--fs-sec); color: var(--text-2); }
+.type-sample.role-15 { font-size: var(--fs-menu); }
+.type-sample.role-16 { font-size: var(--fs-title); }
+.type-sample.role-14 { font-size: var(--fs-sec); color: var(--text-2); }
 
 /* Module workspaces: lists left, viewer centre, inspector right, tabs below */
 .concept-ws { flex: 1; min-height: 0; display: grid; gap: 2px; background: var(--void); grid-template-columns: var(--side-l) minmax(0, 1fr) var(--side-r); grid-template-rows: minmax(0, 1fr) 27px; }
