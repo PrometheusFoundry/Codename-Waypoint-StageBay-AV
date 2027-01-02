@@ -86,7 +86,28 @@ pub type Pins = BTreeMap<String, BTreeMap<String, (i32, i32)>>;
 /// `subs` with the devices the user dropped on each diagram added to it, even when they carry
 /// no wire yet (a palette drop). When there is no sub-diagram at all, an empty MASTER one is
 /// returned so there is always a canvas to drop on.
-pub fn with_pinned(mut subs: Vec<SubDiagram>, pins: &Pins) -> Vec<SubDiagram> {
+pub fn with_pinned(subs: Vec<SubDiagram>, pins: &Pins) -> Vec<SubDiagram> {
+    with_pinned_wires(subs, pins, &[])
+}
+
+/// Like [`with_pinned`], and a diagram that only has hand-placed devices (no wire in it yet,
+/// for example MASTER once a single wired diagram exists) is kept, drawn with its own wires,
+/// so a device dropped on it never disappears.
+pub fn with_pinned_wires(
+    mut subs: Vec<SubDiagram>,
+    pins: &Pins,
+    wires: &[Wire],
+) -> Vec<SubDiagram> {
+    let order: Vec<Diagram> = std::iter::once(Diagram::Master)
+        .chain(Diagram::ALL)
+        .collect();
+    for d in &order {
+        let pinned = pins.get(d.label()).is_some_and(|p| !p.is_empty());
+        if pinned && !subs.iter().any(|s| s.diagram == *d) {
+            subs.push(sub_diagram(*d, wires));
+        }
+    }
+    subs.sort_by_key(|s| order.iter().position(|d| *d == s.diagram));
     if subs.is_empty() {
         subs.push(SubDiagram {
             diagram: Diagram::Master,

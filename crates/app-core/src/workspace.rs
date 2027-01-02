@@ -4174,10 +4174,9 @@ impl ProjectWorkspace {
             .iter()
             .map(|i| (i.id.clone(), i.group.clone()))
             .collect();
-        let subs = diagram::with_pinned(
-            diagram::with_master(&gear_link::wires(&gear)),
-            &gear.diagram_pos,
-        );
+        let wires = gear_link::wires(&gear);
+        let subs =
+            diagram::with_pinned_wires(diagram::with_master(&wires), &gear.diagram_pos, &wires);
         if subs.iter().all(|s| s.devices.is_empty()) {
             return Err(AppError::Export(
                 "aucun sch\u{e9}ma : aucun patch entre ports de la biblioth\u{e8}que".into(),

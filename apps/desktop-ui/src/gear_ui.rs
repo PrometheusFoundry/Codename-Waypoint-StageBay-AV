@@ -15,7 +15,6 @@ thread_local! {
     static SELECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-type DiagramPos = BTreeMap<String, BTreeMap<String, (i32, i32)>>;
 
 fn parse(doc: Option<String>) -> Gear {
     doc.and_then(|j| serde_json::from_str(&j).ok())
@@ -173,9 +172,9 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
     };
     let gear = move || parse(ctl.gear.get());
     let err: RwSignal<Option<String>> = RwSignal::new(None);
-    // Diagram positions before each change to them (newest last), for "Annuler le d\u{e9}placement".
-    // Only positions are put back, never other fields, so it cannot undo someone else's edit.
-    let dg_history: RwSignal<Vec<DiagramPos>> = RwSignal::new(Vec::new());
+    // The document before each change to the diagram (spots, patches, devices; newest last),
+    // for "Annuler la derni\u{e8}re modification".
+    let dg_history: RwSignal<Vec<Gear>> = RwSignal::new(Vec::new());
     let undoing: RwSignal<bool> = RwSignal::new(false);
     // Apply a change; show its refusal, or save the result.
     // Returns whether the change was accepted.
@@ -185,9 +184,13 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         match f(&mut g).and_then(|()| Gear::check_locks(&before, &g)) {
             Ok(()) => {
                 err.set(None);
-                if !undoing.get_untracked() && before.diagram_pos != g.diagram_pos {
+                let shape = |a: &Gear, b: &Gear| a.patches != b.patches || a.diagram_pos != b.diagram_pos || a.items.len() != b.items.len();
+                if !undoing.get_untracked() && before.patches != g.patches {
+                    crate::diagram_ui::freeze_layout(&before, &mut g);
+                }
+                if !undoing.get_untracked() && shape(&before, &g) {
                     dg_history.update(|h| {
-                        h.push(before.diagram_pos.clone());
+                        h.push(before.clone());
                         let extra = h.len().saturating_sub(50);
                         h.drain(..extra);
                     });
@@ -216,6 +219,12 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
         if let Ok(l) = crate::api::ws_equipment_library().await {
             equipment.set(l);
         }
+    });
+    let undo = Callback::new(move |()| {
+        let Some(back) = dg_history.try_update(|h| h.pop()).flatten() else { return };
+        undoing.set(true);
+        apply(&|g| { *g = back.clone(); Ok(()) });
+        undoing.set(false);
     });
     // The diagram tab shown, and the palette (placing a device into the shown diagram).
     let dg_tab: RwSignal<Option<cablepath_library::Diagram>> = RwSignal::new(None);
@@ -760,12 +769,7 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                     <crate::diagram_ui::PowerLoads gear=Signal::derive(gear) />
                     <button type="button" class="btn ghost" data-testid="diagram-undo"
                         disabled=move || dg_history.with(Vec::is_empty)
-                        on:click=move |_| {
-                            let Some(back) = dg_history.try_update(|h| h.pop()).flatten() else { return };
-                            undoing.set(true);
-                            apply(&|g| { g.diagram_pos = back.clone(); Ok(()) });
-                            undoing.set(false);
-                        }>{tr("Annuler le d\u{e9}placement")}</button>
+                        on:click=move |_| undo.run(())>{tr("Annuler la derni\u{e8}re modification")}</button>
                     <label class="check"><input type="checkbox" data-testid="diagram-move-group"
                         prop:checked=move || move_group.get() on:change=move |e| move_group.set(event_target_checked(&e)) />
                         {tr("D\u{e9}placer le groupe ensemble")}</label>
@@ -791,7 +795,27 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         })
                         on_reset=Callback::new(move |d: String| {
                             apply(&|g| { g.clear_diagram_pos(&d); Ok(()) });
-                        }) />
+                        })
+                        on_connect=Callback::new(move |(ai, ap, bi, bp): (String, String, String, String)| {
+                            let dir_of = |i: &str, p: &str| gear().item(i).and_then(|it| it.port(p).map(|(_, p)| p.dir));
+                            let (from, to) = if dir_of(&ai, &ap) == Some(cablepath_gear::Dir::In) {
+                                ((bi, bp), (ai, ap))
+                            } else {
+                                ((ai, ap), (bi, bp))
+                            };
+                            let end = |(item, port): (String, String)| cablepath_gear::End { item, port };
+                            apply(&|g| gear_link::patch(g, end(from.clone()), end(to.clone()), "").map(|_| ()));
+                        })
+                        on_delete=Callback::new(move |s: crate::diagram_ui::Sel| {
+                            apply(&|g| {
+                                match &s {
+                                    crate::diagram_ui::Sel::Node(d, id) => gear_link::remove_from_diagram(g, *d, id),
+                                    crate::diagram_ui::Sel::Link(a, b, f) => gear_link::remove_link(g, a, b, *f),
+                                }
+                                Ok(())
+                            });
+                        })
+                        on_undo=undo />
                     </div>
                 </div>
             </div>

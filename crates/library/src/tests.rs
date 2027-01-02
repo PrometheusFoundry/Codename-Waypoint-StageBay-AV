@@ -500,7 +500,7 @@ fn svg_wraps_long_device_names_to_fit_the_box() {
 
 mod pinned {
     use crate::Diagram;
-    use crate::diagram::{Pins, sub_diagram, with_pinned};
+    use crate::diagram::{Pins, sub_diagram, with_pinned, with_pinned_wires};
 
     #[test]
     fn empty_gear_still_has_a_master_canvas() {
@@ -529,6 +529,38 @@ mod pinned {
         assert_eq!(subs[0].devices, vec!["B".to_string()]);
         assert_eq!(subs[1].devices, vec!["A".to_string()]);
     }
+
+    #[test]
+    fn a_device_dropped_on_a_diagram_that_has_no_wire_is_kept() {
+        let mut pins = Pins::new();
+        pins.entry("MASTER".into())
+            .or_default()
+            .insert("B".into(), (0, 0));
+        let subs = with_pinned_wires(vec![sub_diagram(Diagram::Video, &[])], &pins, &[]);
+        assert_eq!(subs.len(), 2);
+        assert_eq!(subs[0].diagram, Diagram::Master);
+        assert_eq!(subs[0].devices, vec!["B".to_string()]);
+    }
+}
+
+#[test]
+fn deleting_a_block_or_a_link_removes_its_patches_and_spot() {
+    let mut g = sdi_gear();
+    gear_link::patch(&mut g, end("cam", "P1"), end("mon", "P1"), "C-01").unwrap();
+    gear_link::patch(&mut g, end("cam", "P2"), end("mon2", "P1"), "C-02").unwrap();
+    g.set_diagram_pos("VIDEO", "cam", 10, 10).unwrap();
+    let before = g.clone();
+    gear_link::remove_link(&mut g, "mon", "cam", crate::Family::Sdi);
+    assert_eq!(g.patches.len(), 1);
+    assert_eq!(g.patches[0].to.item, "mon2");
+    let mut g = before;
+    gear_link::remove_from_diagram(&mut g, Diagram::Video, "cam");
+    assert!(g.patches.is_empty() && g.diagram_pos.is_empty());
+    assert_eq!(
+        g.items.len(),
+        3,
+        "the device itself stays in the equipment list"
+    );
 }
 
 fn sdi_gear() -> cablepath_gear::Gear {
