@@ -23,6 +23,11 @@ pub fn check_pattern(p: &str) -> Result<String, StoreError> {
     if p.matches("{nnn}").count() != 1 {
         return Err(bad("« {nnn} » doit apparaître une seule fois"));
     }
+    if p.split_once("{nnn}")
+        .is_some_and(|(_, tail)| tail.contains('{'))
+    {
+        return Err(bad("après {nnn}, du texte simple seulement"));
+    }
     let rest = p
         .replace("{nnn}", "")
         .replace("{DEPT}", "")
@@ -59,7 +64,11 @@ pub fn prefix_of(pattern: &str, dept: Option<&str>, ty: Option<&str>) -> Option<
     if out.contains("{TYPE}") {
         out = out.replace("{TYPE}", &ty?);
     }
-    Some(out.replace("{nnn}", ""))
+    // Only the text before the number: `render` adds the text after it.
+    Some(
+        out.split_once("{nnn}")
+            .map_or(out.clone(), |(head, _)| head.to_string()),
+    )
 }
 
 /// The id for number `n` after `prefix` (3 digits at least).
@@ -125,6 +134,17 @@ mod tests {
         assert!(check_pattern("A B-{nnn}").is_err());
         assert!(check_pattern("{DEPT}/{nnn}").is_err());
         assert!(check_pattern(&format!("{}{{nnn}}", "A".repeat(40))).is_err());
+    }
+
+    #[test]
+    fn text_after_the_number_is_written_once() {
+        let p = "{DEPT}-{nnn}X";
+        let prefix = prefix_of(p, Some("audio"), None).unwrap();
+        assert_eq!(prefix, "AUD-");
+        assert_eq!(render(p, &prefix, 1), "AUD-001X");
+        // A token after the number would stay unexpanded: refused.
+        assert!(check_pattern("{nnn}-{DEPT}").is_err());
+        assert_eq!(check_pattern("{DEPT}-{nnn}X").unwrap(), "{DEPT}-{nnn}X");
     }
 
     #[test]
