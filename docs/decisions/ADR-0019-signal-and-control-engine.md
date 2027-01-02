@@ -71,6 +71,15 @@ fault there cannot end the show. The preview path (480 px, 5 images a second)
 is not used for output. Monitor assignments will be saved with the routes.
 NOT RUN: no real monitor, no real NDI.
 
+### Slice 7: sound channel map (built, pure)
+`signalnet::audiomap::AudioMap`: named outputs, each fed by one source channel
+(1-based) with a gain (-60 to +12 dB) and a mute. `check` reports channels the
+source lacks, channel 0, gain out of range, empty or duplicate names; nothing
+is clamped silently. `output_levels` turns the receiver's per-channel peaks
+into what each output would show. It changes no sample and opens no audio
+device; the audio output adapters (NDI out, WASAPI, ASIO, Dante) stay later,
+separate slices. Saving and a page come next. NOT RUN: real NDI sound.
+
 ## Not decided
 Where routes are saved (own table vs show-file kind), migration number
 (coordinate with slides and lower-thirds threads), SDK shipping.
