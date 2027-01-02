@@ -25,6 +25,8 @@ pub struct TracedRecord {
     /// How the cable travels (`tray`, `conduit`, `rack_to_rack`,
     /// `room_to_room` or `other:<text>`); `None` = not set (ADR-0022).
     pub route_type: Option<String>,
+    /// The section of the department this cable path is in (migration 54).
+    pub section: Option<String>,
 }
 
 /// A shared run (migration 7): a stretch of route saved once, used by
@@ -447,8 +449,8 @@ impl ProjectStore {
         tx.execute("DELETE FROM traced_routes", [])?;
         for (pos, r) in w.routes.iter().enumerate() {
             tx.execute(
-                "INSERT INTO traced_routes (position, route_id, cable_type, notes, drawing_source_id, department, route_type)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO traced_routes (position, route_id, cable_type, notes, drawing_source_id, department, route_type, section)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     pos as i64,
                     r.route_id,
@@ -456,7 +458,8 @@ impl ProjectStore {
                     r.notes,
                     r.drawing_source_id,
                     r.department,
-                    r.route_type
+                    r.route_type,
+                    r.section
                 ],
             )?;
             for (i, pick) in r.picks.iter().enumerate() {
@@ -606,7 +609,7 @@ impl ProjectStore {
         };
         let mut routes = {
             let mut stmt = self.conn.prepare(
-                "SELECT position, route_id, cable_type, notes, drawing_source_id, department, route_type
+                "SELECT position, route_id, cable_type, notes, drawing_source_id, department, route_type, section
                  FROM traced_routes ORDER BY position",
             )?;
             let rows = stmt.query_map([], |row| {
@@ -620,6 +623,7 @@ impl ProjectStore {
                         drawing_source_id: row.get(4)?,
                         department: row.get(5)?,
                         route_type: row.get(6)?,
+                        section: row.get(7)?,
                     },
                 ))
             })?;

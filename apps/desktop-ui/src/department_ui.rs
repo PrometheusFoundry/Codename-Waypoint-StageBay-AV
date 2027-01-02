@@ -78,6 +78,7 @@ pub fn DepartmentsPanel(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
                             <span style:color=color.clone()>{name.clone()}</span>
                         </label>
                         <span class="muted small mono dept-total">{total}</span>
+                        <SectionList ws=ws ctl=ctl department=key.clone() />
                     </li>
                 }
             })
@@ -92,6 +93,7 @@ pub fn DepartmentsPanel(ws: Workspace, ctl: ProjectCtl) -> impl IntoView {
         new_name.set(String::new());
     };
     view! {
+        <WorkingFor ws=ws />
         <section class="pane-section" data-testid="plan-departments">
             <h2 class="pane-title" title=tr("Trac\u{e9} par d\u{e9}partement : la couleur et la visibilit\u{e9} n'ont aucun effet sur les longueurs")>
                 {tr("D\u{e9}partements (parcours)")}
@@ -214,12 +216,43 @@ pub enum DeptChoice {
 /// click, or the number key), or type another name under "Other". Escape
 /// closes it and the points stay on the plan.
 #[component]
-pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl IntoView {
+pub fn DepartmentPrompt(
+    ws: Workspace,
+    on_choose: Callback<DeptChoice>,
+    /// When given, a department with a section list asks "which section?"
+    /// next, and new sections can be added there.
+    #[prop(optional)]
+    on_add_section: Option<Callback<(String, String)>>,
+) -> impl IntoView {
     let other = RwSignal::new(false);
+    // The department whose section is being asked (step two).
+    let step_dept = RwSignal::new(None::<String>);
+    let new_section = RwSignal::new(String::new());
+    // A department was picked: ask its section, or trace at once.
+    let pick_dept = move |key: String| {
+        if on_add_section.is_some() {
+            ws.active_department.set(Some(key.clone()));
+            ws.active_section.set(None);
+            step_dept.set(Some(key));
+        } else {
+            on_choose.run(DeptChoice::Existing(key));
+        }
+    };
+    let finish_section = move |section: Option<String>| {
+        let Some(key) = step_dept.get_untracked() else {
+            return;
+        };
+        ws.active_section.set(section);
+        step_dept.set(None);
+        new_section.set(String::new());
+        on_choose.run(DeptChoice::Existing(key));
+    };
     let name = RwSignal::new(String::new());
     let color = RwSignal::new(String::from("#c084fc"));
     let close = move || {
         ws.dept_prompt.set(false);
+        ws.dept_prompt_start.set(false);
+        step_dept.set(None);
         // An abandoned cable keeps no route type for the next one.
         ws.trace_route_type.set(String::new());
         other.set(false);
@@ -247,7 +280,7 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
                 view! {
                     <button type="button" class="btn dept-choice" data-testid="dept-choice"
                         data-dept=key.clone()
-                        on:click=move |_| on_choose.run(DeptChoice::Existing(key.clone()))>
+                        on:click=move |_| pick_dept(key.clone())>
                         <span class="dept-swatch" style:background=d.color.clone()></span>
                         <span class="dept-choice-name">{label}</span>
                         <kbd class="pal-key">{hint}</kbd>
@@ -269,12 +302,12 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
                 ev.stop_propagation();
                 confirm();
             }
-            k if !typing && k.len() == 1 => {
+            k if !typing && step_dept.get_untracked().is_none() && k.len() == 1 => {
                 if let Some(i) = k.chars().next().and_then(|c| c.to_digit(10)) {
                     let list = ws.departments.get_untracked();
                     if let Some(d) = (i as usize).checked_sub(1).and_then(|i| list.get(i)) {
                         ev.prevent_default();
-                        on_choose.run(DeptChoice::Existing(d.key.clone()));
+                        pick_dept(d.key.clone());
                     }
                 }
             }
@@ -287,9 +320,15 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
             <div class="pal dept-prompt" role="dialog" aria-modal="true"
                 aria-label=tr("D\u{e9}partement du c\u{e2}ble")
                 on:mousedown=|ev| ev.stop_propagation() on:keydown=on_key>
-                <h2 class="pane-title">{tr("\u{c0} quel d\u{e9}partement appartient ce c\u{e2}ble\u{a0}?")}</h2>
+                <div class:hidden=move || step_dept.get().is_some()>
+                <h2 class="pane-title">{move || if ws.dept_prompt_start.get() {
+                    tr("Pour quel d\u{e9}partement faites-vous des c\u{e2}bles\u{a0}?")
+                } else {
+                    tr("\u{c0} quel d\u{e9}partement appartient ce c\u{e2}ble\u{a0}?")
+                }}</h2>
                 <div class="dept-choices">{buttons}</div>
                 <button type="button" class="btn dept-choice" data-testid="dept-other"
+                    class:hidden=move || ws.dept_prompt_start.get()
                     class:active=move || other.get()
                     on:click=move |_| other.update(|o| *o = !*o)>
                     <span class="dept-swatch dept-swatch-other"></span>
@@ -309,7 +348,68 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
                             on:click=move |_| confirm()>{tr("Tracer")}</button>
                     </div>
                 })}
+                </div>
+                {move || step_dept.get().map(|key| {
+                    let dept_label = ws.departments.with(|v| v.iter().find(|d| d.key == key).map(dept_name))
+                        .unwrap_or_else(|| key.clone());
+                    let list = {
+                        let key = key.clone();
+                        move || ws.sections.get().into_iter()
+                            .filter(|s| s.department == key)
+                            .map(|s| {
+                                let n = s.name.clone();
+                                view! {
+                                    <button type="button" class="btn dept-choice" data-testid="section-choice"
+                                        on:click=move |_| finish_section(Some(n.clone()))>
+                                        <span class="dept-choice-name">{s.name.clone()}</span>
+                                    </button>
+                                }
+                            })
+                            .collect_view()
+                    };
+                    let add_key = key.clone();
+                    let add = move || {
+                        let n = new_section.get_untracked();
+                        if n.trim().is_empty() { return; }
+                        // Tracing makes a new section itself; without a trace
+                        // (the choice before drawing) it is added here.
+                        if let Some(cb) = on_add_section.filter(|_| ws.dept_prompt_start.get_untracked()) {
+                            cb.run((add_key.clone(), n.trim().to_string()));
+                        }
+                        // It is chosen at once: the core keeps the same spelling.
+                        finish_section(Some(n.trim().to_string()));
+                    };
+                    let add2 = add.clone();
+                    view! {
+                        <div data-testid="section-step"
+                            on:keydown=|ev: leptos::ev::KeyboardEvent| {
+                                if ev.key() != "Escape" { ev.stop_propagation(); }
+                            }>
+                            <h2 class="pane-title">{format!("{dept_label} \u{2014} {}", tr("quelle section\u{a0}?"))}</h2>
+                            <div class="dept-choices">{list}</div>
+                            <button type="button" class="btn dept-choice" data-testid="section-none"
+                                on:click=move |_| finish_section(None)>
+                                <span class="dept-choice-name">{tr("Aucune section")}</span>
+                            </button>
+                            <div class="dept-add dept-other-row">
+                                <input type="text" data-testid="section-new-name" maxlength="40"
+                                    placeholder=tr("Nouvelle section (ex. Sc\u{e8}ne principale)")
+                                    prop:value=move || new_section.get()
+                                    on:input=move |ev| new_section.set(event_target_value(&ev))
+                                    on:keydown=move |ev: leptos::ev::KeyboardEvent| {
+                                        if ev.key() == "Enter" { ev.prevent_default(); add2(); }
+                                    } />
+                                <button type="button" class="btn primary" data-testid="section-add"
+                                    disabled=move || new_section.with(|n| n.trim().is_empty())
+                                    on:click=move |_| add()>{tr("Ajouter et tracer")}</button>
+                            </div>
+                            <button type="button" class="btn" data-testid="section-back"
+                                on:click=move |_| step_dept.set(None)>{tr("\u{2190} Changer de d\u{e9}partement")}</button>
+                        </div>
+                    }
+                })}
                 <label class="bulk-field dept-route-type"
+                    class:hidden=move || step_dept.get().is_some() || ws.dept_prompt_start.get()
                     on:keydown=|ev: leptos::ev::KeyboardEvent| {
                         // Typing in the route type fields must not fire the
                         // pop-up's number shortcuts (Escape still closes it).
@@ -323,6 +423,78 @@ pub fn DepartmentPrompt(ws: Workspace, on_choose: Callback<DeptChoice>) -> impl 
                 </label>
                 <p class="pal-foot muted small">{tr("1 clic ou touche num\u{e9}rique \u{b7} \u{c9}chap : revenir au trac\u{e9}")}</p>
             </div>
+        </div>
+    }
+}
+
+/// "Cables for: Sound > Main stage  [Change]": what the next cable path is
+/// for, always visible above the department list. "Change" opens the same
+/// pop-up as starting a path.
+#[component]
+pub fn WorkingFor(ws: Workspace) -> impl IntoView {
+    let text = move || {
+        let key = ws.active_department.get()?;
+        let name = ws
+            .departments
+            .with(|v| v.iter().find(|d| d.key == key).map(dept_name))?;
+        Some(match ws.active_section.get() {
+            Some(s) if !s.is_empty() => format!("{name} \u{203a} {s}"),
+            _ => name,
+        })
+    };
+    view! {
+        <section class="pane-section working-for" data-testid="working-for">
+            <p class="small muted">{tr("Vous faites des c\u{e2}bles pour")}</p>
+            <p class="working-for-name" data-testid="working-for-name">
+                {move || text().unwrap_or_else(|| "\u{2014}".to_string())}
+            </p>
+            <button type="button" class="btn" data-testid="working-for-change"
+                on:click=move |_| {
+                    ws.dept_prompt_start.set(true);
+                    ws.dept_prompt.set(true);
+                }>{tr("Changer")}</button>
+        </section>
+    }
+}
+
+/// The sections of one department, with a field to add one.
+#[component]
+pub fn SectionList(ws: Workspace, ctl: ProjectCtl, department: String) -> impl IntoView {
+    let name = RwSignal::new(String::new());
+    let dept = department.clone();
+    let names = move || {
+        let d = dept.clone();
+        ws.sections
+            .get()
+            .into_iter()
+            .filter(|s| s.department == d)
+            .map(|s| view! { <li class="section-row" data-testid="section-row">{s.name}</li> })
+            .collect_view()
+    };
+    let add_dept = department.clone();
+    let add = move || {
+        let n = name.get_untracked();
+        if n.trim().is_empty() {
+            return;
+        }
+        ctl.on_section_add
+            .run((add_dept.clone(), n.trim().to_string()));
+        name.set(String::new());
+    };
+    let add2 = add.clone();
+    view! {
+        <ul class="section-list">{names}</ul>
+        <div class="dept-add section-add">
+            <input type="text" data-testid="section-pane-name" maxlength="40"
+                placeholder=tr("Nouvelle section")
+                prop:value=move || name.get()
+                on:input=move |ev| name.set(event_target_value(&ev))
+                on:keydown=move |ev: leptos::ev::KeyboardEvent| {
+                    if ev.key() == "Enter" { ev.prevent_default(); add2(); }
+                } />
+            <button type="button" class="btn" data-testid="section-pane-add"
+                disabled=move || name.with(|n| n.trim().is_empty())
+                on:click=move |_| add()>{tr("+ Section")}</button>
         </div>
     }
 }

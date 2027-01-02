@@ -1,7 +1,7 @@
 //! The pop-up that asks which department a finished cable belongs to (SSR).
 #![recursion_limit = "512"]
 use cablepath_app_dto::CableDepartmentDto;
-use cablepath_desktop_ui::department_ui::{DeptChoice, DepartmentPrompt};
+use cablepath_desktop_ui::department_ui::{DepartmentPrompt, DeptChoice};
 use cablepath_desktop_ui::workspace_state::Workspace;
 use leptos::prelude::*;
 
@@ -58,8 +58,11 @@ fn the_regroup_list_shows_unassigned_cables_with_one_square_per_department() {
             to: Some("B".into()),
             department: dept.map(str::to_string),
         };
-        ws.dept_cables
-            .set(vec![c("C-001", None), c("C-002", Some("video")), c("C-003", None)]);
+        ws.dept_cables.set(vec![
+            c("C-001", None),
+            c("C-002", Some("video")),
+            c("C-003", None),
+        ]);
         let html = view! { <DepartmentSorter ws=ws ctl=ProjectCtl::inert(true, true) /> }.to_html();
         // Default view: only the two unassigned cables, each with 2 squares,
         // plus the "all of these" row.
@@ -160,10 +163,48 @@ fn the_ceiling_form_checks_the_height_and_the_approval() {
     let ok = build_ceiling_input("10'", "TD", "2026-12-26").unwrap();
     assert_eq!(
         ok,
-        (Some(3_048_000), Some("TD".into()), Some("2026-12-26".into()))
+        (
+            Some(3_048_000),
+            Some("TD".into()),
+            Some("2026-12-26".into())
+        )
     );
     assert!(build_ceiling_input("10'", "TD", "").is_err());
     assert!(build_ceiling_input("10'", "TD", "26/12/2026").is_err());
     assert!(build_ceiling_input("0'", "", "").is_err());
     assert!(build_ceiling_input("abc", "", "").is_err());
+}
+
+#[test]
+fn the_bar_says_what_the_next_cable_is_for_and_sections_list_under_their_department() {
+    use cablepath_app_dto::CableSectionDto;
+    use cablepath_desktop_ui::department_ui::{SectionList, WorkingFor};
+    use cablepath_desktop_ui::project_ui::ProjectCtl;
+    let owner = Owner::new();
+    owner.with(|| {
+        let ws = Workspace::new();
+        ws.departments.set(vec![
+            d("audio", "Sound", "#ff5c5c"),
+            d("video", "Video", "#4da3ff"),
+        ]);
+        ws.sections.set(vec![
+            CableSectionDto {
+                department: "audio".into(),
+                name: "Main stage".into(),
+            },
+            CableSectionDto {
+                department: "video".into(),
+                name: "Projection".into(),
+            },
+        ]);
+        ws.active_department.set(Some("audio".into()));
+        ws.active_section.set(Some("Main stage".into()));
+        let bar = view! { <WorkingFor ws=ws /> }.to_html();
+        assert!(bar.contains("Sound \u{203a} Main stage"), "{bar}");
+        assert!(bar.contains("data-testid=\"working-for-change\""));
+        let list = view! { <SectionList ws=ws ctl=ProjectCtl::inert(true, false) department="audio".to_string() /> }
+            .to_html();
+        assert!(list.contains("Main stage"));
+        assert!(!list.contains("Projection"));
+    });
 }

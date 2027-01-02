@@ -45,6 +45,7 @@ fn route(id: &str) -> RouteSummary {
         drawing: None,
         department: None,
         route_type: None,
+        section: None,
     }
 }
 

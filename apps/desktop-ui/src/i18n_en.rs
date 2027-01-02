@@ -4570,4 +4570,27 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Trois lignes par \u{e9}tiquette, 1 \u{e0} 80 caract\u{e8}res. Cliquez un champ pour l'ajouter \u{e0} la ligne en cours ; l'aper\u{e7}u montre les noms de champs, jamais de vraies longueurs.", "Three lines per label, 1 to 80 characters. Click a field to add it to the current line; the preview shows field names, never real lengths."),
     ("Champ inconnu", "Unknown field"),
     ("Mod\u{e8}le par d\u{e9}faut", "Default template"),
+    (
+        "Pour quel d\u{e9}partement faites-vous des c\u{e2}bles\u{a0}?",
+        "Which department are you making cables for?",
+    ),
+    ("quelle section\u{a0}?", "which section?"),
+    ("Aucune section", "No section"),
+    (
+        "Nouvelle section (ex. Sc\u{e8}ne principale)",
+        "New section (e.g. Main stage)",
+    ),
+    ("Ajouter et tracer", "Add and draw"),
+    (
+        "\u{2190} Changer de d\u{e9}partement",
+        "\u{2190} Change department",
+    ),
+    ("Vous faites des c\u{e2}bles pour", "You are making cables for"),
+    ("Nouvelle section", "New section"),
+    ("+ Section", "+ Section"),
+    ("Changer", "Change"),
+    (
+        "Le plan est plat : entrez la hauteur de la salle, puis votre nom. Cette hauteur est ajout\u{e9}e deux fois \u{e0} chaque c\u{e2}ble (monter et redescendre).",
+        "The plan is flat: enter the room height, then your name. This height is added twice to every cable (up and back down).",
+    ),
 ];

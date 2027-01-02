@@ -486,11 +486,37 @@ fn ws_trace_typed(
     picks: Vec<String>,
     department: Option<String>,
     cable_type: Option<String>,
+    section: Option<String>,
     ws: State<'_, Workspace>,
 ) -> Result<WorkspaceStateDto, AppError> {
     with_ws(&ws, |w| {
-        w.trace_with_rule(&picks, department.as_deref(), cable_type.as_deref())
+        w.trace_with_section(
+            &picks,
+            department.as_deref(),
+            cable_type.as_deref(),
+            section.as_deref(),
+        )
     })
+}
+
+/// Add a section to a cable path department.
+#[tauri::command]
+fn ws_add_section(
+    department: String,
+    name: String,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.add_section(&department, &name))
+}
+
+/// Put cables in a section of their department (`None` clears it).
+#[tauri::command]
+fn ws_set_section_many(
+    route_ids: Vec<String>,
+    section: Option<String>,
+    ws: State<'_, Workspace>,
+) -> Result<WorkspaceStateDto, AppError> {
+    with_ws(&ws, |w| w.set_section_many(&route_ids, section.as_deref()))
 }
 
 /// Write the open plan with its traced routes as an SVG (ADR-0022).
@@ -2551,6 +2577,8 @@ pub fn run() {
             ws_remove_drawing,
             ws_trace,
             ws_trace_typed,
+            ws_add_section,
+            ws_set_section_many,
             ws_cable_id_pattern,
             ws_label_template,
             ws_export_plan_svg,

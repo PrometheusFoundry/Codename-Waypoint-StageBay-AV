@@ -122,7 +122,12 @@ impl Space {
             Space::VideoLed => &[Section::VideoLed, Section::Rigging],
             Space::MediaServer => &[Section::MediaServer],
             Space::Audio => &[Section::Audio],
-            Space::ShowControl => &[Section::LiveOps, Section::Lighting, Section::Cues, Section::Live],
+            Space::ShowControl => &[
+                Section::LiveOps,
+                Section::Lighting,
+                Section::Cues,
+                Section::Live,
+            ],
             Space::Network => &[Section::IpList, Section::Sources, Section::DmxMonitor],
             Space::Documentation => &[Section::Racks, Section::GearList],
             Space::Deliver => &[Section::Reports],
@@ -216,6 +221,18 @@ pub struct Workspace {
     pub dept_totals: RwSignal<Vec<(String, u32, Option<i64>)>>,
     /// Department a newly traced cable goes in.
     pub active_department: RwSignal<Option<String>>,
+    /// The sections of the departments (migration 54).
+    pub sections: RwSignal<Vec<cablepath_app_dto::CableSectionDto>>,
+    /// Section a newly traced cable goes in (of `active_department`).
+    pub active_section: RwSignal<Option<String>>,
+    /// The operator has said which department (and section) the cables of
+    /// this visit are for: the pop-up is not shown again until "Change".
+    pub scope_chosen: RwSignal<bool>,
+    /// Project the scope above was chosen in.
+    pub scope_project: RwSignal<String>,
+    /// The pop-up is open to choose the department before tracing (not to
+    /// finish a cable).
+    pub dept_prompt_start: RwSignal<bool>,
     /// The "which department?" pop-up is open for the cable being finished.
     pub dept_prompt: RwSignal<bool>,
     /// Route type picked in the new-cable pop-up (`""` = not set): applied
@@ -328,6 +345,11 @@ impl Workspace {
             dept_cables: RwSignal::new(Vec::new()),
             dept_totals: RwSignal::new(Vec::new()),
             active_department: RwSignal::new(None),
+            sections: RwSignal::new(Vec::new()),
+            active_section: RwSignal::new(None),
+            scope_chosen: RwSignal::new(false),
+            scope_project: RwSignal::new(String::new()),
+            dept_prompt_start: RwSignal::new(false),
             dept_prompt: RwSignal::new(false),
             trace_route_type: RwSignal::new(String::new()),
             view: RwSignal::new(None),

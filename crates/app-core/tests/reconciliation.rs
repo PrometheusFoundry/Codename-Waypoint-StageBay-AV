@@ -529,7 +529,7 @@ fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
     let sheet = root.join("originals/pull.csv");
     std::fs::write(
         &sheet,
-        "Gala 2026 · tirage;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
+        "Gala 2026 · tirage;;;\nRef;Alpha;Omega;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
     )
     .unwrap();
     let pre = ws.preview_pullsheet(&sheet, None).unwrap();
@@ -554,7 +554,7 @@ fn the_header_line_and_columns_chosen_in_review_are_applied_as_previewed() {
     let pre = ws.preview_pullsheet_with(&sheet, &read).unwrap();
     assert!(pre.missing.is_empty() && !pre.auto_mapped);
     assert_eq!(pre.header_line, 2);
-    assert_eq!(pre.headers, ["Ref", "Start", "End", "Kind"]);
+    assert_eq!(pre.headers, ["Ref", "Alpha", "Omega", "Kind"]);
     assert_eq!(pre.added, ["X-1", "X-2"]);
     let st = ws.apply_pullsheet().unwrap();
     let rows: Vec<_> = st
@@ -600,7 +600,7 @@ fn the_reading_of_the_applied_sheet_is_reused_for_the_same_header() {
     let sheet = root.join("originals/pull.csv");
     std::fs::write(
         &sheet,
-        "Gala 2026;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\n",
+        "Gala 2026;;;\nRef;Alpha;Omega;Kind\nX-1;RACK-01;PJ-01;SDI\n",
     )
     .unwrap();
     let mapped = SheetReadDto {
@@ -622,7 +622,7 @@ fn the_reading_of_the_applied_sheet_is_reused_for_the_same_header() {
     let mut ws = ProjectWorkspace::open(&root.join("P.cablepath")).unwrap();
     std::fs::write(
         &sheet,
-        "Gala 2026 rév. 2;;;\nRef;Start;End;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
+        "Gala 2026 rév. 2;;;\nRef;Alpha;Omega;Kind\nX-1;RACK-01;PJ-01;SDI\nX-2;RACK-01;SPK-L;XLR\n",
     )
     .unwrap();
     let pre = ws.preview_pullsheet(&sheet, None).unwrap();

@@ -293,7 +293,9 @@ pub fn App() -> impl IntoView {
         on_export: Callback::new(move |kind: &'static str| {
             leptos::task::spawn_local(async move {
                 needs_note.set(Some(
-                    crate::api::ws_export_cable_needs(kind).await.map(|r| r.path),
+                    crate::api::ws_export_cable_needs(kind)
+                        .await
+                        .map(|r| r.path),
                 ));
             });
         }),
@@ -384,6 +386,13 @@ pub fn App() -> impl IntoView {
         sheet_links.set(st.sheet_links.clone());
         tk_groups.set(st.takeoff_groups.clone());
         ws.departments.set(st.departments.clone());
+        ws.sections.set(st.sections.clone());
+        // Another project: the pop-up asks again.
+        if ws.scope_project.get_untracked() != st.project_path {
+            ws.scope_project.set(st.project_path.clone());
+            ws.scope_chosen.set(false);
+            ws.active_section.set(None);
+        }
         ws.route_depts.set(
             st.cable_list
                 .routes
@@ -642,14 +651,23 @@ pub fn App() -> impl IntoView {
                         // The route type picked while tracing goes on the new cable
                         // (ADR-0022): a second, separate save; a refusal is shown
                         // and the traced cable stays.
-                        let st = if matches!(cmd, "ws_trace" | "ws_trace_typed" | "ws_trace_named_department") {
+                        let st = if matches!(
+                            cmd,
+                            "ws_trace" | "ws_trace_typed" | "ws_trace_named_department"
+                        ) {
                             let typed = crate::route_type_ui::route_type_of(
                                 &ws.trace_route_type.get_untracked(),
                             );
                             ws.trace_route_type.set(String::new());
                             let before: Vec<String> = wst.with_untracked(|w| {
                                 w.as_ref()
-                                    .map(|w| w.cable_list.routes.iter().map(|r| r.route_id.clone()).collect())
+                                    .map(|w| {
+                                        w.cable_list
+                                            .routes
+                                            .iter()
+                                            .map(|r| r.route_id.clone())
+                                            .collect()
+                                    })
                                     .unwrap_or_default()
                             });
                             let fresh = st
@@ -922,20 +940,42 @@ pub fn App() -> impl IntoView {
                 plan_error,
                 true,
             );
+        } else if ws.scope_chosen.get_untracked() {
+            // The department and section were chosen when the path started.
+            let key = ws.active_department.get_untracked();
+            let section = ws.active_section.get_untracked();
+            invoke_ws(
+                "ws_trace_typed",
+                crate::api::ws_trace_typed_args(&p, key.as_deref(), None, section.as_deref()),
+                plan_error,
+                true,
+            );
         } else {
             // A new cable asks which department it belongs to first.
+            ws.dept_prompt_start.set(false);
             ws.dept_prompt.set(true);
         }
     });
     let on_trace_in = Callback::new(move |choice: crate::department_ui::DeptChoice| {
         ws.dept_prompt.set(false);
         let p = picks.get_untracked();
+        // Chosen before tracing: remember it and let the operator draw.
+        if ws.dept_prompt_start.get_untracked() {
+            ws.dept_prompt_start.set(false);
+            if let crate::department_ui::DeptChoice::Existing(key) = &choice {
+                ws.active_department.set(Some(key.clone()));
+                ws.scope_chosen.set(true);
+                return;
+            }
+        }
         match choice {
             crate::department_ui::DeptChoice::Existing(key) => {
                 ws.active_department.set(Some(key.clone()));
+                ws.scope_chosen.set(true);
+                let section = ws.active_section.get_untracked();
                 invoke_ws(
                     "ws_trace_typed",
-                    crate::api::ws_trace_typed_args(&p, Some(&key), None),
+                    crate::api::ws_trace_typed_args(&p, Some(&key), None, section.as_deref()),
                     plan_error,
                     true,
                 );
@@ -1740,6 +1780,14 @@ pub fn App() -> impl IntoView {
                 true,
             )
         }),
+        on_section_add: Callback::new(move |(department, name): (String, String)| {
+            invoke_ws(
+                "ws_add_section",
+                crate::api::ws_add_section_args(&department, &name),
+                run_error,
+                true,
+            )
+        }),
         on_set_ceiling: Callback::new(
             move |(h, by, date): (Option<i64>, Option<String>, Option<String>)| {
                 invoke_ws(
@@ -1980,7 +2028,7 @@ pub fn App() -> impl IntoView {
             <WorkspaceTools ws=ws picks=picks vb=vb extents=p.plan.extents snaps=p.plan.snaps.clone()
                 layers=p.plan.layers.clone() on_finish=on_finish section=section
                 calibrate=wst.with_untracked(Option::is_some).then_some(calibrate_ctl) />
-            <crate::department_ui::DepartmentPrompt ws=ws on_choose=on_trace_in />
+            <crate::department_ui::DepartmentPrompt ws=ws on_choose=on_trace_in on_add_section=project_ctl.on_section_add />
         }
         .into_any();
         let inventory = view! {
@@ -2018,7 +2066,7 @@ pub fn App() -> impl IntoView {
                 gear_list: None,
                 rigging: None,
                 audio_strips: None,
-            net_routes: None,
+                net_routes: None,
                 cue_list: Default::default(),
                 cue_problems: Vec::new(),
                 validation: Vec::new(),

@@ -207,6 +207,16 @@ const CABLE_ID: &[&str] = &[
     "etiquette",
     "label",
     "#",
+    "cable name",
+    "nom du cable",
+    "nom cable",
+    "cable label",
+    "numero",
+    "num",
+    "no",
+    "run",
+    "line",
+    "ligne",
 ];
 const FROM: &[&str] = &[
     "de",
@@ -216,6 +226,12 @@ const FROM: &[&str] = &[
     "depart",
     "point a",
     "equipement source",
+    "start",
+    "debut",
+    "loc a",
+    "location a",
+    "end a",
+    "orig",
 ];
 const TO: &[&str] = &[
     "a",
@@ -225,6 +241,13 @@ const TO: &[&str] = &[
     "arrivee",
     "point b",
     "equipement destination",
+    "vers",
+    "end",
+    "fin",
+    "loc b",
+    "location b",
+    "end b",
+    "dest",
 ];
 const CABLE_TYPE: &[&str] = &[
     "type de cable",
@@ -286,13 +309,37 @@ pub fn normalize(header: &str) -> String {
 }
 
 fn find(headers: &[String], names: &[&str], taken: &[usize]) -> Option<usize> {
-    names.iter().find_map(|n| {
+    // Exact names first, in priority order.
+    let exact = names.iter().find_map(|n| {
         headers
             .iter()
             .enumerate()
             .find(|(i, h)| !taken.contains(i) && normalize(h) == *n)
             .map(|(i, _)| i)
+    });
+    if exact.is_some() {
+        return exact;
+    }
+    // Then a header that contains a name as whole words (`Source Location`, `From (Device)`,
+    // `Destination Equipment`). A name shorter than four letters (`de`, `to`, `a`) counts only
+    // at the start of the header, so `Qty to pull` is never a destination.
+    names.iter().find_map(|n| {
+        headers
+            .iter()
+            .enumerate()
+            .find(|(i, h)| !taken.contains(i) && contains_words(&normalize(h), n))
+            .map(|(i, _)| i)
     })
+}
+
+fn contains_words(header: &str, name: &str) -> bool {
+    if name.len() < 4 {
+        return header
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with(' '));
+    }
+    let padded = format!(" {header} ");
+    padded.contains(&format!(" {name} "))
 }
 
 /// Map columns from the header names. Required: cable id, from, to.
@@ -950,7 +997,7 @@ fn build(source: Source, options: &ReadOptions) -> Result<PullSheet, PullSheetEr
             .iter()
             .take(HEAD_LINES)
             .position(|(_, r)| auto_mapping(r).is_ok())
-            .unwrap_or(0),
+            .unwrap_or_else(|| best_header_guess(&records)),
     };
     let header_line = records[at].0;
     let headers = records[at].1.clone();
@@ -999,6 +1046,27 @@ fn build(source: Source, options: &ReadOptions) -> Result<PullSheet, PullSheetEr
         missing,
         ambiguous,
     })
+}
+
+/// When no line maps the required columns, the line of the first lines that names the most
+/// of them, so the mapping screen opens on the real header and not on a title.
+fn best_header_guess(records: &[(usize, Vec<String>)]) -> usize {
+    let score = |r: &[String]| {
+        let headers = r.to_vec();
+        [CABLE_ID, FROM, TO, CABLE_TYPE, LENGTH]
+            .iter()
+            .filter(|names| find(&headers, names, &[]).is_some())
+            .count()
+    };
+    records
+        .iter()
+        .take(HEAD_LINES)
+        .enumerate()
+        .fold((0usize, 0usize), |best, (i, (_, r))| {
+            let s = score(r);
+            if s > best.1 { (i, s) } else { best }
+        })
+        .0
 }
 
 /// An explicit mapping: every column exists and none is used twice.

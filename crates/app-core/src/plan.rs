@@ -39,6 +39,8 @@ pub struct PlanSession {
     departments: Vec<Option<String>>,
     /// Route type per route (ADR-0022); `None` = not set.
     route_types: Vec<Option<String>>,
+    /// Section per route (migration 54); `None` = no section.
+    sections: Vec<Option<String>>,
     /// The applied stock inventory, when there is one.
     inventory: Option<Inventory>,
     /// Percentage slack per cable type (ADR-0003).
@@ -100,6 +102,7 @@ impl PlanSession {
             notes: Vec::new(),
             departments: Vec::new(),
             route_types: Vec::new(),
+            sections: Vec::new(),
             inventory: None,
             slack: SlackSettings::new(),
             runs: Vec::new(),
@@ -308,6 +311,7 @@ impl PlanSession {
         self.notes.push(String::new());
         self.departments.push(None);
         self.route_types.push(None);
+        self.sections.push(None);
         Ok(())
     }
 
@@ -470,6 +474,7 @@ impl PlanSession {
         self.notes.pop();
         self.departments.pop();
         self.route_types.pop();
+        self.sections.pop();
     }
 
     /// Remove one traced route by id.
@@ -481,6 +486,7 @@ impl PlanSession {
         self.notes.remove(i);
         self.departments.remove(i);
         self.route_types.remove(i);
+        self.sections.remove(i);
         Ok(())
     }
 
@@ -514,6 +520,10 @@ impl PlanSession {
             .map(|id| self.index(id))
             .collect::<Result<Vec<_>, _>>()?;
         for i in idx {
+            if self.departments[i].as_deref() != key {
+                // A section belongs to one department.
+                self.sections[i] = None;
+            }
             self.departments[i] = key.map(str::to_string);
         }
         Ok(())
@@ -542,6 +552,33 @@ impl PlanSession {
         Ok(())
     }
 
+    /// Set the section of the listed routes (`None` = no section). The
+    /// workspace checks that the section belongs to each route's department.
+    pub(crate) fn set_sections(
+        &mut self,
+        route_ids: &[String],
+        value: Option<&str>,
+    ) -> Result<(), AppError> {
+        let idx = route_ids
+            .iter()
+            .map(|id| self.index(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        for i in idx {
+            self.sections[i] = value.map(str::to_string);
+        }
+        Ok(())
+    }
+
+    /// The id of the route traced last.
+    pub(crate) fn last_route_id(&self) -> Option<String> {
+        self.traced.last().map(|t| t.route.id.clone())
+    }
+
+    /// The department of a traced route, if it has one.
+    pub(crate) fn department_of(&self, route_id: &str) -> Result<Option<String>, AppError> {
+        Ok(self.departments[self.index(route_id)?].clone())
+    }
+
     /// The traced routes alone, without the drawing: what is needed to
     /// calculate them again once this drawing is closed (ADR-0011).
     pub(crate) fn into_traced(self) -> Vec<TracedRoute> {
@@ -559,6 +596,7 @@ impl PlanSession {
                 drawing_source_id: None,
                 department: self.departments[i].clone(),
                 route_type: self.route_types[i].clone(),
+                section: self.sections[i].clone(),
             })
             .collect()
     }
@@ -578,6 +616,7 @@ impl PlanSession {
         self.notes.clear();
         self.departments.clear();
         self.route_types.clear();
+        self.sections.clear();
         self.restore(&records)
     }
 
@@ -598,6 +637,7 @@ impl PlanSession {
                     self.notes[i] = r.notes.clone();
                     self.departments[i] = r.department.clone();
                     self.route_types[i] = r.route_type.clone();
+                    self.sections[i] = r.section.clone();
                 }
                 Err(e) => failed.push((r.clone(), e.to_string())),
             }
@@ -635,8 +675,9 @@ impl ProjectSource for PlanSession {
             .zip(&self.notes)
             .zip(&self.departments)
             .zip(&self.route_types)
+            .zip(&self.sections)
             .map(
-                |((((t, cable_type), notes), department), route_type)| RouteSummary {
+                |(((((t, cable_type), notes), department), route_type), section)| RouteSummary {
                     route_id: t.route.id.clone(),
                     label: if self.synthetic {
                         format!("SYNTHETIC: {}", t.label)
@@ -656,6 +697,7 @@ impl ProjectSource for PlanSession {
                     drawing: None,
                     department: department.clone(),
                     route_type: route_type.clone(),
+                    section: section.clone(),
                 },
             )
             .collect()

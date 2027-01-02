@@ -449,7 +449,7 @@ fn old_projects_migrate_without_touching_existing_data() {
          DROP TABLE workspace_drawings;
          ALTER TABLE traced_routes DROP COLUMN drawing_source_id;
          ALTER TABLE shared_runs DROP COLUMN drawing_source_id;
-         DROP TABLE cable_departments; DROP TABLE cable_label_template; DROP TABLE cable_id_counter; DROP TABLE cable_id_rule; ALTER TABLE traced_routes DROP COLUMN route_type; ALTER TABLE traced_routes DROP COLUMN department;
+         DROP TABLE cable_departments; DROP TABLE cable_label_template; DROP TABLE cable_id_counter; DROP TABLE cable_id_rule; DROP TABLE cable_sections; ALTER TABLE traced_routes DROP COLUMN section; ALTER TABLE traced_routes DROP COLUMN route_type; ALTER TABLE traced_routes DROP COLUMN department;
          DELETE FROM schema_migrations WHERE version >= 18;",
     )
     .unwrap();

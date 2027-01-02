@@ -125,6 +125,8 @@ pub struct ProjectCtl {
     pub on_department_style: Callback<(String, Option<String>, Option<bool>)>,
     /// New department: (name, `#rrggbb`).
     pub on_department_add: Callback<(String, String)>,
+    /// Add a section to a department: (department key, name).
+    pub on_section_add: Callback<(String, String)>,
     pub export_result: RwSignal<Option<Result<ExportResultDto, String>>>,
     /// `"csv"`, `"xlsx"`, `"pdf"`, `"json"`, or the plan picture `"svg"` / `"png"`.
     pub on_export: Callback<&'static str>,
@@ -275,6 +277,7 @@ impl ProjectCtl {
             on_remove_slack: Callback::new(|_: Option<String>| {}),
             on_department_style: Callback::new(|_: (String, Option<String>, Option<bool>)| {}),
             on_department_add: Callback::new(|_: (String, String)| {}),
+            on_section_add: Callback::new(|_: (String, String)| {}),
             export_result: RwSignal::new(None),
             on_export: Callback::new(|_: &'static str| {}),
             takeoff: crate::takeoff::TakeoffCtl::inert(),
@@ -2038,6 +2041,9 @@ pub fn CeilingCard(ws: crate::workspace_state::Workspace, ctl: ProjectCtl) -> im
             <h2 class="pane-title" title=tr("Le plan est en 2D : cette hauteur est ajout\u{e9}e deux fois \u{e0} chaque c\u{e2}ble trac\u{e9} (mont\u{e9}e et descente), sur une ligne \u{e0} part dans son calcul.")>
                 {tr("Hauteur sous plafond")}
             </h2>
+            <p class="small muted" data-testid="ceiling-help">
+                {tr("Le plan est plat : entrez la hauteur de la salle, puis votre nom. Cette hauteur est ajout\u{e9}e deux fois \u{e0} chaque c\u{e2}ble (monter et redescendre).")}
+            </p>
             <form class="slack-form" data-testid="ceiling-form"
                 on:submit=move |ev| { ev.prevent_default(); save(); }>
                 <label>

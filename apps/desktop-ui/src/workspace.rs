@@ -18,6 +18,14 @@ pub fn set_tool(ws: Workspace, picks: RwSignal<Vec<String>>, tool: Tool) {
         picks.set(Vec::new());
         ws.calib.set(Vec::new());
         ws.pick_cursor.set(None);
+        // Starting a cable path: say first which department it is for.
+        if tool == Tool::Route
+            && !ws.scope_chosen.get_untracked()
+            && !ws.departments.with_untracked(Vec::is_empty)
+        {
+            ws.dept_prompt_start.set(true);
+            ws.dept_prompt.set(true);
+        }
     }
     ws.tool.set(tool);
 }
