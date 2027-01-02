@@ -361,3 +361,16 @@ fn a_group_gets_a_frame_in_the_diagram_and_undo_starts_disabled() {
     let tag = &html[at..at + html[at..].find('>').unwrap()];
     assert!(tag.contains("disabled"), "{tag}");
 }
+
+#[test]
+fn the_device_list_has_categories_search_and_a_group_filter() {
+    let mut g = Gear::default();
+    g.add_item("SB", "Stage box").unwrap();
+    g.add_item("CON", "Console").unwrap();
+    g.items[0].group = "Audio".into();
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    assert!(html.contains("gear-search") && html.contains("gear-filter"), "{html}");
+    // One category for the typed group, one for the device without a group.
+    assert_eq!(html.matches("data-testid=\"gear-cat\"").count(), 2, "{html}");
+    assert!(html.contains("gear-item-SB") && html.contains("gear-item-CON"), "{html}");
+}
