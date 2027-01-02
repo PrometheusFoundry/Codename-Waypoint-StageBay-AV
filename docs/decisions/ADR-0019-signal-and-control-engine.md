@@ -80,6 +80,20 @@ into what each output would show. It changes no sample and opens no audio
 device; the audio output adapters (NDI out, WASAPI, ASIO, Dante) stay later,
 separate slices. Saving and a page come next. NOT RUN: real NDI sound.
 
+### Slice 8: screen output path (decision, first piece built)
+Decision (coordinator call, changeable): draw an NDI picture full screen with
+a **separate helper process** (`--ndi-output`) that owns one borderless window
+on the assigned monitor, not the web windows of the player (frames would go
+through the web layer and stutter above 720p30). The window libraries are
+`tao` (Apache-2.0) and `softbuffer` (MIT OR Apache-2.0); both are already in
+the lockfile through Tauri, so no new package enters the tree, but each becomes
+a direct dependency of the helper when it is wired (offline, CPU drawing,
+maintenance follows Tauri). Built now: `signalnet::present` (`fit` keeps the
+picture's shape with black bars; `blit_bgra` copies a frame into a window
+buffer, honours the line stride, refuses short data). Not built: the receiver
+loop at full rate, the window, the helper start/stop from the route state.
+NOT RUN: any real window, real NDI, Windows.
+
 ## Not decided
 Where routes are saved (own table vs show-file kind), migration number
 (coordinate with slides and lower-thirds threads), SDK shipping.
