@@ -103,3 +103,10 @@ fn picture_types_are_a_short_list() {
     assert_eq!(picture_type("a.html"), None);
     assert_eq!(picture_type("noextension"), None);
 }
+
+#[test]
+fn the_page_keeps_a_hidden_picture_hidden() {
+    // `display:block` on the picture would otherwise beat the `hidden` attribute
+    // and show a broken-image box when there is no preview.
+    assert!(PAGE.contains("#nextpic[hidden]{display:none}"));
+}
