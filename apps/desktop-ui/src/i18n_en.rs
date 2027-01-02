@@ -4556,4 +4556,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("R\u{e8}gle d'identifiant des c\u{e2}bles", "Cable ID rule"),
     ("Les identifiants d\u{e9}j\u{e0} donn\u{e9}s ne changent jamais. {DEPT} = d\u{e9}partement, {TYPE} = type de c\u{e2}ble connu au trac\u{e9}, {nnn} = num\u{e9}ro (une seule fois). Sans d\u{e9}partement ou type connu, le c\u{e2}ble prend le prochain C-nnn.", "Ids already issued never change. {DEPT} = department, {TYPE} = cable type known when traced, {nnn} = number (once). With no known department or type, the cable takes the next C-nnn."),
     ("Exemple", "Example"),
+    ("Majoration de parcours", "Path allowance"),
+    ("Cinq longueurs", "Five lengths"),
+    ("Longueur requise", "Required length"),
+    ("Stock standard", "Standard stock"),
 ];

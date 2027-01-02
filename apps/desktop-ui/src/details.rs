@@ -7,7 +7,7 @@ use crate::format::{UnitMode, format_length, joint_label};
 use crate::i18n::tr;
 use crate::icons;
 use crate::inspector::InspectorTab;
-use cablepath_app_dto::{ContributionSourceDto, SeverityDto};
+use cablepath_app_dto::{CalculationResultDto, ContributionSourceDto, RuleKindDto, SeverityDto};
 use leptos::prelude::*;
 
 /// "Type de câble" and "Connecteur" of a route. The select offers the
@@ -377,6 +377,7 @@ pub fn RouteDetails(
                     {untraced}
                 </div>
             </details>
+            <FiveLengths result=r.clone() units=units />
             <details class="ins" open=true>
                 <summary>{tr("C\u{e2}ble")}</summary>
                 <div class="ins-body">
@@ -404,6 +405,73 @@ pub fn RouteDetails(
                 </div>
             </details>
         </section>
+    }
+}
+
+/// The five lengths of one cable, read from its calculation result only
+/// (nothing is calculated or filled here): measured path, allowances other
+/// than slack, slack, required length and the chosen stock total. `None`
+/// where the cable is unresolved or the value does not exist.
+pub fn five_lengths(r: &CalculationResultDto) -> [Option<i64>; 5] {
+    if !shows_resolved(r) {
+        return [None; 5];
+    }
+    let rules = |slack: bool| {
+        r.contributions
+            .iter()
+            .filter_map(|c| match &c.source {
+                ContributionSourceDto::Rule { kind, .. }
+                    if (*kind == RuleKindDto::Slack) == slack =>
+                {
+                    Some(c.length_um)
+                }
+                _ => None,
+            })
+            .try_fold(0i64, |a, l| a.checked_add(l))
+    };
+    let pieces = r.stock.pieces_um();
+    let stock = if pieces.is_empty() {
+        None
+    } else {
+        pieces.iter().try_fold(0i64, |a, l| a.checked_add(*l))
+    };
+    [
+        r.measured_path_um,
+        rules(false),
+        rules(true),
+        r.required_length_um,
+        stock,
+    ]
+}
+
+/// The fold showing the five lengths of a cable (closed by default).
+#[component]
+pub fn FiveLengths(result: CalculationResultDto, units: UnitMode) -> impl IntoView {
+    let values = five_lengths(&result);
+    let names = [
+        tr("Parcours mesur\u{e9}"),
+        tr("Majoration de parcours"),
+        tr("Mou"),
+        tr("Longueur requise"),
+        tr("Stock standard"),
+    ];
+    let rows = names
+        .into_iter()
+        .zip(values)
+        .enumerate()
+        .map(|(i, (name, v))| {
+            let cell = match v {
+                Some(um) => view! { <strong class="mono val" data-testid=format!("rd-five-{i}")>{format_length(um, units)}</strong> }.into_any(),
+                None => view! { <strong class="unresolved" data-testid=format!("rd-five-{i}")>{unresolved()}</strong> }.into_any(),
+            };
+            view! { <div class="rd-row"><span class="rd-label">{name}</span>{cell}</div> }
+        })
+        .collect_view();
+    view! {
+        <details class="ins" data-testid="rd-five">
+            <summary>{tr("Cinq longueurs")}</summary>
+            <div class="ins-body">{rows}</div>
+        </details>
     }
 }
 
