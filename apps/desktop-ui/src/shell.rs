@@ -99,7 +99,7 @@ pub fn ProjectToolbar(
             {ask(ProjectAction::Open, "btn", "project-open", tr("Ouvrir"))}
             {children.map(|c| c())}
             <details class="by-path">
-                <summary>{tr("Par chemin")}</summary>
+                <summary>{tr("Saisir l'emplacement du fichier")}</summary>
                 <input type="text" class="mono" data-testid="project-path" aria-label=tr("Projet (.cablepath)")
                     placeholder=tr("Chemin complet du dossier du projet (.cablepath ajout\u{e9} s'il manque)")
                     value=path.get_untracked() prop:value=move || path.get()

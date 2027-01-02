@@ -576,7 +576,7 @@ fn drawer_shows_the_core_total_of_resolved_routes_only() {
     );
     let unresolved = testid_text(&html, "takeoff-unresolved", "</span>");
     assert_eq!(unresolved, "2");
-    assert!(html.contains("exclus du total"));
+    assert!(html.contains("pas encore mesur\u{e9}s"));
     let stock = testid_text(&html, "takeoff-stock", "</span>");
     assert_eq!(stock, "1 \u{d7} 30.000 m (CAT-2026-01)");
 }
@@ -2383,4 +2383,46 @@ fn parse_cable_needs_round_trips_and_requires_departments() {
     assert_eq!(parse_cable_needs(&json), Ok(dto));
     let bad = json.replace("\"departments\"", "\"departements\"");
     assert!(parse_cable_needs(&bad).is_err());
+}
+
+#[test]
+fn missing_cable_type_only_gets_the_plain_badge() {
+    use cablepath_desktop_ui::components::only_needs_cable_type;
+    let finding = |severity, code: &str| FindingDto {
+        severity,
+        code: code.into(),
+        subject: "x".into(),
+        message: "m".into(),
+    };
+    let list = |r| {
+        view! {
+            <RouteList
+                entries=vec![entry(r)]
+                selected=Signal::derive(|| None)
+                on_select=Callback::new(|_| {})
+                units=Signal::stored(UnitMode::Metres)
+            />
+        }
+        .to_html()
+    };
+    // Measured in full, only the catalog is missing: plain words.
+    let mut r = resolved();
+    r.resolved = false;
+    r.required_length_um = None;
+    r.findings = vec![finding(SeverityDto::Error, "STOCK_CATALOG_MISSING")];
+    assert!(only_needs_cable_type(&r));
+    let html = list(r.clone());
+    assert!(html.contains("needs-cable-type") && !html.contains("NON RÉSOLU"));
+    // Another blocking finding too: the cause is not only the type, so the
+    // general badge stays.
+    r.findings.push(finding(SeverityDto::Error, "SOMETHING_ELSE"));
+    assert!(!only_needs_cable_type(&r));
+    assert!(list(r.clone()).contains("NON RÉSOLU"));
+    // Not measured in full: general badge.
+    let mut r = resolved();
+    r.resolved = false;
+    r.required_length_um = None;
+    r.measured_path_um = None;
+    r.findings = vec![finding(SeverityDto::Error, "STOCK_CATALOG_MISSING")];
+    assert!(!only_needs_cable_type(&r));
 }

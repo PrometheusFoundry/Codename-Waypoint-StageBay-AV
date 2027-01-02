@@ -744,7 +744,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Langue", "Language"),
     ("Typographie", "Typography"),
     ("Explorateur", "Explorer"),
-    ("Par chemin", "By path"),
+    ("Saisir l'emplacement du fichier", "Type the file location"),
+    ("Type de c\u{e2}ble requis", "Needs a cable type"),
     (
         "Cette d\u{e9}mo dans le navigateur ne lit pas de fichiers. L'application de bureau ouvre les DWG et les DXF.",
         "This browser demo does not read files. The desktop app opens DWG and DXF files.",
@@ -1539,7 +1540,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("D\u{c9}PASSEMENT 2^53 \u{b5}m", "OVERFLOW 2^53 \u{b5}m"),
     ("R\u{e9}solus", "Resolved"),
     ("Non r\u{e9}solus", "Unresolved"),
-    ("exclus du total", "excluded from the total"),
+    ("pas encore mesur\u{e9}s", "not measured yet"),
     ("Total requis (r\u{e9}solus)", "Total required (resolved)"),
     ("Stock requis", "Stock required"),
     ("non r\u{e9}solus", "unresolved"),

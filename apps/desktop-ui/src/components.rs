@@ -149,6 +149,31 @@ pub(crate) fn unresolved_badge() -> impl IntoView {
     view! { <span class="chip bad">{unresolved()}</span> }
 }
 
+/// True when the only reason a cable has no length is that it has no cable
+/// type: the drawing was measured in full and the catalog is the missing piece.
+/// The cause is never guessed: any other finding or unmeasured segment keeps
+/// the general NON RÉSOLU badge.
+pub fn only_needs_cable_type(r: &CalculationResultDto) -> bool {
+    r.measured_path_um.is_some()
+        && r.unresolved_segments.is_empty()
+        && r.findings.iter().any(|f| f.code == "STOCK_CATALOG_MISSING")
+        && !r
+            .findings
+            .iter()
+            .any(|f| f.severity == SeverityDto::Error && f.code != "STOCK_CATALOG_MISSING")
+}
+
+/// The badge of an unresolved cable: in plain words when the cable type is
+/// the only thing missing, the general NON RÉSOLU badge otherwise.
+pub(crate) fn unresolved_badge_for(r: &CalculationResultDto) -> impl IntoView {
+    if only_needs_cable_type(r) {
+        view! { <span class="chip bad" data-testid="needs-cable-type">{tr("Type de c\u{e2}ble requis")}</span> }
+            .into_any()
+    } else {
+        unresolved_badge().into_any()
+    }
+}
+
 #[component]
 pub fn RouteList(
     entries: Vec<RouteEntry>,
@@ -171,7 +196,7 @@ pub fn RouteList(
                 let um = e.result.required_length_um;
                 ("dot ok", view! { <span class="mono val">{move || um.map(|v| format_length(v, units.get()))}</span> }.into_any())
             } else {
-                ("dot bad", unresolved_badge().into_any())
+                ("dot bad", unresolved_badge_for(&e.result).into_any())
             };
             let hidden = move || {
                 filter.is_some_and(|f| {

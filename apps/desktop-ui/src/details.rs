@@ -242,7 +242,7 @@ pub fn RouteDetails(
     let status = if ok {
         view! { <span class="chip ok">{tr("R\u{e9}solu")}</span> }.into_any()
     } else {
-        unresolved_badge().into_any()
+        crate::components::unresolved_badge_for(&entry.result).into_any()
     };
     let result = entry.result.clone();
     // A join (ADR-0003) is shown as a warning with the core's own message.
