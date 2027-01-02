@@ -212,3 +212,49 @@ fn route(a: (i32, i32), b: (i32, i32), forward: bool) -> (String, (i32, i32)) {
         )
     }
 }
+
+/// Padding between the devices of a group and its frame, and room for the frame's label above.
+pub const FRAME_PAD: i32 = 12;
+pub const FRAME_LABEL_H: i32 = 16;
+
+/// A frame drawn around the devices of one group (room, zone or department) in a diagram.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub label: String,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+/// One frame per non-empty group that has at least two devices in `nodes`: the smallest box
+/// holding them plus padding. `groups` maps a device id to its group text (trimmed here). A
+/// frame is drawing only: it never changes wiring or positions. Sorted by label.
+pub fn frames(nodes: &[Node], groups: &BTreeMap<String, String>) -> Vec<Frame> {
+    let mut by: BTreeMap<String, Vec<&Node>> = BTreeMap::new();
+    for n in nodes {
+        if let Some(g) = groups
+            .get(&n.id)
+            .map(|g| g.trim())
+            .filter(|g| !g.is_empty())
+        {
+            by.entry(g.to_string()).or_default().push(n);
+        }
+    }
+    by.into_iter()
+        .filter(|(_, v)| v.len() >= 2)
+        .map(|(label, v)| {
+            let x0 = v.iter().map(|n| n.x).min().unwrap_or(0);
+            let y0 = v.iter().map(|n| n.y).min().unwrap_or(0);
+            let x1 = v.iter().map(|n| n.x + NODE_W).max().unwrap_or(0);
+            let y1 = v.iter().map(|n| n.y + NODE_H).max().unwrap_or(0);
+            Frame {
+                label,
+                x: (x0 - FRAME_PAD).max(0),
+                y: (y0 - FRAME_PAD - FRAME_LABEL_H).max(0),
+                w: x1 - x0 + 2 * FRAME_PAD,
+                h: y1 - y0 + 2 * FRAME_PAD + FRAME_LABEL_H,
+            }
+        })
+        .collect()
+}

@@ -44,3 +44,16 @@ fn the_form_shows_the_pattern_presets_example_and_the_core_refusal() {
         );
     });
 }
+
+#[test]
+fn editing_is_off_while_the_card_loads_or_saves() {
+    Owner::new().with(|| {
+        let html = view! {
+            <IdPatternForm pattern=RwSignal::new(String::new()) saved=RwSignal::new(String::new())
+                error=RwSignal::new(None) busy=true on_save=Callback::new(|_: String| {}) />
+        }
+        .to_html();
+        // Input, three presets and Apply are all disabled.
+        assert_eq!(html.matches("disabled").count(), 5, "{html}");
+    });
+}

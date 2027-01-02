@@ -32,6 +32,8 @@ pub fn IdPatternForm(
     #[prop(into)] busy: Signal<bool>,
     on_save: Callback<String>,
 ) -> impl IntoView {
+    // Editing is off while the card loads or saves, so a late reply never
+    // replaces text typed in the meantime.
     let presets = PRESETS
         .iter()
         .map(|p| {
@@ -43,6 +45,7 @@ pub fn IdPatternForm(
             view! {
                 <button type="button" class="btn compact" data-testid="id-rule-preset"
                     data-pattern=*p
+                    disabled=move || busy.get()
                     on:click=move |_| pattern.set((*p).to_string())>{label}</button>
             }
         })
@@ -59,6 +62,7 @@ pub fn IdPatternForm(
                     <input type="text" class="field compact mono" maxlength="40" data-testid="id-rule-input"
                         placeholder="{DEPT}-{TYPE}-{nnn}"
                         prop:value=move || pattern.get()
+                        disabled=move || busy.get()
                         on:input=move |ev| pattern.set(event_target_value(&ev)) />
                 </label>
                 <p class="muted small">{tr("Exemple")}" : "
@@ -82,12 +86,13 @@ pub fn IdPatternCard() -> impl IntoView {
     let pattern = RwSignal::new(String::new());
     let saved = RwSignal::new(String::new());
     let error: RwSignal<Option<String>> = RwSignal::new(None);
-    let busy = RwSignal::new(false);
+    let busy = RwSignal::new(true);
     leptos::task::spawn_local(async move {
         if let Ok(p) = sf_call::<String>("ws_cable_id_pattern", serde_json::json!({})).await {
             pattern.set(p.clone());
             saved.set(p);
         }
+        busy.set(false);
     });
     let on_save = Callback::new(move |p: String| {
         busy.set(true);

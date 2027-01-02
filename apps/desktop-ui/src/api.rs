@@ -80,6 +80,14 @@ pub fn ws_department_many_args(
     serde_json::json!({ "routeIds": route_ids, "department": department })
 }
 
+/// Arguments of `ws_set_route_type_many` (`route_type` null clears it).
+pub fn ws_route_type_many_args(
+    route_ids: &[String],
+    route_type: Option<&str>,
+) -> serde_json::Value {
+    serde_json::json!({ "routeIds": route_ids, "routeType": route_type })
+}
+
 /// Arguments of `ws_set_department_style`: colour `#rrggbb` and/or visibility.
 pub fn ws_department_style_args(
     key: &str,
