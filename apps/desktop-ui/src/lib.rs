@@ -16,6 +16,7 @@ pub mod ctx_menu;
 pub mod cue_ui;
 pub mod department_ui;
 pub mod id_rule_ui;
+pub mod label_template_ui;
 pub mod route_type_ui;
 pub mod details;
 pub mod diagram_palette;
