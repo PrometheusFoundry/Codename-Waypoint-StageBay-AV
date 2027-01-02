@@ -55,3 +55,6 @@ Owner approved the plan for the designer, racks and equipment fields on 2027-01-
 - `standards`: list of stated standards (HDCP, Dante, NDI, AES67, SDI, HDMI, DisplayPort, Art-Net, sACN, OSC, MIDI, GPIO, timecode). Absent means not stated, never "not supported".
 No SQL migration: the gear document is stored as JSON and every new field has a serde default, so old projects load unchanged.
 Not in this slice: EDID (raw file kept as imported, only fixture-proven fields parsed; next step), UI forms, rack checks that read these fields (slice B), designer (slice C).
+
+### EDID (slice A, step 2)
+`gear::edid::parse` reads a 128-byte EDID base block (a 256-byte file is accepted, the extension block is ignored). It refuses a wrong size, header or checksum. It reads only maker letters, product code, the monitor name and the first detailed timing (active pixels and refresh); nothing else is read or guessed. The raw block is kept as hex on `Item.edid`. Reading from a file or pasted hex dump is `parse` / `parse_hex`; a file picker and the compat rule that compares EDID resolution with a port's resolution come later. Tests use a synthetic block only; a real device block from the owner is still wanted as a fixture.
