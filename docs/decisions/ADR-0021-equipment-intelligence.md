@@ -58,3 +58,6 @@ Not in this slice: EDID (raw file kept as imported, only fixture-proven fields p
 
 ### EDID (slice A, step 2)
 `gear::edid::parse` reads a 128-byte EDID base block (a 256-byte file is accepted, the extension block is ignored). It refuses a wrong size, header or checksum. It reads only maker letters, product code, the monitor name and the first detailed timing (active pixels and refresh); nothing else is read or guessed. The raw block is kept as hex on `Item.edid`. Reading from a file or pasted hex dump is `parse` / `parse_hex`; a file picker and the compat rule that compares EDID resolution with a port's resolution come later. Tests use a synthetic block only; a real device block from the owner is still wanted as a fixture.
+
+### Rack limits (slice B, step 1)
+`Rack` gains optional `depth_mm` and `max_load_g` (`Racks::set_limits`, zero refused). `compat::evaluate_racks` adds COMPAT-RACK-WEIGHT (Error over the limit; Information when unstated device weights make the total a lower bound), COMPAT-RACK-DEPTH (Error, device deeper than the rack) and COMPAT-RACK-CLEARANCE (Warning, rear clearance does not fit behind the device). A figure that is not stated is never compared. Front clearance is not checked (no front depth is modelled). Forms for rack depth and load, the rear view and power per rack come next.

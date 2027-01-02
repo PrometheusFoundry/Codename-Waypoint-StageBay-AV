@@ -109,6 +109,12 @@ pub struct Rack {
     /// Rack this one stands on (distro or UPS case on a rack, rack on a rack).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on: Option<String>,
+    /// Usable depth in mm, when stated. `None` means not stated: nothing is compared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_mm: Option<u32>,
+    /// Load the rack may carry in grams, when stated. `None` means not stated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_load_g: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,11 +167,36 @@ impl Racks {
             notes: String::new(),
             placements: Vec::new(),
             on: None,
+            depth_mm: None,
+            max_load_g: None,
         });
         Ok(())
     }
 
     /// Remove a rack. What stood on it now stands on what it stood on.
+    /// State the depth and load limit of a rack (`None` clears one). A stated number must be
+    /// above zero.
+    pub fn set_limits(
+        &mut self,
+        id: &str,
+        depth_mm: Option<u32>,
+        max_load_g: Option<u32>,
+    ) -> Result<(), String> {
+        if depth_mm == Some(0) || max_load_g == Some(0) {
+            return Err(
+                "Profondeur et charge : 0 n\u{2019}est pas une valeur, laissez vide.".into(),
+            );
+        }
+        let r = self
+            .racks
+            .iter_mut()
+            .find(|r| r.id == id)
+            .ok_or_else(|| format!("Baie \u{ab}\u{a0}{id}\u{a0}\u{bb} inconnue."))?;
+        r.depth_mm = depth_mm;
+        r.max_load_g = max_load_g;
+        Ok(())
+    }
+
     pub fn remove_rack(&mut self, id: &str) {
         let under = self.rack(id).and_then(|r| r.on.clone());
         self.racks.retain(|r| r.id != id);
