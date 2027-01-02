@@ -314,3 +314,27 @@ fn a_library_device_offers_to_correct_its_model_for_every_project() {
     let html = render(true, Some(rig()));
     assert!(!html.contains("data-testid=\"gear-libfix\""), "{html}");
 }
+
+#[test]
+fn identity_physical_detail_and_standards_fields_are_on_the_page() {
+    let mut g = Gear::default();
+    g.add_item("P1", "Processor").unwrap();
+    // SSR does not print input values, so this checks the fields exist; the values and the
+    // "not stated stays empty" rule are covered in the gear crate tests.
+    let html = render(true, Some(serde_json::to_string(&g).unwrap()));
+    for id in [
+        "gear-f-serial",
+        "gear-f-asset",
+        "gear-f-firmware",
+        "gear-f-weight",
+        "gear-f-depth",
+        "gear-f-rack-u",
+        "gear-f-clear-rear",
+        "gear-f-cooling",
+        "gear-standards",
+        "gear-std-ndi",
+        "gear-std-dante",
+    ] {
+        assert!(html.contains(id), "{id} missing: {html}");
+    }
+}
