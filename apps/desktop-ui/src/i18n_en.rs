@@ -4560,4 +4560,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Cinq longueurs", "Five lengths"),
     ("Longueur requise", "Required length"),
     ("Stock standard", "Standard stock"),
+    ("Ligne 1 (en gras)", "Line 1 (bold)"),
+    ("Ligne 2", "Line 2"),
+    ("Ligne 3", "Line 3"),
+    ("Trois lignes par \u{e9}tiquette, 1 \u{e0} 80 caract\u{e8}res. Cliquez un champ pour l'ajouter \u{e0} la ligne en cours ; l'aper\u{e7}u montre les noms de champs, jamais de vraies longueurs.", "Three lines per label, 1 to 80 characters. Click a field to add it to the current line; the preview shows field names, never real lengths."),
+    ("Champ inconnu", "Unknown field"),
+    ("Mod\u{e8}le par d\u{e9}faut", "Default template"),
 ];

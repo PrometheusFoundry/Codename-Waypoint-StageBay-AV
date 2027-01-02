@@ -1196,6 +1196,7 @@ pub fn ExportCard(ctl: ProjectCtl) -> impl IntoView {
                 Err(e) => view! { <p class="chip err" data-testid="labels-export-error">{e}</p> }.into_any(),
             })}
         </section>
+        <crate::label_template_ui::LabelTemplateCard shared_busy=ctl.busy />
         <section class="card" aria-label=tr("Plan annot\u{e9} (DXF)")>
             <h3>{tr("Plan annot\u{e9} (DXF)")}</h3>
             <Help text=tr("Une copie du dessin import\u{e9} avec chaque c\u{e2}ble trac\u{e9} sur le calque STAGEBAY-ROUTES (parcours, num\u{e9}ro, type, longueur). L'original n'est jamais modifi\u{e9}.") />
