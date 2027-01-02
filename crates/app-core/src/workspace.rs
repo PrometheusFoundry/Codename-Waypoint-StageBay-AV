@@ -4169,6 +4169,11 @@ impl ProjectWorkspace {
             .iter()
             .map(|i| (i.id.clone(), i.name.clone()))
             .collect();
+        let groups: std::collections::BTreeMap<String, String> = gear
+            .items
+            .iter()
+            .map(|i| (i.id.clone(), i.group.clone()))
+            .collect();
         let subs = diagram::with_pinned(
             diagram::with_master(&gear_link::wires(&gear)),
             &gear.diagram_pos,
@@ -4186,12 +4191,15 @@ impl ProjectWorkspace {
                     .get(s.diagram.label())
                     .cloned()
                     .unwrap_or_default();
-                (s.diagram, layout::layout_with(s, &names, &pins))
+                (
+                    s.diagram,
+                    layout::layout_with(s, &names, &pins).with_frames(&groups),
+                )
             })
             .collect();
         let (bytes, ext) = if pdf {
             use cablepath_export::diagram_pdf::{
-                DiagramEdge, DiagramMeta, DiagramNode, DiagramPage, diagrams_pdf,
+                DiagramEdge, DiagramFrame, DiagramMeta, DiagramNode, DiagramPage, diagrams_pdf,
             };
             let name = self.name();
             let pages: Vec<DiagramPage> = laid
@@ -4200,6 +4208,17 @@ impl ProjectWorkspace {
                     heading: format!("{name} \u{b7} {}", d.label()),
                     width: l.width,
                     height: l.height,
+                    frames: l
+                        .frames
+                        .iter()
+                        .map(|f| DiagramFrame {
+                            x: f.x,
+                            y: f.y,
+                            w: f.w,
+                            h: f.h,
+                            label: f.label.clone(),
+                        })
+                        .collect(),
                     nodes: l
                         .nodes
                         .iter()

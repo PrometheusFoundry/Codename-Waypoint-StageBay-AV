@@ -57,6 +57,21 @@ pub struct Layout {
     pub edges: Vec<Edge>,
     pub width: i32,
     pub height: i32,
+    /// Group frames (empty until [`Layout::with_frames`]); drawn behind the nodes.
+    pub frames: Vec<Frame>,
+}
+
+impl Layout {
+    /// The same layout with a frame per group (see [`frames`]); the drawing area grows to hold
+    /// them. Nothing else changes.
+    pub fn with_frames(mut self, groups: &BTreeMap<String, String>) -> Layout {
+        self.frames = frames(&self.nodes, groups);
+        for f in &self.frames {
+            self.width = self.width.max(f.x + f.w);
+            self.height = self.height.max(f.y + f.h);
+        }
+        self
+    }
 }
 
 /// Lay out `sub`. `names` maps a device id to its display name (the id is used when absent).
@@ -188,6 +203,7 @@ pub fn layout_with(
         edges,
         width,
         height,
+        frames: Vec::new(),
     }
 }
 

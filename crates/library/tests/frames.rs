@@ -47,3 +47,32 @@ fn a_frame_never_goes_off_the_left_or_top_edge_and_follows_a_moved_device() {
     n[1].x = 600;
     assert!(frames(&n, &g)[0].w > f[0].w);
 }
+
+#[test]
+fn the_svg_draws_the_frame_behind_the_boxes_and_escapes_its_label() {
+    use cablepath_library::Diagram;
+    use cablepath_library::layout::Layout;
+    use cablepath_library::svg::to_svg;
+    let nodes = vec![node("A", 16, 16), node("B", 300, 16)];
+    let l = Layout {
+        nodes,
+        edges: vec![],
+        width: 500,
+        height: 100,
+        frames: vec![],
+    }
+    .with_frames(&groups(&[("A", "FOH <1>"), ("B", "FOH <1>")]));
+    assert_eq!(l.frames.len(), 1);
+    let svg = to_svg(Diagram::Video, "Show", &l);
+    let f = svg.find("stroke-dasharray").expect("frame drawn");
+    let first_box = svg.find("fill=\"#f2f2f2\"").unwrap();
+    assert!(f < first_box, "frame is behind the boxes");
+    assert!(svg.contains("FOH &lt;1&gt;") && !svg.contains("FOH <1>"));
+    // No group, no frame, and nothing else changes.
+    let plain = Layout {
+        frames: vec![],
+        ..l.clone()
+    }
+    .with_frames(&BTreeMap::new());
+    assert!(!to_svg(Diagram::Video, "Show", &plain).contains("stroke-dasharray"));
+}

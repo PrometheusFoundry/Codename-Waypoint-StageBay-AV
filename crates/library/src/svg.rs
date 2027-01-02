@@ -88,6 +88,18 @@ fn block(diagram: Diagram, title: &str, layout: &Layout, y: i32) -> (String, i32
         esc(title),
         diagram.label()
     );
+    for f in &layout.frames {
+        s.push_str(&format!(
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"4\" fill=\"none\" stroke=\"#888888\" stroke-dasharray=\"6 4\"/>\n<text x=\"{}\" y=\"{}\" font-size=\"11\" fill=\"#555555\">{}</text>\n",
+            f.x,
+            f.y,
+            f.w,
+            f.h,
+            f.x + 6,
+            f.y + 13,
+            esc(&f.label)
+        ));
+    }
     for e in &layout.edges {
         s.push_str(&format!(
             "<path d=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1.5\"/>\n<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#444444\">{}</text>\n",
