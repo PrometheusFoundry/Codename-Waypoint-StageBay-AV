@@ -116,7 +116,7 @@ pub fn RemotePanel(ctl: ProjectCtl) -> impl IntoView {
                         <li>{tr("Scannez ce code avec l\u{2019}appareil photo : le code d\u{2019}acc\u{e8}s est d\u{e9}j\u{e0} dedans.")}</li>
                     </ol>
                     <div class="remote-qr" data-testid="remote-qr" inner_html=qr
-                        style="width:200px;height:200px;background:#fff"></div>
+                        style:width="200px" style:height="200px" style:background="#fff"></div>
                     <p data-testid="remote-url">{tr("Adresse \u{e0} ouvrir sur le t\u{e9}l\u{e9}phone :")}" "<span class="mono">{url}</span>
                         " "<button class="btn" data-testid="remote-copy"
                             on:click=move |_| crate::ctx_menu::copy_text(&copy_url)>{tr("Copier l\u{2019}adresse")}</button></p>

@@ -596,7 +596,7 @@ pub fn App() -> impl IntoView {
                             "ws_import_drawing" | "ws_add_drawing" | "ws_activate_drawing" => {
                                 reset_canvas()
                             }
-                            "ws_trace" => {
+                            "ws_trace" | "ws_trace_typed" => {
                                 picks.set(Vec::new());
                                 ws.tool.set(Tool::Select);
                                 ws.selection.set(Selection::None);
@@ -893,8 +893,8 @@ pub fn App() -> impl IntoView {
             crate::department_ui::DeptChoice::Existing(key) => {
                 ws.active_department.set(Some(key.clone()));
                 invoke_ws(
-                    "ws_trace",
-                    crate::api::ws_trace_args(&p, Some(&key)),
+                    "ws_trace_typed",
+                    crate::api::ws_trace_typed_args(&p, Some(&key), None),
                     plan_error,
                     true,
                 );

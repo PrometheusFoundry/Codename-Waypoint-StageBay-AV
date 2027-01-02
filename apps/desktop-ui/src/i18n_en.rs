@@ -4508,4 +4508,8 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Une case vide veut dire \u{ab} non indiqu\u{e9} \u{bb}, jamais une valeur par d\u{e9}faut. Les constats (port hors limite, VLAN non transport\u{e9}, PoE d\u{e9}pass\u{e9}\u{2026}) apparaissent \u{e0} droite.", "An empty box means \u{ab}not stated\u{bb}, never a default value. Findings (port out of range, VLAN not carried, PoE over budget\u{2026}) appear on the right."),
     ("Plan (SVG)", "Plan (SVG)"),
     ("Plan (PNG)", "Plan (PNG)"),
+    ("C-nnn (d\u{e9}sactiv\u{e9})", "C-nnn (off)"),
+    ("R\u{e8}gle d'identifiant des c\u{e2}bles", "Cable ID rule"),
+    ("Les identifiants d\u{e9}j\u{e0} donn\u{e9}s ne changent jamais. {DEPT} = d\u{e9}partement, {TYPE} = type de c\u{e2}ble connu au trac\u{e9}, {nnn} = num\u{e9}ro (une seule fois). Sans d\u{e9}partement ou type connu, le c\u{e2}ble prend le prochain C-nnn.", "Ids already issued never change. {DEPT} = department, {TYPE} = cable type known when traced, {nnn} = number (once). With no known department or type, the cable takes the next C-nnn."),
+    ("Exemple", "Example"),
 ];
