@@ -172,7 +172,7 @@ pub fn qr_svg(text: &str) -> Option<String> {
         }
     }
     Some(format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {size} {size}\" shape-rendering=\"crispEdges\">\
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"240\" viewBox=\"0 0 {size} {size}\" shape-rendering=\"crispEdges\">\
          <rect width=\"{size}\" height=\"{size}\" fill=\"#fff\"/><path d=\"{path}\" fill=\"#000\"/></svg>"
     ))
 }
@@ -186,6 +186,8 @@ mod qr_tests {
         let svg = qr_svg("http://192.168.1.20:43210/#ABCD2345").expect("fits");
         assert!(svg.starts_with("<svg"));
         assert!(svg.contains("<path"));
+        // A fixed size: without it a browser stretches the picture to the whole panel.
+        assert!(svg.contains("width=\"240\" height=\"240\""));
     }
 
     #[test]

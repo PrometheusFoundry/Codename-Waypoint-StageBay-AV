@@ -6,10 +6,12 @@
 //! Discovery here only says what a source *announced*. A source is never
 //! "connected" or "live" until a transport (a later slice) proves it.
 
+pub mod audiomap;
 pub mod mdns;
 pub mod output;
 pub mod routes;
 
 pub use mdns::{NDI_SERVICE, NdiSource, ndi_query, parse_ndi_sources};
+pub use audiomap::{AudioMap, OutputChannel};
 pub use output::{Assignment, Monitor, OutputPlan, OutputState, plan_outputs};
 pub use routes::{Destination, DestinationKind, Finding, Route, RouteBook, check_routes};
