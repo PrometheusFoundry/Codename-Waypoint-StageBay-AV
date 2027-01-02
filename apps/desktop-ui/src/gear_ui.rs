@@ -61,6 +61,40 @@ fn power_text(i: &Item, f: fn(&cablepath_gear::PowerSpec) -> Option<u32>) -> Str
         .unwrap_or_default()
 }
 
+/// Whole number typed in a field: empty is "not stated", anything else must be a whole number.
+fn num(t: &str) -> Result<Option<u32>, String> {
+    let t = t.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    t.parse()
+        .map(Some)
+        .map_err(|_| format!("\u{ab}\u{a0}{t}\u{a0}\u{bb} n\u{2019}est pas un nombre entier."))
+}
+
+fn opt_text(v: Option<impl ToString>) -> String {
+    v.map(|n| n.to_string()).unwrap_or_default()
+}
+
+fn standard_label(s: cablepath_gear::Standard) -> &'static str {
+    use cablepath_gear::Standard::*;
+    match s {
+        Hdcp => "HDCP",
+        Dante => "Dante",
+        Ndi => "NDI",
+        Aes67 => "AES67",
+        Sdi => "SDI",
+        Hdmi => "HDMI",
+        DisplayPort => "DisplayPort",
+        ArtNet => "Art-Net",
+        Sacn => "sACN",
+        Osc => "OSC",
+        Midi => "MIDI",
+        Gpio => "GPIO",
+        Timecode => "Timecode",
+    }
+}
+
 /// "ITEM|PORT" value of a port option.
 fn end_of(v: &str) -> Option<End> {
     let (i, p) = v.split_once('|')?;
@@ -404,6 +438,58 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 </label>
             }
         };
+        let ident_id = it.id.clone();
+        let ident = move |what: &'static str,
+                          label: &'static str,
+                          v: String,
+                          set: fn(&mut cablepath_gear::Identity, String)| {
+            let id = ident_id.clone();
+            view! {
+                <label>{label}
+                    <input data-testid=format!("gear-f-{what}") prop:value=v
+                        on:change=move |e| { let t = event_target_value(&e); let id = id.clone();
+                            apply(&|g| {
+                                let mut cur = g.item(&id).and_then(|i| i.identity.clone()).unwrap_or_default();
+                                set(&mut cur, t.clone());
+                                g.set_identity(&id, cur)
+                            }); } />
+                </label>
+            }
+        };
+        let phys_id = it.id.clone();
+        let phys =
+            move |what: &'static str,
+                  label: &'static str,
+                  v: String,
+                  set: fn(&mut cablepath_gear::Physical, &str) -> Result<(), String>| {
+                let id = phys_id.clone();
+                view! {
+                    <label>{label}
+                        <input data-testid=format!("gear-f-{what}") prop:value=v
+                            on:change=move |e| { let t = event_target_value(&e); let id = id.clone();
+                                apply(&|g| {
+                                    let mut cur = g.item(&id).and_then(|i| i.physical.clone()).unwrap_or_default();
+                                    set(&mut cur, &t)?;
+                                    g.set_physical(&id, cur)
+                                }); } />
+                    </label>
+                }
+            };
+        let ph = it.physical.clone().unwrap_or_default();
+        let idn = it.identity.clone().unwrap_or_default();
+        let standards = cablepath_gear::Standard::ALL.into_iter().map(|st| {
+            let (id, on) = (it.id.clone(), it.standards.contains(&st));
+            view! {
+                <label class="check"><input type="checkbox" data-testid=format!("gear-std-{}", st.code()) prop:checked=on
+                    on:change=move |e| { let want = event_target_checked(&e); let id = id.clone();
+                        apply(&|g| {
+                            let mut cur = g.item(&id).map(|i| i.standards.clone()).unwrap_or_default();
+                            cur.retain(|x| *x != st);
+                            if want { cur.push(st); }
+                            g.set_standards(&id, cur)
+                        }); } />{standard_label(st)}</label>
+            }
+        }).collect_view();
         let mods = it
             .modules
             .iter()
@@ -507,7 +593,24 @@ pub fn GearSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                 {field("draw-w", tr("Puissance absorb\u{e9}e (W)"), power_text(&it, |p| p.draw_w), |i, t| set_power(i, |p| p.draw_w = watts(&t)))}
                 {field("cap-w", tr("Puissance fournie (W)"), power_text(&it, |p| p.capacity_w), |i, t| set_power(i, |p| p.capacity_w = watts(&t)))}
                 {field("power-src", tr("Source des puissances"), it.power.as_ref().map(|p| p.source.clone()).unwrap_or_default(), |i, t| set_power(i, |p| p.source = t))}
+                {ident("serial", tr("Num\u{e9}ro de s\u{e9}rie"), idn.serial.clone(), |i, t| i.serial = t)}
+                {ident("asset", tr("Asset ID"), idn.asset_id.clone(), |i, t| i.asset_id = t)}
+                {ident("firmware", tr("Micrologiciel"), idn.firmware.clone(), |i, t| i.firmware = t)}
+                {ident("image", tr("Image (fichier ou lien)"), idn.image.clone(), |i, t| i.image = t)}
+                {phys("weight", tr("Poids (g)"), opt_text(ph.weight_g), |p, t| { p.weight_g = num(t)?; Ok(()) })}
+                {phys("width", tr("Largeur (mm)"), opt_text(ph.width_mm), |p, t| { p.width_mm = num(t)?; Ok(()) })}
+                {phys("height", tr("Hauteur (mm)"), opt_text(ph.height_mm), |p, t| { p.height_mm = num(t)?; Ok(()) })}
+                {phys("depth", tr("Profondeur (mm)"), opt_text(ph.depth_mm), |p, t| { p.depth_mm = num(t)?; Ok(()) })}
+                {phys("rack-u", tr("Hauteur en U"), opt_text(ph.rack_u), |p, t| { p.rack_u = num(t)?.map(|n| u16::try_from(n).map_err(|_| "Hauteur en U trop grande.".to_string())).transpose()?; Ok(()) })}
+                {phys("clear-front", tr("D\u{e9}gagement avant (mm)"), opt_text(ph.clearance_front_mm), |p, t| { p.clearance_front_mm = num(t)?; Ok(()) })}
+                {phys("clear-rear", tr("D\u{e9}gagement arri\u{e8}re (mm)"), opt_text(ph.clearance_rear_mm), |p, t| { p.clearance_rear_mm = num(t)?; Ok(()) })}
+                {phys("mounting", tr("Montage"), ph.mounting.clone(), |p, t| { p.mounting = t.into(); Ok(()) })}
+                {phys("orientation", tr("Orientation"), ph.orientation.clone(), |p, t| { p.orientation = t.into(); Ok(()) })}
+                {phys("cooling", tr("Refroidissement"), ph.cooling.clone(), |p, t| { p.cooling = t.into(); Ok(()) })}
+                {phys("phys-src", tr("Source des dimensions"), ph.source.clone(), |p, t| { p.source = t.into(); Ok(()) })}
+                {field("datasheet", tr("Fiche technique (fichier ou lien)"), it.datasheet.clone(), |i, t| i.datasheet = t.trim().to_string())}
             </div>
+            <fieldset class="gear-standards" data-testid="gear-standards"><legend>{tr("Normes d\u{e9}clar\u{e9}es")}</legend>{standards}</fieldset>
             {mods}
             {routing}
             {it.library.as_ref().map(|l| view! { <crate::library_fix_ui::LibraryFix model=l.model.clone()
