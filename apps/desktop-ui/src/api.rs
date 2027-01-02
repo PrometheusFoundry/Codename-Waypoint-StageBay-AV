@@ -433,13 +433,16 @@ mod tauri_ipc {
         async fn tauri_invoke(cmd: &str, args: JsValue) -> Result<JsValue, JsValue>;
     }
 
+    /// The backend's message, in the window's language: core errors are French
+    /// sentences, mapped to English by template when the window is English.
     fn js_to_string(v: &JsValue) -> String {
-        v.as_string().unwrap_or_else(|| {
+        let text = v.as_string().unwrap_or_else(|| {
             js_sys::JSON::stringify(v)
                 .ok()
                 .and_then(|s| s.as_string())
                 .unwrap_or_else(|| "unknown error from the Tauri backend".to_string())
-        })
+        });
+        crate::i18n_msg::tr_msg(&text)
     }
 
     async fn invoke_json(cmd: &str, args: serde_json::Value) -> Result<String, String> {

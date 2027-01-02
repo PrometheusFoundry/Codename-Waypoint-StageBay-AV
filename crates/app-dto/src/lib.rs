@@ -6,6 +6,7 @@
 
 pub mod checks;
 pub mod equipment;
+pub mod i18n_core_errors;
 pub mod i18n_msg;
 pub mod intake;
 pub mod mvr;

@@ -326,7 +326,7 @@ impl ProjectWorkspace {
                 ));
             }
         };
-        let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+        let bytes = bytes.map_err(|e| AppError::Export(format!("export impossible : {e}")))?;
         let kind = match dept {
             None => "rapport-maitre".to_string(),
             Some(d) => format!("rapport-{}", d.replace(|c: char| !c.is_alphanumeric(), "_")),

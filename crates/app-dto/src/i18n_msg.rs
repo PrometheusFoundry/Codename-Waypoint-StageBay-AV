@@ -613,14 +613,26 @@ fn fill(template: &str, values: &[&str]) -> String {
 
 /// English for a known French core sentence; the text itself otherwise.
 pub fn translate(text: &str) -> String {
-    for (fr, en) in TEMPLATES {
+    // The most specific template wins: the one with the most fixed text, so a
+    // broad `{} existe déjà` never hides `le câble {} existe déjà`.
+    let mut best: Option<(usize, &str, Vec<&str>)> = None;
+    for (fr, en) in TEMPLATES
+        .iter()
+        .chain(crate::i18n_core_errors::TEMPLATES.iter())
+    {
         if let Some(values) = capture(fr, text)
             && values.len() == fr.matches("{}").count()
         {
-            return fill(en, &values);
+            let fixed = fr.len() - 2 * values.len();
+            if best.as_ref().is_none_or(|(n, _, _)| fixed > *n) {
+                best = Some((fixed, en, values));
+            }
         }
     }
-    text.to_string()
+    match best {
+        Some((_, en, values)) => fill(en, &values),
+        None => text.to_string(),
+    }
 }
 
 /// Language of exported files and of core sentences shown to the operator.

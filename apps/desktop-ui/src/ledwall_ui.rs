@@ -126,10 +126,10 @@ fn starter() -> LedProject {
     let panel = catalog::panel_named("Unilumin UPAD IV 2.6")
         .or_else(|| catalog::panels().into_iter().next())
         .expect("the panel catalog is not empty");
-    let mut wall = Wall::new("Mur principal", 0, 16, 8);
+    let mut wall = Wall::new(tr("Mur principal"), 0, 16, 8);
     wall.processor = Some(1);
     LedProject {
-        name: "Mur LED".into(),
+        name: tr("Mur LED").into(),
         panel_types: vec![panel],
         walls: vec![wall],
         processors: vec![new_processor(1, "Tessera SX40")],

@@ -323,7 +323,7 @@ impl ProjectWorkspace {
             validation: Vec::new(),
         };
         let bytes = write(&needs, &self.department_dtos()?, &meta)
-            .map_err(|e| AppError::Export(format!("export impossible : {e:?}")))?;
+            .map_err(|e| AppError::Export(format!("export impossible : {e}")))?;
         let path = self.write_export(name, "csv", generated_at, &bytes)?;
         Ok(ExportResultDto {
             path: path.to_string_lossy().into_owned(),

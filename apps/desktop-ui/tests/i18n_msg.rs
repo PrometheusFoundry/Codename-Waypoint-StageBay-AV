@@ -72,3 +72,18 @@ fn create_project_store_refusals_are_english() {
         "/tmp/x is not a CablePath project (left unchanged)"
     );
 }
+
+#[test]
+fn core_errors_from_the_new_project_flow_are_english() {
+    let en = to_english(
+        "chemin de projet refusé : il faut le chemin complet d'un dossier local (ex. C:\\Shows\\Alpha) ; .cablepath est ajouté s'il manque (Test)",
+    );
+    assert!(en.starts_with("project path refused:"), "{en}");
+    assert!(en.ends_with("(Test)"), "{en}");
+    assert!(!en.contains("refusé"), "{en}");
+    assert_eq!(to_english("câble inconnu : C-9"), "unknown cable: C-9");
+    assert_eq!(
+        to_english("inventaire non chargé : le fichier source a.csv (S1) est introuvable : /x"),
+        "inventory not loaded: source file a.csv (S1) not found: /x"
+    );
+}
