@@ -176,7 +176,80 @@ pub fn evaluate_racks(g: &Gear, racks: &Racks, exceptions: &[Exception]) -> Vec<
             }
         }
     }
+    for r in &racks.racks {
+        rack_limits(g, r, &mut out);
+    }
     finish(out, exceptions)
+}
+
+/// Weight, depth and rear clearance of one rack, from the figures that are stated. A rack or
+/// device figure that is not stated is never compared; a total with unstated weights is
+/// reported as a lower bound.
+fn rack_limits(g: &Gear, r: &cablepath_rack::Rack, out: &mut Vec<Finding>) {
+    let mut total_g: u64 = 0;
+    let mut unknown: Vec<&str> = Vec::new();
+    for pl in &r.placements {
+        let cablepath_rack::Content::Device(item) = &pl.content else {
+            continue;
+        };
+        let phys = g.item(item).and_then(|it| it.physical.as_ref());
+        match phys.and_then(|p| p.weight_g) {
+            Some(w) => total_g += u64::from(w),
+            None => unknown.push(item),
+        }
+        let (Some(rack_d), Some(p)) = (r.depth_mm, phys) else {
+            continue;
+        };
+        if let Some(d) = p.depth_mm {
+            let subject = format!("rack:{}:{}", r.id, pl.id);
+            if d > rack_d {
+                out.push(f(
+                    "COMPAT-RACK-DEPTH",
+                    Severity::Error,
+                    subject,
+                    format!("{item} is {d} mm deep, rack {} is {rack_d} mm deep", r.id),
+                ));
+            } else if let Some(c) = p.clearance_rear_mm
+                && d + c > rack_d
+            {
+                out.push(f(
+                    "COMPAT-RACK-CLEARANCE",
+                    Severity::Warning,
+                    subject,
+                    format!(
+                        "{item} needs {c} mm behind it, only {} mm are left in rack {}",
+                        rack_d - d,
+                        r.id
+                    ),
+                ));
+            }
+        }
+    }
+    let Some(max) = r.max_load_g else { return };
+    let subject = format!("rack:{}", r.id);
+    if total_g > u64::from(max) {
+        out.push(f(
+            "COMPAT-RACK-WEIGHT",
+            Severity::Error,
+            subject,
+            format!(
+                "rack {} carries at least {total_g} g, its limit is {max} g",
+                r.id
+            ),
+        ));
+    } else if !unknown.is_empty() {
+        out.push(f(
+            "COMPAT-RACK-WEIGHT",
+            Severity::Information,
+            subject,
+            format!(
+                "rack {}: {total_g} g of {max} g counted, {} without a stated weight ({})",
+                r.id,
+                unknown.len(),
+                unknown.join(", ")
+            ),
+        ));
+    }
 }
 
 fn finish(mut out: Vec<Finding>, exceptions: &[Exception]) -> Vec<Finding> {
@@ -335,6 +408,55 @@ mod tests {
                 .iter()
                 .any(|x| x.rule_id == "COMPAT-RACK-U")
         );
+    }
+
+    #[test]
+    fn rack_weight_depth_and_clearance_use_only_stated_figures() {
+        use cablepath_gear::Physical;
+        use cablepath_rack::{Content, Face, Placement};
+        let mut g = model();
+        g.items[1].physical = Some(Physical {
+            weight_g: Some(6000),
+            depth_mm: Some(500),
+            clearance_rear_mm: Some(100),
+            ..Default::default()
+        });
+        let mut racks = Racks::default();
+        racks.add_rack("R1", "R1", 10).unwrap();
+        racks.racks[0].placements = vec![Placement {
+            id: "a".into(),
+            content: Content::Device("mon".into()),
+            face: Face::Front,
+            ru: 1,
+            height: 1,
+            parts: 1,
+            slot: 0,
+        }];
+        let has = |f: &[Finding], id: &str, s: Severity| {
+            f.iter().any(|x| x.rule_id == id && x.severity == s)
+        };
+        // Nothing stated on the rack: nothing compared.
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(
+            !f.iter()
+                .any(|x| x.rule_id.starts_with("COMPAT-RACK-") && x.rule_id != "COMPAT-RACK-U")
+        );
+        // Over the load, too deep for the rack.
+        racks.set_limits("R1", Some(400), Some(5000)).unwrap();
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(has(&f, "COMPAT-RACK-WEIGHT", Severity::Error));
+        assert!(has(&f, "COMPAT-RACK-DEPTH", Severity::Error));
+        // Fits, but not the rear clearance.
+        racks.set_limits("R1", Some(550), Some(9000)).unwrap();
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(has(&f, "COMPAT-RACK-CLEARANCE", Severity::Warning));
+        assert!(!f.iter().any(|x| x.rule_id == "COMPAT-RACK-WEIGHT"));
+        // An unstated weight is a lower bound, said so, never zero-filled silently.
+        g.items[1].physical.as_mut().unwrap().weight_g = None;
+        let f = evaluate_racks(&g, &racks, &[]);
+        assert!(has(&f, "COMPAT-RACK-WEIGHT", Severity::Information));
+        assert!(racks.set_limits("R1", Some(0), None).is_err());
+        assert!(racks.set_limits("nope", None, None).is_err());
     }
 
     #[test]
