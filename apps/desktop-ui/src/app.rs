@@ -649,10 +649,11 @@ pub fn App() -> impl IntoView {
                             ws.trace_route_type.set(String::new());
                             let before: Vec<String> = wst.with_untracked(|w| {
                                 w.as_ref()
-                                    .map(|w| w.routes.iter().map(|r| r.route_id.clone()).collect())
+                                    .map(|w| w.cable_list.routes.iter().map(|r| r.route_id.clone()).collect())
                                     .unwrap_or_default()
                             });
                             let fresh = st
+                                .cable_list
                                 .routes
                                 .iter()
                                 .find(|r| !before.contains(&r.route_id))
