@@ -473,6 +473,8 @@ pub fn App() -> impl IntoView {
         planned.set(None);
         editing.set(None);
         ws.editing_run.set(None);
+        ws.dept_prompt.set(false);
+        ws.trace_route_type.set(String::new());
         ws.runs.set(Vec::new());
         traced_picks.set(Vec::new());
         ws.pick_cursor.set(None);
@@ -637,6 +639,44 @@ pub fn App() -> impl IntoView {
                             "ws_apply_library" => lib_preview.set(None),
                             _ => {}
                         }
+                        // The route type picked while tracing goes on the new cable
+                        // (ADR-0022): a second, separate save; a refusal is shown
+                        // and the traced cable stays.
+                        let st = if matches!(cmd, "ws_trace" | "ws_trace_named_department") {
+                            let typed = crate::route_type_ui::route_type_of(
+                                &ws.trace_route_type.get_untracked(),
+                            );
+                            ws.trace_route_type.set(String::new());
+                            let before: Vec<String> = wst.with_untracked(|w| {
+                                w.as_ref()
+                                    .map(|w| w.routes.iter().map(|r| r.route_id.clone()).collect())
+                                    .unwrap_or_default()
+                            });
+                            let fresh = st
+                                .routes
+                                .iter()
+                                .find(|r| !before.contains(&r.route_id))
+                                .map(|r| r.route_id.clone());
+                            match (typed, fresh) {
+                                (Some(t), Some(id)) => {
+                                    match crate::api::ws_command(
+                                        "ws_set_route_type_many",
+                                        crate::api::ws_route_type_many_args(&[id], Some(&t)),
+                                    )
+                                    .await
+                                    {
+                                        Ok(next) => next,
+                                        Err(e) => {
+                                            err.set(Some(e));
+                                            st
+                                        }
+                                    }
+                                }
+                                _ => st,
+                            }
+                        } else {
+                            st
+                        };
                         apply_ws.run(st);
                     }
                     Err(e) => err.set(Some(e)),
@@ -1729,6 +1769,17 @@ pub fn App() -> impl IntoView {
                     invoke_ws(
                         "ws_set_department_many",
                         crate::api::ws_department_many_args(&ids, department.as_deref()),
+                        tk_error,
+                        true,
+                    )
+                },
+            ),
+            on_assign_route_type: Callback::new(
+                move |(ids, route_type): (Vec<String>, Option<String>)| {
+                    tk_exported.set(None);
+                    invoke_ws(
+                        "ws_set_route_type_many",
+                        crate::api::ws_route_type_many_args(&ids, route_type.as_deref()),
                         tk_error,
                         true,
                     )

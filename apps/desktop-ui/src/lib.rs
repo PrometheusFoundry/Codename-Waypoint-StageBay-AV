@@ -15,6 +15,7 @@ pub mod concept_ui;
 pub mod ctx_menu;
 pub mod cue_ui;
 pub mod department_ui;
+pub mod route_type_ui;
 pub mod details;
 pub mod diagram_palette;
 pub mod diagram_ui;
