@@ -4529,4 +4529,5 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("Source des dimensions", "Source of the dimensions"),
     ("Fiche technique (fichier ou lien)", "Datasheet (file or link)"),
     ("Normes d\u{e9}clar\u{e9}es", "Stated standards"),
+    ("Annuler le d\u{e9}placement", "Undo move"),
 ];
