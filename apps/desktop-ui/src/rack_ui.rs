@@ -761,6 +761,8 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
             )
         });
         let was_on = k.on.clone().unwrap_or_default();
+        let (depth0, load0) = (k.depth_mm, k.max_load_g);
+        let (f, g2) = (id.clone(), id.clone());
         let (a, b, c, d, name) = (id.clone(), id.clone(), id.clone(), id, k.name.clone());
         Some(view! {
             <section>
@@ -774,6 +776,17 @@ pub fn RacksSection(ctl: Option<ProjectCtl>) -> impl IntoView {
                         }) { restore(&e, &name); } } /></label>
                     <label>{tr("Hauteur (U)")}<input class="field" inputmode="numeric" data-testid="rack-rs-units" prop:value=k.units.to_string()
                         on:change=move |e| { let n = num::<u16>(&event_target_value(&e)).unwrap_or(0); if !apply(&|r, _| r.resize(&b, n)) { restore(&e, &k.units.to_string()); } } /></label>
+                    <label>{tr("Profondeur utile (mm)")}<input class="field" inputmode="numeric" data-testid="rack-depth" placeholder=tr("Non indiqu\u{e9}e") prop:value=k.depth_mm.map(|v| v.to_string()).unwrap_or_default()
+                        on:change=move |e| { let t = event_target_value(&e); let t = t.trim();
+                            let v = if t.is_empty() { Ok(None) } else { num::<u32>(t).map(Some).ok_or(()) };
+                            let (keep_d, keep_l) = (depth0, load0);
+                            if !v.is_ok_and(|v| apply(&|r, _| r.set_limits(&f, v, keep_l))) { restore(&e, &keep_d.map(|x| x.to_string()).unwrap_or_default()); } } /></label>
+                    <label>{tr("Charge max. (kg)")}<input class="field" inputmode="decimal" data-testid="rack-load" placeholder=tr("Non indiqu\u{e9}e") prop:value=k.max_load_g.map(|g| (f64::from(g) / 1000.0).to_string()).unwrap_or_default()
+                        on:change=move |e| { let t = event_target_value(&e); let t = t.trim().replace(',', ".");
+                            // kg typed, whole grams stored, nearest
+                            let v = if t.is_empty() { Ok(None) } else { t.parse::<f64>().ok().filter(|k| k.is_finite() && *k >= 0.0 && *k <= 4.0e6).map(|k| Some((k * 1000.0).round() as u32)).ok_or(()) };
+                            let keep_d = depth0;
+                            if !v.is_ok_and(|v| apply(&|r, _| r.set_limits(&g2, keep_d, v))) { restore(&e, &load0.map(|x| (f64::from(x) / 1000.0).to_string()).unwrap_or_default()); } } /></label>
                     <label class="wide">{tr("Pos\u{e9}e sur")}<select class="field" data-testid="rack-on"
                         on:change=move |e| { let v = event_target_value(&e); if !apply(&|r, _| r.stack(&d, (!v.is_empty()).then_some(v.as_str()))) { restore(&e, &was_on); } }>
                         <option value="" selected=k.on.is_none()>{tr("Au sol")}</option>{bases}</select></label>

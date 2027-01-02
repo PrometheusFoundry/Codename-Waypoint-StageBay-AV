@@ -201,4 +201,6 @@ fn racks_page_shows_which_rack_stands_on_which() {
     let html = view! { <RacksSection ctl=Some(ctl) /> }.to_html();
     assert!(html.contains("data-testid=\"rack-on\""), "{html}");
     assert!(html.contains("data-testid=\"rack-stack\""), "{html}");
+    assert!(html.contains("data-testid=\"rack-depth\""), "{html}");
+    assert!(html.contains("data-testid=\"rack-load\""), "{html}");
 }
