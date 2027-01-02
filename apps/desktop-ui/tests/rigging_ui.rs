@@ -132,11 +132,11 @@ fn empty_project_shows_the_ways_in_and_no_notice() {
 }
 
 #[test]
-fn gear_page_carries_the_avoffice_import() {
+fn gear_page_has_no_avoffice_import_button() {
     let ctl = ProjectCtl::inert(true, true);
     let html = view! { <GearSection ctl=Some(ctl) /> }.to_html();
     assert!(
-        html.contains("avo-import") && html.contains("avo-pick"),
+        !html.contains("avo-import") && !html.contains("avo-pick"),
         "{html}"
     );
 }
