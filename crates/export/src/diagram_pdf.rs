@@ -26,6 +26,15 @@ pub struct DiagramEdge {
     pub label_at: (i32, i32),
 }
 
+/// A dashed frame around a group of devices, in diagram units.
+pub struct DiagramFrame {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub label: String,
+}
+
 /// One page.
 pub struct DiagramPage {
     pub heading: String,
@@ -33,6 +42,8 @@ pub struct DiagramPage {
     pub height: i32,
     pub nodes: Vec<DiagramNode>,
     pub edges: Vec<DiagramEdge>,
+    /// Drawn first, behind links and boxes.
+    pub frames: Vec<DiagramFrame>,
 }
 
 pub struct DiagramMeta {
@@ -85,6 +96,20 @@ pub fn diagrams_pdf(pages: &[DiagramPage], m: &DiagramMeta) -> Vec<u8> {
         let ox = M as f32 + (aw - p.width as f32 * s) / 2.0;
         let px = |x: i32| ox + x as f32 * s;
         let py = |y: i32| TOP as f32 - y as f32 * s;
+        let fs0 = (11.0 * s).max(5.0);
+        for f in &p.frames {
+            let (x, y, w, h) = (px(f.x), py(f.y + f.h), f.w as f32 * s, f.h as f32 * s);
+            c.push_str(&format!(
+                "0.55 0.55 0.55 RG 0.5 w [3 2] 0 d {x:.2} {y:.2} {w:.2} {h:.2} re S [] 0 d\n"
+            ));
+            let label = fit(
+                &f.label,
+                false,
+                fs0.ceil() as i32,
+                (w - 6.0).max(10.0) as i32,
+            );
+            text(&mut c, false, fs0 * 0.85, x + 3.0, y + h - fs0, &label);
+        }
         for e in &p.edges {
             let [a, b, k, d] = e.curve;
             let [r, g, bl] = e.rgb.map(|v| v as f32 / 255.0);
@@ -161,6 +186,13 @@ mod tests {
                     label: "Proj".into(),
                 },
             ],
+            frames: vec![DiagramFrame {
+                x: 4,
+                y: 0,
+                w: 392,
+                h: 80,
+                label: "FOH".into(),
+            }],
             edges: vec![DiagramEdge {
                 curve: [(166, 38), (200, 38), (200, 38), (240, 38)],
                 rgb: [31, 111, 183],
