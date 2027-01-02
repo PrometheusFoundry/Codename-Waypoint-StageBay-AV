@@ -108,11 +108,23 @@ fn this_program() -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
+/// The system's own PowerShell when it is where Windows puts it, so a program
+/// planted earlier on the PATH is not run instead. Falls back to the bare name.
+#[cfg(windows)]
+fn powershell_program() -> std::path::PathBuf {
+    std::env::var_os("SystemRoot")
+        .map(|root| {
+            std::path::PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
+        })
+        .filter(|p| p.is_file())
+        .unwrap_or_else(|| "powershell".into())
+}
+
 #[cfg(windows)]
 fn run_elevated(args: &str) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const NO_WINDOW: u32 = 0x0800_0000;
-    let out = Command::new("powershell")
+    let out = Command::new(powershell_program())
         .args(["-NoProfile", "-NonInteractive", "-Command", &elevated_command(args)])
         .creation_flags(NO_WINDOW)
         .output()
@@ -133,7 +145,7 @@ pub fn status() -> Status {
         let Ok(exe) = this_program() else {
             return Status::Missing;
         };
-        let shown = Command::new("powershell")
+        let shown = Command::new(powershell_program())
             .args(["-NoProfile", "-NonInteractive", "-Command", STATUS_SCRIPT])
             .creation_flags(0x0800_0000)
             .output();
