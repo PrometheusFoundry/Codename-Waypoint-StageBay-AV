@@ -312,6 +312,7 @@ fn banner_follows_the_synthetic_flag_not_the_label() {
         drawing: None,
         department: None,
         route_type: None,
+        section: None,
     };
     assert!(!any_synthetic(&[]));
     assert!(!any_synthetic(&[mk(false)]));
@@ -473,6 +474,7 @@ fn snap(ids: &[&str], result_ids: &[&str]) -> ProjectSnapshotDto {
                 drawing: None,
                 department: None,
                 route_type: None,
+                section: None,
             })
             .collect(),
         results: result_ids
@@ -2290,7 +2292,9 @@ fn english_mode_translates_the_path_placeholders_and_the_bare_labels() {
         "{plan}"
     );
     assert!(
-        project.contains("placeholder=\"Full path of the project folder (.cablepath is added if missing)\""),
+        project.contains(
+            "placeholder=\"Full path of the project folder (.cablepath is added if missing)\""
+        ),
         "{project}"
     );
     assert!(

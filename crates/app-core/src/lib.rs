@@ -35,12 +35,12 @@ pub mod plan;
 pub mod pptx_slides;
 pub mod prefs;
 pub mod reconcile;
+pub mod remote_firewall;
 pub mod rules;
 pub mod scratch;
 pub mod servernet;
 pub mod showcontrol;
 pub mod showfile;
-pub mod remote_firewall;
 pub mod speaker_remote;
 pub mod stock;
 pub mod validation;
@@ -258,6 +258,7 @@ impl ProjectSource for SyntheticProject {
                 drawing: None,
                 department: None,
                 route_type: None,
+                section: None,
             })
             .collect()
     }
@@ -465,6 +466,7 @@ impl ProjectSource for StoreProject {
                 drawing: None,
                 department: None,
                 route_type: None,
+                section: None,
             })
             .collect()
     }

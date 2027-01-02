@@ -62,8 +62,24 @@ pub fn ws_trace_typed_args(
     picks: &[String],
     department: Option<&str>,
     cable_type: Option<&str>,
+    section: Option<&str>,
 ) -> serde_json::Value {
-    serde_json::json!({ "picks": picks, "department": department, "cableType": cable_type })
+    serde_json::json!({
+        "picks": picks,
+        "department": department,
+        "cableType": cable_type,
+        "section": section
+    })
+}
+
+/// Arguments of `ws_add_section`.
+pub fn ws_add_section_args(department: &str, name: &str) -> serde_json::Value {
+    serde_json::json!({ "department": department, "name": name })
+}
+
+/// Arguments of `ws_set_section_many` (`section` null clears it).
+pub fn ws_section_many_args(route_ids: &[String], section: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "routeIds": route_ids, "section": section })
 }
 
 /// Arguments of `ws_trace_named_department`: the cable goes in the department
@@ -850,7 +866,9 @@ mod tauri_ipc {
     }
 
     pub async fn ws_export_patch_diagrams_pdf() -> Result<ExportResultDto, String> {
-        parse_export_result(&invoke_json("ws_export_patch_diagrams_pdf", serde_json::json!({})).await?)
+        parse_export_result(
+            &invoke_json("ws_export_patch_diagrams_pdf", serde_json::json!({})).await?,
+        )
     }
 
     pub async fn ws_export_gear_patch() -> Result<ExportResultDto, String> {
@@ -921,9 +939,12 @@ mod tauri_ipc {
 
     /// Allow or refuse one device.
     pub async fn remote_decide(ip: &str, allow: bool) -> Result<(), String> {
-        invoke_json("remote_decide", serde_json::json!({ "ip": ip, "allow": allow }))
-            .await
-            .map(|_| ())
+        invoke_json(
+            "remote_decide",
+            serde_json::json!({ "ip": ip, "allow": allow }),
+        )
+        .await
+        .map(|_| ())
     }
 
     /// Let new devices in without asking.
@@ -1313,22 +1334,24 @@ mod tauri_ipc {
 #[cfg(feature = "tauri")]
 pub use tauri_ipc::{
     apply_inventory, audio_connect, audio_disconnect, audio_set, audio_snapshot, calculate_route,
-    cancel_inventory, close_plan, dmx_send, dmx_watch_start, dmx_watch_status, dmx_watch_stop, inventory_status, list_routes, load_export_language,
-    load_language, load_last_project, load_library_overrides, load_layout, load_shortcuts, media_send, ndi_preview_start, ndi_preview_status, ndi_preview_stop, ndi_start,
-    ndi_status, ndi_stop, now_iso, osc_send,
-    pick_path, plan_command, remote_decide, remote_devices, remote_firewall_set, remote_firewall_status, remote_set_auto, remote_start, remote_stop, remote_sync, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
-    project_command, project_snapshot, save_language, save_last_project, save_layout,
-    save_library_overrides, save_shortcuts, server_browse, server_run, server_set_on, server_status, set_export_language,
-    sf_call, today_iso, ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory,
-    ws_cancel_library, ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
+    cancel_inventory, close_plan, dmx_send, dmx_watch_start, dmx_watch_status, dmx_watch_stop,
+    inventory_status, list_routes, load_export_language, load_language, load_last_project,
+    load_layout, load_library_overrides, load_shortcuts, media_send, ndi_preview_start,
+    ndi_preview_status, ndi_preview_stop, ndi_start, ndi_status, ndi_stop, now_iso, osc_send,
+    pick_path, plan_command, plan_view, plan_view_draw, plan_view_unload, preview_inventory,
+    project_command, project_snapshot, remote_decide, remote_devices, remote_firewall_set,
+    remote_firewall_status, remote_set_auto, remote_start, remote_stop, remote_sync, save_language,
+    save_last_project, save_layout, save_library_overrides, save_shortcuts, server_browse,
+    server_run, server_set_on, server_status, set_export_language, sf_call, today_iso,
+    ws_avoffice_preview, ws_cable_needs, ws_cancel_inventory, ws_cancel_library,
+    ws_cancel_pullsheet, ws_close, ws_command, ws_create_archive, ws_create_backup,
     ws_equipment_apply, ws_equipment_decide, ws_equipment_discard, ws_equipment_library,
     ws_equipment_pending, ws_equipment_stage, ws_export, ws_export_annotated_dxf,
-    ws_export_cable_needs, ws_export_cue_sheet, ws_export_documentation, ws_export_gear_patch, ws_export_labels,
-    ws_export_led, ws_export_library, ws_export_list, ws_export_patch_diagrams,
-    ws_export_patch_diagrams_pdf,
-    ws_export_plan, ws_export_pull_list, ws_export_selection, ws_files_exist, ws_list_backups, ws_mvr_read, ws_preview_inventory,
-    ws_preview_library, ws_preview_pullsheet, ws_publish_documentation, ws_restore_backup,
-    ws_slide_folder, ws_slide_document,
-    ws_state, ws_stock_apply, ws_stock_catalogue, ws_stock_decide, ws_stock_discard,
-    ws_stock_pending, ws_stock_stage,
+    ws_export_cable_needs, ws_export_cue_sheet, ws_export_documentation, ws_export_gear_patch,
+    ws_export_labels, ws_export_led, ws_export_library, ws_export_list, ws_export_patch_diagrams,
+    ws_export_patch_diagrams_pdf, ws_export_plan, ws_export_pull_list, ws_export_selection,
+    ws_files_exist, ws_list_backups, ws_mvr_read, ws_preview_inventory, ws_preview_library,
+    ws_preview_pullsheet, ws_publish_documentation, ws_restore_backup, ws_slide_document,
+    ws_slide_folder, ws_state, ws_stock_apply, ws_stock_catalogue, ws_stock_decide,
+    ws_stock_discard, ws_stock_pending, ws_stock_stage,
 };

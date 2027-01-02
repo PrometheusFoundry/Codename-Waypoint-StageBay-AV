@@ -19,7 +19,7 @@
 use crate::{AppError, CableLibrary, InventoryState, PlanSession, ProjectSource, SlackSettings};
 use cablepath_app_dto::i18n_msg::ExportLang;
 use cablepath_app_dto::{ArchiveDto, BackupDto, RestoreDto};
-use cablepath_app_dto::{CableDepartmentDto, MeasurementSettingsDto};
+use cablepath_app_dto::{CableDepartmentDto, CableSectionDto, MeasurementSettingsDto};
 use cablepath_app_dto::{
     CableTypeInputDto, LibraryExportDto, LibraryImportRowDto, LibraryPreviewDto, ReconFindingDto,
     SheetEditDto, SheetLineDto, SheetLinkDto,
@@ -602,6 +602,7 @@ impl ProjectWorkspace {
                     drawing: self.route_drawing(r.drawing_source_id.as_deref()),
                     department: r.department.clone(),
                     route_type: r.route_type.clone(),
+                    section: r.section.clone(),
                 },
                 no_route_result(
                     &r.route_id,
@@ -655,6 +656,7 @@ impl ProjectWorkspace {
                     drawing: None,
                     department: None,
                     route_type: None,
+                    section: None,
                 });
                 core.push(no_route_result(
                     &p.cable_id,
@@ -735,6 +737,7 @@ impl ProjectWorkspace {
                     drawing: self.route_drawing(id),
                     department: r.department.clone(),
                     route_type: r.route_type.clone(),
+                    section: r.section.clone(),
                 },
                 result,
             ));
@@ -1665,6 +1668,7 @@ impl ProjectWorkspace {
             reconciliation: self.reconciliation()?,
             takeoff_groups,
             departments: self.department_dtos()?,
+            sections: self.section_dtos()?,
             validation: Vec::new(),
             pull_list: Default::default(),
             validation_history: Vec::new(),
@@ -2287,7 +2291,11 @@ impl ProjectWorkspace {
                 )));
             }
         }
-        Ok(self.store.set_label_lines(lines).map_err(store_err)?.to_vec())
+        Ok(self
+            .store
+            .set_label_lines(lines)
+            .map_err(store_err)?
+            .to_vec())
     }
 
     /// The project's cable ID pattern (empty = `C-nnn`).
@@ -2371,7 +2379,10 @@ impl ProjectWorkspace {
             .unwrap_or(0);
         let mut floor = floor;
         let id = loop {
-            let n = self.store.issue_cable_number(&prefix, floor).map_err(store_err)?;
+            let n = self
+                .store
+                .issue_cable_number(&prefix, floor)
+                .map_err(store_err)?;
             let id = cable_ids::render(&pattern, &prefix, n);
             if !reserved.contains(&id) && !self.plan_mut()?.has_route(&id) {
                 break id;
@@ -3249,6 +3260,134 @@ impl ProjectWorkspace {
         Ok(())
     }
 
+    fn section_dtos(&self) -> Result<Vec<CableSectionDto>, AppError> {
+        Ok(self
+            .store
+            .cable_sections()
+            .map_err(store_err)?
+            .into_iter()
+            .map(|s| CableSectionDto {
+                department: s.department,
+                name: s.name,
+            })
+            .collect())
+    }
+
+    /// Add a section to a department (a name already there is kept, not
+    /// doubled).
+    pub fn add_section(
+        &mut self,
+        department: &str,
+        name: &str,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        self.store
+            .add_cable_section(department, name)
+            .map_err(store_err)?;
+        self.state()
+    }
+
+    /// The section as the store spells it, when the department has it.
+    fn checked_section(&self, department: &str, section: &str) -> Result<String, AppError> {
+        let wanted = section
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        self.store
+            .cable_sections()
+            .map_err(store_err)?
+            .into_iter()
+            .find(|s| s.department == department && s.name.to_lowercase() == wanted)
+            .map(|s| s.name)
+            .ok_or_else(|| {
+                AppError::Inventory(format!("section inconnue dans ce département : {section}"))
+            })
+    }
+
+    /// Put the listed cables in a section of their department (`None` clears
+    /// it). All or nothing: a cable without a department, or whose
+    /// department has no such section, refuses the whole change.
+    pub fn set_section_many(
+        &mut self,
+        route_ids: &[String],
+        section: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        if route_ids.is_empty() {
+            return Err(AppError::Inventory("aucun câble sélectionné".into()));
+        }
+        let (parked, open): (Vec<String>, Vec<String>) = route_ids
+            .iter()
+            .cloned()
+            .partition(|id| self.unrestored.iter().any(|(r, _)| &r.route_id == id));
+        let mut chosen: Option<String> = None;
+        if let Some(name) = section {
+            for id in &open {
+                let dept = self
+                    .plan
+                    .as_ref()
+                    .ok_or_else(|| AppError::UnknownRoute(id.clone()))?
+                    .department_of(id)?
+                    .ok_or_else(|| {
+                        AppError::Inventory(format!(
+                            "{id} n'a pas de département : choisissez-en un d'abord"
+                        ))
+                    })?;
+                chosen = Some(self.checked_section(&dept, name)?);
+            }
+            for (r, _) in &self.unrestored {
+                if parked.contains(&r.route_id) {
+                    let dept = r.department.clone().ok_or_else(|| {
+                        AppError::Inventory(format!(
+                            "{} n'a pas de département : choisissez-en un d'abord",
+                            r.route_id
+                        ))
+                    })?;
+                    chosen = Some(self.checked_section(&dept, name)?);
+                }
+            }
+        }
+        if !open.is_empty() {
+            self.plan_mut()?.set_sections(&open, chosen.as_deref())?;
+        }
+        for (r, _) in &mut self.unrestored {
+            if parked.contains(&r.route_id) {
+                r.section = chosen.clone();
+            }
+        }
+        self.commit()?;
+        self.state()
+    }
+
+    /// Trace a new cable in a department and, when given, one of its
+    /// sections (made if the department has none of that name).
+    pub fn trace_with_section(
+        &mut self,
+        picks: &[String],
+        department: Option<&str>,
+        cable_type: Option<&str>,
+        section: Option<&str>,
+    ) -> Result<WorkspaceStateDto, AppError> {
+        let Some(name) = section.filter(|s| !s.trim().is_empty()) else {
+            return self.trace_with_rule(picks, department, cable_type);
+        };
+        let dept = department
+            .ok_or_else(|| AppError::Inventory("une section demande un département".into()))?;
+        // A section typed in the pop-up is made with the cable; a bad name or
+        // department is refused before anything is traced.
+        self.plan_mut()?;
+        let name = self
+            .store
+            .add_cable_section(dept, name)
+            .map_err(store_err)?
+            .name;
+        self.trace_with_rule(picks, department, cable_type)?;
+        let id = self
+            .plan_mut()?
+            .last_route_id()
+            .ok_or_else(|| AppError::Inventory("aucun câble tracé".into()))?;
+        self.set_section_many(&[id], Some(&name))
+    }
+
     fn department_dtos(&self) -> Result<Vec<CableDepartmentDto>, AppError> {
         Ok(self
             .store
@@ -4116,15 +4255,11 @@ impl ProjectWorkspace {
             lang: self.export_lang,
             validation: Vec::new(),
         };
-        let fail = |e: cablepath_export::ExportError| {
-            AppError::Export(format!("export impossible : {e}"))
-        };
+        let fail =
+            |e: cablepath_export::ExportError| AppError::Export(format!("export impossible : {e}"));
         let svg = cablepath_export::plan_svg(&state, &meta).map_err(fail)?;
         let (bytes, ext) = if png {
-            (
-                cablepath_export::plan_png(&svg, 2000).map_err(fail)?,
-                "png",
-            )
+            (cablepath_export::plan_png(&svg, 2000).map_err(fail)?, "png")
         } else {
             (svg.into_bytes(), "svg")
         };
@@ -4362,7 +4497,11 @@ impl ProjectWorkspace {
                         _ => d.name_fr.clone(),
                     })
                     .unwrap_or(key);
-                r.department = Some(name);
+                // A cable in a section reads `Sound > Main stage`.
+                r.department = Some(match r.section.as_deref().filter(|s| !s.is_empty()) {
+                    Some(sec) => format!("{name} > {sec}"),
+                    None => name,
+                });
             }
         }
         let snap = &named;

@@ -73,6 +73,7 @@ fn record() -> WorkspaceRecord {
                 drawing_source_id: None,
                 department: Some("audio".into()),
                 route_type: None,
+                section: None,
             },
             TracedRecord {
                 route_id: "C-002".into(),
@@ -82,6 +83,7 @@ fn record() -> WorkspaceRecord {
                 drawing_source_id: None,
                 department: None,
                 route_type: None,
+                section: None,
             },
         ],
         slack: vec![

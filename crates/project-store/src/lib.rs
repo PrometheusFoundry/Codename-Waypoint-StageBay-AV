@@ -1369,6 +1369,19 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         VALUES (1, '{cable}', '{from} > {to}', '{length}  {type}');
     ",
     ),
+    (
+        54,
+        "cable path sections: named parts of a department, and the section of each traced route",
+        "
+    ALTER TABLE traced_routes ADD COLUMN section TEXT;
+    CREATE TABLE cable_sections (
+        department TEXT NOT NULL,
+        name       TEXT NOT NULL,
+        position   INTEGER NOT NULL,
+        PRIMARY KEY (department, name)
+    ) STRICT;
+    ",
+    ),
 ];
 
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -1480,7 +1493,7 @@ mod audio;
 mod backups;
 mod cable_departments;
 pub mod cable_ids;
-mod label_template;
+mod cable_sections;
 mod ceiling;
 mod changes;
 mod checkouts;
@@ -1491,6 +1504,7 @@ mod drawings;
 mod equipment;
 mod gear;
 mod intake;
+mod label_template;
 mod ledwall;
 mod measurement;
 mod net_routes;
@@ -1515,10 +1529,10 @@ pub use backups::{
     restore_backup,
 };
 pub use cable_departments::{CableDepartmentRecord, check_color as check_cable_color};
+pub use cable_sections::CableSectionRecord;
 pub use ceiling::CeilingRecord;
 pub use changes::{ChangeRecord, CoordinationSummary, NotificationRecord, Outcome};
 pub use checkouts::Checkout;
-pub use label_template::{DEFAULT_LABEL_LINES, check_label_lines};
 pub use cuelist::{CueListRecord, CueRecord, FixtureRecord, ServerRecord};
 pub use deps::{Impact, RefHit, RefRecord, RuleHit, RuleRecord, SharedResource, UnresolvedRef};
 pub use docstamps::{DocStamp, source_hash as doc_source_hash};
@@ -1527,6 +1541,7 @@ pub use equipment::{
     ApplySummary, EquipmentError, EquipmentRecord, ImportBatch, StagedRow, StagedStatus,
 };
 pub use intake::IntakeDocs;
+pub use label_template::{DEFAULT_LABEL_LINES, check_label_lines};
 pub use package_file::{PACKAGE_EXT, read_package_file, write_package_file};
 pub use permissions::GrantRecord;
 pub use revisions::{FieldDiff, RevertPreview, version_label};

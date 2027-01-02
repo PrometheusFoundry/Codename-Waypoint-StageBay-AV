@@ -204,6 +204,19 @@ pub struct RouteSummary {
     /// `room_to_room` or `other:<text>`; `None` = not set (ADR-0022).
     #[serde(default)]
     pub route_type: Option<String>,
+    /// The section of its department this cable path belongs to (for example
+    /// "Main stage" under Sound); `None` = no section.
+    #[serde(default)]
+    pub section: Option<String>,
+}
+
+/// A section of a cable path department: a name the operator made so that
+/// paths can be made per part of the venue or show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CableSectionDto {
+    /// `cable_departments.key`.
+    pub department: String,
+    pub name: String,
 }
 
 /// The drawing of a cable, to show beside it.
@@ -807,6 +820,9 @@ pub struct WorkspaceStateDto {
     /// The project's cable path departments, in list order (ADR-0012).
     #[serde(default)]
     pub departments: Vec<CableDepartmentDto>,
+    /// The sections of those departments (migration 54).
+    #[serde(default)]
+    pub sections: Vec<CableSectionDto>,
     pub inventory: Option<InventoryStatusDto>,
     pub inventory_source_id: Option<String>,
     pub slack: Vec<SlackPolicyDto>,
