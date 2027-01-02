@@ -6,7 +6,10 @@
 <style>
   body{margin:0;background:#1b1c1e;color:#eee;font:16px system-ui,sans-serif;display:flex;flex-direction:column;min-height:100vh}
   header,main,footer{padding:12px}
-  header{color:#9aa}
+  header{color:#9aa;display:flex;align-items:center;gap:10px}
+  .spin{width:16px;height:16px;border:3px solid #444;border-top-color:#2585d8;border-radius:50%;animation:spin 0.9s linear infinite;flex:none}
+  .spin[hidden]{display:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
   main{flex:1}
   #notes{font-size:22px;line-height:1.4;white-space:pre-wrap}
   #nextpic[hidden]{display:none}
@@ -18,7 +21,7 @@
   #prev{flex:1}
   input{font:inherit;padding:10px;width:12ch;text-transform:uppercase}
 </style>
-<header><span id="where">StageBay</span></header>
+<header><span class="spin" id="spin"></span><span id="where">Connecting…</span></header>
 <main>
   <form id="ask" hidden><label>Code <input id="code" autocomplete="off"></label> <button>Connect</button></form>
   <div id="notes"></div>
@@ -59,13 +62,25 @@
     if (!code) { $('ask').hidden = false; return Promise.resolve(); }
     return call('GET', '/state').then(function (r) {
       if (r.status === 403 || r.status === 429) {
-        code = ''; $('ask').hidden = false;
+        code = ''; $('ask').hidden = false; $('spin').hidden = true;
         $('where').textContent = r.status === 429 ? 'Too many wrong codes. Restart the remote in StageBay.' : 'Wrong code';
         return;
       }
-      $('ask').hidden = true;
+      if (r.status === 202) {
+        $('ask').hidden = true; $('spin').hidden = false; picKey = ''; $('nextpic').hidden = true;
+        $('notes').textContent = ''; $('upnext').textContent = '';
+        $('where').textContent = 'Waiting for approval on the StageBay computer\u2026';
+        return;
+      }
+      if (r.status === 423) {
+        $('ask').hidden = true; $('spin').hidden = true; picKey = ''; $('nextpic').hidden = true;
+        $('notes').textContent = ''; $('upnext').textContent = '';
+        $('where').textContent = 'This device was refused in StageBay.';
+        return;
+      }
+      $('ask').hidden = true; $('spin').hidden = true;
       return r.json().then(show);
-    }).catch(function () { $('where').textContent = 'Connection lost'; });
+    }).catch(function () { $('spin').hidden = false; $('where').textContent = 'Connection lost. Trying again\u2026'; });
   }
   $('ask').addEventListener('submit', function (e) { e.preventDefault(); code = $('code').value.trim(); refresh(); });
   ['next', 'prev'].forEach(function (id) {

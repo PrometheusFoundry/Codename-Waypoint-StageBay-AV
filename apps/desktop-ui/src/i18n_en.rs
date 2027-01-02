@@ -881,6 +881,23 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("Copier l\u{2019}adresse", "Copy the address"),
     (
+        "En attente d\u{2019}un appareil\u{2026} Scannez le code avec le t\u{e9}l\u{e9}phone.",
+        "Waiting for a device\u{2026} Scan the code with the phone.",
+    ),
+    (
+        "veut se connecter \u{e0} la t\u{e9}l\u{e9}commande.",
+        "wants to connect to the remote.",
+    ),
+    ("Autoriser", "Allow"),
+    ("Refuser", "Refuse"),
+    ("connect\u{e9}", "connected"),
+    ("plus de signal", "no signal"),
+    ("Couper l\u{2019}acc\u{e8}s", "Cut access"),
+    (
+        "Laisser entrer les appareils sans demander",
+        "Let devices in without asking",
+    ),
+    (
         "Pare-feu : la r\u{e8}gle est en place (r\u{e9}seau local seulement).",
         "Firewall: the rule is in place (local network only).",
     ),

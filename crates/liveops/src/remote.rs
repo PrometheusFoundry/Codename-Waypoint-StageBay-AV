@@ -47,6 +47,43 @@ pub fn picture_type(file: &str) -> Option<&'static str> {
     }
 }
 
+/// A device that has reached the remote with the right code, as the operator
+/// sees it in StageBay.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DeviceInfo {
+    /// The device's address on the local network.
+    pub ip: String,
+    /// "iPhone", "Android phone", ... from the browser's own name.
+    pub label: String,
+    /// "pending" (waiting for the operator), "allowed" or "refused".
+    pub verdict: String,
+    /// Seconds since it last asked for anything.
+    pub seen_ago: u64,
+}
+
+/// A short, human name for the device behind a browser's `User-Agent` line.
+/// Only a hint for the operator: it decides nothing.
+pub fn device_label(user_agent: &str) -> String {
+    let ua = user_agent.to_ascii_lowercase();
+    let name = if ua.contains("iphone") {
+        "iPhone"
+    } else if ua.contains("ipad") {
+        "iPad"
+    } else if ua.contains("android") {
+        if ua.contains("mobile") { "Android phone" } else { "Android tablet" }
+    } else if ua.contains("windows") {
+        "Windows computer"
+    } else if ua.contains("macintosh") || ua.contains("mac os") {
+        "Mac"
+    } else if ua.contains("linux") {
+        "Linux computer"
+    } else {
+        "Unknown device"
+    };
+    name.to_string()
+}
+
 /// One slide of the show, as the list holds it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SlideRef {

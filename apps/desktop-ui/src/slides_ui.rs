@@ -122,6 +122,7 @@ pub fn RemotePanel(ctl: ProjectCtl) -> impl IntoView {
                         " "<button class="btn" data-testid="remote-copy"
                             on:click=move |_| crate::ctx_menu::copy_text(&copy_url)>{tr("Copier l\u{2019}adresse")}</button></p>
                     <p data-testid="remote-code">{tr("Code :")}" "<strong class="mono">{code}</strong></p>
+                    <RemoteDevices ctl=ctl />
                     <FirewallHelp ctl=ctl />
                 }
             })}
@@ -310,6 +311,70 @@ fn FirewallHelp(ctl: ProjectCtl) -> impl IntoView {
                 }.into_any(),
                 _ => ().into_any(),
             }}
+        </div>
+    }
+}
+
+/// Who is connected to the remote, who is asking to, and the switch to let
+/// devices in without asking. A device with the right code waits here until the
+/// operator answers.
+#[component]
+fn RemoteDevices(ctl: ProjectCtl) -> impl IntoView {
+    let runner = ctl.runner;
+    view! {
+        <div class="remote-devices" data-testid="remote-devices">
+            {move || {
+                let all = runner.remote_devices.get();
+                if all.is_empty() {
+                    view! {
+                        <p class="remote-wait" data-testid="remote-waiting" role="status">
+                            <span class="spinner" aria-hidden="true"></span>
+                            {tr("En attente d\u{2019}un appareil\u{2026} Scannez le code avec le t\u{e9}l\u{e9}phone.")}
+                        </p>
+                    }.into_any()
+                } else {
+                    all.into_iter().map(|d| {
+                        let ip = d.ip.clone();
+                        let (allow_ip, refuse_ip) = (ip.clone(), ip.clone());
+                        let who = format!("{} ({})", d.label, d.ip);
+                        match d.verdict.as_str() {
+                            "pending" => view! {
+                                <div class="remote-ask" data-testid="remote-ask" role="alert">
+                                    <p><span class="spinner" aria-hidden="true"></span>
+                                        <strong>{who}</strong>" "{tr("veut se connecter \u{e0} la t\u{e9}l\u{e9}commande.")}</p>
+                                    <button class="btn" data-testid="remote-allow"
+                                        on:click=move |_| runner.decide_device(allow_ip.clone(), true)>{tr("Autoriser")}</button>
+                                    " "
+                                    <button class="btn" data-testid="remote-refuse"
+                                        on:click=move |_| runner.decide_device(refuse_ip.clone(), false)>{tr("Refuser")}</button>
+                                </div>
+                            }.into_any(),
+                            "allowed" => {
+                                let live = d.seen_ago <= 5;
+                                view! {
+                                    <p data-testid="remote-device">
+                                        <strong>{who}</strong>" \u{b7} "
+                                        {if live { tr("connect\u{e9}") } else { tr("plus de signal") }}
+                                        " "
+                                        <button class="btn" data-testid="remote-cut"
+                                            on:click=move |_| runner.decide_device(refuse_ip.clone(), false)>{tr("Couper l\u{2019}acc\u{e8}s")}</button>
+                                    </p>
+                                }.into_any()
+                            }
+                            _ => view! {
+                                <p class="muted" data-testid="remote-device">
+                                    {who}" \u{b7} "{tr("refus\u{e9}")}" "
+                                    <button class="btn" on:click=move |_| runner.decide_device(allow_ip.clone(), true)>{tr("Autoriser")}</button>
+                                </p>
+                            }.into_any(),
+                        }
+                    }).collect_view().into_any()
+                }
+            }}
+            <label class="check"><input type="checkbox" data-testid="remote-auto"
+                prop:checked=move || runner.remote_auto.get()
+                on:change=move |ev| runner.set_remote_auto(event_target_checked(&ev)) />
+                " "{tr("Laisser entrer les appareils sans demander")}</label>
         </div>
     }
 }

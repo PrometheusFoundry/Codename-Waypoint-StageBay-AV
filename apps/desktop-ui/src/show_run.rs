@@ -103,6 +103,10 @@ pub struct ShowRunner {
     pub servers_on: RwSignal<Vec<String>>,
     /// The speaker remote's (address, code) while it is on. Off at every start.
     pub remote: RwSignal<Option<(String, String)>>,
+    /// Devices that reached the remote with the right code (empty while it is off).
+    pub remote_devices: RwSignal<Vec<cablepath_liveops::remote::DeviceInfo>>,
+    /// The operator's "let devices in without asking" switch. Off at every switch-on.
+    pub remote_auto: RwSignal<bool>,
     /// The cue id of the slide last shown.
     pub slide: RwSignal<Option<i64>>,
     /// Steps counted towards the next exchange with the remote, and whether one is running.
@@ -140,6 +144,8 @@ impl ShowRunner {
             macros: RwSignal::new([None; 4]),
             servers_on: RwSignal::new(Vec::new()),
             remote: RwSignal::new(None),
+            remote_devices: RwSignal::new(Vec::new()),
+            remote_auto: RwSignal::new(false),
             slide: RwSignal::new(None),
             remote_wait: StoredValue::new((0, false)),
         }
@@ -556,6 +562,8 @@ impl ShowRunner {
         if !on {
             self.remote.set(None);
         }
+        self.remote_devices.set(Vec::new());
+        self.remote_auto.set(false);
         #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
         leptos::task::spawn_local(async move {
             if on {
@@ -565,6 +573,35 @@ impl ShowRunner {
                 }
             } else {
                 let _ = crate::api::remote_stop().await;
+            }
+        });
+    }
+
+    /// Allow or refuse one device of the remote.
+    #[allow(unused_variables)]
+    pub fn decide_device(self, ip: String, allow: bool) {
+        // Show the answer at once; the next exchange with the remote confirms it.
+        self.remote_devices.update(|all| {
+            if let Some(d) = all.iter_mut().find(|d| d.ip == ip) {
+                d.verdict = if allow { "allowed" } else { "refused" }.into();
+            }
+        });
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            if let Err(e) = crate::api::remote_decide(&ip, allow).await {
+                self.net_error.set(Some(e));
+            }
+        });
+    }
+
+    /// Let new devices in without asking, or ask again.
+    #[allow(unused_variables)]
+    pub fn set_remote_auto(self, on: bool) {
+        self.remote_auto.set(on);
+        #[cfg(all(feature = "tauri", target_arch = "wasm32"))]
+        leptos::task::spawn_local(async move {
+            if let Err(e) = crate::api::remote_set_auto(on).await {
+                self.net_error.set(Some(e));
             }
         });
     }
@@ -594,6 +631,11 @@ impl ShowRunner {
                         }
                     }
                     Err(e) => self.net_error.set(Some(e)),
+                }
+                if let Ok(list) = crate::api::remote_devices().await
+                    && self.remote.with_untracked(Option::is_some)
+                {
+                    self.remote_devices.set(list);
                 }
                 self.remote_wait.set_value((0, false));
             });

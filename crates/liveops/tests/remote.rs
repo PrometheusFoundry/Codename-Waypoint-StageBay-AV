@@ -105,6 +105,16 @@ fn picture_types_are_a_short_list() {
 }
 
 #[test]
+fn a_device_is_named_from_its_browser_and_nothing_else() {
+    assert_eq!(device_label("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari"), "iPhone");
+    assert_eq!(device_label("Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari"), "Android phone");
+    assert_eq!(device_label("Mozilla/5.0 (Linux; Android 14; Tab) Safari"), "Android tablet");
+    assert_eq!(device_label("Mozilla/5.0 (Windows NT 10.0) Chrome"), "Windows computer");
+    assert_eq!(device_label(""), "Unknown device");
+    assert_eq!(device_label("curl/8"), "Unknown device");
+}
+
+#[test]
 fn the_page_keeps_a_hidden_picture_hidden() {
     // `display:block` on the picture would otherwise beat the `hidden` attribute
     // and show a broken-image box when there is no preview.
